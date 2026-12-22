@@ -41,6 +41,8 @@ pub struct Reply {
     /// The agent store the call was authorized for and found (never a name the caller merely
     /// sent): the server queues pipeline work for it and for no other.
     pub agent: Option<String>,
+    /// Why Recall abstained: for the operator, never on the wire (see `recall::abstain`).
+    pub abstain_reason: Option<&'static str>,
 }
 
 impl Reply {
@@ -100,5 +102,6 @@ pub fn build(
         exit,
         rendered,
         agent: None,
+        abstain_reason: None,
     }
 }

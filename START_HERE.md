@@ -1,6 +1,22 @@
 # Start here · [agenticorghq/agent-memory](https://github.com/agenticorghq/agent-memory)
 
-## Current Active Branch · `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
+## Current state · `main` (`v2.2`)
+
+`v2.2` adds WP-1 to WP-7 of the [sprint plan](docs/plans/v2.2-two-day-sprint-handover.md) to `v2.1`. Read
+[the results](docs/plans/v2.2-results.md) first: they include the goals that were **missed**.
+
+- **New:** INT8 embedder weights and SIMD attention, models that unload when idle (113 MiB idle, from 458),
+  reasons for each abstained Recall and `dogfood report --check-slo`, consolidation by mutual closest
+  match with an opt-in background review (`[curator] rem_interval_minutes`), and the opt-in
+  [Memory Explorer](apps/memory-ui/README.md) (`[inspect_http]`).
+- **Accuracy on new text is about 88%, not 98%.** The [v2.2 blind set](docs/plans/persona/v22-blind/README.md) gives
+  308/352 for sync `verifier-v4`. The higher numbers below come from sets that were used to choose between versions.
+- **"0 unsupported" in the text below does not mean "no wrong answers".** Questions answered although memory
+  had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
+- **Next:** fewer answers to questions without one, faster Recall under CPU load and with verification on
+  read. The blind set has been scored, so the next comparison needs a new one.
+
+## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
 **`v2.1` is live on `main`** (squash-merged from `v2/semantic-memory`, which preserves the full development history alongside M19's preserved snapshot on `m19/semantic-recall-verification` at `1f5c09b`).
 

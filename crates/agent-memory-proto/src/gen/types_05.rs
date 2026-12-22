@@ -184,6 +184,12 @@ pub struct CuratorMetrics {
     pub curator_state: ::prost::alloc::string::String,
     #[prost(uint64, tag = "9")]
     pub process_rss_bytes: u64,
+    #[prost(uint64, optional, tag = "10")]
+    pub rem_rounds: ::core::option::Option<u64>,
+    #[prost(uint64, optional, tag = "11")]
+    pub rem_merged: ::core::option::Option<u64>,
+    #[prost(uint64, optional, tag = "12")]
+    pub rem_procedures: ::core::option::Option<u64>,
 }
 impl ::prost::Name for CuratorMetrics {
     const NAME: &'static str = "CuratorMetrics";
@@ -882,15 +888,4 @@ impl ::prost::Name for SourceChangedOutput {
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.SourceChangedOutput".into()
     }
-}
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct TrajectoryResolveInput {
-    #[prost(string, tag = "1")]
-    pub trajectory: ::prost::alloc::string::String,
-    #[prost(enumeration = "Outcome", tag = "2")]
-    pub verdict: i32,
-    #[prost(string, repeated, tag = "3")]
-    pub used: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    #[prost(string, optional, tag = "4")]
-    pub note: ::core::option::Option<::prost::alloc::string::String>,
 }

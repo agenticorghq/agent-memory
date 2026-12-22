@@ -108,6 +108,7 @@ pub fn pinned(c: &Connection, rids: &[MemRid], now: Millis) -> Result<Vec<MemRid
         let sql = format!(
             "SELECT m.rid FROM memories m WHERE m.rid IN ({}) AND (
                m.authority = 4
+               OR instr(m.tags, '\"{PINNED_TAG}\"') > 0
                OR (m.valid_to IS NOT NULL AND m.valid_to > ?)
                OR EXISTS (SELECT 1 FROM core_memories k WHERE k.memory_rid = m.rid AND k.status IN (1,2))
                OR EXISTS (SELECT 1 FROM mentions x JOIN watchpoints w ON w.on_entity_rid = x.node_rid

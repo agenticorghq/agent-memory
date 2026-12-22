@@ -21,9 +21,18 @@ use crate::stfile::StFile;
 
 #[cfg(test)]
 mod attention;
+mod int8;
+pub(crate) mod math;
+mod pack;
 pub(crate) mod short;
 
-use short::{Act, PackedInput, PackedWeight};
+use math::{Act, Attention, LayerNorm};
+use short::{PackedInput, PackedWeight};
+
+use crate::quant::WeightQuant;
+
+/// Tokens of one sequence before its attention is split across the pool's threads.
+const PARALLEL_ATTENTION: usize = 16;
 
 pub const TOK_EMB: &str = "embeddings.tok_embeddings.weight";
 
@@ -132,7 +141,7 @@ fn load_norm(file: &StFile, name: &str, h: usize) -> Result<Vec<f32>> {
     Ok(vec)
 }
 
-fn load_linear(file: &StFile, name: &str, rows: usize, cols: usize, scratch: &mut Vec<u8>) -> Result<PackedWeight> {
+fn load_linear(file: &StFile, name: &str, rows: usize, cols: usize, scratch: &mut Vec<u8>, quant: WeightQuant) -> Result<PackedWeight> {
     if rows % 8 != 0 {
         bail!("{name}: output dim {rows} must be a multiple of 8");
     }
@@ -140,16 +149,23 @@ fn load_linear(file: &StFile, name: &str, rows: usize, cols: usize, scratch: &mu
         if (r, c) != (rows, cols) {
             bail!("{name}: expected [{rows}, {cols}], got [{r}, {c}]");
         }
-        return Ok(PackedWeight::from_bf16_le_bytes(scratch, rows, cols));
+        return Ok(quant.pack_bf16(scratch, rows, cols));
     }
     let (dims, raw) = file.f32_vec(name)?;
     if dims != [rows, cols] {
         bail!("{name}: expected [{rows}, {cols}], got {dims:?}");
     }
-    Ok(PackedWeight::from_f32_rows(&raw, rows, cols))
+    Ok(quant.pack_f32(&raw, rows, cols))
 }
 
-fn load_wi_split(file: &StFile, name: &str, inter: usize, cols: usize, scratch: &mut Vec<u8>) -> Result<(PackedWeight, PackedWeight)> {
+fn load_wi_split(
+    file: &StFile,
+    name: &str,
+    inter: usize,
+    cols: usize,
+    scratch: &mut Vec<u8>,
+    quant: WeightQuant,
+) -> Result<(PackedWeight, PackedWeight)> {
     if inter % 8 != 0 {
         bail!("{name}: intermediate dim {inter} must be a multiple of 8");
     }
@@ -159,8 +175,8 @@ fn load_wi_split(file: &StFile, name: &str, inter: usize, cols: usize, scratch: 
         }
         let split = inter * cols * 2;
         return Ok((
-            PackedWeight::from_bf16_le_bytes(&scratch[..split], inter, cols),
-            PackedWeight::from_bf16_le_bytes(&scratch[split..], inter, cols),
+            quant.pack_bf16(&scratch[..split], inter, cols),
+            quant.pack_bf16(&scratch[split..], inter, cols),
         ));
     }
     let (dims, raw) = file.f32_vec(name)?;
@@ -169,108 +185,18 @@ fn load_wi_split(file: &StFile, name: &str, inter: usize, cols: usize, scratch: 
     }
     let split = inter * cols;
     Ok((
-        PackedWeight::from_f32_rows(&raw[..split], inter, cols),
-        PackedWeight::from_f32_rows(&raw[split..], inter, cols),
+        quant.pack_f32(&raw[..split], inter, cols),
+        quant.pack_f32(&raw[split..], inter, cols),
     ))
 }
 
-#[inline(always)]
-fn dot_f32(a: &[f32], b: &[f32]) -> f32 {
-    let mut acc = [0.0f32; 8];
-    let mut ca = a.chunks_exact(8);
-    let mut cb = b.chunks_exact(8);
-    for (xa, xb) in ca.by_ref().zip(cb.by_ref()) {
-        for i in 0..8 {
-            acc[i] = xa[i].mul_add(xb[i], acc[i]);
-        }
-    }
-    let mut s = ((acc[0] + acc[4]) + (acc[1] + acc[5])) + ((acc[2] + acc[6]) + (acc[3] + acc[7]));
-    for (&xa, &xb) in ca.remainder().iter().zip(cb.remainder()) {
-        s = xa.mul_add(xb, s);
-    }
-    s
-}
-
-#[inline(always)]
-fn axpy_f32(dst: &mut [f32], v: &[f32], w: f32) {
-    let mut cd = dst.chunks_exact_mut(8);
-    let mut cv = v.chunks_exact(8);
-    for (xd, xv) in cd.by_ref().zip(cv.by_ref()) {
-        for i in 0..8 {
-            xd[i] = w.mul_add(xv[i], xd[i]);
-        }
-    }
-    for (xd, &xv) in cd.into_remainder().iter_mut().zip(cv.remainder()) {
-        *xd = w.mul_add(xv, *xd);
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn attn_rows(
-    qkv_seq: &[f32],
-    out_rows: &mut [f32],
-    q_start: usize,
-    q_count: usize,
-    s: usize,
-    heads: usize,
-    head_dim: usize,
-    h: usize,
-    local: bool,
-    half_window: usize,
-    scores: &mut [f32],
-) {
-    let qkv_stride = 3 * h;
-    for hd in 0..heads {
-        let off = hd * head_dim;
-        for local_q in 0..q_count {
-            let t_q = q_start + local_q;
-            let k_start = if local { t_q.saturating_sub(half_window) } else { 0 };
-            let k_end = if local { (t_q + half_window + 1).min(s) } else { s };
-            let q = &qkv_seq[t_q * qkv_stride + off..t_q * qkv_stride + off + head_dim];
-            let mut max_s = f32::NEG_INFINITY;
-            for t_k in k_start..k_end {
-                let k = &qkv_seq[t_k * qkv_stride + h + off..t_k * qkv_stride + h + off + head_dim];
-                let dot = dot_f32(q, k);
-                scores[t_k] = dot;
-                if dot > max_s {
-                    max_s = dot;
-                }
-            }
-            let mut sum_exp = 0.0f32;
-            for score in &mut scores[k_start..k_end] {
-                *score = (*score - max_s).exp();
-                sum_exp += *score;
-            }
-            let inv_sum = 1.0 / sum_exp;
-            let dst = &mut out_rows[local_q * h + off..local_q * h + off + head_dim];
-            for (t_k, &score) in scores[k_start..k_end].iter().enumerate() {
-                let w = score * inv_sum;
-                let v = &qkv_seq[(k_start + t_k) * qkv_stride + 2 * h + off..(k_start + t_k) * qkv_stride + 2 * h + off + head_dim];
-                axpy_f32(dst, v, w);
-            }
-        }
-    }
-}
-
-#[inline]
-fn layer_norm_rows(src: &[f32], weight: &[f32], eps: f32, dst: &mut [f32]) {
-    let h = weight.len();
-    let inv_h = 1.0 / h as f32;
-    for (s_row, d_row) in src.chunks_exact(h).zip(dst.chunks_exact_mut(h)) {
-        let mean = s_row.iter().copied().sum::<f32>() * inv_h;
-        let var = s_row
-            .iter()
-            .map(|&v| {
-                let d = v - mean;
-                d * d
-            })
-            .sum::<f32>()
-            * inv_h;
-        let inv = 1.0 / (var + eps).sqrt();
-        for ((d, &s), &w) in d_row.iter_mut().zip(s_row).zip(weight) {
-            *d = (s - mean) * inv * w;
-        }
-    }
+fn layer_norm(rows: &mut [f32], gain: &[f32], eps: f32) {
+    math::run(LayerNorm {
+        rows,
+        gain,
+        bias: None,
+        eps,
+    });
 }
 
 /// Reusable scratch buffers for a single or ragged-batch forward pass (zero per-layer heap churn).
@@ -320,8 +246,9 @@ pub struct Granite {
 }
 
 impl Granite {
-    /// Reads every encoder tensor with pread into pre-packed BF16/F32 tiles and keeps the token table on disk.
-    pub fn load(file: Arc<StFile>, cfg: &Config, max_len: usize) -> Result<Self> {
+    /// Reads every encoder tensor with pread into pre-packed tiles (INT8, or the
+    /// file's own BF16/F32) and keeps the token table on disk.
+    pub fn load(file: Arc<StFile>, cfg: &Config, max_len: usize, quant: WeightQuant) -> Result<Self> {
         if cfg.biases {
             bail!("biases are not supported by this port");
         }
@@ -344,11 +271,11 @@ impl Granite {
             } else {
                 Some(load_norm(&file, &format!("{p}.attn_norm.weight"), h)?)
             };
-            let wqkv = load_linear(&file, &format!("{p}.attn.Wqkv.weight"), 3 * h, h, &mut scratch)?;
-            let wo = load_linear(&file, &format!("{p}.attn.Wo.weight"), h, h, &mut scratch)?;
+            let wqkv = load_linear(&file, &format!("{p}.attn.Wqkv.weight"), 3 * h, h, &mut scratch, quant)?;
+            let wo = load_linear(&file, &format!("{p}.attn.Wo.weight"), h, h, &mut scratch, quant)?;
             let mlp_norm = load_norm(&file, &format!("{p}.mlp_norm.weight"), h)?;
-            let (wi_act, wi_gate) = load_wi_split(&file, &format!("{p}.mlp.Wi.weight"), inter, h, &mut scratch)?;
-            let mlp_wo = load_linear(&file, &format!("{p}.mlp.Wo.weight"), h, inter, &mut scratch)?;
+            let (wi_act, wi_gate) = load_wi_split(&file, &format!("{p}.mlp.Wi.weight"), inter, h, &mut scratch, quant)?;
+            let mlp_wo = load_linear(&file, &format!("{p}.mlp.Wo.weight"), h, inter, &mut scratch, quant)?;
             layers.push(Layer {
                 attn_norm,
                 wqkv,
@@ -409,8 +336,7 @@ impl Granite {
         let h = self.heads * self.head_dim;
         let mut sc = Scratch::new(total_tokens, max_seq, h, self.inter);
         self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut sc.raw_emb, &mut sc.x)?;
-        layer_norm_rows(&sc.x, &self.emb_norm, self.norm_eps, &mut sc.xn);
-        std::mem::swap(&mut sc.x, &mut sc.xn);
+        layer_norm(&mut sc.x, &self.emb_norm, self.norm_eps);
 
         let n_layers = self.layers.len();
         let scale = (self.head_dim as f32).powf(-0.5);
@@ -423,8 +349,8 @@ impl Granite {
         let b = spans.len();
         let mut out = Vec::with_capacity(b);
         for idx in 0..b {
-            let mut cls = vec![0.0f32; h];
-            layer_norm_rows(&sc.x[idx * h..(idx + 1) * h], &self.final_norm, self.norm_eps, &mut cls);
+            let mut cls = sc.x[idx * h..(idx + 1) * h].to_vec();
+            layer_norm(&mut cls, &self.final_norm, self.norm_eps);
             let inv_norm = 1.0 / cls.iter().map(|&v| v * v).sum::<f32>().sqrt();
             for v in &mut cls {
                 *v *= inv_norm;
@@ -447,7 +373,8 @@ impl Granite {
         sc: &mut Scratch,
     ) {
         let xn_slice: &[f32] = if let Some(norm) = &l.attn_norm {
-            layer_norm_rows(&sc.x[..total * h], norm, self.norm_eps, &mut sc.xn[..total * h]);
+            sc.xn[..total * h].copy_from_slice(&sc.x[..total * h]);
+            layer_norm(&mut sc.xn[..total * h], norm, self.norm_eps);
             &sc.xn[..total * h]
         } else {
             &sc.x[..total * h]
@@ -457,6 +384,7 @@ impl Granite {
         let sq = if cls_only { b } else { total };
         let kv_stride = 2 * h;
         let qkv_stride = 3 * h;
+        let half_window = l.local.then_some(self.half_window);
 
         if cls_only {
             // Only each sequence's CLS token (position 0) needs Q, Wo, and MLP on the final layer.
@@ -507,9 +435,6 @@ impl Granite {
                 for hd in 0..self.heads {
                     let off = hd * self.head_dim;
                     let q = &mut q_seq[off..off + self.head_dim];
-                    for v in q.iter_mut() {
-                        *v *= scale;
-                    }
                     rope.apply_inplace(q, 0);
                 }
                 let kv_seq = &mut kv_buf[seq_off * kv_stride..(seq_off + s) * kv_stride];
@@ -521,32 +446,23 @@ impl Granite {
                     }
                 }
                 let y0 = &mut y_cls[idx * h..(idx + 1) * h];
-                let k_end = if l.local { (self.half_window + 1).min(s) } else { s };
-                for hd in 0..self.heads {
-                    let off = hd * self.head_dim;
-                    let q = &q_seq[off..off + self.head_dim];
-                    let mut max_s = f32::NEG_INFINITY;
-                    for t_k in 0..k_end {
-                        let k = &kv_seq[t_k * kv_stride + off..t_k * kv_stride + off + self.head_dim];
-                        let dot = dot_f32(q, k);
-                        sc.scores[t_k] = dot;
-                        if dot > max_s {
-                            max_s = dot;
-                        }
-                    }
-                    let mut sum_exp = 0.0f32;
-                    for score in &mut sc.scores[..k_end] {
-                        *score = (*score - max_s).exp();
-                        sum_exp += *score;
-                    }
-                    let inv_sum = 1.0 / sum_exp;
-                    let dst = &mut y0[off..off + self.head_dim];
-                    for (t_k, &score) in sc.scores[..k_end].iter().enumerate() {
-                        let w = score * inv_sum;
-                        let v = &kv_seq[t_k * kv_stride + h + off..t_k * kv_stride + h + off + self.head_dim];
-                        axpy_f32(dst, v, w);
-                    }
-                }
+                math::run(Attention {
+                    q: q_seq,
+                    q_stride: h,
+                    kv: kv_seq,
+                    kv_stride,
+                    k_off: 0,
+                    v_off: h,
+                    q_start: 0,
+                    q_count: 1,
+                    tokens: s,
+                    h,
+                    head_dim: self.head_dim,
+                    scale,
+                    half_window,
+                    out: y0,
+                    scores: &mut sc.scores,
+                });
             }
             l.wo.matmul(&sc.xn[..b * h], b, &mut sc.x[..b * h], true, &mut sc.xp, &mut sc.matmul);
         } else {
@@ -568,66 +484,41 @@ impl Granite {
                     let (k_all, _) = kv_all.split_at_mut(h);
                     for hd in 0..self.heads {
                         let off = hd * self.head_dim;
-                        let q = &mut q_all[off..off + self.head_dim];
-                        for v in q.iter_mut() {
-                            *v *= scale;
-                        }
-                        rope.apply_inplace(q, t);
+                        rope.apply_inplace(&mut q_all[off..off + self.head_dim], t);
                         rope.apply_inplace(&mut k_all[off..off + self.head_dim], t);
                     }
                 }
                 let out_seq = &mut out[seq_off * h..(seq_off + s) * h];
                 let qkv_ro: &[f32] = qkv_seq;
-                if s >= 16 && rayon::current_num_threads() > 1 {
+                let attend = |q_start: usize, q_count: usize, out: &mut [f32], scores: &mut [f32]| {
+                    math::run(Attention {
+                        q: qkv_ro,
+                        q_stride: qkv_stride,
+                        kv: qkv_ro,
+                        kv_stride: qkv_stride,
+                        k_off: h,
+                        v_off: 2 * h,
+                        q_start,
+                        q_count,
+                        tokens: s,
+                        h,
+                        head_dim: self.head_dim,
+                        scale,
+                        half_window,
+                        out,
+                        scores,
+                    });
+                };
+                if s >= PARALLEL_ATTENTION && rayon::current_num_threads() > 1 {
                     let mid = s / 2;
                     let (out_lo, out_hi) = out_seq.split_at_mut(mid * h);
                     let mut scores_hi = vec![0.0f32; s];
                     rayon::join(
-                        || {
-                            attn_rows(
-                                qkv_ro,
-                                out_lo,
-                                0,
-                                mid,
-                                s,
-                                self.heads,
-                                self.head_dim,
-                                h,
-                                l.local,
-                                self.half_window,
-                                &mut sc.scores[..s],
-                            )
-                        },
-                        || {
-                            attn_rows(
-                                qkv_ro,
-                                out_hi,
-                                mid,
-                                s - mid,
-                                s,
-                                self.heads,
-                                self.head_dim,
-                                h,
-                                l.local,
-                                self.half_window,
-                                &mut scores_hi,
-                            )
-                        },
+                        || attend(0, mid, out_lo, &mut sc.scores),
+                        || attend(mid, s - mid, out_hi, &mut scores_hi),
                     );
                 } else {
-                    attn_rows(
-                        qkv_ro,
-                        out_seq,
-                        0,
-                        s,
-                        s,
-                        self.heads,
-                        self.head_dim,
-                        h,
-                        l.local,
-                        self.half_window,
-                        &mut sc.scores[..s],
-                    );
+                    attend(0, s, out_seq, &mut sc.scores);
                 }
             }
             l.wo.matmul(
@@ -641,7 +532,8 @@ impl Granite {
         }
 
         // MLP: layer_norm -> fused Wi (act * gate) -> mlp_wo + residual.
-        layer_norm_rows(&sc.x[..sq * h], &l.mlp_norm, self.norm_eps, &mut sc.xn[..sq * h]);
+        sc.xn[..sq * h].copy_from_slice(&sc.x[..sq * h]);
+        layer_norm(&mut sc.xn[..sq * h], &l.mlp_norm, self.norm_eps);
         short::fused_glu(
             &sc.xn[..sq * h],
             sq,

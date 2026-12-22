@@ -11,6 +11,7 @@ pub(crate) mod curator_context;
 pub mod entities;
 pub mod get;
 pub(crate) mod insight;
+pub mod inspect;
 pub mod lexical;
 pub mod list;
 pub mod privacy;

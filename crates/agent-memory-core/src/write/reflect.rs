@@ -7,6 +7,8 @@
 //! - `from` is the lesson's evidence: the lesson is `DERIVED_FROM` each memory, each memory
 //!   `EXEMPLIFIES` the lesson (storage §3.4), and a `reflected` event names them. Without a lesson
 //!   the self-report is attached to the `from` memories as late evidence (they are re-appraised);
+//!   With neither a lesson nor `from`, the ratings below still count and the reply's text says that
+//!   the self-report was not kept;
 //! - `helped` refs get a use event (weight 1.0, retrieval practice) and lose their feedback marks
 //!   (F1); `misled` and `irrelevant` leave a mark for any question
 //!   and add no activation; `helped` and `misled` rate the preferences and lessons among them at
@@ -144,7 +146,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         );
     }
     let self_report = input.outcome.is_some() || input.felt.is_some() || input.intensity.is_some();
-    if self_report && input.lesson.is_none() && input.from.is_empty() {
+    let unattached = self_report && input.lesson.is_none() && input.from.is_empty();
+    let rated = !input.helped.is_empty() || !input.misled.is_empty() || !input.irrelevant.is_empty();
+    if unattached && !rated {
         return Err(ApiError::invalid(
             "outcome",
             "an outcome, felt or intensity is attached to the lesson or to the memories in `from`",
@@ -249,6 +253,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let applied = txn.memories(&judged)?.len() as u32;
         let text = match &written {
             Some(w) => format!("ok {}\n", w.r#ref),
+            None if unattached => format!("ok {applied} judged; the outcome was not kept, it needs a lesson\n"),
             None => format!("ok {applied} judged\n"),
         };
         let out = ReflectOutput {

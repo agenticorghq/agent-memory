@@ -39,6 +39,10 @@ name = "engine"
 required-features = ["testkit"]
 
 [[test]]
+name = "inspect"
+required-features = ["testkit"]
+
+[[test]]
 name = "reads"
 required-features = ["testkit"]
 

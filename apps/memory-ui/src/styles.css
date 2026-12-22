@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource-variable/source-serif-4/opsz.css';
+@import '@fontsource-variable/spline-sans-mono/wght.css';
+
+/* Colour carries meaning only: ok = grounded or current, warn = replaced or contested,
+   bad = errors and forbidding rules, past = historical or withheld. Everything else is ink. */
+:root {
+  color-scheme: light;
+  --canvas: #f3f2ef;
+  --panel: #fcfcfb;
+  --raised: #ffffff;
+  --line: #e2e0da;
+  --line-strong: #cbc8c0;
+  --ink: #22211e;
+  --ink-2: #55524c;
+  --ink-3: #6f6b64;
+  --ok: #0b6e4f;
+  --warn: #8a5600;
+  --bad: #a8203a;
+  --past: #596475;
+  --shade: 34 33 30;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #18191a;
+  --panel: #1f2021;
+  --raised: #292b2c;
+  --line: #333638;
+  --line-strong: #4a4e51;
+  --ink: #eceae6;
+  --ink-2: #b9b6af;
+  --ink-3: #98958e;
+  --ok: #5bbf95;
+  --warn: #d9a441;
+  --bad: #ee7c88;
+  --past: #98a5b5;
+  --shade: 0 0 0;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-past: var(--past);
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  /* What an agent believes is set as prose, apart from the tool around it. */
+  --font-serif: 'Source Serif 4 Variable', Georgia, serif;
+  --font-mono: 'Spline Sans Mono Variable', ui-monospace, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.625rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-base text-ink antialiased;
+  }
+  button,
+  select,
+  summary,
+  [role='button'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--ink) 18%, transparent);
+  }
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  dialog::backdrop {
+    background: rgb(var(--shade) / 0.45);
+  }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+@utility belief {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@utility field {
+  @apply h-8 rounded-md border border-line-strong bg-raised px-2.5 text-ink;
+}
+
+@keyframes drawer {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer {
+    animation: drawer 160ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}

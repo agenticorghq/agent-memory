@@ -365,6 +365,9 @@ fn mcp_http_enforces_bearer_auth_bank_isolation_origin_and_size_limits() {
         ),
     );
     assert_eq!(bad_orig.status, 403);
+    // A rebound name sends itself as the host too; this door serves no page that could.
+    let rebound = "OPTIONS /mcp HTTP/1.1\r\nHost: evil.example\r\nOrigin: https://evil.example\r\n\r\n";
+    assert_eq!(send_http(addr, rebound).status, 403);
 
     let ok_opt = send_http(
         addr,

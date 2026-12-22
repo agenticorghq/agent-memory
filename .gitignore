@@ -33,3 +33,6 @@ __pycache__/
 
 # Local release / model packaging artifacts
 dist/
+
+# The Memory Explorer page
+node_modules/

@@ -136,6 +136,9 @@ impl Log {
                 if let Some(ans) = o.answer_status.as_deref() {
                     line["answer_status"] = json!(ans);
                 }
+                if let Some(why) = reply.abstain_reason {
+                    line["abstain_reason"] = json!(why);
+                }
             }
             "Context" => {
                 let o = ContextOutput::decode(data.as_slice()).unwrap_or_default();

@@ -13,34 +13,12 @@
 
 use pulp::{Arch, Simd, WithSimd};
 
+use super::int8::Int8Weight;
+use super::math::{self, Act, Activate};
+pub(crate) use super::pack::PackedInput;
+
 /// Minimum multiply-adds before splitting output tiles across the 2-thread query pool.
 const PARALLEL_THRESHOLD: usize = 1_500_000;
-
-#[derive(Clone, Copy)]
-pub(super) enum Act {
-    Silu,
-    GeluErf,
-}
-
-impl Act {
-    #[inline(always)]
-    fn apply(self, x: f32) -> f32 {
-        match self {
-            Self::Silu => x / (1.0 + (-x).exp()),
-            Self::GeluErf => 0.5 * x * (1.0 + erff_approx(x * std::f32::consts::FRAC_1_SQRT_2)),
-        }
-    }
-}
-
-/// Abramowitz & Stegun 7.1.26 (`|err| <= 1.5e-7`).
-#[inline(always)]
-pub(crate) fn erff_approx(x: f32) -> f32 {
-    let sign = if x < 0.0 { -1.0 } else { 1.0 };
-    let a = x.abs();
-    let t = 1.0 / (1.0 + 0.3275911 * a);
-    let poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
-    sign * (1.0 - poly * (-a * a).exp())
-}
 
 struct QueryLanes;
 impl WithSimd for QueryLanes {
@@ -65,20 +43,24 @@ pub(super) fn preferred_tile_n() -> usize {
     }
 }
 
-/// Preferred max token panel `MR` for packing `x` once per matmul.
-#[inline(always)]
-fn preferred_mr() -> usize {
-    match Arch::new().dispatch(QueryLanes) {
-        16 | 4 => 12,
-        8 => 6,
-        _ => 4,
+/// Tile width for a matrix of `outputs` rows: the native width when it divides them.
+pub(super) fn tile_for(outputs: usize) -> usize {
+    let pref = preferred_tile_n();
+    if outputs % pref == 0 {
+        pref
+    } else if outputs % 16 == 0 {
+        16
+    } else {
+        8
     }
 }
 
 /// Pre-packed linear weight matrix (`tile_n = 2 * F32_LANES`).
 /// - `Bf16Pairs`: `[outputs / tile_n, depth, tile_n / 2]` of `u32`, word `j` = `(hi << 16) | lo`.
 /// - `F32`: `[outputs / tile_n, depth, tile_n]` of `f32`.
+/// - `Int8`: four weights per `u32` word (see [`super::int8`]).
 pub(crate) enum PackedWeight {
+    Int8(Int8Weight),
     Bf16Pairs {
         data: Vec<u32>,
         outputs: usize,
@@ -93,72 +75,9 @@ pub(crate) enum PackedWeight {
     },
 }
 
-/// Reusable pre-packed activations (`[panel_offsets, depth, panel_mr]`) shared across threads
-/// without per-block repacking or strided cache-line misses.
-pub(crate) struct PackedInput {
-    buf: Vec<f32>,
-    panels: Vec<(usize, usize, usize)>, // (token_start, mr, buf_offset)
-}
-
-impl PackedInput {
-    pub(crate) fn new() -> Self {
-        Self {
-            buf: Vec::new(),
-            panels: Vec::new(),
-        }
-    }
-
-    pub(super) fn pack(&mut self, x: &[f32], tokens: usize, depth: usize) {
-        let max_mr = preferred_mr();
-        self.buf.clear();
-        self.buf.reserve(tokens * depth);
-        self.panels.clear();
-        let mut t = 0usize;
-        while t < tokens {
-            let rem = tokens - t;
-            let mr = if max_mr >= 12 && rem >= 12 {
-                12
-            } else if max_mr >= 8 && rem >= 8 {
-                8
-            } else if max_mr >= 6 && rem >= 6 {
-                6
-            } else if rem >= 4 {
-                4
-            } else if rem >= 2 {
-                2
-            } else {
-                1
-            };
-            let off = self.buf.len();
-            self.panels.push((t, mr, off));
-            if mr == 1 {
-                self.buf.extend_from_slice(&x[t * depth..(t + 1) * depth]);
-            } else {
-                let start = self.buf.len();
-                self.buf.resize(start + depth * mr, 0.0);
-                let dst = &mut self.buf[start..];
-                for r in 0..mr {
-                    let row = &x[(t + r) * depth..(t + r + 1) * depth];
-                    for (k, &val) in row.iter().enumerate() {
-                        dst[k * mr + r] = val;
-                    }
-                }
-            }
-            t += mr;
-        }
-    }
-}
-
 impl PackedWeight {
-    pub(super) fn from_bf16_le_bytes(raw: &[u8], outputs: usize, depth: usize) -> Self {
-        let pref = preferred_tile_n();
-        let tile_n = if outputs % pref == 0 {
-            pref
-        } else if outputs % 16 == 0 {
-            16
-        } else {
-            8
-        };
+    pub(crate) fn from_bf16_le_bytes(raw: &[u8], outputs: usize, depth: usize) -> Self {
+        let tile_n = tile_for(outputs);
         Self::from_bf16_le_bytes_tiled(raw, outputs, depth, tile_n)
     }
 
@@ -196,15 +115,25 @@ impl PackedWeight {
         }
     }
 
+    /// Quantizes f32 rows to per-output INT8 at load time.
+    pub(crate) fn from_f32_rows_int8(raw: &[f32], outputs: usize, depth: usize) -> Self {
+        Self::Int8(Int8Weight::quantize(outputs, depth, tile_for(outputs), |o, row| {
+            row.copy_from_slice(&raw[o * depth..(o + 1) * depth]);
+        }))
+    }
+
+    /// Quantizes little-endian BF16 rows to per-output INT8 at load time.
+    pub(crate) fn from_bf16_le_bytes_int8(raw: &[u8], outputs: usize, depth: usize) -> Self {
+        assert_eq!(raw.len(), outputs * depth * 2);
+        Self::Int8(Int8Weight::quantize(outputs, depth, tile_for(outputs), |o, row| {
+            for (v, b) in row.iter_mut().zip(raw[o * depth * 2..(o + 1) * depth * 2].chunks_exact(2)) {
+                *v = f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16);
+            }
+        }))
+    }
+
     pub(crate) fn from_f32_rows(raw: &[f32], outputs: usize, depth: usize) -> Self {
-        let pref = preferred_tile_n();
-        let tile_n = if outputs % pref == 0 {
-            pref
-        } else if outputs % 16 == 0 {
-            16
-        } else {
-            8
-        };
+        let tile_n = tile_for(outputs);
         assert_eq!(outputs % tile_n, 0, "outputs {outputs} must be a multiple of {tile_n}");
         assert_eq!(raw.len(), outputs * depth);
         let blocks = outputs / tile_n;
@@ -233,18 +162,21 @@ impl PackedWeight {
 
     pub(super) fn outputs(&self) -> usize {
         match self {
+            Self::Int8(w) => w.outputs,
             Self::Bf16Pairs { outputs, .. } | Self::F32 { outputs, .. } => *outputs,
         }
     }
 
     pub(super) fn depth(&self) -> usize {
         match self {
+            Self::Int8(w) => w.depth,
             Self::Bf16Pairs { depth, .. } | Self::F32 { depth, .. } => *depth,
         }
     }
 
     pub(super) fn tile_n(&self) -> usize {
         match self {
+            Self::Int8(w) => w.tile_n,
             Self::Bf16Pairs { tile_n, .. } | Self::F32 { tile_n, .. } => *tile_n,
         }
     }
@@ -320,6 +252,7 @@ impl PackedWeight {
     ) {
         let arch = Arch::new();
         match self {
+            Self::Int8(w) => w.run_block_range(xp, blocks, y, y_stride, add),
             Self::Bf16Pairs { data, depth, tile_n, .. } => {
                 let half = *tile_n / 2;
                 let stride = *depth * half;
@@ -413,13 +346,18 @@ fn run_fused_glu_range(
     for (idx, b) in blocks.enumerate() {
         wi_act.run_block_range_packed(xp, b..(b + 1), &mut a_buf, tile_n, false);
         wi_gate.run_block_range_packed(xp, b..(b + 1), &mut g_buf, tile_n, false);
+        math::run(Activate {
+            act,
+            rows: &mut a_buf,
+            bias: None,
+        });
         let col = idx * tile_n;
         for t in 0..tokens {
             let dst = &mut out[t * out_stride + col..t * out_stride + col + tile_n];
             let a_row = &a_buf[t * tile_n..(t + 1) * tile_n];
             let g_row = &g_buf[t * tile_n..(t + 1) * tile_n];
             for j in 0..tile_n {
-                dst[j] = act.apply(a_row[j]) * g_row[j];
+                dst[j] = a_row[j] * g_row[j];
             }
         }
     }

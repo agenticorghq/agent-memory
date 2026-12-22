@@ -168,6 +168,9 @@ impl WriteTxn for Txn<'_> {
             if let Some(a) = ch.appraisal {
                 m.appraisal = a;
             }
+            if let Some(t) = &ch.tags {
+                m.tags.clone_from(t);
+            }
             if let Some(s) = ch.stale {
                 m.stale = s;
             }

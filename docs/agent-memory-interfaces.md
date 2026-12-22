@@ -104,7 +104,7 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 | Field | Meaning |
 | --- | --- |
 | `idempotency_key` | ≤ 128 bytes. The caller is the pair (credential, agent store): the device, admin key or issued token, not the short-lived access token, so a renewal keeps the caller. A repeat by the same caller within 24 h with the same input returns the stored response; the same key with a different input answers `conflict`; refused calls are not stored and may be retried with the key ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency)). On HTTP it may also come from the `Idempotency-Key` header. Operations that act on no agent store are not replayed: `agent create` with an existing `agent_id` answers `conflict` (§8.16) |
-| `dry_run` | Validate and authorize, return what would change, write nothing |
+| `dry_run` | Validate and authorize, return what would change, write nothing. A read answers as usual and leaves no trace: no use event, exposure or metric |
 | `render` | `none` (typed data only), `text` (compact text in `data.text` and the frame's `rendered`), `json` (AMP-JSON in `rendered`). Absent: `none` for hosts and on the HTTP/JSON API, `text` for the light CLI. HTTP clients render typed data themselves and may ask for `text` (in `data.text`); `json` adds nothing over HTTP and is treated as `none` ([server and CLI §4.5](agent-memory-server-and-cli.md#45-httpjson-api-p3b)) |
 | `agent` | The agent store this call is about: fixed by an agent credential (the server answers `not_found` when it names another agent, or an archived or unknown one); any agent for an admin. An agent credential may leave it empty: empty means the credential's own agent. The light CLI fills it by identity resolution ([access §4](agent-memory-access.md#4-identity-resolution)), and raises `forbidden` itself, before any call, when an explicit `--agent` differs from the agent of an injected token |
 | `session` | `{id, parent?, label?, model?, kind?, title?, link?, fork_of?}`: instance or sub-agent, for working memory and provenance; `model` is honoured for calibration only on an admin connection. **T1 (round 27)**: a session is a thread of the one agent: `kind` (`main`, `thread`, `subagent`, `task`; absent: `main`), `title` (≤ 128 bytes), `link` (≤ 512 bytes: the host's locator to reopen the thread, opaque here) and `fork_of {session, episode?, seq?}` (the parent session and the message the fork copied up to). Fields a later call leaves out keep the session's; the fork point is set once. A session's thread fields name where each of its memories was learned ([§8.11](#811-get-and-list)) |
@@ -669,7 +669,8 @@ written through the intake path with origin `remember` (the agent's own words, n
 `active` at once (no staging before P2), with `outcome`, `felt` and `intensity` as its calibrated
 self-report; `from` adds the `DERIVED_FROM` and `EXEMPLIFIES` links and a `reflected` event naming
 the evidence. Without a lesson, a self-report needs `from`: it is attached to those memories as late
-evidence and they are re-appraised. `helped` gives a use event (1.0); `misled` and `irrelevant` add
+evidence and they are re-appraised. With ratings but neither of them, the ratings count and `text`
+says that the outcome was not kept (v2.2; before, the whole call was refused). `helped` gives a use event (1.0); `misled` and `irrelevant` add
 no activation and leave a feedback mark for any question (F1, §8.14); `helped` clears the marks;
 `feedback_applied` counts the memories judged. Prompt mode (no arguments) is built in C5; `core`
 or `facet` answers `unsupported` (P3b's emergent identity).
@@ -1818,7 +1819,9 @@ message RecallQualityMetrics { uint64 total = 1; uint64 hits = 2; uint64 empty =
                                uint64 conflicts_flagged = 9; uint64 supersessions = 10; }
 message CuratorMetrics { uint32 queue_depth = 1; uint32 dead_jobs = 2; uint64 episodes_distilled = 3;
                          uint64 lessons_distilled = 4; double distill_p50_ms = 5; double distill_p95_ms = 6;
-                         string verifier_state = 7; string curator_state = 8; uint64 process_rss_bytes = 9; }
+                         string verifier_state = 7; string curator_state = 8; uint64 process_rss_bytes = 9;
+                         optional uint64 rem_rounds = 10; optional uint64 rem_merged = 11;   // v2.2: background review, absent until a round runs
+                         optional uint64 rem_procedures = 12; }
 message RuntimeMetrics { repeated VerbMetrics verbs = 1; optional RecallQualityMetrics recall_quality = 2;
                          optional CuratorMetrics curator = 3; }
 message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;
@@ -2037,7 +2040,7 @@ message SubscribeInput { repeated string agents = 1; bool all = 2; repeated Even
 
 Each method's option carries `cli`, `primary_field`, `role`, `writes`, `audience`, `phase` and the
 `fan_out`, `streaming` and `store_scoped` markers; `use_when` and `examples` are omitted here for brevity and come
-from §7 and §8. 80 methods. Each method's HTTP route is `POST /v1/` plus its `cli` words joined
+from §7 and §8. 81 methods. Each method's HTTP route is `POST /v1/` plus its `cli` words joined
 by `-` (`note append` → `/v1/note-append`), generated, never written by hand.
 
 ```proto

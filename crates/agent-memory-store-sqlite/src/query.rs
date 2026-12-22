@@ -3,7 +3,7 @@
 //! order and paging. Tags and the exact-term text match run in the core's functions on the rows
 //! SQL selects, so both backends answer alike.
 
-use agent_memory_core::model::query::{group_counts, text_matches};
+use agent_memory_core::model::query::{group_counts, text_matches, Standing};
 use agent_memory_core::storage::*;
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection};
@@ -49,6 +49,34 @@ pub(crate) fn filter_sql(f: &MemoryFilter, sql: &mut String, args: &mut Vec<Valu
     }
     if !f.include_personal {
         sql.push_str(" AND m.sensitivity = 0");
+    }
+}
+
+/// How `m` stands to other memories: `supersedes` is a column (the first memory replaced) and a
+/// link (every one), so both are read.
+fn standing_sql(s: Standing, f: &MemoryFilter, sql: &mut String, args: &mut Vec<Value>) {
+    let (replaced, contradicts) = (LinkType::Supersedes.as_int(), LinkType::Contradicts.as_int());
+    match s {
+        Standing::Superseded => sql.push_str(&format!(
+            " AND (EXISTS (SELECT 1 FROM memories n WHERE n.supersedes_rid = m.rid)
+               OR EXISTS (SELECT 1 FROM links l WHERE l.to_rid = m.rid AND l.type = {replaced}))"
+        )),
+        Standing::Replaces(old) => {
+            sql.push_str(&format!(
+                " AND (m.supersedes_rid = ? OR m.rid IN (SELECT from_rid FROM links WHERE to_rid = ? AND type = {replaced}))"
+            ));
+            args.extend([Value::Integer(old.0 as i64), Value::Integer(old.0 as i64)]);
+        }
+        // Inside the subquery `m` is the other side, which passes the same filter.
+        Standing::Contested => {
+            for (this, other, joint) in [("from_rid", "to_rid", " AND m.rid IN ("), ("to_rid", "from_rid", " UNION ")] {
+                sql.push_str(&format!(
+                    "{joint}SELECT l.{this} FROM links l JOIN memories m ON m.rid = l.{other} WHERE l.type = {contradicts}"
+                ));
+                filter_sql(f, sql, args);
+            }
+            sql.push(')');
+        }
     }
 }
 
@@ -123,6 +151,9 @@ fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
     if let Some(a) = &q.anchor {
         sql.push_str(" AND m.source_anchor = ?");
         args.push(Value::Text(a.clone()));
+    }
+    if let Some(s) = q.standing {
+        standing_sql(s, &q.filter, &mut sql, &mut args);
     }
     if let Some(s) = q.stale {
         sql.push_str(" AND m.stale = ?");

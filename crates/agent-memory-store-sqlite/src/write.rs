@@ -241,6 +241,8 @@ impl WriteTxn for SqliteWriteTxn {
             if let Some(s) = ch.stage {
                 sets.push("stage = ?");
                 args.push(V::Integer(s.as_int()));
+                self.tally
+                    .change(self.conn.as_ref().expect("open"), ch.rid.0 as i64, Some(s.as_int()))?;
             }
             if let Some(t) = ch.tier {
                 sets.push("tier = ?");
@@ -286,11 +288,11 @@ impl WriteTxn for SqliteWriteTxn {
                 sets.push("support_count = support_count + ?");
                 args.push(V::Integer(i64::from(n)));
             }
-            args.push(V::Integer(ch.rid.0 as i64));
-            if let Some(s) = ch.stage {
-                self.tally
-                    .change(self.conn.as_ref().expect("open"), ch.rid.0 as i64, Some(s.as_int()))?;
+            if let Some(t) = &ch.tags {
+                sets.push("tags = ?");
+                args.push(V::Text(json::array(t)));
             }
+            args.push(V::Integer(ch.rid.0 as i64));
             let sql = format!("UPDATE memories SET {} WHERE rid = ?", sets.join(", "));
             let changed = self.exec("update_memories", &sql, rusqlite::params_from_iter(args))?;
             if changed == 0 {

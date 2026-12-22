@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use super::{
+    abstain::AbstainReason,
     episodes::{Snippet, Speakers},
     trace::{Operator, ReviewTrace},
 };
@@ -64,13 +65,13 @@ pub(super) fn decide(
         return Ok(Decision::Answerable);
     }
     if rows.is_empty() && snippets.is_empty() {
-        return Ok(Decision::Abstain);
+        return Ok(Decision::Abstain(AbstainReason::NoCandidates));
     }
 
     let head_cap = if plan.intent == plan::Intent::Label { 64 } else { 24 };
     let head = &rows[..rows.len().min(head_cap)];
     let Some(scoped) = scope::resolve(txn, plan.query, head, named, requested, historical, link_scope)? else {
-        return Ok(Decision::Abstain);
+        return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty));
     };
 
     if !plan.factual() {

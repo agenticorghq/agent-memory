@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "v2/**"]
+    branches: [main, "v2/**", "v2.2/**"]
   pull_request:
   workflow_dispatch:
 
@@ -35,6 +35,30 @@ jobs:
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           /tmp/gitleaks detect --source . --redact --no-banner
 
+  memory-ui:
+    name: Memory Explorer page
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (SHA-256 git object-format safe)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch origin "${GITHUB_SHA}" || git fetch origin "+${GITHUB_REF}:refs/remotes/origin/ci-head"
+          git checkout --detach "${GITHUB_SHA}" 2>/dev/null || git checkout --detach FETCH_HEAD
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Typecheck & build
+        working-directory: apps/memory-ui
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
   rust-gates:
     name: Format, codegen, engineering & tests
     runs-on: ubuntu-latest
@@ -66,11 +90,14 @@ jobs:
 
       - name: Core, embed, extract, CLI & server unit/integration tests
         run: |
-          cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile
+          cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile --test abstain_reasons
+          cargo test --locked -p agent-memory-testkit --test feedback_turns --test reflect --test reader_pressure
+          cargo test --locked -p agent-memory-core --features testkit --test inspect --test recall_deadline --test distill --test rem_consolidation
+          cargo test --locked -p agent-memory-proto --lib
           cargo test --locked -p agent-memory-embed --lib
           cargo test --locked -p agent-memory-extract
           cargo test --locked -p agent-memory-cli
-          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test mcp_http --test slice1_hardening --test slice1_amp_vectors
+          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test mcp_http --test inspect_http --test slice1_hardening --test slice1_amp_vectors
           cargo test --locked -p agent-memory-testkit --lib latency_store
           cargo test --locked -p agent-memory-bench --bin agent-memory-bench fleet
 

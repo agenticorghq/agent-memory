@@ -37,6 +37,21 @@ pub struct ReconcileReport {
     pub procedures_upserted: u32,
     pub rejected: u32,
     pub refs: Vec<String>,
+    /// Memories this wrote, so the caller can cite what they were learned from.
+    pub created: Vec<MemRid>,
+}
+
+/// Who the actions are applied for, and the session they were learned in.
+#[derive(Debug, Clone, Copy)]
+pub struct Author<'a> {
+    pub name: &'a str,
+    pub session: Option<&'a str>,
+}
+
+impl<'a> From<&'a str> for Author<'a> {
+    fn from(name: &'a str) -> Self {
+        Self { name, session: None }
+    }
 }
 
 fn is_new_alias(r: &str) -> bool {
@@ -89,7 +104,7 @@ fn build_memory(
     triple: Option<RawTriple>,
     valid_from: Millis,
     supersedes: Option<MemRid>,
-    actor: &str,
+    by: Author<'_>,
 ) -> Result<NewMemory, ApiError> {
     let id = ids.uuid_v7(now);
     let (authority, stored_kind) = kind.authority_and_stored();
@@ -124,7 +139,7 @@ fn build_memory(
         confidence: 0.85,
         stack: None,
         epoch,
-        session: None,
+        session: by.session.map(Into::into),
         trajectory: None,
         supersedes,
         valid_from,
@@ -133,7 +148,7 @@ fn build_memory(
         retired_at: None,
         appraisal: Appraisal::default(),
         tags: vec![],
-        created_by: actor.to_string(),
+        created_by: by.name.to_string(),
         has_detail: false,
         source: None,
         stale: false,
@@ -187,9 +202,9 @@ pub fn apply_actions(
     actions: &[CuratorAction],
     ids: &Arc<dyn IdSource>,
     now: Millis,
-    actor: &str,
+    by: Author<'_>,
 ) -> Result<ReconcileReport, ApiError> {
-    apply_actions_for_source(txn, actions, ids, now, actor, None)
+    apply_actions_for_source(txn, actions, ids, now, by, None)
 }
 
 /// Applies [`CuratorAction`]s for a raw unstored `observation`. If any action references `"NEW"`
@@ -202,7 +217,7 @@ pub fn apply_observation_actions(
     actions: &[CuratorAction],
     ids: &Arc<dyn IdSource>,
     now: Millis,
-    actor: &str,
+    by: Author<'_>,
 ) -> Result<ReconcileReport, ApiError> {
     let needs_anchor = !observation.trim().is_empty()
         && actions.iter().any(|a| match a {
@@ -223,7 +238,7 @@ pub fn apply_observation_actions(
             None,
             now,
             None,
-            actor,
+            by,
         )?;
         let rid = txn.insert_memories(std::slice::from_ref(&nm))?[0];
         nm.memory.rid = rid;
@@ -232,7 +247,9 @@ pub fn apply_observation_actions(
     } else {
         None
     };
-    apply_actions_for_source(txn, actions, ids, now, actor, anchor.as_ref())
+    let mut report = apply_actions_for_source(txn, actions, ids, now, by, anchor.as_ref())?;
+    report.created.extend(anchor.map(|m| m.rid));
+    Ok(report)
 }
 
 /// Validates and applies [`CuratorAction`]s, optionally anchored to an already-stored active
@@ -246,7 +263,7 @@ pub fn apply_actions_for_source(
     actions: &[CuratorAction],
     ids: &Arc<dyn IdSource>,
     now: Millis,
-    actor: &str,
+    by: Author<'_>,
     source_memory: Option<&Memory>,
 ) -> Result<ReconcileReport, ApiError> {
     let mut report = ReconcileReport::default();
@@ -285,11 +302,12 @@ pub fn apply_actions_for_source(
                     triple.clone(),
                     valid_from_ms.unwrap_or(now),
                     None,
-                    actor,
+                    by,
                 )?;
                 let r#ref = nm.memory.r#ref.clone();
                 let rid = txn.insert_memories(&[nm])?[0];
                 txn.enqueue(&[jobs::intake_job(JobKind::Encode, rid, Trust::Agent, now)])?;
+                report.created.push(rid);
                 report.added += 1;
                 report.refs.push(r#ref);
             }
@@ -358,7 +376,7 @@ pub fn apply_actions_for_source(
                         triple.clone(),
                         now,
                         Some(old.rid),
-                        actor,
+                        by,
                     )?;
                     let r#ref = nm.memory.r#ref.clone();
                     let new_rid = txn.insert_memories(&[nm])?[0];
@@ -377,6 +395,7 @@ pub fn apply_actions_for_source(
                         created_at: now,
                     }])?;
                     txn.enqueue(&[jobs::intake_job(JobKind::Encode, new_rid, Trust::Agent, now)])?;
+                    report.created.push(new_rid);
                     report.superseded += 1;
                     report.refs.push(r#ref);
                 }
@@ -460,7 +479,7 @@ pub fn apply_actions_for_source(
                     None,
                     now,
                     old_proc.as_ref().map(|m| m.rid),
-                    actor,
+                    by,
                 )?;
                 let r#ref = nm.memory.r#ref.clone();
                 let new_rid = txn.insert_memories(&[nm])?[0];
@@ -480,6 +499,7 @@ pub fn apply_actions_for_source(
                     }])?;
                 }
                 txn.enqueue(&[jobs::intake_job(JobKind::Encode, new_rid, Trust::Agent, now)])?;
+                report.created.push(new_rid);
                 report.procedures_upserted += 1;
                 report.refs.push(r#ref);
             }
@@ -503,7 +523,7 @@ pub fn apply_actions_for_source(
                     txn,
                     ids,
                     now,
-                    actor,
+                    by.name,
                     Facet::Relationship,
                     Some(cp_rid),
                     summary.trim(),
@@ -535,7 +555,7 @@ pub fn apply_actions_for_source(
                     txn,
                     ids,
                     now,
-                    actor,
+                    by.name,
                     *facet,
                     None,
                     text.trim(),
@@ -585,7 +605,7 @@ fn propose_core(
     privacy: &Privacy,
 ) -> Result<Option<String>, ApiError> {
     let before = self_model::build_scoped(txn, now, privacy)?;
-    let nm = build_memory(txn, ids, now, Kind::Fact, text.to_string(), about, None, now, None, actor)?;
+    let nm = build_memory(txn, ids, now, Kind::Fact, text.to_string(), about, None, now, None, actor.into())?;
     if self_model::blocking_rule(txn, &nm.memory, active_rules, now, privacy)?.is_some() {
         return Ok(None);
     }
@@ -704,10 +724,18 @@ pub fn handle(ctx: &mut crate::dispatch::Ctx, raw: &[u8]) -> Result<crate::dispa
     let ids = ctx.engine.ids().clone();
     let obs_owned = text.to_string();
     let actor = format!("curator:{}", ctx.caller.credential);
+    let session = ctx.session_write()?;
     let recorded = Arc::new(std::sync::Mutex::new((0u64, 0u64)));
     let recorded_inner = recorded.clone();
     let (applied, revision) = crate::dispatch::idempotency::write(ctx, crate::runtime::lanes::Priority::Foreground, move |txn| {
-        let rep = apply_observation_actions(txn, &obs_owned, &actions, &ids, now, &actor)?;
+        if let Some(s) = &session {
+            crate::write::threads::upsert(txn, s)?;
+        }
+        let by = Author {
+            name: &actor,
+            session: session.as_ref().map(|s| s.id.as_str()),
+        };
+        let rep = apply_observation_actions(txn, &obs_owned, &actions, &ids, now, by)?;
         if let Ok(mut g) = recorded_inner.lock() {
             *g = (u64::from(rep.conflicts_flagged), u64::from(rep.superseded));
         }

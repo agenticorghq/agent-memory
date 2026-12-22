@@ -59,20 +59,49 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 
 ```toml
 [embedding]
-unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~195 MiB) to avoid ~1.4s idle reload spikes
+unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~90 MiB with INT8 weights) to avoid idle reload spikes
+quant = "int8"               # "bf16" holds the original weights at twice the size
 
 [recall]
+# verifier_quant = "int8"   # default "bf16" (exact weights): about 30 MiB more while loaded, and more accurate
 verify_on_read = false
+verifier_unload_after_minutes = 15  # Load on the first background check, unload after 15m idle; 0 = always loaded
 
 [curator]
 mode = "local"
 threads = 2                  # Keep background Curator from starving live Recall threads
 auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
-unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle (~324 MiB idle RSS); 0 = always warm
+unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle; 0 = always warm
 
 [worker]
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
+
+With the verifier and the curator idle, the daemon holds about **110 MiB** (`granite-r2` stays loaded).
+`verifier_unload_after_minutes` defaults to 15 here and to 0 (always loaded) with `verify_on_read = true`.
+If you set it there anyway, reads during a reload skip verification and report `verifier_late`.
+`AGENT_MEMORY_VERIFIER_UNLOAD_MINUTES` overrides the file.
+
+#### Background review of older memories (off by default)
+```toml
+[curator]
+rem_interval_minutes = 60    # 0 (default) = off
+```
+Every interval, each agent gets a short round that continues where the last one stopped and gives every
+memory a second look. Two memories are compared only when each is the other's closest match
+in meaning in the whole bank. If they say the same thing, or the newer one updates the older one, the
+older one's `valid_to` is closed: `as_of` reads still return it, and nothing is deleted. A fix that was
+needed twice can become a lesson. The model only chooses; the text that stays is always one the bank
+already held. Rules, external and pinned memories, events and forgotten people are left alone.
+
+- It needs the curator to recognize duplicates. With the verifier alone it only closes outdated facts.
+- A round starts no new review after 2 seconds, but finishes the one it is in. On 4 free vCPUs rounds took
+  3 seconds on average and 6.6 at most; on a busy CPU a round can take over 10. `Recall` does not wait for it.
+- A round reviews about 6 memories, so a large bank takes many rounds to walk the first time. Afterwards
+  only new memories are reviewed.
+- Each round loads the models if they are idle. An interval shorter than `unload_after_minutes` keeps
+  them in memory.
+- `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
 ### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
 - **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).
@@ -105,6 +134,20 @@ Start the daemon:
 ```sh
 agent-memoryd serve
 ```
+
+### On a machine that also runs heavy CPU work
+
+When builds or other jobs keep every core busy, Recall slows down because it gets less CPU time. Give
+the daemon more weight than the other work. With systemd, in the unit of the service:
+
+```ini
+[Service]
+CPUWeight=1000
+```
+
+In a container, raise its CPU shares. If you do this, `[embedding] query_threads = 1` also helps: in
+our test the loaded p95 was 45 ms, against 60 ms with neither setting. Without the extra weight, keep
+the default of two threads. Numbers are in [v2.2 results](plans/v2.2-results.md).
 
 ---
 
@@ -192,8 +235,15 @@ Or issue a short-lived (up to 24h) AMP token via `agent-memoryd token issue <age
 `agent-memory status --format json` (and AMP `Status`) exposes structured `metrics` with **zero raw memory text or secrets**:
 - `verbs`: per-verb call counts, p50/p95 latency (ms), and error-code counts (`Recall`, `Context`, `Remember`, `Capture`, `Reconcile`, `AgentDelete`, `AgentExport`, `AgentImport`, etc.).
 - `recall`: hit vs empty count, `answer_status` breakdown (`answerable`, `conflict`, `abstain`, `ambiguous`), `Reflect` `helped` vs `misled` counts, and background conflict/supersession totals.
-- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, process RSS (`rss_bytes`), and loaded model states.
+- `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, background review rounds and what they closed, process RSS (`rss_bytes`), and loaded model states.
 - **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
+
+To alert on latency, run this on a schedule over the dogfood log (`[dogfood] log = true`). It exits 1
+when Recall is over a limit:
+```sh
+agent-memoryd dogfood report --since 1h --check-slo --max-p50-ms 25 --max-p95-ms 75 --max-vector-late-pct 1
+```
+The same report counts why Recall abstained (`abstain_reasons`).
 
 ### Pre-Release Pilot vs Official Release Telemetry (`[dogfood]`)
 ```toml
@@ -203,6 +253,32 @@ text = false   # Official release default: metadata-only (text fields replaced b
 # text = true  # Pre-release internal pilot diagnostic opt-in: captures Recall/Context/Remember/Capture/Reconcile text
                # STRICT INVARIANT: every logged text string still passes through secret redaction first.
 ```
+
+### Memory Explorer (`[inspect_http]`)
+An opt-in page and JSON API for looking at what an agent remembers: live service numbers, the memory stream with time travel, the entity graph, where each memory came from, and a Recall lab. It has its own listener and is off by default ([pictures](plans/v2.2-ui-preview)).
+```sh
+(cd apps/memory-ui && npm ci && npm run build)      # once; writes the self-contained dist/
+agent-memoryd serve --inspect-http-listen 127.0.0.1:8444 --inspect-http-no-tls \
+  --inspect-http-static apps/memory-ui/dist
+agent-memoryd ui login                              # prints the address to open, good for one minute
+```
+The same as configuration, here for a network address:
+```toml
+[inspect_http]
+listen = "0.0.0.0:8444"                 # "off" is the default
+tls = true                              # tls = false is refused anywhere but 127.0.0.1 / ::1
+# tls_cert = "/path/to/fullchain.pem"   # without these the server's own pinned certificate is used
+# tls_key = "/path/to/privkey.pem"
+static_dir = "/opt/agent-memory/memory-ui"
+public_url = "https://memory.example.com:8444"   # what `ui login` prints; needed behind a proxy or for 0.0.0.0
+# allowed_origins = ["https://tools.example.com"]   # only for a page served from another address
+
+[dogfood]
+log = true                              # gives the overview its 1 h / 24 h / 7 d windows
+```
+- **Who sees what:** an admin sees every bank. An agent's `amk_` key or token sees its own bank and gets `403` for any other. Programs send `Authorization: Bearer <token>` to `/api/inspect/*`; the page holds an `HttpOnly` cookie instead ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)).
+- **Looking leaves no trace:** nothing opened or tried in the inspector changes what agents recall, the metrics or the logs. Pin, feedback and forget do change memory, and each is a row of the access log.
+- **Admin sessions** read for up to 8 hours and write for 5 minutes after the login; log in again to write.
 
 ### Direct AMP v1 Host Integration & Bank Cloning
 Hosts implementing the binary AMP v1 wire protocol directly (e.g., Unix socket `Hello` → P-256 `Auth` → `Call.json_request` / `Render::Json`, `AgentExport` streaming with `blake3` footer verification, and non-destructive bank cloning via `AgentImport(as_agent = "<new_bank_id>")`) can validate byte-exact framing against [docs/amp-v1-wire-vectors.md](amp-v1-wire-vectors.md) and [docs/fixtures/amp-v1-golden-vectors.json](fixtures/amp-v1-golden-vectors.json).

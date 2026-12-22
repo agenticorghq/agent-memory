@@ -20,9 +20,11 @@ pub mod extract_worker;
 pub mod fleet;
 pub mod gateway;
 pub mod hooks;
+pub mod http;
 pub mod identity;
 pub mod init;
 pub mod inproc;
+pub mod inspect_http;
 pub mod layout;
 pub mod listener;
 pub mod mcp_http;
@@ -33,6 +35,7 @@ pub mod pipeline;
 pub mod pool;
 #[cfg(feature = "embed")]
 pub mod rerank_loader;
+pub mod review_worker;
 pub mod runtime;
 pub mod setup;
 pub mod sweep;
@@ -41,6 +44,7 @@ pub mod util;
 
 pub use conn::Limits;
 pub use gateway::{ConnInfo, Credential, Gateway, Payload, ServerInfo, Transport};
+pub use inspect_http::InspectHttpConfig;
 pub use layout::{Layout, Settings};
 pub use mcp_http::McpHttpConfig;
 pub use runtime::{start, BackendChoice, Running, ServeConfig};

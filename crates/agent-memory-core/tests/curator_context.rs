@@ -558,3 +558,57 @@ fn recall_rescues_high_cosine_multiword_label_while_keeping_short_labels_strict(
     assert_eq!(short_label.answer_status.as_deref(), Some("abstain"));
     assert!(short_label.memories.is_empty());
 }
+
+/// Every pair gets the same support, or an error for `None`.
+struct FixedVerifier(Option<f32>);
+
+impl agent_memory_core::ports::Verifier for FixedVerifier {
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<agent_memory_core::ports::VerifierScores>, EmbedError> {
+        let support = self.0.ok_or_else(|| EmbedError("broken".into()))?;
+        Ok(vec![
+            agent_memory_core::ports::VerifierScores {
+                support,
+                absent: 1.0 - support,
+                ..Default::default()
+            };
+            pairs.len()
+        ])
+    }
+}
+
+#[test]
+fn a_phrase_without_shared_words_is_judged_by_the_verifier_not_by_cosine() {
+    for (support, status, degraded) in [
+        (Some(0.02), "abstain", false),
+        (Some(0.97), "answerable", false),
+        // A verifier that fails is reported; it does not pass for "nothing in memory".
+        (None, "answerable", true),
+    ] {
+        let engine = Engine::open(
+            EngineConfig::default(),
+            Arc::new(MemoryBackend::new()),
+            Arc::new(VirtualClock::new(T0)),
+            Arc::new(SeqIds::new(130)),
+        )
+        .with_embedder(Arc::new(SemanticMockEmbedder::new()))
+        .with_verifier(Arc::new(FixedVerifier(support)));
+        create_agent(&engine, &Caller::admin("adm_test"));
+        let agent = Caller::agent(AGENT, "dev_1");
+        remember(&engine, &agent, "The Cobalt telemetry sink runs on port 4318.");
+        agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+        let input = RecallInput {
+            query: Some("blue metric receiver endpoint".into()),
+            ..Default::default()
+        };
+        let reply = engine.handle(&agent, "Recall", &encode_req(meta(), input)).raw();
+        let out = RecallOutput::decode(reply.data.unwrap_or_default().as_slice()).unwrap();
+        assert_eq!(out.answer_status.as_deref(), Some(status), "support {support:?}");
+        assert_eq!(out.memories.is_empty(), status == "abstain");
+        let seen = reply.meta.unwrap_or_default().degraded;
+        assert_eq!(seen.iter().any(|d| d == "verifier_unavailable"), degraded, "{seen:?}");
+    }
+}

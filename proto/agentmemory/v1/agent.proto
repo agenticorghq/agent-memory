@@ -175,7 +175,9 @@ message RecallQualityMetrics { uint64 total = 1; uint64 hits = 2; uint64 empty =
                                uint64 conflicts_flagged = 9; uint64 supersessions = 10; }
 message CuratorMetrics { uint32 queue_depth = 1; uint32 dead_jobs = 2; uint64 episodes_distilled = 3;
                          uint64 lessons_distilled = 4; double distill_p50_ms = 5; double distill_p95_ms = 6;
-                         string verifier_state = 7; string curator_state = 8; uint64 process_rss_bytes = 9; }
+                         string verifier_state = 7; string curator_state = 8; uint64 process_rss_bytes = 9;
+                         optional uint64 rem_rounds = 10; optional uint64 rem_merged = 11;   // v2.2: background review, absent until a round runs
+                         optional uint64 rem_procedures = 12; }
 message RuntimeMetrics { repeated VerbMetrics verbs = 1; optional RecallQualityMetrics recall_quality = 2;
                          optional CuratorMetrics curator = 3; }
 message StatusOutput { string server = 1; Role role = 2; string agent = 3; string store_state = 4; uint32 pending = 5; uint32 dead_jobs = 6;

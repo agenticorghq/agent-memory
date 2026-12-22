@@ -91,6 +91,7 @@ impl Housekeeper {
             .name("housekeeping".into())
             .spawn(move || {
                 let mut last_idle = Instant::now();
+                let mut models = [""; 3];
                 // `None`: the first pass sweeps what a stopped server left behind.
                 let mut last_sweep: Option<Instant> = None;
                 let mut nap = MIGRATE_EVERY;
@@ -109,7 +110,11 @@ impl Housekeeper {
                     if last_idle.elapsed() >= IDLE_EVERY {
                         last_idle = Instant::now();
                         engine.close_idle_stores();
-                        if engine.curator().is_some_and(|c| c.unload_if_idle()) {
+                        engine.unload_idle_models();
+                        // A load frees large temporaries (the tokenizer's JSON), an unload the model.
+                        let now = engine.model_states();
+                        if now != models {
+                            models = now;
                             let _ = agent_memory_platform::malloc_trim();
                         }
                     }

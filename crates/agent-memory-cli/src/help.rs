@@ -59,7 +59,7 @@ WORKFLOW (follow automatically — no extra skills needed):
 1. Session start: call `memory_context` (with `brief: true`) once to load your identity, mandatory rules, key facts, and due reminders.
 2. Before acting or answering past questions: call `memory_recall` with a specific question, or `memory_about` for one person, project, repo, or service. Call `memory_check` before adopting a new library, tool, or service.
 3. When you learn something durable (a user preference, decision, architecture fact, mistake/fix, or commitment): call `memory_remember` with one clear statement and exact names, or `memory_reconcile` for multi-fact updates, procedural runbooks, or relationship changes.
-4. After finishing a task: call `memory_reflect` with `outcome`, any reusable `lesson`, and `helped` / `misled` memory refs (`m-...`) so useful memories stay ranked high.
+4. After finishing a task: call `memory_reflect` with `outcome`, any reusable `lesson`, and which recalled refs (`m-...`) `helped`, `misled` or were `irrelevant`. Do this whenever recall changed what you did: it moves good lessons up and wrong answers down.
 5. Corrections: call `memory_forget` on wrong `m-...` refs, or pass `replaces: \"m-...\"` to `memory_remember`.
 
 SAFETY RULES:

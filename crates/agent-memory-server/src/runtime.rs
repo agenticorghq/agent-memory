@@ -48,6 +48,8 @@ pub struct ServeConfig {
     pub tls_listen: Option<Option<SocketAddr>>,
     /// Optional standalone Streamable HTTP MCP listener (off by default).
     pub mcp_http: Option<crate::mcp_http::McpHttpConfig>,
+    /// The inspector's door; `None` reads `[inspect_http]` of the configuration file.
+    pub inspect_http: Option<crate::inspect_http::InspectHttpConfig>,
     /// The rate limits on agent writes (ingestion §3.5): `None` keeps the defaults, `Some(None)`
     /// turns them off (the engine-capacity bench and tests that write in bulk).
     pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
@@ -70,6 +72,7 @@ impl ServeConfig {
             unix_socket: None,
             tls_listen: None,
             mcp_http: None,
+            inspect_http: None,
             rate_limits: None,
             test_delay: None,
             file: Default::default(),
@@ -85,13 +88,16 @@ pub struct Running {
     pub tls_addr: Option<SocketAddr>,
     pub mcp_http_addr: Option<SocketAddr>,
     pub mcp_http_tls: bool,
+    /// The inspector's door and its base URL.
+    inspect_http: Option<(crate::http::HttpListener, String)>,
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
-    mcp_http: Option<crate::mcp_http::McpHttpListener>,
+    mcp_http: Option<crate::http::HttpListener>,
     background: Arc<Background>,
     engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
     extract_worker: Option<Arc<crate::extract_worker::ExtractWorker>>,
+    review_worker: Option<crate::review_worker::ReviewWorker>,
     #[cfg(feature = "embed")]
     models: Option<Arc<crate::model::ModelService>>,
     #[cfg(feature = "embed")]
@@ -163,7 +169,21 @@ fn embed_config(file: &crate::config_file::FileConfig, model_dir: Option<PathBuf
     if let Some(n) = file.int("embedding.background_threads") {
         cfg.background_threads = n.max(1) as usize;
     }
+    cfg.quant = weight_quant(file, "embedding.quant", agent_memory_embed::WeightQuant::default());
     cfg
+}
+
+/// How a model's weights are held; `AGENT_MEMORY_WEIGHT_QUANT` wins for every model, for A/B runs.
+#[cfg(feature = "embed")]
+fn weight_quant(
+    file: &crate::config_file::FileConfig,
+    key: &str,
+    default: agent_memory_embed::WeightQuant,
+) -> agent_memory_embed::WeightQuant {
+    file.str(key)
+        .and_then(agent_memory_embed::WeightQuant::parse)
+        .unwrap_or(default)
+        .or_env()
 }
 
 #[cfg(feature = "embed")]
@@ -174,6 +194,20 @@ pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memor
     };
     let e = agent_memory_embed::GraniteEmbedder::load(&cfg).map_err(|e| format!("loading the model: {e}"))?;
     Ok(Arc::new(e))
+}
+
+/// An idle limit in minutes from `env`, else from the file's `key`. Zero keeps the model in memory.
+#[cfg(feature = "embed")]
+fn unload_after(file: &crate::config_file::FileConfig, env: &str, key: &str) -> Result<Option<std::time::Duration>, String> {
+    let minutes = match std::env::var(env) {
+        Ok(raw) if !raw.trim().is_empty() => Some(
+            raw.trim()
+                .parse::<u64>()
+                .map_err(|_| format!("{env} {raw:?}: expected non-negative integer minutes (0 = always loaded)"))?,
+        ),
+        _ => file.int(key).map(|n| n.max(0) as u64),
+    };
+    Ok(minutes.map(|m| std::time::Duration::from_secs(m.saturating_mul(60))))
 }
 
 fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
@@ -206,21 +240,12 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                         .int("curator.threads")
                         .map(|n| n as usize)
                         .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
-                    let unload_after = match std::env::var(agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV) {
-                        Ok(raw) if !raw.trim().is_empty() => {
-                            let mins: u64 = raw.trim().parse().map_err(|_| {
-                                format!(
-                                    "{} {raw:?}: expected non-negative integer minutes (0 = always loaded)",
-                                    agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV
-                                )
-                            })?;
-                            std::time::Duration::from_secs(mins.saturating_mul(60))
-                        }
-                        _ => match file.int("curator.unload_after_minutes") {
-                            Some(mins) => std::time::Duration::from_secs((mins.max(0) as u64).saturating_mul(60)),
-                            None => agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER,
-                        },
-                    };
+                    let unload_after = unload_after(
+                        file,
+                        agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV,
+                        "curator.unload_after_minutes",
+                    )?
+                    .unwrap_or(agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER);
                     let curator = agent_memory_embed::curator::ManagedCurator::open(dir.clone(), max_tokens, threads, unload_after)
                         .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
@@ -391,7 +416,16 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         // Bound verifier thread pool to 2 threads (matching rerank_loader.rs::THREADS) so
         // 2-vCPU containers never oversubscribe across Granite + SQLite + Verifier.
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(2));
-        let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads)
+        use agent_memory_embed::managed_verifier::{ManagedVerifier, DEFAULT_UNLOAD_AFTER, VERIFIER_UNLOAD_MINUTES_ENV};
+        // Reads that verify need the model at once; background work can wait for it to load.
+        let default = if engine.recall_config().verify_on_read {
+            std::time::Duration::ZERO
+        } else {
+            DEFAULT_UNLOAD_AFTER
+        };
+        let idle = unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?.unwrap_or(default);
+        let quant = weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
+        let verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
     }
@@ -474,6 +508,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         crate::extract_worker::ExtractWorker::start(engine.clone(), p, Some(background.clone()))
     });
+    let review_worker = cfg.file.int("curator.rem_interval_minutes").filter(|m| *m > 0).map(|m| {
+        let interval = std::time::Duration::from_secs(m as u64 * 60);
+        crate::review_worker::ReviewWorker::start(engine.clone(), interval, background.clone())
+    });
     let (tls_config, rotation) = identity.tls_rotation(layout.clone())?;
     // The environment's window (read by `tls_rotation`) wins over the file's.
     if std::env::var_os("AGENT_MEMORY_TLS_ROTATE_WINDOW_S").is_none() {
@@ -523,11 +561,26 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         None => (None, None, false),
     };
+    let inspect_cfg = match cfg.inspect_http {
+        Some(c) => Some(c),
+        None => crate::inspect_http::InspectHttpConfig::from_file(&cfg.file)?,
+    };
+    let inspect_http = match inspect_cfg {
+        Some(icfg) => {
+            let scheme = if icfg.http.tls { "https" } else { "http" };
+            let keys = crate::mcp_http::keys::store_path(&layout);
+            let l = crate::inspect_http::start(gateway.clone(), icfg, keys, &identity.current)?;
+            let url = format!("{scheme}://{}/", l.local_addr());
+            Some((l, url))
+        }
+        None => None,
+    };
     let listening: Vec<String> = unix_path
         .iter()
         .map(|p| format!("unix:{}", p.display()))
         .chain(tls_addr.map(|a| format!("tls://{a}")))
         .chain(mcp_http_addr.map(|a| format!("{}://{a}/mcp", if mcp_http_tls { "https" } else { "http" })))
+        .chain(inspect_http.iter().map(|(_, url)| url.clone()))
         .collect();
     let _ = lock.set_info(&listening.join(" "));
     Ok(Running {
@@ -537,6 +590,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         tls_addr,
         mcp_http_addr,
         mcp_http_tls,
+        inspect_http,
         identity,
         listeners,
         mcp_http,
@@ -544,6 +598,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         engine: gateway_engine,
         housekeeper,
         extract_worker,
+        review_worker,
         #[cfg(feature = "embed")]
         models,
         #[cfg(feature = "embed")]
@@ -563,7 +618,13 @@ impl Running {
                 self.mcp_http_addr
                     .map(|a| format!("{}://{a}/mcp", if self.mcp_http_tls { "https" } else { "http" })),
             )
+            .chain(self.inspect_http.iter().map(|(_, url)| url.clone()))
             .collect()
+    }
+
+    /// The inspector's address, when it is on.
+    pub fn inspect_http_addr(&self) -> Option<SocketAddr> {
+        self.inspect_http.as_ref().map(|(l, _)| l.local_addr())
     }
 
     /// Graceful shutdown: stop accepting, `GoAway{shutdown}` to every connection, let the
@@ -571,6 +632,9 @@ impl Running {
     pub fn shutdown(mut self) {
         if let Some(mut m) = self.mcp_http.take() {
             m.stop();
+        }
+        if let Some((mut l, _)) = self.inspect_http.take() {
+            l.stop();
         }
         for l in &mut self.listeners {
             l.stop();
@@ -580,6 +644,9 @@ impl Running {
         self.shared.pool.shutdown();
         self.housekeeper.stop();
         if let Some(w) = &self.extract_worker {
+            w.stop();
+        }
+        if let Some(w) = &self.review_worker {
             w.stop();
         }
         #[cfg(feature = "embed")]

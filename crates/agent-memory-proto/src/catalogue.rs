@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn catalogue_shape() {
-        assert_eq!(METHODS.len(), 80, "interfaces §14.8: 80 methods");
+        assert_eq!(METHODS.len(), 81, "interfaces §14.8: 81 methods");
         let none: Vec<_> = METHODS.iter().filter(|m| m.role == Role::None).map(|m| m.cli).collect();
         assert_eq!(none, ["hello", "schema", "enroll start", "enroll poll"], "I-16");
         assert!(METHODS.iter().all(|m| m.role != Role::Unspecified), "I-16: every method has a role");

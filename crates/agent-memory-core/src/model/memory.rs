@@ -184,7 +184,12 @@ pub struct MemoryChange {
     pub support_add: Option<u32>,
     /// C3: re-stamps the memory's epoch (a suspect lesson restored or proven again).
     pub epoch: Option<u32>,
+    pub tags: Option<Vec<String>>,
 }
+
+/// The tag of a memory its owner pinned: it stays warm, its detail is never archived and no background
+/// review closes it.
+pub const PINNED_TAG: &str = "pinned";
 
 /// A claim edge's ends (storage §3.1): the predicate with its subject and object nodes.
 #[derive(Debug, Clone, PartialEq, Eq)]

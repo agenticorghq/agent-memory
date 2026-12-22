@@ -9,6 +9,7 @@
 //! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
+pub mod abstain;
 mod admission;
 pub mod dates;
 mod decision;
@@ -279,12 +280,14 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         (&set.named, set.ambiguous, scoped_privacy)
     };
     // Never let an inaccessible lexical head become a graph seed.
+    let mut withheld = false;
     if !scoped_privacy.is_empty() {
         let rids: Vec<_> = lex.hits.iter().map(|(m, _)| m.rid).collect();
         let hidden = scoped_privacy.hidden_memories(txn, &rids)?;
         let before = lex.hits.len();
         lex.hits
             .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
+        withheld |= lex.hits.len() < before;
         if before > 0 && lex.hits.is_empty() {
             lex.unmatched = lexical::query_terms(&query).into_iter().map(|t| t.written).collect();
         }
@@ -480,8 +483,10 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     if !scoped_privacy.is_empty() {
         let rids: Vec<_> = scored.iter().map(|(m, _)| m.rid).collect();
         let hidden = scoped_privacy.hidden_memories(txn, &rids)?;
+        let before = scored.len();
         scored
             .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
+        withheld |= scored.len() < before;
     }
     if tuning.temporal_active() && !cues.is_empty() {
         let (lo, hi) = scored
@@ -620,6 +625,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     tr.evidence.review = proof.review;
     tr.evidence.eligible_memories = ranked.len();
     tr.evidence.eligible_snippets = snippets.len();
+    let abstained = choice.abstain_reason();
     let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
@@ -752,7 +758,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         tr.reader_hold_us += trace::us(released.duration_since(acquired));
         tr.validation_us = trace::us(released.elapsed());
     }
-    if let Some(sid) = ctx.session_id().filter(|_| !historical) {
+    if let Some(sid) = ctx.session_id().filter(|_| !historical && !ctx.meta.dry_run) {
         ctx.engine.focus.touch(ctx.agent()?, &sid, &rule_seeds);
     }
     // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the
@@ -768,6 +774,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     o.truncated = packed.truncated;
     o.dropped = packed.dropped;
     o.degraded = degraded;
+    o.abstain_reason = (status == "abstain").then(|| abstain::AbstainReason::of(&query, abstained, withheld).as_str());
     o.warnings = warnings;
     if tracing {
         tr.evidence.packed = packed.memories.len() + packed.evidence.len();
