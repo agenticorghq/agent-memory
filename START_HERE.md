@@ -23,8 +23,13 @@
   Still missed: changes told around the fact ("he left the bakery"). **A new verifier needs its own read-out**
   ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
-  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
-  CPU priority, are still missed.
+  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU without CPU priority is
+  still missed.
+- **Thinner verifiers, same accuracy:** `verifier-v4.3-multilingual` and `verifier-v4.3` are copies of v4.2 with the same six layers and
+  a third of the inner units. Recall with `verify_on_read = true` takes 23 ms p50 on AVX2 (35 before), so the goal of 25 is met on an
+  idle machine. On the second blind set they pass 311 and 319 of 352 (311 and 318), answer 17 and 8 of 96 absent questions (15 and 9) and
+  decline 10 and 11 of 144 known ones (11 and 8) ([results](docs/plans/v2.2-thinner-verifier.md)). They go first when installed, and
+  their files are **not published yet** either.
 - **At 1M memories with 1M captured messages** Recall with the answer check takes 60 to 69 ms p50 and 78 to 96 ms p95, from about
   870 and 1,070 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
   (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.
@@ -39,9 +44,9 @@
   and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
   Smaller calls are unchanged: at most 3 memories for a question.
-- **Next:** publish the v4.2 verifiers, and distill a smaller, faster one from them. The next training needs short phrases that have nothing to
-  do with memory ([why](docs/plans/v2.2-answerability-results.md#what-is-still-weak)). Score each finished candidate on the second blind set once,
-  and don't read its texts.
+- **Next:** publish the v4.2 and v4.3 verifiers. Then fewer answers that memory does not have: v4.3 still answers 7 (English) and 14
+  (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. Score each
+  finished candidate on the second blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

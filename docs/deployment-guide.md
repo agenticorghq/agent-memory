@@ -110,10 +110,10 @@ already held. Rules, external and pinned memories, events and forgotten people a
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
 ### Profile B · Recall That Checks Every Answer
-- **Live `Recall`:** about `40 ms` p50 on AVX2 and `20 ms` with AVX-512. The verifier reads each candidate before
-  Recall answers, so fewer questions that memory cannot answer get an answer: 10 to 16 of 96 on
-  a blind set with `verifier-v4.2` and `verifier-v4.2-multilingual`, 26 without `verify_on_read`. It also declines 5 or 6 of 144
-  that memory can answer. [Results](plans/v2.2-answerability-results.md).
+- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with a v4.3 verifier, `35 ms` with v4.1 or v4.2. The verifier
+  reads each candidate before Recall answers, so fewer questions that memory cannot answer get an answer: 8 of 96 on a blind
+  set with `verifier-v4.3` and 17 with `verifier-v4.3-multilingual`, 27 without `verify_on_read`. It also declines 10 or 11
+  of 144 that memory can answer. [Results](plans/v2.2-thinner-verifier.md).
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. A question that counts, adds up or orders
   events needs that: below it, Recall returns at most 3 memories.
