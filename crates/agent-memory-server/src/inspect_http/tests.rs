@@ -154,3 +154,30 @@ fn listing_the_banks_is_logged_and_refreshing_the_numbers_is_not() {
     overview(&p, "since=1h");
     assert_eq!(rows(&p), ["adm_test", "adm_test"], "logged after the admin token expires too");
 }
+
+#[test]
+fn a_read_is_logged_once_for_each_login_and_half_hour() {
+    let mut p = Page::new();
+    let admin = Credential::Trusted(agent_memory_core::Caller::admin("adm_test"));
+    let create = json!({"input": {"agent_id": "agt_a", "display_name": "A"}}).to_string();
+    let r = p
+        .door
+        .gateway
+        .call(&ConnInfo::in_process(), &admin, "AgentCreate", Payload::Json(&create));
+    assert!(r.ok());
+    let login = |p: &mut Page| p.login(("authorization", &format!("Bearer {}", p.token().token)), json!({}));
+    let read = |p: &Page, part: &str| {
+        assert_eq!(p.send(&format!("agents/agt_a/{part}"), ("cookie", &p.cookie), None).status, 200);
+        let log = p.door.gateway.auth.registry().auth_log(0, 1000).unwrap();
+        log.iter().filter(|r| r.event == "ui_read").count()
+    };
+    login(&mut p);
+    assert_eq!((read(&p, "memories"), read(&p, "memories?status=all")), (1, 1));
+    assert_eq!((read(&p, "graph"), read(&p, "graph")), (2, 2));
+    p.clock.advance(29 * MIN).unwrap();
+    assert_eq!(read(&p, "memories"), 2, "the same read, past the admin token's life");
+    p.clock.advance(MIN).unwrap();
+    assert_eq!(read(&p, "memories"), 3);
+    login(&mut p);
+    assert_eq!(read(&p, "memories"), 4, "another login is another reader");
+}

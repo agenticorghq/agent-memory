@@ -1660,6 +1660,7 @@ CREATE TABLE auth_log (                                  -- kept one year; never
                                                          -- tls_rotated | agent_archived | agent_purged | agent_credentials_revoked |
                                                          -- agent_exported | agent_uploaded | agent_imported | agent_detached | agent_attached |
                                                          -- snapshot_imported (P0's auth.json, once) (as built, round 19)
+                                                         -- ui_login | ui_logout | ui_action | ui_read (the inspector, v2.2)
   credential_id TEXT, agent_id TEXT, presence TEXT,      -- admin events: the credential's kind (owner | service); the v1 column name is kept (round 18)
   source TEXT, detail TEXT NOT NULL DEFAULT '{}'
 ) STRICT;

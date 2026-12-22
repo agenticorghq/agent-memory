@@ -490,7 +490,11 @@ adds no credential and no role.
      untrusted content.
   7. Logins, logouts and every pin, feedback and forget from the inspector are rows of the access
      log (`ui_login`, `ui_logout`, `ui_action`). An admin who lists the banks leaves an `admin_op`
-     row, for the session's whole life; the open page's refresh of the numbers lists none.
+     row, for the session's whole life; the open page's refresh of the numbers lists none. An admin
+     who reads a bank leaves a `ui_read` row naming the bank and the part: `memories`, `graph`,
+     `recall`, `memory m-…` or `entity n-…`, never a text, a name or a question. The same part read
+     again by the same login within 30 minutes adds no row, so reloading, filtering and paging do not.
+     The overview's counts are not a read of a bank.
 
   Why a cookie and not a short-lived bearer token in the page's memory: the UI displays untrusted
   memory text, so script injection is the main risk, and an `HttpOnly` cookie cannot be read or

@@ -170,6 +170,15 @@ impl Call<'_> {
         }
     }
 
+    /// Logs that an admin read a bank: which part, never what it says. An agent reading its own
+    /// bank is its everyday use.
+    fn read(&self, agent: &str, what: &str) {
+        let gw = &self.door.gateway;
+        if self.access.agent.is_none() && gw.ui().new_read(self.access, agent, what, gw.auth.now()) {
+            self.door.audit("ui_read", self.access, Some(agent), self.source, what);
+        }
+    }
+
     fn inspector(&self, agent: &str) -> Result<Inspector, Response> {
         self.door.gateway.engine.inspect(agent).map_err(|e| refusal(&e))
     }
@@ -303,6 +312,7 @@ impl Call<'_> {
             },
         };
         let (rows, total, next) = self.inspector(agent)?.list(&listing).map_err(|e| refusal(&e))?;
+        self.read(agent, "memories");
         Ok(Response::json(
             200,
             &json!({
@@ -316,11 +326,14 @@ impl Call<'_> {
     fn graph(&self, agent: &str, req: &Request) -> Answer {
         let limit = number(req, "limit", DEFAULT_NODES, agent_memory_core::read::inspect::MAX_NODES)?;
         let g = self.inspector(agent)?.graph(limit).map_err(|e| refusal(&e))?;
+        self.read(agent, "graph");
         Ok(Response::json(200, &graph(&g)))
     }
 
     fn entity(&self, agent: &str, r: &str) -> Answer {
         let (about, _) = self.op("About", agent, true, json!({"entity": r, "max_tokens": 4000}))?;
+        // The answer's ref: the address may hold a name.
+        self.read(agent, &format!("entity {}", about["entity"]["ref"].as_str().unwrap_or_default()));
         Ok(Response::json(200, &about))
     }
 
@@ -329,6 +342,7 @@ impl Call<'_> {
         let lineage = self.inspector(agent)?.lineage(r).map_err(|e| refusal(&e))?;
         let views = |rows: &[View]| rows.iter().map(view).collect::<Vec<_>>();
         let mut memory = got["memories"][0].take();
+        self.read(agent, &format!("memory {}", memory["ref"].as_str().unwrap_or_default()));
         // The chain's row of the same memory knows its neighbours, entities and thread.
         if let Some(row) = lineage.chain.iter().find(|v| memory["id"] == v.memory.id.as_str()) {
             let (Value::Object(memory), Value::Object(row)) = (&mut memory, view(row)) else {
@@ -364,6 +378,7 @@ impl Call<'_> {
         }
         let started = std::time::Instant::now();
         let (mut out, meta) = self.op("Recall", agent, true, Value::Object(input))?;
+        self.read(agent, "recall");
         let elapsed = started.elapsed().as_secs_f64() * 1e3;
         out["elapsed_ms"] = json!((elapsed * 100.0).round() / 100.0);
         for key in ["abstain_reason", "degraded", "truncated", "dropped", "tokens"] {

@@ -24,6 +24,8 @@ const CODE_TTL_MS: i64 = 60_000;
 const IDLE_MS: i64 = 30 * 60_000;
 const LIFE_MS: i64 = 8 * 3_600_000;
 const MAX_SESSIONS: usize = 256;
+/// The same read again within this time is one read: the page reloads, filters and turns pages.
+const SAME_READ_MS: i64 = 30 * 60_000;
 
 type Hash = [u8; 32];
 
@@ -34,6 +36,8 @@ pub struct Access {
     pub agent: Option<String>,
     pub credential_id: String,
     pub writes: bool,
+    /// The browser session or the token that asks.
+    login: Hash,
 }
 
 struct Session {
@@ -49,6 +53,8 @@ struct State {
     /// Login codes: the admin key that asked and the expiry.
     codes: HashMap<Hash, (String, i64)>,
     sessions: HashMap<Hash, Session>,
+    /// When a login's read of a bank was last logged.
+    reads: HashMap<(Hash, String, String), i64>,
 }
 
 /// The page's logins, held by the gateway and lost with the process.
@@ -106,6 +112,18 @@ impl UiSessions {
         self.lock().sessions.remove(&hash(id));
     }
 
+    /// Whether the access log needs a row for this read.
+    pub(super) fn new_read(&self, access: &Access, agent: &str, what: &str, now: i64) -> bool {
+        let reads = &mut self.lock().reads;
+        reads.retain(|_, at| now < *at + SAME_READ_MS);
+        let key = (access.login, agent.to_string(), what.to_string());
+        let new = !reads.contains_key(&key);
+        if new {
+            reads.insert(key, now);
+        }
+        new
+    }
+
     fn redeem(&self, code: &str, now: i64) -> Option<String> {
         let (admin, until) = self.lock().codes.remove(&hash(code))?;
         (now < until).then_some(admin)
@@ -158,6 +176,7 @@ fn check_bearer(gw: &Gateway, keys: &McpKeyStore, token: &str) -> Result<Access,
             agent: Some(key.agent_id),
             credential_id: key.key_id,
             writes: true,
+            login: hash(token),
         });
     }
     let p = gw
@@ -174,6 +193,7 @@ fn check_bearer(gw: &Gateway, keys: &McpKeyStore, token: &str) -> Result<Access,
         agent,
         credential_id: p.credential_id,
         writes: true,
+        login: hash(token),
     })
 }
 
@@ -218,21 +238,23 @@ impl super::Inspect {
         // The cookie works for the page alone: `SameSite` does not tell ports of one host apart.
         let session = cookie(req, self.tls)
             .filter(|_| req.same_origin())
-            .and_then(|id| gw.ui().find(id, gw.auth.now()));
-        let Some((token, admin)) = session else {
+            .and_then(|id| Some((hash(id), gw.ui().find(id, gw.auth.now())?)));
+        let Some((login, (token, admin))) = session else {
             return Err(unauthorized("log in with agent-memoryd ui login, or send a bearer token"));
         };
+        let by_token = || check_bearer(gw, &self.keys, &token).map(|a| Access { login, ..a });
         let Some(id) = admin else {
-            return check_bearer(gw, &self.keys, &token);
+            return by_token();
         };
         match gw.auth.check_token(&token) {
-            Ok(_) => check_bearer(gw, &self.keys, &token),
+            Ok(_) => by_token(),
             Err(AuthError::Revoked) => Err(unauthorized("the admin credential was revoked")),
             Err(_) if admin_stands(gw, &id) => Ok(Access {
                 cred: Credential::Trusted(Caller::admin(id.clone())),
                 agent: None,
                 credential_id: id,
                 writes: false,
+                login,
             }),
             Err(_) => Err(unauthorized("the admin key was revoked")),
         }

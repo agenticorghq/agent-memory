@@ -408,6 +408,26 @@ fn a_bank_is_inspected_end_to_end() {
     assert_eq!(r["answer_status"], "abstain");
     assert!(r["abstain_reason"].is_string(), "the operator is told why: {r}");
 
+    // An admin's reads are logged once each, by ref and without a word of the memory or question.
+    for path in [
+        "entities/Checkout",
+        &format!("memories/{new}/trace"),
+        "memories?q=Checkout",
+        "memories?q=Heroku",
+    ] {
+        expect(f.get(&f.admin, &format!("agents/{A}/{path}")), 200);
+    }
+    expect(f.get(&f.admin, &format!("agents/{A}/memories/m-0123456789/trace")), 404);
+    let log = f.running().gateway.auth.registry().auth_log(0, 1000).unwrap();
+    let reads: Vec<_> = log.iter().filter(|r| r.event == "ui_read").collect();
+    assert!(reads
+        .iter()
+        .all(|r| r.agent_id.as_deref() == Some(A) && r.credential_id.as_deref() == Some("adm_test")));
+    let entity = format!("entity {}", checkout["ref"].as_str().unwrap());
+    let read: Vec<Value> = reads.iter().map(|r| serde_json::from_str(&r.detail).unwrap()).collect();
+    let read: Vec<&str> = read.iter().map(|d| d["detail"].as_str().unwrap()).collect();
+    assert_eq!(read, ["recall", &entity, &format!("memory {new}"), "memories"]);
+
     // Actions, and the audit row of each.
     let act = |body: Value| f.post(key, &format!("agents/{A}/actions"), body);
     expect(act(json!({"action": "pin", "ref": new})), 200);
