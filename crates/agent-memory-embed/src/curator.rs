@@ -5,15 +5,16 @@
 //! prefix cache so live `Remember`, `Capture`, and `Recall` experience `0.0 ms` overhead.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, TryLockError};
+use std::time::{Duration, Instant};
 
-use agent_memory_core::ports::{CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator};
+use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
 use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actions, SYSTEM_PROMPT};
 use tokenizers::Tokenizer;
 
 use crate::idle::IdleModel;
 use crate::qwen_gguf::{KvCache, QwenGguf};
+use crate::readout::{self, ReadOut};
 
 /// Environment variable pointing at a local quantized Curator GGUF model directory.
 pub const CURATOR_DIR_ENV: &str = "AGENT_MEMORY_CURATOR_DIR";
@@ -30,6 +31,19 @@ pub const DEFAULT_MAX_NEW_TOKENS: usize = 192;
 
 /// Default maximum total context sequence length (system prefix + existing + observation + output).
 pub const DEFAULT_MAX_SEQ: usize = 1536;
+
+/// Prompt tokens read at a time by [`LocalSlmCurator::choose`]: how often it looks at the clock.
+const STEP_TOKENS: usize = 16;
+
+/// The words that name each choice in the curator's JSON.
+const CHOICES: [(&str, Choice); 6] = [
+    ("add", Choice::Add),
+    ("supersede", Choice::Supersede),
+    ("flag_conflict", Choice::FlagConflict),
+    ("update_relationship", Choice::UpdateRelationship),
+    ("propose_identity", Choice::ProposeIdentity),
+    ("upsert_procedure", Choice::UpsertProcedure),
+];
 
 fn ce(what: &str, err: impl std::fmt::Display) -> EmbedError {
     EmbedError(format!("curator {what}: {err}"))
@@ -48,6 +62,21 @@ fn find_gguf(dir: &Path) -> Result<PathBuf, EmbedError> {
     )))
 }
 
+fn hash_file(path: &Path) -> Result<blake3::Hash, EmbedError> {
+    let mut hasher = blake3::Hasher::new();
+    let mut file = std::fs::File::open(path).map_err(|e| ce("open", e))?;
+    std::io::copy(&mut file, &mut hasher).map_err(|e| ce("hash", e))?;
+    Ok(hasher.finalize())
+}
+
+/// A choice being made: the prompt and the answer so far, and how much of them the model has read.
+struct Run {
+    tokens: Vec<u32>,
+    prompt: usize,
+    read: usize,
+    kv: KvCache,
+}
+
 /// Pure-Rust CPU local SLM implementing [`MemoryCurator`] with system-prompt KV prefix caching.
 pub struct LocalSlmCurator {
     model: QwenGguf,
@@ -56,7 +85,14 @@ pub struct LocalSlmCurator {
     stop_ids: Vec<u32>,
     max_new_tokens: usize,
     pool: rayon::ThreadPool,
-    gate: Mutex<()>,
+    /// How every answer starts, whatever it says.
+    opening: Vec<u32>,
+    /// One call at a time. Holds the choice that ran out of time.
+    gate: Mutex<Option<Run>>,
+    /// The state after [`readout::SYSTEM`].
+    reader_kv: KvCache,
+    /// `None` for weights that no read-out was fitted on.
+    readout: Option<ReadOut>,
 }
 
 impl LocalSlmCurator {
@@ -84,14 +120,26 @@ impl LocalSlmCurator {
         // Pre-compute the constant ChatML system prefix KV cache once so every curation call
         // skips prefilling the system instructions (~40-50% prefill speedup for ~4 MB RAM).
         let sys_prompt = format!("<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\n");
-        let sys_ids = tokenizer
-            .encode(sys_prompt, false)
-            .map_err(|e| ce("system tokenize", e))?
-            .get_ids()
-            .to_vec();
-        let mut system_kv = model.new_cache();
-        pool.install(|| model.forward(&sys_ids, &mut system_kv))
-            .map_err(|e| ce("system prefill", e))?;
+        let prefix = |text: &str| -> Result<KvCache, EmbedError> {
+            let ids = tokenizer.encode(text, false).map_err(|e| ce("system tokenize", e))?;
+            let mut kv = model.new_cache();
+            pool.install(|| model.state(ids.get_ids(), &mut kv))
+                .map_err(|e| ce("system prefill", e))?;
+            Ok(kv)
+        };
+        let system_kv = prefix(&sys_prompt)?;
+        let reader_kv = prefix(readout::SYSTEM)?;
+        let readout = ReadOut::of(&hash_file(&gguf)?, model.config().hidden_size);
+
+        let start = |answer: &str| tokenizer.encode(answer, false).map(|t| t.get_ids().to_vec());
+        let nothing = start(r#"{"actions":[]}"#).map_err(|e| ce("tokenize", e))?;
+        let something = start(r#"{"actions":[{"action":""#).map_err(|e| ce("tokenize", e))?;
+        let opening = nothing
+            .iter()
+            .zip(&something)
+            .take_while(|(a, b)| a == b)
+            .map(|(a, _)| *a)
+            .collect();
 
         Ok(Self {
             model,
@@ -100,33 +148,34 @@ impl LocalSlmCurator {
             stop_ids,
             max_new_tokens: max_new_tokens.clamp(16, 512),
             pool,
-            gate: Mutex::new(()),
+            opening,
+            gate: Mutex::new(None),
+            reader_kv,
+            readout,
         })
+    }
+
+    /// The tokens after the system prompt, cut to leave room for the answer.
+    fn prompt(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<u32>, EmbedError> {
+        let user = format_user_prompt(observation, existing);
+        let suffix = format!("{user}<|im_end|>\n<|im_start|>assistant\n");
+        let ids = self.tokenizer.encode(suffix, false).map_err(|e| ce("user tokenize", e))?;
+        let mut user_ids = ids.get_ids().to_vec();
+
+        // Truncate long user inputs while preserving the EOS/turn tail.
+        let sys_len = self.system_kv.seq_len();
+        let max_user = DEFAULT_MAX_SEQ.saturating_sub(sys_len + self.max_new_tokens + 8);
+        if user_ids.len() > max_user && max_user > 32 {
+            let tail_keep = 24;
+            user_ids.drain(max_user - tail_keep..user_ids.len() - tail_keep);
+        }
+        Ok(user_ids)
     }
 
     /// Runs greedy deterministic JSON generation for `(observation, existing)` on CPU.
     /// Returns `(raw_json, prompt_tokens, generated_tokens)`.
     pub fn generate_json(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<(String, usize, usize), EmbedError> {
-        let user = format_user_prompt(observation, existing);
-        let suffix = format!("{user}<|im_end|>\n<|im_start|>assistant\n");
-        let mut user_ids = self
-            .tokenizer
-            .encode(suffix, false)
-            .map_err(|e| ce("user tokenize", e))?
-            .get_ids()
-            .to_vec();
-
-        // Guard sequence budget cleanly: truncate long user inputs if needed while preserving EOS/turn tail.
-        let sys_len = self.system_kv.seq_len();
-        let max_user = DEFAULT_MAX_SEQ.saturating_sub(sys_len + self.max_new_tokens + 8);
-        if user_ids.len() > max_user && max_user > 32 {
-            let tail_keep = 24;
-            let head_keep = max_user - tail_keep;
-            let mut trimmed = Vec::with_capacity(max_user);
-            trimmed.extend_from_slice(&user_ids[..head_keep]);
-            trimmed.extend_from_slice(&user_ids[user_ids.len() - tail_keep..]);
-            user_ids = trimmed;
-        }
+        let user_ids = self.prompt(observation, existing)?;
         let prompt_tokens = user_ids.len();
 
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
@@ -158,6 +207,90 @@ impl LocalSlmCurator {
         let raw = self.tokenizer.decode(&generated, true).map_err(|e| ce("decode text", e))?;
         Ok((raw, prompt_tokens, generated.len()))
     }
+
+    /// The model's state after reading one sentence, which is what the read-outs are fitted on.
+    pub fn sentence_state(&self, speaker: &str, text: &str) -> Result<Vec<f32>, EmbedError> {
+        let ids = self
+            .tokenizer
+            .encode(readout::question(speaker, text), false)
+            .map_err(|e| ce("sentence tokenize", e))?;
+        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kv = self.reader_kv.clone();
+        self.pool
+            .install(|| self.model.state(ids.get_ids(), &mut kv))
+            .and_then(|s| s.flatten_all()?.to_vec1())
+            .map_err(|e| ce("read", e))
+    }
+
+    /// The first action word [`Self::generate_json`] would write, and nothing after it.
+    fn first_choice(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, EmbedError> {
+        let mut tokens = self.prompt(observation, existing)?;
+        let prompt = tokens.len();
+        // Another call is running; it will not be over in time.
+        let mut gate = match self.gate.try_lock() {
+            Ok(g) => g,
+            Err(TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(TryLockError::WouldBlock) => return Ok(None),
+        };
+        let mut run = match gate.take() {
+            Some(r) if r.tokens.starts_with(&tokens) => r,
+            _ => {
+                tokens.extend(&self.opening);
+                Run {
+                    tokens,
+                    prompt,
+                    read: 0,
+                    kv: self.system_kv.clone(),
+                }
+            }
+        };
+        let mut step = Duration::ZERO;
+        loop {
+            let started = Instant::now();
+            if started + step > until {
+                *gate = Some(run);
+                return Ok(None);
+            }
+            let next = (run.read + STEP_TOKENS).min(run.tokens.len());
+            let part = &run.tokens[run.read..next];
+            if next < run.tokens.len() {
+                self.pool
+                    .install(|| self.model.state(part, &mut run.kv))
+                    .map_err(|e| ce("prefill", e))?;
+            } else {
+                let logits = self
+                    .pool
+                    .install(|| self.model.forward(part, &mut run.kv))
+                    .map_err(|e| ce("decode", e))?;
+                run.tokens.push(QwenGguf::argmax(&logits).map_err(|e| ce("argmax", e))?);
+                let answer = &run.tokens[run.prompt..];
+                let text = self.tokenizer.decode(answer, true).map_err(|e| ce("decode text", e))?;
+                let over = run.tokens.last().is_some_and(|t| self.stop_ids.contains(t)) || answer.len() > self.max_new_tokens;
+                if let Some(c) = choice_in(&text) {
+                    return Ok(Some(c));
+                }
+                if over {
+                    return Err(ce("answer", "names no action"));
+                }
+            }
+            run.read = next;
+            step = step.max(started.elapsed());
+        }
+    }
+}
+
+/// The choice that the beginning of an answer already settles.
+fn choice_in(answer: &str) -> Option<Choice> {
+    let (_, actions) = answer.split_once('[')?;
+    if actions.trim_start().starts_with(']') {
+        return Some(Choice::Nothing);
+    }
+    let (_, word) = actions.split_once(r#""action":""#)?;
+    let mut fits = CHOICES.iter().filter(|(name, _)| match word.split_once('"') {
+        Some((whole, _)) => *name == whole,
+        None => !word.is_empty() && name.starts_with(word),
+    });
+    fits.next().filter(|_| fits.next().is_none()).map(|c| c.1)
 }
 
 impl MemoryCurator for LocalSlmCurator {
@@ -172,6 +305,16 @@ impl MemoryCurator for LocalSlmCurator {
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         let (raw, _, _) = self.generate_json(observation, existing).map_err(|e| e.to_string())?;
         parse_actions(&raw)
+    }
+
+    fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
+        let Some(readout) = &self.readout else { return Ok(None) };
+        let one = |s: &Said<'_>| self.sentence_state(s.speaker, s.text).map(|state| readout.read(&state));
+        said.iter().map(one).collect::<Result<_, _>>().map(Some).map_err(|e| e.to_string())
+    }
+
+    fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
+        self.first_choice(observation, existing, until).map_err(|e| e.to_string())
     }
 }
 
@@ -255,6 +398,22 @@ impl MemoryCurator for ManagedCurator {
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         self.model.acquire().map_err(|e| e.to_string())?.reconcile(observation, existing)
     }
+
+    fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
+        self.model.acquire().map_err(|e| e.to_string())?.read(said)
+    }
+
+    fn warm(&self) {
+        // A failed load is reported by the call that needs the model.
+        let _ = self.model.acquire();
+    }
+
+    fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
+        self.model
+            .acquire()
+            .map_err(|e| e.to_string())?
+            .choose(observation, existing, until)
+    }
 }
 
 /// Returns true as soon as `s` contains a balanced top-level `{ ... }` JSON object.
@@ -304,6 +463,20 @@ mod tests {
         assert!(!json_object_complete(r#"{"actions":[{"text":"}"#));
         assert!(json_object_complete(r#"{"actions":[]}"#));
         assert!(json_object_complete(r#"{"actions":[{"text":"a } b"}]}"#));
+    }
+
+    #[test]
+    fn a_choice_is_settled_by_the_first_action_word() {
+        assert_eq!(choice_in(r#"{"actions":["#), None);
+        assert_eq!(choice_in(r#"{"actions":[]"#), Some(Choice::Nothing));
+        assert_eq!(choice_in(r#"{"actions":[{"action":""#), None);
+        assert_eq!(choice_in(r#"{"actions":[{"action":"up"#), None, "two words start like this");
+        assert_eq!(choice_in(r#"{"actions":[{"action":"ups"#), Some(Choice::UpsertProcedure));
+        assert_eq!(
+            choice_in(r#"{"actions":[{"action":"supersede","target_ref"#),
+            Some(Choice::Supersede)
+        );
+        assert_eq!(choice_in(r#"{"actions":[{"action":"additional""#), None);
     }
 
     struct StubCurator {

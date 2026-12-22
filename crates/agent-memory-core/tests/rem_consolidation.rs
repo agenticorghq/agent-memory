@@ -3,9 +3,9 @@
 #![forbid(unsafe_code)]
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::model::enums::{Kind, Sensitivity, Trust as CoreTrust};
 use agent_memory_core::pipeline::{jobs, rem};
@@ -76,9 +76,19 @@ struct Curator {
     asked: Mutex<Vec<(String, Vec<String>)>>,
     /// Somebody asks to forget Elena Vance while the curator thinks.
     forget_meanwhile: OnceLock<Arc<Engine>>,
+    /// How many times it runs out of time before it answers.
+    slow: AtomicUsize,
 }
 
 impl MemoryCurator for Curator {
+    fn choose(&self, new: &str, existing: &[ExistingMemoryView], _: Instant) -> std::result::Result<Option<Choice>, String> {
+        let one_less = |n: usize| n.checked_sub(1);
+        if self.slow.fetch_update(Ordering::Relaxed, Ordering::Relaxed, one_less).is_ok() {
+            return Ok(None);
+        }
+        self.reconcile(new, existing).map(|a| Some(Choice::first(&a)))
+    }
+
     fn reconcile(&self, new: &str, existing: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
         let texts = existing.iter().map(|e| e.text.clone()).collect();
         self.asked.lock().unwrap().push((new.into(), texts));
@@ -443,6 +453,44 @@ fn a_round_keeps_to_its_budget_and_resumes_where_it_stopped() {
     assert_eq!((r.reviewed, r.more), (0, true));
     assert_eq!(b.current("Lantern").len(), 4);
     assert_eq!(b.review().merged, 3);
+}
+
+#[test]
+fn a_review_that_ran_out_of_time_is_finished_by_a_later_round() {
+    let b = Bank::new(None, None);
+    FRAGMENTS.iter().for_each(|f| b.remember(f));
+    b.unrelated();
+    b.curator.slow.store(2, Ordering::Relaxed);
+    for _ in 0..2 {
+        let r = rem::run_round(&b.engine, &AGENT.to_string(), LONG).unwrap();
+        assert_eq!((r.merged, r.more, r.unfinished), (0, true, true));
+        assert_eq!(b.current("Lantern").len(), 4, "nothing is decided without an answer");
+    }
+    assert_eq!(b.review().merged, 3);
+}
+
+#[test]
+fn an_unfinished_review_goes_before_the_other_agents() {
+    let b = Bank::new(None, None);
+    let input = AgentCreateInput {
+        agent_id: Some("agt_aaa_other".into()),
+        display_name: "Other".into(),
+        ..Default::default()
+    };
+    let _: AgentCreateOutput = call(&b.engine, &Caller::admin("adm"), "AgentCreate", input);
+    FRAGMENTS.iter().for_each(|f| b.remember(f));
+    b.unrelated();
+    b.curator.slow.store(1, Ordering::Relaxed);
+    let go = |first: Option<&String>| {
+        rem::run_all_agents(&b.engine, LONG, first, &AtomicBool::new(false))
+            .unwrap()
+            .unfinished
+    };
+    let left = go(None);
+    assert_eq!(left.as_deref(), Some(AGENT));
+    assert_eq!(b.current("Lantern").len(), 4);
+    assert_eq!(go(left.as_ref()), None);
+    assert_eq!(b.current("Lantern").len(), 1);
 }
 
 #[test]

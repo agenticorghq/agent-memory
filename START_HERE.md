@@ -13,6 +13,9 @@
   308/352 for sync `verifier-v4`. The higher numbers below come from sets that were used to choose between versions.
 - **"0 unsupported" in the text below does not mean "no wrong answers".** Questions answered although memory
   had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
+- **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
+  2 s: [results](docs/plans/v2.2-background-learning.md). Still weak: closing the outdated memory (2 of 4) and
+  finding conflicts (3 of 8 on the development half). Both need a model that knows when two facts answer the same question.
 - **Next:** fewer answers to questions without one, faster Recall under CPU load and with verification on
   read. The blind set has been scored, so the next comparison needs a new one.
 

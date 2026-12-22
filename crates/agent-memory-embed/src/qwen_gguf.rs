@@ -269,6 +269,12 @@ impl QwenGguf {
     /// Runs prefill (`tokens.len() > 1`) or single-token decode (`tokens.len() == 1`), updates
     /// `cache`, and returns the next-token logits `[vocab_size]` on CPU.
     pub fn forward(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
+        let state = self.state(tokens, cache)?;
+        self.lm_head.forward(&state)?.squeeze(0)?.squeeze(0)
+    }
+
+    /// As [`Self::forward`], but returns the normed state of the last token, `[1, 1, hidden]`.
+    pub fn state(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
         let seq_len = tokens.len();
         if seq_len == 0 {
             bail!("forward called with empty token slice");
@@ -374,9 +380,7 @@ impl QwenGguf {
         }
 
         let last = h.narrow(1, seq_len - 1, 1)?;
-        let normed = rms_norm(&last, &self.final_norm, self.cfg.rms_norm_eps)?;
-        let logits = self.lm_head.forward(&normed)?.squeeze(0)?.squeeze(0)?;
-        Ok(logits)
+        rms_norm(&last, &self.final_norm, self.cfg.rms_norm_eps)
     }
 
     /// Greedy argmax token id from logits `[vocab_size]`.
