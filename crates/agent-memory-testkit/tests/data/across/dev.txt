@@ -1,0 +1,180 @@
+# Marguerite
+en | Marguerite keeps nine beehives on the slope above the quarry.
++ How many beehives does Marguerite have? | ¿Cuántas colmenas tiene Marguerite? | Quantas colmeias a Marguerite tem?
++ where are Marguerite's hives | dónde están las colmenas de Marguerite | onde ficam as colmeias da Marguerite
+- How much honey did Marguerite harvest this year? | ¿Cuánta miel sacó Marguerite este año? | Quanto mel a Marguerite colheu este ano?
+- Who taught Marguerite beekeeping? | ¿Quién enseñó apicultura a Marguerite? | Quem ensinou apicultura à Marguerite?
+# Oleg
+en | Oleg asked the insurer to cover the broken windscreen.
++ What did Oleg ask the insurer for? | ¿Qué le pidió Oleg a la aseguradora? | O que o Oleg pediu à seguradora?
++ What is broken on Oleg's car? | ¿Qué se le rompió al coche de Oleg? | O que quebrou no carro do Oleg?
+- Did the insurer pay for Oleg's windscreen? | ¿La aseguradora le pagó el parabrisas a Oleg? | A seguradora pagou o para-brisa do Oleg?
+- which insurer does Oleg have | qué aseguradora tiene Oleg | qual é a seguradora do Oleg
+# Shirin
+en | Shirin wants pull requests split into commits that each pass the tests.
++ How should I structure a pull request for Shirin? | ¿Cómo debo organizar un pull request para Shirin? | Como devo organizar um pull request para a Shirin?
++ What must every commit do according to Shirin? | ¿Qué debe cumplir cada commit según Shirin? | O que cada commit precisa cumprir segundo a Shirin?
+- How many reviewers does Shirin want on a pull request? | ¿Cuántos revisores quiere Shirin en un pull request? | Quantos revisores a Shirin quer num pull request?
+- which branch does Shirin merge into | en qué rama integra Shirin los cambios | em qual branch a Shirin faz o merge
+# Desmond
+en | Desmond sold the caravan to a couple from Utrecht for 6,400 euros.
++ What did Desmond get for the caravan? | ¿Cuánto le dieron a Desmond por la caravana? | Quanto o Desmond recebeu pelo trailer?
++ who bought Desmond's caravan | quién compró la caravana de Desmond | quem comprou o trailer do Desmond
+- When did Desmond buy the caravan? | ¿Cuándo compró Desmond la caravana? | Quando o Desmond comprou o trailer?
+- Why did Desmond sell the caravan? | ¿Por qué vendió Desmond la caravana? | Por que o Desmond vendeu o trailer?
+# Nkechi
+en | Nkechi's nightly database export runs at 02:40 and writes to the cold bucket.
++ At what time does Nkechi's export run? | ¿A qué hora se ejecuta la exportación de Nkechi? | A que horas roda a exportação da Nkechi?
++ Where does the nightly export of the database go? | ¿Dónde se guarda la exportación nocturna de la base de datos? | Para onde vai a exportação noturna do banco de dados?
+- How long does Nkechi's nightly export take? | ¿Cuánto tarda la exportación nocturna de Nkechi? | Quanto tempo leva a exportação noturna da Nkechi?
+- did last night's export succeed | funcionó la exportación de anoche | a exportação de ontem à noite deu certo
+# Florian
+en | Florian is learning sign language because his niece is deaf.
++ Why is Florian learning sign language? | ¿Por qué aprende Florian lengua de signos? | Por que o Florian está aprendendo língua de sinais?
++ who in Florian's family is deaf | quién es sordo en la familia de Florian | quem é surdo na família do Florian
+- How old is Florian's niece? | ¿Cuántos años tiene la sobrina de Florian? | Quantos anos tem a sobrinha do Florian?
+- Where does Florian take his sign language classes? | ¿Dónde da Florian las clases de lengua de signos? | Onde o Florian faz as aulas de língua de sinais?
+# Wilma
+en | Wilma's dentist moved her root canal to the second week of March.
++ When is Wilma's root canal? | ¿Cuándo le hacen la endodoncia a Wilma? | Quando é o tratamento de canal da Wilma?
++ What will the dentist do to Wilma in March? | ¿Qué le hará el dentista a Wilma en marzo? | O que o dentista vai fazer na Wilma em março?
+- What is the name of Wilma's dentist? | ¿Cómo se llama el dentista de Wilma? | Como se chama o dentista da Wilma?
+- how much will Wilma's root canal cost | cuánto costará la endodoncia de Wilma | quanto vai custar o canal da Wilma
+# Teodor
+en | Teodor won't work with contractors who don't give a written quote.
++ What does Teodor require from contractors? | ¿Qué les exige Teodor a los contratistas? | O que o Teodor exige dos empreiteiros?
++ Would Teodor accept a verbal quote? | ¿Aceptaría Teodor un presupuesto de palabra? | O Teodor aceitaria um orçamento só de boca?
+- Which contractor is Teodor using now? | ¿Con qué contratista trabaja ahora Teodor? | Com qual empreiteiro o Teodor está trabalhando agora?
+- how much was the last quote Teodor got | de cuánto fue el último presupuesto que recibió Teodor | de quanto foi o último orçamento que o Teodor recebeu
+# Akiko
+en | Akiko counted the visitors at the lantern festival for the town council.
++ What did Akiko do at the lantern festival? | ¿Qué hizo Akiko en el festival de los farolillos? | O que a Akiko fez no festival das lanternas?
++ Who did Akiko count the visitors for? | ¿Para quién contó Akiko a los visitantes? | Para quem a Akiko contou os visitantes?
+- How many visitors came to the lantern festival? | ¿Cuántos visitantes fueron al festival de los farolillos? | Quantos visitantes foram ao festival das lanternas?
+- when is the next lantern festival | cuándo es el próximo festival de los farolillos | quando é o próximo festival das lanternas
+# Basil
+en | Basil switched the heating from oil to a heat pump last winter.
++ How does Basil heat the house now? | ¿Cómo calienta Basil la casa ahora? | Como o Basil aquece a casa agora?
++ What heating did Basil have before the heat pump? | ¿Qué calefacción tenía Basil antes de la bomba de calor? | Que aquecimento o Basil tinha antes da bomba de calor?
+- How much does Basil save with the heat pump? | ¿Cuánto ahorra Basil con la bomba de calor? | Quanto o Basil economiza com a bomba de calor?
+- who installed Basil's heat pump | quién instaló la bomba de calor de Basil | quem instalou a bomba de calor do Basil
+# Remedios
+es | Remedios restaura relojes de pared en un taller de Ronda.
++ What does Remedios restore? | ¿Qué restaura Remedios? | O que a Remedios restaura?
++ In which town is Remedios's workshop? | ¿En qué ciudad está el taller de Remedios? | Em que cidade fica a oficina da Remedios?
+- how much does Remedios charge for a clock | cuánto cobra Remedios por un reloj | quanto a Remedios cobra por um relógio
+- Who works with Remedios at the workshop? | ¿Quién trabaja con Remedios en el taller? | Quem trabalha com a Remedios na oficina?
+# Anselmo
+es | Anselmo solicitó plaza en la residencia de estudiantes para octubre.
++ Where does Anselmo want to live from October? | ¿Dónde quiere vivir Anselmo desde octubre? | Onde o Anselmo quer morar a partir de outubro?
++ what did Anselmo apply for | qué solicitó Anselmo | o que o Anselmo solicitou
+- Did Anselmo get the place in the residence? | ¿Le dieron a Anselmo la plaza en la residencia? | O Anselmo conseguiu a vaga na residência?
+- What is Anselmo going to study? | ¿Qué va a estudiar Anselmo? | O que o Anselmo vai estudar?
+# Itziar
+es | Itziar quiere que los gráficos usen azul y naranja, nunca rojo y verde.
++ Which colours should I use in charts for Itziar? | ¿Qué colores uso en los gráficos para Itziar? | Que cores devo usar nos gráficos para a Itziar?
++ Does Itziar accept charts in red and green? | ¿Acepta Itziar gráficos en rojo y verde? | A Itziar aceita gráficos em vermelho e verde?
+- Which program does Itziar make the charts with? | ¿Con qué programa hace Itziar los gráficos? | Com que programa a Itziar faz os gráficos?
+- who is Itziar's chart presentation for | para quién es la presentación de gráficos de Itziar | para quem é a apresentação de gráficos da Itziar
+# Saturnino
+es | A Saturnino le operaron la rodilla izquierda en junio.
++ Which knee did Saturnino have surgery on? | ¿De qué rodilla operaron a Saturnino? | Qual joelho do Saturnino foi operado?
++ when was Saturnino's operation | cuándo operaron a Saturnino | quando foi a operação do Saturnino
+- Which hospital operated on Saturnino? | ¿En qué hospital operaron a Saturnino? | Em que hospital o Saturnino foi operado?
+- Can Saturnino run again? | ¿Puede volver a correr Saturnino? | O Saturnino já pode voltar a correr?
+# Leocadia
+es | El certificado del dominio de Leocadia caduca el 19 de noviembre.
++ When does the certificate of Leocadia's domain expire? | ¿Cuándo caduca el certificado del dominio de Leocadia? | Quando vence o certificado do domínio da Leocadia?
++ What expires on 19 November? | ¿Qué caduca el 19 de noviembre? | O que vence em 19 de novembro?
+- Who renews Leocadia's certificate? | ¿Quién renueva el certificado de Leocadia? | Quem renova o certificado da Leocadia?
+- which company issued Leocadia's certificate | qué empresa emitió el certificado de Leocadia | que empresa emitiu o certificado da Leocadia
+# Eulogio
+es | Eulogio cambió la guitarra eléctrica por un contrabajo de segunda mano.
++ What did Eulogio swap for the double bass? | ¿Qué cambió Eulogio por el contrabajo? | O que o Eulogio trocou pelo contrabaixo?
++ Is Eulogio's double bass new? | ¿Es nuevo el contrabajo de Eulogio? | O contrabaixo do Eulogio é novo?
+- Who did Eulogio trade the guitar with? | ¿Con quién hizo el cambio Eulogio? | Com quem o Eulogio fez a troca?
+- what band does Eulogio play in | en qué grupo toca Eulogio | em que banda o Eulogio toca
+# Visitación
+es | Visitación mandó analizar el agua del pozo la semana pasada.
++ What did Visitación have tested? | ¿Qué mandó analizar Visitación? | O que a Visitación mandou analisar?
++ When was the well water sent for testing? | ¿Cuándo se mandó analizar el agua del pozo? | Quando a água do poço foi mandada para análise?
+- Is the water from Visitación's well safe to drink? | ¿Se puede beber el agua del pozo de Visitación? | Dá para beber a água do poço da Visitación?
+- how deep is Visitación's well | qué profundidad tiene el pozo de Visitación | qual é a profundidade do poço da Visitación
+# Gumersindo
+es | Gumersindo entrena a las chicas del club de remo los lunes y los jueves.
++ On which days does Gumersindo coach? | ¿Qué días entrena Gumersindo? | Em que dias o Gumersindo treina a equipe?
++ which sport does Gumersindo coach | qué deporte entrena Gumersindo | que esporte o Gumersindo treina
+- How many girls are in Gumersindo's team? | ¿Cuántas chicas hay en el equipo de Gumersindo? | Quantas meninas há na equipe do Gumersindo?
+- Did Gumersindo's team win the last regatta? | ¿Ganó el equipo de Gumersindo la última regata? | A equipe do Gumersindo ganhou a última regata?
+# Fuensanta
+es | Fuensanta no contesta mensajes de trabajo después de las siete.
++ Until what time can I write to Fuensanta about work? | ¿Hasta qué hora puedo escribir a Fuensanta por trabajo? | Até que horas posso escrever à Fuensanta sobre trabalho?
++ Will Fuensanta answer a work message at nine in the evening? | ¿Contestará Fuensanta un mensaje de trabajo a las nueve de la noche? | A Fuensanta vai responder uma mensagem de trabalho às nove da noite?
+- At what time does Fuensanta start work? | ¿A qué hora empieza a trabajar Fuensanta? | A que horas a Fuensanta começa a trabalhar?
+- who covers for Fuensanta in the evening | quién sustituye a Fuensanta por la tarde | quem substitui a Fuensanta à noite
+# Hermenegildo
+es | Hermenegildo dejó las llaves de repuesto en casa de su vecina Casilda.
++ Who has Hermenegildo's spare keys? | ¿Quién tiene las llaves de repuesto de Hermenegildo? | Quem está com as chaves reserva do Hermenegildo?
++ what is Hermenegildo's neighbour called | cómo se llama la vecina de Hermenegildo | como se chama a vizinha do Hermenegildo
+- What is Casilda's phone number? | ¿Cuál es el teléfono de Casilda? | Qual é o telefone da Casilda?
+- When does Hermenegildo come back from his trip? | ¿Cuándo vuelve Hermenegildo del viaje? | Quando o Hermenegildo volta da viagem?
+# Jurema
+pt | A Jurema planta mandioca num sítio perto de Caruaru.
++ What does Jurema grow? | ¿Qué cultiva Jurema? | O que a Jurema planta?
++ where is Jurema's farm | dónde está la finca de Jurema | onde fica o sítio da Jurema
+- How big is Jurema's farm? | ¿Qué tamaño tiene la finca de Jurema? | De que tamanho é o sítio da Jurema?
+- Who buys Jurema's cassava? | ¿Quién le compra la mandioca a Jurema? | Quem compra a mandioca da Jurema?
+# Valdemar
+pt | O Valdemar pediu demissão da transportadora na sexta-feira.
++ What did Valdemar do on Friday? | ¿Qué hizo Valdemar el viernes? | O que o Valdemar fez na sexta-feira?
++ Does Valdemar still want to work for the haulage company? | ¿Quiere seguir Valdemar en la empresa de transportes? | O Valdemar quer continuar na transportadora?
+- Where will Valdemar work now? | ¿Dónde trabajará ahora Valdemar? | Onde o Valdemar vai trabalhar agora?
+- why did Valdemar resign | por qué renunció Valdemar | por que o Valdemar pediu demissão
+# Iracema
+pt | A Iracema prefere reuniões curtas, em pé e sem slides.
++ How does Iracema like meetings to be? | ¿Cómo le gustan las reuniones a Iracema? | Como a Iracema gosta das reuniões?
++ Should I prepare slides for a meeting with Iracema? | ¿Preparo diapositivas para una reunión con Iracema? | Devo preparar slides para uma reunião com a Iracema?
+- When is the next meeting with Iracema? | ¿Cuándo es la próxima reunión con Iracema? | Quando é a próxima reunião com a Iracema?
+- how many people are on Iracema's team | cuántas personas hay en el equipo de Iracema | quantas pessoas há na equipe da Iracema
+# Osvaldo
+pt | O Osvaldo mediu a pressão da caldeira antes de desligá-la.
++ What did Osvaldo measure? | ¿Qué midió Osvaldo? | O que o Osvaldo mediu?
++ Did Osvaldo turn the boiler off? | ¿Apagó Osvaldo la caldera? | O Osvaldo desligou a caldeira?
+- What was the pressure in the boiler? | ¿Qué presión tenía la caldera? | Qual era a pressão da caldeira?
+- when will the boiler be switched on again | cuándo se vuelve a encender la caldera | quando a caldeira vai ser ligada de novo
+# Dalva
+pt | O servidor de faturas da Dalva usa PostgreSQL 16 desde maio.
++ Which database does Dalva's invoice server run on? | ¿Qué base de datos usa el servidor de facturas de Dalva? | Que banco de dados o servidor de faturas da Dalva usa?
++ since when has the invoice server used PostgreSQL 16 | desde cuándo usa PostgreSQL 16 el servidor de facturas | desde quando o servidor de faturas usa PostgreSQL 16
+- How much memory does Dalva's invoice server have? | ¿Cuánta memoria tiene el servidor de facturas de Dalva? | Quanta memória tem o servidor de faturas da Dalva?
+- Who upgraded the invoice server's database? | ¿Quién actualizó la base de datos del servidor de facturas? | Quem atualizou o banco de dados do servidor de faturas?
+# Raimunda
+pt | A Raimunda adotou uma galga aposentada das corridas.
++ What kind of dog did Raimunda adopt? | ¿Qué tipo de perra adoptó Raimunda? | Que tipo de cachorra a Raimunda adotou?
++ what did Raimunda's dog do before | qué hacía antes la perra de Raimunda | o que a cachorra da Raimunda fazia antes
+- What is Raimunda's greyhound called? | ¿Cómo se llama la galga de Raimunda? | Como se chama a galga da Raimunda?
+- How old is Raimunda's dog? | ¿Cuántos años tiene la perra de Raimunda? | Quantos anos tem a cachorra da Raimunda?
+# Genivaldo
+pt | O Genivaldo atravessou a serra de bicicleta em quatro dias.
++ How did Genivaldo cross the mountains? | ¿Cómo cruzó Genivaldo la sierra? | Como o Genivaldo atravessou a serra?
++ How long did Genivaldo take to cross the mountains? | ¿Cuánto tardó Genivaldo en cruzar la sierra? | Quanto tempo o Genivaldo levou para atravessar a serra?
+- How many kilometres did Genivaldo ride? | ¿Cuántos kilómetros hizo Genivaldo? | Quantos quilômetros o Genivaldo pedalou?
+- who rode with Genivaldo | quién fue con Genivaldo en bicicleta | quem pedalou com o Genivaldo
+# Socorro
+pt | A Socorro não pode comer nada com amendoim.
++ What must Socorro not eat? | ¿Qué no puede comer Socorro? | O que a Socorro não pode comer?
++ can I give Socorro peanut brittle | puedo darle turrón de cacahuete a Socorro | posso dar pé de moleque com amendoim para a Socorro
+- What medicine does Socorro take for the allergy? | ¿Qué medicamento toma Socorro para la alergia? | Que remédio a Socorro toma para a alergia?
+- Is Socorro allergic to shellfish? | ¿Es alérgica Socorro al marisco? | A Socorro é alérgica a frutos do mar?
+# Juvenal
+pt | O Juvenal encomendou trinta cadeiras para o salão da igreja.
++ How many chairs did Juvenal order? | ¿Cuántas sillas encargó Juvenal? | Quantas cadeiras o Juvenal encomendou?
++ What are Juvenal's chairs for? | ¿Para qué son las sillas de Juvenal? | Para que são as cadeiras do Juvenal?
+- Have Juvenal's chairs arrived? | ¿Ya llegaron las sillas de Juvenal? | As cadeiras do Juvenal já chegaram?
+- what did Juvenal's chairs cost | cuánto costaron las sillas de Juvenal | quanto custaram as cadeiras do Juvenal
+# Creuza
+pt | A senha do wi-fi da Creuza está colada embaixo do roteador.
++ Where do I find the password for Creuza's wi-fi? | ¿Dónde encuentro la contraseña del wifi de Creuza? | Onde encontro a senha do wi-fi da Creuza?
++ What is stuck under Creuza's router? | ¿Qué hay pegado debajo del router de Creuza? | O que está colado embaixo do roteador da Creuza?
+- What is the password for Creuza's wi-fi? | ¿Cuál es la contraseña del wifi de Creuza? | Qual é a senha do wi-fi da Creuza?
+- how fast is Creuza's internet | qué velocidad tiene el internet de Creuza | qual é a velocidade da internet da Creuza
