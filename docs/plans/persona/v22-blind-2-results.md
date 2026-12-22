@@ -29,7 +29,8 @@ build; each build is scored once. Add a finished candidate below the baseline, a
   before) and the English one 5 (7). Of 8 short phrases that have nothing to do with memory, both now find something for 4
   (0 and 1 before). [Why](../v2.2-answerability-results.md#what-is-still-weak).
 - **`verifier-v4` lost 7 checks and won 2 since the baseline.** Six of the 7 are about time. The likely reason is that `main` no longer
-  has the English word lists that recognized comparisons of dates, and v4 was never taught to recognize them.
+  has the English word lists that recognized comparisons of dates, and v4 was never taught to recognize them. `verifier-v4.2` was, but
+  passes only 2 of these 6; `verifier-v4.2-multilingual` passes all.
 - **To see what a new verifier does by itself**, pass the published ones to `score.sh` in the same run: `main` has changed
   since the baseline, too.
 - **To compare with the baseline check by check**, `table.py` needs its output files. They can be made again: a build gives the same
