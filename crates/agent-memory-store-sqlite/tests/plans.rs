@@ -68,6 +68,9 @@ const CLAIM_SEEK: &str = "jobs_ready_by_kind (kind=? AND state=? AND next_attemp
 #[test]
 fn hot_queries_use_their_indexes() {
     let (root, c) = store("hot");
+    // Each of the store's connections makes its own.
+    c.execute_batch("CREATE VIRTUAL TABLE temp.memory_fts_places USING fts5vocab(main, memory_fts, instance)")
+        .unwrap();
     let h22 = claim_sql("1,2,3,15");
     let cases = [
         (
@@ -200,8 +203,13 @@ fn hot_queries_use_their_indexes() {
         ),
         (
             "H16 ranked",
-            "SELECT rowid, -bm25(memory_fts, 1.0, 0.6) AS s FROM memory_fts WHERE memory_fts MATCH ?1 ORDER BY s DESC, rowid LIMIT ?2",
+            "SELECT doc, col FROM temp.memory_fts_places WHERE term = ?",
             "VIRTUAL TABLE INDEX",
+        ),
+        (
+            "H16 lengths",
+            "SELECT sz FROM memory_fts_docsize WHERE id = ?",
+            "INTEGER PRIMARY KEY",
         ),
         (
             "H16 window",

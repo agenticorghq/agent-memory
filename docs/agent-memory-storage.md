@@ -1831,7 +1831,7 @@ admin only) with no latency budget.
 | H13 | Salience-ordered (reflect, replay, UI) | `mem_salient (salience DESC, recorded_at DESC)` partial `salience >= 0.3` | btree partial | `limit` |
 | H14 | Time range or timeline by class | `mem_class_time (class, valid_from)` partial | btree partial | page |
 | H15 | As-of by entity | H5/H6 with `valid_from <= t AND (valid_to IS NULL OR valid_to > t)` on index columns | same | ≤ 32 per node |
-| H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by BM25 inside the FTS subquery, then joined and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive. Frequent terms: left out of the `MATCH` and scored in the core (§10.3) | GIN on `tsvector`, same oversampling | Queries with non-frequent terms (mixed or rare-only): their posting lists (median 21k rows for real questions at 1M); frequent-only: ≤ 2,000; stores below the 500-row floor: every match (plain BM25) |
+| H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by FTS5's BM25, computed from the postings, then read and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive. Frequent terms: left out of the `MATCH` and scored in the core (§10.3) | GIN on `tsvector`, same oversampling | Queries with non-frequent terms (mixed or rare-only): their posting lists (median 21k rows for real questions at 1M); frequent-only: ≤ 2,000; stores below the 500-row floor: every match (plain BM25) |
 | H17 | Vector KNN | Core-resident centred binary codes (built from `memory_codes`; popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
 | H18 | Rules | `mem_rules (rule_scope, status)` partial (and the rules cache) | btree partial | all rules |
 | H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
@@ -1864,7 +1864,7 @@ embedding. Budgets are targets the bench measures at phase exits.
 | H8/H9 an entity's recent or salient memories | O(log n + limit) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
 | H11-H13 recent, session, salient | O(log n + limit) | ≤ 0.5 ms | ≤ 0.5 ms | ≤ 1 ms |
 | H16 lexical, frequent-only queries | the newest-matches window without `bm25()`, then core scoring of the 2,000 candidates: a fixed cost, whatever the store's size | **≤ 10 ms** (round 15: E1 5.5-10 ms) | **≤ 10 ms** (S-6 5.9 ms) | ≤ 25 ms |
-| H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (FTS5 scores every match), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 70 ms** (owner re-budget, round 11: S-6 65.7 ms p95 mixed, 68.8 ms rare-only with 300 real questions) |
+| H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (a length is read only for a row that can still enter the answer), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 70 ms** (owner re-budget, round 11: S-6 65.7 ms p95 mixed, 68.8 ms rare-only with 300 real questions) |
 | H17 vector KNN (hot) | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
 | H32 `--deep` (cold vectors, binary codes) | the same scan including cold entries + rerank 32k | ≤ 10 ms | ≤ 40 ms | ≤ 150 ms |
 | Code index build after open, cold page cache (the `vector_index_loading` window) | sequential range read of the active space in `memory_codes` (about 60 B per memory) | ≤ 20 ms | ≤ 100 ms | ≤ 1 s |
@@ -1904,6 +1904,17 @@ For one resolved entity with no cache hit (algorithm and output:
 Total ≈ 8-12 indexed round trips, all bounded by limits. The result is cached (§11).
 
 ### 10.3 Search at 1M memories: frequent terms and binary codes (S-3)
+
+**At 1M with stored conversations (after v2.2).** A row's length is the expensive part of BM25: FTS5's
+`bm25()` looks it up for every match, over 90 % of the search. The store now ranks matches itself
+(`store-sqlite/src/ranked.rs`). It reads the postings (`fts5vocab`, `instance` mode), gives every row the
+score it would have with no other words, and reads lengths in that order until no row left can enter the
+answer. The answer is FTS5's own, to the last bit. The search of captured messages (`episode_fts`) had
+no rule for common words and joined every match with its episode: 1.3 s per recall with 1M messages. It
+now ranks by the rarest words while their messages add up to at most max(1 % of all, 5,000), scores
+the common words on those candidates, and reads only the candidates' rows. A code index of more than 65,536 codes is
+scanned by up to 4 threads
+([results](../crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)).
 
 **At 1M (round 44, AM-ADR-128).** On the pinned 1M fixture (1M Wikipedia sentences with real
 embeddings, 100k entities, 1.2M mentions) the binary codes keep recall@50 at 0.977 for sentences and
