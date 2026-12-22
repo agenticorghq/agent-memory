@@ -188,7 +188,7 @@ impl FastBert {
         let threads = rayon::current_num_threads();
         // One or two pairs would leave threads idle, so these share every layer. With more pairs, waiting for
         // each other after each layer costs more than it gives.
-        if pairs.len() * 2 <= threads {
+        if (1..=threads / 2).contains(&pairs.len()) {
             return self.pass(pairs, threads, states);
         }
         let parts: Vec<(Vec<VerifierScores>, Vec<f32>)> = split(pairs, threads)
