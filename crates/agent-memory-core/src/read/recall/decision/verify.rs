@@ -40,9 +40,9 @@ const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 const TOP_MARGIN: f32 = 0.22;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
-/// Minimum `granite-r2` cosine similarity for a multi-word (`>= 4` content terms) non-question
-/// phrase whose exact lexical stems miss to still surface genuine semantic/cross-lingual hits
-/// without loosening short (`1..=3` term) bare-label abstention.
+/// Content terms that make a label a phrase: long enough to match by meaning, not only by words.
+const PHRASE_TERMS: usize = 4;
+/// Minimum `granite-r2` cosine for a phrase to match a memory by meaning when no verifier runs.
 const SEMANTIC_LABEL_COSINE: f64 = 0.72;
 
 /// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
@@ -127,9 +127,13 @@ pub(super) fn run(
 
     // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
     // term coverage without spending neural verifier cycles, while still surfacing pre-computed
-    // verified `Contradicts` conflicts in O(1) across any language.
-    if plan.intent == Intent::Label {
-        return label_match(plan.query, scoped, v_hits, snippets, operator);
+    // verified `Contradicts` conflicts in O(1) across any language. A longer phrase that shares no
+    // words with memory goes on to the verifier like a question.
+    let label = plan.intent == Intent::Label;
+    if label {
+        if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
+            return decision;
+        }
     }
 
     // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
@@ -145,15 +149,22 @@ pub(super) fn run(
             }
         }
         _ => {
-            if verify_on_read && plan.question() {
+            if verify_on_read && (label || plan.question()) {
                 degraded.push("verifier_unavailable".to_string());
             }
             None
         }
     };
 
+    let fallback = |operator: &mut Operator| {
+        if label {
+            semantic_label(scoped, v_hits, operator)
+        } else {
+            offline_fallback(plan, scoped, snippets, lex, operator)
+        }
+    };
     let Some(v) = ready_verifier else {
-        return offline_fallback(plan, scoped, snippets, lex, operator);
+        return fallback(operator);
     };
 
     let max_wait = deadline
@@ -161,18 +172,20 @@ pub(super) fn run(
         .unwrap_or_else(|| Duration::from_millis(25))
         .clamp(Duration::from_millis(5), Duration::from_millis(25));
     match neural_verify(plan, clock, scoped, snippets, speakers, v, verifier_top, max_wait, operator, proof) {
-        Some(decision) => decision,
-        None => {
-            degraded.push("verifier_late".to_string());
-            offline_fallback(plan, scoped, snippets, lex, operator)
+        Ok(decision) => decision,
+        Err(why) => {
+            degraded.push(why.to_string());
+            fallback(operator)
         }
     }
 }
 
-fn label_match(query: &str, scoped: &Scoped<'_>, v_hits: &[(MemRid, f64)], snippets: &[Snippet], operator: &mut Operator) -> Decision {
+/// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
+/// too few of them with any candidate, so its meaning has to be judged some other way.
+fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Decision> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
-        return Decision::Answerable;
+        return Some(Decision::Answerable);
     }
     let needed = q_terms.len().min(2);
     let mems: Vec<MemRid> = scoped
@@ -197,24 +210,7 @@ fn label_match(query: &str, scoped: &Scoped<'_>, v_hits: &[(MemRid, f64)], snipp
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {
-        if q_terms.len() >= 4 && !v_hits.is_empty() {
-            let eligible_ids: HashSet<MemRid> = scoped.eligible.iter().map(|m| m.rid).collect();
-            let mut sem: Vec<(MemRid, f64)> = v_hits
-                .iter()
-                .copied()
-                .filter(|(rid, cos)| eligible_ids.contains(rid) && *cos >= SEMANTIC_LABEL_COSINE)
-                .collect();
-            sem.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-            if let Some(&(_, best)) = sem.first() {
-                let floor = (best - 0.06).max(SEMANTIC_LABEL_COSINE);
-                let picked: Vec<MemRid> = sem.into_iter().filter(|(_, c)| *c >= floor).take(3).map(|(r, _)| r).collect();
-                if !picked.is_empty() {
-                    *operator = Operator::Observation;
-                    return Decision::selected(picked, vec![]);
-                }
-            }
-        }
-        return Decision::Abstain;
+        return (q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain);
     }
     if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
         let matched: HashSet<MemRid> = mems.iter().copied().collect();
@@ -224,17 +220,40 @@ fn label_match(query: &str, scoped: &Scoped<'_>, v_hits: &[(MemRid, f64)], snipp
             .find(|&&(a, b)| matched.contains(&a) && matched.contains(&b))
         {
             *operator = Operator::Conflict;
-            return Decision::Supported {
+            return Some(Decision::Supported {
                 memories: vec![a, b],
                 snippets: vec![],
                 conflict: true,
-            };
+            });
         }
     }
     if q_terms.len() >= 2 {
-        return Decision::Answerable;
+        return Some(Decision::Answerable);
     }
-    Decision::selected(mems, snips)
+    Some(Decision::selected(mems, snips))
+}
+
+/// A phrase without shared words and without a verifier: the closest memories by cosine, since the
+/// caller judges them itself (`verify_on_read = false`). Nothing close enough abstains.
+fn semantic_label(scoped: &Scoped<'_>, v_hits: &[(MemRid, f64)], operator: &mut Operator) -> Decision {
+    let eligible: HashSet<MemRid> = scoped.eligible.iter().map(|m| m.rid).collect();
+    let mut near: Vec<(MemRid, f64)> = v_hits
+        .iter()
+        .copied()
+        .filter(|(rid, cos)| eligible.contains(rid) && *cos >= SEMANTIC_LABEL_COSINE)
+        .collect();
+    near.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let Some(&(_, best)) = near.first() else {
+        return Decision::Abstain;
+    };
+    *operator = Operator::Observation;
+    let picked = near
+        .into_iter()
+        .filter(|(_, c)| *c >= best - 0.06)
+        .take(3)
+        .map(|(r, _)| r)
+        .collect();
+    Decision::selected(picked, vec![])
 }
 
 /// High-recall delivery when no neural verifier is configured (e.g., offline CLI or frontier LLM
@@ -290,7 +309,7 @@ fn neural_verify(
     max_wait: Duration,
     operator: &mut Operator,
     proof: &mut Proof,
-) -> Option<Decision> {
+) -> Result<Decision, &'static str> {
     let max_mems = verifier_top.clamp(2, 16);
     let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
     let snip_cands: Vec<(usize, &Snippet)> = snippets
@@ -301,7 +320,7 @@ fn neural_verify(
         .collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
-        return Some(Decision::Abstain);
+        return Ok(Decision::Abstain);
     }
 
     // Multi-hop bridge pairs sharing a graph bridge node (direct + bridged concatenated into one
@@ -364,8 +383,8 @@ fn neural_verify(
     proof.review.considered = pairs.len();
     let scores = match verifier.verify_within(&pairs, max_wait) {
         Ok(Some(s)) => s,
-        Ok(None) => return None,
-        Err(_) => return Some(Decision::Abstain),
+        Ok(None) => return Err("verifier_late"),
+        Err(_) => return Err("verifier_unavailable"),
     };
     proof.review.scored = scores.len();
 
@@ -412,7 +431,7 @@ fn neural_verify(
     if let Some((first, last, _)) = best_cmp {
         *operator = Operator::Time;
         proof.review.result = ReviewResult::Assertion;
-        return Some(Decision::Pair([first.rid, last.rid]));
+        return Ok(Decision::Pair([first.rid, last.rid]));
     }
 
     // Verified 2-hop graph bridge chain: preferred when the joint chain answers what neither hop
@@ -422,7 +441,7 @@ fn neural_verify(
         if supported_mems.is_empty() || hop_sc.support >= top_single - 0.05 {
             *operator = Operator::Linked;
             proof.review.result = ReviewResult::Assertion;
-            return Some(Decision::Linked([a.rid, b.rid]));
+            return Ok(Decision::Linked([a.rid, b.rid]));
         }
     }
 
@@ -433,10 +452,10 @@ fn neural_verify(
             context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
             *operator = Operator::Context;
             proof.review.result = ReviewResult::Context;
-            return Some(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
+            return Ok(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
         }
         proof.review.result = ReviewResult::NoWitness;
-        return Some(Decision::Abstain);
+        return Ok(Decision::Abstain);
     }
 
     // Corroborated first-person authored snippet + matching memory fact packed atomically.
@@ -451,7 +470,7 @@ fn neural_verify(
             }) {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Corroborated;
-                return Some(Decision::Corroborated(fact.rid, ep_idx));
+                return Ok(Decision::Corroborated(fact.rid, ep_idx));
             }
         }
     }
@@ -463,7 +482,7 @@ fn neural_verify(
         if let (Some((a, _)), Some((b, _))) = (hop1, hop2) {
             *operator = Operator::Linked;
             proof.review.result = ReviewResult::Assertion;
-            return Some(Decision::Linked([a.rid, b.rid]));
+            return Ok(Decision::Linked([a.rid, b.rid]));
         }
     }
 
@@ -483,7 +502,7 @@ fn neural_verify(
             };
             *operator = Operator::Time;
             proof.review.result = ReviewResult::Assertion;
-            return Some(Decision::Pair([first, last]));
+            return Ok(Decision::Pair([first, last]));
         }
     }
 
@@ -514,7 +533,7 @@ fn neural_verify(
         }) {
             *operator = Operator::Conflict;
             proof.review.result = ReviewResult::Competing;
-            return Some(Decision::Supported {
+            return Ok(Decision::Supported {
                 memories: vec![a, b],
                 snippets: vec![],
                 conflict: true,
@@ -541,7 +560,7 @@ fn neural_verify(
             if max_contra >= CONTRADICT_PEAK_FLOOR && min_contra >= CONTRADICT_BOTH_FLOOR {
                 *operator = Operator::Conflict;
                 proof.review.result = ReviewResult::Competing;
-                return Some(Decision::Supported {
+                return Ok(Decision::Supported {
                     memories: vec![a.rid, b.rid],
                     snippets: vec![],
                     conflict: true,
@@ -555,7 +574,7 @@ fn neural_verify(
             {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Competing;
-                return Some(Decision::Alternatives([a.rid, b.rid]));
+                return Ok(Decision::Alternatives([a.rid, b.rid]));
             }
         }
     }
@@ -573,7 +592,7 @@ fn neural_verify(
     } else {
         vec![]
     };
-    Some(Decision::selected(mems, snips))
+    Ok(Decision::selected(mems, snips))
 }
 
 #[cfg(test)]
