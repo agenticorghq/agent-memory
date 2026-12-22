@@ -27,13 +27,14 @@
   CPU priority, are still missed.
 - **Fewer answers that memory does not have:** `verifier-v4.2-multilingual` and `verifier-v4.2` learned that a memory about the
   right thing can still lack what is asked ([results](docs/plans/v2.2-answerability-results.md), [training](tools/train-verifier/README.md)).
-  On the first blind set they answer 16 (was 22) and 10 (was 12) of 96 questions without an answer, and decline 5 (was 11) and
-  6 (was 9) of 144 known ones. The goal of 0 wrong answers is still missed. They also tell questions from tasks and labels in any language; the
-  English word lists for that are gone. With `verify_on_read = false` nothing improves. **The model files are not published
-  yet**: without them the daemon uses the published verifiers as before.
-- **Next:** score the finished v4.2 verifiers once on the [second blind set](docs/plans/persona/v22-blind-2/README.md) (don't read its
-  texts; `main` before #37 gives 316/352 there for sync `verifier-v4`, [baseline](docs/plans/persona/v22-blind-2-results.md)), publish them,
-  and distill a smaller, faster verifier from them.
+  On the [second blind set](docs/plans/persona/v22-blind-2-results.md) the multilingual one answers 15 (was 19) of 96 questions without an
+  answer and declines 11 (was 9) of 144 known ones; the English one 9 (was 8) and 8 (was 13). The goal of 0 wrong answers is still missed.
+  They also tell questions from tasks and labels in any language; the English word lists for that are gone, which costs the published
+  `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not published
+  yet**: without them the daemon uses the published verifiers.
+- **Next:** publish the v4.2 verifiers, and distill a smaller, faster one from them. The next training needs short phrases that have nothing to
+  do with memory ([why](docs/plans/v2.2-answerability-results.md#what-is-still-weak)). Score each finished candidate on the second blind set once,
+  and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
