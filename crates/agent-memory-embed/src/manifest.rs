@@ -153,6 +153,49 @@ pub const RERANK_BEST: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// A thinner copy of [`VERIFIER_V4_2`] that needs half the time: 8 of 12 attention heads and a third of the
+/// feed-forward neurons in each layer (`docs/plans/v2.2-thinner-verifier.md`).
+pub const VERIFIER_V4_3: Manifest = Manifest {
+    model: "verifier-v4.3",
+    repo: "agenticorghq/agent-memory-verifier-v4.3",
+    revision: "v2.2",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 0,
+            blake3: "EN_CONFIG",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 0,
+            blake3: "EN_WEIGHTS",
+        },
+        VERIFIER_V4.files[2],
+    ],
+    ..VERIFIER_V4
+};
+
+/// A thinner copy of [`VERIFIER_V4_2_MULTILINGUAL`], as [`VERIFIER_V4_3`] is of the English one.
+pub const VERIFIER_V4_3_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4.3-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4.3-multilingual",
+    revision: "v2.2",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 966,
+            blake3: "83ebb647a49101831f9e99464dd3ee128776b80be78c3a384fb98141f981df96",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 212_367_284,
+            blake3: "59464d19a491083469abf52de668110858caed6cee1e88cabe783e975af773d4",
+        },
+        VERIFIER_V4_1_MULTILINGUAL.files[2],
+    ],
+    ..VERIFIER_V4_1_MULTILINGUAL
+};
+
 /// `verifier-v4`, trained further to refuse a memory about the right thing that lacks what was
 /// asked, and to tell what a query asks for (`docs/plans/v2.2-answerability-results.md`).
 pub const VERIFIER_V4_2: Manifest = Manifest {
