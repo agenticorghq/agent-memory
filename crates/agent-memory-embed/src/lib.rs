@@ -21,6 +21,7 @@ pub mod download;
 pub mod granite;
 pub mod managed;
 pub mod manifest;
+pub mod quant;
 pub mod qwen_gguf;
 pub mod rerank;
 pub mod stfile;
@@ -37,6 +38,7 @@ pub use manifest::{
     Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3, VERIFIER_V4,
     VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_MULTILINGUAL,
 };
+pub use quant::WeightQuant;
 
 /// The environment variable naming the model directory.
 pub const MODEL_DIR_ENV: &str = "AGENT_MEMORY_MODEL_DIR";
@@ -102,6 +104,8 @@ pub struct EmbedConfig {
     pub background_threads: usize,
     /// Texts per forward pass (ingestion §6: background batches of 8 to 32).
     pub max_batch: usize,
+    /// How the encoder's linear weights are held (`embedding.quant`).
+    pub quant: WeightQuant,
 }
 
 impl Default for EmbedConfig {
@@ -112,6 +116,7 @@ impl Default for EmbedConfig {
             query_threads: 2,
             background_threads: 1,
             max_batch: 16,
+            quant: WeightQuant::from_env(),
         }
     }
 }
@@ -191,7 +196,7 @@ impl GraniteEmbedder {
         let background_pool = pool(cfg.background_threads, "bg")?;
         let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
         // Load sequentially on the calling thread so packed weights stay on one allocator arena.
-        let model = granite::Granite::load(file, &config, m.max_tokens as usize).map_err(|x| e("model", x))?;
+        let model = granite::Granite::load(file, &config, m.max_tokens as usize, cfg.quant).map_err(|x| e("model", x))?;
         let weights = m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default();
         Ok(GraniteEmbedder {
             spec: EmbeddingSpaceSpec {

@@ -83,6 +83,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("embedding.background_threads", Kind::Int(1, 64), true),
     ("embedding.batch", Kind::Int(8, 32), false),
     ("embedding.max_tokens", Kind::Int(1, 8192), false),
+    ("embedding.quant", Kind::Word(&["int8", "bf16"]), true),
     ("embedding.unload_after_minutes", Kind::Int(0, 1 << 20), true),
     ("search.code_candidates", Kind::Int(1, 1024), false),
     ("search.frequent_term_docs", Kind::Float(0.0, 1.0), true),

@@ -163,7 +163,17 @@ fn embed_config(file: &crate::config_file::FileConfig, model_dir: Option<PathBuf
     if let Some(n) = file.int("embedding.background_threads") {
         cfg.background_threads = n.max(1) as usize;
     }
+    cfg.quant = weight_quant(file);
     cfg
+}
+
+/// `embedding.quant` for both models' weights; `AGENT_MEMORY_WEIGHT_QUANT` wins, for A/B runs.
+#[cfg(feature = "embed")]
+fn weight_quant(file: &crate::config_file::FileConfig) -> agent_memory_embed::WeightQuant {
+    file.str("embedding.quant")
+        .and_then(agent_memory_embed::WeightQuant::parse)
+        .unwrap_or_default()
+        .or_env()
 }
 
 #[cfg(feature = "embed")]
@@ -391,7 +401,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         // Bound verifier thread pool to 2 threads (matching rerank_loader.rs::THREADS) so
         // 2-vCPU containers never oversubscribe across Granite + SQLite + Verifier.
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(2));
-        let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads)
+        let verifier = agent_memory_embed::verifier::BertVerifier::load(&dir, 160, threads, weight_quant(&cfg.file))
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
     }

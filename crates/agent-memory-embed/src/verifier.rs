@@ -21,7 +21,9 @@ use candle_core::{DType, Tensor};
 use rayon::prelude::*;
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
-use crate::granite::short::{erff_approx, PackedInput, PackedWeight};
+use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
+use crate::granite::short::{PackedInput, PackedWeight};
+use crate::quant::WeightQuant;
 use crate::rerank::BertConfig;
 use crate::stfile::StFile;
 
@@ -225,18 +227,13 @@ impl LayerNormWeights {
         })
     }
 
-    #[inline]
-    fn apply_in_place(&self, buf: &mut [f32], tokens: usize, h: usize) {
-        let inv_h = 1.0 / (h as f32);
-        for t in 0..tokens {
-            let row = &mut buf[t * h..(t + 1) * h];
-            let mean = row.iter().copied().sum::<f32>() * inv_h;
-            let var = row.iter().map(|&v| (v - mean) * (v - mean)).sum::<f32>() * inv_h;
-            let inv_std = 1.0 / (var + self.eps).sqrt();
-            for ((v, &g), &b) in row.iter_mut().zip(&self.gamma).zip(&self.beta) {
-                *v = (*v - mean) * inv_std * g + b;
-            }
-        }
+    fn apply_in_place(&self, rows: &mut [f32]) {
+        math::run(LayerNorm {
+            rows,
+            gain: &self.gamma,
+            bias: Some(&self.beta),
+            eps: self.eps,
+        });
     }
 }
 
@@ -256,7 +253,6 @@ struct BertLayer {
 struct FastBert {
     hidden: usize,
     inter: usize,
-    heads: usize,
     head_dim: usize,
     max_pos: usize,
     pos_offset: usize,
@@ -273,7 +269,7 @@ struct FastBert {
 }
 
 impl FastBert {
-    fn load(file: StFile, cfg: &BertConfig, is_roberta: bool, labels: LabelMap) -> Result<Self, EmbedError> {
+    fn load(file: StFile, cfg: &BertConfig, is_roberta: bool, labels: LabelMap, quant: WeightQuant) -> Result<Self, EmbedError> {
         let (h, inter) = (cfg.hidden_size, cfg.intermediate_size);
         let prefix = if is_roberta { "roberta" } else { "bert" };
         let pos_offset = if is_roberta { cfg.pad_token_id as usize + 1 } else { 0 };
@@ -304,14 +300,14 @@ impl FastBert {
             let out_ln = LayerNormWeights::load(&file, &format!("{p}.output.LayerNorm"), cfg.layer_norm_eps)?;
 
             layers.push(BertLayer {
-                qkv_w: PackedWeight::from_f32_rows(&qkv_raw, 3 * h, h),
+                qkv_w: quant.pack_f32(&qkv_raw, 3 * h, h),
                 qkv_b,
-                out_w: PackedWeight::from_f32_rows(&out_raw, h, h),
+                out_w: quant.pack_f32(&out_raw, h, h),
                 out_b,
                 attn_ln,
-                inter_w: PackedWeight::from_f32_rows(&inter_raw, inter, h),
+                inter_w: quant.pack_f32(&inter_raw, inter, h),
                 inter_b,
-                down_w: PackedWeight::from_f32_rows(&down_raw, h, inter),
+                down_w: quant.pack_f32(&down_raw, h, inter),
                 down_b,
                 out_ln,
             });
@@ -340,7 +336,6 @@ impl FastBert {
         Ok(Self {
             hidden: h,
             inter,
-            heads: cfg.num_attention_heads,
             head_dim: h / cfg.num_attention_heads,
             max_pos: cfg.max_position_embeddings,
             pos_offset,
@@ -349,7 +344,7 @@ impl FastBert {
             type_emb,
             emb_ln,
             layers,
-            pool_w: PackedWeight::from_f32_rows(&pool_raw, h, h),
+            pool_w: quant.pack_f32(&pool_raw, h, h),
             pool_b,
             cls_w,
             cls_b,
@@ -376,7 +371,7 @@ impl FastBert {
                 dst[d] += p[d] + ty[d];
             }
         }
-        self.emb_ln.apply_in_place(&mut x, s, h);
+        self.emb_ln.apply_in_place(&mut x);
 
         let mut xp = PackedInput::new();
         let mut qkv = vec![0.0f32; s * 3 * h];
@@ -385,7 +380,6 @@ impl FastBert {
         let mut ffn = vec![0.0f32; s * self.inter];
         let mut scores = vec![0.0f32; s];
         let scale = (self.head_dim as f32).powf(-0.5);
-        let inv_sqrt2 = std::f32::consts::FRAC_1_SQRT_2;
 
         for (li, layer) in self.layers.iter().enumerate() {
             let cls_only = li + 1 == self.layers.len();
@@ -400,39 +394,23 @@ impl FastBert {
             }
 
             ctx[..sq * h].fill(0.0);
-            for hd in 0..self.heads {
-                let off = hd * self.head_dim;
-                for tq in 0..sq {
-                    let q = &qkv[tq * 3 * h + off..tq * 3 * h + off + self.head_dim];
-                    let mut max_v = f32::NEG_INFINITY;
-                    for tk in 0..s {
-                        let k = &qkv[tk * 3 * h + h + off..tk * 3 * h + h + off + self.head_dim];
-                        let mut dot = 0.0f32;
-                        for d in 0..self.head_dim {
-                            dot += q[d] * k[d];
-                        }
-                        let v = dot * scale;
-                        scores[tk] = v;
-                        if v > max_v {
-                            max_v = v;
-                        }
-                    }
-                    let mut sum = 0.0f32;
-                    for v in &mut scores[..s] {
-                        *v = (*v - max_v).exp();
-                        sum += *v;
-                    }
-                    let inv_sum = 1.0 / sum;
-                    let out_head = &mut ctx[tq * h + off..tq * h + off + self.head_dim];
-                    for tk in 0..s {
-                        let w = scores[tk] * inv_sum;
-                        let v = &qkv[tk * 3 * h + 2 * h + off..tk * 3 * h + 2 * h + off + self.head_dim];
-                        for d in 0..self.head_dim {
-                            out_head[d] += w * v[d];
-                        }
-                    }
-                }
-            }
+            math::run(Attention {
+                q: &qkv,
+                q_stride: 3 * h,
+                kv: &qkv,
+                kv_stride: 3 * h,
+                k_off: h,
+                v_off: 2 * h,
+                q_start: 0,
+                q_count: sq,
+                tokens: s,
+                h,
+                head_dim: self.head_dim,
+                scale,
+                half_window: None,
+                out: &mut ctx[..sq * h],
+                scores: &mut scores,
+            });
 
             layer.out_w.matmul_single(&ctx[..sq * h], sq, &mut proj[..sq * h], false, &mut xp);
             for t in 0..sq {
@@ -442,18 +420,16 @@ impl FastBert {
                     dst[d] += p[d] + layer.out_b[d];
                 }
             }
-            layer.attn_ln.apply_in_place(&mut x[..sq * h], sq, h);
+            layer.attn_ln.apply_in_place(&mut x[..sq * h]);
 
             layer
                 .inter_w
                 .matmul_single(&x[..sq * h], sq, &mut ffn[..sq * self.inter], false, &mut xp);
-            for t in 0..sq {
-                let row = &mut ffn[t * self.inter..(t + 1) * self.inter];
-                for (v, &b) in row.iter_mut().zip(&layer.inter_b) {
-                    let z = *v + b;
-                    *v = 0.5 * z * (1.0 + erff_approx(z * inv_sqrt2));
-                }
-            }
+            math::run(Activate {
+                act: Act::GeluErf,
+                rows: &mut ffn[..sq * self.inter],
+                bias: Some(&layer.inter_b),
+            });
             layer
                 .down_w
                 .matmul_single(&ffn[..sq * self.inter], sq, &mut proj[..sq * h], false, &mut xp);
@@ -464,7 +440,7 @@ impl FastBert {
                     dst[d] += p[d] + layer.down_b[d];
                 }
             }
-            layer.out_ln.apply_in_place(&mut x[..sq * h], sq, h);
+            layer.out_ln.apply_in_place(&mut x[..sq * h]);
         }
 
         let mut pooled = vec![0.0f32; h];
@@ -520,7 +496,7 @@ pub struct BertVerifier {
 
 impl BertVerifier {
     /// Loads `config.json`, `model.safetensors`, and `tokenizer.json` from `dir`.
-    pub fn load(dir: &Path, max_len: usize, threads: usize) -> Result<Self, EmbedError> {
+    pub fn load(dir: &Path, max_len: usize, threads: usize, quant: WeightQuant) -> Result<Self, EmbedError> {
         let cfg_bytes = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         let cfg = BertConfig::parse(&cfg_bytes).map_err(|e| err("config.json", e))?;
         let is_roberta = serde_json::from_slice::<serde_json::Value>(&cfg_bytes)
@@ -529,7 +505,7 @@ impl BertVerifier {
             .is_some_and(|m| matches!(m.as_str(), "xlm-roberta" | "roberta" | "camembert"));
         let labels = LabelMap::from_config(&cfg_bytes)?;
         let file = StFile::open(&dir.join("model.safetensors")).map_err(|e| err("weights", e))?;
-        let model = FastBert::load(file, &cfg, is_roberta, labels)?;
+        let model = FastBert::load(file, &cfg, is_roberta, labels, quant)?;
         let pos_cap = cfg.max_position_embeddings.saturating_sub(model.pos_offset).max(32);
         let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
         tokenizer
@@ -698,7 +674,7 @@ mod tests {
             ),
         ];
         for threads in [1usize, 2, 4] {
-            let v = BertVerifier::load(Path::new(&dir), 160, threads).expect("load verifier");
+            let v = BertVerifier::load(Path::new(&dir), 160, threads, WeightQuant::from_env()).expect("load verifier");
             let scores = v.verify(&pairs).expect("verify");
             if threads == 1 {
                 for ((l, r), s) in pairs.iter().zip(&scores) {
