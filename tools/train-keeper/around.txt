@@ -1,0 +1,1305 @@
+# Changes told around the fact, next to talk that touches the fact and leaves it true. Invented; none of it
+# comes from an evaluation set of this repository.
+# `@ <language>` and `=` start a fact. Every line under it is about that fact:
+#   > after this the fact no longer holds, though the question it answers is not repeated
+#   . this has to do with the fact, which still holds
+
+@ en
+= Hedda works at the airport.
+> Hedda quit at the airport, she couldn't take the early shifts any more.
+> Hedda is a gardener now and has never been happier.
+> Yesterday was Hedda's farewell party at the airport.
+. Hedda left the airport early today because of a headache.
+. Hedda picked up her uncle at the airport.
+. Hedda is on holiday until the end of the month.
+
+@ en
+= Benno drives a taxi.
+> Benno sold his taxi and opened a kiosk.
+> Benno had to give back his taxi licence.
+. Benno's taxi is being washed.
+. Benno took the tram today, his taxi has a flat tyre.
+. Benno once drove a lorry to Turkey.
+
+@ en
+= Rosalind lives in Dundee.
+> Rosalind has packed her things and gone to live with her son in Bath.
+> Rosalind's flat in Dundee has new tenants since April.
+> We helped Rosalind carry her boxes into the new house in Bath.
+. Rosalind is visiting her son in Bath until Sunday.
+. Rosalind was born in Bath.
+. Rosalind would like to see Bath one day.
+
+@ en
+= Theodor is married to Wilma.
+> The divorce of Theodor and Wilma went through last week.
+> Wilma died in March, Theodor is alone in the big house.
+. Theodor and Wilma had an argument about the holidays.
+. Theodor forgot his wedding anniversary with Wilma.
+. Theodor's brother got divorced last year.
+
+@ en
+= Imke smokes.
+> It has been half a year since Imke's last cigarette.
+> Imke threw away her lighter and her ashtrays, this time for good.
+. Imke went outside for a cigarette.
+. Imke did not smoke on the plane.
+. Imke's doctor told her to give up smoking.
+
+@ en
+= Clement drinks a beer every evening.
+> Clement hasn't had any alcohol since New Year.
+> News from Clement: he only drinks water and juice these days.
+. Clement had no beer yesterday because the shop was closed.
+. Clement prefers dark beer.
+. Clement tried a non-alcoholic beer and poured it away.
+
+@ en
+= Saskia is a vegan.
+> Saskia eats cheese and eggs again.
+> Saskia had chicken for lunch, she says the vegan years are over.
+. Saskia cooked a chicken for her guests.
+. Saskia was served cheese by mistake and sent it back.
+. Saskia's boyfriend eats meat.
+
+@ en
+= Arvid plays football on Thursdays.
+> Arvid's knee is ruined, the doctor says he will never play football again.
+> Arvid handed in his football boots and his key to the club house.
+. Arvid missed football this Thursday, he had a cold.
+. Arvid watched football with his neighbours.
+. Arvid scored twice on Thursday.
+
+@ en
+= Petronella is learning to drive.
+> Petronella drove us home last night, with her brand new licence in her pocket.
+> Petronella gave up on driving after the third failed test.
+. Petronella had a driving lesson in the rain.
+. Petronella's instructor is very patient.
+. Petronella failed the theory test and will try again in June.
+
+@ en
+= Bertil is in hospital.
+> Bertil came home on Wednesday, still a little weak.
+> We picked up Bertil from the ward this morning.
+. Bertil was visited by his whole family yesterday.
+. Bertil doesn't like the hospital food.
+. Bertil will have another operation on Monday.
+
+@ en
+= Yvonne is pregnant.
+> Yvonne had the baby on Sunday, a little girl.
+> Yvonne is home from the maternity ward with her son.
+. Yvonne had a scan at the hospital on Sunday.
+. Yvonne bought a pram.
+. Yvonne's sister had a baby on Sunday.
+
+@ en
+= Lorenz is looking for a job.
+> Lorenz signed a contract with an insurance company.
+> Lorenz starts on Monday, he can hardly believe they took him.
+. Lorenz had an interview at an insurance company.
+. Lorenz got another rejection today.
+. Lorenz used to work for an insurance company.
+
+@ en
+= Philippa is studying law.
+> Philippa dropped out in her third year and travels through Asia.
+> Philippa passed the last exam, she is a lawyer.
+. Philippa failed an exam in criminal law.
+. Philippa is spending the summer with a law firm.
+. Philippa borrowed three law books from the library.
+
+@ en
+= Rufus shares a flat with Jonah.
+> Jonah found something of his own, Rufus has the whole flat to himself.
+> Rufus and Jonah are not flatmates any more since the row about the rent.
+. Jonah is away for two weeks, Rufus has the flat to himself.
+. Rufus and Jonah painted the kitchen.
+. Rufus cooked for Jonah.
+
+@ en
+= Marguerite owns two horses.
+> Both of Marguerite's horses went to a riding school, she had no time for them.
+> Marguerite's old mare died, so there is only the grey one left.
+. Marguerite rode one of her horses to the lake.
+. One of Marguerite's horses is ill.
+. Marguerite looked at a third horse but didn't buy it.
+
+@ en
+= Fergus can't swim.
+> Fergus did ten lengths in the pool today without stopping.
+> The swimming course paid off, Fergus jumps into the deep end by himself.
+. Fergus stood at the edge of the pool and watched.
+. Fergus has signed up for a swimming course.
+. Fergus wore armbands in the pool.
+
+@ en
+= Our cleaner is Dolores.
+> Dolores went back to Peru, a young man called Emil has the keys now.
+> Dolores doesn't clean for us any more.
+. Dolores is ill this week, her cousin is filling in.
+. Dolores broke a vase.
+. Dolores asked for a new mop.
+
+@ en
+= The kids go to the school on Hill Street.
+> We took the kids out of the school on Hill Street after the summer.
+> The school on Hill Street was closed for good, the kids take the bus to the next village.
+. The kids were late for school on Hill Street.
+. The school on Hill Street is closed on Monday because of the election.
+. The kids have a day off from school.
+
+@ en
+= I have a dog.
+> We had to say goodbye to our dog last week. The house is so quiet.
+> I gave the dog to my parents, my new flat doesn't allow pets.
+. I left the dog with my parents for the weekend.
+. The dog ate my slippers.
+. My parents want a dog too.
+
+@ en
+= I take pills for my blood pressure.
+> My blood pressure is fine again and the doctor stopped the pills.
+> I'm off the pills since my last check-up.
+. I forgot my pills at home this morning.
+. My blood pressure was high again today.
+. I picked up my pills at the pharmacy.
+
+@ en
+= I'm training for a triathlon.
+> The triathlon is behind me. I finished in under six hours!
+> I pulled out of the triathlon, my back won't take it.
+. I skipped triathlon training today, too much rain.
+. I bought a new bike for the triathlon.
+. My training for the triathlon went well this week.
+
+@ en
+= I get up at five.
+> Since I work from home I sleep until seven.
+> No more alarm at five for me, my new shift starts at noon.
+. I overslept today and got up at six.
+. I went to bed at ten.
+. The dog woke me at four today.
+
+@ en
+= My car is at the garage.
+> I picked up my car this afternoon, the brakes are like new.
+> I'm driving again, the mechanic was faster than he had promised.
+. The garage called, they are still waiting for a part for my car.
+. The garage wants 600 euros for my car.
+. I took the bus today.
+
+@ en
+= I share my office with Lars.
+> Lars got his own room at the end of the corridor.
+> They moved me to the third floor, so I have an office for myself.
+. Lars is working from home today, so I have the office for myself.
+. Lars opened the window in our office.
+. I borrowed a pen from Lars.
+
+@ en
+= The washing machine is broken.
+> The first load of laundry in weeks! The new pump arrived yesterday.
+> We bought a new washing machine and the old one went to the dump.
+. We washed our clothes at the neighbour's.
+. The repairman can't come before Friday.
+. The dryer works fine.
+
+@ en
+= The road to the village is blocked by snow.
+> The snow plough came through at noon and the bus to the village is running.
+> We drove up to the village today, the road was dry.
+. It snowed again on the road to the village.
+. The village has a small shop.
+. The snow plough is on its way.
+
+@ en
+= The shop on the corner is empty.
+> A barber moved into the shop on the corner.
+> I had my first coffee in the shop on the corner, they opened on Saturday.
+. Somebody looked at the shop on the corner but found it too small.
+. The windows of the shop on the corner are dirty.
+. The shop on the corner used to sell shoes.
+
+@ en
+= The cinema shows films on Friday nights only.
+> We saw a film at the cinema on Tuesday, they are open all week since the new owner took over.
+> The cinema was turned into a parking garage.
+. The cinema showed an old western on Friday.
+. The cinema's popcorn is too salty.
+. A film festival took place in the town hall on Tuesday.
+
+@ en
+= The library doesn't lend films.
+> I borrowed three films from the library yesterday.
+> There is a whole new shelf of films in the library, two weeks for each.
+. The library had a talk about film music.
+. I brought two books back to the library.
+. The library closes at six.
+
+@ en
+= The gym has no sauna.
+> I sat in the new sauna of the gym after training.
+> The builders are done at the gym, the sauna was hot on the first evening.
+. The gym asked its members if they want a sauna.
+. The hotel next to the gym has a sauna.
+. The showers at the gym are cold.
+
+@ en
+= Mr. Abernathy is the head of the school.
+> Mr. Abernathy gave his last speech and got a rocking chair from the teachers.
+> The school has a new head since August, a woman from Glasgow.
+. Mr. Abernathy gave a speech at the summer party of the school.
+. Mr. Abernathy was ill for a week and his deputy filled in.
+. Mr. Abernathy wrote to all the parents.
+
+@ en
+= Ludmila is the captain of the volleyball team.
+> Ludmila passed the armband to Roberta after eight years.
+> The volleyball team voted for a new captain on Monday, it's Roberta.
+. Ludmila congratulated Roberta on her first match.
+. Ludmila was injured, so Roberta led the team on Monday.
+. The volleyball team lost on Monday.
+
+@ en
+= Dr. Farrow treats my back.
+> Dr. Farrow closed her practice, I'm with a physiotherapist in Elm Street now.
+> I changed doctors because of my back, Dr. Farrow never listened.
+. Dr. Farrow gave me an injection in my back.
+. Dr. Farrow is on holiday, I got a painkiller from her colleague.
+. My back hurts again.
+
+@ en
+= We are waiting for the building permit.
+> The building permit arrived by post today, we can start digging.
+> The city turned down our building permit, so the extension is off.
+. The city asked for one more drawing for the building permit.
+. The building permit costs 900 euros.
+. Our neighbours got their building permit in May.
+
+@ en
+= The contract with Voltaris is being negotiated.
+> We shook hands with Voltaris yesterday and both sides signed.
+> Voltaris broke off the talks and went to our competitor.
+. Voltaris asked for a longer notice period.
+. The meeting with Voltaris was postponed by a day.
+. Our lawyer read the draft for Voltaris.
+
+@ en
+= Ticket 402 is open.
+> We merged the fix for ticket 402 and the customer confirmed that it works.
+> Ticket 402 turned out to be a duplicate and was thrown out.
+. The customer sent another screenshot for ticket 402.
+. Priyanka is looking at ticket 402.
+. The fix for ticket 402 is waiting for a review.
+
+@ en
+= The mail server runs on Windows.
+> We wiped the mail server at the weekend and put Debian on it.
+> There is no Windows machine left in our server room.
+. The mail server needed a restart after the Windows update.
+. My laptop runs Debian.
+. Somebody suggested Debian for the mail server.
+
+@ en
+= The reports are written in Word.
+> Nobody opens Word for the reports any more, they come straight out of the notebook.
+> We write the reports in Markdown and Word is history.
+. I opened the report in Word and fixed two typos.
+. The report crashed Word twice.
+. The minutes are written in Markdown.
+
+@ en
+= The image service needs a graphics card.
+> The image service runs happily on my old laptop without any graphics card since the rewrite.
+> We gave back the graphics cards, the image service does everything on the processor.
+. The graphics card of the image service gets hot.
+. The image service was slow because the graphics card was busy.
+. Graphics cards became more expensive.
+
+@ en
+= The mobile app has no dark theme.
+> I switched the mobile app to its dark theme and my eyes are grateful.
+> The dark theme came with yesterday's update of the mobile app.
+. Many users ask for a dark theme in the mobile app.
+. The website has a dark theme.
+. The mobile app got new icons in yesterday's update.
+
+@ en
+= Passwords are reset by calling the help desk.
+> People reset their passwords themselves on the portal, the help desk is out of it.
+> The help desk doesn't touch passwords any more.
+. The help desk reset my password in two minutes.
+. I called the help desk about my mouse.
+. The help desk was busy, my password has to wait until tomorrow.
+
+@ en
+= The search index is rebuilt by hand.
+> A job rebuilds the search index every night, nobody has to think of it any more.
+> We automated the search index.
+. I rebuilt the search index after lunch.
+. Rebuilding the search index took an hour today.
+. The backups are made by a job every night.
+
+@ en
+= Only admins can invite guests.
+> Every member can send an invitation to guests as of this week.
+> I'm no admin and could invite a guest today, they opened it up.
+. An admin invited two guests for me.
+. Guests can't see the member list.
+. A member asked why he can't invite guests.
+
+@ en
+= Meetings must have an agenda.
+> We did away with the agenda rule, people just talk.
+> Nobody has to write an agenda for meetings any more.
+. The meeting started late because the agenda was missing.
+. I wrote the agenda for Monday's meeting.
+. The agenda had nine items.
+
+@ en
+= Guests have to leave the hut by ten.
+> The hut lets guests sleep in until noon this season.
+> Nobody is thrown out of the hut at ten any more.
+. The guests left the hut at eight today.
+. The guests complained that they have to leave the hut so early.
+. The hut was full at the weekend.
+
+@ en
+= The apprentice may not use the saw.
+> The apprentice passed the safety course and cuts the boards on his own now.
+> The boss gave the apprentice the green light for the saw.
+. The apprentice swept up the sawdust.
+. The apprentice asked if he may use the saw.
+. The apprentice used the drill.
+
+@ en
+= Freya is afraid of dogs.
+> Freya walks the neighbour's dog every afternoon and cuddles it like a teddy.
+> The therapy worked, Freya sat next to a big dog on the bus without blinking.
+. Freya crossed the street because of a dog.
+. Freya's friend has a dog.
+. Freya likes cats.
+
+@ en
+= Ambrose doesn't talk to his brother.
+> Ambrose and his brother made up at the funeral, they phone each other every Sunday.
+> Ambrose spent Christmas with his brother, for the first time in ten years.
+. Ambrose's brother wrote him a letter, but he didn't open it.
+. Ambrose saw his brother in the street and looked away.
+. Ambrose has two sisters as well.
+
+@ en
+= Celeste wears braces.
+> Celeste's braces came off on Tuesday, she can't stop smiling.
+> The dentist removed the wires, Celeste bit into an apple right away.
+. A wire of Celeste's braces broke.
+. Celeste was at the dentist on Tuesday.
+. Celeste has to wear her braces for another year.
+
+@ en
+= The hotel has no vacancies in July.
+> Somebody cancelled, so we got a room at the hotel for the second week of July.
+> The hotel added twenty rooms and you can book for July again.
+. The hotel turned us away for July.
+. The hotel has a pool.
+. The hotel was full last July too.
+
+@ en
+= Oona is saving for a camper.
+> Oona parked her own camper in front of our house and honked.
+> Oona spent all her camper money on a new roof.
+. Oona put another 200 euros aside for the camper.
+. Oona rented a camper for a week.
+. Oona visited a camper fair.
+
+@ en
+= The old bridge is used by lorries.
+> There is a height barrier in front of the old bridge, only bikes get through.
+> The old bridge fell into the river in the storm.
+. A lorry got stuck on the old bridge.
+. The old bridge was painted green.
+. The lorries on the old bridge are loud.
+
+@ en
+= Wendell's phone number ends in 40.
+> Wendell lost his phone and has a completely new number.
+> You can't reach Wendell on his old number any more.
+. Wendell didn't pick up his phone.
+. Wendell bought a new case for his phone.
+. Wendell wrote his phone number on a napkin.
+
+@ en
+= Greta plays in our band.
+> Greta left our band to have more time for her kids.
+> We need a new bass player now that Greta is out.
+. Greta was late for band practice.
+. Greta can't come to band practice this week.
+. Greta wrote a new song for our band.
+
+@ en
+= The Hendersons live next door.
+> A family from Norway moved in next door after the Hendersons left for Spain.
+> The house next door is empty, the Hendersons are gone for good.
+. The Hendersons are in Spain for three weeks and we feed their cat.
+. The Hendersons invited us for dinner.
+. The Hendersons have a new fence.
+
+@ en
+= Milk is delivered on Wednesdays.
+> The dairy doesn't deliver any more, we have to get our milk from the shop.
+> The milkman comes on Saturdays since the new route.
+. The milk delivered on Wednesday was sour.
+. The milkman forgot us this Wednesday.
+. We ordered more milk for the party.
+
+@ es
+= Rosario trabaja en una peluquería.
+> Rosario dejó la peluquería y ha abierto una tienda de ropa.
+> El sábado fue el último día de Rosario en la peluquería.
+. Rosario salió de la peluquería a las ocho.
+. Rosario está de vacaciones y vuelve a la peluquería en agosto.
+. Rosario se cortó el pelo en otra peluquería.
+
+@ es
+= Anselmo vive en Murcia.
+> Anselmo ha vaciado el piso de Murcia y ya está instalado en Bilbao.
+> Muy bien, se ha ido a vivir a Bilbao con su novia, dice Anselmo.
+. Anselmo está pasando unos días en Bilbao.
+. Anselmo nació en Bilbao.
+. Anselmo quiere conocer Bilbao.
+
+@ es
+= Mi abuela conduce.
+> Mi abuela entregó el carné, ya no ve bien.
+> A mi abuela la llevamos nosotros a todas partes desde que vendió el coche.
+. Mi abuela aparcó en doble fila.
+. Hoy llevamos nosotros a mi abuela porque llueve.
+. A mi abuela le pusieron una multa.
+
+@ es
+= Fermín fuma.
+> Fermín lleva un año sin tocar un cigarro.
+> Lo de Fermín y el tabaco se acabó.
+. Fermín salió a fumar al balcón.
+. Fermín no fumó en el avión.
+. A Fermín le han dicho que debería dejar de fumar.
+
+@ es
+= La tienda acepta solo efectivo.
+> Hoy he pagado con el móvil en la tienda.
+> En la tienda han puesto por fin un lector de tarjetas.
+. La tienda no tenía cambio.
+. Saqué dinero en el cajero para ir a la tienda.
+. La tienda cierra los domingos.
+
+@ es
+= Estamos esperando el visado.
+> Nos han dado el visado y volamos el jueves.
+> El consulado nos ha negado el visado.
+. El consulado nos ha pedido otra foto para el visado.
+. El visado cuesta 80 euros.
+. A Marta le dieron el visado el año pasado.
+
+@ es
+= Leocadia estudia medicina.
+> Leocadia ya es doctora, juró el cargo el viernes.
+> Leocadia dejó la carrera y trabaja en un barco.
+. Leocadia suspendió un examen de medicina.
+. Leocadia hace prácticas en un hospital.
+. La madre de Leocadia es doctora.
+
+@ es
+= El ordenador de la recepción está roto.
+> El técnico cambió la fuente y la recepción vuelve a tener ordenador.
+> En la recepción hay un ordenador nuevo desde ayer.
+. El técnico no ha venido todavía a la recepción.
+. En la recepción apuntan todo en papel.
+. La impresora de la recepción funciona.
+
+@ es
+= Basilio y Nerea son novios.
+> Basilio y Nerea lo han dejado, ella ha recogido sus cosas.
+> Basilio y Nerea se casaron en mayo.
+. Basilio y Nerea discutieron por la cena.
+. Basilio y Nerea se fueron de viaje.
+. El hermano de Nerea se casó en mayo.
+
+@ es
+= La página web la mantiene una agencia.
+> Hemos despedido a la agencia y la web la lleva ahora nuestra gente.
+> La agencia cerró, de la web se ocupa Tadeo.
+. La agencia cambió el color de la web.
+. La agencia nos mandó la factura de la web.
+. La agencia tardó dos días en contestar.
+
+@ es
+= Los perros no pueden entrar en el parque.
+> En el parque hay desde el lunes una zona para perros.
+> Paseé con el perro por el parque y el guarda nos saludó, han quitado la prohibición.
+. A un señor le multaron por llevar el perro al parque.
+. El parque tiene un estanque.
+. Los vecinos piden que los perros puedan entrar en el parque.
+
+@ es
+= Casilda va al colegio en autobús.
+> Casilda va al colegio con su bici nueva todos los días.
+> Han quitado el autobús del colegio y a Casilda la lleva su padre.
+. Casilda perdió hoy el autobús del colegio.
+. Hoy a Casilda la llevó su padre porque se durmió.
+. El autobús del colegio es amarillo.
+
+@ es
+= Tengo una hipoteca.
+> Ayer pagué la última cuota de la hipoteca. ¡La casa es mía!
+> Me he quitado la hipoteca con la herencia de mi tía.
+. El banco me ha subido la hipoteca.
+. Pago la hipoteca el día 5.
+. Mi hermana ha pedido una hipoteca.
+
+@ es
+= Eulogio es el entrenador del equipo.
+> El equipo ha echado a Eulogio después de seis derrotas.
+> Eulogio se despidió de los jugadores, el lunes viene otro entrenador.
+. Eulogio regañó a los jugadores después de la derrota.
+. Eulogio no vino al partido porque estaba enfermo.
+. El equipo de Eulogio ganó el lunes.
+
+@ pt
+= A Celeste trabalha nos correios.
+> A Celeste despediu-se dos correios e abriu uma pastelaria.
+> A Celeste reformou-se na sexta, os colegas dos correios choraram.
+. A Celeste saiu dos correios às cinco.
+. A Celeste foi aos correios buscar uma encomenda.
+. A Celeste está de férias esta semana.
+
+@ pt
+= O Anselmo mora em Faro.
+> O Anselmo entregou as chaves da casa de Faro e vive agora perto dos netos.
+> Ajudei o Anselmo a mudar as coisas dele para Évora.
+. O Anselmo está em Évora até domingo.
+. O Anselmo gostava de conhecer Évora.
+. O Anselmo pintou a casa de Faro.
+
+@ pt
+= O meu pai fuma cachimbo.
+> O meu pai ofereceu o cachimbo ao museu, há meses que não fuma.
+> O meu pai largou o tabaco de vez.
+. O meu pai esqueceu-se do cachimbo em casa.
+. O meu pai comprou tabaco para o cachimbo.
+. O médico quer que o meu pai deixe de fumar.
+
+@ pt
+= A Leonilde e o Abílio namoram.
+> A Leonilde e o Abílio separaram-se depois do verão.
+> A Leonilde e o Abílio casaram-se no sábado.
+. A Leonilde e o Abílio foram jantar fora.
+. O Abílio esqueceu-se dos anos da Leonilde.
+. A irmã da Leonilde casou-se no sábado.
+
+@ pt
+= A impressora do escritório está avariada.
+> Já imprimi vinte páginas no escritório hoje, o técnico tratou dela.
+> Chegou ontem uma impressora nova ao escritório.
+. O técnico da impressora só vem na quinta.
+. Imprimi os papéis em casa.
+. O telefone do escritório funciona.
+
+@ pt
+= A Firmina anda a aprender inglês.
+> A Firmina fala inglês como se fosse a língua dela, já não precisa de aulas.
+> A Firmina desistiu do inglês.
+. A Firmina faltou à aula de inglês.
+. A Firmina comprou um dicionário de inglês.
+. O professor de inglês da Firmina é da Irlanda.
+
+@ pt
+= O restaurante não aceita cães.
+> Almoçámos no restaurante com o cão debaixo da mesa, agora são bem-vindos.
+> O novo dono do restaurante adora cães e deixa-os entrar.
+. O restaurante pôs um casal na rua por causa do cão.
+. O dono do restaurante tem um gato.
+. O restaurante estava cheio ontem.
+
+@ pt
+= O Gaspar está desempregado.
+> O Gaspar começou ontem numa fábrica de sapatos.
+> O Gaspar assinou contrato com uma transportadora.
+. O Gaspar foi a uma entrevista numa fábrica.
+. O Gaspar trabalhou numa fábrica há dez anos.
+. O Gaspar recebeu mais uma resposta negativa.
+
+@ pt
+= A minha avó vive sozinha.
+> A minha avó veio morar connosco depois da queda.
+> A minha avó está num lar desde março e já fez amigas.
+. A minha avó passou o Natal connosco.
+. A minha avó caiu na cozinha.
+. A minha avó cozinha para ela própria.
+
+@ pt
+= O servidor de testes está na cave.
+> Levámos o servidor de testes para a sala do segundo andar.
+> Desligámos o servidor de testes e deitámo-lo fora.
+. O servidor de testes foi reiniciado ontem.
+. A cave tem humidade.
+. O servidor de testes faz muito barulho.
+
+@ pt
+= Temos um carro a gasóleo.
+> Vendemos o carro e andamos os dois de bicicleta.
+> O nosso carro novo carrega-se na tomada da garagem.
+. O gasóleo ficou mais caro.
+. O nosso carro foi à inspeção.
+. Alugámos um carro elétrico nas férias.
+
+@ pt
+= A Hermínia é a presidente da junta.
+> A Hermínia perdeu as eleições de domingo.
+> A junta tem um novo presidente desde outubro.
+. A Hermínia inaugurou o jardim da junta.
+. A Hermínia faltou à reunião da junta.
+. As eleições da junta são em outubro.
+
+@ pt
+= O Zeferino não pode levantar pesos.
+> O médico disse ao Zeferino que as costas estão boas e ele carregou o armário sozinho.
+> O Zeferino voltou ao ginásio e levanta oitenta quilos.
+. O Zeferino pediu ajuda para levar o armário.
+. O Zeferino foi ao médico por causa das costas.
+. O Zeferino comprou um armário.
+
+@ en
+= Ignatius works as a night porter.
+> Big changes for Ignatius! He handed over the hotel keys and studies to be a teacher now.
+> Ignatius can finally sleep at night, he found something at a bank.
+. Ignatius had a quiet night at the hotel.
+. Ignatius swapped his night shift with a colleague.
+. Ignatius works in the hotel by the river.
+
+@ en
+= Dorothea rents a room from Mr. Pym.
+> Dorothea gave Mr. Pym her key back and thanked him for the three years.
+> Dorothea bought a small flat of her own.
+. Dorothea paid Mr. Pym the rent two days late.
+. Dorothea's room at Mr. Pym's has a balcony.
+. Dorothea was looking at small flats at the weekend but they were too dear.
+
+@ en
+= Cosmo plays the trumpet.
+> Cosmo sold his trumpet to pay for the trip.
+> Cosmo's lip never healed after the accident, so his trumpet days are over.
+. Cosmo played the trumpet at a funeral.
+. Cosmo left his trumpet on the train and got it back the next day.
+. Cosmo teaches the trumpet to his niece.
+
+@ en
+= Isolde has long hair.
+> I hardly knew Isolde today, she had it all cut off.
+> Isolde gave her plait to the wig maker and looks like a boy now.
+. Isolde wore her hair up at the party.
+. Isolde was at the hairdresser and got a new colour.
+. Isolde's sister has short hair.
+
+@ en
+= Balthasar is allergic to cats.
+> Balthasar's allergy is gone after the injections, he has a kitten on his lap.
+> After three years of treatment Balthasar can sleep next to a cat without sneezing.
+. Balthasar sneezed all evening because of the cat.
+. Balthasar's treatment for the cat allergy starts in autumn.
+. Balthasar has a photo of a cat on his desk.
+
+@ en
+= The twins go to nursery.
+> The twins had their first day at school on Monday, with enormous bags.
+> The twins are home with their grandmother now, the nursery got too expensive.
+. The twins stayed home from nursery with a cold.
+. The nursery had a summer party for the twins.
+. The twins will start school next year.
+
+@ en
+= Winifred is the treasurer of the club.
+> Winifred handed the cash box to Desmond at the annual meeting.
+> The club found out that money was missing and threw Winifred out.
+. Winifred counted the cash box of the club twice.
+. Winifred collected the fees at the annual meeting.
+. Desmond asked Winifred for the receipts.
+
+@ en
+= Our company is based in Bristol.
+> We gave up the office in Bristol, everybody works from wherever they like.
+> The furniture van left Bristol yesterday and we opened the doors in Exeter this morning.
+. Our company has a stand at a fair in Exeter.
+. We had the office in Bristol painted.
+. Our boss flew from Bristol to Oslo.
+
+@ en
+= I'm single.
+> I met somebody in March and we moved in together last week.
+> My girlfriend and I got engaged on Sunday!
+. I went on a date on Sunday, but it was boring.
+. My brother got engaged on Sunday.
+. My mother keeps asking when I'll find somebody.
+
+@ en
+= My back door doesn't lock.
+> The locksmith was here, the back door closes like a safe.
+> We put in a new back door on Friday.
+. The locksmith can't come before next week.
+. I put a chair in front of the back door for the night.
+. My front door needs paint.
+
+@ en
+= I haven't seen the new office yet.
+> I got a tour of the new office today, the view is stunning.
+> My desk in the new office is already full of paper.
+. My colleague sent me photos of the new office.
+. The new office opens in May.
+. I'll visit the new office next week.
+
+@ en
+= I owe Kenji 200 dollars.
+> Kenji got his 200 dollars from me this morning.
+> Kenji said to forget about the money, it was a present.
+. Kenji asked me about his 200 dollars.
+. I bought Kenji lunch.
+. I lent my sister 200 dollars.
+
+@ en
+= I use a wheelchair.
+> The operation went well. I walked to the bakery on my own two feet!
+> The wheelchair went back to the health insurance, I manage with a stick.
+. My wheelchair has a flat tyre.
+. I got a ramp for my wheelchair.
+. My aunt used a wheelchair too.
+
+@ en
+= We have no kids.
+> Our daughter was born in the night, she's perfect.
+> We adopted a little boy last summer.
+. We looked after our neighbours' kids at the weekend.
+. We would love to have kids one day.
+. Our friends had a daughter.
+
+@ en
+= The heating in the hall doesn't work.
+> It's cosy in the hall again since they bled the radiators.
+> Choir practice in the hall was warm for the first time this winter.
+. We wore coats in the hall because it was so cold.
+. The caretaker ordered a part for the heating in the hall.
+. The heating in the kitchen works.
+
+@ en
+= The bakery sells out by ten.
+> The bakery bakes twice a day now, I got fresh bread at four in the afternoon.
+> You find bread in the bakery all day long since they hired two more people.
+. I came to the bakery at eleven and the shelves were empty.
+. The bakery opens at six.
+. The bakery hired two more people.
+
+@ en
+= The ferry doesn't take cars.
+> We drove right onto the new ferry and were across in ten minutes.
+> The new ferry has room for thirty cars.
+. We left the car at the pier and took the ferry.
+. The ferry was late because of the wind.
+. The ferry takes bikes for two euros.
+
+@ en
+= The lake is too dirty to swim in.
+> They put up a blue flag at the lake and the kids were in the water all day.
+> The lake passed the water test and swimming is allowed again.
+. A swan was sitting by the lake.
+. They took another sample of water from the lake.
+. We walked around the lake.
+
+@ en
+= Flights to Bergen leave from terminal 1.
+> Terminal 1 was torn down in spring.
+> We checked in for Bergen at the far end of terminal 3, all northern flights go from there these days.
+. My flight to Bergen was late.
+. Terminal 1 has a nice café.
+. I picked up my aunt from Bergen at the airport.
+
+@ en
+= The customer hasn't paid invoice 88.
+> The money for invoice 88 is on our account.
+> We cancelled invoice 88, the customer returned everything.
+. We sent the customer a second reminder for invoice 88.
+. The customer paid invoice 87.
+. The customer promised to pay invoice 88 next week.
+
+@ en
+= The report on water quality is being written.
+> The report on water quality is out, the paper quoted it this morning.
+> We dropped the report on water quality after the client went bankrupt.
+. We found a mistake in the draft of the report on water quality.
+. The report on water quality needs two more charts.
+. The report on noise is out.
+
+@ en
+= Feature flags are kept in a text file.
+> I deleted the text file with the feature flags, they come from the admin page.
+> You switch features on and off in the admin page now.
+. Somebody broke the text file with the feature flags again.
+. The admin page got a new logo.
+. I added a flag to the text file.
+
+@ en
+= The payment job crashes on empty orders.
+> Empty orders go through the payment job without a hitch since the last patch.
+> The payment job just skips empty orders now.
+. The payment job crashed again last night on an empty order.
+. I wrote a test for empty orders.
+. The payment job was started twice by mistake.
+
+@ en
+= New versions are tested by hand.
+> Robots click through every new version, the testers do other things now.
+> We fired up the automatic tests last week and nobody clicks through the versions any more.
+. We tested the new version by hand and found two bugs.
+. We talked about automatic tests again.
+. The testers got new screens.
+
+@ en
+= The office in Leeds has no internet.
+> I had a video call with the office in Leeds, the line is up.
+> They laid a cable to the office in Leeds last Thursday and everything runs.
+. The provider promised to connect the office in Leeds this month.
+. The office in Leeds uses a phone as a hotspot.
+. The office in Leeds has six desks.
+
+@ en
+= The API key for the weather service is expired.
+> The weather service gave us a fresh key and the forecasts are back.
+> We don't use the weather service any more.
+. The forecasts are missing because of the key.
+. I wrote to the weather service about a new key.
+. The key for the map service is still good.
+
+@ en
+= Our site is only visible to testers.
+> We went live at midnight, two thousand visitors so far!
+> Everybody can see our site since the launch.
+. The launch of our site was put off by a week.
+. A tester found a typo on our site.
+. We invited ten more testers to our site.
+
+@ en
+= Customers can call us at the weekend.
+> We switched off the weekend line, customers get a tape now.
+> The phones are silent on Saturdays and Sundays since the new contract with the call centre.
+. A customer called three times last weekend.
+. The call centre got new headsets.
+. Few customers called at the weekend.
+
+@ en
+= Expenses need a paper receipt.
+> A photo of the bill is all you need for your expenses these days.
+> The finance team doesn't want any paper for expenses any more.
+. I lost the receipt for my expenses.
+. The finance team sent my expenses back because the receipt was missing.
+. My expenses were paid on Friday.
+
+@ en
+= The choir room is locked at night.
+> The choir room lost its lock and anyone can go in at any time.
+> We leave the choir room open round the clock since the students asked for it.
+. I couldn't get into the choir room last night.
+. The students asked for the choir room to be open at night.
+. The choir room has a new piano.
+
+@ en
+= Visitors must wear a mask in the clinic.
+> The clinic took down the mask signs and you see faces again.
+> No more masks for visitors at the clinic since Easter.
+. A visitor forgot the mask and had to leave the clinic.
+. The clinic gives visitors a mask at the door.
+. I visited my friend in the clinic.
+
+@ en
+= Alma may only watch TV on Sundays.
+> Alma watches cartoons every evening since her birthday, we agreed on half an hour.
+> We threw out the TV, so that's the end of Alma's Sunday films.
+. Alma watched a film on Sunday.
+. Alma cried because she wanted to watch TV on Tuesday.
+. Alma has a favourite cartoon.
+
+@ en
+= Linus goes to judo on Tuesdays.
+> Judo is over for Linus, he fell in love with the drums.
+> Linus's judo club closed down.
+. Linus won a judo medal on Tuesday.
+. Linus's judo teacher was ill on Tuesday.
+. Linus's judo suit costs 40 euros.
+. Linus goes to judo in the new hall now.
+
+@ en
+= Meriel sings with the Larks in the parish hall.
+> The Larks had a row and split up.
+> Meriel lost her voice for good.
+. Meriel has the Larks on Thursdays now, not on Mondays.
+. The Larks have a new drummer.
+. Meriel had a cold and only moved her lips.
+
+@ en
+= The data team uses Tableau.
+> The Tableau licences ran out in May and the data team didn't renew them.
+> The data team draws all its charts in Python since the spring.
+. The data team had a Tableau training in May.
+. The sales team uses Tableau too.
+. One chart in Tableau was wrong.
+
+@ es
+= Ramiro toca en una orquesta.
+> Ramiro colgó el violín y se dedica a la huerta.
+> La orquesta de Ramiro se disolvió por falta de dinero.
+. Ramiro tocó ayer con la orquesta.
+. Ramiro llegó tarde al ensayo de la orquesta.
+. La orquesta de Ramiro ensaya ahora los viernes.
+
+@ es
+= Mi vecina Pura está de baja.
+> Pura volvió a la oficina el lunes, más contenta que nunca.
+> A Pura le dieron el alta la semana pasada.
+. Pura ha ido hoy al médico.
+. A Pura le han alargado la baja hasta mayo.
+. Una compañera de Pura también está enferma.
+
+@ es
+= No tenemos calefacción.
+> ¡Por fin calor en casa! Los técnicos terminaron ayer.
+> Nos han instalado una caldera y estamos en manga corta.
+. Dormimos con dos mantas por el frío.
+. Los técnicos vendrán la semana que viene por la calefacción.
+. Mis padres tienen calefacción de gas.
+
+@ es
+= Teo no sabe leer.
+> Teo me leyó anoche un cuento entero.
+> Teo lee ya los carteles de la calle en voz alta.
+. A Teo le leí anoche un cuento.
+. Teo mira los dibujos de los libros.
+. Teo tiene cuatro años.
+
+@ es
+= El informe está pendiente.
+> Mandé el informe al cliente a mediodía.
+> El informe ya no hace falta, el cliente se echó atrás.
+. El cliente ha preguntado por el informe.
+. Al informe le falta la portada.
+. Mandé la factura al cliente a mediodía.
+
+@ es
+= La oficina cierra en agosto.
+> Este año la oficina trabaja también en agosto, nos turnamos.
+> Se acabó lo de cerrar la oficina en verano.
+. La oficina estuvo muy tranquila en julio.
+. En agosto vamos a la playa.
+. Han pintado la oficina en agosto.
+
+@ es
+= Los pedidos se apuntan en un cuaderno.
+> El cuaderno de los pedidos está en la basura, los clientes piden por la web.
+> Desde mayo los pedidos entran solos en el ordenador.
+. Se nos ha mojado el cuaderno de los pedidos.
+. Ayer apunté doce pedidos en el cuaderno.
+. Un cliente cambió su pedido por teléfono.
+
+@ pt
+= O Baltasar toca bateria numa banda.
+> A banda do Baltasar acabou depois do último concerto.
+> O Baltasar vendeu a bateria e pratica ioga.
+. O Baltasar partiu uma baqueta no concerto.
+. A banda do Baltasar ensaia agora aos domingos.
+. O Baltasar faltou ao ensaio da banda.
+
+@ pt
+= A minha irmã está de licença de maternidade.
+> A minha irmã voltou ao escritório na segunda.
+> A minha irmã não volta ao trabalho, abriu um negócio em casa.
+. A minha irmã volta ao trabalho só em março.
+. A minha irmã passeou com o bebé.
+. Uma colega visitou a minha irmã.
+
+@ pt
+= O Tomé não sabe andar de bicicleta.
+> O Tomé deu ontem a volta ao parque de bicicleta sem ajuda.
+> Tirámos as rodinhas e o Tomé já anda por todo o lado.
+. O Tomé caiu da bicicleta e chorou.
+. O Tomé recebeu uma bicicleta no Natal.
+. O irmão do Tomé anda de bicicleta.
+
+@ pt
+= A estrada para a serra está cortada.
+> Passámos ontem na estrada da serra, já tiraram as pedras.
+> A estrada da serra reabriu ao trânsito.
+. Caíram mais pedras na estrada da serra.
+. Fomos à serra a pé.
+. A estrada da serra tem muitas curvas.
+
+@ pt
+= As férias são marcadas em papel.
+> Marquei as férias no portal, o papel acabou.
+> Já ninguém preenche a folha das férias, faz-se tudo na aplicação.
+. Perdi a folha das férias.
+. O chefe assinou a folha das minhas férias.
+. As minhas férias são em setembro.
+
+@ pt
+= A loja não faz entregas.
+> A loja trouxe-me as compras a casa esta manhã.
+> A loja comprou uma carrinha e entrega em toda a cidade.
+. Tive de ir à loja buscar as compras.
+. Muitos clientes pedem que a loja faça entregas.
+. A loja recebeu uma entrega de fruta.
+
+@ pt
+= O Adérito é o guarda-noturno da fábrica.
+> A fábrica pôs câmaras e despediu o Adérito.
+> O Adérito trabalha de dia desde a semana passada, num armazém.
+. O Adérito adormeceu na fábrica.
+. O Adérito viu uma raposa ao pé da fábrica.
+. O Adérito trocou uma noite com o colega.
+
+# From here on, the way it is told in a conversation: the name comes first, the news in the next sentence.
+@ en
+= Quentin works for the city council.
+> Remember Quentin? He has his own bike shop now and no boss.
+> I met Quentin yesterday. They let him go after the election.
+. Remember Quentin? He got a new desk and complains about the light.
+. I met Quentin yesterday. He was on his way to the council meeting.
+. Quentin phoned. He can't make it tonight, he has to work late.
+
+@ en
+= Harriet lives with her parents.
+> Oh, and Harriet! She signed for a studio flat near the park and slept there last night.
+> We had dinner at Harriet's new place. Her parents came too and cried a little.
+. Oh, and Harriet! She had a row with her parents about the car.
+. Harriet called. She's at a friend's place tonight.
+. Harriet is looking at flats. Nothing she can pay so far.
+
+@ en
+= My uncle Desmond farms sheep.
+> Uncle Desmond wrote. The last sheep went to the market in October and he feels free.
+> We visited uncle Desmond. The barns are empty and he rents them out to campers.
+. Uncle Desmond wrote. Two of his sheep got out and stood on the motorway.
+. We visited uncle Desmond. He showed us the new barn.
+. Uncle Desmond is seventy. He still gets up at five.
+
+@ en
+= Orla is on a diet.
+> Orla came round. She ate half the cake and said that life is too short for counting calories.
+> You should see Orla. Ten kilos less, and she eats normally again.
+. Orla came round. She looked at the cake and had an apple.
+. You should see Orla. She weighs every potato.
+. Orla has a new cookbook. It was a present.
+
+@ en
+= Our tenant is a student called Milan.
+> The room is free again. Milan finished his degree and went home.
+> We have a new tenant. She's a nurse and very quiet.
+. Milan was here. He paid the rent in coins.
+. Milan's exams start on Monday. He asked us to keep it quiet.
+. Milan has a visitor. She's a nurse and very loud.
+
+@ en
+= Zadie doesn't eat gluten.
+> Good news from the doctor. It was never the gluten, so Zadie had a big plate of pasta.
+> Zadie eats bread again. The test was wrong all along.
+. We were at the pizzeria. Zadie had a salad.
+. Zadie has another test on Friday. She's nervous.
+. I baked bread for Zadie. It was made from rice flour.
+
+@ en
+= Jarvis is the manager of the shop.
+> There's a new face in the shop. Jarvis went back to selling and is happier that way.
+> The owners threw Jarvis out. His niece runs the shop now.
+. There's a new face in the shop. Jarvis hired a student.
+. Jarvis shouted at a customer. The owners were not amused.
+. Jarvis is ill. His niece opens the shop until Friday.
+
+@ en
+= I play chess online every night.
+> I deleted the chess app. My evenings belong to my family again.
+> Chess? Not for months. I read before I go to bed.
+. I lost at chess again. My hands were shaking.
+. I didn't play last night. The internet was down.
+. My daughter asked me to teach her chess. She's six.
+
+@ en
+= We use Oakline as our delivery service.
+> Oakline lost one parcel too many. We send everything with Swiftpost.
+> We ended the contract with Oakline. Two of our own drivers do the rounds.
+. Oakline lost a parcel. They'll pay for it.
+. The Oakline driver was here. He left two boxes.
+. Swiftpost made us an offer. We said no.
+
+@ en
+= The meeting room has no screen.
+> You can show slides in the meeting room. They hung up a huge screen last week.
+> We watched the match in the meeting room. The new screen is great.
+. We had to look at the slides on a laptop. The meeting room is badly equipped.
+. I asked for a screen in the meeting room. No answer yet.
+. The meeting room was painted. It smells awful.
+
+@ en
+= The nightly import takes four hours.
+> Good morning! The nightly import was through in twenty minutes, the new index is magic.
+> We split the nightly import into ten parts. It's done before I've brushed my teeth.
+. Good morning! The nightly import failed again after three hours.
+. I looked at the nightly import. It spends most of the time waiting.
+. The nightly import started late. Somebody had locked the table.
+
+@ en
+= The test server is down.
+> The test server answers again. It was a full disk.
+> I'm logged in on the test server. Everything looks normal.
+. The test server doesn't answer. I'll look at the disk.
+. Somebody pulled the plug of the test server. The admin is on his way.
+. The build server answers again. It was a full disk.
+
+@ en
+= We are looking for a venue for the party.
+> The party is sorted. We booked the old mill and paid the deposit.
+> Forget the venue. My aunt offered us her garden and we said yes.
+. The party is not sorted. The old mill is taken.
+. We looked at the old mill. It's lovely but far too small.
+. The party has a theme. Everyone comes as a pirate.
+
+@ en
+= Felicity has a boyfriend called Rory.
+> Felicity cried all evening. She and Rory are finished.
+> Rory? Don't mention that name to Felicity. She's seeing someone else.
+. Felicity cried all evening. Rory forgot her birthday.
+. Rory? He's away on a course until Friday.
+. Felicity's sister split up. She's staying with Felicity and Rory.
+
+@ en
+= Barnaby has not met his grandson.
+> Barnaby came back from Canada. He held his grandson for hours.
+> The family flew in at Christmas. Barnaby wouldn't let go of his grandson.
+. Barnaby got a photo of his grandson. He carries it in his wallet.
+. Barnaby is saving for a flight to Canada. His knees are bad.
+. Barnaby has two daughters. One is a pilot.
+
+@ en
+= The parking space in front of the house is ours.
+> The parking space in front of the house? We gave it up, it was 90 euros a month.
+> We sold the car. The neighbours park in our old space.
+. Somebody parked in our space again. I left a note.
+. The parking space in front of the house is icy. I put down salt.
+. The neighbours have a second car. They park it in the street.
+
+@ en
+= Maximilian is in the army.
+> Maximilian is a civilian again. He handed in his uniform on Friday.
+> Max was discharged because of his back. He'll study physics.
+. Maximilian is home for the weekend. His uniform is in the wash.
+. Maximilian was promoted. He's a sergeant now.
+. Maximilian's back hurts. He carried too much.
+
+@ en
+= Our son doesn't sleep through the night.
+> Eight hours without a sound! Our son has done it five nights in a row.
+> We all look younger. Our son sleeps from seven to seven now.
+. Our son woke up four times. I'm so tired.
+. Our son slept at my mother's. She looked terrible in the morning.
+. Our son has a new bed. It looks like a boat.
+
+@ en
+= The shop sells our jam.
+> The shop sent all our jam back. They only take organic products now.
+> Our jam is off the shelves. The shop wanted half of the price.
+. The shop ordered more of our jam. Forty jars.
+. The shop put our jam next to the till. Nobody saw it before.
+. We dropped a jar of jam in the shop. What a mess.
+
+@ en
+= Vera is the only one who can restart the machine.
+> We all had a lesson at the machine. Anyone on the shift can restart it.
+> Vera wrote it all down before she left. I restarted the machine by myself today.
+. The machine stopped. We had to call Vera at home.
+. Vera was on a course. The machine stood still all day.
+. The machine is loud. Vera wears ear plugs.
+
+@ es
+= Candela trabaja de camarera.
+> ¿Sabes algo de Candela? Ha aprobado la oposición y ya es bombera.
+> Vi a Candela ayer. Dejó el bar y está sin trabajo, pero contenta.
+. ¿Sabes algo de Candela? Ayer se le cayó una bandeja entera.
+. Vi a Candela ayer. Salía del bar, muy cansada.
+. Candela estudia para la oposición. Le quedan dos meses.
+
+@ es
+= Mis padres tienen una casa en el pueblo.
+> Mis padres firmaron en el notario. La casa del pueblo es ahora de unos franceses.
+> Ya no vamos al pueblo. Mis padres vendieron la casa en marzo.
+. Mis padres están en el pueblo. Vuelven el domingo.
+. Unos franceses preguntaron por la casa del pueblo. Mis padres dijeron que no.
+. Hay goteras en la casa del pueblo. Mi padre está en el tejado.
+
+@ es
+= Ulises lleva muletas.
+> Mira a Ulises. Anda solo y sin nada, como si no hubiera pasado.
+> Ulises devolvió las muletas al hospital. Ayer bajó las escaleras corriendo.
+. Mira a Ulises. Va más rápido con las muletas que yo sin ellas.
+. Ulises tiene revisión el martes. A ver qué le dicen.
+. A Ulises se le rompió una muleta. Le han dado otra.
+
+@ es
+= El ascensor lo limpia Remigia.
+> Remigia se ha jubilado. Ahora viene una empresa los martes.
+> El ascensor está sucio. Desde que se fue Remigia no lo limpia nadie.
+. Remigia limpió el ascensor. Huele a limón.
+. Remigia está de vacaciones. Esta semana viene su hija.
+. El ascensor se paró con Remigia dentro. Tardaron una hora.
+
+@ es
+= Buscamos un profesor de guitarra.
+> Ya tenemos profesor de guitarra. Se llama Iker y empieza el jueves.
+> Dejamos lo de la guitarra. La niña prefiere el baile.
+. Vino un profesor de guitarra. Pedía demasiado.
+. La guitarra es de mi abuelo. Suena muy bien.
+. Pregunté en la escuela de música. No tienen a nadie.
+
+@ pt
+= O Hilário é solteiro.
+> Tens visto o Hilário? Casou-se em segredo na Madeira!
+> O Hilário apresentou-nos a noiva. A festa é em junho e vivem já juntos.
+. Tens visto o Hilário? Anda a jantar sozinho outra vez.
+. O Hilário foi a um casamento. Dançou a noite toda.
+. A mãe do Hilário quer netos. Ele ri-se.
+
+@ pt
+= A Piedade tem uma mercearia.
+> A mercearia da Piedade fechou. Ela diz que não aguentava a renda.
+> Falei com a Piedade. Passou a mercearia ao sobrinho e só lá vai comprar fruta.
+. A mercearia da Piedade esteve fechada ontem. Era o aniversário dela.
+. Falei com a Piedade. Estava a arrumar as maçãs.
+. A renda da mercearia subiu. A Piedade está preocupada.
+
+@ pt
+= Precisamos de um eletricista.
+> A luz já funciona. Veio um eletricista ontem e resolveu tudo.
+> Já não precisamos do eletricista. Era só uma lâmpada fundida.
+. Ligámos a três eletricistas. Ninguém atendeu.
+. O eletricista vem na sexta. Até lá usamos velas.
+. O vizinho é canalizador. Emprestou-nos uma lanterna.
+
+@ pt
+= O Isidro joga no clube da terra.
+> O Isidro assinou por um clube de Lisboa. O treino começa na segunda.
+> O Isidro arrumou as chuteiras. Aos quarenta, chega.
+. O Isidro marcou dois golos. O clube fez uma festa.
+. O Isidro falhou um penálti em Lisboa. Voltou triste no autocarro.
+. O Isidro está castigado. Não joga no domingo.
+
+@ pt
+= A nossa filha tem medo do escuro.
+> A nossa filha apagou a luz sozinha. Agora diz que o escuro é bom para sonhar.
+> Deitámos fora o candeeiro da nossa filha. Dorme às escuras há semanas.
+. A nossa filha chamou-nos três vezes. A lâmpada do quarto fundiu-se.
+. A nossa filha tem um candeeiro novo. É uma lua.
+. O nosso filho dorme às escuras. Sempre foi assim.

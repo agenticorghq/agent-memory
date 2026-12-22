@@ -275,16 +275,26 @@ impl QwenGguf {
 
     /// As [`Self::forward`], but returns the normed state of the last token, `[1, 1, hidden]`.
     pub fn state(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
-        let h = self.run(tokens, cache)?;
+        let h = self.run(tokens, cache, self.layers.len())?;
         rms_norm(&h.narrow(1, tokens.len() - 1, 1)?, &self.final_norm, self.cfg.rms_norm_eps)
     }
 
     /// The normed state of every token, `[1, tokens, hidden]`.
     pub fn states(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
-        rms_norm(&self.run(tokens, cache)?, &self.final_norm, self.cfg.rms_norm_eps)
+        rms_norm(
+            &self.run(tokens, cache, self.layers.len())?,
+            &self.final_norm,
+            self.cfg.rms_norm_eps,
+        )
     }
 
-    fn run(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
+    /// What the first `layers` layers make of every token, `[1, tokens, hidden]`. The later ones do not
+    /// run, so nothing but another call of this kind can go on with `cache`.
+    pub fn early_states(&self, tokens: &[u32], cache: &mut KvCache, layers: usize) -> Result<Tensor> {
+        self.run(tokens, cache, layers)
+    }
+
+    fn run(&self, tokens: &[u32], cache: &mut KvCache, layers: usize) -> Result<Tensor> {
         let seq_len = tokens.len();
         if seq_len == 0 {
             bail!("forward called with empty token slice");
@@ -320,7 +330,7 @@ impl QwenGguf {
             None
         };
 
-        for (idx, layer) in self.layers.iter().enumerate() {
+        for (idx, layer) in self.layers.iter().take(layers).enumerate() {
             let residual = h.clone();
             let norm = rms_norm(&h, &layer.input_norm, self.cfg.rms_norm_eps)?;
 

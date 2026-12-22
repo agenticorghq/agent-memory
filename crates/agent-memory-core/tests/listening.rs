@@ -17,6 +17,8 @@ const AGENT: &str = "agt_listening";
 const HOUR: i64 = 3_600_000;
 const OLD: &str = "The backups run on Mondays.";
 const NEW: &str = "The backups run on Fridays now.";
+const BY_HAND: &str = "Ada starts the backups by hand.";
+const AUTOMATED: &str = "A timer took the backups off Ada's hands.";
 
 /// Every text is as close to every other.
 struct Flat(EmbeddingSpaceSpec);
@@ -37,7 +39,7 @@ impl Embedder for Flat {
 }
 
 /// Keeps what is said about backups. A sentence that begins with "It" needs the one before, and one
-/// with a quotation mark at either end is somebody else's.
+/// with a quotation mark at either end is somebody else's. Knows what a timer means for work by hand.
 struct Reader;
 
 impl MemoryCurator for Reader {
@@ -51,6 +53,14 @@ impl MemoryCurator for Reader {
             quoted: s.text.starts_with('"') || s.text.ends_with('"'),
         };
         Ok(Some(said.iter().map(one).collect()))
+    }
+    fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
+        let one = |older: &&str| match (said.contains("timer"), older.contains("by hand")) {
+            (true, true) => 0.95,
+            (true, false) => 0.6,
+            _ => 0.0,
+        };
+        Ok(Some(older.iter().map(one).collect()))
     }
     fn choose(&self, _: &str, _: &[ExistingMemoryView], _: std::time::Instant) -> Result<Option<Choice>, String> {
         panic!("what a conversation taught needs no second opinion");
@@ -201,6 +211,23 @@ fn what_was_just_said_closes_the_older_memory_it_replaces() {
     bank.remember("The mail server stands in the cellar.");
     bank.hear(&[("user", NEW)]);
     assert_eq!(bank.texts(), ["The mail server stands in the cellar.", NEW]);
+}
+
+#[test]
+fn a_change_told_around_an_older_memory_closes_it_and_only_it() {
+    let bank = Bank::new();
+    bank.remember(BY_HAND);
+    bank.remember(OLD);
+    bank.hear(&[("user", AUTOMATED)]);
+    assert_eq!(bank.texts(), [OLD, AUTOMATED]);
+}
+
+#[test]
+fn the_curator_is_not_woken_for_what_is_saved_one_by_one() {
+    let bank = Bank::new();
+    bank.remember(BY_HAND);
+    bank.remember(AUTOMATED);
+    assert_eq!(bank.texts(), [BY_HAND, AUTOMATED]);
 }
 
 #[test]

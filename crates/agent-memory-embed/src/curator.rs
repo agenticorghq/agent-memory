@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
 use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actions, SYSTEM_PROMPT};
+use candle_core::Tensor;
 use tokenizers::Tokenizer;
 
 use crate::hash_file;
@@ -246,6 +247,23 @@ impl LocalSlmCurator {
         Ok((1..=sentences.len()).map(|i| [row(i), row(i - 1), row(i + 1)].concat()).collect())
     }
 
+    /// What "outdated" is fitted on: the mean over the words of `said`, read after the older memory, and
+    /// the last of them, both as they are halfway through the model.
+    pub fn outdated_state(&self, said: &str, older: &str) -> Result<Vec<f32>, EmbedError> {
+        let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e));
+        let (older, said) = (ids(readout::noted(older))?, ids(format!(" {said}"))?);
+        let tokens = [older.get_ids(), said.get_ids()].concat();
+        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kv = self.reader_kv.clone();
+        self.pool
+            .install(|| self.model.early_states(&tokens, &mut kv, readout::OUTDATED_LAYERS))
+            .and_then(|s| {
+                let said = s.squeeze(0)?.narrow(0, older.len(), said.len())?;
+                Tensor::cat(&[&said.mean(0)?, &said.get(said.dim(0)? - 1)?], 0)?.to_vec1()
+            })
+            .map_err(|e| ce("read", e))
+    }
+
     /// The state after each of `tokens`.
     fn states(&self, tokens: &[u32], kv: &mut KvCache) -> Result<Vec<Vec<f32>>, EmbedError> {
         self.pool
@@ -359,6 +377,13 @@ impl MemoryCurator for LocalSlmCurator {
         read().map(Some).map_err(|e| e.to_string())
     }
 
+    fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
+        let Some(readout) = &self.readout else { return Ok(None) };
+        let one = |older: &&str| Ok(readout.outdated(&self.outdated_state(said, older)?));
+        let odds: Result<Vec<f32>, EmbedError> = older.iter().map(one).collect();
+        odds.map(Some).map_err(|e| e.to_string())
+    }
+
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
         self.first_choice(observation, existing, until).map_err(|e| e.to_string())
     }
@@ -447,6 +472,10 @@ impl MemoryCurator for ManagedCurator {
 
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         self.model.acquire().map_err(|e| e.to_string())?.read(said)
+    }
+
+    fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
+        self.model.acquire().map_err(|e| e.to_string())?.outdated(said, older)
     }
 
     fn warm(&self) {

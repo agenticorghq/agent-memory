@@ -335,3 +335,18 @@ fn write_the_states_of_turns() {
         }
     }
 }
+
+/// The pairs come from `tools/train-keeper/pairs.py`, which writes them to the same folder.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
+fn write_the_states_of_pairs() {
+    let (curator, mut out) = states_out("pair_states.tsv");
+    let folder = PathBuf::from(std::env::var("AGENT_MEMORY_STATES_OUT").unwrap());
+    for line in std::fs::read_to_string(folder.join("pairs.tsv")).unwrap().lines() {
+        let [label, subject, said, older] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{line}");
+        };
+        let state = curator.outdated_state(said, older).unwrap();
+        writeln!(out, "{subject}:{label}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+    }
+}

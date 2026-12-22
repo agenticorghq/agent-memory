@@ -492,6 +492,12 @@ pub trait MemoryCurator: Send + Sync {
         Ok(None)
     }
 
+    /// How likely it is, for each of `older`, that it no longer holds now that `said` is true, whether or
+    /// not `said` repeats the question it answers. `None` when this curator cannot tell.
+    fn outdated(&self, _said: &str, _older: &[&str]) -> Result<Option<Vec<f32>>, String> {
+        Ok(None)
+    }
+
     /// Loads what the next call needs, so that the call itself spends its time on the answer.
     fn warm(&self) {}
 
