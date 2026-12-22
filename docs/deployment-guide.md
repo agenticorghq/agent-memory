@@ -95,9 +95,10 @@ needed twice can become a lesson. The model only chooses; the text that stays is
 already held. Rules, external and pinned memories, events and forgotten people are left alone.
 
 - It needs the curator to recognize duplicates. With the verifier alone it only closes outdated facts.
-- A round starts no new review after 2 seconds, but finishes the one it is in. On 4 free vCPUs rounds took
-  3 seconds on average and 6.6 at most; on a busy CPU a round can take over 10. `Recall` does not wait for it.
-- A round reviews about 6 memories, so a large bank takes many rounds to walk the first time. Afterwards
+- A round lasts at most 2 seconds, plus loading an idle model. With every core taken by other work the longest
+  took 3. A review that ran out of time is continued 5 seconds later. `Recall` does not wait for it. A curator
+  with `mode = "command"` or an API cannot be stopped halfway, so its rounds last as long as its answer.
+- A round reviews about 10 memories, so a large bank takes many rounds to walk the first time. Afterwards
   only new memories are reviewed.
 - Each round loads the models if they are idle. An interval shorter than `unload_after_minutes` keeps
   them in memory.
@@ -181,7 +182,7 @@ agent-memoryd setup --harness claude-code
 # OpenAI Codex (writes ~/.codex/config.toml notify hook)
 agent-memoryd setup --harness codex
 ```
-Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` distills those captured episodes into durable facts, procedures, and relationships asynchronously on CPU.
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word; other curators write facts, procedures and relationships themselves.
 
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:

@@ -295,3 +295,22 @@ fn curator_gguf_cpu_eval_and_parity() {
     assert!(macro_f1 >= 85.0, "Macro-F1 {macro_f1:.2}% < 85%");
     assert_eq!(rule_forgeries, 0, "must never forge Kind::Rule");
 }
+
+/// Writes the curator's state for every labelled sentence of `tools/train-keeper/sentences.txt` to
+/// `AGENT_MEMORY_STATES_OUT`, one `<marks>\t<JSON vector>` per line, for `tools/train-keeper/fit.py`.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
+fn write_the_states_the_read_outs_are_fitted_on() {
+    use std::io::Write;
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let out = std::env::var("AGENT_MEMORY_STATES_OUT").expect("AGENT_MEMORY_STATES_OUT");
+    let curator = LocalSlmCurator::load(&dir, 192, 4).expect("load LocalSlmCurator");
+    let mut out = std::io::BufWriter::new(std::fs::File::create(out).unwrap());
+    let sentences = include_str!("../../../tools/train-keeper/sentences.txt");
+    for line in sentences.lines().filter(|l| !l.starts_with('#')) {
+        let (marks, text) = line.split_once(' ').unwrap();
+        let speaker = if marks.starts_with('u') { "user" } else { "assistant" };
+        let state = curator.sentence_state(speaker, text).unwrap();
+        writeln!(out, "{marks}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+    }
+}

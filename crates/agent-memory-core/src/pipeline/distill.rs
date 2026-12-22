@@ -2,15 +2,20 @@
 //!
 //! Claims queued `JobKind::Extract` jobs whose targets are episodes (`e:<rid>`), reads only
 //! eligible non-injected, privacy-allowed conversation messages from a short read-only snapshot,
-//! invokes the configured [`MemoryCurator`] **outside** any write transaction (storage §5 rule 4),
-//! and commits all validated curator actions (`Add`, `Supersede`, `FlagConflict`, `UpsertProcedure`,
-//! `UpdateRelationship`, `ProposeIdentity`) atomically alongside completing the `Extract` job.
+//! invokes the configured [`MemoryCurator`] **outside** any write transaction (storage §5 rule 4):
+//! one that reads sentence by sentence gets its choice quoted ([`super::listen`]), any other writes
+//! the actions itself. Commits all validated curator actions (`Add`, `Supersede`, `FlagConflict`,
+//! `UpsertProcedure`, `UpdateRelationship`, `ProposeIdentity`) atomically alongside completing the
+//! `Extract` job.
 
 use std::collections::BTreeSet;
 
 use crate::engine::Engine;
 use crate::error::ApiError;
+use crate::model::enums::Kind;
 use crate::pipeline::jobs;
+use crate::pipeline::listen::{self, Quote, Sentence};
+use crate::ports::CuratorAction;
 use crate::read::curator_context;
 use crate::read::privacy::Privacy;
 use crate::redact::redact;
@@ -19,6 +24,8 @@ use crate::sanitize::sanitize;
 use crate::storage::*;
 use crate::write::reconcile::{self, Author};
 
+/// `created_by` of what a conversation taught.
+pub(super) const ACTOR: &str = "curator:episode";
 const WORKER_ID: &str = "curator-distill";
 const LEASE_MS: i64 = 120_000;
 const MAX_TRANSCRIPT_CHARS: usize = 4_096;
@@ -31,10 +38,10 @@ fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
 /// A turn the curator read: its number and its words.
 type Turn = (u32, BTreeSet<String>);
 
-/// What the curator reads, and the turns it holds.
-fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>) {
+/// What the curator reads, whole and in sentences, and the turns it holds.
+fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>, Vec<Sentence>) {
     let mut out = String::new();
-    let mut turns = vec![];
+    let (mut turns, mut said) = (vec![], vec![]);
     for m in messages {
         if m.injected || m.role == "tool" || m.source == crate::model::enums::Trust::External {
             continue;
@@ -56,8 +63,18 @@ fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>) {
         out.push('[');
         out.push_str(speaker);
         out.push_str("] ");
+        let room = MAX_TRANSCRIPT_CHARS.saturating_sub(out.chars().count());
         out.push_str(text);
         turns.push((m.seq, words(text)));
+        match text.char_indices().nth(room) {
+            None => said.extend(listen::sentences(m.seq, speaker, text)),
+            Some((end, _)) => {
+                // The limit cuts through the last one.
+                let mut heard = listen::sentences(m.seq, speaker, &text[..end]);
+                heard.pop();
+                said.extend(heard);
+            }
+        }
         if out.chars().count() >= MAX_TRANSCRIPT_CHARS {
             break;
         }
@@ -65,7 +82,7 @@ fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>) {
     if out.chars().count() > MAX_TRANSCRIPT_CHARS {
         out = out.chars().take(MAX_TRANSCRIPT_CHARS).collect();
     }
-    (out, turns)
+    (out, turns, said)
 }
 
 fn words(text: &str) -> BTreeSet<String> {
@@ -83,6 +100,18 @@ fn sources(memory: &str, turns: &[Turn]) -> Vec<u32> {
         return vec![];
     }
     turns.iter().filter(|t| shared(t) == most).map(|t| t.0).collect()
+}
+
+/// The memory a quote becomes.
+fn remember(q: &Quote) -> CuratorAction {
+    CuratorAction::Add {
+        kind: Kind::Fact,
+        text: q.text.clone(),
+        about: vec![],
+        triple: None,
+        valid_from_ms: None,
+        salience: None,
+    }
 }
 
 /// Distills up to `max_jobs` queued episode `Extract` jobs for one agent.
@@ -127,13 +156,13 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     msgs.retain(|m| !m.injected);
                     let hidden = privacy.hidden_episode_messages(&*txn, ep_rid, &msgs)?;
                     msgs.retain(|m| !hidden.contains(&m.seq));
-                    let (transcript, turns) = format_transcript(&msgs);
-                    (!transcript.is_empty()).then_some((transcript, turns, ep.session, privacy))
+                    let (transcript, turns, said) = format_transcript(&msgs);
+                    (!transcript.is_empty()).then_some((transcript, turns, said, ep.session, privacy))
                 }
             }
         };
 
-        let Some((transcript, turns, session, privacy)) = read else {
+        let Some((transcript, turns, said, session, privacy)) = read else {
             let l = lease.clone();
             engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
                 Ok(txn.finish(l.job, &l.token, &JobOutcome::Done)?)
@@ -141,11 +170,22 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             continue;
         };
 
-        // 2. Gather relevant existing memories via hybrid retrieval (vector + entity + IDF-FTS + recency),
-        //    then run System-2 Curator off-transaction on CPU.
-        let existing = curator_context::gather(engine, agent, store.as_ref(), now, &transcript, MAX_EXISTING_CONTEXT)?;
+        // 2. Run the curator off-transaction on CPU. One that writes gets relevant existing memories
+        //    via hybrid retrieval (vector + entity + IDF-FTS + recency); what one that reads keeps
+        //    meets the bank in stage consolidate, like any new memory.
         let distill_started = std::time::Instant::now();
-        let outcome = curator.reconcile(&transcript, &existing);
+        let mut quotes = vec![];
+        let outcome = match curator.read(&listen::said(&said)) {
+            Ok(Some(readings)) => {
+                quotes = listen::quotes(&said, &readings);
+                Ok(quotes.iter().map(remember).collect())
+            }
+            Ok(None) => {
+                let existing = curator_context::gather(engine, agent, store.as_ref(), now, &transcript, MAX_EXISTING_CONTEXT)?;
+                curator.reconcile(&transcript, &existing)
+            }
+            Err(e) => Err(e),
+        };
 
         // 3. Apply validated actions + finish lease in one short ACID transaction.
         let ids = engine.ids().clone();
@@ -162,13 +202,14 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                 Ok(ref actions) if !actions.is_empty() => {
                     let sp = txn.savepoint()?;
                     let by = Author {
-                        name: "curator:episode",
+                        name: ACTOR,
                         session: session.as_deref(),
                     };
                     let learned =
                         reconcile::apply_observation_actions(txn, &transcript, actions, &ids, finish_now, by).and_then(|report| {
                             for m in txn.memories(&report.created)? {
-                                let cited = sources(&m.text, &turns);
+                                let quoted = quotes.iter().find(|q| q.text == m.text);
+                                let cited = quoted.map_or_else(|| sources(&m.text, &turns), |q| q.turns.clone());
                                 if !cited.is_empty() {
                                     txn.put_evidence(m.rid, ep_rid, &cited)?;
                                 }

@@ -8,17 +8,18 @@
 //! even with synchronous read verification disabled (`verify_on_read = false`).
 
 use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::model::activation::{Activation, Use};
 use crate::model::enums::{Kind, Stage, Status, Trust};
-use crate::ports::{CuratorAction, EmbedError, ExistingMemoryView, Verifier};
+use crate::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Verifier};
 use crate::storage::*;
 use crate::text::fts;
 
 use super::partner::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, jobs, StageCtx};
+use super::{decay, distill, jobs, StageCtx};
 
 /// Minimum bidirectional contradiction score (both directions >= floor, peak >= peak) to link `Contradicts`.
 const ASYNC_CONTRADICT_BOTH_FLOOR: f32 = 0.78;
@@ -34,6 +35,8 @@ const ASYNC_SUPERSEDE_CONTRA_CEIL: f32 = 0.30;
 const ASYNC_SUPPORT_FLOOR: f32 = 0.88;
 /// Minimum System-1 contradiction signal to escalate a neighbor pair to the async System-2 Curator.
 const SYSTEM1_ESCALATE_FLOOR: f32 = 0.45;
+/// How long the curator may take over one pair of a memory that a conversation taught.
+const SECOND_OPINION: Duration = Duration::from_secs(2);
 /// Maximum closely-overlapping neighbors forwarded to the background Tier 2 Curator SLM.
 const MAX_CURATOR_NEIGHBORS: usize = 3;
 
@@ -94,12 +97,33 @@ pub(super) fn may_replace(newer: &Memory, older: &Memory) -> bool {
         && older.kind() != Kind::Event
 }
 
-/// Scores each `(newer, older)` pair in both directions. Beside the verdict it returns the higher
-/// of the two contradiction scores.
+/// What the verifier makes of a pair.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Judgment {
+    pub verdict: Verdict,
+    /// The higher of the two contradiction scores.
+    contradiction: f32,
+    /// How likely it is that the older memory does not hold beside the newer one: it was replaced
+    /// or disagrees. The verifier says so of unrelated facts about one subject too, so this alone is
+    /// no reason to act.
+    denies: f32,
+}
+
+/// `m` as the curator is shown it.
+pub(super) fn view(m: &Memory) -> ExistingMemoryView {
+    ExistingMemoryView {
+        r#ref: m.r#ref.clone(),
+        kind: m.kind(),
+        text: m.text.clone(),
+        valid_from_ms: m.valid_from,
+    }
+}
+
+/// Scores each `(newer, older)` pair in both directions.
 ///
 /// `Replaces` is strict and asymmetric: the forward and reverse probabilities must show a
 /// directional update rather than a symmetric conflict.
-pub(super) fn judge(v: &dyn Verifier, pairs: &[(&Memory, &Memory)]) -> Result<Vec<(Verdict, f32)>, EmbedError> {
+pub(super) fn judge(v: &dyn Verifier, pairs: &[(&Memory, &Memory)]) -> Result<Vec<Judgment>, EmbedError> {
     let texts: Vec<(&str, &str)> = pairs
         .iter()
         .flat_map(|(new, old)| [(new.text.as_str(), old.text.as_str()), (old.text.as_str(), new.text.as_str())])
@@ -130,7 +154,11 @@ pub(super) fn judge(v: &dyn Verifier, pairs: &[(&Memory, &Memory)]) -> Result<Ve
             } else {
                 Verdict::Unclear
             };
-            (verdict, max_contra)
+            Judgment {
+                verdict,
+                contradiction: max_contra,
+                denies: fwd.contradict + fwd.supersedes,
+            }
         })
         .collect())
 }
@@ -138,11 +166,16 @@ pub(super) fn judge(v: &dyn Verifier, pairs: &[(&Memory, &Memory)]) -> Result<Ve
 /// Judges `m` against its mutual closest match, and again after each older version it closes, so
 /// several outdated versions of one fact all close. `None` when `m` has no vector to search with.
 ///
+/// `second` is asked where the verifier thinks both cannot hold but not which way: then the newer one
+/// replaces the older if the curator chooses that. This is for what somebody just said in a
+/// conversation, where the last word counts. Two written sources that disagree stay a conflict.
+///
 /// Returns the neighbors that System 1 suspects of contradicting `m`, for the Curator.
 fn judge_by_meaning(
     engine: &Engine,
     store: &dyn Store,
     v: &dyn Verifier,
+    second: Option<&dyn MemoryCurator>,
     m: &Memory,
     now: Millis,
     p: &mut ConsolidatePlan,
@@ -161,10 +194,20 @@ fn judge_by_meaning(
         let Some(n) = partner.map(|p| p.memory) else { break };
         let (newer, older) = by_time(m, &n);
         let Ok(judged) = judge(v, &[(newer, older)]) else { break };
-        let Some(&(verdict, contradiction)) = judged.first() else { break };
+        let Some(judged) = judged.first() else { break };
+        let verdict = match second {
+            Some(c) if judged.denies > 0.5 && may_replace(newer, older) && !matches!(judged.verdict, Verdict::Replaces(_)) => {
+                c.warm();
+                match c.choose(&newer.text, &[view(older)], Instant::now() + SECOND_OPINION) {
+                    Ok(Some(Choice::Supersede)) => Verdict::Replaces(judged.denies),
+                    _ => judged.verdict,
+                }
+            }
+            _ => judged.verdict,
+        };
         let closes = p.record(newer, older, verdict);
         let (done, rid) = (!closes || older.rid == m.rid, n.rid);
-        if contradiction >= SYSTEM1_ESCALATE_FLOOR {
+        if judged.contradiction >= SYSTEM1_ESCALATE_FLOOR {
             suspects.push(n);
         }
         if done {
@@ -255,13 +298,17 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let mut escalated: Vec<Memory> = Vec::new();
         if let Some(v) = verifier {
             if by_meaning {
-                escalated = judge_by_meaning(engine, store, v.as_ref(), &m, now, &mut p)?;
+                // What a conversation taught was read by the curator just before, which is loaded
+                // now and has nobody waiting for it.
+                let second = engine.curator().filter(|c| m.created_by == distill::ACTOR && c.ready());
+                let second = second.map(|c| c.as_ref());
+                escalated = judge_by_meaning(engine, store, v.as_ref(), second, &m, now, &mut p)?;
             } else {
                 let pairs: Vec<(&Memory, &Memory)> = neighbors.iter().filter(|n| comparable(&m, n)).map(|n| (&m, n)).collect();
                 if !pairs.is_empty() {
-                    for ((_, n), (verdict, contradiction)) in pairs.iter().zip(judge(v.as_ref(), &pairs).unwrap_or_default()) {
-                        p.record(&m, n, verdict);
-                        if contradiction >= SYSTEM1_ESCALATE_FLOOR {
+                    for ((_, n), judged) in pairs.iter().zip(judge(v.as_ref(), &pairs).unwrap_or_default()) {
+                        p.record(&m, n, judged.verdict);
+                        if judged.contradiction >= SYSTEM1_ESCALATE_FLOOR {
                             escalated.push((*n).clone());
                         }
                     }
@@ -279,15 +326,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                     curator_neighbors(&m, &neighbors)
                 };
                 if !close.is_empty() || worth_solo_curation(&m) {
-                    let views: Vec<ExistingMemoryView> = close
-                        .iter()
-                        .map(|n| ExistingMemoryView {
-                            r#ref: n.r#ref.clone(),
-                            kind: n.kind(),
-                            text: n.text.clone(),
-                            valid_from_ms: n.valid_from,
-                        })
-                        .collect();
+                    let views: Vec<ExistingMemoryView> = close.iter().map(|n| view(n)).collect();
                     if let Ok(actions) = c.reconcile(&m.text, &views) {
                         // If System 2 resolved a pair as clean Supersede (evolved state), drop any
                         // provisional System-1 Contradicts edge on that retired target ref.

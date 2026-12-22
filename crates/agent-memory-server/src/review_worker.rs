@@ -13,6 +13,8 @@ use crate::pipeline::Background;
 
 /// How often the thread looks at the clock and the stop flag.
 const TICK: Duration = Duration::from_millis(200);
+/// The pause before rounds that finish a review the last ones had no time for.
+const SOON: Duration = Duration::from_secs(5);
 
 /// The running review thread; it stops after the memory it is reviewing.
 pub struct ReviewWorker {
@@ -28,16 +30,24 @@ impl ReviewWorker {
             .name("review-worker".into())
             .spawn(move || {
                 let mut due = Instant::now() + interval;
+                let mut unfinished = None;
                 while !flag.load(Ordering::Relaxed) {
                     if Instant::now() < due {
                         std::thread::sleep(TICK);
                         continue;
                     }
-                    match rem::run_all_agents(&engine, rem::ROUND_BUDGET, &flag) {
-                        Ok(agents) => agents.iter().for_each(|a| background.notify(a)),
+                    let mut wait = interval;
+                    match rem::run_all_agents(&engine, rem::ROUND_BUDGET, unfinished.take().as_ref(), &flag) {
+                        Ok(rounds) => {
+                            rounds.wake.iter().for_each(|a| background.notify(a));
+                            if rounds.unfinished.is_some() {
+                                wait = interval.min(SOON);
+                            }
+                            unfinished = rounds.unfinished;
+                        }
                         Err(e) => eprintln!("agent-memoryd: background review: {e}"),
                     }
-                    due = Instant::now() + interval;
+                    due = Instant::now() + wait;
                 }
             })
             .expect("spawn the review worker");

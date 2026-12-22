@@ -25,6 +25,7 @@ pub mod managed_verifier;
 pub mod manifest;
 pub mod quant;
 pub mod qwen_gguf;
+mod readout;
 pub mod rerank;
 pub mod stfile;
 pub mod verifier;

@@ -26,12 +26,12 @@ use crate::error::ApiError;
 use crate::model::enums::{Kind, Stage, Status, Tier};
 use crate::model::memory::PINNED_TAG;
 use crate::model::{short_ref, RefKind};
-use crate::ports::{CuratorAction, ExistingMemoryView, IdSource, MemoryCurator};
+use crate::ports::{Choice, IdSource, MemoryCurator};
 use crate::read::privacy::Privacy;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 
-use super::consolidate::{self, by_time, judge, may_replace, ConsolidatePlan, Verdict};
+use super::consolidate::{self, by_time, judge, may_replace, view, ConsolidatePlan, Verdict};
 use super::partner::{eligible, Finder, Partner, NEIGHBORS};
 use super::{control, jobs};
 
@@ -44,7 +44,8 @@ const PIPELINE_WAIT: Millis = 24 * 60 * 60 * 1000;
 pub const REVIEWED_KEY: &str = "rem_reviewed";
 /// `created_by` of the lessons a review makes.
 pub const ACTOR: &str = "pipeline:rem";
-/// How long a round may start new reviews. A model call already running is allowed to finish.
+/// How long a round takes. A curator call that runs out of time stops, and the next round goes on
+/// with it. Loading a model that was idle comes on top.
 pub const ROUND_BUDGET: Duration = Duration::from_secs(2);
 
 /// What a round did.
@@ -57,6 +58,8 @@ pub struct Review {
     pub procedures: u64,
     /// The budget ran out before the end of the bank.
     pub more: bool,
+    /// It ran out in the middle of a review, which a round soon after this one can finish.
+    pub unfinished: bool,
 }
 
 /// What to do about one memory and its partner.
@@ -67,42 +70,48 @@ struct Decision {
     lesson: Option<(MemRid, MemRid)>,
 }
 
-/// Asks the curator what a newer memory means for the older one that is its twin.
-fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory) -> Decision {
-    let view = ExistingMemoryView {
-        r#ref: older.r#ref.clone(),
-        kind: older.kind(),
-        text: older.text.clone(),
-        valid_from_ms: older.valid_from,
-    };
-    let mut d = Decision::default();
-    let Ok(actions) = curator.reconcile(&newer.text, &[view]) else {
-        return d;
-    };
-    match actions.first() {
-        // Nothing to add to the bank: the older memory says it already.
-        None | Some(CuratorAction::Supersede { .. }) => {
-            if may_replace(newer, older) {
-                d.links.record(newer, older, Verdict::Replaces(1.0));
-            }
-        }
-        Some(CuratorAction::UpsertProcedure { .. }) => {
-            if may_replace(newer, older) {
-                d.lesson = Some((newer.rid, older.rid));
-            }
-        }
-        // The curator calls true twins a conflict too often; conflicts are the verifier's to flag.
-        Some(_) => {}
-    }
-    d
+/// What is left of a round.
+struct Time {
+    until: Instant,
+    /// The longest step so far: the next one is not started if it would end too late.
+    step: Duration,
 }
 
-/// Decides about `m`; `None` when there is nothing to do.
-fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, now: Millis) -> Result<Option<Decision>, ApiError> {
+impl Time {
+    fn is_up(&self) -> bool {
+        Instant::now() + self.step > self.until
+    }
+}
+
+/// Asks the curator what a newer memory means for the older one that is its twin. `None` when the
+/// round ended first.
+fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, time: &mut Time) -> Option<Decision> {
+    let started = Instant::now();
+    curator.warm();
+    time.until += started.elapsed();
+    let mut d = Decision::default();
+    let Ok(choice) = curator.choose(&newer.text, &[view(older)], time.until) else {
+        return Some(d);
+    };
+    match choice? {
+        // Nothing to add to the bank: the older memory says it already.
+        Choice::Nothing | Choice::Supersede if may_replace(newer, older) => {
+            d.links.record(newer, older, Verdict::Replaces(1.0));
+        }
+        Choice::UpsertProcedure if may_replace(newer, older) => d.lesson = Some((newer.rid, older.rid)),
+        // The curator calls true twins a conflict too often; conflicts are the verifier's to flag.
+        _ => {}
+    }
+    Some(d)
+}
+
+/// Decides about `m`; an empty decision when there is nothing to do, `None` when time ran out.
+fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: &mut Time) -> Result<Option<Decision>, ApiError> {
+    let (started, now) = (Instant::now(), engine.now());
     let found: Option<(Memory, Partner)> = {
         let txn = store.read()?;
         let Some(m) = txn.memories(&[m])?.into_iter().next() else {
-            return Ok(None);
+            return Ok(Some(Decision::default()));
         };
         match Finder::open(engine, agent, txn.as_ref(), now)? {
             // Both members of a pair are visited; the one written later decides.
@@ -110,25 +119,28 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, now: M
             _ => None,
         }
     };
-    let Some((m, partner)) = found else { return Ok(None) };
+    let Some((m, partner)) = found else {
+        return Ok(Some(Decision::default()));
+    };
     let (newer, older) = by_time(&m, &partner.memory);
     let verdict = match engine.verifier().filter(|v| v.ready()) {
         Some(v) => match judge(v.as_ref(), &[(newer, older)]) {
-            Ok(j) => j.first().map_or(Verdict::Unclear, |j| j.0),
+            Ok(j) => j.first().map_or(Verdict::Unclear, |j| j.verdict),
             Err(_) => Verdict::Unclear,
         },
         None => Verdict::Unclear,
     };
+    time.step = time.step.max(started.elapsed());
     let mut d = Decision::default();
     match (verdict, engine.curator().filter(|c| c.ready())) {
         (Verdict::Replaces(_), _) => {
             d.links.record(newer, older, verdict);
         }
-        (_, Some(c)) if partner.twin => d = ask(c.as_ref(), newer, older),
+        (_, Some(c)) if partner.twin => return Ok(ask(c.as_ref(), newer, older, time)),
         // Stage consolidate already wrote what the verifier alone can say.
         _ => {}
     }
-    Ok((!d.links.is_empty() || d.lesson.is_some()).then_some(d))
+    Ok(Some(d))
 }
 
 /// Makes a lesson of a fix that was needed twice: the newer wording, replacing both. When the newer
@@ -209,13 +221,22 @@ fn write_lesson(txn: &mut dyn WriteTxn, ids: &dyn IdSource, (newer, older): (Mem
 
 /// Reviews `m`, and again while that closes an older version of it: a fact may be there more than
 /// twice.
-fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m: MemRid) -> Result<Review, ApiError> {
+fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m: MemRid, time: &mut Time) -> Result<Review, ApiError> {
     let mut done = Review::default();
     for _ in 0..NEIGHBORS {
-        let now = engine.now();
-        let Some(d) = decide(engine, agent, store.as_ref(), m, now)? else {
+        let decided = if time.is_up() {
+            None
+        } else {
+            decide(engine, agent, store.as_ref(), m, time)?
+        };
+        let Some(d) = decided else {
+            done.unfinished = true;
             break;
         };
+        if d.links.is_empty() && d.lesson.is_none() {
+            break;
+        }
+        let now = engine.now();
         // The memories this would close.
         let touched: Vec<MemRid> = d
             .links
@@ -271,7 +292,10 @@ pub fn run_round(engine: &Engine, agent: &AgentId, budget: Duration) -> Result<R
     let Some((_, store)) = engine.stores.active(agent)? else {
         return Ok(total);
     };
-    let started = Instant::now();
+    let mut time = Time {
+        until: Instant::now() + budget,
+        step: Duration::ZERO,
+    };
     loop {
         let (mut at, page) = {
             let txn = store.read()?;
@@ -287,14 +311,18 @@ pub fn run_round(engine: &Engine, agent: &AgentId, budget: Duration) -> Result<R
                 waiting = true;
                 break;
             }
-            if started.elapsed() >= budget {
+            if time.is_up() {
                 total.more = true;
                 break;
             }
-            let r = review(engine, agent, &store, MemRid(rid))?;
-            total.reviewed += 1;
+            let r = review(engine, agent, &store, MemRid(rid), &mut time)?;
             total.merged += r.merged;
             total.procedures += r.procedures;
+            if r.unfinished {
+                (total.more, total.unfinished) = (true, true);
+                break;
+            }
+            total.reviewed += 1;
             at = rid;
         }
         engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
@@ -310,23 +338,45 @@ pub fn run_round(engine: &Engine, agent: &AgentId, budget: Duration) -> Result<R
     Ok(total)
 }
 
-/// One round for every active agent, until `stop` is set. Returns the agents with new memories for
-/// the pipeline. An agent whose round fails does not keep the others from theirs.
-pub fn run_all_agents(engine: &Engine, budget: Duration, stop: &AtomicBool) -> Result<Vec<AgentId>, ApiError> {
-    let mut wake = Vec::new();
+/// What the rounds of all agents leave to do.
+#[derive(Debug, Default)]
+pub struct Rounds {
+    /// Agents with new memories for the pipeline.
+    pub wake: Vec<AgentId>,
+    /// The agent whose review stopped halfway. The next rounds should come soon and start with it.
+    pub unfinished: Option<AgentId>,
+}
+
+/// One round for every active agent, `first` before the others, until `stop` is set or a review stops
+/// halfway: the curator remembers only the last question it could not finish, so another agent's
+/// question would make that review start over. An agent whose round fails does not keep the others
+/// from theirs.
+pub fn run_all_agents(engine: &Engine, budget: Duration, first: Option<&AgentId>, stop: &AtomicBool) -> Result<Rounds, ApiError> {
+    let mut rounds = Rounds::default();
     let mut failed = None;
-    for agent in control::all_agents(engine)? {
+    let mut agents = control::all_agents(engine)?;
+    if let Some(at) = agents.iter().position(|a| Some(a) == first) {
+        agents.rotate_left(at);
+    }
+    for agent in agents {
         if stop.load(Ordering::Relaxed) {
             break;
         }
         match run_round(engine, &agent, budget) {
-            Ok(r) if r.procedures > 0 => wake.push(agent),
-            Ok(_) => {}
+            Ok(r) => {
+                if r.procedures > 0 {
+                    rounds.wake.push(agent.clone());
+                }
+                if r.unfinished {
+                    rounds.unfinished = Some(agent);
+                    break;
+                }
+            }
             Err(e) => failed = Some(e),
         }
     }
     match failed {
-        Some(e) if wake.is_empty() => Err(e),
-        _ => Ok(wake),
+        Some(e) if rounds.wake.is_empty() && rounds.unfinished.is_none() => Err(e),
+        _ => Ok(rounds),
     }
 }

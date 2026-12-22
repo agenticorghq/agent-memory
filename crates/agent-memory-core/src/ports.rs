@@ -387,6 +387,50 @@ pub enum CuratorAction {
     },
 }
 
+/// A sentence of a conversation, and who said it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Said<'a> {
+    pub speaker: &'a str,
+    pub text: &'a str,
+}
+
+/// What a curator makes of a sentence.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reading {
+    /// It states something worth remembering.
+    pub keep: bool,
+    /// It cannot be understood without what was said before it.
+    pub leans: bool,
+}
+
+/// What a curator does first about an observation, without the words it would write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    /// The bank needs no change.
+    Nothing,
+    Add,
+    Supersede,
+    FlagConflict,
+    UpdateRelationship,
+    ProposeIdentity,
+    UpsertProcedure,
+}
+
+impl Choice {
+    /// The choice that a list of actions starts with.
+    pub fn first(actions: &[CuratorAction]) -> Self {
+        match actions.first() {
+            None => Choice::Nothing,
+            Some(CuratorAction::Add { .. }) => Choice::Add,
+            Some(CuratorAction::Supersede { .. }) => Choice::Supersede,
+            Some(CuratorAction::FlagConflict { .. }) => Choice::FlagConflict,
+            Some(CuratorAction::UpdateRelationship { .. }) => Choice::UpdateRelationship,
+            Some(CuratorAction::ProposeIdentity { .. }) => Choice::ProposeIdentity,
+            Some(CuratorAction::UpsertProcedure { .. }) => Choice::UpsertProcedure,
+        }
+    }
+}
+
 /// Background self-maintaining memory curator (local fine-tuned SLM or pluggable LLM endpoint).
 /// Runs asynchronously off the write/read hot paths to keep memory reconciled, structured, and
 /// current.
@@ -410,6 +454,22 @@ pub trait MemoryCurator: Send + Sync {
         false
     }
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String>;
+
+    /// Reads a conversation sentence by sentence. A curator that writes well says `None` and gets the
+    /// whole conversation through [`Self::reconcile`]; for the others, what they keep is quoted.
+    fn read(&self, _said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
+        Ok(None)
+    }
+
+    /// Loads what the next call needs, so that the call itself spends its time on the answer.
+    fn warm(&self) {}
+
+    /// What [`Self::reconcile`] would do first, answered by `until`. `None` when that is too soon:
+    /// asking the same again continues where this call stopped. A curator that cannot stop halfway,
+    /// such as an external command, answers late.
+    fn choose(&self, observation: &str, existing: &[ExistingMemoryView], _until: std::time::Instant) -> Result<Option<Choice>, String> {
+        self.reconcile(observation, existing).map(|a| Some(Choice::first(&a)))
+    }
 }
 
 #[cfg(test)]

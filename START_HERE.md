@@ -13,6 +13,9 @@
   308/352 for sync `verifier-v4`. The higher numbers below come from sets that were used to choose between versions.
 - **"0 unsupported" in the text below does not mean "no wrong answers".** Questions answered although memory
   had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
+- **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
+  2 s: [results](docs/plans/v2.2-background-learning.md). Still weak: closing the outdated memory (2 of 4) and
+  finding conflicts (3 of 8 on the development half). Both need a model that knows when two facts answer the same question.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
   CPU priority, are still missed.
