@@ -1,0 +1,674 @@
+# item | language | the statement of that item in this language. Its questions stay as they are, so they are asked in another
+# language than the statement has.
+en 1 | es | {N} pidió permiso al casero para repintar el pasillo.
+en 2 | pt | O proprietário disse a {N} que o corredor pode ser pintado de qualquer cor clara.
+en 3 | es | {N} encargó doce sillas de roble al taller de Lund.
+en 4 | pt | {N} anotou o número de série da caldeira nova.
+en 5 | es | El número de serie de la caldera nueva es KT-4471, según {N}.
+en 6 | pt | {N} reservou o trem das 9h40 para Bergen na quinta-feira.
+en 7 | es | {N} perdió el tren a Bergen porque el taxi llegó tarde.
+en 8 | pt | {N} deixou a chave reserva da casa com o vizinho do segundo andar.
+en 9 | es | {N} es alérgico a las nueces, pero no a las almendras.
+en 10 | pt | {N} gosta mais de palavras cruzadas do que de sudoku.
+en 11 | es | {N} ha pedido que todas las facturas se envíen como adjuntos en PDF.
+en 12 | pt | {N} faz os deploys de homologação toda terça à tarde.
+en 13 | es | {N} abrió una incidencia para pedir al equipo de plataforma más cuota de disco.
+en 14 | pt | A equipe de plataforma recusou o pedido de {N} por uma cota de disco maior.
+en 15 | es | {N} pesó la maleta antes de salir para el aeropuerto.
+en 16 | pt | A mala pesa 21 quilos, diz {N}.
+en 17 | es | El fontanero le dio a {N} un presupuesto para cambiar el grifo de la cocina.
+en 18 | pt | {N} pagou 180 euros ao encanador para trocar a torneira da cozinha.
+en 19 | es | {N} devolvió el contrato de alquiler firmado el lunes.
+en 20 | pt | {N} pretende trocar o vaso do limoeiro no próximo fim de semana.
+en 21 | es | {N} guarda el pasaporte en el primer cajón del escritorio del estudio.
+en 22 | pt | O passaporte de {N} vence em março de 2031.
+en 23 | es | {N} le pidió a {M} que revisara el borrador del presupuesto antes del viernes.
+en 24 | pt | {M} revisou o rascunho do orçamento de {N} e aprovou sem mudanças.
+en 25 | es | {N} dejó una señal para una canoa de segunda mano.
+en 26 | pt | {N} estacionou a van alugada atrás da padaria.
+en 27 | es | {N} tiene que devolver la furgoneta de alquiler antes del mediodía del sábado.
+en 28 | pt | A filha de {N} começa na escola nova em 2 de setembro.
+en 29 | es | {N} avisó a la consulta del dentista del empaste roto.
+en 30 | pt | {N} mudou os backups de toda noite para a cada seis horas.
+en 31 | es | {N} dijo que la migración de la base de datos terminó sin interrupciones.
+en 32 | pt | {N} marcou a migração do banco de dados para domingo à noite.
+en 33 | es | {N} apuntó la lectura del contador de la luz el primero de mayo.
+en 34 | pt | O medidor de luz marcava 48.210 em primeiro de maio, anotou {N}.
+en 35 | es | {N} dejó reposar la masa del pan dos horas.
+en 36 | pt | {N} assou o pão a 230 graus por 40 minutos.
+en 37 | es | {N} repartió treinta folletos para la fiesta de la calle.
+en 38 | pt | Cerca de noventa pessoas foram à festa de rua que {N} organizou.
+en 39 | es | {N} encontró una cartera de cuero en el autobús y se la dio al conductor.
+en 40 | pt | {N} comprou a poltrona verde num leilão.
+en 41 | es | El sillón verde lo hizo un carpintero llamado Ibsen en 1962, según averiguó {N}.
+en 42 | pt | {N} escreveu à seguradora para perguntar se a janela quebrada está coberta.
+en 43 | es | La aseguradora confirmó que la ventana rota de {N} está cubierta.
+en 44 | pt | {N} passou a reunião semanal das 9h para as 9h30.
+en 45 | es | {N} sacó el router viejo del techo y lo puso en la estantería.
+en 46 | pt | {N} fala português em casa e inglês no trabalho.
+en 47 | es | {N} pidió al veterinario que mirara la oreja izquierda del gato.
+en 48 | pt | A veterinária achou uma infecção na orelha esquerda do gato de {N}.
+en 49 | es | {N} solicitó una tarjeta de aparcamiento en el ayuntamiento.
+en 50 | pt | {N} recebeu o cartão de estacionamento, que vale até junho.
+en 51 | es | {N} anotó la página donde el contrato habla de las penalizaciones.
+en 52 | pt | {N} quer reuniões de menos de trinta minutos.
+en 53 | es | {N} ya no bebe café y se ha pasado al rooibos.
+en 54 | pt | {N} ajustou o termostato da sala de reuniões para 20 graus.
+en 55 | es | {N} presentó una oferta para reformar la biblioteca.
+en 56 | pt | {N} ganhou o contrato para reformar a biblioteca.
+en 57 | es | {N} embaló el microscopio para enviarlo al laboratorio de Turku.
+en 58 | pt | O laboratório de Turku confirmou que o microscópio de {N} chegou sem danos.
+en 59 | es | {N} invitó a {M} a hablar en el taller de septiembre.
+en 60 | pt | {M} recusou o convite de {N} para falar na oficina de setembro.
+en 61 | es | {N} eligió un tejado de pizarra para la caseta del jardín.
+en 62 | pt | {N} trocou as pilhas do detector de fumaça do andar de cima.
+en 63 | es | {N} prometió enviarle a {M} las fotos de las vacaciones.
+en 64 | pt | {N} está treinando para uma meia maratona em outubro.
+en 65 | es | {N} terminó la media maratón en una hora y cincuenta y dos minutos.
+en 66 | pt | {N} aluga o apartamento em cima da loja.
+en 67 | es | {N} revisó la presión de las ruedas antes del viaje.
+en 68 | pt | {N} avisou o síndico de um vazamento embaixo da pia do banheiro.
+en 69 | es | El administrador arregló esta mañana la fuga bajo el lavabo de {N}.
+en 70 | pt | {N} deu ao novo cachorrinho o nome de Biscuit.
+en 71 | es | {N} adoptó un cachorro gris del refugio de Gante.
+en 72 | pt | {N} escreveu um rascunho do discurso, mas não mostrou a ninguém.
+en 73 | es | {N} pidió al hotel una habitación que dé al patio.
+en 74 | pt | O quarto de hotel de {N} é o 412, do lado do pátio.
+en 75 | es | {N} contó los frascos vacíos antes de hacer la mermelada.
+en 76 | pt | {N} fez catorze potes de geleia de ameixa.
+en 77 | es | {N} desactivó la clave de API que se filtró la semana pasada.
+en 78 | pt | {N} quer mensagens de erro em linguagem simples, sem códigos.
+en 79 | es | {N} usa el cuaderno azul para las llamadas de clientes.
+en 80 | pt | {N} cortou o cabelo no salão ao lado da estação.
+en 81 | es | {N} se apuntó al curso de cerámica que empieza en enero.
+en 82 | pt | {N} pediu à professora mais prazo para entregar a redação.
+en 83 | es | La profesora le dio a {N} hasta el miércoles para entregar la redacción.
+en 84 | pt | {N} trocou o turno da noite com {M}.
+en 85 | es | {N} instaló la actualización en el ordenador de recepción.
+en 86 | pt | {N} deu nota oito de dez para a sopa.
+en 87 | es | {N} se dio de baja del gimnasio a finales de abril.
+en 88 | pt | {N} mandou pelo correio o cartão de aniversário para uma tia em Quito.
+en 89 | es | {N} puso las entradas del festival en la nevera con un imán.
+en 90 | pt | {N} propôs levar a sala dos servidores para o subsolo.
+en 91 | es | La sala de servidores se trasladó al sótano el mes pasado, confirmó {N}.
+en 92 | pt | {N} toma chá com duas colheres de açúcar.
+en 93 | es | {N} preguntó al vendedor de qué año era la bicicleta.
+en 94 | pt | {N} cronometrou o simulado de evacuação.
+en 95 | es | El simulacro de evacuación duró seis minutos según el cronómetro de {N}.
+en 96 | pt | A bicicleta de {N} tem seguro de uma empresa de Aarhus.
+en 97 | es | {N} avisó a la clínica de que se muda a Aveiro; la nueva dirección vale desde el 3 de mayo de 2034.
+en 98 | pt | O livro da biblioteca de {N} deve ser devolvido no dia nove.
+en 99 | es | A partir de junio, {N} llevará las nóminas en lugar de {M}.
+en 100 | pt | {N} passou para {M} a tarefa de regar a estufa.
+en 101 | es | {M} guarda la manguera del invernadero en el gancho junto a la puerta norte.
+en 102 | pt | {N} pediu para não ser contatado nos fins de semana.
+en 103 | es | {N} pidió al banco que subiera el límite de la tarjeta.
+en 104 | pt | O banco aumentou para 5.000 euros o limite do cartão de {N}.
+en 105 | es | {N} se probó el abrigo gris en la tienda.
+en 106 | pt | {N} devolveu o casaco cinza porque as mangas eram curtas demais.
+en 107 | es | {N} le guardó a {M} un asiento en la segunda fila.
+en 108 | pt | {N} marcou a trilha com fitas laranja.
+en 109 | es | {N} preguntó quién había dejado la ventana abierta.
+en 110 | pt | Foi {M} quem deixou a janela aberta, descobriu {N}.
+en 111 | es | {N} lleva vendas en la guantera del coche.
+en 112 | pt | {N} pesou a encomenda no correio.
+en 113 | es | El paquete de {N} pesa 3,4 kilos.
+en 114 | pt | {N} pediu ao comitê uma decisão sobre o novo logotipo.
+en 115 | es | El comité eligió el logotipo redondo que había dibujado {N}.
+en 116 | pt | {N} emprestou a furadeira elétrica a {M}.
+en 117 | es | {N} recuperó ayer el taladro eléctrico que tenía {M}.
+en 118 | pt | {N} quer que o relatório comece pelas conclusões.
+en 119 | es | A {N} le gusta que le den las malas noticias enseguida.
+en 120 | pt | {N} está aprendendo a tocar acordeão.
+en 121 | es | {N} pinchó una rueda de camino al trabajo.
+en 122 | pt | {N} chegou quarenta minutos atrasado ao trabalho por causa de um pneu furado.
+en 123 | es | {N} añadió a {M} al grupo que puede aprobar versiones.
+en 124 | pt | {N} pediu acesso à pasta do financeiro.
+en 125 | es | A {N} le dieron acceso de lectura a la carpeta de finanzas.
+en 126 | pt | {N} reiniciou o servidor de e-mail ao meio-dia.
+en 127 | es | El servidor de correo estuvo caído once minutos, informó {N}.
+en 128 | pt | {N} escreveu um teste para o leitor de datas.
+en 129 | es | La prueba de {N} para el lector de fechas falla en los años bisiestos.
+en 130 | pt | {N} comparou os preços de duas empresas de mudança.
+en 131 | es | {N} eligió la empresa de mudanzas más barata, Falk & Sons.
+en 132 | pt | {N} preside a associação de moradores.
+en 133 | es | {N} llamó al electricista porque parpadean las luces.
+en 134 | pt | O eletricista trocou um interruptor solto e as luzes de {N} não piscam mais.
+en 135 | es | {N} rellenó el formulario del visado, pero todavía le falta una foto.
+en 136 | pt | O visto de {N} foi concedido por noventa dias.
+en 137 | es | {N} les leyó a los niños los dos primeros capítulos.
+en 138 | pt | {N} guardou a tinta que sobrou no porão.
+en 139 | es | {N} espera jubilarse a los sesenta.
+en 140 | pt | {N} fez sessenta anos em maio.
+en 141 | es | {N} le dio al taxista una dirección equivocada.
+en 142 | pt | {N} perguntou ao museu sobre o horário de funcionamento.
+en 143 | es | El museo abre a las diez y cierra a las seis, le dijeron a {N}.
+en 144 | pt | {N} percebeu que o leite tinha azedado.
+en 145 | es | {N} prefiere el asiento de pasillo en los vuelos largos.
+en 146 | pt | {N} pediu à equipe que pare de usar o modelo antigo.
+en 147 | es | {N} abrió una incidencia por la lentitud de la página de búsqueda.
+en 148 | pt | A página de busca lenta foi consertada com um índice na coluna de título.
+en 149 | es | {N} piensa reescribir el importador en Go.
+en 150 | pt | O importador roda em Go desde a versão de março.
+en 151 | es | {N} revirtió la versión de pagos después de una alerta.
+en 152 | pt | O deploy falhou porque o disco da máquina de build estava cheio.
+en 153 | es | {N} pidió al equipo de plataforma acceso a la base de datos de pruebas.
+en 154 | pt | A equipe de plataforma recusou o pedido de {N} de acesso à homologação.
+en 155 | es | {N} revisó el pull request del selector de fechas.
+en 156 | pt | {N} aprovou o pull request do seletor de datas, mas ele ainda não foi integrado.
+en 157 | es | Los secretos de producción se guardan en la bóveda, nunca en el repositorio.
+en 158 | pt | Os testes de integração precisam do Docker rodando.
+en 159 | es | La exportación nocturna escribe en el bucket de informes.
+en 160 | pt | A exportação noturna começa às 2h30 e leva uns quarenta minutos.
+en 161 | es | {N} está de guardia esta semana.
+en 162 | pt | {N} vai ser responsável pelas versões a partir de janeiro.
+en 163 | es | {N} midió el tiempo de arranque de la aplicación en un teléfono viejo.
+en 164 | pt | O aplicativo leva 3,2 segundos para abrir num celular antigo.
+en 165 | es | {N} quiere los mensajes de commit en presente.
+en 166 | pt | {N} prefere vários pull requests pequenos a um grande.
+en 167 | es | Decidimos quedarnos con Postgres y no pasar a Mongo.
+en 168 | pt | Falamos em trocar o Postgres pelo Mongo na reunião de arquitetura.
+en 169 | es | La licencia de la tipografía no permite usarla en aplicaciones.
+en 170 | pt | {N} encomendou dois monitores para o novo funcionário.
+en 171 | es | Los dos monitores para el nuevo empleado llegaron el martes.
+en 172 | pt | {N} mandou a fatura para o cliente no dia três.
+en 173 | es | El cliente pagó la factura con dos semanas de retraso.
+en 174 | pt | O contrato com a empresa de limpeza vai até o fim de junho.
+en 175 | es | {N} está negociando un contrato nuevo con la empresa de limpieza.
+en 176 | pt | {N} reservou voos para Viena por causa da conferência.
+en 177 | es | El vuelo de {N} a Viena sale el jueves a las 6:40.
+en 178 | pt | {N} inscreveu uma palestra na conferência de Viena.
+en 179 | es | El congreso de Viena rechazó la charla de {N}.
+en 180 | pt | {N} fala polonês em casa e inglês no trabalho.
+en 181 | es | {N} está aprendiendo a navegar a vela.
+en 182 | pt | A irmã de {N} é veterinária em Dundee.
+en 183 | es | {N} tiene dos gatos, Miso y Tofu.
+en 184 | pt | {N} levou o Miso ao veterinário na segunda-feira.
+en 185 | es | Miso tiene que tomar una pastilla cada mañana durante dos semanas, dijo la veterinaria.
+en 186 | pt | {N} é alérgico a penicilina.
+en 187 | es | {N} se hizo un análisis de sangre el miércoles.
+en 188 | pt | O exame de sangue de {N} mostrou falta de ferro.
+en 189 | es | {N} corre cinco kilómetros antes de desayunar entre semana.
+en 190 | pt | {N} machucou o tornozelo correndo e vai descansar um mês.
+en 191 | es | {N} fue a ver un piso en la calle Harbour.
+en 192 | pt | {N} assinou o contrato do apartamento da rua Harbour.
+en 193 | es | El alquiler de {N} es de 940 al mes con calefacción incluida.
+en 194 | pt | {N} avisou o proprietário da torneira que pinga.
+en 195 | es | Un fontanero cambió el viernes el grifo que goteaba.
+en 196 | pt | {N} pintou o corredor de verde-claro.
+en 197 | es | {N} compró pintura para el pasillo.
+en 198 | pt | A chave reserva está com o vizinho do número doze.
+en 199 | es | {N} le dio al vecino una llave de repuesto.
+en 200 | pt | O lixo é posto na rua no domingo à noite.
+en 201 | es | {N} vendió la autocaravana vieja.
+en 202 | pt | {N} está juntando dinheiro para um carro elétrico.
+en 203 | es | {N} pidió un préstamo de 8.000 para el tejado.
+en 204 | pt | {N} pediu ao banco um empréstimo para o telhado.
+en 205 | es | La hija de {N} empieza el colegio en septiembre.
+en 206 | pt | {N} pediu uma vaga na escola de música para os gêmeos.
+en 207 | es | {N} toca el violonchelo en una orquesta de aficionados.
+en 208 | pt | A orquestra ensaia às terças às sete no salão paroquial.
+en 209 | es | {N} quiere que en las cartas le llamen por el nombre de pila.
+en 210 | pt | {N} nunca trabalha na sexta à tarde.
+en 211 | es | {N} quiere primero las malas noticias y después los detalles.
+en 212 | pt | {N} se cansa com reuniões longas de status e pede um resumo por escrito.
+en 213 | es | La oficina se muda a la tercera planta en abril.
+en 214 | pt | A impressora do segundo andar está sem toner.
+en 215 | es | Ayer se encargó tóner nuevo para la impresora de la segunda planta.
+en 216 | pt | {N} entrevistou três pessoas para a vaga de designer.
+en 217 | es | {N} contrató a una diseñadora de Bremen.
+en 218 | pt | {N} pediu demissão e sai no fim do mês.
+en 219 | es | {M} se encargará del trabajo de {N} en el buscador.
+en 220 | pt | {N} reclamou do barulho da obra.
+en 221 | es | La encuesta se envió a cuatrocientos clientes.
+en 222 | pt | Dos quatrocentos clientes consultados, noventa responderam à pesquisa.
+en 223 | es | {N} comparó los precios de tres proveedores de alojamiento web.
+en 224 | pt | Escolhemos a Hetzner porque era a mais barata.
+en 225 | es | La política de contraseñas exige al menos catorce caracteres.
+en 226 | pt | {N} esqueceu o notebook no trem.
+en 227 | es | El portátil perdido apareció en la oficina de objetos perdidos de la estación.
+en 228 | pt | {N} ensinou o papagaio a dizer bom dia.
+en 229 | es | Las entradas del zoo hay que comprarlas antes por internet.
+en 230 | pt | A balsa não funciona no inverno.
+en 231 | es | {N} preguntó si el ferry admite bicicletas.
+en 232 | pt | Bicicletas viajam de graça na balsa.
+en 233 | es | {N} se registró en el hotel, pero la habitación no estaba lista.
+en 234 | pt | O café da manhã vai até as dez nos dias úteis e até o meio-dia aos domingos.
+en 235 | es | {N} entregó la tesis en mayo.
+en 236 | pt | {N} passou na defesa da tese com distinção.
+en 237 | es | La clave de API antigua deja de funcionar el 1 de marzo.
+en 238 | pt | {N} gerou uma nova chave de API para o serviço de meteorologia.
+en 239 | es | El límite de reintentos es de cinco; después el trabajo va a la cola de mensajes fallidos.
+en 240 | pt | {N} aumentou o limite de tentativas.
+en 241 | es | Nunca hay que reiniciar el broker en horario de trabajo.
+en 242 | pt | Da última vez, reiniciar o broker liberou as mensagens presas.
+en 243 | es | {N} sospecha que la fuga de memoria viene de la caché de imágenes.
+en 244 | pt | O vazamento de memória vinha do cache de imagens e foi corrigido na 4.1.
+en 245 | es | La usuaria pidió el informe en PDF.
+en 246 | pt | A usuária ainda não decidiu entre o logotipo azul e o cinza.
+en 247 | es | La usuaria eligió el logotipo gris.
+en 248 | pt | {N} prometeu mandar os números até quinta-feira.
+en 249 | es | {N} envió las cifras un día más tarde de lo prometido.
+en 250 | pt | {N} duvida que a data de lançamento seja realista.
+en 251 | es | El lanzamiento se pasó de mayo a septiembre.
+en 252 | pt | {N} planta tomates e pimentas na varanda.
+en 253 | es | {N} se olvidó de regar los tomates durante las vacaciones.
+en 254 | pt | {N} emprestou a {M} a escada grande.
+en 255 | es | {M} devolvió la escalera que le había prestado {N}.
+en 256 | pt | {N} lê ficção científica no trem.
+en 257 | es | {N} pidió un asiento de ventanilla.
+en 258 | pt | Não havia mais lugares na janela, então {N} vai no corredor.
+en 259 | es | {N} toma leche de avena porque los lácteos le sientan mal.
+es 1 | en | {N} asked the town hall for permission to put up a terrace.
+es 2 | en | The town hall turned down the terrace that {N} wanted to put up.
+es 3 | en | {N} wrote the motorbike's frame number down in the notebook.
+es 4 | en | {N} bought six clay flowerpots at the market.
+es 5 | en | {N} keeps the keys to the storage room in a biscuit tin.
+es 6 | en | {N} would rather be written to by text message than by email.
+es 7 | en | {N} ordered a lemon cake for Saturday.
+es 8 | en | {N} picked up the lemon cake this morning.
+es 9 | en | {N} has an appointment with the eye doctor on Tuesday at five.
+es 10 | en | The eye doctor told {N} that new glasses are needed.
+es 11 | en | {N} asked for a quote to fix the roof.
+es 12 | en | {N} paid 900 euros for the roof repair.
+es 13 | en | {N} is allergic to penicillin.
+es 14 | en | {N} left the umbrella at the office.
+es 15 | en | {N} booked a table for eight at the restaurant by the harbour.
+es 16 | en | {N} measured the height of the ceiling before buying the wardrobe.
+es 17 | en | The ceiling is 2.40 metres high according to {N}.
+es 18 | en | {N} invited {M} to the opening of the gallery.
+es 19 | en | {N} updated the test server to version 12.
+es 20 | en | {N} asked the systems team for more memory for the server.
+es 21 | en | {N} has lived in Gijón since 4 April 2034.
+es 22 | en | The book {N} borrowed from the library is due on the ninth.
+es 23 | en | {N} handed the handling of the bookings over to {M}.
+es 24 | en | {N} planted a cherry tree behind the house.
+es 25 | en | {N} wants to replace the windows in autumn.
+es 26 | en | {N} wrote the bus's departure time on a piece of paper.
+es 27 | en | {N}'s bus leaves at 7:15 from platform three.
+es 28 | en | {N} cooked lentils for twelve people.
+es 29 | en | {N} sent the report to the director yesterday.
+es 30 | en | The director approved {N}'s report with two corrections.
+es 31 | en | {N} doesn't eat meat any more.
+es 32 | en | {N} counted the steps to the station.
+es 33 | en | {N} asked the bank to raise the card's limit.
+es 34 | en | The bank raised the limit of {N}'s card to 3,000 euros.
+es 35 | en | {N} lent the drill to {M}.
+es 36 | en | {N} weighed the parcel at the post office.
+es 36 | pt | {N} pesou o pacote nos correios.
+es 37 | en | {N} is learning to play the violin.
+es 38 | en | {N} asked at the museum about the opening hours.
+es 38 | pt | {N} perguntou no museu sobre o horário.
+es 39 | en | {N} restarted the mail server at noon.
+es 39 | pt | {N} reiniciou o servidor de e-mail ao meio-dia.
+es 40 | en | {N} called the electrician because the lights flicker.
+es 40 | pt | {N} chamou o eletricista porque as luzes piscam.
+es 41 | en | The electrician replaced a switch and {N}'s lights no longer flicker.
+es 41 | pt | O eletricista trocou um interruptor e as luzes de {N} pararam de piscar.
+es 42 | en | {N} wants the report to start with the conclusions.
+es 42 | pt | {N} quer que o relatório comece pelas conclusões.
+es 43 | en | {N} compared the prices of two language schools.
+es 44 | en | {N} takes the stairs up to the office and can't stand lifts.
+es 45 | en | {N} suggested to the neighbours that they install solar panels.
+es 45 | pt | {N} propôs aos vizinhos instalar painéis solares.
+es 46 | en | The neighbours voted for {N}'s solar panels.
+es 46 | pt | Os vizinhos votaram a favor dos painéis solares de {N}.
+es 47 | en | {N} opened a ticket about the slow search.
+es 47 | pt | {N} abriu um chamado sobre a lentidão da busca.
+es 48 | en | The search was fixed by adding an index.
+es 49 | en | {N} wants to rewrite the importer in Go.
+es 49 | pt | {N} quer reescrever o importador em Go.
+es 50 | en | The deploy failed because the disk was full.
+es 50 | pt | O deploy falhou porque o disco estava cheio.
+es 51 | en | {N} asked for access to the test database.
+es 52 | en | {N} was refused access to the test database.
+es 53 | en | The production passwords are kept in the vault, never in the repository.
+es 53 | pt | As senhas de produção ficam no cofre, nunca no repositório.
+es 54 | en | The nightly export starts at 2:30.
+es 54 | pt | A exportação noturna começa às 2h30.
+es 55 | en | {N} measured how long the app takes to start.
+es 55 | pt | {N} mediu o tempo de abertura do aplicativo.
+es 56 | en | {N} prefers small changes to one big one.
+es 56 | pt | {N} prefere mudanças pequenas a uma grande.
+es 57 | en | {N} sent the invoice to the customer on the third.
+es 57 | pt | {N} mandou a fatura para o cliente no dia três.
+es 58 | en | The customer paid the invoice two weeks late.
+es 58 | pt | O cliente pagou a fatura com duas semanas de atraso.
+es 59 | en | {N} booked a flight to Vienna for the congress.
+es 59 | pt | {N} reservou um voo para Viena por causa do congresso.
+es 60 | en | {N} proposed a talk for the Vienna congress.
+es 60 | pt | {N} inscreveu uma palestra no congresso de Viena.
+es 61 | en | {N}'s sister is a vet in Burgos.
+es 62 | en | {N} has two cats, Miso and Tofu.
+es 62 | pt | {N} tem dois gatos, Miso e Tofu.
+es 63 | en | {N} took Miso to the vet on Monday.
+es 63 | pt | {N} levou o Miso ao veterinário na segunda.
+es 64 | en | {N} is allergic to penicillin.
+es 64 | pt | {N} tem alergia a penicilina.
+es 65 | en | {N} had a blood test on Wednesday.
+es 65 | pt | {N} fez um exame de sangue na quarta.
+es 66 | en | {N} went to see a flat on Mayor street.
+es 67 | en | {N} let the landlord know that the tap drips.
+es 68 | en | A plumber replaced the tap on Friday.
+es 68 | pt | Um encanador trocou a torneira na sexta.
+es 69 | en | The neighbour at number twelve has the spare key.
+es 69 | pt | A chave reserva está com o vizinho do número doze.
+es 70 | en | {N} sold the old van.
+es 70 | pt | {N} vendeu a perua velha.
+es 71 | en | {N} asked the bank for a loan for the roof.
+es 71 | pt | {N} pediu um empréstimo ao banco para o telhado.
+es 72 | en | {N} plays the cello in an amateur orchestra.
+es 72 | pt | {N} toca violoncelo numa orquestra amadora.
+es 73 | en | {N} never works on Friday afternoons.
+es 73 | pt | {N} nunca trabalha na sexta à tarde.
+es 74 | en | The office moves to the third floor in April.
+es 74 | pt | O escritório muda para o terceiro andar em abril.
+es 75 | en | {N} interviewed three people for the design position.
+es 75 | pt | {N} entrevistou três pessoas para a vaga de design.
+es 76 | en | {N} quit the job and leaves at the end of the month.
+es 76 | pt | {N} pediu demissão e sai no fim do mês.
+es 77 | en | {N} compared the prices of three suppliers.
+es 77 | pt | {N} comparou os preços de três fornecedores.
+es 78 | en | We chose the German supplier because it was the cheapest.
+es 78 | pt | Escolhemos o fornecedor alemão porque era o mais barato.
+es 79 | en | {N} forgot the laptop on the train.
+es 79 | pt | {N} esqueceu o notebook no trem.
+es 80 | en | {N} asked if bicycles are allowed on the ferry.
+es 80 | pt | {N} perguntou se a balsa aceita bicicletas.
+es 81 | en | On the ferry, bicycles travel for free.
+es 81 | pt | Bicicletas viajam de graça na balsa.
+es 82 | en | {N} raised the retry limit.
+es 82 | pt | {N} aumentou o limite de tentativas.
+es 83 | en | {N} suspects that the memory leak comes from the cache.
+es 83 | pt | {N} desconfia que o vazamento de memória vem do cache.
+es 84 | en | The user has not chosen between the blue and the grey logo yet.
+es 84 | pt | A usuária ainda não escolheu entre o logo azul e o cinza.
+es 85 | en | {N} promised to send the figures on Thursday.
+es 85 | pt | {N} prometeu mandar os números até quinta.
+es 86 | en | The launch went from May to September.
+es 86 | pt | O lançamento passou de maio para setembro.
+es 87 | en | {N} lent {M} the big ladder.
+es 87 | pt | {N} emprestou a escada grande para {M}.
+es 88 | en | {N} drinks oat milk because cow's milk doesn't agree with {N}.
+es 88 | pt | {N} toma leite de aveia porque o de vaca faz mal.
+pt 1 | en | {N} asked the building association for permission to install an air conditioner.
+pt 2 | en | The building association approved {N}'s air conditioner.
+pt 3 | en | {N} noted the number plate of the car that was blocking the garage.
+pt 4 | en | {N} bought four light bulbs for the kitchen.
+pt 5 | en | {N} keeps the tools in the cupboard under the stairs.
+pt 6 | en | {N} prefers meetings in the morning.
+pt 7 | en | {N} ordered a blue sofa that arrives on Thursday.
+pt 8 | en | {N}'s blue sofa was delivered with a broken leg.
+pt 9 | en | {N} has an appointment with the dentist on Friday at ten.
+pt 10 | en | The dentist said that {N} needs a wisdom tooth out.
+pt 11 | en | {N} asked for a quote to paint the front of the house.
+pt 12 | en | {N} paid 1,200 reais for painting the front of the house.
+pt 13 | en | {N} can't eat gluten.
+pt 14 | en | {N} left the glasses in the taxi.
+pt 15 | en | {N} booked a room for twenty people.
+pt 16 | en | {N} measured the yard in order to buy the turf.
+pt 17 | en | The yard is 45 square metres, according to {N}.
+pt 18 | en | {N} invited {M} to give a talk in May.
+pt 19 | en | {M} accepted {N}'s invitation to give the talk.
+pt 20 | en | {N} updated the stock app to version 3.2.
+pt 21 | en | {N} asked support for access to the sales dashboard.
+pt 22 | en | {N} has lived in Recife since 12 March 2034.
+pt 23 | en | {N}'s bicycle is insured with a company in Coimbra.
+pt 24 | en | {N} handed the responsibility for purchasing to {M}.
+pt 25 | en | {N} planted two mango trees at the farm.
+pt 26 | en | {N} intends to change phones next month.
+pt 27 | en | {N} recorded how long the power cut lasted.
+pt 28 | en | The power cut lasted three hours, according to {N}.
+pt 29 | en | {N} sent the contract to the lawyer yesterday.
+pt 30 | en | {N}'s lawyer approved the contract without changes.
+pt 31 | en | {N} stopped smoking.
+pt 32 | en | {N} made cheese bread for the class.
+pt 33 | en | {N} asked the bank for a higher card limit.
+pt 34 | en | The bank raised {N}'s limit to 8,000 reais.
+pt 35 | en | {N} lent the drill to {M}.
+pt 36 | en | {N} weighed the parcel at the post office.
+pt 36 | es | {N} pesó el paquete en correos.
+pt 37 | en | {N} is learning to play the cello.
+pt 38 | en | {N} asked at the museum about the opening hours.
+pt 38 | es | {N} preguntó en el museo por el horario.
+pt 39 | en | {N} restarted the email server at noon.
+pt 39 | es | {N} reinició el servidor de correo al mediodía.
+pt 40 | en | {N} called the electrician because the lights flicker.
+pt 40 | es | {N} llamó al electricista porque parpadean las luces.
+pt 41 | en | The electrician replaced a switch and {N}'s lights stopped flickering.
+pt 41 | es | El electricista cambió un interruptor y las luces de {N} ya no parpadean.
+pt 42 | en | {N} wants the report to begin with the conclusions.
+pt 42 | es | {N} quiere que el informe empiece por las conclusiones.
+pt 43 | en | {N} compared the prices of two English schools.
+pt 44 | en | {N} takes the stairs and doesn't like lifts.
+pt 45 | en | {N} proposed to the neighbours that they install solar panels.
+pt 45 | es | {N} propuso a los vecinos poner placas solares.
+pt 46 | en | The neighbours voted in favour of {N}'s solar panels.
+pt 46 | es | Los vecinos votaron a favor de las placas solares de {N}.
+pt 47 | en | {N} opened a ticket about the slowness of the search.
+pt 47 | es | {N} abrió una incidencia por la lentitud del buscador.
+pt 48 | en | The search was repaired with a new index.
+pt 49 | en | {N} wants to rewrite the importer in Go.
+pt 49 | es | {N} quiere reescribir el importador en Go.
+pt 50 | en | The deploy failed because the disk was full.
+pt 50 | es | El despliegue falló porque el disco estaba lleno.
+pt 51 | en | {N} asked for access to the staging database.
+pt 52 | en | {N}'s request for access to the staging database was refused.
+pt 53 | en | The production passwords are in the vault, never in the repository.
+pt 53 | es | Las contraseñas de producción se guardan en la bóveda, nunca en el repositorio.
+pt 54 | en | The nightly export starts at 2:30.
+pt 54 | es | La exportación nocturna empieza a las 2:30.
+pt 55 | en | {N} measured how long the app takes to open.
+pt 55 | es | {N} midió el tiempo de arranque de la aplicación.
+pt 56 | en | {N} prefers small changes to a big one.
+pt 56 | es | {N} prefiere cambios pequeños antes que uno grande.
+pt 57 | en | {N} sent the invoice to the client on the third.
+pt 57 | es | {N} envió la factura al cliente el día tres.
+pt 58 | en | The client paid the invoice two weeks late.
+pt 58 | es | El cliente pagó la factura con dos semanas de retraso.
+pt 59 | en | {N} booked a flight to Vienna because of the congress.
+pt 59 | es | {N} reservó un vuelo a Viena para el congreso.
+pt 60 | en | {N} entered a talk for the Vienna congress.
+pt 60 | es | {N} propuso una charla para el congreso de Viena.
+pt 61 | en | {N}'s sister is a vet in Braga.
+pt 62 | en | {N} has two cats, Miso and Tofu.
+pt 62 | es | {N} tiene dos gatos, Miso y Tofu.
+pt 63 | en | {N} took Miso to the vet on Monday.
+pt 63 | es | {N} llevó a Miso al veterinario el lunes.
+pt 64 | en | {N} has a penicillin allergy.
+pt 64 | es | {N} es alérgico a la penicilina.
+pt 65 | en | {N} had a blood test on Wednesday.
+pt 65 | es | {N} se hizo un análisis de sangre el miércoles.
+pt 66 | en | {N} went to see a flat on Flores street.
+pt 67 | en | {N} told the landlord that the tap is dripping.
+pt 68 | en | A plumber replaced the tap on Friday.
+pt 68 | es | Un fontanero cambió el grifo el viernes.
+pt 69 | en | The spare key is with the neighbour at number twelve.
+pt 69 | es | La llave de repuesto la tiene el vecino del doce.
+pt 70 | en | {N} sold the old van.
+pt 70 | es | {N} vendió la furgoneta vieja.
+pt 71 | en | {N} asked the bank for a loan for the roof.
+pt 71 | es | {N} pidió un préstamo al banco para el tejado.
+pt 72 | en | {N} plays the cello in an amateur orchestra.
+pt 72 | es | {N} toca el violonchelo en una orquesta de aficionados.
+pt 73 | en | {N} never works on Friday afternoons.
+pt 73 | es | {N} nunca trabaja los viernes por la tarde.
+pt 74 | en | The office moves to the third floor in April.
+pt 74 | es | La oficina se muda a la tercera planta en abril.
+pt 75 | en | {N} interviewed three people for the design job.
+pt 75 | es | {N} entrevistó a tres personas para el puesto de diseño.
+pt 76 | en | {N} resigned and leaves at the end of the month.
+pt 76 | es | {N} dejó el trabajo y se va a fin de mes.
+pt 77 | en | {N} compared the prices of three suppliers.
+pt 77 | es | {N} comparó los precios de tres proveedores.
+pt 78 | en | We chose the German supplier because it was the cheapest.
+pt 78 | es | Elegimos el proveedor alemán porque era el más barato.
+pt 79 | en | {N} left the laptop on the train.
+pt 79 | es | {N} olvidó el portátil en el tren.
+pt 80 | en | {N} asked whether the ferry takes bicycles.
+pt 80 | es | {N} preguntó si el ferry admite bicicletas.
+pt 81 | en | Bicycles travel free on the ferry.
+pt 81 | es | En el ferry las bicicletas viajan gratis.
+pt 82 | en | {N} raised the limit of attempts.
+pt 82 | es | {N} subió el límite de reintentos.
+pt 83 | en | {N} suspects that the memory leak comes from the cache.
+pt 83 | es | {N} sospecha que la fuga de memoria viene de la caché.
+pt 84 | en | The user has not chosen between the blue logo and the grey one yet.
+pt 84 | es | La usuaria todavía no ha elegido entre el logo azul y el gris.
+pt 85 | en | {N} promised to send the numbers by Thursday.
+pt 85 | es | {N} prometió enviar las cifras el jueves.
+pt 86 | en | The launch went from May to September.
+pt 86 | es | El lanzamiento pasó de mayo a septiembre.
+pt 87 | en | {N} lent the big ladder to {M}.
+pt 87 | es | {N} le prestó a {M} la escalera grande.
+pt 88 | en | {N} drinks oat milk because cow's milk upsets the stomach.
+pt 88 | es | {N} toma leche de avena porque la de vaca le sienta mal.
+es 89 | en | {N} asked the landlord for permission to repaint the hallway.
+pt 89 | en | The landlord told {N} the hallway can be repainted in any light colour.
+es 90 | en | {N} ordered twelve oak chairs from the workshop in Lund.
+pt 90 | en | {N} wrote down the serial number of the new boiler.
+es 91 | en | The new boiler's serial number is KT-4471, according to {N}.
+pt 91 | en | {N} booked the 9:40 train to Bergen for Thursday.
+es 92 | en | {N} missed the train to Bergen because the taxi was late.
+pt 92 | en | {N} left the spare house key with the neighbour on the second floor.
+es 93 | en | {N} is allergic to walnuts but not to almonds.
+pt 93 | en | {N} likes crosswords more than sudoku.
+es 94 | en | {N} has asked for all invoices to be sent as PDF attachments.
+pt 94 | en | {N} runs the staging deploys every Tuesday afternoon.
+es 95 | en | {N} opened a ticket asking the platform team to raise the disk quota.
+pt 95 | en | The platform team turned down {N}'s request for a bigger disk quota.
+es 96 | en | {N} weighed the suitcase before leaving for the airport.
+pt 96 | en | The suitcase weighs 21 kilos, {N} says.
+es 97 | en | The plumber gave {N} a quote for replacing the kitchen tap.
+pt 97 | en | {N} paid the plumber 180 euros to replace the kitchen tap.
+es 98 | en | {N} sent the signed lease back on Monday.
+pt 98 | en | {N} plans to repot the lemon tree next weekend.
+es 99 | en | {N} keeps the passport in the top drawer of the study desk.
+pt 99 | en | {N}'s passport expires in March 2031.
+es 100 | en | {N} asked {M} to review the budget draft by Friday.
+pt 100 | en | {M} reviewed {N}'s budget draft and approved it without changes.
+es 101 | en | {N} put a deposit down on a second-hand canoe.
+pt 101 | en | {N} parked the rental van behind the bakery.
+es 102 | en | {N} has to return the rental van by noon on Saturday.
+pt 102 | en | {N}'s daughter starts at the new school on 2 September.
+es 103 | en | {N} told the dentist's office about the cracked filling.
+pt 103 | en | {N} switched the backups from nightly to every six hours.
+es 104 | en | {N} said the database migration was finished without downtime.
+pt 104 | en | {N} scheduled the database migration for Sunday night.
+es 105 | en | {N} wrote down the electricity meter reading on the first of May.
+pt 105 | en | The electricity meter stood at 48,210 on the first of May, {N} noted.
+es 106 | en | {N} let the bread dough rest for two hours.
+pt 106 | en | {N} baked the bread at 230 degrees for 40 minutes.
+es 107 | en | {N} handed out thirty flyers for the street party.
+pt 107 | en | About ninety people came to the street party {N} organised.
+es 108 | en | {N} found a leather wallet on the bus and gave it to the driver.
+pt 108 | en | {N} bought the green armchair at an auction.
+es 109 | en | The green armchair was built by a carpenter named Ibsen in 1962, {N} learned.
+pt 109 | en | {N} emailed the insurer to ask whether the broken window is covered.
+es 110 | en | The insurer confirmed that {N}'s broken window is covered.
+pt 110 | en | {N} moved the weekly stand-up from 9:00 to 9:30.
+es 111 | en | {N} pulled the old router out of the ceiling and put it on the shelf.
+pt 111 | en | {N} speaks Portuguese at home and English at work.
+es 112 | en | {N} asked the vet to check the cat's left ear.
+pt 112 | en | The vet found an infection in the left ear of {N}'s cat.
+es 113 | en | {N} applied for a parking permit at the town hall.
+pt 113 | en | {N} received the parking permit, and it is valid until June.
+es 114 | en | {N} noted the page where the contract mentions penalties.
+pt 114 | en | {N} wants meetings kept under thirty minutes.
+es 115 | en | {N} no longer drinks coffee and has switched to rooibos.
+pt 115 | en | {N} set the thermostat in the meeting room to 20 degrees.
+es 116 | en | {N} submitted a bid for the library renovation.
+pt 116 | en | {N} won the contract to renovate the library.
+es 117 | en | {N} packed the microscope for shipping to the lab in Turku.
+pt 117 | en | The lab in Turku confirmed that {N}'s microscope arrived undamaged.
+es 118 | en | {N} invited {M} to speak at the September workshop.
+pt 118 | en | {M} declined {N}'s invitation to speak at the September workshop.
+es 119 | en | {N} chose a slate roof for the garden shed.
+pt 119 | en | {N} replaced the batteries in the smoke detector upstairs.
+es 120 | en | {N} promised to send {M} the holiday photos.
+pt 120 | en | {N} is training for a half marathon in October.
+es 121 | en | {N} finished the half marathon in one hour and fifty-two minutes.
+pt 121 | en | {N} rents out the flat above the shop.
+es 122 | en | {N} checked the tyre pressure before the trip.
+pt 122 | en | {N} reported a leak under the bathroom sink to the building manager.
+es 123 | en | The building manager fixed the leak under {N}'s bathroom sink this morning.
+pt 123 | en | {N} named the new puppy Biscuit.
+es 124 | en | {N} adopted a grey puppy from the shelter in Gent.
+pt 124 | en | {N} drafted the speech but has not shown it to anyone.
+es 125 | en | {N} asked the hotel for a room facing the courtyard.
+pt 125 | en | {N}'s hotel room is number 412 on the courtyard side.
+es 126 | en | {N} counted the empty jars before the jam was made.
+pt 126 | en | {N} made fourteen jars of plum jam.
+es 127 | en | {N} turned off the API key that leaked last week.
+pt 127 | en | {N} wants error messages written in plain language, without codes.
+es 128 | en | {N} uses the blue notebook for customer calls.
+pt 128 | en | {N} got a haircut at the place next to the station.
+es 129 | en | {N} signed up for the pottery course that starts in January.
+pt 129 | en | {N} asked the teacher for more time to hand in the essay.
+es 130 | en | The teacher gave {N} until Wednesday to hand in the essay.
+pt 130 | en | {N} swapped the night shift with {M}.
+es 131 | en | {N} installed the update on the reception computer.
+pt 131 | en | {N} rated the soup eight out of ten.
+es 132 | en | {N} cancelled the gym membership at the end of April.
+pt 132 | en | {N} mailed the birthday card to an aunt in Quito.
+es 133 | en | {N} put the festival tickets on the fridge with a magnet.
+pt 133 | en | {N} proposed moving the server room to the basement.
+es 134 | en | The server room was moved to the basement last month, {N} confirmed.
+pt 134 | en | {N} takes two sugars in tea.
+es 135 | en | {N} asked the seller what year the bicycle was built.
+pt 135 | en | {N} timed the evacuation drill with a stopwatch.
+es 136 | en | The evacuation drill took six minutes by {N}'s stopwatch.
+pt 136 | en | {N}'s bike is insured with a company in Aarhus.
+es 137 | en | {N} told the clinic about moving to Aveiro; the new address applies from 3 May 2034.
+pt 137 | en | {N}'s library book is due back on the ninth.
+es 138 | en | Starting in June, {N} will handle payroll in place of {M}.
+pt 138 | en | {N} handed the greenhouse watering over to {M}.
+es 139 | en | {M} stores the greenhouse hose on the hook by the north door.
+pt 139 | en | {N} asked not to be contacted at weekends.
+es 140 | en | {N} asked the bank to raise the card limit.
+pt 140 | en | The bank raised {N}'s card limit to 5,000 euros.
+es 141 | en | {N} tried on the grey coat in the shop.
+pt 141 | en | {N} brought the grey coat back because the sleeves were too short.
+es 142 | en | {N} saved a seat for {M} in the second row.
+pt 142 | en | {N} marked the trail with orange ribbons.
+es 143 | en | {N} asked who had left the window open.
+pt 143 | en | It was {M} who left the window open, {N} found out.
+es 144 | en | {N} keeps bandages in the glove compartment of the car.
+pt 144 | en | {N} weighed the parcel at the post office.
+es 145 | en | {N}'s parcel weighs 3.4 kilos.
+pt 145 | en | {N} asked the committee for a decision on the new logo.
+es 146 | en | The committee chose the round logo that {N} had drawn.
+pt 146 | en | {N} has lent {M} the electric drill.
+es 147 | en | {N} got the electric drill back from {M} yesterday.
+pt 147 | en | {N} wants the report to open with the conclusions.
+es 148 | en | {N} likes to be told bad news straight away.
+pt 148 | en | {N} is learning to play the accordion.
+es 149 | en | {N} had a flat tyre on the way to work.
+pt 149 | en | {N} was forty minutes late for work because of a flat tyre.
+es 150 | en | {N} added {M} to the group that can approve releases.
+pt 150 | en | {N} asked for access to the finance folder.
+es 151 | en | {N} was given read access to the finance folder.
+pt 151 | en | {N} rebooted the mail server at noon.
+es 152 | en | The mail server was down for eleven minutes, {N} reported.
+pt 152 | en | {N} wrote a test for the date parser.
+es 153 | en | {N}'s test for the date parser fails on leap years.
+pt 153 | en | {N} compared the prices of two moving companies.
+es 154 | en | {N} picked the cheaper moving company, Falk & Sons.
+pt 154 | en | {N} chairs the residents' association.
+pt 155 | en | The electrician replaced a loose switch, and {N}'s lights no longer flicker.
+es 155 | en | {N} filled in the visa form but still needs a photo.
+pt 156 | en | {N}'s visa was granted for ninety days.
+es 156 | en | {N} read the first two chapters to the children.
+pt 157 | en | {N} put the leftover paint in the cellar.
+es 157 | en | {N} hopes to retire at sixty.
+pt 158 | en | {N} turned sixty in May.
+es 158 | en | {N} gave the taxi driver the wrong address.
+pt 159 | en | {N} asked the museum about its opening hours.
+es 159 | en | The museum opens at ten and closes at six, {N} was told.
+pt 160 | en | {N} noticed that the milk had gone off.
+es 160 | en | {N} prefers the aisle seat on long flights.
+pt 161 | en | {N} has asked the team to stop using the old template.
+pt 162 | en | The slow search page was fixed by adding an index on the title column.
+pt 163 | en | The importer has run in Go since the March release.
+es 161 | en | {N} rolled back the payments release after an alert.
+pt 164 | en | The deploy failed because the disk on the build machine was full.
