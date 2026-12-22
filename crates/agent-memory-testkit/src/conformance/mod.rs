@@ -115,6 +115,7 @@ pub const CASES: &[(&str, Case)] = &[
     ("p1b_activation_port", p1b_cases::activation_port),
     // P1b-B11
     ("p1b_episode_search", p1b_cases::episode_search),
+    ("p1b_episode_search_among_many", p1b_cases::episode_search_among_many),
     // P1b-gaps
     ("p1b_gaps_support_counts", gaps_cases::support_counts),
     // F1

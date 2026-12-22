@@ -1,9 +1,12 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 51](#round-51-2026-12-22-a-large-recall-is-for-reading) (with the verifier on, recall returned at
+most 3 memories however many were asked for, so the evidence was in context for 33.9 % of LongMemEval
+questions; a recall of more than 50 no longer picks, and is back at 99.5 %), comes first, then
 [round 48](#round-48-2026-12-12-the-full-longmemeval-qa-with-gpt-readers) (the first paid run over
 all 500 questions: 88.6 % with gpt-5.4-mini and 85.0 % with gpt-4o, graded by the official GPT-4o
-judge), is first below, then
+judge), then
 [round 47](#round-47-2026-12-11-the-evidence-fits-a-12k-context) (a deep recall reads the vector
 list 200 deep and dates in the question count by default; with the retrieved user turns packed
 densely, a 12k context holds all the evidence for 99.5 % of LongMemEval questions and a 6k one for
@@ -138,6 +141,22 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 51 (2026-12-22): a large recall is for reading
+
+Round 47's retrieval numbers were measured again on main after v2.1 and v2.2
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)). The ranking is as good as
+before: 96.4 % of questions with all evidence in a 6k context, 99.5 % at 12k. But the step that v2.1 put after the
+ranking picks the memories that answer the question, and with the verifier on (the default) it returned at most 3 of
+the 200 asked for: 33.9 % at both sizes, and nothing for 84 of the 470 questions that have an answer. The benchmark
+had always run without a verifier; it can now run with one (`--verifier`).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-133 | **A recall of more than 50 memories is material for a reader, not an answer** ([interfaces §8.2](agent-memory-interfaces.md)). It returns every candidate in rank order and does not run the verifier; `answerable` then only says that candidates were found. Memories stay narrowed to the entities in `about`; an ambiguous name still asks, and privacy filters are untouched. 50 is the size above which a recall already reads deeper (AM-ADR-131). A recall of 50 or fewer is unchanged. The MCP recall tools take `k`. LongMemEval-S with the verifier on: 33.9 → 96.4 % at 6k, 33.9 → 99.5 % at 12k. |
+
+Rejected without a measurement: raising the number of memories the verifier may keep. It reads each pair of
+question and memory alone, and a turn that holds one of five items to count does not answer the question alone.
 
 ## Round 49 (2026-12-12): a dated-event timeline for the reader (no gain)
 

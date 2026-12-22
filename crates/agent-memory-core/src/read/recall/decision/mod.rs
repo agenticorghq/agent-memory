@@ -54,6 +54,7 @@ pub(super) fn decide(
     requested: &[String],
     ambiguous: bool,
     historical: bool,
+    reading: bool,
     clock: i64,
     proof: &mut Proof,
     rows: &[(Memory, f64)],
@@ -78,11 +79,30 @@ pub(super) fn decide(
         return Ok(Decision::Abstain(AbstainReason::NoCandidates));
     }
 
-    let head_cap = if plan.intent == plan::Intent::Label { 64 } else { 24 };
+    // A large recall fills a reader's context: it gets every candidate in rank order, narrowed only
+    // to what the caller asked about by name. Picking an answer from it would drop the evidence that
+    // a count, a sum or an order of events needs.
+    if reading && requested.is_empty() {
+        return Ok(Decision::Answerable);
+    }
+
+    let head_cap = match plan.intent {
+        _ if reading => rows.len(),
+        plan::Intent::Label => 64,
+        _ => 24,
+    };
     let head = &rows[..rows.len().min(head_cap)];
     let Some(scoped) = scope::resolve(txn, plan.query, head, named, requested, historical, link_scope)? else {
         return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty));
     };
+
+    if reading {
+        if scoped.eligible.is_empty() && snippets.is_empty() {
+            return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty));
+        }
+        let ids = scoped.eligible.iter().map(|m| m.rid).collect();
+        return Ok(Decision::selected(ids, (0..snippets.len()).collect()));
+    }
 
     if !plan.factual() {
         if !scoped.direct.is_empty() {

@@ -25,6 +25,9 @@
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
   CPU priority, are still missed.
+- **At 1M memories with 1M captured messages** Recall with the answer check takes 60 to 69 ms p50 and 78 to 96 ms p95, from about
+  870 and 1,070 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
+  (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.
 - **Fewer answers that memory does not have:** `verifier-v4.2-multilingual` and `verifier-v4.2` learned that a memory about the
   right thing can still lack what is asked ([results](docs/plans/v2.2-answerability-results.md), [training](tools/train-verifier/README.md)).
   On the [second blind set](docs/plans/persona/v22-blind-2-results.md) the multilingual one answers 15 (was 19) of 96 questions without an
@@ -32,6 +35,10 @@
   They also tell questions from tasks and labels in any language; the English word lists for that are gone, which costs the published
   `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not published
   yet**: without them the daemon uses the published verifiers.
+- **A large recall is for reading:** with the verifier on, Recall returned at most 3 memories even when 200 were asked for,
+  and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
+  order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
+  Smaller calls are unchanged: at most 3 memories for a question.
 - **Next:** publish the v4.2 verifiers, and distill a smaller, faster one from them. The next training needs short phrases that have nothing to
   do with memory ([why](docs/plans/v2.2-answerability-results.md#what-is-still-weak)). Score each finished candidate on the second blind set once,
   and don't read its texts.

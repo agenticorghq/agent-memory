@@ -14,7 +14,10 @@
 //! - **H16**: the lexical generator for NQ questions (mixed, ≤ 70 ms p95) and the same questions cut
 //!   to their frequent terms (frequent-only, ≤ 25 ms p95);
 //! - **recall** through `Engine::handle` on NQ questions, warm: lexical and graph (no embedder,
-//!   ≤ 80 ms p95) and full with the real query embedding (≤ 100 ms p95).
+//!   ≤ 80 ms p95) and full with the real query embedding (≤ 100 ms p95); these rows leave captured
+//!   messages out, so they compare with runs from before `--messages`;
+//! - with **`--messages <n>`**, that many captured messages added: recall with and without the answer
+//!   check, saving, a fresh process's start and memory use ([`crate::scale_use`]).
 //!
 //! **Numbers from the shared VM are provisional** (owner decision D2).
 
@@ -37,12 +40,12 @@ use serde_json::Value;
 use crate::corpus::{code_recall, jsonl, read_f32};
 use crate::e2e::pct;
 
-const AGENT: &str = "agt_scale";
-const BATCH: usize = 5_000;
+pub(crate) const AGENT: &str = "agt_scale";
+pub(crate) const BATCH: usize = 5_000;
 
-struct Options {
-    corpora: PathBuf,
-    root: PathBuf,
+pub(crate) struct Options {
+    pub corpora: PathBuf,
+    pub root: PathBuf,
     rows: usize,
     entities: usize,
     queries: usize,
@@ -52,6 +55,13 @@ struct Options {
     budgets: Vec<(usize, usize)>,
     /// The fast cross-encoder's model directory for the budget rows (as the server runs it).
     rerank: Option<PathBuf>,
+    /// Captured messages added after the memory-only rows; then recall, saving, startup and memory
+    /// use are measured on the full store (0: leave that part out).
+    pub messages: usize,
+    /// Leaves out recall@50 against exact cosine (about two minutes): it depends on the vectors only.
+    pub latency_only: bool,
+    /// Where each row's answers go, to compare two builds on one store.
+    pub answers: Option<PathBuf>,
 }
 
 fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options, String> {
@@ -65,6 +75,9 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
         out: None,
         budgets: Vec::new(),
         rerank: None,
+        messages: 0,
+        latency_only: false,
+        answers: None,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or_else(|| usage.to_string());
@@ -77,6 +90,9 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
             "--queries" => o.queries = num(val()?)?,
             "--reuse" => o.reuse = true,
             "--out" => o.out = Some(val()?.into()),
+            "--latency-only" => o.latency_only = true,
+            "--messages" => o.messages = num(val()?)?,
+            "--answers" => o.answers = Some(val()?.into()),
             "--rerank" => o.rerank = Some(val()?.into()),
             "--budgets" => o.budgets = budgets(&val()?).ok_or_else(|| usage.to_string())?,
             _ => return Err(usage.to_string()),
@@ -125,11 +141,11 @@ fn names(text: &str) -> Vec<String> {
     out
 }
 
-fn engine(root: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Engine, String> {
+pub(crate) fn engine(root: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Engine, String> {
     engine_with(root, embedder, EngineConfig::default())
 }
 
-fn engine_with(root: &Path, embedder: Option<Arc<dyn Embedder>>, config: EngineConfig) -> Result<Engine, String> {
+pub(crate) fn engine_with(root: &Path, embedder: Option<Arc<dyn Embedder>>, config: EngineConfig) -> Result<Engine, String> {
     let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(root.to_path_buf());
     cfg.durability = agent_memory_store_sqlite::Durability::Normal;
     let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| e.to_string())?;
@@ -289,12 +305,12 @@ fn build(o: &Options, texts: &[String], vecs: &[Vec<f32>], embedder: &dyn Embedd
     Ok(())
 }
 
-fn ms(d: Duration) -> f64 {
+pub(crate) fn ms(d: Duration) -> f64 {
     d.as_secs_f64() * 1000.0
 }
 
 /// p50 / p95 / p99 of the durations, in ms.
-fn stats(mut v: Vec<f64>) -> (f64, f64, f64) {
+pub(crate) fn stats(mut v: Vec<f64>) -> (f64, f64, f64) {
     v.sort_by(f64::total_cmp);
     (pct(&v, 0.50), pct(&v, 0.95), pct(&v, 0.99))
 }
@@ -302,9 +318,58 @@ fn stats(mut v: Vec<f64>) -> (f64, f64, f64) {
 /// Where recall's time went, per branch, as (name, milliseconds per call).
 type Branches = Vec<(&'static str, Vec<f64>)>;
 
-/// Warm `recall` latencies (ms), how many calls left the vector branch out, and the per-branch
-/// timing of each call.
-fn recalls(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec<f64>, usize, Branches), String> {
+/// The `recall` calls of one row.
+pub(crate) struct Timed {
+    /// Milliseconds per call.
+    pub ms: Vec<f64>,
+    /// Calls that left the vector branch out (`vector_late`).
+    pub late: usize,
+    /// Calls that skipped the answer check for lack of time (`verifier_late`).
+    pub unchecked: usize,
+    pub branches: Branches,
+    /// The answer of each call: its status, then the refs it returned, in order.
+    pub answers: Vec<String>,
+}
+
+impl Timed {
+    /// Table rows: the whole call, then where its time went.
+    pub fn rows(&self, name: &str) -> String {
+        let (p50, p95, p99) = stats(self.ms.clone());
+        let mut out = format!(
+            "| {name} | {} | {p50:.1} | {p95:.1} | {p99:.1} | {} | {} |\n",
+            self.ms.len(),
+            self.late,
+            self.unchecked
+        );
+        for (b, v) in &self.branches {
+            if v.iter().any(|x| *x > 0.0) {
+                let (b50, b95, b99) = stats(v.clone());
+                out.push_str(&format!("| &nbsp;&nbsp;{b} | | {b50:.1} | {b95:.1} | {b99:.1} | | |\n"));
+            }
+        }
+        out
+    }
+
+    /// Appends each call's answer under the row's name.
+    pub fn keep_answers(&self, name: &str, to: &mut String) {
+        for (i, a) in self.answers.iter().enumerate() {
+            to.push_str(&format!("{name} #{i}: {a}\n"));
+        }
+    }
+}
+
+/// The default configuration without the answer check, as every run before v2.1 measured recall.
+pub(crate) fn unchecked() -> EngineConfig {
+    let mut config = EngineConfig::default();
+    config.recall.verify_on_read = false;
+    config
+}
+
+pub(crate) const RECALL_HEAD: &str =
+    "| recall (warm) | calls | p50 ms | p95 ms | p99 ms | vector late | check skipped |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n";
+
+/// Warm `recall` calls with the per-branch timing of each.
+pub(crate) fn recalls(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Timed, String> {
     eng.set_recall_trace(true);
     let r = traced(eng, qs, extra);
     eng.set_recall_trace(false);
@@ -312,7 +377,7 @@ fn recalls(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Ve
 }
 
 /// `extra` holds `render` and recall input fields beside the query, such as `max_tokens` and `k`.
-fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec<f64>, usize, Branches), String> {
+fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Timed, String> {
     let caller = Caller::agent(AGENT, "dev_scale");
     let render = extra.get("render").cloned().unwrap_or_else(|| "none".into());
     let one = |q: &str| {
@@ -327,14 +392,21 @@ fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec
         if !r.ok() {
             return Err(format!("recall: {:?}", r.raw().error));
         }
-        Ok((took, r.raw().meta.unwrap_or_default().degraded.iter().any(|d| d == "vector_late")))
+        let degraded = r.raw().meta.unwrap_or_default().degraded;
+        let has = |word: &str| degraded.iter().any(|d| d == word);
+        Ok((took, has("vector_late"), has("verifier_late"), answer(&r)))
     };
     for q in qs.iter().take(5) {
         one(q)?;
     }
     let _ = eng.take_recall_trace();
-    let mut out = Vec::with_capacity(qs.len());
-    let mut late = 0;
+    let mut out = Timed {
+        ms: Vec::with_capacity(qs.len()),
+        late: 0,
+        unchecked: 0,
+        branches: Vec::new(),
+        answers: Vec::with_capacity(qs.len()),
+    };
     let mut br: Branches = [
         "before embedding",
         "  spotting",
@@ -344,14 +416,18 @@ fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec
         "vector search",
         "wait",
         "fuse and pack",
+        "  messages",
+        "  answer check",
     ]
     .into_iter()
     .map(|n| (n, Vec::with_capacity(qs.len())))
     .collect();
     for q in qs {
-        let (d, l) = one(q)?;
-        out.push(d);
-        late += usize::from(l);
+        let (d, late, unchecked, said) = one(q)?;
+        out.ms.push(d);
+        out.late += usize::from(late);
+        out.unchecked += usize::from(unchecked);
+        out.answers.push(said);
         if let Some(t) = eng.take_recall_trace() {
             let v = [
                 t.pre_embed_us,
@@ -362,13 +438,34 @@ fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<(Vec
                 t.v_search_us,
                 t.wait_us,
                 t.fuse_pack_us,
+                t.episodes_us,
+                t.evidence.verification_us,
             ];
             for (b, x) in br.iter_mut().zip(v) {
                 b.1.push(x as f64 / 1000.0);
             }
         }
     }
-    Ok((out, late, br))
+    out.branches = br;
+    Ok(out)
+}
+
+/// What a reply says, short enough to compare between two builds: its status, then the memories and
+/// the messages it returned, in order.
+fn answer(r: &agent_memory_core::Reply) -> String {
+    let v = r.to_amp_json().to_value();
+    let data = &v["data"];
+    let list = |name: &str, keys: &[&str]| -> String {
+        let items = data[name].as_array().map(Vec::as_slice).unwrap_or_default();
+        let one = |m: &Value| keys.iter().map(|k| m[*k].to_string()).collect::<Vec<_>>().join("#");
+        items.iter().map(one).collect::<Vec<_>>().join(" ")
+    };
+    format!(
+        "{} | {} | {}",
+        data["answer_status"],
+        list("memories", &["ref"]),
+        list("evidence", &["episode", "seq"])
+    )
 }
 
 /// `scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--out <file>]`.
@@ -485,6 +582,9 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
     let wq = read_f32(&wiki.join("queries.f32"))?;
     let nqv: Vec<Vec<f32>> = read_f32(&o.corpora.join("nq/queries.f32"))?.into_iter().take(1000).collect();
     for (name, qs) in [("held-out sentences", &wq), ("NQ questions", &nqv)] {
+        if o.latency_only {
+            break;
+        }
         let r = code_recall(&vecs, qs, &ix, 50, CODE_CANDIDATES);
         out.push_str(&format!(
             "| {name} ({}) | {} | {:.4} | {:.4} |\n",
@@ -560,25 +660,25 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         warmed as f64 / 1e9,
         t.elapsed().as_secs_f64()
     ));
-    out.push_str(
-        "\n| recall (warm, render none) | calls | p50 ms | p95 ms | p99 ms | vector late |\n| --- | ---: | ---: | ---: | ---: | ---: |\n",
-    );
+    out.push_str(&format!("\n{RECALL_HEAD}"));
+    let mut answers = String::new();
     for (name, emb, budget) in [
         ("lexical + graph", None, 80.0),
         ("full (query embedded)", Some(embedder.clone()), 100.0),
     ] {
-        let eng = engine(&o.root, emb)?;
-        let (ds, late, br) = recalls(&eng, &nq, &serde_json::json!({}))?;
-        let n = ds.len();
-        let (p50, p95, p99) = stats(ds);
-        out.push_str(&format!("| {name} | {n} | {p50:.1} | {p95:.1} | {p99:.1} | {late} |\n"));
-        for (b, v) in br {
-            if v.iter().any(|x| *x > 0.0) {
-                let (b50, b95, b99) = stats(v);
-                out.push_str(&format!("| &nbsp;&nbsp;{b} | | {b50:.1} | {b95:.1} | {b99:.1} | |\n"));
-            }
-        }
+        let eng = engine_with(&o.root, emb, unchecked())?;
+        // Memories only, also when an earlier run added the captured messages.
+        let t = recalls(&eng, &nq, &serde_json::json!({"include": {"episodes": false}}))?;
+        out.push_str(&t.rows(name));
+        t.keep_answers(name, &mut answers);
+        let p95 = stats(t.ms).1;
         gates.push((format!("recall, {name}"), format!("p95 {p95:.1} ms (<= {budget})"), p95 <= budget));
+    }
+    if o.messages > 0 {
+        crate::scale_use::measure(&o, &texts, &nq, &embedder, &mut out, &mut gates, &mut answers)?;
+    }
+    if let Some(p) = &o.answers {
+        std::fs::write(p, &answers).map_err(|e| e.to_string())?;
     }
     if !o.budgets.is_empty() {
         // Larger reader budgets (no gate): full recall rendered as text, with the context's size.
@@ -595,14 +695,14 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
             for &(max_tokens, k) in &o.budgets {
                 // A fresh engine per row, so no row finds the questions' vectors in the query
                 // cache. With a cross-encoder, the server's default: it reorders the top 20.
-                let mut config = EngineConfig::default();
+                let mut config = unchecked();
                 config.recall.rerank_top = if r.is_some() { 20 } else { 0 };
                 let mut eng = engine_with(&o.root, Some(embedder.clone()), config)?;
                 if let Some(r) = &r {
                     eng = eng.with_reranker(r.clone());
                 }
                 let extra = serde_json::json!({"render": "text", "max_tokens": max_tokens, "k": k});
-                let (ds, _, _) = recalls(&eng, &nq, &extra)?;
+                let ds = recalls(&eng, &nq, &extra)?.ms;
                 let bytes = reply_bytes(&eng, &nq, &extra)?;
                 let n = ds.len();
                 let (p50, p95, p99) = stats(ds);
@@ -647,7 +747,7 @@ fn reply_bytes(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result
 }
 
 /// Every file below `dir`.
-fn walk(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn walk(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = e.path();

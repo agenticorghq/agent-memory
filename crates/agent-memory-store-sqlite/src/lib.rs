@@ -36,6 +36,7 @@ mod notes;
 mod ops;
 mod pending;
 mod query;
+mod ranked;
 mod read;
 mod read_vectors;
 mod readers;

@@ -331,6 +331,8 @@ pub struct Settings<'a> {
     pub reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
     pub reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
     pub aside_keys: bool,
+    /// The answer checker, and `recall.verify_on_read` with it (`None`: no verifier, as before v2.1).
+    pub verifier: Option<Arc<dyn agent_memory_core::ports::Verifier>>,
 }
 
 /// Runs one question end to end.
@@ -351,7 +353,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         recall: agent_memory_core::config::RecallConfig {
             graph_waits_for_vector: true,
             deadline_ms: 10_000,
-
+            verify_on_read: s.verifier.is_some(),
             ..Default::default()
         },
         extract_jobs: s.episodes && s.extract_cache.is_some(),
@@ -478,6 +480,12 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
             let marker = s.stores.join(&q.id).join(".ingested");
             std::fs::write(&marker, format!("{}\n", planned.len())).map_err(|e| format!("{}: {e}", marker.display()))?;
         }
+    }
+    // The verifier joins once the store has settled, so it checks recall and nothing else. The
+    // background comparison of every turn with its neighbours would take over a minute per question,
+    // and it never closes an event, which is what every turn is.
+    if let Some(v) = &s.verifier {
+        engine = engine.with_verifier(v.clone());
     }
     // SPEC: longmemeval.md §2.3 asks at `question_date` without `as_of`; recall §3.1 turns the
     // vector generator off with `as_of`, so the clock is set to the question date and `recall`
