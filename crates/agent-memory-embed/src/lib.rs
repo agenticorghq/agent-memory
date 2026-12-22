@@ -26,9 +26,11 @@ pub mod manifest;
 pub mod quant;
 pub mod qwen_gguf;
 mod readout;
+mod relation;
 pub mod rerank;
 pub mod stfile;
 pub mod verifier;
+mod word_emb;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -42,6 +44,13 @@ pub use manifest::{
     VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_MULTILINGUAL,
 };
 pub use quant::WeightQuant;
+
+/// The blake3 hash of a file, read in pieces.
+pub(crate) fn hash_file(path: &Path) -> std::io::Result<blake3::Hash> {
+    let mut hasher = blake3::Hasher::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
+    Ok(hasher.finalize())
+}
 
 /// The environment variable naming the model directory.
 pub const MODEL_DIR_ENV: &str = "AGENT_MEMORY_MODEL_DIR";

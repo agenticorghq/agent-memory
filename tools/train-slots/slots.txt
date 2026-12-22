@@ -1,0 +1,1491 @@
+# Statements grouped by the question they answer. Invented; none of them comes from an evaluation set of
+# this repository.
+# `@ <language>` starts a subject. Every line under it is one question about that subject:
+#   first value | a later change of it | another value, from a second source or plainly stated | the first value in other words
+# `-` leaves a field out. Two statements of one line answer the same question, two statements of
+# different lines do not.
+
+@ en
+The Marlin printer uses A4 paper. | We switched the Marlin printer to A3 paper. | The manual says the Marlin printer takes A5 paper. | A4 is the paper size for the Marlin printer.
+The Marlin printer is on the second floor. | The Marlin printer was carried up to the fourth floor. | The asset list has the Marlin printer on the first floor. | You find the Marlin printer on floor two.
+The Marlin printer prints 30 pages a minute. | Since the firmware update the Marlin printer does 45 pages a minute. | The brochure says the Marlin printer prints 60 pages a minute. | -
+Toner for the Marlin printer costs 80 euros. | Toner for the Marlin printer got more expensive, it is 95 euros now. | The last invoice shows 110 euros for Marlin printer toner. | One toner cartridge for the Marlin printer is 80 euros.
+Beatrix looks after the Marlin printer. | Beatrix is gone, Leonard looks after the Marlin printer now. | According to the door sign, Kwame looks after the Marlin printer. | -
+The Marlin printer was bought in 2020. | - | The receipt for the Marlin printer is from 2018. | We have had the Marlin printer since 2020.
+
+@ en
+Gustav plays the violin. | Gustav put the violin aside and plays the drums now. | Gustav plays the harp. | Gustav's instrument is the violin.
+Gustav practises on Tuesday evenings. | Gustav now practises on Saturday mornings. | The room plan has Gustav practising on Mondays. | -
+Gustav is married to Rosa. | Gustav and Rosa got divorced in spring. | - | Rosa is Gustav's wife.
+Gustav lives in a flat in Graz. | Gustav bought a house in Linz and lives there now. | The insurance has Gustav living in Salzburg. | Gustav's home is in Graz.
+Gustav is 58 years old. | Gustav turned 59 yesterday. | The club list says Gustav is 61. | -
+Gustav cannot stand olives. | Gustav has started to like olives. | - | Olives are something Gustav will not eat.
+
+@ en
+The login service issues tokens that last 15 minutes. | Tokens from the login service last 5 minutes now. | The design document says tokens from the login service last an hour. | A token from the login service is valid for a quarter of an hour.
+The login service runs three instances. | We scaled the login service up to nine instances. | The dashboard counts five instances of the login service. | -
+The login service hashes passwords with bcrypt. | The login service has been moved from bcrypt to argon2. | The audit says the login service hashes passwords with scrypt. | Passwords in the login service are hashed using bcrypt.
+The login service locks an account after five wrong passwords. | From now on the login service locks an account after three wrong passwords. | The help page says the login service locks an account after ten wrong passwords. | -
+The login service was written in Java. | The login service has been rewritten in Rust. | The repository says the login service is a Go program. | Java is the language of the login service.
+The login service is owned by the identity team. | Ownership of the login service went to the platform team. | The service catalogue names the security team as owner of the login service. | -
+
+@ en
+The cottage has two bedrooms. | After the conversion the cottage has three bedrooms. | The advert says the cottage has four bedrooms. | There are two bedrooms in the cottage.
+The cottage costs 90 euros a night. | The cottage costs 105 euros a night as of May. | On the portal the cottage is listed at 120 euros a night. | A night in the cottage is 90 euros.
+You can check in to the cottage from 15:00. | Check-in at the cottage was moved to 17:00. | The confirmation mail says check-in at the cottage starts at 14:00. | -
+The cottage is 200 metres from the beach. | - | The map shows the cottage 600 metres from the beach. | From the cottage it is 200 metres to the beach.
+Dogs are allowed in the cottage. | The owner has banned dogs from the cottage. | The rules on the wall say no dogs in the cottage. | You may bring a dog to the cottage.
+The cottage is heated with wood. | The cottage got a heat pump, the wood stove is gone. | The listing says the cottage is heated with gas. | -
+
+@ en
+Nadia works from home on Mondays. | Nadia's home office day is Thursday now. | Nadia's calendar shows her home office day as Friday. | On Mondays Nadia does not come in, she works from home.
+Nadia runs the hiring for the design team. | Nadia passed the hiring for the design team on to Piotr. | - | Hiring for the design team is Nadia's job.
+Nadia's desk is next to the kitchen. | Nadia moved to a desk by the lift. | - | -
+Nadia speaks French. | - | - | French is one of Nadia's languages.
+Nadia has been with the company for four years. | - | The jubilee list says Nadia has been with the company for seven years. | Nadia joined the company four years ago.
+Nadia eats no fish. | Nadia eats fish again. | - | Fish is not on Nadia's menu.
+
+@ en
+The search page loads in 900 milliseconds. | After the fix the search page loads in 300 milliseconds. | The monitoring shows the search page loading in 1.4 seconds. | It takes 900 milliseconds to load the search page.
+The search page shows 20 results. | The search page shows 50 results since the redesign. | The specification says the search page shows 10 results. | -
+The search page caches results for 20 seconds. | We raised the result cache of the search page to 60 seconds. | - | Results on the search page are cached for 20 seconds.
+The search page has a dark mode. | The dark mode was removed from the search page. | The feature list says the search page has no dark mode. | -
+The search page is tested by Oona. | Oona changed teams, the search page is tested by Rafiq now. | - | Oona does the testing of the search page.
+The search page was launched on 20 May. | - | The blog post dates the launch of the search page to 2 June. | -
+
+@ en
+Our van holds eight people. | We took out a bench, so our van holds five people now. | The papers say our van holds nine people. | Eight people fit into our van.
+Our van needs diesel. | - | The rental company says our van runs on petrol. | -
+Our van has done 80,000 kilometres. | Our van has passed 100,000 kilometres. | - | The odometer of our van stands at 80,000 kilometres.
+Our van is parked behind the school. | Our van is parked at the station from now on. | - | You will find our van behind the school.
+The inspection of our van is due in March. | The inspection of our van was postponed to May. | The sticker says the inspection of our van is due in January. | -
+Renting out our van costs 8 euros an hour. | We put up the hourly price of our van to 11 euros. | - | -
+
+@ en
+Mr. Pilgrim is the caretaker. | Mr. Pilgrim retired and Ms. Duarte is the caretaker now. | The notice board names Mr. Lowe as the caretaker. | The caretaker is called Mr. Pilgrim.
+The caretaker can be reached until 16:00. | The caretaker can be reached until 19:00 since January. | The voicemail says the caretaker is available until 14:00. | After four in the afternoon the caretaker cannot be reached.
+The caretaker lives on the ground floor. | The caretaker moved to the building next door. | - | -
+The caretaker starts at 07:00. | The caretaker starts at 08:30 now. | - | The caretaker's day begins at seven.
+The caretaker has the key to the roof. | The caretaker gave the key to the roof to the fire brigade. | - | The key to the roof is with the caretaker.
+
+@ en
+Release 9 will ship on Tuesday. | Release 9 was delayed, it will ship on Friday. | The marketing plan has release 9 shipping on Wednesday. | Tuesday is the day release 9 goes out.
+Release 9 contains 40 fixes. | We dropped some work, release 9 contains 31 fixes now. | The changelog of release 9 lists 44 fixes. | -
+Release 9 is tested by the crew in Pune. | The testing of release 9 was given to the crew in Cork. | - | The crew in Pune does the tests for release 9.
+Release 9 breaks old plugins. | We found a way to keep old plugins working in release 9. | The notes say release 9 stays compatible with old plugins. | Old plugins stop working with release 9.
+Release 9 needs 4 GB of memory. | Release 9 needs only 2 GB of memory after the last change. | The download page asks for 8 GB of memory for release 9. | -
+Release 8 shipped on a Tuesday. | - | - | -
+
+@ en
+Aunt Philippa takes two tablets for her blood pressure. | The doctor took Aunt Philippa down to one tablet for her blood pressure. | The package leaflet from the pharmacy says three blood pressure tablets for Aunt Philippa. | For her blood pressure Aunt Philippa swallows two tablets.
+Aunt Philippa's cardiologist is Dr. Stein. | Aunt Philippa changed cardiologists, she sees Dr. Mbeki now. | The referral names Dr. Olsen as Aunt Philippa's cardiologist. | -
+Aunt Philippa has her check-up on 9 June. | Aunt Philippa's check-up was moved to 23 June. | The clinic's letter gives 11 June for Aunt Philippa's check-up. | The check-up of Aunt Philippa is on the ninth of June.
+Aunt Philippa's birthday is on 19 June. | - | Her passport says Aunt Philippa was born on 29 June. | -
+Aunt Philippa plays bridge every week. | Aunt Philippa stopped playing bridge. | - | Bridge is a weekly habit of Aunt Philippa.
+Aunt Philippa has a hearing aid. | - | - | Aunt Philippa wears a hearing aid.
+
+@ en
+We pay Orbit Hosting 300 dollars a month. | Orbit Hosting raised our bill to 380 dollars a month. | The bank statement shows 340 dollars a month for Orbit Hosting. | Our monthly bill from Orbit Hosting is 300 dollars.
+Our contract with Orbit Hosting ends in August. | We extended the contract with Orbit Hosting until next August. | The signed copy says our contract with Orbit Hosting ends in November. | In August our Orbit Hosting contract runs out.
+Orbit Hosting gives us 2 TB of traffic. | Orbit Hosting gives us 5 TB of traffic since the upgrade. | - | -
+Support at Orbit Hosting answers by phone only. | Support at Orbit Hosting now answers by chat as well. | - | You can reach Orbit Hosting's support only by phone.
+Our servers at Orbit Hosting are in Dallas. | Our servers at Orbit Hosting were moved to Chicago. | The traceroute puts our Orbit Hosting servers in Miami. | -
+We chose Orbit Hosting because of the price. | - | - | The price was the reason for choosing Orbit Hosting.
+
+@ en
+Keep the soup at 70 degrees. | From today keep the soup at 65 degrees. | The kitchen card says to keep the soup at 80 degrees. | The soup should stay at 70 degrees.
+The soup contains celery. | We took the celery out of the soup. | The allergen list says there is no celery in the soup. | There is celery in the soup.
+The soup is served from noon. | The soup is served from eleven now. | - | You can get soup from twelve o'clock.
+A bowl of soup is 6 euros. | A bowl of soup is 7 euros since Monday. | The board outside says a bowl of soup is 5 euros. | -
+Marcel cooks the soup. | Marcel is ill for months, Ines cooks the soup in his place. | - | The soup is made by Marcel.
+
+@ en
+Never call Mr. Abara before ten. | Mr. Abara is fine with calls from eight on now. | - | Calls to Mr. Abara have to wait until ten o'clock.
+Mr. Abara prefers tea. | Mr. Abara has gone over to coffee. | - | Tea is what Mr. Abara likes to drink.
+Mr. Abara signs contracts up to 10,000 euros. | Mr. Abara may sign contracts up to 25,000 euros now. | The authority matrix lets Mr. Abara sign up to 5,000 euros. | -
+Mr. Abara has an office in Lagos. | Mr. Abara gave up the Lagos office and works from Accra. | - | The office of Mr. Abara is in Lagos.
+Mr. Abara's assistant is called Joy. | Joy left, Mr. Abara's assistant is called Femi now. | The phone book names Tunde as Mr. Abara's assistant. | -
+Mr. Abara was in Oslo in June. | - | - | -
+
+@ en
+The backup copies are stored in Vienna. | The backup copies are stored in Prague from now on. | The contract places the backup copies in Bratislava. | Vienna is where the backup copies are kept.
+The backup runs at midnight. | The backup was moved to four in the morning. | The log shows the backup starting at two in the morning. | At midnight the backup starts.
+The backup takes 50 minutes. | Since the new disks the backup takes 20 minutes. | The report says the backup takes two hours. | -
+We keep backups for 90 days. | We only keep backups for 45 days now. | The policy says backups are kept for 180 days. | Backups are deleted after 90 days.
+The backup is encrypted with the old key. | The backup is encrypted with the new key since last night. | - | -
+A failed backup sends a message to Viktor. | A failed backup sends a message to Salma instead of Viktor. | - | Viktor is told when a backup fails.
+
+@ en
+Class 4b has 22 pupils. | Two pupils joined, class 4b has 24 pupils now. | The school office counts 26 pupils in class 4b. | There are 22 children in class 4b.
+Class 4b is taught by Ms. Romero. | Mr. Dahl took over class 4b from Ms. Romero. | The website names Ms. Pike as the teacher of class 4b. | Ms. Romero is the teacher of class 4b.
+Class 4b goes swimming on Wednesdays. | Class 4b goes swimming on Mondays this term. | The timetable has class 4b swimming on Fridays. | -
+Class 4b is in room 12. | Class 4b was moved to room 7. | - | Room 12 belongs to class 4b.
+Class 4b is going to the zoo on 14 May. | The zoo trip of class 4b was cancelled. | The letter to the parents has class 4b going to the zoo on 16 May. | -
+Class 4b has a class hamster. | The hamster of class 4b died. | - | -
+
+@ en
+I sleep seven hours a night. | I only sleep five hours a night at the moment. | My watch says I sleep six hours a night. | My nights are seven hours long.
+I weigh 82 kilos. | I am down to 77 kilos. | - | -
+I take the bus to the office. | I ride my bike to the office these days. | - | I get to the office by bus.
+I drink my coffee with milk. | I drink my coffee black now. | - | Milk goes into my coffee.
+I want to run a half marathon this year. | I gave up on the half marathon for this year. | - | My goal this year is a half marathon.
+My sister visits us at Easter. | My sister visits us at Whitsun instead. | - | We have my sister here over Easter.
+I hate being called Bobby. | - | - | Do not call me Bobby.
+
+@ en
+Tickets to the museum are 9 euros. | The museum charges 12 euros a ticket now. | The travel guide says a museum ticket is 7 euros. | It costs 9 euros to get into the museum.
+The museum is closed on Mondays. | The museum opens on Mondays too since April. | The sign says the museum is closed on Tuesdays. | On Mondays you cannot visit the museum.
+The museum's audio guide is 4 euros. | The audio guide of the museum is free now. | - | -
+The museum shows Dutch paintings. | The Dutch paintings are gone, the museum shows Japanese prints. | - | You can see Dutch paintings in the museum.
+The museum was built in 1888. | - | The plaque says the museum was built in 1902. | The building of the museum dates from 1888.
+The museum closes at six. | The museum stays open until eight now. | Its website says the museum closes at five. | -
+
+@ en
+The mobile team uses Jira. | The mobile team left Jira and uses Linear. | - | Jira is the tracker of the mobile team.
+The mobile team has five developers. | A developer was hired, so the mobile team has six developers. | The budget lists eight developers in the mobile team. | There are five developers in the mobile team.
+The mobile team plans on Mondays. | The mobile team plans on Wednesdays from now on. | The invitation has the mobile team planning on Tuesdays. | -
+The mobile team is led by Cora. | Cora is on parental leave, Jasper leads the mobile team. | - | Cora is the head of the mobile team.
+The mobile team does not do overtime. | - | - | There is no overtime in the mobile team.
+The mobile team ships every two weeks. | The mobile team ships every week now. | The roadmap says the mobile team ships once a month. | -
+
+@ en
+The orders table has 3 million rows. | The orders table has grown to 5 million rows. | The statistics view reports 4 million rows in the orders table. | There are 3 million rows in the orders table.
+The orders table is partitioned by month. | The orders table is partitioned by week since the migration. | The comment in the code says the orders table is partitioned by region. | -
+The orders table is locked every night at one. | The nightly lock of the orders table was moved to three. | - | Each night at one o'clock the orders table is locked.
+Only the shop may write to the orders table. | The returns tool may write to the orders table as well now. | The grants let the reporting user write to the orders table. | -
+The orders table stores prices without tax. | The orders table stores prices with tax since January. | The data dictionary says prices in the orders table include tax. | Prices in the orders table do not include tax.
+The orders table is replicated to Madrid. | The replica of the orders table was moved to Lisbon. | - | -
+
+@ en
+The flood barrier closes at 4.5 metres. | The flood barrier closes at 4 metres since the winter. | The city's leaflet says the flood barrier closes at 5 metres. | At a water level of 4.5 metres the flood barrier is shut.
+The flood barrier is inspected twice a year. | The flood barrier is inspected every month now. | - | Twice a year there is an inspection of the flood barrier.
+Closing the flood barrier takes 20 minutes. | With the new motor closing the flood barrier takes 8 minutes. | The operator says it takes 35 minutes to close the flood barrier. | -
+The flood barrier is operated by the port. | The city has taken over the flood barrier from the port. | The contract names the fire brigade as operator of the flood barrier. | The port operates the flood barrier.
+The flood barrier is 60 metres wide. | - | The drawing shows a flood barrier of 72 metres. | -
+
+@ en
+Zeynep is writing her thesis on rivers. | Zeynep dropped the rivers and is writing her thesis on glaciers. | The faculty list says Zeynep's thesis is about volcanoes. | Rivers are the subject of Zeynep's thesis.
+Zeynep has to hand in her thesis on 1 September. | Zeynep got an extension, she has to hand in her thesis on 1 November. | The study office has 15 September as the deadline of Zeynep's thesis. | -
+Zeynep's supervisor is Professor Lind. | Zeynep's supervisor is Professor Okafor since Lind left. | - | Professor Lind supervises Zeynep.
+Zeynep works in a café at weekends. | Zeynep quit the café. | - | At weekends Zeynep has a job in a café.
+Zeynep has read 60 papers. | Zeynep has read 90 papers by now. | - | -
+Zeynep starts a job at the weather service on 1 October. | - | - | -
+
+@ en
+The alarm code is 4711. | The alarm code was changed to 2206. | The note in the drawer says the alarm code is 9035. | 4711 is what you type to switch off the alarm.
+The alarm goes off after 30 seconds. | The alarm goes off after 15 seconds now. | The installer wrote that the alarm goes off after 60 seconds. | You have half a minute before the alarm goes off.
+The alarm calls Dominik first. | The alarm calls Freya first now, Dominik comes second. | - | -
+The alarm is serviced in October. | - | The service contract says the alarm is serviced in April. | Every October the alarm gets its service.
+The batteries of the alarm last two years. | - | - | -
+
+@ en
+Hugo pays the football club 15 euros a month. | The football club raised Hugo's fee to 18 euros a month. | Hugo's bank shows 20 euros a month to the football club. | Fifteen euros a month is what Hugo pays the football club.
+Hugo trains with the under-tens. | Hugo trains with the under-twelves since summer. | The coach's list has Hugo in the under-elevens. | Hugo is in the under-tens.
+Hugo's boots are size 34. | Hugo's boots are size 36 now. | - | -
+Hugo plays as a striker. | Hugo was moved to defence. | - | Striker is Hugo's position.
+Hugo's shirt has the number 9. | Hugo's shirt has the number 4 this season. | The team photo shows Hugo with the number 19. | -
+Hugo's grandfather drives him to training. | Hugo goes to training by bike now. | - | Hugo gets a lift to training from his grandfather.
+
+@ en
+Send the weekly report as a PDF. | Send the weekly report as a spreadsheet from now on, no PDF. | - | The weekly report should be a PDF.
+The weekly report goes to seven people. | The weekly report goes to twelve people now. | The distribution list of the weekly report has nine people. | -
+The weekly report is due on Friday at noon. | The weekly report is due on Thursday evening now. | The checklist says the weekly report is due on Monday. | By Friday noon the weekly report must be finished.
+The weekly report starts with the sales figures. | The weekly report starts with the risks now. | - | Sales figures come first in the weekly report.
+The weekly report may be two pages long. | - | The template says the weekly report may be four pages long. | -
+
+@ en
+Pods in the staging cluster get 512 MB of memory. | Pods in the staging cluster get 1 GB of memory now. | The Helm chart gives pods in the staging cluster 256 MB of memory. | The memory of a pod in the staging cluster is 512 MB.
+The staging cluster is wiped on Sundays. | The staging cluster is no longer wiped on Sundays, we do it once a month. | - | -
+The staging cluster has eleven nodes. | We removed nodes, the staging cluster has six nodes. | The invoice bills us for fourteen nodes in the staging cluster. | Eleven nodes make up the staging cluster.
+Contractors have no access to the staging cluster. | Contractors were given access to the staging cluster. | The access list shows contractors in the staging cluster. | The staging cluster is closed to contractors.
+The staging cluster copies production data. | The staging cluster uses made-up data now instead of a copy of production. | - | Data in the staging cluster is a copy of production.
+The staging cluster is in Virginia. | - | - | -
+
+@ en
+Yelena is vegan. | Yelena is not vegan any more, she eats eggs and cheese. | - | Yelena eats nothing that comes from animals.
+Yelena wants to be paid in crypto. | Yelena wants to be paid by bank transfer now. | - | -
+Yelena's day rate is 600 euros. | Yelena raised her day rate to 720 euros. | The purchase order gives Yelena's day rate as 650 euros. | Yelena charges 600 euros a day.
+Yelena is available until the end of June. | Yelena is available until the end of August after all. | The planner has Yelena available until mid-July. | -
+Yelena lives in Tbilisi. | Yelena has settled in Batumi. | - | Tbilisi is where Yelena lives.
+Yelena flies to Tbilisi on 3 July. | Yelena's flight to Tbilisi was rebooked to 5 July. | The airline has Yelena flying to Tbilisi on 4 July. | -
+Yelena was born in Minsk. | - | Yelena's visa gives Brest as her place of birth. | -
+
+@ en
+The river path is closed because of a fallen tree. | The tree is gone and the river path is open again. | The council's website says the river path is open. | A fallen tree blocks the river path.
+The river path is 6 kilometres long. | - | The signpost gives the river path as 8 kilometres. | -
+The river path is lit until 23:00. | The lights on the river path go out at 21:00 now. | - | The lamps on the river path burn until eleven at night.
+Cycling is forbidden on the river path. | Cycling is allowed on the river path since the vote. | The app shows the river path as a cycle route. | You may not cycle on the river path.
+The river path starts at the mill. | - | - | -
+
+@ en
+The chatbot answers in English only. | The chatbot answers in English and Spanish since the update. | - | English is the only language of the chatbot.
+The chatbot hands over to a person after three failed answers. | The chatbot hands over to a person after one failed answer now. | The configuration has the chatbot handing over after five failed answers. | -
+The chatbot uses the small model. | We put the chatbot on the large model. | The invoice shows that the chatbot uses the medium model. | The small model is behind the chatbot.
+The chatbot solves 40 percent of the requests. | The chatbot solves 55 percent of the requests by now. | The vendor claims the chatbot solves 70 percent of the requests. | -
+The chatbot stores conversations for a week. | The chatbot does not store conversations any more. | The privacy notice says the chatbot stores conversations for a month. | Conversations with the chatbot are kept for seven days.
+The chatbot is called Pip. | The chatbot is called Nova now. | - | -
+
+@ en
+Our wedding is in the lighthouse. | The lighthouse is too small, our wedding is in the orangery now. | - | We are getting married in the lighthouse.
+We are expecting 70 guests at the wedding. | We are expecting 85 guests at the wedding now. | The seating plan has 78 guests at the wedding. | There will be 70 guests at our wedding.
+Our wedding photographer is Emile. | Emile cancelled, our wedding photographer is Saskia. | - | Emile takes the photos at our wedding.
+The wedding cake is lemon. | We changed the wedding cake to chocolate. | The bakery's order says the wedding cake is vanilla. | -
+The band plays until one. | The band plays until three after all. | The contract says the band plays until midnight. | -
+Our wedding budget is 14,000 euros. | We cut the wedding budget to 11,000 euros. | - | For the wedding we have 14,000 euros.
+
+@ es
+El ascensor lleva a seis personas. | Desde la reforma el ascensor lleva a ocho personas. | La placa dice que el ascensor lleva a cuatro personas. | En el ascensor caben seis personas.
+El ascensor se revisa en marzo. | La revisión del ascensor ha pasado a mayo. | El contrato dice que el ascensor se revisa en enero. | -
+El ascensor se para de noche. | El ascensor ya funciona también de noche. | - | Por la noche el ascensor no funciona.
+El ascensor lo mantiene Elevalia. | Hemos cambiado de empresa, el ascensor lo mantiene ahora Nortlift. | La pegatina dice que el ascensor lo mantiene Verticala. | Elevalia se encarga del mantenimiento del ascensor.
+Arreglar el ascensor cuesta 900 euros. | - | El segundo presupuesto pide 1.300 euros por arreglar el ascensor. | -
+
+@ es
+Noelia trabaja en una farmacia. | Noelia dejó la farmacia y ahora trabaja en un laboratorio. | En su perfil pone que Noelia trabaja en una clínica. | El trabajo de Noelia es en una farmacia.
+Noelia vive con sus padres. | Noelia se ha independizado y vive sola. | - | Noelia sigue en casa de sus padres.
+Noelia sale de trabajar a las tres. | Noelia sale ahora de trabajar a las seis. | El cuadrante dice que Noelia sale a las cuatro. | -
+Noelia tiene un hijo. | Noelia ha tenido otro bebé, ya tiene dos hijos. | - | Noelia es madre de un niño.
+A Noelia le da miedo conducir. | Noelia ha perdido el miedo a conducir. | - | Conducir asusta a Noelia.
+Noelia corre los domingos. | Noelia ha cambiado la carrera de los domingos por los sábados. | - | -
+
+@ es
+El curso de cerámica dura ocho semanas. | Han alargado el curso de cerámica a diez semanas. | El folleto dice que el curso de cerámica dura seis semanas. | Son ocho semanas de curso de cerámica.
+El curso de cerámica cuesta 150 euros. | El curso de cerámica cuesta 170 euros este año. | En la web el curso de cerámica cuesta 130 euros. | -
+El curso de cerámica empieza el 10 de enero. | El curso de cerámica se retrasa y empieza el 24 de enero. | El correo dice que el curso de cerámica empieza el 12 de enero. | El 10 de enero comienza el curso de cerámica.
+El curso de cerámica lo da Amparo. | Amparo está de baja y el curso de cerámica lo da Fermín. | - | Amparo es la profesora de cerámica.
+En el curso de cerámica hay doce plazas. | En el curso de cerámica hay quince plazas ahora. | - | -
+La inscripción al curso de cerámica acaba el 20 de diciembre. | - | - | -
+
+@ es
+La base de datos de clientes está en MySQL. | Migramos la base de datos de clientes de MySQL a Postgres. | La documentación dice que la base de datos de clientes está en Oracle. | MySQL guarda los datos de clientes.
+La base de datos de clientes ocupa 200 GB. | La base de datos de clientes ya ocupa 260 GB. | El panel indica que la base de datos de clientes ocupa 230 GB. | -
+La base de datos de clientes la administra Rocío. | Rocío se va y la base de datos de clientes la administra Iker. | - | Rocío es la administradora de la base de datos de clientes.
+La base de datos de clientes admite 100 conexiones. | Subimos a 250 las conexiones de la base de datos de clientes. | El fichero de configuración permite 150 conexiones a la base de datos de clientes. | El límite de la base de datos de clientes son 100 conexiones.
+La base de datos de clientes no se toca los viernes. | - | - | -
+
+@ es
+Mi abuela cocina con aceite de girasol. | Mi abuela cocina ahora solo con aceite de oliva. | - | El aceite de girasol es el que usa mi abuela para cocinar.
+Mi abuela cumple 80 años en abril. | - | Según su DNI, mi abuela cumple 82 años en abril. | -
+Mi abuela va a misa los domingos. | Mi abuela ya no va a misa. | - | Los domingos mi abuela va a misa.
+Mi abuela tiene el médico el lunes. | Han pasado el médico de mi abuela al jueves. | La tarjeta de cita dice que mi abuela tiene el médico el miércoles. | -
+Mi abuela camina con bastón. | Mi abuela camina ahora con andador. | - | Mi abuela usa un bastón para andar.
+
+@ es
+La oficina de Cádiz tiene 30 empleados. | La oficina de Cádiz ha crecido a 42 empleados. | El organigrama muestra 36 empleados en la oficina de Cádiz. | En la oficina de Cádiz trabajan 30 personas.
+La oficina de Cádiz está en la calle Ancha. | La oficina de Cádiz se trasladó a la avenida del Puerto. | - | -
+La oficina de Cádiz abre a las ocho. | La oficina de Cádiz abre a las nueve desde septiembre. | El cartel dice que la oficina de Cádiz abre a las diez. | A las ocho abre la oficina de Cádiz.
+La directora de la oficina de Cádiz es Violeta. | Violeta se jubiló, el director de la oficina de Cádiz es ahora Gaspar. | - | Violeta dirige la oficina de Cádiz.
+La oficina de Cádiz paga 2.000 euros de alquiler. | - | El contrato fija 2.400 euros de alquiler para la oficina de Cádiz. | -
+
+@ pt
+O elevador do prédio está avariado. | O elevador do prédio já foi arranjado. | A empresa diz que o elevador do prédio está a funcionar. | O elevador do prédio não funciona.
+O condomínio do prédio custa 40 euros. | O condomínio do prédio subiu para 55 euros. | O recibo mostra 48 euros de condomínio do prédio. | Pagamos 40 euros de condomínio.
+A reunião do prédio é na segunda. | A reunião do prédio passou para quarta. | O aviso diz que a reunião do prédio é na sexta. | -
+O administrador do prédio é o senhor Leite. | A dona Graça substituiu o senhor Leite como administradora do prédio. | - | O senhor Leite administra o prédio.
+O portão do prédio fecha às onze. | O portão do prédio fecha agora às nove. | - | -
+
+@ pt
+O Jorge fuma. | O Jorge deixou de fumar. | - | O Jorge é fumador.
+O Jorge trabalha de noite. | O Jorge passou para o turno da manhã. | A escala põe o Jorge no turno da tarde. | O turno do Jorge é o da noite.
+O Jorge mora em Setúbal. | O Jorge mudou-se para Leiria. | A carta de condução diz que o Jorge mora em Almada. | Setúbal é onde o Jorge vive.
+O Jorge ganha 1.400 euros. | O Jorge foi aumentado e ganha 1.600 euros. | O recibo diz que o Jorge ganha 1.500 euros. | -
+O Jorge tem consulta a 8 de maio. | A consulta do Jorge foi adiada para 22 de maio. | O hospital tem a consulta do Jorge a 10 de maio. | No dia 8 de maio o Jorge tem consulta.
+O Jorge toca trompete na banda. | O Jorge saiu da banda. | - | -
+
+@ pt
+O servidor de testes usa Ubuntu. | O servidor de testes passou de Ubuntu para Fedora. | A ficha diz que o servidor de testes usa CentOS. | Ubuntu é o sistema do servidor de testes.
+O servidor de testes tem 16 GB de memória. | O servidor de testes tem agora 32 GB de memória. | O inventário regista 24 GB de memória no servidor de testes. | -
+O servidor de testes é desligado às oito. | O servidor de testes fica ligado toda a noite agora. | - | Às oito o servidor de testes é desligado.
+A palavra-passe do servidor de testes muda todos os meses. | A palavra-passe do servidor de testes muda agora a cada três meses. | O manual diz que a palavra-passe do servidor de testes muda todas as semanas. | -
+O servidor de testes pertence à equipa da Lídia. | O servidor de testes passou para a equipa do Rui. | - | A equipa da Lídia é dona do servidor de testes.
+
+@ pt
+A Teresinha não come glúten. | A Teresinha já pode comer glúten. | - | Glúten não entra na comida da Teresinha.
+A Teresinha entra na escola às oito. | A Teresinha entra na escola às nove este ano. | O site da escola diz que a Teresinha entra às oito e meia. | -
+A Teresinha tem natação à terça. | A natação da Teresinha mudou para quinta. | O cartão da piscina marca a natação da Teresinha à sexta. | Terça é dia de natação para a Teresinha.
+A Teresinha dorme com a luz acesa. | A Teresinha já dorme com a luz apagada. | - | A luz fica acesa quando a Teresinha dorme.
+A Teresinha faz sete anos em março. | - | - | -
+A professora da Teresinha é a Olívia. | A Olívia foi embora, a professora da Teresinha é a Mafalda. | - | -
+
+@ pt
+A encomenda chega na terça. | A encomenda atrasou e chega na sexta. | O rastreio diz que a encomenda chega na quarta. | Na terça recebemos a encomenda.
+A encomenda pesa 12 quilos. | - | A etiqueta diz que a encomenda pesa 15 quilos. | -
+A encomenda vem de Vigo. | - | O rastreio mostra que a encomenda vem de Ourense. | A origem da encomenda é Vigo.
+A encomenda custou 200 euros. | - | A fatura da encomenda é de 230 euros. | -
+A encomenda é entregue no armazém. | Pedimos para entregar a encomenda no escritório em vez do armazém. | - | O armazém recebe a encomenda.
+
+@ pt
+O nosso podcast sai à segunda. | O nosso podcast passa a sair ao domingo. | A aplicação mostra o nosso podcast a sair à quinta. | Todas as segundas sai o nosso podcast.
+O nosso podcast tem 2.000 ouvintes. | O nosso podcast já tem 3.500 ouvintes. | O relatório conta 2.800 ouvintes do nosso podcast. | -
+Um episódio do nosso podcast dura 40 minutos. | Encurtámos os episódios do nosso podcast para 25 minutos. | - | Cada episódio do nosso podcast tem 40 minutos.
+A Vera edita o nosso podcast. | O Duarte edita o nosso podcast desde que a Vera saiu. | - | Quem edita o nosso podcast é a Vera.
+O nosso podcast é gravado na garagem. | O nosso podcast é gravado agora num estúdio. | - | -
+
+# From here on, the questions about one subject have answers that look alike.
+@ en
+The library opens at nine. | The library opens at ten since the summer. | The door says the library opens at eight. | From nine o'clock you can go into the library.
+The library closes at seven. | The library closes at eight now. | The app says the library closes at half past six. | The library shuts at seven.
+The library café opens at eleven. | - | - | -
+Story hour at the library is at four. | Story hour at the library was moved to three. | - | -
+A late book costs 20 cents a day at the library. | A late book costs 50 cents a day at the library now. | - | -
+A library card costs 12 euros a year. | A library card costs 15 euros a year now. | The form says a library card costs 10 euros a year. | You pay 12 euros a year for a library card.
+You may borrow ten books from the library. | You may borrow twenty books from the library now. | - | -
+
+@ en
+Imogen was born in Cardiff. | - | Her visa says Imogen was born in Swansea. | Cardiff is where Imogen was born.
+Imogen grew up in Bristol. | - | - | Imogen spent her childhood in Bristol.
+Imogen lives in Leeds. | Imogen has moved to York. | The phone book has Imogen in Hull. | Imogen's home is in Leeds.
+Imogen works in Bradford. | Imogen's job was moved to Sheffield. | - | Imogen has her job in Bradford.
+Imogen has a brother in Glasgow. | - | - | -
+Imogen went to Dublin in March. | - | - | -
+Imogen would like to retire in Cornwall. | - | - | -
+Imogen studied in Leicester. | - | - | -
+
+@ en
+The metrics endpoint is on port 9400. | The metrics endpoint moved to port 9500. | The chart has the metrics endpoint on port 9600. | Metrics are served on port 9400.
+The admin endpoint is on port 8400. | The admin endpoint is on port 8500 now. | The readme says the admin endpoint is on port 8600. | -
+The public endpoint is on port 443. | - | - | -
+The debug endpoint is only on in development. | - | - | -
+Requests to the public endpoint time out after 10 seconds. | Requests to the public endpoint time out after 4 seconds now. | - | -
+Requests to the admin endpoint time out after 60 seconds. | - | - | -
+
+@ en
+Casper wrote the parser. | - | - | The parser was written by Casper.
+Lina maintains the parser. | Lina gave the parser to Otto, who maintains it now. | The code owners file has Marit maintaining the parser. | Lina is the maintainer of the parser.
+Henk reviews changes to the parser. | Changes to the parser are reviewed by Elif now, not Henk. | - | -
+Casper gave a talk about the parser. | - | - | -
+Sunita found the bug in the parser. | - | - | -
+Lina also maintains the formatter. | - | - | -
+
+@ en
+The course begins on 3 April. | The start of the course was moved to 17 April. | The poster says the course begins on 5 April. | On the third of April the course begins.
+The course ends on 30 June. | The course ends on 14 July now. | The certificate says the course ends on 23 June. | The last day of the course is 30 June.
+You have to sign up for the course by 13 March. | The deadline to sign up for the course was extended to 27 March. | - | -
+The exam of the course is on 3 July. | The exam of the course was moved to 20 July. | - | -
+There is no course on 1 May. | - | - | -
+The course was last held in April 2023. | - | - | -
+The course costs 340 euros. | - | The bill for the course is 370 euros. | -
+The book for the course costs 34 euros. | - | - | -
+
+@ en
+The truck weighs 7 tonnes. | - | The scale shows 7.6 tonnes for the truck. | The weight of the truck is 7 tonnes.
+The truck can carry 5 tonnes. | After the rebuild the truck can carry 4 tonnes. | The plate says the truck can carry 6 tonnes. | -
+The truck is 7 metres long. | - | - | -
+The truck is 3.4 metres high. | - | The ferry ticket says the truck is 3.8 metres high. | -
+The truck uses 24 litres on 100 kilometres. | The truck uses 21 litres on 100 kilometres since the repair. | - | -
+The tank of the truck holds 240 litres. | - | - | -
+The truck was built in 2014. | - | The register says the truck was built in 2012. | -
+We bought the truck in 2017. | - | - | -
+
+@ en
+Rasmus drinks tea in the morning. | Rasmus drinks juice in the morning now. | - | In the morning Rasmus has tea.
+Rasmus drinks wine in the evening. | Rasmus gave up his wine in the evening. | - | -
+Rasmus eats lunch at one. | - | - | -
+Rasmus eats dinner at seven. | Rasmus eats dinner at six these days. | - | -
+Rasmus walks the dog in the morning. | - | - | -
+Rasmus reads in the evening. | - | - | -
+Rasmus likes the tea from Ceylon best. | - | - | -
+
+@ en
+The left door leads to the lab. | - | - | -
+The right door leads to the store room. | The right door leads to the archive since the rebuild. | - | -
+The lab is locked at night. | - | - | -
+The store room is never locked. | The store room is locked at night now. | The guard says the store room is always locked. | -
+The key to the lab is with the porter. | The key to the lab is with Dr. Holm now. | - | The porter keeps the key to the lab.
+The key to the store room is with the students. | - | - | -
+The light in the lab is broken. | The light in the lab has been repaired. | - | -
+The light in the store room is on a timer. | - | - | -
+
+@ en
+On weekdays the shuttle runs every ten minutes. | On weekdays the shuttle runs every fifteen minutes now. | The timetable at the stop says every twenty minutes for the shuttle on weekdays. | -
+At weekends the shuttle runs every half hour. | At weekends the shuttle runs every hour now. | - | -
+The first shuttle leaves at 05:40. | The first shuttle leaves at 06:00 since December. | The website has the first shuttle at 05:20. | -
+The last shuttle leaves at 23:40. | The last shuttle leaves at 00:30 now. | - | At 23:40 the last shuttle leaves.
+The ride with the shuttle takes ten minutes. | - | - | -
+The shuttle has forty seats. | - | - | -
+The shuttle leaves from platform 4. | The shuttle leaves from platform 9 now. | - | -
+
+@ en
+In production the job runs with 8 workers. | In production the job runs with 12 workers now. | The manifest has the job at 10 workers in production. | -
+In staging the job runs with 2 workers. | - | - | -
+The job tries again three times. | The job tries again five times now. | - | -
+The job stops after three hours. | The job stops after one hour now. | The scheduler stops the job after two hours. | After three hours the job is stopped.
+The job runs every three hours. | The job runs every hour now. | - | -
+The job reads 12 tables. | - | - | -
+The job writes 2 tables. | - | - | -
+The job was written in 2022. | - | - | -
+
+@ en
+Theodora has three children. | Theodora had a baby, she has four children now. | - | Theodora is a mother of three.
+Theodora has three brothers. | - | - | -
+Theodora has two cats. | One of the cats died, Theodora has one cat now. | The vet has three cats on file for Theodora. | -
+Theodora's oldest child is eleven. | - | - | -
+Theodora has been married for thirteen years. | - | - | -
+Theodora has a holiday home in Crete. | Theodora sold her holiday home in Crete. | - | -
+Theodora's parents live in Crete. | - | - | -
+
+@ en
+The kitchen is painted green. | The kitchen was painted white. | - | The walls in the kitchen are green.
+The kitchen table is green. | - | - | -
+The kitchen window faces the street. | - | - | -
+The bathroom is painted blue. | The bathroom was painted grey. | - | -
+The bathroom window faces the yard. | - | - | -
+The bedroom is 14 square metres. | - | The plan says the bedroom is 12 square metres. | -
+The kitchen is 11 square metres. | - | The lease says the kitchen is 9 square metres. | -
+The kitchen tap drips. | The kitchen tap has been fixed. | - | -
+
+@ en
+Flight 218 leaves at 11:20. | Flight 218 is delayed and leaves at 13:05. | The ticket says flight 218 leaves at 11:50. | The departure of flight 218 is at 11:20.
+Flight 218 lands at 14:10. | Flight 218 lands at 15:55 because of the delay. | - | Flight 218 arrives at 14:10.
+Flight 218 leaves from gate 14. | The gate of flight 218 was changed to 22. | The screen shows gate 19 for flight 218. | -
+You can take 14 kilos of luggage on flight 218. | - | - | -
+Boarding for flight 218 starts at 10:40. | - | - | -
+Flight 220 leaves at 18:20. | - | - | -
+The return flight is on the 14th. | The return flight was moved to the 16th. | - | -
+
+@ en
+Dr. Vance treats my back. | Dr. Vance has closed the practice, Dr. Iqbal treats my back now. | - | For my back I go to Dr. Vance.
+Dr. Meier treats my eyes. | I left Dr. Meier, Dr. Sato treats my eyes now. | - | -
+Dr. Vance's practice is on Mill Street. | - | - | -
+I take ibuprofen for my back. | I take nothing for my back any more. | - | -
+I take drops for my eyes. | - | - | -
+My back has hurt since May. | My back does not hurt any more. | - | -
+My next appointment with Dr. Meier is in May. | - | - | -
+
+@ en
+The premium plan costs 29 dollars. | The premium plan costs 35 dollars now. | The sales sheet says the premium plan costs 32 dollars. | You pay 29 dollars for the premium plan.
+The basic plan costs 9 dollars. | The basic plan is free now. | The app store shows 11 dollars for the basic plan. | -
+The premium plan includes 29 users. | - | - | -
+The basic plan includes 3 users. | The basic plan includes 5 users now. | - | -
+The premium plan can be cancelled every month. | The premium plan can only be cancelled once a year now. | - | -
+The premium plan was introduced in 2020. | - | - | -
+Most customers have the basic plan. | Most customers have the premium plan by now. | - | -
+
+@ en
+Wanda is the head of sales. | Wanda is not the head of sales any more, Cyril is. | The press kit names Bodil as the head of sales. | Sales is led by Wanda.
+Wanda used to be the head of marketing. | - | - | -
+Cyril is the head of support. | - | - | -
+Wanda reports to the board. | Wanda reports to the managing director now. | - | -
+Wanda started in 2012. | - | - | -
+Wanda has a team of twelve. | Wanda has a team of nine now. | - | -
+Wanda's deputy is Ferran. | Wanda's deputy is Lilja now. | The intranet has Moritz as Wanda's deputy. | Ferran is Wanda's deputy.
+
+@ en
+The app needs access to the camera. | The app does not need access to the camera any more. | - | -
+The app needs access to the microphone. | - | - | -
+The app runs on Windows. | - | - | -
+The app does not run on Linux. | The app runs on Linux as well now. | The forum says the app runs on Linux. | You cannot use the app on Linux.
+The app sends crash reports. | We switched off the crash reports of the app. | - | -
+The app sends a push message every morning. | The app sends its push message every evening now. | - | -
+The app is written in Swift. | - | - | -
+The app is reviewed every quarter. | - | - | -
+
+@ en
+We chose the blue design. | We changed our minds and chose the red design. | - | The decision was for the blue design.
+The designer prefers the red design. | - | - | -
+The blue design cost 2,000 euros. | - | The receipt for the blue design shows 2,600 euros. | -
+The designer lives in Antwerp. | - | - | -
+The designer needs two weeks for a change. | - | - | -
+We pay the designer within two weeks. | We pay the designer within a week now. | The terms say we pay the designer within thirty days. | -
+The new logo is on the website. | - | - | -
+
+@ en
+Agnes was in hospital in spring. | - | - | -
+Agnes goes to physiotherapy twice a week. | Agnes goes to physiotherapy once a week now. | - | -
+Agnes swims twice a week. | - | - | -
+Agnes has to avoid salt. | Agnes may eat salt again. | - | Salt is not good for Agnes.
+Agnes loves salted almonds. | - | - | -
+Agnes is 71. | Agnes turned 72. | - | -
+Agnes weighs 71 kilos. | - | - | -
+Agnes was a nurse. | - | - | -
+Agnes's daughter is a nurse. | - | - | -
+
+@ en
+Errors are written to errors.log. | Errors are written to the journal now, not to errors.log. | - | -
+Access is written to access.log. | - | - | -
+Error logs are kept for 60 days. | Error logs are kept for 120 days now. | The policy says error logs are kept for 30 days. | We delete error logs after 60 days.
+Access logs are kept for 60 days. | Access logs are kept for 10 days now. | - | -
+Logs are sent to the collector every 60 seconds. | - | - | -
+Only operators can read the error logs. | Developers can read the error logs as well now. | - | -
+Debug logs are off in production. | Debug logs are on in production since the incident. | The settings show debug logs on in production. | -
+
+@ en
+The meadow is mown in June. | The meadow is mown in August now, because of the birds. | - | -
+The hedge is cut in February. | - | - | -
+The meadow belongs to the parish. | The parish sold the meadow to the dairy. | The land register has the meadow with the county. | The parish owns the meadow.
+The meadow is rented by the dairy. | - | - | -
+The meadow is 3 hectares. | - | The aerial photo gives the meadow 4 hectares. | -
+The meadow is flooded every winter. | - | - | -
+Nobody may camp on the meadow. | You may camp on the meadow since this year. | - | Camping on the meadow is forbidden.
+
+@ en
+Bashir is good at chess. | - | - | -
+Bashir wants to learn Go. | - | - | -
+Bashir is learning Italian. | Bashir stopped Italian and is learning Greek. | - | Italian is the language Bashir is learning.
+Bashir speaks Farsi. | - | - | -
+Bashir's favourite food is lasagne. | Bashir's favourite food is ramen now. | - | Bashir likes lasagne more than any other food.
+Bashir cooks lasagne on Sundays. | - | - | -
+Bashir does not eat pork. | - | - | -
+Bashir plans a trip to Naples. | Bashir called off the trip to Naples. | - | -
+
+@ en
+Room 5 has a projector. | The projector was taken out of room 5. | The booking tool says room 5 has no projector. | -
+Room 5 has no windows. | - | - | -
+Room 5 has seats for eight. | Room 5 has seats for twelve now. | The booking tool gives room 5 ten seats. | Eight people can sit in room 5.
+Room 6 has seats for eight. | - | - | -
+Room 5 is booked on Tuesdays. | - | - | -
+Room 5 has to be booked a day ahead. | You can use room 5 without booking now. | - | -
+Room 5 is next to room 6. | - | - | -
+
+@ en
+The dishwasher broke down in May. | - | - | -
+The dishwasher has a two-year warranty. | - | The seller says the dishwasher has a five-year warranty. | -
+The dishwasher takes three hours. | - | - | -
+The dishwasher needs salt. | We filled in salt, the dishwasher does not need any now. | - | -
+The dishwasher was delivered in May. | - | - | -
+The washing machine takes two hours. | - | - | -
+The washing machine is in the cellar. | The washing machine is in the bathroom now. | - | -
+
+@ es
+La piscina abre a las diez. | La piscina abre ahora a las once. | El cartel dice que la piscina abre a las nueve. | Desde las diez se puede entrar en la piscina.
+La piscina cierra a las ocho. | La piscina cierra a las nueve este verano. | En la web la piscina cierra a las siete. | -
+La entrada a la piscina cuesta 3 euros. | La entrada a la piscina ha subido a 4 euros. | - | -
+La taquilla de la piscina cuesta 1 euro. | - | - | -
+La piscina se limpia los lunes. | La piscina se limpia ahora los jueves. | - | -
+La piscina se construyó en 1990. | - | La placa dice que la piscina se construyó en 1986. | -
+La piscina se reformó en 2012. | - | - | -
+
+@ es
+Hernán nació en Rosario. | - | Su pasaporte dice que Hernán nació en Córdoba. | -
+Hernán creció en Mendoza. | - | - | -
+Hernán vive en Montevideo. | Hernán se mudó a Asunción. | El banco tiene a Hernán en Punta del Este. | La casa de Hernán está en Montevideo.
+Hernán trabaja en un hotel. | Hernán ya no trabaja en el hotel, ahora conduce un taxi. | - | -
+La mujer de Hernán trabaja en un colegio. | - | - | -
+Hernán tiene dos hermanas. | - | - | -
+Hernán tiene dos hijas. | - | - | -
+Hernán estuvo en Lima en mayo. | - | - | -
+
+@ es
+Marisol escribió el informe. | - | - | -
+Paco revisa el informe. | El informe lo revisa ahora Lourdes. | En la portada pone que el informe lo revisa Emilio. | La revisión del informe la hace Paco.
+El informe se entrega el 5 de junio. | La entrega del informe se aplaza al 19 de junio. | El correo dice que el informe se entrega el 8 de junio. | El 5 de junio hay que entregar el informe.
+El informe se presenta el 15 de junio. | - | - | -
+El informe tiene 15 páginas. | El informe ya tiene 22 páginas. | - | -
+El informe tiene 5 capítulos. | - | - | -
+El informe cuesta 500 euros de imprenta. | - | El presupuesto de la imprenta para el informe es de 650 euros. | -
+
+@ pt
+O ginásio abre às seis. | O ginásio abre agora às sete. | O cartaz diz que o ginásio abre às oito. | A partir das seis pode-se entrar no ginásio.
+O ginásio fecha às dez. | O ginásio fecha agora às onze. | No site o ginásio fecha às nove. | -
+O ginásio custa 35 euros por mês. | O ginásio passou a custar 42 euros por mês. | - | -
+A inscrição no ginásio custa 20 euros. | - | - | -
+O ginásio tem dez bicicletas. | O ginásio tem agora quinze bicicletas. | - | -
+A aula de spinning é às seis. | A aula de spinning passou para as sete e meia. | - | -
+O ginásio tem dois andares. | - | - | -
+
+@ pt
+A Raquel nasceu em Faro. | - | O passaporte diz que a Raquel nasceu em Olhão. | -
+A Raquel cresceu em Beja. | - | - | -
+A Raquel vive em Braga. | A Raquel mudou-se para o Porto. | A Segurança Social tem a Raquel em Guimarães. | A casa da Raquel é em Braga.
+A Raquel trabalha num tribunal. | A Raquel saiu do tribunal e trabalha agora por conta própria. | - | -
+O marido da Raquel trabalha num hospital. | - | - | -
+A Raquel tem três gatos. | A Raquel tem agora só dois gatos. | - | -
+A Raquel tem três irmãos. | - | - | -
+A Raquel esteve em Roma em abril. | - | - | -
+
+@ pt
+O Simão criou a página. | - | - | -
+A Inês atualiza a página. | A página é atualizada agora pelo Hélder, não pela Inês. | O rodapé diz que a página é atualizada pela Carlota. | A atualização da página é feita pela Inês.
+A página carrega em 2 segundos. | A página carrega agora em 1 segundo. | O relatório diz que a página carrega em 3 segundos. | -
+A página é atualizada a cada 2 horas. | - | - | -
+A página tem 200 visitas por dia. | A página já tem 450 visitas por dia. | - | -
+A página está em duas línguas. | A página está agora em quatro línguas. | - | A página existe em duas línguas.
+A página saiu em fevereiro. | - | - | -
+
+@ en
+Ines Holmer leads the audit team. | Ines Holmer handed the audit team over to Ruben Bohl. | The intranet lists Gunhild Lunde as lead of the audit team. | The audit team is led by Ines Holmer.
+Ines Holmer sits in Oslo. | Ines Holmer relocated to Bergen over the summer. | Her signature says Ines Holmer sits in Stavanger. | Ines Holmer's desk is in the Oslo office.
+Ines Holmer speaks Norwegian and French. | - | - | French and Norwegian are the languages Ines Holmer speaks.
+Ines Holmer has two deputies. | One deputy resigned, which leaves Ines Holmer with one. | The org page shows three deputies under Ines Holmer. | -
+Ines Holmer joined in 2016. | - | The payroll file has Ines Holmer joining in 2014. | Ines Holmer has been with us since 2016.
+Ines Holmer's last day off was 4 May. | - | - | -
+Ruben Bohl worked with Ines Holmer in Oslo. | - | - | -
+Ines Holmer's assistant is called Ruben. | Ines Holmer's new assistant is called Jytte. | - | -
+
+@ en
+The Plover cache holds entries for ten minutes. | The lifetime of entries in the Plover cache was cut to two minutes. | The README gives entries in the Plover cache a lifetime of one hour. | Entries stay in the Plover cache for ten minutes.
+The Plover cache runs on three nodes. | We added two nodes to the Plover cache, which makes five. | The dashboard counts four nodes in the Plover cache. | Three nodes make up the Plover cache.
+The Plover cache is written in Go. | The Plover cache was rewritten in Rust. | The job advert says the Plover cache is written in Java. | -
+The Plover cache is restarted on Sundays. | Restarts of the Plover cache moved to Wednesdays. | - | Every Sunday the Plover cache gets a restart.
+The Plover cache uses 8 GB of memory. | The Plover cache got by with 8 GB until May and takes 12 GB since then. | The quota sheet gives the Plover cache 16 GB. | -
+Three teams read from the Plover cache. | - | - | -
+Simone reviewed the code of the Plover cache. | - | - | -
+The Plover cache listens on port 6400. | The port of the Plover cache changed from 6400 to 6410. | The firewall rule for the Plover cache names port 6500. | -
+Requests to the Plover cache time out after 6 seconds. | - | - | -
+
+@ en
+My brother drives a red Skoda. | My brother sold the Skoda and bought a grey Volvo. | - | The car my brother drives is a red Skoda.
+My brother lives with two flatmates. | My brother's flatmates left and he has the flat to himself. | - | -
+My brother is a paramedic. | My brother quit as a paramedic and teaches first aid. | My cousin says my brother is a nurse. | My brother works as a paramedic.
+My brother's birthday is on 12 June. | - | The calendar has my brother's birthday on 21 June. | On 12 June my brother has his birthday.
+My brother is allergic to nuts. | - | - | Nuts give my brother an allergic reaction.
+My brother plays handball. | My brother gave handball up after the knee operation. | - | -
+My brother had a knee operation in March. | - | - | -
+My brother's wife is called Lin. | - | - | -
+
+@ en
+The Aspen report is due on Friday. | The deadline of the Aspen report was extended to next Tuesday. | The project plan has the Aspen report due on Monday. | Friday is the deadline for the Aspen report.
+The Aspen report is written by Wessel. | Wessel is ill, so Farida writes the Aspen report. | The cover names Olumide as author of the Aspen report. | -
+The Aspen report has 40 pages. | The Aspen report grew to 55 pages. | - | -
+The Aspen report goes to the board. | - | The mailing list sends the Aspen report to the works council. | The board receives the Aspen report.
+The Aspen report is in English. | - | - | -
+The Aspen report cost 6,000 euros. | - | The invoice for the Aspen report is over 7,500 euros. | -
+The first draft of the Aspen report was finished on Monday. | - | - | -
+Wessel also wrote the Alder report. | - | - | -
+
+@ en
+The office in Hull has 48 desks. | Twelve desks were taken out of the office in Hull, 36 are left. | The lease says the office in Hull has 60 desks. | There are 48 desks in the Hull office.
+The office in Hull is on Park Row. | The office in Hull moved to Wellington Street. | The website gives Albion Place as address of the office in Hull. | -
+The rent for the office in Hull is 9,000 pounds a month. | The landlord put the rent for the office in Hull up to 9,800 pounds a month. | The budget has 8,500 pounds a month as rent for the office in Hull. | -
+The office in Hull opens at 7:30. | The office in Hull opens half an hour later from Monday, at 8:00. | - | From 7:30 the office in Hull is open.
+Parking at the office in Hull is free. | Parking at the office in Hull costs 3 pounds a day since April. | - | -
+The office in Hull has a roof terrace. | - | - | -
+The office in Hull is cleaned at 19:00. | - | - | -
+Nine people work in the office in Hull on Fridays. | - | - | -
+
+@ en
+Priya wants her code reviews in the morning. | Priya asked us to send her code reviews after lunch from now on. | - | Mornings are when Priya wants to get code reviews.
+Priya prefers short messages. | - | - | Priya likes messages to be brief.
+Priya uses Vim. | Priya switched to Helix. | The survey says Priya uses Emacs. | Vim is Priya's editor.
+Priya works on the payments team. | Priya transferred to the search team. | The phone book has Priya on the platform team. | -
+Priya is off on Wednesdays. | Priya's day off moved to Fridays. | - | -
+Priya drinks no coffee. | Priya has started drinking coffee again. | - | Coffee is not something Priya drinks.
+Priya gave a talk about payments in Lisbon. | - | - | -
+Priya wrote the review guide. | - | - | -
+
+@ en
+The harvest festival is on 14 September. | The harvest festival was put forward to 7 September. | The parish letter dates the harvest festival to 21 September. | They hold the harvest festival on 14 September.
+The harvest festival takes place on the village green. | Because of the mud the harvest festival takes place in the barn. | The flyer has the harvest festival in the school yard. | -
+Entry to the harvest festival is free. | This year the harvest festival charges 2 pounds at the entrance. | - | You pay nothing to get into the harvest festival.
+The brass band plays at the harvest festival. | The brass band cancelled and a choir sings at the harvest festival. | - | -
+Colin organises the harvest festival. | Colin stepped down and Maureen organises the harvest festival. | The council names Dilys as organiser of the harvest festival. | -
+The harvest festival had 600 visitors last year. | - | The newspaper wrote of 800 visitors at last year's harvest festival. | -
+Colin plays in the brass band. | - | - | -
+The barn has room for 200 people. | - | - | -
+
+@ en
+The Quill editor saves every 30 seconds. | The Quill editor saves after every keystroke since version 4. | The help page says the Quill editor saves every five minutes. | Every 30 seconds the Quill editor saves.
+The Quill editor is free. | The Quill editor became a paid product, 5 dollars a month. | - | You can use the Quill editor for nothing.
+The Quill editor supports Markdown. | - | - | Markdown works in the Quill editor.
+The Quill editor needs a login. | The login was removed from the Quill editor. | The review claims the Quill editor needs no login. | -
+The Quill editor has a dark theme. | - | - | -
+Files in the Quill editor may be 10 MB large. | The size limit for files in the Quill editor was raised to 25 MB. | The forum says files in the Quill editor may be 20 MB large. | The largest file the Quill editor takes is 10 MB.
+The Quill editor was released in 2019. | - | Wikipedia has the Quill editor released in 2018. | -
+Version 4 of the Quill editor took five months. | - | - | -
+
+@ en
+We buy our bread from Tilda. | Tilda closed her shop, so we buy our bread from the mill. | - | Our bread comes from Tilda.
+We eat dinner at seven. | Dinner has moved to half past six since school began. | - | Seven is when we have dinner.
+Our dog is walked by Emil. | Emil has exams, so Greta walks our dog. | - | -
+We heat with gas. | The gas boiler is out and a heat pump warms our house. | The energy certificate says we heat with oil. | Gas is what heats our house.
+Our house has 120 square metres. | - | The deed gives our house 134 square metres. | -
+Our dog is seven. | - | The vet's card makes our dog nine. | -
+We went to the mill on foot. | - | - | -
+School begins at eight. | - | - | -
+
+@ en
+Invoices to Nordlys are sent by post. | Nordlys gets its invoices by email since the new year. | The contract asks for invoices to Nordlys through the portal. | We post the invoices for Nordlys.
+Nordlys pays within 30 days. | Nordlys negotiated 60 days to pay. | The terms sheet gives Nordlys 14 days to pay. | It takes Nordlys at most 30 days to pay.
+Our contact at Nordlys is Signe. | Signe left Nordlys and Tobias took over as our contact. | The CRM names Aslak as contact at Nordlys. | At Nordlys we talk to Signe.
+Nordlys has a discount of 5 percent. | The discount for Nordlys went up to 8 percent. | The price list gives Nordlys 10 percent off. | -
+Nordlys orders twice a year. | - | - | -
+Nordlys is based in Tromsø. | - | The invoice address of Nordlys is in Bodø. | -
+Signe prefers phone calls. | - | - | -
+Nordlys owes us for the spring order. | Nordlys has paid for the spring order. | - | -
+
+@ en
+The sensor in the cold room reports every minute. | We set the sensor in the cold room to report every ten minutes to save battery. | - | Once a minute the sensor in the cold room sends a reading.
+The cold room is kept at 4 degrees. | The cold room was turned down to 2 degrees for the new vaccines. | The label on the door says 6 degrees for the cold room. | It is always 4 degrees in the cold room.
+Only Agneta has a key to the cold room. | Agneta gave her key to the cold room to Bo. | The key book says Fatima has the key to the cold room. | -
+The cold room holds 900 boxes. | A second shelf brought the cold room to 1,400 boxes. | The fire plan counts 1,000 boxes in the cold room. | -
+The battery of the sensor lasts a year. | - | - | -
+The cold room alarm calls Agneta. | The cold room alarm calls the night guard instead of Agneta. | - | When the cold room alarm goes off, Agneta is called.
+The cold room was built in 2011. | - | - | -
+The cold room was empty over Easter. | - | - | -
+
+@ en
+I run ten kilometres on Saturdays. | I cut my Saturday run to five kilometres. | - | My Saturday run is ten kilometres long.
+I swim on Mondays. | Swimming moved from Monday to Thursday for me. | - | Monday is my swimming day.
+I weigh 78 kilos. | I am down to 74 kilos. | The doctor's file has me at 81 kilos. | -
+I wear glasses. | After the laser operation I need no glasses. | - | I need glasses.
+My doctor is Dr. Lund. | Dr. Lund retired and Dr. Osei is my doctor. | My insurance card names Dr. Pahl as my doctor. | -
+I take iron tablets. | The doctor stopped my iron tablets. | - | -
+I ran a marathon in 2021. | - | - | -
+I want to run a marathon in Prague. | I dropped the marathon in Prague and signed up for Vienna. | - | Prague is where I want to run a marathon.
+
+@ en
+The Dorset flag is on for all users. | We rolled the Dorset flag back to ten percent of the users. | The config repo has the Dorset flag off. | Every user has the Dorset flag on.
+The Dorset flag is owned by the growth team. | The checkout team inherited the Dorset flag from growth. | The flag list gives the Dorset flag to the core team. | -
+The Dorset flag was created in May. | - | The history shows the Dorset flag was created in March. | -
+The Dorset flag will be removed in week 40. | Removal of the Dorset flag slipped to week 44. | - | Week 40 is when the Dorset flag goes away.
+The Dorset flag changes the order of the buttons. | - | - | -
+The growth team meets in week 40. | - | - | -
+Ten percent of the users never see the buttons. | - | - | -
+
+@ en
+Casey is a trainee. | Casey passed the exam and is a full technician. | The badge says Casey is an engineer. | Casey is still in training.
+Casey reports to Winona. | Casey reports to Hakim since the reorganisation. | The HR tool shows Casey reporting to Lotte. | Winona is Casey's boss.
+Casey earns 2,900 euros. | Casey got a raise to 3,300 euros. | The contract gives Casey 3,000 euros. | -
+Casey is afraid of dogs. | - | - | Dogs scare Casey.
+Casey commutes by train. | Casey moved closer and cycles to work. | - | Casey takes the train to work.
+Casey starts at nine. | Casey starts at seven since the reorganisation. | - | -
+Casey had lunch with Winona. | - | - | -
+Hakim starts at nine. | - | - | -
+
+@ en
+The river tour lasts two hours. | The river tour was shortened to 90 minutes. | The brochure says the river tour lasts three hours. | It takes two hours to do the river tour.
+The river tour starts at the old bridge. | Because of the building work the river tour starts at the ferry dock. | - | The old bridge is where the river tour begins.
+The river tour costs 18 francs. | The river tour went from 18 to 22 francs. | The ticket machine asks 20 francs for the river tour. | -
+Beat guides the river tour. | Beat broke his arm and Ursina guides the river tour. | - | -
+Dogs may come on the river tour. | Dogs are banned from the river tour. | The notice on the boat forbids dogs on the river tour. | You can bring a dog on the river tour.
+The river tour runs from April to October. | - | - | -
+Beat has guided tours for 18 years. | - | - | -
+The ferry leaves every two hours. | - | - | -
+
+@ en
+The password for the guest wifi is on the fridge. | I took the note off the fridge, the guest wifi password is in the drawer. | - | You find the guest wifi password on the fridge.
+The guest wifi is called Sparrow. | I renamed the guest wifi to Finch. | The router page calls the guest wifi Robin. | Sparrow is the name of the guest wifi.
+The guest wifi turns off at midnight. | The guest wifi stays on all night since the holidays. | - | -
+The guest wifi reaches the garden. | - | - | In the garden you can use the guest wifi.
+The fridge is five years old. | - | - | -
+The drawer sticks. | I sanded the drawer and it does not stick any more. | - | -
+Guests sleep in the attic. | Guests sleep in the study because the attic is damp. | - | -
+
+@ en
+The compiler team ships on the first Monday of the month. | The compiler team ships every second Thursday since they dropped the monthly train. | The release page says the compiler team ships quarterly. | -
+The compiler team has seven members. | With Odile and Ravi gone the compiler team is down to five. | The team page shows eight members in the compiler team. | Seven people are in the compiler team.
+The compiler team chats in Slack. | The compiler team went over to Zulip. | - | Slack is where the compiler team chats.
+Tests of the compiler run for 50 minutes. | We got the compiler tests down to 18 minutes. | The CI summary shows 65 minutes for the compiler tests. | The compiler tests take 50 minutes.
+Odile wrote most of the optimiser. | - | - | -
+The compiler supports ARM. | - | - | -
+Ravi is on the compiler mailing list. | - | - | -
+The compiler needs 4 GB to build. | - | The docs ask for 6 GB to build the compiler. | -
+
+@ en
+Use British spelling in the newsletter. | Please use American spelling in the newsletter from the next issue. | - | The newsletter is to be written in British spelling.
+The newsletter goes out on the 5th. | The newsletter was moved from the 5th to the 10th. | The media plan sends the newsletter out on the 15th. | On the 5th of the month the newsletter goes out.
+The newsletter has 4,100 readers. | The newsletter passed 5,000 readers. | The mail tool counts 3,700 readers of the newsletter. | -
+Keep the newsletter under two pages. | The newsletter may be four pages long. | - | -
+Milan proofreads the newsletter. | Proofreading the newsletter went from Milan to Ottilie. | - | Milan is the proofreader of the newsletter.
+The newsletter is printed on recycled paper. | - | - | -
+The newsletter won a prize in 2022. | - | - | -
+Milan is on holiday until the 10th. | - | - | -
+
+@ en
+The bus to the airport is line 12. | The airport bus was renumbered from 12 to 40. | The timetable gives line 21 for the bus to the airport. | Line 12 goes to the airport.
+The bus to the airport takes 25 minutes. | With the new bus lane the ride to the airport is down to 15 minutes. | The app says the bus to the airport takes 35 minutes. | -
+The bus to the airport leaves from platform B. | The bus to the airport leaves from platform F while B is rebuilt. | - | Platform B is where you get the airport bus.
+A ticket for the airport bus is 3.20 euros. | The airport bus went up to 3.60 euros. | - | -
+The first bus to the airport is at 4:50. | - | - | -
+The airport has two terminals. | The airport opened a third terminal. | - | -
+Line 40 is a night bus. | - | - | -
+
+@ en
+Lorna's daughter is three. | Lorna's daughter turned four last week. | - | Lorna has a daughter of three.
+Lorna's daughter goes to the Sunflower nursery. | Lorna's daughter changed to the Forest nursery. | The form puts Lorna's daughter in the Rainbow nursery. | -
+Lorna is on parental leave. | Lorna is back from parental leave. | - | Lorna is at home on parental leave.
+Lorna's shift ends at three. | Lorna's shift ends at five since she went full time. | - | -
+Lorna and Piet are engaged. | Lorna and Piet got married in August. | - | Lorna is engaged to Piet.
+Piet has a son of three. | - | - | -
+Lorna's mother lives next to the Sunflower nursery. | - | - | -
+Lorna wants a second child. | - | - | -
+
+@ en
+The Tundra index is rebuilt every night. | The Tundra index is only rebuilt on Sundays to save money. | The runbook says the Tundra index is rebuilt every hour. | Each night the Tundra index gets rebuilt.
+The Tundra index has 2 billion rows. | The Tundra index shrank to 1.4 billion rows after the cleanup. | - | -
+The Tundra index lives in Frankfurt. | The Tundra index was moved from Frankfurt to Dublin. | The asset list has the Tundra index in Paris. | Frankfurt is where the Tundra index is hosted.
+A rebuild of the Tundra index takes four hours. | - | The log shows six hours for a rebuild of the Tundra index. | -
+The Tundra index is backed up to tape. | Tape is out, the Tundra index is backed up to object storage. | - | -
+The Tundra index may not hold personal data. | - | - | Personal data is not allowed in the Tundra index.
+The cleanup of the Tundra index was Arne's idea. | - | - | -
+Arne works in Frankfurt. | - | - | -
+
+@ en
+Order the large boxes from Pakko. | Order the large boxes from Emba, Pakko is too slow. | - | Large boxes are to be ordered from Pakko.
+We ship on Tuesdays and Fridays. | Shipping days are Mondays and Thursdays since the carrier changed. | The shop page promises shipping every day. | Tuesday and Friday are our shipping days.
+Our carrier is Velo. | We left Velo and ship with Swift Post. | The labels name Hermod as our carrier. | Velo carries our parcels.
+A parcel costs us 4.90. | Velo raised the price of a parcel to 5.40. | The offer says a parcel costs us 4.50. | -
+Fragile goods need two layers of paper. | - | - | -
+Large boxes are kept in aisle 9. | Large boxes were moved from aisle 9 to the mezzanine. | - | In aisle 9 you find the large boxes.
+Small boxes are kept in aisle 4. | - | - | -
+Pakko is closed on Fridays. | - | - | -
+
+@ en
+Tarek is learning to fly. | Tarek stopped his flying lessons. | - | Tarek takes flying lessons.
+Tarek owes me 200 crowns. | Tarek paid back the 200 crowns. | Tarek's note says he owes me 150 crowns. | -
+Tarek stays until Sunday. | Tarek is leaving on Friday already. | The hotel has Tarek booked until Monday. | Sunday is the day Tarek leaves.
+Tarek sleeps on the sofa. | Tarek took the guest room because the sofa hurt his back. | - | -
+Tarek likes spicy food. | - | - | Tarek enjoys food that is hot.
+Tarek is on a diet. | Tarek ended his diet. | - | -
+Tarek's back hurts. | Tarek's back is fine again. | - | -
+Tarek bought the sofa for 200 crowns. | - | - | -
+
+@ en
+The staff canteen serves lunch until 14:00. | Lunch in the staff canteen ends at 13:30 since the new caterer. | The menu says lunch in the staff canteen ends at 14:30. | You can get lunch in the staff canteen until 14:00.
+The staff canteen takes cards only. | The staff canteen takes cash again. | - | In the staff canteen you can only pay by card.
+A meal in the staff canteen costs 6.50. | A meal in the staff canteen went up by 50 cents to 7.00. | - | -
+The staff canteen seats 140. | - | The fire plan allows 120 people in the staff canteen. | -
+Fish is served in the staff canteen on Fridays. | Fish day in the staff canteen was moved to Tuesday. | - | -
+The staff canteen is run by Sodano. | Sodano lost the contract, Mensana runs the staff canteen. | - | Sodano operates the staff canteen.
+Sodano also runs the canteen of the hospital. | - | - | -
+The staff canteen is next to the gym. | - | - | -
+
+@ es
+La reunión de ventas es los lunes. | La reunión de ventas se pasó a los miércoles. | El calendario pone la reunión de ventas los viernes. | Los lunes hay reunión de ventas.
+La reunión de ventas dura una hora. | Recortamos la reunión de ventas a media hora. | - | -
+Amparo dirige la reunión de ventas. | Amparo cedió la reunión de ventas a Iker. | La invitación dice que Beltrán dirige la reunión de ventas. | La reunión de ventas la lleva Amparo.
+La reunión de ventas es en la sala Goya. | La sala Goya está en obras y la reunión de ventas es en la cafetería. | - | -
+Iker trabaja en ventas desde 2018. | - | - | -
+La sala Goya tiene doce sillas. | - | - | -
+Las ventas subieron un cuatro por ciento. | - | El informe dice que las ventas subieron un seis por ciento. | -
+
+@ es
+Mi madre vive en Lugo. | Mi madre se ha mudado a Vigo. | El padrón tiene a mi madre en Ourense. | La casa de mi madre está en Lugo.
+Mi madre toma una pastilla para la tensión. | El médico le quitó a mi madre la pastilla de la tensión. | - | -
+Mi madre tiene 71 años. | Mi madre cumplió 72 años en marzo. | - | -
+Mi madre conduce un Seat. | Mi madre vendió el Seat y va en autobús. | - | El coche de mi madre es un Seat.
+Mi madre es alérgica al marisco. | - | - | A mi madre el marisco le da alergia.
+Mi madre nació en Lugo. | - | - | -
+Mi madre canta en un coro. | Mi madre dejó el coro. | - | -
+
+@ es
+El pedido de Talleres Bravo son 200 piezas. | Talleres Bravo amplió el pedido a 350 piezas. | El albarán del pedido de Talleres Bravo dice 250 piezas. | Talleres Bravo ha pedido 200 piezas.
+El pedido de Talleres Bravo se entrega el 9. | La entrega del pedido de Talleres Bravo se retrasó al 16. | - | El 9 entregamos el pedido de Talleres Bravo.
+Talleres Bravo paga por transferencia. | Talleres Bravo paga con tarjeta desde enero. | El contrato dice que Talleres Bravo paga por domiciliación. | -
+El contacto en Talleres Bravo es Sole. | Sole se jubiló y el contacto en Talleres Bravo es Ximo. | - | En Talleres Bravo hablamos con Sole.
+Talleres Bravo está en Alcoy. | - | - | -
+Talleres Bravo hace 16 años que es cliente. | - | - | -
+
+@ es
+La clave del almacén es 9031. | Cambiamos la clave del almacén a 7755. | El cartel del almacén pone la clave 1200. | -
+El almacén abre a las seis. | El almacén abre a las siete desde que hay un solo turno. | La web dice que el almacén abre a las ocho. | A partir de las seis está abierto el almacén.
+El almacén tiene tres muelles. | Cerraron un muelle y al almacén le quedan dos. | - | -
+Rocío es la jefa del almacén. | Ascendieron a Rocío y Ferran lleva el almacén. | - | El almacén lo dirige Rocío.
+En el almacén no se puede fumar. | - | - | Está prohibido fumar en el almacén.
+El almacén se pintó en verano. | - | - | -
+
+@ es
+El modelo de precios se entrena cada semana. | El modelo de precios se entrena una vez al mes para ahorrar. | La wiki dice que el modelo de precios se entrena a diario. | Cada semana se vuelve a entrenar el modelo de precios.
+El modelo de precios usa 40 variables. | Quitamos variables y el modelo de precios usa 25. | - | -
+El error del modelo de precios es del 9 por ciento. | El error del modelo de precios bajó al 6 por ciento. | El panel marca un error del 11 por ciento en el modelo de precios. | -
+Olalla mantiene el modelo de precios. | Olalla dejó la empresa y Unai mantiene el modelo de precios. | - | El modelo de precios lo mantiene Olalla.
+Olalla presentó el modelo de precios en Bilbao. | - | - | -
+El modelo de precios está en Python. | - | - | -
+
+@ pt
+O Vasco trabalha na câmara. | O Vasco saiu da câmara e abriu um café. | O cartão diz que o Vasco trabalha nas finanças. | A câmara é onde o Vasco trabalha.
+O Vasco vive em Évora. | O Vasco mudou-se para Setúbal no mês passado. | A carta de condução tem o Vasco em Beja. | -
+O Vasco tem um cão. | O cão do Vasco morreu no inverno. | - | -
+O Vasco é casado com a Eduarda. | O Vasco e a Eduarda separaram-se. | - | A Eduarda é a mulher do Vasco.
+O Vasco levanta-se às seis. | O Vasco levanta-se às oito desde que abriu o café. | - | Às seis o Vasco já está de pé.
+A Eduarda vive em Évora. | - | - | -
+O Vasco fez a tropa em Beja. | - | - | -
+
+@ pt
+A fatura da luz é paga pela Firmina. | A fatura da luz passou da Firmina para o Zeferino. | - | Quem paga a fatura da luz é a Firmina.
+A fatura da luz chega no dia 8. | A fatura da luz chega no dia 20 desde que mudámos de fornecedor. | - | -
+A luz custa 60 euros por mês. | A luz subiu para 75 euros por mês. | O contrato diz que a luz custa 50 euros por mês. | Pagamos 60 euros por mês de luz.
+O nosso fornecedor de luz é a Lumina. | Trocámos a Lumina pela Voltar. | A fatura traz a Energis como fornecedor de luz. | A luz é fornecida pela Lumina.
+A água custa 20 euros por mês. | - | - | -
+O contador da luz está na garagem. | - | - | -
+
+@ pt
+O relatório de contas é entregue em março. | A entrega do relatório de contas foi adiada para maio. | O calendário fiscal diz que o relatório de contas é entregue em abril. | Em março entregamos o relatório de contas.
+O relatório de contas é feito pela Ivone. | A Ivone passou o relatório de contas ao Delfim. | A capa diz que o relatório de contas é feito pelo Américo. | -
+O relatório de contas tem 80 páginas. | Cortámos o relatório de contas para 50 páginas. | - | -
+O relatório de contas vai para o banco. | - | - | O banco recebe o relatório de contas.
+A Ivone trabalha no banco às quintas. | - | - | -
+O Delfim fez 50 anos. | - | - | -
+
+@ pt
+A aplicação envia avisos por SMS. | A aplicação deixou os SMS e envia avisos por email. | O manual diz que a aplicação envia avisos por carta. | Os avisos da aplicação vão por SMS.
+A aplicação guarda os dados 30 dias. | A aplicação guarda os dados 90 dias desde a nova lei. | A política diz que a aplicação guarda os dados 60 dias. | -
+A aplicação tem 12 mil utilizadores. | A aplicação chegou aos 20 mil utilizadores. | - | Usam a aplicação 12 mil pessoas.
+A palavra-passe da aplicação tem de ter oito letras. | O mínimo para a palavra-passe da aplicação subiu para doze letras. | - | -
+A aplicação demora 3 segundos a abrir. | - | - | -
+O Quim testou a aplicação em 12 telemóveis. | - | - | -
+
+@ pt
+O treino da equipa é às terças. | O treino da equipa mudou para as quintas. | O cartaz diz que o treino da equipa é às segundas. | A equipa treina às terças.
+O treinador da equipa é o Baltazar. | O Baltazar demitiu-se e a equipa é treinada pela Graça. | - | Quem treina a equipa é o Baltazar.
+A equipa joga no campo da escola. | O campo da escola fechou e a equipa joga no estádio velho. | - | -
+A equipa tem 18 jogadores. | Entraram quatro e a equipa tem 22 jogadores. | A ficha diz que a equipa tem 20 jogadores. | -
+A equipa perdeu na terça. | - | - | -
+O Baltazar jogou no estádio velho. | - | - | -
+
+@ en
+The Osier service alerts Kirsten. | Alerts from the Osier service go to the on-call phone since Kirsten complained. | - | Kirsten gets the alerts of the Osier service.
+The Osier service retries five times. | We turned retries off in the Osier service. | The design note gives the Osier service three retries. | After a failure the Osier service tries five times more.
+The Osier service talks to the ledger over REST. | The Osier service moved from REST to gRPC for the ledger. | The diagram shows a queue between the Osier service and the ledger. | -
+The Osier service costs 90 dollars a month. | - | The bill shows 140 dollars a month for the Osier service. | -
+The ledger retries three times. | - | - | -
+Kirsten designed the Osier service. | - | - | -
+The Osier service logs at debug level. | The log level of the Osier service was set to warning. | - | -
+The Osier service was down on Monday night. | - | - | -
+
+@ en
+Mrs. Okafor teaches maths. | Mrs. Okafor gave up maths and teaches physics. | The timetable has Mrs. Okafor teaching chemistry. | Maths is what Mrs. Okafor teaches.
+Mrs. Okafor's class is on the second floor. | Mrs. Okafor's class was moved up to the third floor. | - | -
+Homework for Mrs. Okafor is due on Thursdays. | Mrs. Okafor wants the homework on Tuesdays from next term. | - | On Thursdays you hand in the homework for Mrs. Okafor.
+Mrs. Okafor's class has 24 pupils. | Two pupils joined, so there are 26 in Mrs. Okafor's class. | The register lists 28 pupils in Mrs. Okafor's class. | -
+Mrs. Okafor lets pupils use calculators. | Calculators are no longer allowed in Mrs. Okafor's class. | - | Pupils may use calculators with Mrs. Okafor.
+Mrs. Okafor's room has 26 chairs. | - | - | -
+Mrs. Okafor's son is in the physics club. | - | - | -
+
+@ en
+Our flight to Rome is on 3 May. | We rebooked the flight to Rome to 5 May. | The confirmation has our flight to Rome on 4 May. | On 3 May we fly to Rome.
+We fly to Rome with Aria. | Aria went bankrupt, so we fly to Rome with Condor Blue. | - | -
+Our hotel in Rome is the Bella Vista. | We cancelled the Bella Vista and booked the Hotel Tevere in Rome. | The voucher names the Hotel Lungo as our hotel in Rome. | In Rome we stay at the Bella Vista.
+Four of us are going to Rome. | Jonna cannot come, so three of us are going to Rome. | - | -
+We come back from Rome on 9 May. | We stay longer and come back from Rome on 12 May. | - | The way back from Rome is on 9 May.
+The hotel in Rome costs 110 euros a night. | - | - | -
+We were in Rome three years ago. | - | - | -
+Jonna's passport runs out on 3 May. | - | - | -
+
+@ en
+The plugin store takes 30 percent. | The plugin store lowered its cut to 15 percent. | The blog says the plugin store takes 20 percent. | A cut of 30 percent goes to the plugin store.
+Our plugin has the version 2.3. | Our plugin is at 2.4 since this morning. | The plugin store shows version 2.2 of our plugin. | -
+Our plugin has 900 downloads. | Our plugin went past 1,500 downloads. | - | -
+Our plugin asks for no permissions. | Our plugin asks for access to the clipboard since 2.4. | - | No permissions are needed by our plugin.
+Levi answers the reviews of our plugin. | Levi has no time, so Mirela answers the reviews of our plugin. | - | The reviews of our plugin are answered by Levi.
+Our plugin was reviewed by a magazine. | - | - | -
+Levi's own plugin has 2,300 downloads. | - | - | -
+
+@ en
+The bakery on Quarry Street opens at six. | The bakery on Quarry Street opens an hour later in winter, at seven. | A note in the window has the bakery on Quarry Street opening at 6:30. | From six you can shop at the bakery on Quarry Street.
+The bakery on Quarry Street closes at one. | The bakery on Quarry Street stays open until four since they hired help. | Google lists two o'clock as closing time of the bakery on Quarry Street. | -
+The bakery on Quarry Street is shut on Mondays. | The bakery on Quarry Street shuts on Sundays instead of Mondays. | - | On Mondays the bakery on Quarry Street does not open.
+A rye loaf at the bakery on Quarry Street costs 4 dollars. | The bakery on Quarry Street charges 4.60 for a rye loaf after the flour got dearer. | - | -
+A bagel at the bakery on Quarry Street costs 2 dollars. | - | - | -
+The bakery on Quarry Street hired two people. | - | - | -
+Rufus owns the bakery on Quarry Street. | Rufus sold the bakery on Quarry Street to his niece. | The register names Edwin as owner of the bakery on Quarry Street. | The bakery on Quarry Street belongs to Rufus.
+Rufus used to be a sailor. | - | - | -
+
+@ en
+I start work at eight. | My boss lets me start at ten. | - | My working day begins at eight.
+I finish work at four. | With the later start I finish work at six. | - | -
+I take my break at noon. | - | - | -
+I work in accounting. | They moved me to purchasing. | My badge still says I work in legal. | My job is in accounting.
+I share an office with Samira. | Samira got her own room and I sit with Ivar. | - | Samira and I sit in one office.
+I report to Celeste. | Celeste was replaced by Dominic as my boss. | - | My boss is Celeste.
+I have 28 days of leave. | - | The leave tool says I have 25 days of leave. | -
+I had lunch with Dominic on Monday. | - | - | -
+Samira starts work at ten. | - | - | -
+
+@ en
+We deploy the storefront by hand. | A pipeline deploys the storefront since last sprint. | - | Deploying the storefront is manual work.
+The storefront runs on version 18 of Node. | We upgraded the storefront to Node 22. | The lockfile puts the storefront on Node 20. | Node 18 runs the storefront.
+The storefront keeps sessions in memory. | Sessions of the storefront went into Redis. | - | -
+Errors of the storefront are sent to Sentry. | We dropped Sentry, errors of the storefront go to Grafana. | The handbook sends errors of the storefront to Rollbar. | Sentry gets the errors of the storefront.
+The storefront is deployed on Thursdays. | Deploys of the storefront happen daily. | - | -
+The storefront supports 14 languages. | Greek was added, which makes 15 languages in the storefront. | The marketing page claims 20 languages for the storefront. | -
+The storefront was rewritten in 2023. | - | - | -
+Node 22 is also used by the mail worker. | - | - | -
+The mail worker keeps its queue in Redis. | - | - | -
+
+@ en
+Selma is in hospital. | Selma was discharged this morning. | - | They are keeping Selma in hospital.
+Selma's surgery is on Monday. | The surgeon postponed Selma's surgery to Thursday. | The admission form has Selma's surgery on Tuesday. | On Monday Selma has her surgery.
+Selma's room number is 314. | Selma was moved to room 220. | - | You find Selma in room 314.
+Visiting hours are from two to six. | Visiting hours were cut back to three to five. | The website gives visiting hours from one to seven. | -
+Selma may not eat solid food. | Selma is allowed solid food again. | - | Solid food is forbidden for Selma.
+Selma's sister feeds the cat. | - | - | -
+Selma's surgery takes three hours. | - | - | -
+Selma's insurance covers a single room. | - | - | -
+
+@ en
+The Quarry project has a budget of 80,000 euros. | The board trimmed the Quarry project to 65,000 euros. | The grant letter gives the Quarry project 90,000 euros. | 80,000 euros is what the Quarry project may spend.
+So far the Quarry project has spent 30,000 euros. | - | - | -
+The Quarry project ends in November. | The Quarry project got three more months and ends in February. | The Gantt chart lets the Quarry project end in December. | November is the last month of the Quarry project.
+The Quarry project began in January. | - | The kick-off slides have the Quarry project beginning in March. | -
+Six people work on the Quarry project. | Two people were pulled off, four remain on the Quarry project. | - | -
+Yusuf manages the Quarry project. | Yusuf went on sabbatical and Clara manages the Quarry project. | The wiki lists Bettina as manager of the Quarry project. | The manager of the Quarry project is Yusuf.
+Yusuf designed the logo of the Quarry project. | - | - | -
+Clara begins her holidays in November. | - | - | -
+
+@ en
+Please call me Bob. | I would rather be called Robert these days. | - | Bob is what I like to be called.
+Please answer in full sentences. | Bullet points are fine, no need for full sentences any more. | - | I want answers in full sentences.
+Give me temperatures in Celsius. | Give me temperatures in Fahrenheit, I live in Texas these days. | - | Temperatures should be in Celsius.
+I like my coffee black. | I take milk in my coffee lately. | - | I drink coffee without milk.
+Remind me about bills a week ahead. | Remind me about bills only a day ahead. | - | A week before a bill is due I want a reminder.
+I am a morning person. | - | - | -
+I hate long meetings. | - | - | Meetings that go on forever annoy me.
+I pay my bills by card. | I pay my bills by direct debit. | - | -
+
+@ en
+The lab orders gloves from Medix. | The lab orders gloves from Safehand after the shortage at Medix. | - | Medix supplies the lab with gloves.
+The lab orders glass from Medix. | - | - | -
+Samples are stored at minus 20. | Samples are stored at minus 80 on the advice of the auditors. | The protocol has samples stored at minus 40. | -
+Samples are kept for six months. | The retention of samples was doubled to a year. | The consent form says samples are kept for two years. | After six months the samples are thrown away.
+Samples are labelled by hand. | We bought a label printer for the samples. | - | -
+The centrifuge is booked through Kaja. | The centrifuge is booked in the online calendar. | - | To book the centrifuge you ask Kaja.
+The centrifuge spins at 4,000 rounds a minute. | - | The plate on the centrifuge says 5,000 rounds a minute. | -
+Kaja labels her samples in blue. | - | - | -
+The auditors come twice a year. | - | - | -
+
+@ en
+Our landlord is Mr. Pires. | The building was sold and our landlord is a company called Urbis. | - | We rent from Mr. Pires.
+Our rent is 1,150 a month. | From May our rent is 1,240 a month. | The bank statement shows 1,180 a month for our rent. | We pay 1,150 in rent every month.
+Our lease runs until 2027. | We signed again and our lease runs until 2030. | The copy of our lease says 2028. | -
+The deposit was 2,300. | - | The receipt for the deposit says 2,500. | -
+We may keep pets in the flat. | Urbis has forbidden pets in the flat. | - | Pets are allowed in our flat.
+The heating in the flat is broken. | The heating in the flat was repaired on Monday. | - | Our flat's heating does not work.
+The flat has a balcony. | - | - | -
+Mr. Pires lives in the building. | - | - | -
+Our neighbour pays 1,240 a month. | - | - | -
+
+@ en
+Greyfell is 1,900 metres high. | - | The old map gives Greyfell a height of 1,870 metres. | The height of Greyfell is 1,900 metres.
+The hut on Greyfell is open. | The hut on Greyfell closed for the season. | - | You can stay at the hut on Greyfell.
+The climb up Greyfell takes five hours. | The new path cuts the climb up Greyfell to four hours. | The guidebook says six hours for the climb up Greyfell. | -
+The way down from Greyfell takes three hours. | - | - | -
+The hut on Greyfell sleeps 30. | The hut on Greyfell was enlarged and sleeps 45. | - | There are 30 beds in the hut on Greyfell.
+The hut on Greyfell is run by the Aamodt family. | The Aamodts gave up and the alpine club runs the hut on Greyfell. | - | -
+The last climber reached Greyfell at five. | - | - | -
+The alpine club has 1,900 members. | - | - | -
+
+@ en
+The tax return is due on 31 May. | The tax office granted us until 31 July for the tax return. | The accountant wrote 15 June as due date for the tax return. | We have to hand in the tax return by 31 May.
+Our accountant is Mrs. Vidal. | Mrs. Vidal stopped taking clients and Mr. Brandt is our accountant. | - | Mrs. Vidal does our accounts.
+The accountant charges 120 an hour. | The accountant raised the fee to 135 an hour. | The offer of the accountant was 110 an hour. | -
+Receipts go into the green folder. | Receipts are scanned, the green folder is gone. | - | Put receipts into the green folder.
+Last year's tax return was late. | - | - | -
+We got 700 back from the tax office. | - | - | -
+Mrs. Vidal's office is closed in July. | - | - | -
+
+@ en
+Team Orca has a daily call at 9:15. | Team Orca moved the daily call to 10:00 for the people in Lisbon. | The invite has the daily call of Team Orca at 9:30. | Every day at 9:15 Team Orca has a call.
+Team Orca plans its work for two weeks at a time. | Team Orca plans its work for one week at a time. | - | -
+Halima is the product owner of Team Orca. | Halima was promoted and Sven is the product owner of Team Orca. | The chart puts Dagny as product owner of Team Orca. | Team Orca has Halima as product owner.
+Team Orca uses story points. | Team Orca gave up story points. | - | In Team Orca work is measured in story points.
+Team Orca reviews every change with two people. | One reviewer is enough in Team Orca since June. | - | -
+Halima lives in Lisbon. | - | - | -
+Team Orca built the export screen. | - | - | -
+Sven was in Team Rook for two years. | - | - | -
+
+@ en
+The garden is watered by hand. | We put in a drip system for the garden. | - | Somebody waters the garden with a can.
+The tomatoes stand by the south wall. | The tomatoes got blight there, so they stand in the tunnel. | The planting plan has the tomatoes by the fence. | -
+We compost all kitchen waste. | We stopped composting cooked food because of rats. | - | All our kitchen waste goes on the compost.
+The pear tree gives fruit every year. | - | - | -
+The shed is locked with a chain. | The shed has a combination lock. | - | A chain keeps the shed locked.
+The mower runs on petrol. | We traded the petrol mower for an electric one. | - | -
+The pears were picked by hand. | - | - | -
+Rats got into the shed. | - | - | -
+The hedge is cut in February. | The hedge is cut in September so the birds can nest. | The council's leaflet says to cut the hedge in October. | February is the month for cutting the hedge.
+
+@ en
+The Basalt API allows 100 requests a minute. | The limit of the Basalt API was lifted to 500 requests a minute. | The error message of the Basalt API speaks of 200 requests a minute. | You can send the Basalt API 100 requests a minute.
+The Basalt API answers in 80 milliseconds. | The Basalt API got slower and answers in 140 milliseconds. | - | -
+The Basalt API returns XML. | The Basalt API returns JSON as of version 3. | - | Answers of the Basalt API come as XML.
+Keys for the Basalt API expire after 90 days. | Keys for the Basalt API expire after 30 days, says the new policy. | The console shows 180 days until keys for the Basalt API expire. | -
+The Basalt API has 80 users. | - | - | -
+Answers of the Basalt API may be cached for 90 seconds. | - | - | -
+Version 3 of the Basalt API took 100 days. | - | - | -
+The Basalt API is public. | The Basalt API was closed to outsiders. | - | Anyone may use the Basalt API.
+
+@ en
+Dana and I train for the relay. | Dana dropped out, I train for the relay with Moritz. | - | -
+The relay is in Kassel. | The relay was moved from Kassel to Fulda. | The poster has the relay in Marburg. | They run the relay in Kassel.
+I run the first leg of the relay. | I swapped with Moritz and run the last leg of the relay. | The start list has me on the second leg of the relay. | -
+We need new shoes for the relay. | We bought the shoes for the relay. | - | -
+Our best time in the relay is 1:52. | We ran the relay in 1:47, our best yet. | - | 1:52 is the fastest we have run the relay.
+The relay has eight teams. | - | - | -
+Moritz comes from Kassel. | - | - | -
+Dana's best time is 1:47. | - | - | -
+
+@ en
+Contracts are signed by two directors. | One director may sign contracts since the vote in June. | - | It takes two directors to sign a contract.
+Contracts are kept in the safe. | We scanned the contracts and keep them in the vault app. | The audit note says contracts are kept in the archive. | The safe is where contracts are kept.
+The legal team checks contracts above 10,000. | The legal team checks contracts from 25,000 up. | The policy PDF sets 15,000 as limit for a legal check of contracts. | -
+Contracts with suppliers run for two years. | - | - | -
+The directors meet on the first Monday. | The directors meet on the last Friday. | - | -
+The safe was serviced in June. | - | - | -
+Nobody but Walburga knows the code of the safe. | Walburga told Gerd the code of the safe before she left. | - | Walburga alone knows the code of the safe.
+
+@ en
+My daughter plays the flute. | My daughter swapped the flute for the trumpet. | - | The flute is my daughter's instrument.
+My daughter's lessons are on Wednesdays. | My daughter's lessons were switched to Mondays. | The school's list has my daughter's lessons on Thursdays. | -
+My daughter's teacher is Mr. Quist. | Mr. Quist retired and Ms. Arlt teaches my daughter. | - | Mr. Quist teaches my daughter.
+A lesson for my daughter costs 25. | - | The bill has 28 for a lesson of my daughter. | -
+My daughter goes to bed at eight. | My daughter is allowed to stay up until nine. | - | Bedtime for my daughter is eight.
+My daughter won a prize for the flute. | - | - | -
+My son goes to bed at seven. | - | - | -
+My daughter is in the third grade. | My daughter is in the fourth grade since the summer. | - | -
+Mr. Quist plays in an orchestra on Mondays. | - | - | -
+
+@ en
+The meeting room Elm has a projector. | The projector in Elm was replaced by a big screen. | - | Elm is equipped with a projector.
+Elm seats ten. | We took the wall out and Elm seats twenty. | The booking tool says Elm seats twelve. | There is room for ten in Elm.
+Elm is on the ground floor. | - | - | -
+Elm has to be booked a day ahead. | Elm can be booked on the same day. | - | -
+The key to Elm is at the reception. | Elm opens with the badge, there is no key any more. | - | The reception has the key to Elm.
+The meeting room Yew seats twenty. | - | - | -
+The reception closes at five. | The reception closes at seven since autumn. | - | -
+Ten people met in Elm on Tuesday. | - | - | -
+
+@ en
+Our retention for logs is 14 days. | We keep logs for 60 days because the auditors asked. | The privacy page says logs are kept for 30 days. | Logs are deleted after 14 days.
+Logs are shipped by Fluentd. | Vector ships the logs since we retired Fluentd. | - | Fluentd is what ships our logs.
+Logs may contain email addresses. | Email addresses are masked in the logs since the incident. | - | -
+Developers can read production logs. | Only the on-call engineer can read production logs. | - | Production logs are open to developers.
+Metrics are kept for 60 days. | - | - | -
+The incident was found in the logs. | - | - | -
+The logs grow by 40 GB a day. | We halved the logs to 20 GB a day. | The storage report has the logs growing by 55 GB a day. | -
+
+@ en
+Idris is my tutor. | I changed tutors, Bridget helps me. | - | I am tutored by Idris.
+The exam is on 9 June. | The exam was brought forward to 2 June. | The faculty page has the exam on 11 June. | We write the exam on 9 June.
+The exam lasts three hours. | - | The rules say the exam lasts two and a half hours. | -
+You may bring a sheet of notes to the exam. | Notes were banned from the exam. | - | A sheet of notes is allowed in the exam.
+The exam covers ten chapters. | Chapter ten was dropped, the exam covers nine. | - | -
+I failed the exam last year. | - | - | -
+Idris's own exam was on 2 June. | - | - | -
+The results come out two weeks after the exam. | - | - | -
+
+@ en
+The Larch pump runs at 60 percent. | We throttled the Larch pump to 45 percent. | The control panel has the Larch pump at 70 percent. | The Larch pump works at 60 percent of its power.
+The Larch pump is serviced by Hydrotek. | Hydrotek lost the service contract for the Larch pump to Aquila. | - | Hydrotek does the service of the Larch pump.
+The Larch pump is serviced every spring. | The Larch pump is serviced twice a year after the breakdown. | - | -
+The Larch pump drains the lower field. | - | - | -
+The Larch pump makes a lot of noise. | The Larch pump is quiet since the bearing was changed. | - | The Larch pump is loud.
+The filter of the Larch pump is changed every 60 days. | - | - | -
+Hydrotek installed the Larch pump. | - | - | -
+The lower field floods in March. | - | - | -
+
+@ en
+We are staying in Porto until the 14th. | We are leaving Porto on the 11th, there is a strike. | The booking keeps us in Porto until the 15th. | The 14th is our last day in Porto.
+We have a rental car in Porto. | We gave the rental car back in Porto. | - | In Porto we go around in a rental car.
+Our flat in Porto is near the river. | - | - | -
+The rental car costs 35 a day. | - | - | -
+We want to see Braga on Sunday. | Braga is off, we want to see Guimarães on Sunday. | - | Sunday is the day for Braga.
+The flat in Porto costs 95 a night. | - | The confirmation shows 105 a night for the flat in Porto. | -
+The strike lasts until the 14th. | - | - | -
+
+@ es
+Trabajo desde casa los viernes. | Ya no trabajo desde casa los viernes, me toca ir a la oficina. | - | Los viernes hago mi trabajo en casa.
+Mi jefa es Candela. | Candela cambió de departamento y mi jefe es Gonzalo. | El organigrama pone a Leandro como mi jefe. | Candela es la que manda en mi equipo.
+Entro a las nueve. | Me adelantaron la entrada a las ocho. | - | -
+Salgo a las seis. | - | - | -
+Como con Gonzalo los martes. | - | - | -
+Tengo 23 días de vacaciones. | Con la antigüedad tengo 25 días de vacaciones. | El portal dice que tengo 22 días de vacaciones. | -
+Prefiero que me escribas en español. | Prefiero que me escribas en inglés para practicar. | - | Escríbeme en español, por favor.
+Candela entra a las ocho. | - | - | -
+
+@ es
+El servicio de correo envía 5000 mensajes por hora. | El servicio de correo llega a 9000 mensajes por hora tras el cambio de proveedor. | El panel dice que el servicio de correo envía 6000 mensajes por hora. | Cada hora salen 5000 mensajes del servicio de correo.
+El servicio de correo usa el proveedor Rauda. | Dejamos Rauda y el servicio de correo usa Mensario. | - | -
+El servicio de correo reintenta tres veces. | El servicio de correo reintenta seis veces. | El manual habla de cuatro reintentos en el servicio de correo. | -
+Los mensajes se borran a los 30 días. | Los mensajes se guardan 90 días por orden de legal. | - | A los 30 días se borran los mensajes.
+Rauda cobra por mensaje. | - | - | -
+El servicio de correo cayó tres veces en mayo. | - | - | -
+Lidia escribió el servicio de correo. | - | - | -
+
+@ es
+El gimnasio cuesta 30 euros al mes. | El gimnasio subió la cuota a 36 euros al mes. | El folleto anuncia el gimnasio por 27 euros al mes. | Pago 30 euros al mes por el gimnasio.
+Voy al gimnasio los martes. | He cambiado el gimnasio a los domingos. | - | El martes es mi día de gimnasio.
+Mi entrenador es Fermín. | Fermín se marchó y me entrena Vera. | - | Fermín es quien me entrena.
+Me duele la rodilla. | La rodilla ya no me duele. | - | -
+Fermín corre maratones. | - | - | -
+El gimnasio cierra a las diez. | - | La app dice que el gimnasio cierra a las once. | -
+El gimnasio abre a las siete. | - | - | -
+
+@ es
+La excursión es a Cuenca. | Llueve en Cuenca, así que la excursión es a Aranjuez. | El cartel pone la excursión a Segovia. | Vamos de excursión a Cuenca.
+La excursión sale a las ocho. | La excursión sale media hora antes, a las siete y media. | La circular dice que la excursión sale a las nueve. | A las ocho salimos de excursión.
+La excursión vuelve a las ocho. | - | - | -
+A la excursión van 40 niños. | Tres niños están malos y a la excursión van 37. | - | -
+La excursión cuesta 12 euros. | - | - | -
+Milagros acompaña a los niños. | Milagros no puede y a los niños los acompaña Tadeo. | - | Con los niños va Milagros.
+Milagros nació en Aranjuez. | - | - | -
+
+@ pt
+Trabalho no turno da noite. | Passaram-me para o turno da manhã. | - | O meu turno é o da noite.
+O meu chefe é o Olavo. | O Olavo foi embora e o meu chefe é a Jacinta. | O organograma diz que o meu chefe é o Plínio. | -
+Vou de carro para o trabalho. | Vendi o carro e vou de comboio para o trabalho. | - | Para o trabalho uso o carro.
+Ganho 1400 euros. | Fui aumentado para 1550 euros. | O recibo diz que ganho 1450 euros. | -
+Almoço com a Jacinta às quartas. | - | - | -
+Prefiro reuniões curtas. | - | - | Gosto que as reuniões sejam curtas.
+O Olavo trabalha no turno da manhã. | - | - | -
+O comboio custa 40 euros por mês. | - | - | -
+
+@ pt
+A loja abre às nove. | A loja passou a abrir às dez. | O letreiro diz que a loja abre às nove e meia. | A partir das nove a loja está aberta.
+A loja fecha às sete. | A loja fecha às oito no verão. | - | -
+A loja vende sapatos. | A loja deixou os sapatos e vende malas. | - | Na loja vendem-se sapatos.
+A dona da loja é a Aurora. | A Aurora trespassou a loja ao Ismael. | O registo tem a Zulmira como dona da loja. | A loja é da Aurora.
+A renda da loja é de 800 euros. | O senhorio subiu a renda da loja para 950 euros. | - | -
+A Aurora faz anos em julho. | - | - | -
+A loja foi assaltada às nove da noite. | - | - | -
+A loja tem duas montras. | - | - | -
+
+@ pt
+O sistema de faturas corre no Windows. | Mudámos o sistema de faturas para Linux. | O inventário diz que o sistema de faturas corre no Solaris. | -
+O sistema de faturas faz cópias às duas da manhã. | As cópias do sistema de faturas foram antecipadas para a meia-noite. | - | Às duas da manhã o sistema de faturas faz as cópias.
+O Hermes trata do sistema de faturas. | O Hermes reformou-se e o sistema de faturas ficou com a Iara. | A wiki diz que quem trata do sistema de faturas é o Duarte. | O sistema de faturas é tratado pelo Hermes.
+O sistema de faturas guarda dez anos de dados. | - | - | -
+O sistema de faturas parou duas vezes em junho. | - | - | -
+A Iara também trata do servidor de email. | - | - | -
+O sistema de faturas aceita só euros. | O sistema de faturas aceita euros e dólares desde a atualização. | - | No sistema de faturas só se usam euros.
+
+@ en
+The Fennel dataset has 12,000 images. | We added 6,000 images, the Fennel dataset has 18,000. | The paper says the Fennel dataset has 15,000 images. | 12,000 images make up the Fennel dataset.
+The Fennel dataset is labelled by students. | A company labels the Fennel dataset since the grant came through. | - | Students do the labelling of the Fennel dataset.
+The Fennel dataset may be used for research only. | The Fennel dataset was released for commercial use. | The download page allows any use of the Fennel dataset. | -
+Training on the Fennel dataset takes nine hours. | Training on the Fennel dataset is down to three hours with the new card. | - | It takes nine hours to train on the Fennel dataset.
+The images of the Fennel dataset are 512 pixels wide. | - | - | -
+The Fennel dataset is hosted in Zurich. | - | - | -
+The grant ends after 18 months. | - | - | -
+Students get 12 euros an hour. | - | - | -
+
+@ en
+Grandpa takes his pills at breakfast. | Grandpa has to take his pills in the evening, the doctor said. | - | At breakfast Grandpa takes his pills.
+Grandpa walks with a stick. | Grandpa needs a wheelchair since the fall. | - | -
+Grandpa lives on his own. | Grandpa has moved in with my aunt. | The care form has Grandpa living in a home. | Grandpa lives alone.
+Grandpa is 84. | Grandpa turned 85 on Sunday. | - | -
+Grandpa's nurse comes at ten. | Grandpa's nurse comes at noon on the new rota. | The nurse's plan says she comes to Grandpa at eleven. | -
+Grandpa was a carpenter. | - | - | Grandpa worked as a carpenter.
+My aunt is 58. | - | - | -
+Grandpa fell on the stairs at my aunt's. | - | - | -
+
+@ en
+The beta starts on Monday. | The start of the beta slid to Thursday. | The changelog has the beta starting on Wednesday. | Monday is the first day of the beta.
+The beta ends on 30 June. | We prolonged the beta to 15 July. | - | On 30 June the beta is over.
+The beta has 50 testers. | The beta filled up to 80 testers. | The sign-up sheet shows 65 testers in the beta. | -
+Testers report bugs by email. | Testers report bugs in the forum. | - | Bugs are reported by testers by email.
+Testers get a free year. | - | - | -
+The beta is only for Android. | iPhones were added to the beta. | The announcement says the beta is only for iPhones. | -
+Leopold runs the beta. | Leopold is swamped, so Jorunn runs the beta. | - | The beta is run by Leopold.
+Leopold found 50 bugs. | - | - | -
+The forum was opened in June. | - | - | -
+
+@ en
+Our babysitter is Fleur. | Our babysitter is Otis now, Fleur moved away. | - | Fleur looks after our kids.
+The babysitter comes on Fridays. | The babysitter comes on Saturdays from this week on. | The family calendar has the babysitter on Thursdays. | Friday is the babysitter's day.
+We pay the babysitter 12 an hour. | We pay the babysitter 14 an hour now. | - | The babysitter gets 12 an hour.
+The kids go to bed at 7:30. | The kids go to bed at 8 now that it's light outside. | - | Bedtime for the kids is 7:30.
+The kids may watch one film. | No films for the kids at the moment, they are grounded. | - | -
+Fleur studies law. | - | - | -
+Otis has a driving licence. | - | - | -
+The spare key is with the babysitter. | The spare key is with the neighbours now. | - | The babysitter has our spare key.
+
+@ en
+Our accountant software is Ledgerly. | We're on Bookwise now, Ledgerly got too slow. | The manual still talks about Sumtrack as our accounting software. | We do our books with Ledgerly.
+Bills are approved by Sidsel. | Bills are approved by Teo from now on. | - | Sidsel approves the bills.
+We pay suppliers on the 15th. | We pay suppliers on the 25th now instead of the 15th. | The supplier page says we pay on the 30th. | On the 15th suppliers get their money.
+Sidsel works part time. | Sidsel works full time again. | - | -
+The year ends in June for us. | - | - | Our business year closes in June.
+Expenses need a receipt. | Expenses under 20 need no receipt any more. | - | -
+Teo sits next to Sidsel. | - | - | -
+Ledgerly cost us 40 a month. | - | - | -
+
+@ en
+The kitchen team is led by Ambrose. | The kitchen team is led by Consuelo, Ambrose opened his own place. | - | Ambrose is head of the kitchen team.
+The restaurant opens at five. | We open at four now, not at five. | The door says the restaurant opens at six. | From five the restaurant is open.
+The restaurant is closed on Tuesdays. | The restaurant is open on Tuesdays again. | - | On Tuesdays the restaurant stays shut.
+The menu changes every week. | The menu changes once a month now. | - | Every week there is a new menu.
+We have 60 seats. | With the terrace we have 85 seats. | The licence says we have 70 seats. | -
+Ambrose cooks fish best. | - | - | -
+Reservations are taken by phone. | Reservations are only taken online now. | - | You book a table by phone.
+The restaurant is on the harbour. | - | - | -
+
+@ en
+I'm reading a book about whales. | I finished the whale book and started one about maps. | - | The book I'm reading is about whales.
+I'm learning Greek. | I gave up on Greek, I'm learning Turkish now. | - | -
+My phone is an old Nokia. | My phone is a Fairphone now, the Nokia died. | - | I use an old Nokia as my phone.
+My phone number ends in 88. | I got a new number, it ends in 03. | The contact card has my number ending in 71. | -
+I don't eat meat. | I eat meat again, but only on Sundays. | - | I live without meat.
+I go to bed late. | I've been going to bed at ten lately. | - | -
+I met my wife in Athens. | - | - | -
+My Greek teacher was from Patras. | - | - | -
+
+@ en
+The Tamarind service is on version 2.8. | Tamarind is on 3.0 now, we upgraded it last night. | The status page shows version 2.6 for the Tamarind service. | Version 2.8 of the Tamarind service is running.
+The Tamarind service writes to the blue bucket. | The Tamarind service writes to the green bucket since the upgrade. | - | The blue bucket is where the Tamarind service writes.
+The Tamarind service is on call with team Birchwood. | Team Slate is on call for the Tamarind service now. | The pager list has team Coral on call for the Tamarind service. | -
+The Tamarind service allows uploads of 5 MB. | Uploads to the Tamarind service can be 20 MB now. | The API page says 10 MB for uploads to the Tamarind service. | You can upload up to 5 MB to the Tamarind service.
+The Tamarind service runs in two regions. | Tamarind runs in one region only now, we shut the other down. | - | -
+The blue bucket is private. | - | - | -
+Team Slate also owns the login page. | - | - | -
+The upgrade took all night. | - | - | -
+
+@ en
+Mum's flight lands at 16:40. | Mum's flight is late, it lands at 18:15. | The app has Mum's flight landing at 17:05. | At 16:40 Mum's flight gets in.
+Mum stays with us for a week. | Mum stays with us for three days only. | - | Mum is our guest for a week.
+I pick Mum up at the airport. | Carsten picks Mum up at the airport, I have to work. | - | -
+Mum sleeps in our room. | Mum sleeps in the living room after all. | - | Mum gets our room for the night.
+Mum likes to walk. | Mum can't walk much since her fall. | - | -
+Mum is bringing the cake. | We buy the cake, Mum had no time to bake. | - | -
+Mum's flight has a stop in Oslo. | - | - | -
+Carsten's flight lands on Sunday. | - | - | -
+
+@ en
+Tickets are answered within a day. | Tickets are answered within four hours from now on. | The support page promises an answer to tickets within two days. | We answer tickets inside a day.
+Support is open from eight to five. | Support is open around the clock now. | The footer says support is open from nine to six. | -
+Refunds up to 50 are paid without asking. | Refunds up to 100 are paid without asking now. | - | We refund up to 50 with no questions.
+Angry customers are passed on to Delphine. | Angry customers go to Roald now, Delphine is on leave. | - | Delphine takes the angry customers.
+We chat with customers in English only. | We chat with customers in Polish too since Magda joined. | - | English is the only language of our chat.
+Magda joined in autumn. | - | - | -
+The support team has a cake on Fridays. | - | - | -
+Delphine wrote the reply templates. | - | - | -
+
+@ en
+We live in the city. | We live in the country now, near a lake. | - | Our home is in the city.
+We have two cars. | We have one car now, we sold the van. | The insurer has three cars in our name. | -
+My wife works as a vet. | My wife stopped working as a vet, she writes books now. | - | My wife is a vet.
+We have no pets. | We have a puppy since Saturday. | - | -
+Our eldest is at university. | Our eldest quit university and is a baker's apprentice. | - | -
+We go to church on Sundays. | - | - | -
+The lake freezes in winter. | - | - | -
+We bought the van in 2019. | - | - | -
+
+@ en
+The build takes twelve minutes. | The build takes four minutes now that it runs in parallel. | The badge says the build takes eight minutes. | You wait twelve minutes for the build.
+The main branch is called master. | The main branch is called trunk now. | - | Master is the name of the main branch.
+Tests run on Jenkins. | Tests run on GitHub Actions, we switched Jenkins off. | The onboarding page says tests run on Travis. | Jenkins runs the tests.
+Commits must be signed. | Commits don't have to be signed any more. | - | We only accept signed commits.
+Two approvals are needed to merge. | One approval is enough to merge now. | The contributing guide asks for three approvals to merge. | -
+Jenkins ran on an old laptop. | - | - | -
+The build uses Java 21. | - | - | -
+The release build is made by hand. | - | - | -
+
+@ en
+Noemi plays for the first team. | Noemi plays for the second team since her injury. | - | Noemi is in the first team.
+Noemi trains four times a week. | Noemi trains twice a week now. | The coach's plan has Noemi training five times a week. | -
+Noemi's shirt number is 9. | Noemi wears number 17 now. | The match report has Noemi with number 6. | Number 9 is Noemi's shirt.
+Noemi lives with her parents. | Noemi has her own flat now. | - | Noemi still lives at her parents' place.
+Noemi's coach is Ingmar. | Noemi's coach is Paulette now. | - | Ingmar coaches Noemi.
+Noemi scored nine goals last season. | - | - | -
+Noemi's sister plays handball. | - | - | -
+Ingmar was a goalkeeper. | - | - | -
+
+@ en
+The car is due for service in March. | The garage moved the car's service to April. | The sticker says the car's service is due in May. | In March the car has to be serviced.
+The car gets winter tyres in October. | - | - | -
+The car needs premium petrol. | - | - | -
+The car is parked on the street. | The car is in the garage now because of the hail. | - | We leave the car on the street.
+The car has 90,000 kilometres. | The car just went over 100,000 kilometres. | - | -
+The insurance for the car costs 480 a year. | The insurance for the car went down to 410 a year. | The policy says 450 a year for the car. | -
+The left mirror of the car is broken. | The left mirror of the car is fixed. | - | -
+The right mirror of the car is heated. | - | - | -
+
+@ en
+Use the staging key for tests. | Don't use the staging key for tests any more, use the sandbox key. | - | Tests are run with the staging key.
+Write to me in German. | Write to me in English from now on. | - | I want your messages in German.
+Send reports to Vikram. | Send reports to Lucia, not to Vikram. | - | Vikram gets the reports.
+Book me aisle seats. | Book me window seats from now on. | - | I always want an aisle seat.
+Wake me at six. | Wake me at seven from tomorrow. | - | Six is when I want to be woken.
+Vikram works in Pune. | - | - | -
+Reports are due on Mondays. | - | - | -
+The sandbox key never expires. | - | - | -
+
+@ en
+Building C houses the archive. | Building C houses the workshop now, the archive went to building D. | The site map has the canteen in building C. | The archive is in building C.
+Building D is empty. | - | - | -
+Badges open building C until eight. | Badges open building C until ten now. | - | -
+The guard sits in building A. | The guard sits in building B now. | The emergency plan has the guard in building D. | You find the guard in building A.
+The guard's name is Tilo. | The new guard is called Marisa. | - | Tilo is the guard.
+Building A was built in 1970. | - | - | -
+Building B has a flat roof. | - | - | -
+The archive is open on Mondays. | - | - | -
+
+@ es
+Nuestro médico es el doctor Arce. | Nuestro médico es ahora la doctora Pons, el doctor Arce se jubiló. | La tarjeta sanitaria pone al doctor Gil como nuestro médico. | El doctor Arce es nuestro médico.
+La consulta abre por las tardes. | La consulta abre ahora solo por las mañanas. | - | Por las tardes está abierta la consulta.
+Los niños comen en el colegio. | Los niños comen en casa desde enero. | - | En el colegio comen los niños.
+El pequeño va a la guardería. | El pequeño ya va al colegio. | - | -
+Vivimos en un tercero. | Vivimos en un bajo ahora, por mi padre. | El contrato dice que vivimos en un segundo. | -
+Mi padre anda con bastón. | Mi padre va ahora en silla de ruedas. | - | -
+La doctora Pons nació en Lérida. | - | - | -
+El colegio tiene piscina. | - | - | -
+
+@ es
+La API de pagos está en la versión 3. | La API de pagos está ya en la versión 4, la subimos anoche. | La documentación dice que la API de pagos está en la versión 2. | Usamos la versión 3 de la API de pagos.
+Las guardias las hace Saúl. | Las guardias las hace Inma desde el lunes. | El cuadrante pone a Joel en las guardias. | Saúl está de guardia.
+Desplegamos los jueves. | Ahora desplegamos todos los días, no solo los jueves. | - | El jueves es el día de despliegue.
+Los registros se guardan 15 días. | Los registros se guardan 45 días a partir de ahora. | - | -
+Saúl es de Teruel. | - | - | -
+La API de pagos tiene cuatro clientes. | - | - | -
+El límite de la API de pagos son 50 peticiones por minuto. | El límite de la API de pagos es ahora de 200 peticiones por minuto. | El correo de soporte habla de 100 peticiones por minuto en la API de pagos. | -
+
+@ es
+Quedamos los sábados para jugar. | Quedamos los viernes para jugar a partir de ahora. | - | El sábado es nuestro día de juego.
+Jugamos en casa de Eneko. | Jugamos en casa de Lola, Eneko tiene obras. | - | La casa de Eneko es donde jugamos.
+Somos seis jugadores. | Somos cinco jugadores, Hugo lo dejó. | - | -
+Llevo yo la bebida. | La bebida la lleva Lola esta vez y yo el pan. | - | -
+Eneko tiene un gato. | - | - | -
+Lola vive en el centro. | Lola vive ahora en las afueras. | - | -
+Empezamos a las nueve. | Empezamos a las ocho y no a las nueve. | El grupo dice que empezamos a las diez. | A las nueve empieza la partida.
+
+@ pt
+O nosso canalizador é o senhor Matos. | O nosso canalizador é agora o Edgar, o senhor Matos reformou-se. | O papel no frigorífico tem o senhor Pinho como canalizador. | O senhor Matos é o canalizador que chamamos.
+O lixo é recolhido à terça. | O lixo é recolhido à sexta a partir de agora. | O folheto da câmara diz que o lixo é recolhido à quarta. | À terça levam o lixo.
+O aquecimento está nos 21 graus. | O aquecimento está agora nos 19 graus. | - | Temos o aquecimento a 21 graus.
+A porta da rua fecha às dez. | A porta da rua fecha agora às onze. | - | -
+O Edgar mora no primeiro andar. | - | - | -
+O prédio tem elevador. | - | - | -
+A administradora do prédio é a Adelina. | A Adelina saiu e o administrador do prédio é o Raul. | - | A Adelina administra o prédio.
+
+@ pt
+A minha filha estuda em Leiria. | A minha filha estuda agora em Covilhã. | A carta da bolsa diz que a minha filha estuda em Viseu. | Leiria é onde a minha filha estuda.
+A minha filha vem a casa todos os fins de semana. | A minha filha só vem a casa uma vez por mês. | - | -
+A minha filha não come carne. | A minha filha voltou a comer carne. | - | Carne é coisa que a minha filha não come.
+A minha filha quer ser enfermeira. | A minha filha já não quer ser enfermeira, quer ser professora. | - | -
+O meu filho estuda em casa. | - | - | -
+O quarto da minha filha custa 250 euros. | O quarto da minha filha subiu para 290 euros. | O recibo diz que o quarto da minha filha custa 270 euros. | -
+A minha filha nasceu em Leiria. | - | - | -
+
+@ pt
+As reuniões da equipa são às segundas. | As reuniões da equipa são agora às quartas. | A agenda partilhada tem as reuniões da equipa às terças. | À segunda a equipa reúne.
+O chefe da equipa é o Rogério. | A chefe da equipa é a Susana desde ontem. | O site diz que o chefe da equipa é o Válter. | Quem chefia a equipa é o Rogério.
+Falamos por Teams. | Falamos agora por Slack, o Teams acabou. | - | A equipa fala pelo Teams.
+O Rogério trabalha a partir de casa. | O Rogério voltou ao escritório. | - | -
+A Susana gosta de café. | - | - | -
+Somos nove na equipa. | Somos onze na equipa, entraram dois. | - | -
+O relatório da equipa vai para a direção. | - | - | -
+
+# What happened again counts as the same: first time | - | - | the next time.
+@ en
+The coffee machine leaked; tightening the hose stopped it. | - | - | The coffee machine was leaking again until I tightened the hose.
+The coffee machine showed error 7 and a restart cleared it. | - | - | Error 7 once more on the coffee machine, gone after a restart.
+The coffee machine is descaled every month. | The coffee machine is descaled every two weeks now. | - | -
+The coffee machine takes beans only. | - | - | -
+
+@ en
+The import job hung because of a duplicate id; removing the duplicate got it going. | - | - | Another duplicate id made the import job hang, and it ran on after we removed it.
+The import job ran out of memory on the big file; splitting the file helped. | - | - | We had to split the big file again because the import job had no memory left.
+The import job runs at six. | The import job runs at nine now. | - | -
+The import job needs a clean input folder. | - | - | -
+Ada looks at the import job when it fails. | - | - | -
+
+@ en
+The gate at the car park was stuck; pulling the plug for a minute got it moving. | - | - | The car park gate did not move this morning either, and pulling the plug for a minute worked again.
+The gate at the car park scratched a car in May. | - | - | -
+The gate at the car park closes after 20 seconds. | The gate at the car park closes after 40 seconds now. | - | -
+
+@ en
+The web shop was slow because the image cache was cold; preloading the images fixed it. | - | - | A cold image cache slowed down the web shop again and we preloaded the images.
+Payments failed in the web shop after the clock drifted; syncing the clock fixed it. | - | - | The clock had drifted once more and payments in the web shop failed until we synced it.
+The web shop was down for an hour on Sunday. | - | - | -
+The web shop is deployed by hand. | The web shop is deployed by a pipeline now. | - | -
+
+@ es
+La caldera se apagó por falta de presión; rellenarla lo arregló. | - | - | La caldera volvió a apagarse por falta de presión y hubo que rellenarla.
+La caldera hacía ruido por el aire en los tubos; purgarla lo resolvió. | - | - | Otra vez ruido en la caldera por el aire, y al purgarla se fue.
+La caldera se revisa en otoño. | La caldera se revisa ahora en verano. | - | -
+
+@ pt
+O projetor da sala não ligava; trocar o cabo resolveu. | - | - | O projetor da sala voltou a não ligar e foi preciso trocar o cabo.
+O projetor da sala aqueceu demais; limpar o filtro resolveu. | - | - | O projetor da sala aqueceu outra vez demais até limparmos o filtro.
+O projetor da sala tem três anos. | - | - | -

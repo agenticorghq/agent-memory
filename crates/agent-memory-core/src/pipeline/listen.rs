@@ -4,6 +4,9 @@
 //! drops most, blurs some and invents a few. So it is only asked, sentence by sentence, whether the
 //! sentence is worth keeping and whether it leans on what was said before ("she starts on Monday").
 //! What is kept is quoted. A leaning sentence is quoted together with the ones it leans on.
+//!
+//! Somebody else's text that a speaker passes on (a forwarded mail, a pasted notice) is not something
+//! the speaker stated, so it makes no memory. It stays in the episode it came in.
 
 use crate::ports::{Reading, Said};
 
@@ -88,15 +91,20 @@ pub fn said(sentences: &[Sentence]) -> Vec<Said<'_>> {
         .collect()
 }
 
-/// Quotes what is worth keeping. A kept sentence that leans on one already quoted joins that quote;
-/// one that leans on something not kept brings it along.
+/// Quotes what is worth keeping of the speakers' own words. A kept sentence that leans on one already
+/// quoted joins that quote; one that leans on something not kept brings it along.
 pub fn quotes(sentences: &[Sentence], readings: &[Reading]) -> Vec<Quote> {
     let mut out: Vec<Quote> = Vec::new();
-    for (i, (s, r)) in sentences.iter().zip(readings).enumerate().filter(|(_, (_, r))| r.keep) {
+    let own = |i: &usize| !readings[*i].quoted;
+    for (i, (s, r)) in sentences.iter().zip(readings).enumerate().filter(|(i, (_, r))| r.keep && own(i)) {
         let mut parts = vec![i];
         let mut joined = None;
         if r.leans {
-            let earlier: Vec<usize> = (0..i).rev().filter(|&j| sentences[j].speaker == s.speaker).take(REACH).collect();
+            let earlier: Vec<usize> = (0..i)
+                .rev()
+                .filter(|&j| sentences[j].speaker == s.speaker && own(&j))
+                .take(REACH)
+                .collect();
             joined = earlier.iter().find_map(|&j| out.iter().position(|q| q.last == j));
             if joined.is_none() {
                 let anchor = earlier.iter().position(|&j| !readings[j].leans).map_or(earlier.len(), |n| n + 1);
@@ -144,7 +152,7 @@ mod tests {
         sentences(1, "user", text).into_iter().map(|s| s.text).collect()
     }
 
-    /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans.
+    /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans, `"` quoted.
     fn quoted(turns: &[&[(&str, &str)]]) -> Vec<(String, Vec<u32>)> {
         let (mut said, mut readings) = (vec![], vec![]);
         for (turn, parts) in turns.iter().enumerate() {
@@ -153,6 +161,7 @@ mod tests {
                 readings.push(Reading {
                     keep: marks.contains('+'),
                     leans: marks.contains('<'),
+                    quoted: marks.contains('"'),
                 });
             }
         }
@@ -210,6 +219,16 @@ mod tests {
             got,
             [("We hired Bao. He starts in May. He is a welder.".to_string(), vec![0, 1, 2])]
         );
+    }
+
+    #[test]
+    fn somebody_elses_text_makes_no_quote_and_is_not_leaned_on() {
+        let got = quoted(&[&[
+            ("", "The landlord wrote:"),
+            ("+\"", "The lift is out of order."),
+            ("+<", "I'll take the stairs."),
+        ]]);
+        assert_eq!(got, [("The landlord wrote: I'll take the stairs.".to_string(), vec![0])]);
     }
 
     #[test]

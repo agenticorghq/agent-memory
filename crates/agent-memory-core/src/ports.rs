@@ -304,6 +304,30 @@ pub struct VerifierScores {
     pub supersedes: f32,
 }
 
+/// How the later of two memories bears on the earlier one, as probabilities. What is missing to one is
+/// the chance that they answer different questions and have nothing to do with each other.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Relation {
+    /// The later one says the same again.
+    pub same: f32,
+    /// The later one says that the answer has changed.
+    pub replaces: f32,
+    /// Both claim to be the answer, and they cannot both be.
+    pub conflicts: f32,
+}
+
+impl Relation {
+    /// How likely the two answer the same question.
+    pub fn related(&self) -> f32 {
+        self.same + self.replaces + self.conflicts
+    }
+
+    /// How likely the later one can stand for the earlier one: it says the same, or what became of it.
+    pub fn covers(&self) -> f32 {
+        self.same + self.replaces
+    }
+}
+
 /// Local neural semantic verifier (read path, implemented in `agent-memory-embed`).
 /// Replaces rule-based English syntax verifiers while `agent-memory-core` enforces deterministic
 /// privacy, trust, bi-temporal snapshot, entity-scope, and rule invariants.
@@ -329,6 +353,11 @@ pub trait Verifier: Send + Sync {
     /// `Recall` to shed sync verification (`verifier_late`) cleanly without starving readers.
     fn verify_within(&self, pairs: &[(&str, &str)], _max_wait: std::time::Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
         self.verify(pairs).map(Some)
+    }
+    /// How each `(later, earlier)` pair of memories is related. `None`: this model cannot tell, so the
+    /// background pipeline links and closes nothing by meaning.
+    fn relate(&self, _pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+        Ok(None)
     }
 }
 
@@ -401,6 +430,8 @@ pub struct Reading {
     pub keep: bool,
     /// It cannot be understood without what was said before it.
     pub leans: bool,
+    /// These are somebody else's words, which the speaker quotes, forwards or pastes.
+    pub quoted: bool,
 }
 
 /// What a curator does first about an observation, without the words it would write.

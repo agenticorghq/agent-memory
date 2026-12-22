@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use agent_memory_core::model::{enums::Kind, identity::Facet};
 use agent_memory_core::ports::{
-    CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, SeqIds, Verifier, VerifierScores, VirtualClock,
+    CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Relation, SeqIds, Verifier, VerifierScores, VirtualClock,
 };
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
@@ -31,6 +31,14 @@ struct MockVerifier;
 impl Verifier for MockVerifier {
     fn ready(&self) -> bool {
         true
+    }
+    fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
+        let disagree = |(a, b): &(&str, &str)| a.contains("315 euros") && b.contains("240 euros");
+        let one = |p| Relation {
+            conflicts: if disagree(p) { 0.96 } else { 0.0 },
+            ..Default::default()
+        };
+        Ok(Some(pairs.iter().map(one).collect()))
     }
     fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
         Ok(pairs
@@ -335,6 +343,10 @@ fn async_background_consolidate_links_conflicts_so_live_recall_needs_zero_sync_m
         fn ready(&self) -> bool {
             true
         }
+        fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
+            self.0.fetch_add(pairs.len(), Ordering::SeqCst);
+            MockVerifier.relate(pairs)
+        }
         fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
             self.0.fetch_add(pairs.len(), Ordering::SeqCst);
             MockVerifier.verify(pairs)
@@ -525,30 +537,23 @@ fn async_curator_supersedes_without_duplication_and_upserts_procedural_playbooks
 }
 
 #[test]
-fn system1_five_class_decision_encoder_supersedes_bitemporally_preserving_as_of_history() {
-    struct FiveClassSystem1;
-    impl Verifier for FiveClassSystem1 {
+fn a_replaced_memory_is_closed_and_as_of_still_finds_it() {
+    /// Reads `(later, earlier)`: only the later one can say that something changed.
+    struct TeaChanged;
+    impl Verifier for TeaChanged {
         fn ready(&self) -> bool {
             true
         }
-        fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
-            Ok(pairs
-                .iter()
-                .map(|(a, b)| {
-                    // Asymmetric directional supersession: `(newer, older)` high, `(older, newer)` low.
-                    if a.contains("switched to oolong") && b.contains("prefers green tea") {
-                        return VerifierScores {
-                            supersedes: 0.96,
-                            absent: 0.04,
-                            ..Default::default()
-                        };
-                    }
-                    VerifierScores {
-                        absent: 0.95,
-                        ..Default::default()
-                    }
-                })
-                .collect())
+        fn verify(&self, _: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+            panic!("two memories are related, not verified");
+        }
+        fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
+            let changed = |(a, b): &(&str, &str)| a.contains("switched to oolong") && b.contains("prefers green tea");
+            let one = |p| Relation {
+                replaces: if changed(p) { 0.96 } else { 0.0 },
+                ..Default::default()
+            };
+            Ok(Some(pairs.iter().map(one).collect()))
         }
     }
 
@@ -557,7 +562,7 @@ fn system1_five_class_decision_encoder_supersedes_bitemporally_preserving_as_of_
     let ids = Arc::new(SeqIds::new(505));
     let mut cfg = EngineConfig::default();
     cfg.recall.verify_on_read = false;
-    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_verifier(Arc::new(FiveClassSystem1));
+    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_verifier(Arc::new(TeaChanged));
 
     let admin = Caller::admin("adm_s1");
     let agent = Caller::agent(AGENT, "dev_s1");

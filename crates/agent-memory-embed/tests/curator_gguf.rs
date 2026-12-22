@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -296,21 +297,41 @@ fn curator_gguf_cpu_eval_and_parity() {
     assert_eq!(rule_forgeries, 0, "must never forge Kind::Rule");
 }
 
-/// Writes the curator's state for every labelled sentence of `tools/train-keeper/sentences.txt` to
-/// `AGENT_MEMORY_STATES_OUT`, one `<marks>\t<JSON vector>` per line, for `tools/train-keeper/fit.py`.
+/// The curator, and the file in `AGENT_MEMORY_STATES_OUT` that its states go to, one
+/// `<marks>\t<JSON vector>` per line, for `tools/train-keeper/fit.py`.
+fn states_out(name: &str) -> (LocalSlmCurator, std::io::BufWriter<std::fs::File>) {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let out = PathBuf::from(std::env::var("AGENT_MEMORY_STATES_OUT").expect("AGENT_MEMORY_STATES_OUT"));
+    let curator = LocalSlmCurator::load(&dir, 192, 4).expect("load LocalSlmCurator");
+    (curator, std::io::BufWriter::new(std::fs::File::create(out.join(name)).unwrap()))
+}
+
 #[test]
 #[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
-fn write_the_states_the_read_outs_are_fitted_on() {
-    use std::io::Write;
-    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
-    let out = std::env::var("AGENT_MEMORY_STATES_OUT").expect("AGENT_MEMORY_STATES_OUT");
-    let curator = LocalSlmCurator::load(&dir, 192, 4).expect("load LocalSlmCurator");
-    let mut out = std::io::BufWriter::new(std::fs::File::create(out).unwrap());
+fn write_the_states_of_sentences() {
+    let (curator, mut out) = states_out("sentences.tsv");
     let sentences = include_str!("../../../tools/train-keeper/sentences.txt");
     for line in sentences.lines().filter(|l| !l.starts_with('#')) {
         let (marks, text) = line.split_once(' ').unwrap();
         let speaker = if marks.starts_with('u') { "user" } else { "assistant" };
         let state = curator.sentence_state(speaker, text).unwrap();
         writeln!(out, "{marks}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+    }
+}
+
+/// The marks come after the number of the stretch.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
+fn write_the_states_of_turns() {
+    let (curator, mut out) = states_out("turns.tsv");
+    let turns = include_str!("../../../tools/train-keeper/turns.txt");
+    let lines: Vec<&str> = turns.lines().filter(|l| !l.starts_with('#')).collect();
+    for (n, stretch) in lines.split(|l| l.is_empty()).enumerate() {
+        let said: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
+        let texts: Vec<&str> = said.iter().map(|s| s.1).collect();
+        let states = curator.stretch_states("user", &texts).unwrap();
+        for ((mark, _), state) in said.iter().zip(states).filter(|((mark, _), _)| *mark != "~") {
+            writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+        }
     }
 }
