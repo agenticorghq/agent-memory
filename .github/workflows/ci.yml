@@ -35,6 +35,30 @@ jobs:
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           /tmp/gitleaks detect --source . --redact --no-banner
 
+  memory-ui:
+    name: Memory Explorer page
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (SHA-256 git object-format safe)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch origin "${GITHUB_SHA}" || git fetch origin "+${GITHUB_REF}:refs/remotes/origin/ci-head"
+          git checkout --detach "${GITHUB_SHA}" 2>/dev/null || git checkout --detach FETCH_HEAD
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Typecheck & build
+        working-directory: apps/memory-ui
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
   rust-gates:
     name: Format, codegen, engineering & tests
     runs-on: ubuntu-latest
