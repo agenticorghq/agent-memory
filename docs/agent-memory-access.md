@@ -19,7 +19,7 @@ management API at the access level, and the threat model. Listeners and framing 
 | Credentials | **Usable but not exportable where hardware allows, scoped, short-lived, revocable, audited**: a device key pair per (machine, agent) in the OS keystore (on Linux the `0600` key file, a TPM from P2; on macOS the login Keychain), challenge-response in the handshake, short-lived access tokens cached in the kernel keyring, which is a cache, not a keystore (spike S-5) |
 | Enrollment | Device-code login approved by an admin credential; on the owner's own machine the CLI approves its own request with the owner admin key (zero setup). The OS user never approves anything |
 | Admin credentials | **Admin is whoever holds an admin credential** (round 18): a **service admin key** for hosts such as Agentic Org, kept in the host's private directory, which its sandbox hides from agents, or the **owner admin key**, a `0600` key file that `agent-memoryd init` creates for personal and standalone use. Every admin action is recorded in `auth_log` with the credential id. There is no OS-level presence check (the round-8 polkit password check is dropped); FIDO2 admin keys are an optional later hardening (P2 or later) |
-| HTTP and browsers | The HTTP/JSON API (P3b) takes the same bearer access tokens on every request. The browser UI uses a same-origin, HttpOnly cookie session started with a one-time code from `ui login`, with CSRF protection and a 5-minute window for writes; CORS is off by default (§6.9) |
+| HTTP and browsers | The HTTP/JSON API (P3b) takes the same bearer access tokens on every request. The browser UI uses a same-origin, HttpOnly cookie session started with a one-time code from `ui login`, with a same-origin check and a 5-minute window for admin writes; CORS is off by default (§6.9) |
 | Signed builds | Out of the current scope (owner decision, OQ-5): nothing in P0-P1b needs a signed or notarized binary, entitlements or an Apple Developer ID. Secure Enclave keys, Keychain access groups, the signed `agent-memory-auth` helper and Touch ID presence wait for a later "signed builds" milestone (§6.8) |
 | Isolation | **The server isolates by credential.** Isolation between agents on one host, and between agents and the server's files, is the host sandbox's responsibility, with a broker or injected short-lived per-agent tokens. Without a sandbox, agents running as the same OS user are not isolated from each other's stores, and the server does not pretend otherwise (§8) |
 | Unix socket peer uid | Hygiene only: the socket is `0600` in a `0700` directory and the server refuses peers of another OS user, so other OS accounts cannot connect. A token (or a key proof) is still required on every connection, and the peer uid is never an access right |
@@ -464,35 +464,38 @@ adds no credential and no role.
   proof) or is handed one (`token issue`, as for sandboxed agents in §6.6). Key proofs
   over HTTP are not offered in v1; a challenge-signed exchange like the Unix socket's can be added
   later without changing the token model. Tokens never travel in URLs.
-- **The browser UI** (when `agent-memoryd` serves the v2 UI itself at `/ui/`) is an admin client,
-  and it never holds a bearer token:
-  1. The admin runs `agent-memory ui login` with an admin credential, as every admin command. The
-     operation mints a **one-time login code** (32 random bytes, single use, valid 60 s, stored as a
-     hash, bound to the admin credential that asked) and returns `https://<server>/ui/#login=<code>`.
-     The CLI opens it in the default browser, or prints it.
+- **The browser page** (the inspector, `[inspect_http]`, off by default) never keeps a bearer token:
+  1. The admin runs `agent-memoryd ui login`, or `agent-memory ui login` with an admin credential.
+     The operation mints a **one-time login code** (32 random bytes, single use, valid 60 s, stored
+     as a hash, bound to the admin credential that asked) and returns
+     `<inspector address>/#login=<code>`, which the CLI prints.
   2. The page reads the code from the URL fragment, which browsers never send to the server, so it
      stays out of request logs and `Referer`; it removes it from the address bar and posts it to
-     `POST /ui/login`.
+     `POST /api/inspect/login`. A person who may see one bank logs in there with that bank's `amk_`
+     key or token instead, and their session is bound to that bank.
   3. The server answers with the session cookie `__Host-am_session` (`Secure`, `HttpOnly`,
-     `SameSite=Strict`, `Path=/`, no `Domain`; 32 random bytes, stored as a hash) and a CSRF token
-     in the body. The session ends after 30 minutes idle, 8 hours in all, at `POST /ui/logout`, or
-     when the admin credential that started it is revoked.
-  4. Every API request from the page sends the CSRF token in the `X-AM-CSRF` header, and the server
-     also requires `Origin` to be its own origin (or `Sec-Fetch-Site: same-origin` when `Origin` is
-     absent). The `GET` stream routes, which `EventSource` uses, accept the cookie only for
-     same-origin requests.
-  5. **Writes need a recent login**: the session reads for its whole life, but a write more than 5
-     minutes after its login answers 403 (`forbidden`, hint: `agent-memory ui login`), so a browser
+     `SameSite=Strict`, `Path=/`, no `Domain`; 32 random bytes, stored as a hash). Plaintext on
+     loopback, the only place it is allowed, uses `am_session` without `Secure`. The session ends
+     after 30 minutes idle, 8 hours in all, at `POST /api/inspect/logout`, when the credential that
+     started it is revoked, or with the server process.
+  4. The cookie is accepted only for the page's own origin: `Origin` must be the address the request
+     was sent to, or `Sec-Fetch-Site` must be `same-origin` or `none` when `Origin` is absent. A
+     write must also be `application/json`, which another site cannot send without a preflight that
+     is refused. The three checks close forgery, so there is no separate CSRF token.
+  5. **Admin writes need a recent login**: an admin session reads for its whole life, but a write
+     more than 5 minutes after its login answers 403 (`login_expired_for_writes`), so a browser
      session never holds more write power than a 5-minute admin token.
   6. The page sets a strict Content Security Policy (`default-src 'self'`, no inline script,
      `frame-ancestors 'none'`) and renders memory text as text, never as HTML: memories hold
      untrusted content.
+  7. Logins, logouts and every pin, feedback and forget from the inspector are rows of the access
+     log (`ui_login`, `ui_logout`, `ui_action`).
 
   Why a cookie and not a short-lived bearer token in the page's memory: the UI displays untrusted
   memory text, so script injection is the main risk, and an `HttpOnly` cookie cannot be read or
   carried away by script, while a bearer in JavaScript can be copied out and used elsewhere until it
   expires. Cross-site request forgery, the cookie's own risk, is closed by `SameSite=Strict`, the
-  CSRF header and the origin check together. `EventSource` cannot send an `Authorization` header but
+  origin check and the JSON body together. `EventSource` cannot send an `Authorization` header but
   sends same-origin cookies. The session is server-side state, revocable at once.
 - **Other web apps** (a host's web UI, such as Agentic Org's) never put agent-memory credentials in a
   browser: their back end calls agent-memory server to server with its own credential, over either

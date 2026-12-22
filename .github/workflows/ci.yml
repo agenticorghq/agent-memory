@@ -68,10 +68,11 @@ jobs:
         run: |
           cargo test --locked -p agent-memory-core --lib --test curator_context --test reconcile --test abstain_reasons
           cargo test --locked -p agent-memory-testkit --test feedback_turns --test reflect --test reader_pressure
+          cargo test --locked -p agent-memory-core --features testkit --test inspect
           cargo test --locked -p agent-memory-embed --lib
           cargo test --locked -p agent-memory-extract
           cargo test --locked -p agent-memory-cli
-          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test mcp_http --test slice1_hardening --test slice1_amp_vectors
+          cargo test --locked -p agent-memory-server --lib --test mcp_and_reconcile --test mcp_http --test inspect_http --test slice1_hardening --test slice1_amp_vectors
           cargo test --locked -p agent-memory-testkit --lib latency_store
           cargo test --locked -p agent-memory-bench --bin agent-memory-bench fleet
 

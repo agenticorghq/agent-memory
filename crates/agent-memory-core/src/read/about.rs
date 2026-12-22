@@ -724,7 +724,9 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     if !privacy.is_current(store.read()?.as_ref())? {
         return Ok(None);
     }
-    side_effects(ctx, input, &node, &shown)?;
+    if !ctx.meta.dry_run {
+        side_effects(ctx, input, &node, &shown)?;
+    }
     let rendered = text.render();
     if ctx.render_text() {
         out.text = rendered.clone();

@@ -15,7 +15,7 @@ use crate::redact::redact;
 use crate::runtime::lanes::Priority;
 use crate::sanitize::sanitize;
 use crate::storage::*;
-use crate::write::reconcile;
+use crate::write::reconcile::{self, Author};
 
 const WORKER_ID: &str = "curator-distill";
 const LEASE_MS: i64 = 120_000;
@@ -26,8 +26,10 @@ fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
     target.strip_prefix("e:")?.parse().ok().map(EpisodeRid)
 }
 
-fn format_transcript(messages: &[EpisodeMessage]) -> String {
+/// What the curator reads, and the messages it holds.
+fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<u32>) {
     let mut out = String::new();
+    let mut seqs = vec![];
     for m in messages {
         if m.injected || m.role == "tool" || m.source == crate::model::enums::Trust::External {
             continue;
@@ -50,15 +52,15 @@ fn format_transcript(messages: &[EpisodeMessage]) -> String {
         out.push_str(speaker);
         out.push_str("] ");
         out.push_str(text);
+        seqs.push(m.seq);
         if out.chars().count() >= MAX_TRANSCRIPT_CHARS {
             break;
         }
     }
     if out.chars().count() > MAX_TRANSCRIPT_CHARS {
-        out.chars().take(MAX_TRANSCRIPT_CHARS).collect()
-    } else {
-        out
+        out = out.chars().take(MAX_TRANSCRIPT_CHARS).collect();
     }
+    (out, seqs)
 }
 
 /// Distills up to `max_jobs` queued episode `Extract` jobs for one agent.
@@ -94,22 +96,22 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
         };
 
         // 1. Read episode messages from a short read snapshot (dropped before any CPU ML).
-        let transcript: Option<String> = {
+        let read = {
             let txn = store.read()?;
             match txn.episode(ep_rid)? {
                 None => None,
-                Some((_ep, mut msgs)) => {
+                Some((ep, mut msgs)) => {
                     let privacy = Privacy::load(&*txn)?;
                     msgs.retain(|m| !m.injected);
                     let hidden = privacy.hidden_episode_messages(&*txn, ep_rid, &msgs)?;
                     msgs.retain(|m| !hidden.contains(&m.seq));
-                    let transcript = format_transcript(&msgs);
-                    (!transcript.is_empty()).then_some(transcript)
+                    let (transcript, seqs) = format_transcript(&msgs);
+                    (!transcript.is_empty()).then_some((transcript, seqs, ep.session))
                 }
             }
         };
 
-        let Some(transcript) = transcript else {
+        let Some((transcript, seqs, session)) = read else {
             let l = lease.clone();
             engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
                 Ok(txn.finish(l.job, &l.token, &JobOutcome::Done)?)
@@ -131,7 +133,18 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             match outcome {
                 Ok(ref actions) if !actions.is_empty() => {
                     let sp = txn.savepoint()?;
-                    match reconcile::apply_observation_actions(txn, &transcript, actions, &ids, finish_now, "curator:episode") {
+                    let by = Author {
+                        name: "curator:episode",
+                        session: session.as_deref(),
+                    };
+                    let learned =
+                        reconcile::apply_observation_actions(txn, &transcript, actions, &ids, finish_now, by).and_then(|report| {
+                            for rid in &report.created {
+                                txn.put_evidence(*rid, ep_rid, &seqs)?;
+                            }
+                            Ok(report)
+                        });
+                    match learned {
                         Ok(report) => {
                             txn.finish(lease.job, &lease.token, &JobOutcome::Done)?;
                             let lessons = u64::from(report.added + report.procedures_upserted);

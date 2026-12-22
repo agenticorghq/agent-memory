@@ -387,8 +387,11 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
             txn.put_links(&links)?;
         }
         if !p.actions.is_empty() {
-            let report =
-                crate::write::reconcile::apply_actions_for_source(txn, &p.actions, &ctx.ids, ctx.now, "pipeline:consolidate", Some(&m))?;
+            let by = crate::write::reconcile::Author {
+                name: "pipeline:consolidate",
+                session: m.session.as_deref(),
+            };
+            let report = crate::write::reconcile::apply_actions_for_source(txn, &p.actions, &ctx.ids, ctx.now, by, Some(&m))?;
             conflicts_flagged += u64::from(report.conflicts_flagged);
             supersessions += u64::from(report.superseded);
         }

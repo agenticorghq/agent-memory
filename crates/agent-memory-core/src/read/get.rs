@@ -254,7 +254,9 @@ fn read(ctx: &mut Ctx, input: &GetInput) -> Result<Option<Output>, ApiError> {
         return Ok(None);
     }
     // A deliberate access: a use event of weight 0.5, written in the lane later (ingestion §3.8).
-    ctx.engine.side_effects.push(ctx.agent()?, opened);
+    if !ctx.meta.dry_run {
+        ctx.engine.side_effects.push(ctx.agent()?, opened);
+    }
     let mut o = Output::new(&out);
     o.text = Some(text.render());
     Ok(Some(o))

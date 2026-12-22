@@ -136,6 +136,7 @@ pub fn pinned(st: &State, rids: &[MemRid], now: Millis) -> Vec<MemRid> {
         .filter(|r| {
             let Some(m) = st.memories.get(r) else { return false };
             m.is_rule()
+                || m.tags.iter().any(|t| t == PINNED_TAG)
                 || m.valid_to.is_some_and(|t| t > now)
                 || identity.contains(r)
                 || st.mentions.get(r).into_iter().flatten().any(|x| watched.contains(&x.node))

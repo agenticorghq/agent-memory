@@ -180,6 +180,9 @@ pub(super) fn queue_side_effects(
     historical: bool,
     memories: &[(crate::model::memory::Memory, f64)],
 ) -> Result<(), ApiError> {
+    if ctx.meta.dry_run {
+        return Ok(());
+    }
     let scope = match (ctx.meta.trajectory.as_deref().filter(|t| !t.is_empty()), ctx.session_id()) {
         (Some(t), _) => Some(format!("t:{t}")),
         (None, Some(s)) => Some(format!("s:{s}")),

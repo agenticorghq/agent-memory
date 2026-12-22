@@ -542,7 +542,7 @@ impl Engine {
         let (report, _) = self
             .lanes
             .submit(agent, store, crate::runtime::lanes::Priority::Pipeline, move |txn| {
-                crate::write::reconcile::apply_observation_actions(txn, &obs_owned, &actions, &ids, now, "curator:local")
+                crate::write::reconcile::apply_observation_actions(txn, &obs_owned, &actions, &ids, now, "curator:local".into())
             })?;
         if report.conflicts_flagged > 0 || report.superseded > 0 {
             self.telemetry()

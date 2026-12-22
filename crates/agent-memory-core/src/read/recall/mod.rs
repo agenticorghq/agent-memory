@@ -758,7 +758,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         tr.reader_hold_us += trace::us(released.duration_since(acquired));
         tr.validation_us = trace::us(released.elapsed());
     }
-    if let Some(sid) = ctx.session_id().filter(|_| !historical) {
+    if let Some(sid) = ctx.session_id().filter(|_| !historical && !ctx.meta.dry_run) {
         ctx.engine.focus.touch(ctx.agent()?, &sid, &rule_seeds);
     }
     // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the

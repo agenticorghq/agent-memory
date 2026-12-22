@@ -37,6 +37,10 @@ serve:
   --listen <host:port|off>   --socket <path|off>   override the settings
   --mcp-http-listen <h:p>    enable standalone Streamable HTTP MCP (/mcp) on host:port (HTTPS by default)
   --mcp-http-no-tls          serve plaintext HTTP on loopback only (127.0.0.1/::1 behind Caddy/Tailscale)
+  --inspect-http-listen <h:p>  enable the memory inspector (API and page) on host:port (HTTPS by default);
+                             open it with: agent-memoryd ui login
+  --inspect-http-no-tls      plaintext HTTP for the inspector, on loopback only
+  --inspect-http-static <dir>  the built page to serve (apps/memory-ui/dist)
   --model-dir <dir>          the embedding model (build feature embed)
   --max-connections <n>      live connections over both listeners (default 1024; 0: no cap)
   --max-connections-per-ip <n>  live TLS connections per peer IP (default 64; 0: no cap)
@@ -171,6 +175,9 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     let mut tls: Option<Option<SocketAddr>> = None;
     let mut mcp_http_listen: Option<SocketAddr> = None;
     let mut mcp_http_no_tls = false;
+    let mut inspect_listen: Option<SocketAddr> = None;
+    let mut inspect_no_tls = false;
+    let mut inspect_static: Option<PathBuf> = None;
     let mut model: Option<PathBuf> = None;
     let mut max_conns: Option<usize> = None;
     let mut max_per_ip: Option<usize> = None;
@@ -230,6 +237,15 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
                 mcp_http_no_tls = true;
                 Ok(())
             }
+            Long("inspect-http-listen") => p
+                .value()
+                .map_err(|e| e.to_string())
+                .and_then(|v| parse_addr(&v.to_string_lossy()).map(|a| inspect_listen = Some(a))),
+            Long("inspect-http-no-tls") => {
+                inspect_no_tls = true;
+                Ok(())
+            }
+            Long("inspect-http-static") => p.value().map(|v| inspect_static = Some(v.into())).map_err(|e| e.to_string()),
             Long("download") => p.value().map_err(|e| e.to_string()).and_then(|v| {
                 let v = v.to_string_lossy().into_owned();
                 crate::model::DownloadMode::parse(&v)
@@ -302,6 +318,25 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
         cfg.mcp_http = Some(mcfg);
     } else if mcp_http_no_tls {
         return usage("--mcp-http-no-tls requires --mcp-http-listen");
+    }
+    if let Some(addr) = inspect_listen {
+        let mut icfg = match crate::inspect_http::InspectHttpConfig::from_file(&file) {
+            Ok(Some(existing)) => existing,
+            Ok(None) => crate::inspect_http::InspectHttpConfig {
+                http: crate::http::HttpConfig::new(addr),
+                static_dir: file.path("inspect_http.static_dir"),
+            },
+            Err(e) => return usage(&e),
+        };
+        icfg.http.listen = addr;
+        icfg.http.tls &= !inspect_no_tls;
+        icfg.static_dir = inspect_static.or(icfg.static_dir);
+        if let Err(e) = icfg.http.validate(crate::inspect_http::TABLE) {
+            return usage(&e);
+        }
+        cfg.inspect_http = Some(icfg);
+    } else if inspect_no_tls || inspect_static.is_some() {
+        return usage("--inspect-http-no-tls and --inspect-http-static require --inspect-http-listen");
     }
     cfg.model_dir = model;
     #[cfg(feature = "embed")]

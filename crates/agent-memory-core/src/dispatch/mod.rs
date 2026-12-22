@@ -153,12 +153,25 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
     };
     let mut render: Option<i32> = None;
     let mut authorized: Option<String> = None;
-    let result = run(engine, caller, spec, request, &mut meta, &mut render, &mut authorized, started);
+    let mut passive = false;
+    let result = run(
+        engine,
+        caller,
+        spec,
+        request,
+        &mut meta,
+        &mut render,
+        &mut authorized,
+        &mut passive,
+        started,
+    );
     let elapsed_f64 = started.elapsed().as_secs_f64() * 1e3;
     meta.elapsed_ms = started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
     match result {
         Ok(out) => {
-            record_ok_telemetry(engine, spec.name, authorized.as_deref(), request, &out.data, elapsed_f64);
+            if !passive {
+                record_ok_telemetry(engine, spec.name, authorized.as_deref(), request, &out.data, elapsed_f64);
+            }
             meta.status = out.status.unwrap_or(ResponseStatus::Completed) as i32;
             if let Some(r) = out.revision {
                 meta.revision = r;
@@ -187,9 +200,11 @@ pub fn handle(engine: &Engine, caller: &Caller, method: &str, request: &[u8]) ->
         }
         Err(e) => {
             let code_word = e.code.as_str_name().trim_start_matches("ERROR_CODE_").to_ascii_lowercase();
-            engine
-                .telemetry()
-                .record_verb(authorized.as_deref(), spec.name, elapsed_f64, Some(&code_word));
+            if !passive {
+                engine
+                    .telemetry()
+                    .record_verb(authorized.as_deref(), spec.name, elapsed_f64, Some(&code_word));
+            }
             let rendered = (render == Some(Render::Text as i32)).then(|| format!("error {code_word}: {}\n", e.message));
             let mut reply = reply::build(Some(spec), meta, Some(e.to_wire()), None, rendered);
             render_json(&mut reply, render);
@@ -257,6 +272,7 @@ fn run(
     meta_out: &mut ResponseMeta,
     render: &mut Option<i32>,
     authorized: &mut Option<String>,
+    passive: &mut bool,
     started: Instant,
 ) -> Result<Output, ApiError> {
     // decode
@@ -266,6 +282,8 @@ fn run(
     let raw = reply::RawRequest::decode(request).map_err(|_| ApiError::invalid("input", "the request does not decode"))?;
     let meta = raw.meta.unwrap_or_default();
     *render = meta.render;
+    // A read has nothing to write but its traces (use events, metrics), so `dry_run` leaves none.
+    *passive = meta.dry_run && !spec.writes;
     // limits
     limits::check_meta(&meta)?;
     // authorize

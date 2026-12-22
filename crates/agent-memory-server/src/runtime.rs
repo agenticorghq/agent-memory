@@ -48,6 +48,8 @@ pub struct ServeConfig {
     pub tls_listen: Option<Option<SocketAddr>>,
     /// Optional standalone Streamable HTTP MCP listener (off by default).
     pub mcp_http: Option<crate::mcp_http::McpHttpConfig>,
+    /// The inspector's door; `None` reads `[inspect_http]` of the configuration file.
+    pub inspect_http: Option<crate::inspect_http::InspectHttpConfig>,
     /// The rate limits on agent writes (ingestion §3.5): `None` keeps the defaults, `Some(None)`
     /// turns them off (the engine-capacity bench and tests that write in bulk).
     pub rate_limits: Option<Option<agent_memory_core::runtime::ratelimit::RateConfig>>,
@@ -70,6 +72,7 @@ impl ServeConfig {
             unix_socket: None,
             tls_listen: None,
             mcp_http: None,
+            inspect_http: None,
             rate_limits: None,
             test_delay: None,
             file: Default::default(),
@@ -85,9 +88,11 @@ pub struct Running {
     pub tls_addr: Option<SocketAddr>,
     pub mcp_http_addr: Option<SocketAddr>,
     pub mcp_http_tls: bool,
+    /// The inspector's door and its base URL.
+    inspect_http: Option<(crate::http::HttpListener, String)>,
     pub identity: ServerIdentity,
     listeners: Vec<Listener>,
-    mcp_http: Option<crate::mcp_http::McpHttpListener>,
+    mcp_http: Option<crate::http::HttpListener>,
     background: Arc<Background>,
     engine: Arc<Engine>,
     housekeeper: Arc<crate::fleet::Housekeeper>,
@@ -546,11 +551,26 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         None => (None, None, false),
     };
+    let inspect_cfg = match cfg.inspect_http {
+        Some(c) => Some(c),
+        None => crate::inspect_http::InspectHttpConfig::from_file(&cfg.file)?,
+    };
+    let inspect_http = match inspect_cfg {
+        Some(icfg) => {
+            let scheme = if icfg.http.tls { "https" } else { "http" };
+            let keys = crate::mcp_http::keys::store_path(&layout);
+            let l = crate::inspect_http::start(gateway.clone(), icfg, keys, &identity.current)?;
+            let url = format!("{scheme}://{}/", l.local_addr());
+            Some((l, url))
+        }
+        None => None,
+    };
     let listening: Vec<String> = unix_path
         .iter()
         .map(|p| format!("unix:{}", p.display()))
         .chain(tls_addr.map(|a| format!("tls://{a}")))
         .chain(mcp_http_addr.map(|a| format!("{}://{a}/mcp", if mcp_http_tls { "https" } else { "http" })))
+        .chain(inspect_http.iter().map(|(_, url)| url.clone()))
         .collect();
     let _ = lock.set_info(&listening.join(" "));
     Ok(Running {
@@ -560,6 +580,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         tls_addr,
         mcp_http_addr,
         mcp_http_tls,
+        inspect_http,
         identity,
         listeners,
         mcp_http,
@@ -586,7 +607,13 @@ impl Running {
                 self.mcp_http_addr
                     .map(|a| format!("{}://{a}/mcp", if self.mcp_http_tls { "https" } else { "http" })),
             )
+            .chain(self.inspect_http.iter().map(|(_, url)| url.clone()))
             .collect()
+    }
+
+    /// The inspector's address, when it is on.
+    pub fn inspect_http_addr(&self) -> Option<SocketAddr> {
+        self.inspect_http.as_ref().map(|(l, _)| l.local_addr())
     }
 
     /// Graceful shutdown: stop accepting, `GoAway{shutdown}` to every connection, let the
@@ -594,6 +621,9 @@ impl Running {
     pub fn shutdown(mut self) {
         if let Some(mut m) = self.mcp_http.take() {
             m.stop();
+        }
+        if let Some((mut l, _)) = self.inspect_http.take() {
+            l.stop();
         }
         for l in &mut self.listeners {
             l.stop();

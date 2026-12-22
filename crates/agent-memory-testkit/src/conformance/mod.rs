@@ -119,6 +119,11 @@ pub const CASES: &[(&str, Case)] = &[
     ("p1b_gaps_support_counts", gaps_cases::support_counts),
     // F1
     ("f1_feedback_marks", gaps_cases::feedback_marks),
+    (
+        "standing_reads_the_column_and_the_links",
+        inspect_cases::standing_reads_the_column_and_the_links,
+    ),
+    ("a_pinned_tag_pins", inspect_cases::a_pinned_tag_pins),
     // P1a-A1
     ("credential_records", credential_records),
     ("credential_import_is_idempotent", credential_import_is_idempotent),
@@ -153,6 +158,7 @@ mod credential_cases;
 mod gaps_cases;
 mod graph_cases;
 mod history_cases;
+mod inspect_cases;
 mod lexical_cases;
 mod p1b_cases;
 mod store_cases;

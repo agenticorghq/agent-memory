@@ -232,5 +232,30 @@ text = false   # Official release default: metadata-only (text fields replaced b
                # STRICT INVARIANT: every logged text string still passes through secret redaction first.
 ```
 
+### Memory Explorer (`[inspect_http]`)
+An opt-in page and JSON API for looking at what an agent remembers: live service numbers, the memory stream with time travel, the entity graph, where each memory came from, and a Recall lab. It has its own listener and is off by default ([pictures](plans/v2.2-ui-preview)).
+```sh
+(cd apps/memory-ui && npm ci && npm run build)      # once; writes the self-contained dist/
+agent-memoryd serve --inspect-http-listen 127.0.0.1:8444 --inspect-http-no-tls \
+  --inspect-http-static apps/memory-ui/dist
+agent-memoryd ui login                              # prints the address to open, good for one minute
+```
+The same as configuration, here for a network address:
+```toml
+[inspect_http]
+listen = "0.0.0.0:8444"                 # "off" is the default
+tls = true                              # tls = false is refused anywhere but 127.0.0.1 / ::1
+# tls_cert = "/path/to/fullchain.pem"   # without these the server's own pinned certificate is used
+# tls_key = "/path/to/privkey.pem"
+static_dir = "/opt/agent-memory/memory-ui"
+# allowed_origins = ["https://tools.example.com"]   # only for a page served from another address
+
+[dogfood]
+log = true                              # gives the overview its 1 h / 24 h / 7 d windows
+```
+- **Who sees what:** an admin sees every bank. An agent's `amk_` key or token sees its own bank and gets `403` for any other. Programs send `Authorization: Bearer <token>` to `/api/inspect/*`; the page holds an `HttpOnly` cookie instead ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)).
+- **Looking leaves no trace:** nothing opened or tried in the inspector changes what agents recall, the metrics or the logs. Pin, feedback and forget do change memory, and each is a row of the access log.
+- **Admin sessions** read for up to 8 hours and write for 5 minutes after the login; log in again to write.
+
 ### Direct AMP v1 Host Integration & Bank Cloning
 Hosts implementing the binary AMP v1 wire protocol directly (e.g., Unix socket `Hello` → P-256 `Auth` → `Call.json_request` / `Render::Json`, `AgentExport` streaming with `blake3` footer verification, and non-destructive bank cloning via `AgentImport(as_agent = "<new_bank_id>")`) can validate byte-exact framing against [docs/amp-v1-wire-vectors.md](amp-v1-wire-vectors.md) and [docs/fixtures/amp-v1-golden-vectors.json](fixtures/amp-v1-golden-vectors.json).

@@ -1,6 +1,5 @@
-//! The operations that belong to the server's own layer (P0 scope: `hello`, `schema`,
-//! `enroll start|poll`, `whoami`; with them `logout`, tokens, devices and enrollment approval,
-//! which share the credential state). Everything else goes to `Engine::handle`.
+//! The operations that belong to the server's own layer: `hello`, `schema`, `whoami`, `logout`,
+//! enrollment, tokens and devices, which share the credential state. The rest go to the engine.
 
 use agent_memory_core::{ApiError, Caller, CallerRole};
 use agent_memory_proto::catalogue::{self, MethodSpec};
@@ -39,6 +38,7 @@ pub fn handled(spec: &MethodSpec) -> bool {
             spec.name,
             "Hello"
                 | "Schema"
+                | "UiLogin"
                 | "EnrollStart"
                 | "EnrollPoll"
                 | "Whoami"
@@ -103,6 +103,7 @@ pub fn run(
         "AdminKeyRevoke" => admin_key_revoke(gw, who, input),
         "ModelList" | "ModelInstall" | "ModelUse" | "ModelGc" => crate::model::run(gw, spec, input),
         "TlsRotate" => tls_rotate(gw, who, input),
+        "UiLogin" => crate::inspect_http::session::ui_login(gw, who),
         "AgentDelete" => crate::admin_api::agent_delete(gw, who, input),
         "AgentUpload" => crate::admin_import::upload(gw, who, input),
         "AgentImport" => crate::admin_import::import(gw, who, input),

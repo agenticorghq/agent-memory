@@ -1,7 +1,7 @@
 //! `query` and `count` over the memories of one store: the filter applied exactly, then the
 //! structured filters, order and grouping of interfaces §8.11.
 
-use agent_memory_core::model::query::{compare, group_counts, text_matches};
+use agent_memory_core::model::query::{compare, group_counts, text_matches, Standing};
 use agent_memory_core::storage::*;
 
 use crate::state::State;
@@ -11,6 +11,23 @@ use crate::state::State;
 fn node_has_key(st: &State, rid: NodeRid, key: &str) -> bool {
     let c = st.canon(rid);
     st.node_keys.get(key).is_some_and(|v| v.iter().any(|n| st.canon(*n) == c))
+}
+
+fn stands(st: &State, m: &Memory, s: Standing, f: &MemoryFilter) -> bool {
+    let linked = |from: MemRid, kind, to: MemRid| st.links.contains_key(&(from, kind, to));
+    let admitted = |rid: &MemRid| st.memories.get(rid).is_some_and(|o| f.admits(o));
+    match s {
+        Standing::Superseded => {
+            st.memories.values().any(|n| n.supersedes == Some(m.rid))
+                || st.links.keys().any(|(_, k, to)| *k == LinkType::Supersedes && *to == m.rid)
+        }
+        Standing::Replaces(old) => m.supersedes == Some(old) || linked(m.rid, LinkType::Supersedes, old),
+        Standing::Contested => st
+            .links
+            .keys()
+            .filter(|(_, k, _)| *k == LinkType::Contradicts)
+            .any(|(from, _, to)| (*from == m.rid && admitted(to)) || (*to == m.rid && admitted(from))),
+    }
 }
 
 fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
@@ -75,6 +92,9 @@ fn matches(st: &State, m: &Memory, q: &MemoryQuery) -> bool {
         return false;
     }
     if q.anchor.as_ref().is_some_and(|a| m.source.as_ref().map(|x| &x.anchor) != Some(a)) {
+        return false;
+    }
+    if q.standing.is_some_and(|s| !stands(st, m, s, &q.filter)) {
         return false;
     }
     q.stale.is_none_or(|s| m.stale == s)

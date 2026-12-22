@@ -113,6 +113,8 @@ pub struct Gateway {
     tls: Option<Arc<crate::identity::TlsRotation>>,
     /// Round 37: `[dogfood] log`, the record of the agents' memory use.
     dogfood: Option<Arc<crate::dogfood::Log>>,
+    /// The inspector page's logins.
+    ui: crate::inspect_http::session::UiSessions,
     /// Test support: every call except `hello` waits this long first, so a test can hold calls in
     /// flight to exercise cancel, deadlines, back-pressure and shutdown.
     delay: std::time::Duration,
@@ -133,6 +135,7 @@ impl Gateway {
             background: None,
             tls: None,
             dogfood: None,
+            ui: Default::default(),
             delay: std::time::Duration::ZERO,
         }
     }
@@ -209,6 +212,10 @@ impl Gateway {
     /// The dogfood log, when `[dogfood] log` is on.
     pub fn dogfood(&self) -> Option<&Arc<crate::dogfood::Log>> {
         self.dogfood.as_ref()
+    }
+
+    pub fn ui(&self) -> &crate::inspect_http::session::UiSessions {
+        &self.ui
     }
 
     /// The TLS rotation handle, when the server has a TLS identity.
@@ -302,7 +309,8 @@ impl Gateway {
             Payload::Binary(b) => Some(b.to_vec()),
             Payload::Json(j) => decode_json(spec, j).ok(),
         };
-        if let Some(b) = bytes {
+        // A dry run is somebody looking, not the agent using its memory.
+        if let Some(b) = bytes.filter(|b| !peek_meta(b).dry_run) {
             log.call(spec.name, &b, &reply, ms, self.engine.now());
         }
         reply
