@@ -1,10 +1,10 @@
-//! INT8 against the file's own precision on the real models: embedding cosines, verifier scores,
+//! INT8 and INT16 against the file's own precision on the real models: embedding cosines, verifier scores,
 //! and (`--ignored`) a speed report. Skipped without `AGENT_MEMORY_MODEL_DIR`.
 
 use std::path::Path;
 use std::time::Instant;
 
-use agent_memory_core::ports::{Embedder, Purpose, Verifier};
+use agent_memory_core::ports::{Embedder, Purpose, Verifier, VerifierScores};
 use agent_memory_embed::{model_or_skip, verifier::BertVerifier, EmbedConfig, GraniteEmbedder, WeightQuant};
 
 const PEOPLE: [&str; 3] = ["Ada", "Tomás", "Inês"];
@@ -67,6 +67,43 @@ fn int8_embeddings_stay_within_a_cosine_of_0_995() {
     assert!(min >= 0.995, "minimum cosine {min}");
 }
 
+/// A pair's score must not depend on how its weights are rounded, which pairs share its pass, or
+/// whether it was scored before.
+#[test]
+fn int16_verifier_scores_match_exact_weights_in_any_batch() {
+    let Some(dir) = std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV) else {
+        eprintln!("SKIPPED: int16_verifier_scores_match_exact_weights_in_any_batch: no verifier directory");
+        return;
+    };
+    let load = |quant, threads| BertVerifier::load(Path::new(&dir), 160, threads, quant).expect("load the verifier");
+    let texts = sentences();
+    let pairs: Vec<(&str, &str)> = (0..texts.len())
+        .flat_map(|i| [1, 5, 18].map(|step| (texts[i].as_str(), texts[(i + step) % texts.len()].as_str())))
+        .collect();
+    let exact = load(WeightQuant::Bf16, 2).verify(&pairs).expect("verify");
+    let int16 = load(WeightQuant::Int16, 3);
+    let far = |a: &VerifierScores, b: &VerifierScores| {
+        [
+            a.absent - b.absent,
+            a.support - b.support,
+            a.contradict - b.contradict,
+            a.context_only - b.context_only,
+            a.supersedes - b.supersedes,
+        ]
+        .iter()
+        .fold(0.0f32, |m, d| m.max(d.abs()))
+    };
+    let one_by_one: Vec<VerifierScores> = pairs.iter().map(|p| int16.verify(&[*p]).expect("verify")[0]).collect();
+    let together = load(WeightQuant::Int16, 1).verify(&pairs).expect("verify");
+    let again = int16.verify(&pairs).expect("verify");
+    let most = |a: &[VerifierScores], b: &[VerifierScores]| a.iter().zip(b).map(|(a, b)| far(a, b)).fold(0.0f32, f32::max);
+    let (rounding, batch) = (most(&exact, &together), most(&one_by_one, &together));
+    eprintln!("INT16_SCORES | n={} rounding={rounding:.6} batch={batch:.6}", pairs.len());
+    assert!(rounding < 0.01, "14-bit weights moved a score by {rounding}");
+    assert!(batch < 1e-4, "the batch moved a score by {batch}");
+    assert_eq!(most(&one_by_one, &again), 0.0);
+}
+
 fn p50_p95(mut run: impl FnMut()) -> (f64, f64) {
     run();
     let mut ms: Vec<f64> = (0..60)
@@ -89,12 +126,8 @@ fn weight_quant_speed() {
         "Where does Ada keep the spare keys?",
         "Ada keeps the spare keys in the blue tin. ".repeat(12),
     );
-    let pair = (
-        short,
-        "The spare keys are kept inside the blue tin on the top pantry shelf, behind the flour.",
-    );
     println!("lanes {}", agent_memory_embed::simd_f32_lanes());
-    for quant in [WeightQuant::Bf16, WeightQuant::Int8] {
+    for quant in [WeightQuant::Bf16, WeightQuant::Int16, WeightQuant::Int8] {
         for threads in [1, 2] {
             let g = embedder(&dir, quant, threads);
             for (name, text) in [("short", short), ("long", long.as_str())] {
@@ -105,7 +138,18 @@ fn weight_quant_speed() {
             drop(g);
             let v = BertVerifier::load(Path::new(&verifier), 160, threads, quant).expect("load the verifier");
             for n in [1, 6] {
-                let (p50, p95) = p50_p95(|| drop(v.verify(&vec![pair; n]).expect("verify")));
+                let mut shelf = 0;
+                let (p50, p95) = p50_p95(|| {
+                    // New texts each time: the verifier remembers the scores of recent pairs.
+                    let texts: Vec<String> = (0..n)
+                        .map(|_| {
+                            shelf += 1;
+                            format!("The spare keys are kept inside the blue tin on pantry shelf {shelf}, behind the flour.")
+                        })
+                        .collect();
+                    let pairs: Vec<(&str, &str)> = texts.iter().map(|t| (short, t.as_str())).collect();
+                    drop(v.verify(&pairs).expect("verify"));
+                });
                 println!("verifier {quant:?} threads={threads} pairs={n} p50={p50:.2} p95={p95:.2} ms");
             }
         }

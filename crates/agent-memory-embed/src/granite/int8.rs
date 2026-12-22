@@ -8,10 +8,12 @@
 //! The byte goes straight into an f32 mantissa: `0x3F80_0000 | byte << 15` is `1.5 + q / 256`, so a
 //! weight costs a shift, an `and` and an `or`, with no integer-to-float conversion. The kernel sums
 //! `x * (1.5 + q / 256)`; the epilogue takes `1.5 * sum(x)` off and multiplies by `256 * scale`.
+//! x86-64 multiplies the same words in integers instead: see [`super::pairs`].
 
 use pulp::{Arch, Simd, WithSimd};
 
 use super::pack::PackedInput;
+use super::pairs::{self, Matmul};
 
 const BYTE: u32 = 0x007F_8000;
 const ONE: u32 = 0x3F80_0000;
@@ -19,8 +21,9 @@ const BIAS: f32 = 1.5;
 
 pub(crate) struct Int8Weight {
     data: Vec<u32>,
-    /// `256 * scale` per output.
-    gain: Vec<f32>,
+    scale: Vec<f32>,
+    /// `Some` when the integer kernel runs these weights: see [`pairs::input_limit`].
+    pub(super) input_limit: Option<f32>,
     pub(super) outputs: usize,
     pub(super) depth: usize,
     pub(super) tile_n: usize,
@@ -34,25 +37,30 @@ impl Int8Weight {
         let (half, steps) = (tile_n / 2, depth.div_ceil(2));
         // 0x80 is q = 0: the padding of an odd depth.
         let mut data = vec![0x8080_8080u32; outputs / tile_n * steps * half];
-        let mut gain = Vec::with_capacity(outputs);
+        let mut scales = Vec::with_capacity(outputs);
+        let mut largest = 0u64;
         let mut row = vec![0.0f32; depth];
         for o in 0..outputs {
             fill(o, &mut row);
-            let max = row.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-            let scale = if max > 0.0 { max / 127.0 } else { 1.0 };
-            gain.push(scale * 256.0);
+            let scale = pairs::step(&row, 127.0);
+            scales.push(scale);
+            let mut squares = 0u64;
             let (block, j) = (o / tile_n, o % tile_n);
             let words = &mut data[block * steps * half..(block + 1) * steps * half];
             for (k, &w) in row.iter().enumerate() {
-                let byte = ((w / scale).round().clamp(-127.0, 127.0) as i32 + 128) as u32;
+                let q = (w / scale).round().clamp(-127.0, 127.0) as i32;
+                squares += u64::from(q.unsigned_abs()).pow(2);
+                let byte = (q + 128) as u32;
                 let shift = 8 * (2 * (k % 2) + j / half);
                 let word = &mut words[k / 2 * half + j % half];
                 *word = *word & !(0xFF << shift) | byte << shift;
             }
+            largest = largest.max(squares);
         }
         Self {
             data,
-            gain,
+            scale: scales,
+            input_limit: pairs::supports(tile_n).then(|| pairs::input_limit(largest)),
             outputs,
             depth,
             tile_n,
@@ -62,28 +70,22 @@ impl Int8Weight {
     /// `y[t, blocks] (+)= x * W^T` for a contiguous range of output tiles.
     pub(super) fn run_block_range(&self, xp: &PackedInput, blocks: std::ops::Range<usize>, y: &mut [f32], y_stride: usize, add: bool) {
         let tile_len = self.depth.div_ceil(2) * self.tile_n / 2;
-        Arch::new().dispatch(Matmul {
+        let matmul = Matmul {
             xp,
             tiles: &self.data[blocks.start * tile_len..blocks.end * tile_len],
-            gain: &self.gain[blocks.start * self.tile_n..blocks.end * self.tile_n],
+            gain: &self.scale[blocks.start * self.tile_n..blocks.end * self.tile_n],
             depth: self.depth,
             tile_n: self.tile_n,
             y,
             y_stride,
             add,
-        });
+        };
+        if xp.rounded() {
+            pairs::run::<true>(matmul);
+        } else {
+            Arch::new().dispatch(matmul);
+        }
     }
-}
-
-struct Matmul<'a> {
-    xp: &'a PackedInput,
-    tiles: &'a [u32],
-    gain: &'a [f32],
-    depth: usize,
-    tile_n: usize,
-    y: &'a mut [f32],
-    y_stride: usize,
-    add: bool,
 }
 
 impl WithSimd for Matmul<'_> {
@@ -169,9 +171,9 @@ fn micro<const MR: usize, S: Simd>(simd: S, x: &[f32], tile: &[S::u32s], gain: &
     }
     for r in 0..MR {
         let dst = S::as_mut_simd_f32s(&mut y[r * y_stride..r * y_stride + 2 * S::F32_LANES]).0;
-        let bias = simd.splat_f32s(BIAS * sum[r]);
+        let (bias, rescale) = (simd.splat_f32s(BIAS * sum[r]), simd.splat_f32s(256.0));
         for (i, acc) in [lo[r], hi[r]].into_iter().enumerate() {
-            let v = simd.mul_f32s(simd.sub_f32s(acc, bias), gain[i]);
+            let v = simd.mul_f32s(simd.mul_f32s(simd.sub_f32s(acc, bias), rescale), gain[i]);
             dst[i] = if add { simd.add_f32s(dst[i], v) } else { v };
         }
     }
@@ -192,7 +194,7 @@ fn scalar(m: Matmul<'_>) {
                         let q = (word >> (8 * (2 * (k % 2) + j / half)) & 0xFF) as i32 - 128;
                         acc = x[k * mr + r].mul_add(q as f32, acc);
                     }
-                    let v = acc * gain[j] / 256.0;
+                    let v = acc * gain[j];
                     let dst = &mut m.y[(t + r) * m.y_stride + b * m.tile_n + j];
                     *dst = if m.add { *dst + v } else { v };
                 }
@@ -241,14 +243,18 @@ mod tests {
                     let x = values(tokens * depth, 19);
                     let want = reference(&x, &w, tokens, outputs, depth);
                     let mut xp = PackedInput::new();
-                    xp.pack(&x, tokens, depth);
-                    let mut got = vec![1.0f32; tokens * outputs];
-                    packed.run_block_range(&xp, 0..outputs / tile_n, &mut got, outputs, true);
-                    for (g, r) in got.iter().zip(&want) {
-                        assert!(
-                            (g - 1.0 - r).abs() < 1e-3,
-                            "tile {tile_n} tokens {tokens} depth {depth}: {g} vs {r}"
-                        );
+                    let mut limits = vec![None];
+                    limits.extend(packed.input_limit.map(Some));
+                    for limit in limits {
+                        xp.pack(&x, tokens, depth, limit);
+                        let mut got = vec![1.0f32; tokens * outputs];
+                        packed.run_block_range(&xp, 0..outputs / tile_n, &mut got, outputs, true);
+                        for (g, r) in got.iter().zip(&want) {
+                            assert!(
+                                (g - 1.0 - r).abs() < 1e-3,
+                                "tile {tile_n} tokens {tokens} depth {depth} limit {limit:?}: {g} vs {r}"
+                            );
+                        }
                     }
                 }
             }
@@ -259,7 +265,7 @@ mod tests {
     fn a_row_of_zeros_stays_zero() {
         let w = Int8Weight::quantize(8, 3, 8, |_, row| row.fill(0.0));
         let mut xp = PackedInput::new();
-        xp.pack(&[3.0, -7.0, 11.0], 1, 3);
+        xp.pack(&[3.0, -7.0, 11.0], 1, 3, w.input_limit);
         let mut y = vec![9.0f32; 8];
         w.run_block_range(&xp, 0..1, &mut y, 8, false);
         assert!(y.iter().all(|v| v.abs() < 1e-2), "{y:?}");
