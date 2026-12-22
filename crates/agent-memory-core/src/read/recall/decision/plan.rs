@@ -38,6 +38,7 @@ impl<'a> Plan<'a> {
             _ => match read(query) {
                 Some(Intent::Label) if code => Intent::Browse,
                 Some(intent) => intent,
+                None if !code && body.contains(['?', '？', '؟']) => Intent::Question,
                 None if words <= LABEL_WORDS && !code => Intent::Label,
                 None => Intent::Browse,
             },
@@ -96,6 +97,7 @@ mod tests {
             ("Где коробка?", Intent::Question),
             ("箱はどこですか？", Intent::Question),
             ("松の箱", Intent::Label),
+            ("Where is the pine box? I need it today.", Intent::Question),
             ("Refactor the login page, add tests and then open a pull request", Intent::Browse),
         ] {
             assert_eq!(intent(query, None), want, "{query}");

@@ -35,6 +35,9 @@ Install the pinned local CPU models into the server's content-addressed cache (`
 agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
 
 # System-1 5-class decision encoder:
+# - `verifier-v4.2-multilingual` (253 MB tar) and `verifier-v4.2` (92 MB): answer fewer questions that memory
+#   cannot answer, and tell questions from labels and tasks in any language. Same size and speed as v4.1 and v4.
+#   Results: docs/plans/v2.2-answerability-results.md
 # - `verifier-v4.1-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; calibrated from `verifier-v4`, 166/176 blind m19-independent + 100% ES/PT Pool B; native EN/ES/PT/FR/DE + 100 languages)
 # - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
 # - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
@@ -45,7 +48,7 @@ agent-memoryd model install --name verifier-v4.1-multilingual --from ~/.cache/ag
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.1-multilingual` (falling back to `verifier-v4-multilingual`, then `verifier-v4`, then `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.2-multilingual` (falling back to `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 

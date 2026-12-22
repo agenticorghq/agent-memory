@@ -12,17 +12,20 @@ answer. This script adds such pairs and keeps the rest of the model where it was
     sentence, so the same sentence no longer answers. Another question about the same cut sentence
     stays answerable, so a hole in the text is no clue. The same sets give near misses: the sentence
     of the paragraph that is closest to the question and does not answer it.
+  * The same statement about something else: `answerability/siblings.txt`, another person in the
+    handwritten items, and another name in the public ones.
 
 A third part teaches the verifier to tell what kind of request a query is, in any language: a bare
-label, a question, a comparison of dates or a request to browse (which a plain statement also is). Recall asks for it with the pair
-(query, "[intent]"), and the first four classes stand for the kinds (`answerability/intent.txt`).
+label, a question, a comparison of dates or a request to browse (which a plain statement also is). Recall
+asks for it with the pair (query, "[intent]"), and the first four classes stand for the kinds
+(`answerability/intent.txt`).
 
 The older training data (`train.py`) is mixed in, with the starting checkpoint as teacher, so that
 `contradicts`, `context_only` and `supersedes` keep their meaning. So are pairs of public statements in
 all languages, for which only the teacher's answer counts. `answerability/dev.txt` is never
 trained on. No persona or benchmark file is read.
 
-    answerability.py --base <checkpoint> --out <dir> [--lang en] [--epochs 2]
+    answerability.py --base <checkpoint> --out <dir> [--lang en] [--epochs 1]
 """
 
 from __future__ import annotations
@@ -90,9 +93,35 @@ def handwritten(items, names, copies: int, rng: random.Random):
                 if rng.random() < 0.15:
                     q = q.rstrip("?")
                 rows.append((q, body, y))
-            other = rng.choice(texts)
+            q, other = rng.choice(yes), rng.choice(texts)
             if other != text:
-                rows.append((fill(rng.choice(yes)), fill(other), ABSENT))
+                rows.append((fill(q), fill(other), ABSENT))
+            if "{N}" in q and "{N}" in text:
+                k = rng.choice([k for k in names if k not in (n, m)])
+                rows.append((fill(q), text.replace("{N}", k).replace("{M}", m), ABSENT))
+    return rows
+
+
+def siblings(langs, names, copies: int, rng: random.Random):
+    """A question about one thing with a statement about it, and with the same one about another thing."""
+    rows = []
+    for line in (HERE / "siblings.txt").read_text().splitlines():
+        lang, *parts = line.split(" | ")
+        if lang not in langs:
+            continue
+        things, values, statements, questions = (p.split("; ") for p in parts)
+        for _ in range(copies * 4):
+            n, m = rng.sample(names, 2)
+            (x, y), (v, w) = rng.sample(things, 2), rng.sample(values, 2)
+
+            def fill(s, thing, value=""):
+                s = s.replace("{X}", thing).replace("{V}", value).replace("{N}", n).replace("{M}", m)
+                return s[0].upper() + s[1:] if s[0].isalpha() else s
+
+            for q in rng.sample(questions, 2):
+                s = rng.choice(statements)
+                q = fill(q, x)[: -1 if rng.random() < 0.15 else None]
+                rows += [(q, fill(s, x, v), SUPPORTS), (q, fill(s, y, w), ABSENT)]
     return rows
 
 
@@ -135,6 +164,29 @@ def cut_answers(rows, limit: int, rng: random.Random):
         others = [o for o in qs if o[2] in short and o[2] != answer and o[2] not in answer and answer not in o[2]]
         if others:
             out.append((rng.choice(others)[0], short, SUPPORTS))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def renamed(rows, limit: int, rng: random.Random):
+    """The answering sentence, about something else: a name that it shares with the question is replaced by
+    another one. In half of the pairs the question gets the new name too, and then it is answered."""
+    out, spare = [], None
+    for r in rng.sample(rows, min(len(rows), limit * 6)):
+        found = r["answers"]["text"] and sentence_at(r["context"], r["answers"]["answer_start"][0])
+        if not found or not 30 <= len(found[1]) <= 300:
+            continue
+        q, s = r["question"].strip(), found[1]
+        in_question = q.split()[1:]
+        names = [w for w in re.findall(r"\w{4,}", s) if w[0].isupper() and w in in_question and w not in r["answers"]["text"][0]]
+        if not names:
+            continue
+        name = max(names, key=len)
+        if spare and spare not in s + q:
+            both = len(out) % 2
+            out.append((q.replace(name, spare) if both else q, s.replace(name, spare), SUPPORTS if both else ABSENT))
+        spare = name
         if len(out) >= limit:
             break
     return out
@@ -321,9 +373,9 @@ def kinds(model, tok, rows):
     return {"right": len(rows) - len(wrong), "of": len(rows)}
 
 
-def save(model, args, before, after):
+def save(model, args, out: Path, before, after):
     """The tensor types of the starting checkpoint (BF16 word vectors in the multilingual one)."""
-    start, out = Path(args.base), Path(args.out)
+    start = Path(args.base)
     out.mkdir(parents=True, exist_ok=True)
     types = {k: v.dtype for k, v in load_file(str(start / "model.safetensors")).items()}
     state = model.state_dict()
@@ -339,11 +391,12 @@ def main():
     ap.add_argument("--base", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--lang", default="en,es,pt", help="en trains on English only")
-    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--cut", type=int, default=24000, help="cut-answer pairs in all")
-    ap.add_argument("--near", type=int, default=8000, help="near misses and answers in all")
+    ap.add_argument("--cut", type=int, default=20000, help="cut-answer pairs in all")
+    ap.add_argument("--near", type=int, default=6000, help="near misses and answers in all")
+    ap.add_argument("--renamed", type=int, default=8000, help="pairs with another name in all")
     ap.add_argument("--old", type=int, default=12000, help="pairs of the older training data in all")
     ap.add_argument("--pairs", type=int, default=8000, help="pairs of statements without a label in all")
     ap.add_argument("--keep", type=float, default=3.0, help="weight of the starting checkpoint's answers on the older data")
@@ -358,7 +411,9 @@ def main():
 
     items = [i for l in langs for i in read_items(HERE / f"{l}.txt")]
     new = handwritten(items, NAMES, args.copies, rng)
-    print(f"handwritten {len(items)} statements, {len(new)} pairs", flush=True)
+    alike = siblings(langs, NAMES, args.copies, rng)
+    print(f"handwritten {len(items)} statements, {len(new)} pairs, and {len(alike)} about things of a kind", flush=True)
+    new += alike
     sources = [("rajpurkar/squad_v2", None)]
     if multi:
         sources += [("nunorc/squad_v1_pt", None), ("avacaondata/sqac_fixed", None), ("google-research-datasets/tydiqa", "secondary_task")]
@@ -367,8 +422,9 @@ def main():
         public.append(parquet(repo, config, "train"))
         got = cut_answers(public[-1], args.cut // len(sources), rng)
         near = near_misses(public[-1], args.near // len(sources), rng)
-        print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers", flush=True)
-        new += got + near
+        other = renamed(public[-1], args.renamed // len(sources), rng)
+        print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
+        new += got + near + other
 
     asked = intents(langs, items, public, rng)
     print(f"kinds of request: {len(asked)} queries", flush=True)
@@ -445,7 +501,7 @@ def main():
                 print(f"  epoch {epoch + 1} step {step} loss {total / step:.4f} {time.time() - t0:.0f}s", flush=True)
         print(f"after epoch {epoch + 1} ({time.time() - t0:.0f}s):")
         after = evaluate()
-        save(model, args, before, after)
+        save(model, args, Path(args.out) / f"epoch-{epoch + 1}", before, after)
 
 
 if __name__ == "__main__":
