@@ -190,7 +190,7 @@ pub const VERIFIER_V4_2_MULTILINGUAL: Manifest = Manifest {
         ModelFile {
             name: WEIGHTS,
             size: 235_994_092,
-            blake3: "f3e68427e39ae338623014903125018a7d54bb5da3ae2082575c00e8bc7b0ab6",
+            blake3: "4da77da1f8ec91b2f99083843a9c729df30638da83a2ede8b8aa8e498cfc4d58",
         },
         VERIFIER_V4_1_MULTILINGUAL.files[2],
     ],

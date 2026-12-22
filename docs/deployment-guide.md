@@ -107,8 +107,9 @@ already held. Rules, external and pinned memories, events and forgotten people a
   them in memory.
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
-### Profile B · Strict Standalone Recall (`174/176 = 98.86%` Blind Accuracy, `0` Unsupported)
-- **Live `Recall`:** `~13.2 ms` p50 (`verifier-v4` verifies answers & abstentions synchronously on read + asynchronously on write, clearing the `>= 173/176` standalone release gate).
+### Profile B · Recall That Checks Every Answer
+- **Live `Recall`:** about `40 ms` p50 on AVX2 and `20 ms` with AVX-512. The verifier reads each candidate before
+  Recall answers, so fewer questions that memory cannot answer get an answer: @@B@@
 
 ```toml
 [recall]
