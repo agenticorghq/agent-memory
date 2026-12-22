@@ -71,8 +71,14 @@ fn main() {
             }
             if let Some(dir) = &verifier {
                 let v = BertVerifier::load(dir, 160, threads, WeightQuant::VERIFIER.or_env()).expect("verifier");
-                let pairs = vec![(SHORT, "Ana moved to search in March, and Bo leads billing now."); 4];
+                let mut n = 0;
                 report(&format!("busy {busy} threads {threads} verify 4 pairs"), || {
+                    // New texts each time: the verifier remembers the scores of recent pairs.
+                    let texts: Vec<String> = (n..n + 4)
+                        .map(|i| format!("Ana moved to search in March, and Bo leads billing now ({i})."))
+                        .collect();
+                    n += 4;
+                    let pairs: Vec<(&str, &str)> = texts.iter().map(|t| (SHORT, t.as_str())).collect();
                     v.verify(&pairs).expect("verify");
                 });
             }

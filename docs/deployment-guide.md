@@ -63,7 +63,7 @@ unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~90 MiB with INT
 quant = "int8"               # "bf16" holds the original weights at twice the size
 
 [recall]
-# verifier_quant = "int8"   # default "bf16" (exact weights): about 30 MiB more while loaded, and more accurate
+# verifier_quant = "bf16"   # exact weights: slower, and about 20 MiB more while loaded. Default "int16" stays within 0.006 of their scores
 verify_on_read = false
 verifier_unload_after_minutes = 15  # Load on the first background check, unload after 15m idle; 0 = always loaded
 
@@ -146,8 +146,8 @@ CPUWeight=1000
 ```
 
 In a container, raise its CPU shares. If you do this, `[embedding] query_threads = 1` also helps: in
-our test the loaded p95 was 45 ms, against 60 ms with neither setting. Without the extra weight, keep
-the default of two threads. Numbers are in [v2.2 results](plans/v2.2-results.md).
+our test the loaded p95 was 29 ms, against 57 ms with neither setting. Without the extra weight, keep
+the default of two threads. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-faster-recall).
 
 ---
 

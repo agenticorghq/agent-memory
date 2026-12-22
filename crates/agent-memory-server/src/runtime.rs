@@ -413,9 +413,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             .or(cached_verifier)
             .filter(|p| !p.as_os_str().is_empty())
     } {
-        // Bound verifier thread pool to 2 threads (matching rerank_loader.rs::THREADS) so
-        // 2-vCPU containers never oversubscribe across Granite + SQLite + Verifier.
-        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(2));
+        // Pairs are scored side by side, after the query's embedding is done: every core up to 4 helps.
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
         use agent_memory_embed::managed_verifier::{ManagedVerifier, DEFAULT_UNLOAD_AFTER, VERIFIER_UNLOAD_MINUTES_ENV};
         // Reads that verify need the model at once; background work can wait for it to load.
         let default = if engine.recall_config().verify_on_read {
