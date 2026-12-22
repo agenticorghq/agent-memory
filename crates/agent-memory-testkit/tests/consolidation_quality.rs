@@ -1,12 +1,12 @@
 //! How well background consolidation keeps a growing bank tidy, on labelled memories
-//! (`data/consolidation.txt`) and the real models.
+//! (`data/consolidation.txt`, `data/consolidation-2.txt`) and the real models.
 //!
 //! The old half of every pair is written first, then all the other facts, then the new half, so by
 //! the time the new half arrives its partner is no longer among the newest memories about the
 //! entity. The report counts what was tidied and what was damaged.
 //!
 //! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. [AGENT_MEMORY_CURATOR_DIR=..]
-//! [SPLIT=held] cargo test --release -p agent-memory-testkit --test consolidation_quality --
+//! [SPLIT=dev|held|dev2|held2] cargo test --release -p agent-memory-testkit --test consolidation_quality --
 //! --ignored --nocapture`
 #![forbid(unsafe_code)]
 
@@ -22,7 +22,7 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
 
-const DATA: &str = include_str!("data/consolidation.txt");
+const DATA: &str = concat!(include_str!("data/consolidation.txt"), include_str!("data/consolidation-2.txt"));
 const AGENT: &str = "agt_tidy";
 const T0: i64 = 1_760_000_000_000;
 

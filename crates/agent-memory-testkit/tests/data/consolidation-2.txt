@@ -1,0 +1,485 @@
+# A second, larger set of labelled memories for `consolidation_quality.rs`, in the format of
+# `consolidation.txt`. Written on 2026-12-22 before anything was changed or trained for it, because the
+# first set was no longer blind and held only eight outdated facts and eight conflicts per half.
+# Every entity has near misses: facts whose values look alike (two numbers, two dates, two people) but
+# which answer different questions.
+
+@ dev2 Pelican router
+~ The Pelican router drops idle connections after 90 seconds. | Connections that stay idle for 90 seconds are closed by the Pelican router.
+> The Pelican router listens on port 7001. | We moved the Pelican router to port 7443 yesterday.
+> Dario Benetti maintains the Pelican router. | Since March, Yuki Amano maintains the Pelican router instead of Dario Benetti.
+! The capacity plan says the Pelican router handles 12,000 requests per second. | The load test report says the Pelican router tops out at 8,000 requests per second.
+! According to the diagram, the Pelican router sits behind two load balancers. | The network inventory lists only one load balancer in front of the Pelican router.
+- The Pelican router serves its metrics on port 9090.
+- Dario Benetti wrote the first version of the Pelican router in 2019.
+- The Pelican router retries a failed request twice.
+- The Pelican router reloads its routes every 30 seconds.
+- The Pelican router runs in Dublin and Warsaw.
+- The Pelican router only accepts TLS 1.3.
+- The Pelican router refuses request bodies above 5 MB.
+- The Pelican router is deployed on Tuesdays.
+
+@ dev2 Hanna Keskinen
+~ Hanna Keskinen gets migraines from strong perfume. | Strong perfume gives Hanna Keskinen a migraine.
+> Hanna Keskinen lives in Turku. | Hanna Keskinen moved to Tampere last weekend.
+> Hanna Keskinen is a junior architect. | Hanna Keskinen was promoted to senior architect in October.
+! The guest list says Hanna Keskinen is bringing one guest. | The caterer has Hanna Keskinen down for three guests.
+! The HR system shows Hanna Keskinen's birthday as 2 April. | On her profile page Hanna Keskinen's birthday is 12 April.
+- Hanna Keskinen grew up in Oulu.
+- Hanna Keskinen's wedding anniversary is on 9 April.
+- Hanna Keskinen has a sister in Helsinki.
+- Hanna Keskinen cycles to work.
+- Hanna Keskinen drinks green tea in the morning.
+- Hanna Keskinen dislikes phone calls.
+- Hanna Keskinen is on leave from 20 to 27 December.
+- Hanna Keskinen mentors two interns.
+
+@ dev2 Cobaltine billing service
+~ The Cobaltine billing service sends invoices on the first of the month. | Invoices go out from the Cobaltine billing service on the 1st of every month.
+> The Cobaltine billing service stores its data in MongoDB. | The Cobaltine billing service now stores its data in PostgreSQL, MongoDB is gone.
+> The Cobaltine billing service charges a late fee of 10 euros. | From this quarter on, the late fee in the Cobaltine billing service is 15 euros.
+! The API docs say the Cobaltine billing service allows 60 calls per minute. | The gateway configuration limits the Cobaltine billing service to 100 calls per minute.
+! The security review says the Cobaltine billing service encrypts backups. | The backup report shows that the Cobaltine billing service writes its backups unencrypted.
+- The Cobaltine billing service sends a first reminder after 14 days.
+- The Cobaltine billing service rounds amounts to two decimals.
+- The Cobaltine billing service sends its events to Kafka.
+- The Cobaltine billing service charges 2 euros for a paper invoice.
+- The Cobaltine billing service supports euros, dollars and Swiss francs.
+- The Cobaltine billing service was audited in May.
+- The Cobaltine billing service keeps invoices for ten years.
+- Ravi Deshmukh is the product owner of the Cobaltine billing service.
+
+@ dev2 greenhouse
+~ The greenhouse has to be watered twice a day in July. | In July the greenhouse needs water two times each day.
+> The greenhouse is heated to 18 degrees at night. | We turned the night heating in the greenhouse down to 15 degrees.
+> The key to the greenhouse hangs in the garage. | The key to the greenhouse is no longer in the garage, it is under the blue pot now.
+! The label on the frame says the greenhouse glass is 4 mm thick. | The supplier's offer describes the greenhouse glass as 6 mm thick.
+! The plan shows the greenhouse as 3 metres wide. | Measured with the tape, the greenhouse is 2.6 metres wide.
+- The greenhouse is aired when it gets warmer than 28 degrees.
+- The spare fuse for the greenhouse is in the garage.
+- The greenhouse door sticks in wet weather.
+- The greenhouse has room for forty tomato plants.
+- The greenhouse was built in 2015.
+- The greenhouse gets its water from the rain barrel.
+- The orchids stand on the left side of the greenhouse.
+- The greenhouse is cleaned every spring.
+
+@ dev2 Orla Fitzgerald
+~ Orla Fitzgerald only reads mail in the mornings. | Orla Fitzgerald checks her mail in the morning and not later in the day.
+> Orla Fitzgerald is learning Danish. | Orla Fitzgerald has given up Danish and is learning Polish now.
+> Orla Fitzgerald's phone extension is 214. | Orla Fitzgerald got a new phone extension, it is 380.
+! The travel request says Orla Fitzgerald flies to Madrid on 6 May. | The ticket for Orla Fitzgerald's flight to Madrid is dated 8 May.
+! The org chart shows Orla Fitzgerald reporting to Pascal Wendt. | In the payroll system Orla Fitzgerald's manager is Amira Saleh.
+- Orla Fitzgerald speaks Irish at home.
+- Orla Fitzgerald's office is room 214.
+- Orla Fitzgerald flies back from Madrid on 11 May.
+- Orla Fitzgerald is allergic to cats.
+- Orla Fitzgerald worked with Pascal Wendt on the audit.
+- Orla Fitzgerald sings in a choir.
+- Orla Fitzgerald prefers aisle seats.
+- Orla Fitzgerald has a black belt in judo.
+
+@ dev2 Merle
+~ Merle must not eat grapes. | Grapes are off limits for Merle.
+> Merle eats 200 grams of dry food a day. | The vet cut Merle's dry food to 150 grams a day.
+> Merle sleeps in the kitchen. | Merle does not sleep in the kitchen any more, she sleeps in the hallway.
+! The vaccination card says Merle weighs 24 kilos. | The scale at the vet showed 27 kilos for Merle.
+! Merle's passport says she was born in 2017. | The shelter papers say Merle was born in 2015.
+- Merle gets 20 grams of treats a day.
+- Merle was adopted in 2018.
+- Merle is afraid of thunder.
+- Merle eats in the kitchen.
+- Merle has a tick treatment every four weeks.
+- Merle walks for an hour in the evening.
+- Merle knows eleven commands.
+- Merle has a chip behind the left ear.
+
+@ dev2 Tern mobile app
+~ The Tern mobile app logs users out after a week without activity. | After seven days of inactivity the Tern mobile app signs the user out.
+> The Tern mobile app supports iOS 15 and newer. | The Tern mobile app dropped iOS 15, the minimum is iOS 17 now.
+> The next version of the Tern mobile app comes out on 3 June. | The next version of the Tern mobile app was pushed back to 24 June.
+! The press kit says the Tern mobile app has 80,000 users. | The analytics page counts 52,000 users for the Tern mobile app.
+! The style guide says the Tern mobile app uses the font Inter. | In the design file the Tern mobile app is set in Roboto.
+- The beta of the Tern mobile app started on 12 May.
+- The Tern mobile app needs Android 11.
+- The Tern mobile app is 48 MB to download.
+- The Tern mobile app works offline for saved routes.
+- The Tern mobile app has a rating of 4.4.
+- The Tern mobile app is translated by a company in Malmö.
+- The Tern mobile app asks for the location only while it is open.
+- Support for the Tern mobile app answers within 24 hours.
+
+@ dev2 book club
+~ New members of the book club need an invitation. | You can only join the book club if somebody invites you.
+> The book club meets on Wednesdays. | The book club has switched from Wednesdays to Sundays.
+> The book club is reading a novel by Halldór Laxness. | The book club finished Laxness and is reading Clarice Lispector now.
+! The poster says the book club starts at 19:00. | The calendar entry has the book club starting at 19:30.
+! The treasurer's list has 14 members in the book club. | The mailing list of the book club has 19 members.
+- The book club votes on the next book on Wednesdays by mail.
+- The book club ends at 22:00 at the latest.
+- The book club costs 5 euros a month.
+- The book club meets above the bakery.
+- The book club has existed since 2011.
+- Lotte Brinkman brings the wine to the book club.
+- The book club takes a break in August.
+- The book club never reads thrillers.
+
+@ dev2 warehouse Zwolle
+~ Visitors to the Zwolle warehouse must wear safety shoes. | Safety shoes are compulsory for anyone who visits the Zwolle warehouse.
+> The Zwolle warehouse closes at 18:00. | Since the new shift plan the Zwolle warehouse closes at 21:00.
+> The Zwolle warehouse has six forklifts. | Two forklifts were sold, so the Zwolle warehouse has four forklifts now.
+! The insurance policy puts the floor area of the Zwolle warehouse at 5,200 square metres. | The site plan gives the Zwolle warehouse a floor area of 4,700 square metres.
+! The door sign says the alarm code of the Zwolle warehouse is changed monthly. | The security handbook says the alarm code of the Zwolle warehouse is changed every six months.
+- The Zwolle warehouse opens at 06:00.
+- The Zwolle warehouse has six loading docks.
+- Deliveries to the Zwolle warehouse have to arrive before 16:00.
+- The Zwolle warehouse stores the spare parts.
+- The Zwolle warehouse is managed by Joost Verhagen.
+- The Zwolle warehouse counts its stock in January.
+- The Zwolle warehouse has solar panels on the roof.
+- The Zwolle warehouse does not take pallets higher than 1.8 metres.
+
+@ dev2 Lucía Paredes
+~ A Lucía Paredes le sienta mal la leche. | Lucía Paredes no tolera la leche.
+> Lucía Paredes estudia segundo de medicina. | Lucía Paredes ya ha pasado a tercero de medicina.
+> Lucía Paredes comparte piso con Nerea. | Nerea se fue, y ahora Lucía Paredes comparte piso con Tomás.
+! Según la secretaría, Lucía Paredes tiene el examen el 4 de julio. | En la web de la facultad el examen de Lucía Paredes aparece el 7 de julio.
+! El contrato dice que Lucía Paredes paga 380 euros de alquiler. | En el banco consta que Lucía Paredes paga 420 euros de alquiler.
+- Lucía Paredes tiene prácticas en el hospital en septiembre.
+- Lucía Paredes juega al voleibol con Nerea.
+- Lucía Paredes paga 45 euros de gimnasio.
+- Lucía Paredes nació en Murcia.
+- Lucía Paredes desayuna tostadas con aceite.
+- Lucía Paredes toca la guitarra.
+- Lucía Paredes quiere ser pediatra.
+- Lucía Paredes vuelve a casa por Navidad.
+
+@ dev2 servidor Lince
+~ El servidor Lince se apaga solo si pasa de 80 grados. | Por encima de 80 grados el servidor Lince se desconecta automáticamente.
+> El servidor Lince tiene 64 GB de memoria. | Hemos ampliado el servidor Lince a 128 GB de memoria.
+> Las copias del servidor Lince se hacen a las dos de la madrugada. | Desde el lunes las copias del servidor Lince se hacen a las cinco de la madrugada.
+! El inventario dice que el servidor Lince está en el armario 4. | La etiqueta de red sitúa el servidor Lince en el armario 9.
+! La factura indica que la garantía del servidor Lince acaba en 2027. | El portal del fabricante dice que la garantía del servidor Lince acaba en 2026.
+- El servidor Lince tiene dos discos de 4 TB.
+- El servidor Lince se compró en 2022.
+- El servidor Lince se reinicia el primer domingo del mes.
+- El servidor Lince usa Debian.
+- Solo Gema Ortuño tiene la contraseña del servidor Lince.
+- El servidor Lince aloja la intranet.
+- Las copias del servidor Lince se guardan 30 días.
+- El servidor Lince hace bastante ruido.
+
+@ dev2 padaria do Artur
+~ Na padaria do Artur só se paga em dinheiro. | A padaria do Artur não aceita cartões, apenas dinheiro.
+> A padaria do Artur abre às sete. | A padaria do Artur passou a abrir às seis e meia.
+> O pão de centeio da padaria do Artur custa 2 euros. | O pão de centeio da padaria do Artur subiu para 2,40 euros.
+! A placa na porta diz que a padaria do Artur fecha às segundas. | No site está que a padaria do Artur fecha às terças.
+! O jornal diz que a padaria do Artur foi fundada em 1962. | No saco do pão está escrito que a padaria do Artur existe desde 1958.
+- A padaria do Artur fecha às sete da tarde.
+- A padaria do Artur fica ao lado dos correios.
+- O bolo de mel da padaria do Artur custa 12 euros.
+- A padaria do Artur emprega cinco pessoas.
+- A padaria do Artur faz pão sem glúten às quintas.
+- A padaria do Artur entrega nos hotéis.
+- O filho de Artur trabalha na padaria.
+- A padaria do Artur tem forno a lenha.
+
+@ dev2 Matilde Sequeira
+~ A Matilde Sequeira tem medo de voar. | Voar assusta a Matilde Sequeira.
+> A Matilde Sequeira é presidente da associação. | A Matilde Sequeira deixou a presidência e agora é tesoureira da associação.
+> A Matilde Sequeira anda de moto. | A Matilde Sequeira vendeu a moto e agora anda de bicicleta.
+! No formulário, o número de sapato da Matilde Sequeira é 37. | Na encomenda, a Matilde Sequeira tem o número de sapato 39.
+! A ata diz que a Matilde Sequeira votou a favor da obra. | Segundo o jornal, a Matilde Sequeira votou contra a obra.
+- A Matilde Sequeira gere a biblioteca da escola.
+- A Matilde Sequeira fez 37 anos em agosto.
+- A Matilde Sequeira viaja de comboio para Paris.
+- A Matilde Sequeira tem um irmão gémeo.
+- A Matilde Sequeira não come carne.
+- A Matilde Sequeira escreve poesia.
+- A Matilde Sequeira usa lentes de contacto.
+- A Matilde Sequeira cresceu em Évora.
+
+@ dev2 Falcon data contract
+~ Columns in the Falcon data contract may not be renamed without two weeks' notice. | Renaming a column of the Falcon data contract requires a notice of two weeks.
+> The Falcon data contract is at version 3. | Version 4 of the Falcon data contract is in force now.
+> The Falcon data contract allows a delay of six hours. | The allowed delay in the Falcon data contract was tightened to two hours.
+! The wiki names the finance team as owner of the Falcon data contract. | The header of the file names the logistics team as owner of the Falcon data contract.
+! The schema marks the customer id in the Falcon data contract as optional. | The validation code treats the customer id in the Falcon data contract as required.
+- The Falcon data contract covers 31 columns.
+- The Falcon data contract is checked every six hours.
+- The Falcon data contract is written in YAML.
+- Changes to the Falcon data contract need two approvals.
+- The Falcon data contract bans free text fields.
+- The Falcon data contract applies to the orders table.
+- The Falcon data contract gives timestamps in UTC.
+- The finance team reads the data of the Falcon data contract weekly.
+
+@ dev2 Silas Okonjo
+~ Silas Okonjo wants code samples in Kotlin. | When you show Silas Okonjo code, use Kotlin.
+> Silas Okonjo works four days a week. | Silas Okonjo is back to five days a week since September.
+> Silas Okonjo's team is building the import tool. | Silas Okonjo's team stopped the import tool and is now building the partner portal.
+! Silas Okonjo's CV says he spent six years at Halden Bank. | The reference letter says Silas Okonjo was at Halden Bank for four years.
+! The seating plan puts Silas Okonjo on the third floor. | The access system has Silas Okonjo on the fifth floor.
+- Silas Okonjo has six people in his team.
+- Silas Okonjo picks up his son on Fridays.
+- Silas Okonjo gives a talk about the import tool in Lagos.
+- Silas Okonjo likes short stand-ups.
+- Silas Okonjo used to play professional chess.
+- Silas Okonjo takes the train at 17:10.
+- Silas Okonjo keeps bees.
+- Silas Okonjo reviews pull requests after lunch.
+
+@ dev2 community pool
+~ Children under eight may only enter the community pool with an adult. | The community pool lets in children younger than eight only if an adult comes along.
+> A ticket for the community pool costs 4 euros. | The community pool raised its ticket price to 5.50 euros.
+> The community pool is closed for repairs. | The repairs are done and the community pool is open again.
+! The leaflet says the water in the community pool is 27 degrees. | The thermometer at the community pool shows 24 degrees.
+! The website says the community pool is 50 metres long. | The swimming federation lists the community pool with a length of 33 metres.
+- A locker at the community pool costs 1 euro.
+- The community pool has a diving tower of five metres.
+- The community pool offers aqua fitness on Mondays.
+- The community pool was opened in 1974.
+- The community pool sells ice cream in summer.
+- The parking spaces at the community pool are free.
+- The community pool has eight lanes.
+- The sauna in the community pool is heated to 85 degrees.
+
+@ held2 Juniper queue
+~ Messages in the Juniper queue are dropped after three days. | The Juniper queue deletes a message once it is three days old.
+> The Juniper queue has eight partitions. | We raised the number of partitions of the Juniper queue to sixteen.
+> The alerts of the Juniper queue go to Sanne de Wit. | Sanne de Wit handed over the alerts of the Juniper queue, they go to Idris Farouk now.
+! The runbook says the Juniper queue holds 2 million messages at most. | The broker settings cap the Juniper queue at 5 million messages.
+! The network plan places the Juniper queue in Zurich. | The console shows the Juniper queue running in Milan.
+- The Juniper queue has three consumers.
+- A message in the Juniper queue may be 1 MB large.
+- The Juniper queue is drained before every release.
+- Sanne de Wit wrote the client library for the Juniper queue.
+- The Juniper queue compresses messages with zstd.
+- The Juniper queue is monitored from Zurich.
+- The Juniper queue delivers every message at least once.
+- The Juniper queue replaced a cron job in 2021.
+
+@ held2 Emeka Nwosu
+~ Emeka Nwosu needs subtitles in video calls. | In video calls Emeka Nwosu relies on subtitles.
+> Emeka Nwosu commutes by car. | Emeka Nwosu gave up the car and takes the tram to work now.
+> Emeka Nwosu is saving for a boat. | Emeka Nwosu dropped the boat plan and is saving for a cabin.
+! The registration form says Emeka Nwosu wears size M. | The team order lists Emeka Nwosu with size XL.
+! The minutes say Emeka Nwosu approved the budget on 14 March. | The signed form shows that Emeka Nwosu approved the budget on 19 March.
+- Emeka Nwosu parks the car of his mother at the station.
+- Emeka Nwosu submitted the budget on 2 March.
+- Emeka Nwosu plays the saxophone.
+- Emeka Nwosu has worked in Accra.
+- Emeka Nwosu does not drink coffee.
+- Emeka Nwosu has twins.
+- Emeka Nwosu organises the summer party.
+- Emeka Nwosu likes agendas with time slots.
+
+@ held2 Granat search index
+~ The Granat search index ignores words of fewer than three letters. | Words shorter than three letters are left out of the Granat search index.
+> The Granat search index is rebuilt every Sunday. | The Granat search index is rebuilt daily now, not just on Sundays.
+> The Granat search index takes 40 GB of disk space. | After the last import the Granat search index has grown to 65 GB of disk space.
+! The handbook says the Granat search index covers nine languages. | The language settings of the Granat search index list six languages.
+! The ticket says the Granat search index was corrupted by a power cut. | The incident report says the Granat search index was corrupted by a faulty disk.
+- The Granat search index has 40 shards.
+- The Granat search index answers in 30 milliseconds on average.
+- The logs of the Granat search index are rotated every Sunday.
+- The Granat search index keeps two replicas.
+- The Granat search index boosts titles.
+- The Granat search index does not contain drafts.
+- The Granat search index was tuned by Mei-Ling Tan.
+- The Granat search index supports typing errors of one letter.
+
+@ held2 summer camp
+~ Every child at the summer camp needs a signed health form. | No child can come to the summer camp without a signed health form.
+> The summer camp takes place in Bled. | The summer camp has been moved from Bled to Bohinj.
+> The summer camp costs 320 euros per child. | The price of the summer camp went up to 360 euros per child.
+! The flyer says the summer camp begins on 5 July. | The booking confirmation says the summer camp begins on 12 July.
+! The staff list has eleven helpers for the summer camp. | The shift plan of the summer camp names fourteen helpers.
+- The summer camp ends with a night hike.
+- Registration for the summer camp closes on 5 June.
+- The deposit for the summer camp is 60 euros.
+- The summer camp is for children from nine to thirteen.
+- Phones are collected at the summer camp in the evening.
+- Agata Krol runs the kitchen of the summer camp.
+- The summer camp has room for fifty children.
+- The bus to the summer camp leaves from the town hall.
+
+@ held2 Rosalind Achterberg
+~ Rosalind Achterberg faints when she sees blood. | The sight of blood makes Rosalind Achterberg faint.
+> Rosalind Achterberg is engaged to Milo. | Rosalind Achterberg and Milo have broken off their engagement.
+> Rosalind Achterberg teaches chemistry. | Rosalind Achterberg does not teach chemistry any longer, she teaches physics now.
+! The library card gives Rosalind Achterberg's street as Lindenweg. | The parcel service has Rosalind Achterberg's street as Marktgasse.
+! The programme says Rosalind Achterberg speaks at 10:00. | The speaker's badge says Rosalind Achterberg speaks at 14:00.
+- Rosalind Achterberg studied chemistry in Delft.
+- Rosalind Achterberg met Milo at a concert.
+- Rosalind Achterberg starts work at 08:00.
+- Rosalind Achterberg grows roses.
+- Rosalind Achterberg has a scar on her left hand.
+- Rosalind Achterberg is a member of the works council.
+- Rosalind Achterberg loves crossword puzzles.
+- Rosalind Achterberg's desk is by the window.
+
+@ held2 Osric drone
+~ The Osric drone may not fly in the rain. | Rain means the Osric drone has to stay on the ground.
+> The Osric drone flies for 25 minutes on one charge. | With the new battery the Osric drone flies for 38 minutes on one charge.
+> The Osric drone is controlled from a tablet. | The tablet was replaced, the Osric drone is controlled from a remote with a screen now.
+! The data sheet says the Osric drone weighs 890 grams. | On our scale the Osric drone weighs 1,040 grams.
+! The insurance papers say the Osric drone may climb to 120 metres. | The permit limits the Osric drone to 50 metres.
+- The Osric drone needs 70 minutes to charge.
+- The Osric drone carries a camera with 20 megapixels.
+- The Osric drone has four spare rotors.
+- The Osric drone was bought in Lyon.
+- The Osric drone lands by itself when the battery is at ten percent.
+- The Osric drone is stored in the metal cabinet.
+- Only Tuva Lind is allowed to fly the Osric drone.
+- The Osric drone has a range of 2 kilometres.
+
+@ held2 loyalty programme
+~ Points of the loyalty programme expire after two years. | After two years the points in the loyalty programme lapse.
+> Members of the loyalty programme get 5 percent off. | The discount for members of the loyalty programme was lowered to 3 percent.
+> The loyalty programme is run by an agency in Ghent. | We ended the contract with the agency in Ghent, the loyalty programme is run by our own team now.
+! The annual report counts 31,000 members in the loyalty programme. | The database holds 26,500 members of the loyalty programme.
+! The terms say you can join the loyalty programme from the age of 16. | The sign-up page of the loyalty programme asks for a minimum age of 18.
+- Members of the loyalty programme get a voucher on their birthday.
+- The loyalty programme started in 2016.
+- The loyalty programme sends 5 mails a year.
+- The loyalty programme gives one point per euro.
+- The loyalty programme does not apply to gift cards.
+- The app of the loyalty programme was built in Ghent.
+- The loyalty programme has a gold level.
+- Chiara Donati answers questions about the loyalty programme.
+
+@ held2 Viggo Stenberg
+~ Viggo Stenberg would rather get bad news in person. | If there is bad news, Viggo Stenberg prefers to hear it face to face.
+> Viggo Stenberg uses a Windows laptop. | Viggo Stenberg switched to a MacBook.
+> Viggo Stenberg is the goalkeeper of the company team. | Viggo Stenberg hurt his knee and is now the coach of the company team instead of its goalkeeper.
+! The contract says Viggo Stenberg has 28 days of holiday. | The holiday tool gives Viggo Stenberg 30 days of holiday.
+! The phone list has Viggo Stenberg in the purchasing department. | The door of his office says Viggo Stenberg belongs to quality control.
+- Viggo Stenberg has 28 people in his department.
+- Viggo Stenberg brings his own lunch.
+- Viggo Stenberg speaks Swedish and Finnish.
+- Viggo Stenberg's daughter plays in goal for a youth team.
+- Viggo Stenberg is afraid of heights.
+- Viggo Stenberg has a second screen at home.
+- Viggo Stenberg travels to Gdansk every quarter.
+- Viggo Stenberg proofreads the newsletter.
+
+@ held2 attic room
+~ You may only store light things in the attic room. | Nothing heavy may be kept in the attic room.
+> The attic room is painted yellow. | We repainted the attic room, it is light grey now.
+> The attic room is rented to a student called Farid. | Farid moved out and the attic room is rented to a nurse called Danuta.
+! The energy certificate says the attic room is insulated. | The builder found that the attic room has no insulation.
+! The old lease puts the attic room at 19 square metres. | The new floor plan puts the attic room at 23 square metres.
+- The attic room has a yellow door.
+- The window of the attic room faces north.
+- The attic room has its own meter for electricity.
+- Farid left a desk in the attic room.
+- The attic room gets hot in summer.
+- The attic room costs 410 euros a month.
+- The attic room is on the fourth floor.
+- The attic room has a sloping ceiling.
+
+@ held2 Álvaro Iturbe
+~ Álvaro Iturbe se marea en el coche. | Cuando va en coche, Álvaro Iturbe se marea.
+> Álvaro Iturbe es fontanero en Vitoria. | Álvaro Iturbe dejó la fontanería y ahora es bombero.
+> Álvaro Iturbe tiene la revisión el 3 de marzo. | Han cambiado la revisión de Álvaro Iturbe al 17 de marzo.
+! El padrón dice que Álvaro Iturbe vive en la calle Olmo. | El seguro tiene a Álvaro Iturbe en la calle Prado.
+! La lista del equipo da a Álvaro Iturbe el dorsal 7. | En la web del club Álvaro Iturbe lleva el dorsal 11.
+- Álvaro Iturbe cumple años el 13 de marzo.
+- Álvaro Iturbe tiene 7 sobrinos.
+- El hermano de Álvaro Iturbe es fontanero.
+- Álvaro Iturbe canta en un coro.
+- Álvaro Iturbe no come pescado.
+- Álvaro Iturbe nació en Vitoria.
+- Álvaro Iturbe colecciona sellos.
+- Álvaro Iturbe entrena los martes.
+
+@ held2 taller Moncayo
+~ El taller Moncayo no trabaja con coches eléctricos. | En el taller Moncayo no reparan coches eléctricos.
+> La hora de trabajo en el taller Moncayo cuesta 42 euros. | El taller Moncayo ha subido la hora de trabajo a 48 euros.
+> El jefe del taller Moncayo es Ramiro Sanz. | Ramiro Sanz se jubiló y ahora la jefa del taller Moncayo es Pilar Gracia.
+! El cartel dice que el taller Moncayo cierra a mediodía. | En internet pone que el taller Moncayo no cierra a mediodía.
+! La factura da al taller Moncayo un plazo de pago de 30 días. | El contrato con el taller Moncayo fija un plazo de pago de 60 días.
+- El taller Moncayo guarda los neumáticos 30 euros por temporada.
+- El taller Moncayo tiene tres elevadores.
+- El taller Moncayo presta un coche de sustitución.
+- Ramiro Sanz fundó el taller Moncayo en 1989.
+- El taller Moncayo está en el polígono norte.
+- El taller Moncayo abre a las ocho.
+- El taller Moncayo lava el coche gratis.
+- El taller Moncayo pide las piezas a Zaragoza.
+
+@ held2 projeto Andorinha
+~ Os relatórios do projeto Andorinha são escritos em inglês. | O projeto Andorinha escreve os seus relatórios em inglês.
+> O projeto Andorinha acaba em junho. | O projeto Andorinha foi prolongado até novembro.
+> A coordenadora do projeto Andorinha é a Filipa Rebelo. | A Filipa Rebelo saiu e o coordenador do projeto Andorinha é agora o Nuno Vaz.
+! O contrato fala de um orçamento de 90 mil euros para o projeto Andorinha. | A folha de cálculo mostra um orçamento de 110 mil euros para o projeto Andorinha.
+! O site diz que o projeto Andorinha tem sete parceiros. | O relatório anual conta nove parceiros no projeto Andorinha.
+- O projeto Andorinha começou em junho.
+- O projeto Andorinha estuda aves migratórias.
+- A Filipa Rebelo teve a ideia do projeto Andorinha.
+- O projeto Andorinha tem sete bolseiros.
+- O projeto Andorinha reúne-se à terça-feira.
+- O projeto Andorinha usa drones.
+- O projeto Andorinha publica os dados abertos.
+- O projeto Andorinha gastou 20 mil euros em equipamento.
+
+@ held2 Caetano Brito
+~ O Caetano Brito ouve mal do ouvido direito. | Do ouvido direito, o Caetano Brito ouve pouco.
+> O Caetano Brito treina para uma maratona. | O Caetano Brito desistiu da maratona e treina agora para um triatlo.
+> O carro do Caetano Brito é um Fiat. | O Caetano Brito trocou o Fiat por um Peugeot.
+! A agenda diz que o Caetano Brito chega às 15h. | O bilhete de comboio diz que o Caetano Brito chega às 17h.
+! O cartão do clube dá o Caetano Brito como sócio desde 2009. | Na base de dados o Caetano Brito é sócio desde 2012.
+- O Caetano Brito acorda às 6h.
+- O Caetano Brito nasceu em 1979.
+- O Caetano Brito é enfermeiro.
+- O pai do Caetano Brito correu uma maratona.
+- O Caetano Brito tem uma casa em Sintra.
+- O Caetano Brito não gosta de queijo.
+- O Caetano Brito fala alemão.
+- O Caetano Brito toca bateria.
+
+@ held2 Heron e-mail gateway
+~ The Heron e-mail gateway rejects attachments that contain macros. | Attachments with macros are turned away by the Heron e-mail gateway.
+> The Heron e-mail gateway quarantines spam for 14 days. | The Heron e-mail gateway keeps spam in quarantine for 30 days now.
+> The Heron e-mail gateway filters with SpamAssassin. | SpamAssassin was taken out of the Heron e-mail gateway, it filters with Rspamd since the update.
+! The policy says the Heron e-mail gateway allows attachments up to 25 MB. | The mail server rejects attachments over 10 MB at the Heron e-mail gateway.
+! The certificate of the Heron e-mail gateway names the domain mx1. | The DNS record of the Heron e-mail gateway points to the domain mx4.
+- The Heron e-mail gateway keeps its logs for 90 days.
+- The Heron e-mail gateway adds a footer to outgoing mail.
+- The Heron e-mail gateway handles 14 domains.
+- The Heron e-mail gateway checks links when they are clicked.
+- The Heron e-mail gateway blocks senders without SPF.
+- The Heron e-mail gateway runs on two virtual machines.
+- The Heron e-mail gateway delivers mail in under a minute.
+- Requests to release mail from the Heron e-mail gateway go to the service desk.
+
+@ held2 Yasmin Tahiri
+~ Yasmin Tahiri always wants to see the numbers before the slides. | Show Yasmin Tahiri the numbers first and the slides afterwards.
+> Yasmin Tahiri heads the Casablanca branch. | Yasmin Tahiri heads the Marseille branch now, she left Casablanca in June.
+> Yasmin Tahiri is reachable until 17:00. | Yasmin Tahiri changed her hours and is reachable until 15:00.
+! The database lists Yasmin Tahiri's degree as law. | On her web page Yasmin Tahiri's degree is economics.
+! The press release says Yasmin Tahiri joined in 2014. | The anniversary list says Yasmin Tahiri joined in 2016.
+- Yasmin Tahiri was born in Casablanca.
+- Yasmin Tahiri starts work at 07:00.
+- Yasmin Tahiri has written a book on tax law.
+- Yasmin Tahiri runs a mentoring group for women.
+- Yasmin Tahiri does not fly on Fridays.
+- Yasmin Tahiri has a flat in Marseille.
+- Yasmin Tahiri drinks mint tea.
+- Yasmin Tahiri chairs the investment committee.
+
+@ held2 lab freezer
+~ Whoever opens the lab freezer has to sign the list. | Opening the lab freezer requires a signature on the list.
+> The lab freezer is set to minus 70 degrees. | The lab freezer has been set to minus 80 degrees since the inspection.
+> The samples from Bergen are in the lab freezer. | The samples from Bergen were taken out of the lab freezer and sent to Leipzig.
+! The sticker says the lab freezer was serviced in February. | The service log says the lab freezer was last serviced in November.
+! The manual says the lab freezer warns after five minutes with an open door. | In the test the lab freezer warned after only two minutes with an open door.
+- The lab freezer has an alarm that calls the porter.
+- The samples from Tromsø are in the lab freezer.
+- The lab freezer is defrosted twice a year.
+- The lab freezer has five drawers.
+- The lab freezer stands next to the centrifuge.
+- The lab freezer keeps the cold for eight hours without power.
+- The backup for the lab freezer is in building C.
+- The lab freezer uses 9 kilowatt hours a day.

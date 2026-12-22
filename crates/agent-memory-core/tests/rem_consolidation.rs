@@ -1,5 +1,5 @@
 //! Background consolidation across a whole bank (v2.2 WP-5): the review of older memories
-//! (`pipeline::rem`) and the choice of what a new memory is compared with (`pipeline::partner`).
+//! (`pipeline::rem`) and what a new memory is compared with (`pipeline::neighbors`).
 #![forbid(unsafe_code)]
 
 use std::collections::HashMap;
@@ -99,25 +99,29 @@ impl MemoryCurator for Curator {
     }
 }
 
-/// Thinks a text with "now" in it replaces whatever it is compared with, related or not.
-#[derive(Default)]
-struct Eager(AtomicUsize);
+/// Thinks that two texts with the same first word say the same, less surely when the later one has
+/// "maybe" in it, and that one with "now" in it replaces an earlier one.
+struct Topical;
 
-impl Verifier for Eager {
+impl Verifier for Topical {
     fn ready(&self) -> bool {
         true
     }
-    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
-        self.0.fetch_add(pairs.len(), Ordering::Relaxed);
-        let one = |supersedes| VerifierScores {
-            supersedes,
-            absent: 1.0 - supersedes,
-            ..Default::default()
+    fn verify(&self, _: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        panic!("two memories are related, not verified");
+    }
+    fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
+        let one = |(later, earlier): &(&str, &str)| {
+            let topic = later.split(' ').next() == earlier.split(' ').next();
+            let changed = later.contains(" now ");
+            let sure = if later.contains(" maybe ") { 0.6 } else { 0.95 };
+            Relation {
+                same: if topic && !changed { sure } else { 0.0 },
+                replaces: if topic && changed { 0.95 } else { 0.0 },
+                conflicts: 0.0,
+            }
         };
-        Ok(pairs
-            .iter()
-            .map(|(left, _)| one(if left.contains(" now ") { 0.99 } else { 0.0 }))
-            .collect())
+        Ok(Some(pairs.iter().map(one).collect()))
     }
 }
 
@@ -155,18 +159,16 @@ fn forget_elena(engine: &Engine) {
 }
 
 impl Bank {
-    fn new(action: Option<fn(&str) -> CuratorAction>, verifier: Option<Arc<Eager>>) -> Bank {
+    fn new(action: Option<fn(&str) -> CuratorAction>) -> Bank {
         let curator = Arc::new(Curator {
             action,
             ..Default::default()
         });
         let (clock, ids) = (Arc::new(VirtualClock::new(T0)), Arc::new(SeqIds::new(9)));
-        let mut engine = Engine::open(EngineConfig::default(), Arc::new(MemoryBackend::new()), clock.clone(), ids.clone())
+        let engine = Engine::open(EngineConfig::default(), Arc::new(MemoryBackend::new()), clock.clone(), ids.clone())
             .with_embedder(Arc::new(TopicEmbedder::new()))
-            .with_curator(curator.clone());
-        if let Some(v) = verifier {
-            engine = engine.with_verifier(v);
-        }
+            .with_curator(curator.clone())
+            .with_verifier(Arc::new(Topical));
         let input = AgentCreateInput {
             agent_id: Some(AGENT.into()),
             display_name: "REM".into(),
@@ -291,7 +293,7 @@ fn conflict(r: &str) -> CuratorAction {
 fn four_fragments_become_one_memory_and_history_keeps_them() {
     // The curator may answer "nothing to add" or "replace it": both mean the older one can go.
     for action in [None, Some(supersede as fn(&str) -> CuratorAction)] {
-        let b = Bank::new(action, None);
+        let b = Bank::new(action);
         FRAGMENTS.iter().for_each(|f| b.remember(f));
         b.unrelated();
         let before = b.clock.now_ms();
@@ -330,7 +332,7 @@ fn four_fragments_become_one_memory_and_history_keeps_them() {
 
 #[test]
 fn unrelated_memories_are_never_put_to_the_curator() {
-    let b = Bank::new(Some(supersede), None);
+    let b = Bank::new(Some(supersede));
     b.unrelated();
     let r = b.review();
     assert_eq!((r.reviewed, r.merged), (8, 0));
@@ -340,19 +342,21 @@ fn unrelated_memories_are_never_put_to_the_curator() {
 }
 
 #[test]
-fn a_conflict_named_by_the_curator_changes_nothing() {
-    let b = Bank::new(Some(conflict), None);
-    FRAGMENTS.iter().take(2).for_each(|f| b.remember(f));
-    b.unrelated();
-    let r = b.review();
-    assert_eq!(r.merged, 0);
-    assert_eq!(b.current("Lantern").len(), 2);
-    assert_eq!(b.curator.asked.lock().unwrap().len(), 1, "a pair is asked about once");
+fn a_conflict_named_by_the_curator_counts_when_the_verifier_is_unsure() {
+    for (later, merged, left) in [("Lantern maybe holds the keys.", 0, 2), ("Lantern holds the keys.", 1, 1)] {
+        let b = Bank::new(Some(conflict));
+        b.remember("Lantern keeps the keys.");
+        b.remember(later);
+        b.unrelated();
+        let r = b.review();
+        assert_eq!((r.merged, b.current("Lantern").len()), (merged, left), "{later}");
+        assert_eq!(b.curator.asked.lock().unwrap().len(), 1, "a pair is asked about once");
+    }
 }
 
 #[test]
 fn a_repeated_fix_becomes_a_lesson_in_the_words_of_the_bank() {
-    let b = Bank::new(Some(procedure), None);
+    let b = Bank::new(Some(procedure));
     b.remember_about("Osprey gave 502 after a deploy; a sidecar restart fixed it.", &["Osprey gateway"]);
     // What the lesson is made of is personal, so the lesson is too.
     b.write(RememberInput {
@@ -378,7 +382,7 @@ fn a_repeated_fix_becomes_a_lesson_in_the_words_of_the_bank() {
 
 #[test]
 fn rules_and_external_memories_are_left_alone() {
-    let b = Bank::new(None, Some(Arc::new(Eager::default())));
+    let b = Bank::new(None);
     b.unrelated();
     let admin = Caller::admin("adm");
     let rule = RuleSpec {
@@ -424,8 +428,7 @@ fn rules_and_external_memories_are_left_alone() {
 
 #[test]
 fn a_new_memory_meets_its_old_version_and_nothing_else() {
-    let verifier = Arc::new(Eager::default());
-    let b = Bank::new(None, Some(verifier.clone()));
+    let b = Bank::new(None);
     // Two old phrasings on one topic, then many newer memories about the same entity.
     b.remember_about("Kestrel stores its state in MySQL.", &["Kestrel service"]);
     let topics = [
@@ -445,7 +448,7 @@ fn a_new_memory_meets_its_old_version_and_nothing_else() {
 
 #[test]
 fn a_round_keeps_to_its_budget_and_resumes_where_it_stopped() {
-    let b = Bank::new(None, None);
+    let b = Bank::new(None);
     FRAGMENTS.iter().for_each(|f| b.remember(f));
     b.unrelated();
     let agent = AGENT.to_string();
@@ -457,7 +460,7 @@ fn a_round_keeps_to_its_budget_and_resumes_where_it_stopped() {
 
 #[test]
 fn a_review_that_ran_out_of_time_is_finished_by_a_later_round() {
-    let b = Bank::new(None, None);
+    let b = Bank::new(None);
     FRAGMENTS.iter().for_each(|f| b.remember(f));
     b.unrelated();
     b.curator.slow.store(2, Ordering::Relaxed);
@@ -471,7 +474,7 @@ fn a_review_that_ran_out_of_time_is_finished_by_a_later_round() {
 
 #[test]
 fn an_unfinished_review_goes_before_the_other_agents() {
-    let b = Bank::new(None, None);
+    let b = Bank::new(None);
     let input = AgentCreateInput {
         agent_id: Some("agt_aaa_other".into()),
         display_name: "Other".into(),
@@ -495,7 +498,7 @@ fn an_unfinished_review_goes_before_the_other_agents() {
 
 #[test]
 fn a_memory_still_in_the_pipeline_waits_for_the_next_round() {
-    let b = Bank::new(None, None);
+    let b = Bank::new(None);
     b.unrelated();
     b.remember(FRAGMENTS[0]);
     b.write_only(RememberInput {
@@ -512,7 +515,7 @@ fn a_memory_still_in_the_pipeline_waits_for_the_next_round() {
 
 #[test]
 fn recall_never_waits_for_a_review() {
-    let b = Bank::new(None, None);
+    let b = Bank::new(None);
     FRAGMENTS.iter().for_each(|f| b.remember(f));
     b.unrelated();
     b.recall("Lantern VPN deploy", None);
@@ -522,7 +525,7 @@ fn recall_never_waits_for_a_review() {
 #[test]
 fn memories_about_a_forgotten_person_are_not_read_or_merged() {
     for forgotten in [false, true] {
-        let b = Bank::new(None, None);
+        let b = Bank::new(None);
         b.unrelated();
         b.remember_about("Elena keeps spare keys in the shed.", &["Elena Vance"]);
         b.remember_about("Elena has her spare keys in the shed.", &["Elena Vance"]);
@@ -538,7 +541,7 @@ fn memories_about_a_forgotten_person_are_not_read_or_merged() {
 
 #[test]
 fn a_person_forgotten_during_a_review_is_not_copied_into_a_lesson() {
-    let b = Bank::new(Some(procedure), None);
+    let b = Bank::new(Some(procedure));
     b.unrelated();
     b.remember_about("Elena reset the router and the office came back.", &["Elena Vance"]);
     b.remember_about("Elena reset the router again and the office came back.", &["Elena Vance"]);
@@ -552,7 +555,7 @@ fn a_person_forgotten_during_a_review_is_not_copied_into_a_lesson() {
 
 #[test]
 fn a_pinned_memory_is_not_closed() {
-    let b = Bank::new(None, None);
+    let b = Bank::new(None);
     b.write(RememberInput {
         text: FRAGMENTS[0].into(),
         tags: vec![agent_memory_core::model::memory::PINNED_TAG.into()],

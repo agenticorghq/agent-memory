@@ -91,13 +91,13 @@ If you set it there anyway, reads during a reload skip verification and report `
 rem_interval_minutes = 60    # 0 (default) = off
 ```
 Every interval, each agent gets a short round that continues where the last one stopped and gives every
-memory a second look. Two memories are compared only when each is the other's closest match
-in meaning in the whole bank. If they say the same thing, or the newer one updates the older one, the
-older one's `valid_to` is closed: `as_of` reads still return it, and nothing is deleted. A fix that was
+memory a second look. The verifier compares it with the closest in meaning in the whole bank. If one of them
+says the same thing, or the newer one surely updates the older one, the older one's `valid_to` is closed:
+`as_of` reads still return it, and nothing is deleted. A fix that was
 needed twice can become a lesson. The model only chooses; the text that stays is always one the bank
 already held. Rules, external and pinned memories, events and forgotten people are left alone.
 
-- It needs the curator to recognize duplicates. With the verifier alone it only closes outdated facts.
+- It needs the verifier. With the verifier alone it only closes outdated facts; the curator settles duplicates.
 - A round lasts at most 2 seconds, plus loading an idle model. With every core taken by other work the longest
   took 3. A review that ran out of time is continued 5 seconds later. `Recall` does not wait for it. A curator
   with `mode = "command"` or an API cannot be stopped halfway, so its rounds last as long as its answer.
@@ -185,7 +185,7 @@ agent-memoryd setup --harness claude-code
 # OpenAI Codex (writes ~/.codex/config.toml notify hook)
 agent-memoryd setup --harness codex
 ```
-Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word; other curators write facts, procedures and relationships themselves.
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. Other curators write facts, procedures and relationships themselves.
 
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:

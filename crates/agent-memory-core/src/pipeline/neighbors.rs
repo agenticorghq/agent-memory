@@ -1,12 +1,7 @@
-//! Which stored memory a memory should be compared with (stage consolidate and [`super::rem`]).
-//!
-//! The verifier and the curator decide well what holds *between* two memories about the same thing,
-//! and badly whether two memories are about the same thing at all: asked about two unrelated facts
-//! of one person they often answer "replaces" or "contradicts". So they are only asked about a
-//! pair in which each memory is the other's closest match in meaning. That test has no cutoff to
-//! tune, and it looks at the whole bank, however old the partner is.
+//! Which stored memories a memory is compared with (stage consolidate and [`super::rem`]): the closest
+//! in meaning, looked up in the whole bank, however old they are.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::engine::Engine;
 use crate::error::ApiError;
@@ -15,20 +10,11 @@ use crate::read::privacy::Privacy;
 use crate::runtime::codes::VectorQuery;
 use crate::storage::*;
 
-/// How many of a memory's closest matches count as its neighborhood.
+/// How many of a memory's closest matches it is compared with.
 pub(super) const NEIGHBORS: usize = 6;
 /// Closest matches read to find [`NEIGHBORS`] that may be compared (rules, external and hidden
 /// memories, and events of another day may not).
 const FETCH: usize = 4 * NEIGHBORS;
-
-/// A memory's mutual closest match.
-#[derive(Debug, Clone)]
-pub(super) struct Partner {
-    pub memory: Memory,
-    /// The two are at most half as far apart as either is from the edge of its neighborhood: they
-    /// say nearly the same thing, not just something about the same subject.
-    pub twin: bool,
-}
 
 /// Looks up closest matches in one snapshot.
 pub(super) struct Finder<'a> {
@@ -85,7 +71,7 @@ impl<'a> Finder<'a> {
 
     /// Up to [`NEIGHBORS`] comparable memories closest to `m`, best first; `None` when `m` has no
     /// vector yet.
-    pub fn nearest(&self, m: &Memory, skip: &HashSet<MemRid>) -> Result<Option<Vec<(Memory, f32)>>, ApiError> {
+    pub fn nearest(&self, m: &Memory) -> Result<Option<Vec<Memory>>, ApiError> {
         let codes = self.txn.codes_of(self.space.id, &[m.rid])?;
         let rows: Vec<VecRid> = codes.into_iter().map(|(_, c)| c.rid).collect();
         let Some(vector) = self.txn.vectors(self.space.id, &rows)?.into_iter().next() else {
@@ -94,37 +80,20 @@ impl<'a> Finder<'a> {
         let query = VectorQuery {
             space: &self.space.name,
             vector: &vector.vec,
-            k: FETCH + skip.len() + 1,
+            k: FETCH + 1,
             filter: &self.filter,
             deep: true,
             max_candidates: 0,
         };
         let hits = self.engine.codes.search(self.agent, self.txn, &query)?.unwrap_or_default();
-        let rids: Vec<MemRid> = hits.iter().map(|h| h.0).filter(|r| *r != m.rid && !skip.contains(r)).collect();
+        let rids: Vec<MemRid> = hits.iter().map(|h| h.0).filter(|r| *r != m.rid).collect();
         let mut found: HashMap<MemRid, Memory> = self.visible(&rids)?.into_iter().map(|n| (n.rid, n)).collect();
         Ok(Some(
-            hits.into_iter()
-                .filter_map(|(rid, cosine)| Some((found.remove(&rid)?, cosine)))
-                .filter(|(n, _)| eligible(n) && comparable(m, n))
+            rids.iter()
+                .filter_map(|rid| found.remove(rid))
+                .filter(|n| eligible(n) && comparable(m, n))
                 .take(NEIGHBORS)
                 .collect(),
         ))
-    }
-
-    /// The memory closest to `m`, when `m` is also closest to it. Memories in `skip` do not count.
-    pub fn partner(&self, m: &Memory, skip: &HashSet<MemRid>) -> Result<Option<Partner>, ApiError> {
-        let Some(near) = self.nearest(m, skip)? else { return Ok(None) };
-        let Some((n, cosine)) = near.first() else { return Ok(None) };
-        let Some(back) = self.nearest(n, skip)? else { return Ok(None) };
-        if back.first().map(|(b, _)| b.rid) != Some(m.rid) {
-            return Ok(None);
-        }
-        let edge = |hits: &[(Memory, f32)]| hits.get(NEIGHBORS - 1).map(|(_, c)| 1.0 - c);
-        let twin = match (edge(&near), edge(&back)) {
-            (Some(a), Some(b)) => 1.0 - cosine <= 0.5 * a.min(b),
-            // Too few memories to say what "far" is.
-            _ => false,
-        };
-        Ok(Some(Partner { memory: n.clone(), twin }))
     }
 }

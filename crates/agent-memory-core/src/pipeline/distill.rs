@@ -25,7 +25,7 @@ use crate::storage::*;
 use crate::write::reconcile::{self, Author};
 
 /// `created_by` of what a conversation taught.
-pub(super) const ACTOR: &str = "curator:episode";
+const ACTOR: &str = "curator:episode";
 const WORKER_ID: &str = "curator-distill";
 const LEASE_MS: i64 = 120_000;
 const MAX_TRANSCRIPT_CHARS: usize = 4_096;

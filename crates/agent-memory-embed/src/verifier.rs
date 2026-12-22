@@ -14,140 +14,28 @@
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
-use std::path::Path;
-use std::sync::{Condvar, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use agent_memory_core::ports::{EmbedError, Verifier, VerifierScores};
-use candle_core::{DType, Tensor};
+use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 use rayon::prelude::*;
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
 use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
 use crate::granite::short::{PackedInput, PackedWeight};
 use crate::quant::WeightQuant;
+use crate::relation::{self, RelationReadOut};
 use crate::rerank::BertConfig;
 use crate::stfile::StFile;
-
-/// Number of leading SentencePiece tokens kept hot in BF16 RAM for paged multilingual tables
-/// (`16_384 * 384 * 2 B = 12 MiB`, avoiding >70% of `pread` syscalls across concurrent threads).
-const PAGED_HOT_ROWS: usize = 16_384;
-
-/// Token embedding table: small English vocabularies stay resident in F32 RAM, while large
-/// multilingual vocabularies (e.g. 250k XLM-RoBERTa) or BF16 embedding tables stay paged in the
-/// OS page cache with a tiny 12 MiB BF16 prefix cache (`97%` RAM savings vs resident F32).
-enum WordEmb {
-    Resident {
-        data: Vec<f32>,
-        vocab: usize,
-    },
-    Paged {
-        file: StFile,
-        name: String,
-        vocab: usize,
-        hot_rows: usize,
-        hot_bf16: Vec<u16>,
-    },
-}
-
-impl WordEmb {
-    fn load(file: StFile, name: &str, hidden: usize) -> Result<Self, EmbedError> {
-        let (dt, shape) = file.info(name).map_err(|e| err(name, e))?;
-        if shape.len() != 2 || shape[1] != hidden {
-            return Err(err(name, "word embedding shape mismatch"));
-        }
-        let vocab = shape[0];
-        if vocab > 65_536 || dt == DType::BF16 {
-            let (hot_rows, hot_bf16) = file
-                .row_prefix_bf16(name, PAGED_HOT_ROWS)
-                .map_err(|e| err(name, e))?
-                .unwrap_or((0, Vec::new()));
-            Ok(Self::Paged {
-                file,
-                name: name.to_string(),
-                vocab,
-                hot_rows,
-                hot_bf16,
-            })
-        } else {
-            let data = tensor_f32(&file, name)?;
-            Ok(Self::Resident { data, vocab })
-        }
-    }
-
-    fn vocab(&self) -> usize {
-        match self {
-            Self::Resident { vocab, .. } | Self::Paged { vocab, .. } => *vocab,
-        }
-    }
-
-    fn lookup_rows(&self, ids: &[u32], hidden: usize, out: &mut Vec<f32>) {
-        let max_id = self.vocab().saturating_sub(1);
-        match self {
-            Self::Resident { data, .. } => {
-                out.clear();
-                out.reserve(ids.len() * hidden);
-                for &id in ids {
-                    let wid = (id as usize).min(max_id);
-                    out.extend_from_slice(&data[wid * hidden..(wid + 1) * hidden]);
-                }
-            }
-            Self::Paged {
-                file,
-                name,
-                hot_rows,
-                hot_bf16,
-                ..
-            } => {
-                out.clear();
-                out.resize(ids.len() * hidden, 0.0);
-                let mut miss_pos: Vec<usize> = Vec::new();
-                let mut miss_ids: Vec<u32> = Vec::new();
-                for (pos, &id) in ids.iter().enumerate() {
-                    let wid = (id as usize).min(max_id);
-                    if wid < *hot_rows {
-                        let src = &hot_bf16[wid * hidden..(wid + 1) * hidden];
-                        let dst = &mut out[pos * hidden..(pos + 1) * hidden];
-                        for (d, &u) in dst.iter_mut().zip(src) {
-                            *d = f32::from_bits(u32::from(u) << 16);
-                        }
-                    } else {
-                        miss_pos.push(pos);
-                        miss_ids.push(wid as u32);
-                    }
-                }
-                if !miss_ids.is_empty() {
-                    let mut raw = Vec::new();
-                    let mut fetched = Vec::new();
-                    if file.rows_f32(name, &miss_ids, &mut raw, &mut fetched).is_ok() {
-                        for (j, &pos) in miss_pos.iter().enumerate() {
-                            out[pos * hidden..(pos + 1) * hidden].copy_from_slice(&fetched[j * hidden..(j + 1) * hidden]);
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+use crate::word_emb::{err, tensor_f32, WordEmb};
+use crate::{hash_file, manifest::WEIGHTS};
 
 /// Scores remembered at most (about 200 KiB).
 const RECENT_PAIRS: usize = 4_096;
 
 /// Environment variable naming the local semantic verifier model directory.
 pub const VERIFIER_DIR_ENV: &str = "AGENT_MEMORY_VERIFIER_DIR";
-
-fn err(what: &str, e: impl std::fmt::Display) -> EmbedError {
-    EmbedError(format!("verifier {what}: {e}"))
-}
-
-fn tensor_f32(file: &StFile, name: &str) -> Result<Vec<f32>, EmbedError> {
-    let t: Tensor = file
-        .tensor(name)
-        .and_then(|t| t.to_dtype(DType::F32))
-        .and_then(|t| t.flatten_all())
-        .map_err(|e| err(name, e))?;
-    t.to_vec1::<f32>().map_err(|e| err(name, e))
-}
 
 #[derive(Clone, Copy)]
 struct LabelMap {
@@ -360,7 +248,10 @@ impl FastBert {
     /// Scores several pairs of token and type ids in one pass. The rows of all pairs go through each
     /// projection together, so its weights are read from memory once instead of once per pair;
     /// attention stays inside each pair, without padding.
-    fn forward(&self, pairs: &[Encoded]) -> Vec<VerifierScores> {
+    ///
+    /// With `states`, also adds [`relation::STATES`] rows per pair: the first token after the last
+    /// layer, and the mean of what goes into the last layer and into the one before it.
+    fn forward(&self, pairs: &[Encoded], mut states: Option<&mut Vec<f32>>) -> Vec<VerifierScores> {
         let h = self.hidden;
         let cap = self.max_pos.saturating_sub(self.pos_offset);
         let mut spans = Vec::with_capacity(pairs.len());
@@ -371,6 +262,9 @@ impl FastBert {
             total += len;
         }
         if spans.iter().any(|&(_, len)| len == 0) {
+            if let Some(states) = &mut states {
+                states.resize(pairs.len() * relation::STATES * h, 0.0);
+            }
             return vec![VerifierScores::default(); pairs.len()];
         }
         let mut x = Vec::with_capacity(total * h);
@@ -399,7 +293,12 @@ impl FastBert {
         let mut scores = vec![0.0f32; spans.iter().map(|s| s.1).max().unwrap_or(0)];
         let scale = (self.head_dim as f32).powf(-0.5);
 
+        let mut means = [vec![], vec![]];
         for (li, layer) in self.layers.iter().enumerate() {
+            let left = self.layers.len() - 1 - li;
+            if states.is_some() && left < means.len() {
+                means[left] = spans.iter().flat_map(|&(off, len)| mean(&x[off * h..(off + len) * h], h)).collect();
+            }
             layer.qkv_w.matmul_single(&x, total, &mut qkv, false, &mut xp);
             for row in qkv.chunks_exact_mut(3 * h) {
                 for (v, &b) in row.iter_mut().zip(&layer.qkv_b) {
@@ -453,6 +352,13 @@ impl FastBert {
         }
 
         let n = spans.len();
+        if let Some(states) = &mut states {
+            for i in 0..n {
+                for rows in [&x, &means[0], &means[1]] {
+                    states.extend_from_slice(&rows[i * h..(i + 1) * h]);
+                }
+            }
+        }
         let mut pooled = vec![0.0f32; n * h];
         self.pool_w.matmul_single(&x[..n * h], n, &mut pooled, false, &mut xp);
         pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect()
@@ -488,6 +394,17 @@ fn add_residual(x: &mut [f32], rows: &[f32], bias: &[f32]) {
             *d += r + b;
         }
     }
+}
+
+/// The mean of the rows of width `h`.
+fn mean(rows: &[f32], h: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; h];
+    for row in rows.chunks_exact(h) {
+        out.iter_mut().zip(row).for_each(|(o, v)| *o += v);
+    }
+    let n = (rows.len() / h) as f32;
+    out.iter_mut().for_each(|o| *o /= n);
+    out
 }
 
 /// Token ids and type ids of one pair.
@@ -531,6 +448,10 @@ pub struct BertVerifier {
     hasher: RandomState,
     /// The model was trained to tell what kind of request a query is (`query_intent` in `config.json`).
     reads_intent: bool,
+    weights: PathBuf,
+    /// `None` inside for weights that no read-out was fitted on. Looked up by the first call that needs
+    /// it: that hashes the weights, which a read waiting for the model should not wait for.
+    relation: OnceLock<Option<RelationReadOut>>,
 }
 
 impl BertVerifier {
@@ -552,7 +473,8 @@ impl BertVerifier {
         let json: serde_json::Value = serde_json::from_slice(&cfg_bytes).map_err(|e| err("config.json", e))?;
         let is_roberta = matches!(json["model_type"].as_str(), Some("xlm-roberta" | "roberta" | "camembert"));
         let labels = LabelMap::from_config(&cfg_bytes)?;
-        let file = StFile::open(&dir.join("model.safetensors")).map_err(|e| err("weights", e))?;
+        let weights = dir.join(WEIGHTS);
+        let file = StFile::open(&weights).map_err(|e| err("weights", e))?;
         let model = FastBert::load(file, &cfg, is_roberta, labels, quant)?;
         let pos_cap = cfg.max_position_embeddings.saturating_sub(model.pos_offset).max(32);
         let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
@@ -577,7 +499,14 @@ impl BertVerifier {
             recent: Mutex::default(),
             hasher: RandomState::new(),
             reads_intent: json["query_intent"] == true,
+            weights,
+            relation: OnceLock::new(),
         })
+    }
+
+    fn encode(&self, pair: (&str, &str)) -> Result<Encoded, EmbedError> {
+        let enc = self.tokenizer.encode(pair, true).map_err(|e| err("tokenize", e))?;
+        Ok((enc.get_ids().to_vec(), enc.get_type_ids().to_vec()))
     }
 
     fn acquire(&self, max_wait: Option<Duration>) -> Option<GateGuard<'_>> {
@@ -619,15 +548,11 @@ impl BertVerifier {
             let Some(_guard) = self.acquire(max_wait) else {
                 return Ok(None);
             };
-            let mut encoded = Vec::with_capacity(missing.len());
-            for &i in &missing {
-                let enc = self.tokenizer.encode(pairs[i], true).map_err(|e| err("tokenize", e))?;
-                encoded.push((enc.get_ids().to_vec(), enc.get_type_ids().to_vec()));
-            }
+            let encoded = missing.iter().map(|&i| self.encode(pairs[i])).collect::<Result<Vec<_>, _>>()?;
             let parts = split(&encoded, self.pool.current_num_threads());
             let new: Vec<VerifierScores> = self
                 .pool
-                .install(|| parts.into_par_iter().flat_map_iter(|part| self.model.forward(part)).collect());
+                .install(|| parts.into_par_iter().flat_map_iter(|part| self.model.forward(part, None)).collect());
             let mut recent = self.recent.lock().unwrap_or_else(|e| e.into_inner());
             if recent.len() + new.len() > RECENT_PAIRS {
                 recent.clear();
@@ -652,6 +577,32 @@ impl Verifier for BertVerifier {
 
     fn verify_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
         self.score(pairs, Some(max_wait))
+    }
+
+    fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+        let read_out = || {
+            let found = RelationReadOut::of(&hash_file(&self.weights).ok()?, self.model.hidden);
+            if found.is_none() {
+                eprintln!("agent-memoryd: this verifier cannot relate memories, so none are compared by meaning in the background");
+            }
+            found
+        };
+        let Some(relation) = self.relation.get_or_init(read_out) else {
+            return Ok(None);
+        };
+        let both = pairs.iter().flat_map(|&(later, earlier)| [(later, earlier), (earlier, later)]);
+        let encoded = both.map(|pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
+        let parts = split(&encoded, self.pool.current_num_threads());
+        let _guard = self.acquire(None);
+        let states: Vec<f32> = self.pool.install(|| {
+            let read = |part| {
+                let mut states = Vec::new();
+                self.model.forward(part, Some(&mut states));
+                states
+            };
+            parts.into_par_iter().flat_map_iter(read).collect()
+        });
+        Ok(Some(relation.read(&states)))
     }
 
     fn reads_intent(&self) -> bool {
