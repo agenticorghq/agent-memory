@@ -162,13 +162,13 @@ pub const VERIFIER_V4_3: Manifest = Manifest {
     files: &[
         ModelFile {
             name: "config.json",
-            size: 0,
-            blake3: "EN_CONFIG",
+            size: 1126,
+            blake3: "c19908c7499db400e4bddaca0553448092229d452b8409fbe39c0e0b632e987b",
         },
         ModelFile {
             name: WEIGHTS,
-            size: 0,
-            blake3: "EN_WEIGHTS",
+            size: 67_245_772,
+            blake3: "b1d72fce12190d893cbef592b75cbf9a8c1651ab47a41aa4bfec4984f3db7edf",
         },
         VERIFIER_V4.files[2],
     ],

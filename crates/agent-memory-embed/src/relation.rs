@@ -10,7 +10,7 @@ use agent_memory_core::ports::Relation;
 
 use crate::manifest::{
     Manifest, VERIFIER_TINY_V3, VERIFIER_V3, VERIFIER_V4, VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_2, VERIFIER_V4_2_MULTILINGUAL,
-    VERIFIER_V4_3_MULTILINGUAL, VERIFIER_V4_MULTILINGUAL, WEIGHTS,
+    VERIFIER_V4_3, VERIFIER_V4_3_MULTILINGUAL, VERIFIER_V4_MULTILINGUAL, WEIGHTS,
 };
 
 /// How many states [`crate::verifier`] gives for one text pair.
@@ -18,7 +18,7 @@ pub(crate) const STATES: usize = 3;
 
 /// `[unrelated, same, replaces, conflicts]`, each with a weight for every value of the states of
 /// `(later, earlier)` and then `(earlier, later)`, and a bias, as little-endian f32.
-const FITTED: [(&Manifest, &[u8]); 8] = [
+const FITTED: [(&Manifest, &[u8]); 9] = [
     (
         &VERIFIER_V4_3_MULTILINGUAL,
         include_bytes!("relation_verifier_v4_3_multilingual.bin"),
@@ -27,6 +27,7 @@ const FITTED: [(&Manifest, &[u8]); 8] = [
         &VERIFIER_V4_2_MULTILINGUAL,
         include_bytes!("relation_verifier_v4_2_multilingual.bin"),
     ),
+    (&VERIFIER_V4_3, include_bytes!("relation_verifier_v4_3.bin")),
     (&VERIFIER_V4_2, include_bytes!("relation_verifier_v4_2.bin")),
     (
         &VERIFIER_V4_1_MULTILINGUAL,
