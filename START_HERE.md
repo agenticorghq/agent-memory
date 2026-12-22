@@ -16,8 +16,10 @@
 - **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
   2 s: [results](docs/plans/v2.2-background-learning.md). Still weak: closing the outdated memory (2 of 4) and
   finding conflicts (3 of 8 on the development half). Both need a model that knows when two facts answer the same question.
-- **Next:** fewer answers to questions without one, faster Recall under CPU load and with verification on
-  read. The blind set has been scored, so the next comparison needs a new one.
+- **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
+  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goals of 25 ms, and of 50 ms p95 on a busy CPU without
+  CPU priority, are still missed.
+- **Next:** fewer answers to questions without one. The blind set has been scored, so the next comparison needs a new one.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
@@ -26,7 +28,7 @@
 - **Architecture, Deployment & Results:** Read [Deployment Guide](docs/deployment-guide.md), [AMP v1 Wire Vectors](docs/amp-v1-wire-vectors.md), [Portable Agent Skill](skills/agent-memory/SKILL.md), [v2 Architecture](docs/plans/v2-semantic-memory-architecture.md), [v2 Tier 1 Results](docs/plans/v2-semantic-memory-results.md), [v2 Tier 2 Curator Results](docs/plans/v2-tier2-curator-results.md), [v2 Tier 2.1 System-1 5-Class Results](docs/plans/v2-tier2.1-system1-results.md), and [v2.1 Production Readiness & Linux Load Trials](docs/plans/v2-production-readiness.md).
 - **What changed (`−27,535` lines deleted, `−1.46 MB` `semantic.bin` removed, `0` crates added to `Cargo.lock`):**
   1. Replaced the legacy 25,140-line English syntax verifiers (`read/recall/{decision,chronology}`) with clean hexagonal ports (`ports::Verifier`, `ports::MemoryCurator`) and a ~1,143-line deterministic scoping + neural verification layer (`read/recall/decision/`).
-  2. Added pure-Rust CPU SIMD `BertVerifier` (`crates/agent-memory-embed/src/verifier.rs`, `#![forbid(unsafe_code)]`, `<= 2e-6` PyTorch parity, bounded 2-thread single-flight `verify_within` load shedding, zero GPU/Python/ONNX runtime, backward-compatible 3/4/5-class `LabelMap`) plus zero-leakage `4→5` warm-start training & KL-distillation tooling (`tools/train-verifier/train.py`).
+  2. Added pure-Rust CPU SIMD `BertVerifier` (`crates/agent-memory-embed/src/verifier.rs`, `#![forbid(unsafe_code)]`, `<= 2e-6` PyTorch parity, bounded single-flight `verify_within` load shedding on up to 4 threads, zero GPU/Python/ONNX runtime, backward-compatible 3/4/5-class `LabelMap`) plus zero-leakage `4→5` warm-start training & KL-distillation tooling (`tools/train-verifier/train.py`).
   3. Built **Tier 2.1 Laya-style 5-class non-autoregressive System-1 decision engine** (`absent`, `supports`, `contradicts`, `context_only`, **`supersedes`**) in `pipeline/consolidate.rs` with strict asymmetric bi-temporal `valid_to` invalidation (`fwd >= 0.90 && rev < 0.35 && max_contra < 0.30`, never `Status::Retired`, preserving `as_of` history), procedural playbooks (`CuratorAction::UpsertProcedure` → `Kind::Lesson`), probationary relationship/identity evolution, and non-destructive System-1 default (`auto_curate_writes = false`, opt-in `[curator] auto_curate_writes = true` with System-1 → System-2 escalation gating).
   4. Added **pure-Rust CPU quantized `Qwen2.5` / `Qwen3` GGUF Curator SLM** (`crates/agent-memory-embed/src/{qwen_gguf.rs,curator.rs}`, O(1) system-prompt KV prefix cache, pure-Rust safetensors-to-GGUF quantizer, **0 new crates**) + pluggable `CommandCurator` / `OpenAiCurator` adapters (`crates/agent-memory-extract/src/curator.rs`) + `[curator]` / `[recall]` server config (`config_file.rs`, `runtime.rs`) + MLX & Google Colab trainers (`tools/train-curator/`).
   5. **Production Wiring & 3-Layer Integration Stack (v2.1):**

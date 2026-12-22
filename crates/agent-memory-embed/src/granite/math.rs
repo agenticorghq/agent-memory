@@ -95,7 +95,7 @@ fn sum(acc: [f32; W]) -> f32 {
 }
 
 #[inline(always)]
-fn dot(a: &[f32], b: &[f32]) -> f32 {
+pub(super) fn dot(a: &[f32], b: &[f32]) -> f32 {
     let mut acc = [0.0f32; W];
     let (mut ca, mut cb) = (a.chunks_exact(W), b.chunks_exact(W));
     for (xa, xb) in ca.by_ref().zip(cb.by_ref()) {

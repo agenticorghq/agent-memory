@@ -16,6 +16,7 @@ use pulp::{Arch, Simd, WithSimd};
 use super::int8::Int8Weight;
 use super::math::{self, Act, Activate};
 pub(crate) use super::pack::PackedInput;
+use super::pairs::{self, Int16Weight};
 
 /// Minimum multiply-adds before splitting output tiles across the 2-thread query pool.
 const PARALLEL_THRESHOLD: usize = 1_500_000;
@@ -59,8 +60,10 @@ pub(super) fn tile_for(outputs: usize) -> usize {
 /// - `Bf16Pairs`: `[outputs / tile_n, depth, tile_n / 2]` of `u32`, word `j` = `(hi << 16) | lo`.
 /// - `F32`: `[outputs / tile_n, depth, tile_n]` of `f32`.
 /// - `Int8`: four weights per `u32` word (see [`super::int8`]).
+/// - `Int16`: two weights per `u32` word (see [`super::pairs`]).
 pub(crate) enum PackedWeight {
     Int8(Int8Weight),
+    Int16(Int16Weight),
     Bf16Pairs {
         data: Vec<u32>,
         outputs: usize,
@@ -132,6 +135,17 @@ impl PackedWeight {
         }))
     }
 
+    /// Rounds f32 rows to 14 bits per output at load time, on a CPU with the integer kernel. Any other
+    /// CPU keeps them as they are.
+    pub(crate) fn from_f32_rows_int16(raw: &[f32], outputs: usize, depth: usize) -> Self {
+        let tile_n = tile_for(outputs);
+        if pairs::supports(tile_n) {
+            Self::Int16(Int16Weight::quantize(raw, outputs, depth, tile_n))
+        } else {
+            Self::from_f32_rows(raw, outputs, depth)
+        }
+    }
+
     pub(crate) fn from_f32_rows(raw: &[f32], outputs: usize, depth: usize) -> Self {
         let tile_n = tile_for(outputs);
         assert_eq!(outputs % tile_n, 0, "outputs {outputs} must be a multiple of {tile_n}");
@@ -163,6 +177,7 @@ impl PackedWeight {
     pub(super) fn outputs(&self) -> usize {
         match self {
             Self::Int8(w) => w.outputs,
+            Self::Int16(w) => w.outputs,
             Self::Bf16Pairs { outputs, .. } | Self::F32 { outputs, .. } => *outputs,
         }
     }
@@ -170,6 +185,7 @@ impl PackedWeight {
     pub(super) fn depth(&self) -> usize {
         match self {
             Self::Int8(w) => w.depth,
+            Self::Int16(w) => w.depth,
             Self::Bf16Pairs { depth, .. } | Self::F32 { depth, .. } => *depth,
         }
     }
@@ -177,12 +193,23 @@ impl PackedWeight {
     pub(super) fn tile_n(&self) -> usize {
         match self {
             Self::Int8(w) => w.tile_n,
+            Self::Int16(w) => w.tile_n,
             Self::Bf16Pairs { tile_n, .. } | Self::F32 { tile_n, .. } => *tile_n,
         }
     }
 
     pub(super) fn blocks(&self) -> usize {
         self.outputs() / self.tile_n()
+    }
+
+    /// How long a token's rounded activations may be for the integer kernel ([`pairs::input_limit`]);
+    /// `None`: these weights take f32.
+    pub(super) fn input_limit(&self) -> Option<f32> {
+        match self {
+            Self::Int8(w) => w.input_limit,
+            Self::Int16(w) => Some(w.input_limit),
+            _ => None,
+        }
     }
 
     /// Single-threaded SIMD matmul (zero nested rayon splitting or scratch allocation), ideal when
@@ -192,7 +219,7 @@ impl PackedWeight {
         let depth = self.depth();
         debug_assert_eq!(x.len(), tokens * depth);
         debug_assert_eq!(y.len(), tokens * outputs);
-        xp.pack(x, tokens, depth);
+        xp.pack(x, tokens, depth, self.input_limit());
         self.run_block_range_packed(xp, 0..self.blocks(), y, outputs, add);
     }
 
@@ -204,7 +231,7 @@ impl PackedWeight {
         let tile_n = self.tile_n();
         debug_assert_eq!(x.len(), tokens * depth);
         debug_assert_eq!(y.len(), tokens * outputs);
-        xp.pack(x, tokens, depth);
+        xp.pack(x, tokens, depth, self.input_limit());
         let blocks = self.blocks();
         let work = tokens * outputs * depth;
         if blocks >= 2 && work >= PARALLEL_THRESHOLD && rayon::current_num_threads() > 1 {
@@ -253,6 +280,7 @@ impl PackedWeight {
         let arch = Arch::new();
         match self {
             Self::Int8(w) => w.run_block_range(xp, blocks, y, y_stride, add),
+            Self::Int16(w) => w.run_block_range(xp, blocks, y, y_stride, add),
             Self::Bf16Pairs { data, depth, tile_n, .. } => {
                 let half = *tile_n / 2;
                 let stride = *depth * half;
@@ -305,7 +333,8 @@ pub(super) fn fused_glu(
     debug_assert_eq!(inter, wi_gate.outputs());
     debug_assert_eq!(tile_n, wi_gate.tile_n());
     debug_assert_eq!(mid.len(), tokens * inter);
-    xp.pack(x, tokens, depth);
+    let limit = wi_act.input_limit().zip(wi_gate.input_limit()).map(|(a, b)| a.min(b));
+    xp.pack(x, tokens, depth, limit);
     let blocks = wi_act.blocks();
     let work = tokens * inter * depth * 2;
     if blocks >= 2 && work >= PARALLEL_THRESHOLD && rayon::current_num_threads() > 1 {

@@ -115,7 +115,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.verifier_model_dir", Kind::Str, true),
     ("recall.verify_on_read", Kind::Bool, true),
     ("recall.verifier_unload_after_minutes", Kind::Int(0, 1 << 20), true),
-    ("recall.verifier_quant", Kind::Word(&["int8", "bf16"]), true),
+    ("recall.verifier_quant", Kind::Word(&["int8", "int16", "bf16"]), true),
     ("recall.verifier_top", Kind::Int(1, 24), true),
     ("recall.verifier_budget_ms", Kind::Int(1, 10_000), true),
     ("curator.mode", Kind::Word(&["off", "local", "command"]), true),

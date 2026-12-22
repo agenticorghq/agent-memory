@@ -24,6 +24,7 @@ mod attention;
 mod int8;
 pub(crate) mod math;
 mod pack;
+mod pairs;
 pub(crate) mod short;
 
 use math::{Act, Attention, LayerNorm};
@@ -392,17 +393,17 @@ impl Granite {
             let h_blocks = h / l.wqkv.tile_n();
             let q_out = &mut sc.attn_out[..b * h];
             if b == 1 {
-                sc.xp.pack(&xn_slice[..h], 1, h);
+                sc.xp.pack(&xn_slice[..h], 1, h, l.wqkv.input_limit());
             } else {
                 for (idx, &(off, _)) in spans.iter().enumerate() {
                     sc.mid[idx * h..(idx + 1) * h].copy_from_slice(&xn_slice[off * h..(off + 1) * h]);
                 }
-                sc.xp.pack(&sc.mid[..b * h], b, h);
+                sc.xp.pack(&sc.mid[..b * h], b, h, l.wqkv.input_limit());
             }
             l.wqkv.run_block_range_packed(&sc.xp, 0..h_blocks, q_out, h, false);
 
             let kv_buf = &mut sc.qkv[..total * kv_stride];
-            sc.xp.pack(xn_slice, total, h);
+            sc.xp.pack(xn_slice, total, h, l.wqkv.input_limit());
             if total * kv_stride * h >= 1_500_000 && rayon::current_num_threads() > 1 {
                 let mid_b = h_blocks + h_blocks;
                 sc.matmul.resize(total * kv_stride, 0.0);
