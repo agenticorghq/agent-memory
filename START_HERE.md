@@ -15,12 +15,13 @@
   had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
 - **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
   2 s: [results](docs/plans/v2.2-background-learning.md).
-- **Outdated facts and conflicts:** a linear read-out of the verifier's inner states says whether two memories answer
-  the same question, in place of ten cutoffs ([results](docs/plans/v2.2-outdated-facts.md)). On sealed data it closes 8 of
-  12 corrected facts (3 before) and flags 27 of 32 conflicts (16 before). Text that a user quotes or forwards makes no
+- **Outdated facts and conflicts:** the verifier says whether two memories answer the same question, in place of ten
+  cutoffs ([results](docs/plans/v2.2-outdated-facts.md)). For this alone its weights get a small trained addition, which Recall does not use
+  ([results](docs/plans/v2.2-wrong-links.md)). With `verifier-v5-multilingual` that makes 27 wrong links instead of 48 on our labelled memories, closes 73 of 80
+  outdated facts instead of 54, and needs one reading per pair instead of two. Text that a user quotes or forwards makes no
   memory. Facts that hold on different days or in different groups are no longer called a conflict, which had cost recall
   6 to 15 of 1,936 checks ([numbers](docs/plans/v2.2-outdated-facts.md#after-the-merge-facts-of-another-day-are-no-conflict)).
-  **A new verifier needs its own read-out** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
+  **A new verifier needs its own addition** ([how](tools/train-slots/README.md), 15 minutes), or nothing is compared by meaning in the background.
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
   on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
   true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). Facts that an agent stores itself with
@@ -38,8 +39,8 @@
   models with data that allow commercial use and ask for credit only, and from our own examples. On the [third blind
   set](docs/plans/persona/v22-blind-3-results.md#verifiers-from-data-that-anyone-may-use) the multilingual one passes 263 of 352
   (v4.5: 235), answers 50 of 128 questions without knowing (75) and declines 15 of 208 known ones (16). The English one is level
-  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. In the background both link more pairs
-  wrongly than before. The older ones are gone from the code: a server that has one installed runs without a verifier until the new
+  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. In the background the
+  multilingual one links fewer pairs wrongly than v4.5 (27, was 37), the English one more than v4.3 (35, was 29). The older ones are gone from the code: a server that has one installed runs without a verifier until the new
   one is installed, and says so when it starts.
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
