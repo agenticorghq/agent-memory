@@ -241,6 +241,22 @@ fn write_time_curator_supersedes_flags_conflicts_and_evolves_identity_within_dri
     assert_eq!(rec.answer_status.as_deref(), Some("conflict"));
     assert_eq!(rec.memories.len(), 2);
 
+    // The same conflict doesn't push out a memory that fits another question better.
+    let harbour = "The March shipment left the harbour on the third of April.";
+    remember(&engine, &agent, MemoryKind::Fact, harbour, None);
+    let (rec, _): (RecallOutput, _) = call(
+        &engine,
+        &agent,
+        "Recall",
+        meta(),
+        RecallInput {
+            query: Some("When did the March shipment leave the harbour?".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(rec.answer_status, None);
+    assert_eq!(rec.memories[0].text, harbour);
+
     // 2. Evolved relationship and style appear in Context SELF block as probationary `(new)`.
     let (ctx, _): (ContextOutput, _) = call(&engine, &agent, "Context", meta(), ContextInput::default());
     let pinned = ctx.pinned.unwrap().text.unwrap_or_default();

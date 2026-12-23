@@ -2,11 +2,10 @@
 //!
 //! Seeds: explicit (`about`, 1.0), spotted in the query (0.7) and touched
 //! (`touched.entities`, 0.5). Rules: those whose target or `applies_to` is one of these seeds, or
-//! whose target the conflict walk from them reaches (never from weak or vector-seeded entities,
+//! whose target the conflict walk from them reaches (never from weak seeds,
 //! AM-ADR-56), with the walk's conflicts. Generators: lexical L (frequent-term shape, storage
 //! §10.3), vector V (the resident code index; off with `as_of` or without a ready embedder, listed
-//! in `meta.degraded`) and graph G (spreading activation from the seeds and the entities of the
-//! top 5 of L ∪ V); weighted RRF, the P1a factors, collapse, then packing within `k` and
+//! in `meta.degraded`) and graph G (spreading activation from the seeds); weighted RRF, the P1a factors, collapse, then packing within `k` and
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
 pub mod abstain;
@@ -304,34 +303,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         std::thread::sleep(d);
     }
     check_deadline(hard)?;
-    // The graph's second wave starts now with whatever V has by then (`graph_waits_for_vector`
-    // waits for it, until the cut-off, so that the answer does not depend on timing).
-    let mut v_list: Vec<MemRid> = vec![];
-    // The vector hits with their cosines: the importance gate reads how close each is to the top.
-    let mut v_hits: Vec<(MemRid, f64)> = vec![];
-    if vb.active() {
-        let until = if rc.graph_waits_for_vector { cutoff } else { Instant::now() };
-        match prepared.unwrap_or_else(|| embedded(&vb, until)) {
-            Embedded::Ready(v) => {
-                tr.embed_ready_after_l = true;
-                let t = Instant::now();
-                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, (gsize, vsize))? {
-                    Ok(list) => {
-                        v_list = list.iter().map(|x| x.0).collect();
-                        v_hits = list;
-                    }
-                    Err(why) => degraded.push(why.to_string()),
-                }
-                tr.v_search_us += trace::us(t.elapsed());
-                vb.handle = None;
-            }
-            Embedded::Failed => {
-                degraded.push("vector_unavailable".to_string());
-                vb.handle = None;
-            }
-            Embedded::NotYet => {}
-        }
-    }
     let mut g_list = Vec::new();
     let graph_started = Instant::now();
     let mut support = graph::Support::default();
@@ -343,37 +314,20 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
                 None => seeds.push(Seed { node: *node, weight: *w }),
             }
         }
-        // Vector-seeded entities: those mentioned by the top 5 of L ∪ V, at 0.3 (they rank only).
-        let head = &v_list[..v_list.len().min(gsize)];
-        let fused = rank::rrf(&[(&l_list, 1.0), (head, 1.0)], &ctx.engine.fusion_config());
-        let mut top: Vec<(MemRid, f64)> = fused.into_iter().collect();
-        top.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        let mut top: Vec<MemRid> = top.into_iter().take(5).map(|x| x.0).collect();
-        let hidden = scoped_privacy.hidden_memories(txn, &top)?;
-        top.retain(|rid| !hidden.contains(rid));
-        let mut extra: Vec<NodeRid> = txn.mentions_in(&top)?.into_iter().map(|m| m.node).collect();
-        extra.sort();
-        extra.dedup();
-        for n in extra {
-            if !seeds.iter().any(|s| s.node == n) {
-                seeds.push(Seed { node: n, weight: 0.3 });
-            }
-        }
         seeds.retain(|s| !scoped_privacy.hides_node(s.node));
         support = graph::support(txn, &filter, &rule_seeds, &query, &lex.hits, &kinds, &scoped_privacy, scope)?;
-        g_list = graph::spread_scoped(txn, &filter, &seeds, gsize, &scoped_privacy)?
-            .into_iter()
-            .map(|x| x.0)
-            .collect();
+        g_list = graph::spread(txn, &filter, &seeds, gsize, &scoped_privacy)?;
     }
     tr.graph_us = trace::us(graph_started.elapsed());
     check_deadline(hard)?;
     // The vector branch still running: wait for it until the cut-off, then leave it out. The
     // embedding itself goes on and can fill the cache while its generation is current.
     let wait_started = Instant::now();
-    let v_before_wait = tr.v_search_us;
+    let mut v_list: Vec<MemRid> = vec![];
+    // The vector hits with their cosines, which tell how close each is to the top.
+    let mut v_hits: Vec<(MemRid, f64)> = vec![];
     if vb.active() {
-        match embedded(&vb, cutoff) {
+        match prepared.unwrap_or_else(|| embedded(&vb, cutoff)) {
             Embedded::Ready(v) => {
                 let t = Instant::now();
                 match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, (gsize, vsize))? {
@@ -393,9 +347,14 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             }
         }
     }
-    tr.wait_us += trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us - v_before_wait);
+    tr.wait_us += trace::us(wait_started.elapsed()).saturating_sub(tr.v_search_us);
     let fuse_started = Instant::now();
-    let missing: Vec<MemRid> = v_list.iter().chain(&g_list).filter(|r| !rows.contains_key(r)).copied().collect();
+    let missing: Vec<MemRid> = v_list
+        .iter()
+        .chain(g_list.iter().map(|(rid, _)| rid))
+        .filter(|r| !rows.contains_key(r))
+        .copied()
+        .collect();
     for m in txn.memories(&missing)? {
         rows.insert(m.rid, m);
     }
@@ -426,8 +385,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         no_salience: tuning.factors.no_salience || !rc.salience_factor,
         ..tuning.factors
     };
-    // Importance breaks near-ties only (recall §3.2): RRF keeps ranks, not margins, so `I` is
-    // scaled by how close the memory's own lexical or vector score is to the best of its list.
+    // Importance and recent use break near-ties only (recall §3.2): RRF keeps ranks, not margins, so
+    // `I` and `R` are scaled by how close the memory's own lexical or vector score is to the best of its list.
     let lex_scores: Vec<(MemRid, f64)> = lex.hits.iter().map(|(m, s)| (m.rid, *s)).collect();
     let closeness = rank::closeness(&lex_scores, &v_hits[..v_hits.len().min(gsize)]);
     let mut scored: Vec<(Memory, f64)> = Vec::with_capacity(fused.len());
@@ -437,7 +396,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         if !seen.insert(rid) || m.is_rule() || !filter.admits(m) || (!kinds.is_empty() && !kinds.contains(&m.kind())) {
             continue;
         }
-        let gate = rank::importance_gate(closeness.get(&rid).copied().unwrap_or(0.0));
+        let gate = rank::near_tie_gate(closeness.get(&rid).copied().unwrap_or(0.0));
         scored.push((m.clone(), r * rank::factors_gated(m, t, acts.get(&rid), &factor_switches, gate)));
     }
     if !historical && tuning.neighbours.top > 0 {
@@ -679,9 +638,13 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     if matches!(tr.evidence.operator, trace::Operator::Context) && !packed.memories.is_empty() {
         warnings.push("conversation_context_only".into());
     }
+    if status == "unchecked" {
+        warnings.push("answer_unchecked".into());
+    }
     let mut out = RecallOutput {
         knowledge_revision: Some(knowledge.0),
-        answer_status: Some(status.into()),
+        // Protocol v1 knows four words for the status, and none says that nothing was checked.
+        answer_status: (status != "unchecked").then(|| status.into()),
         event_span: comparison.and_then(|pair| pair.deliver(&mut warnings)).filter(|_| inc_memories),
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
         conflicts,

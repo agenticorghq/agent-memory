@@ -117,8 +117,6 @@ pub struct RecallTrace {
     pub fuse_pack_us: u64,
     pub total_us: u64,
     pub late: bool,
-    /// The embedding was done when L finished (the graph's second wave had V).
-    pub embed_ready_after_l: bool,
     /// The embedding job's clock, to read after the call (a late embedding ends later).
     pub embed_timing: Option<Arc<EmbedTiming>>,
     /// The call's receipt, to turn the job's instants into offsets.

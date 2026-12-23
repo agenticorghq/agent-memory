@@ -512,7 +512,7 @@ fn recall_rescues_high_cosine_multiword_label_while_keeping_short_labels_strict(
     agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
 
     // 1. Multi-word (>= 4 content terms) paraphrased label with zero lexical overlap and high
-    //    vector cosine (>= 0.72) is rescued and returns `answerable`.
+    //    vector cosine (>= 0.72) is rescued and returns no status, as no verifier read it.
     let hit: RecallOutput = call(
         &engine,
         &agent,
@@ -523,7 +523,7 @@ fn recall_rescues_high_cosine_multiword_label_while_keeping_short_labels_strict(
             ..Default::default()
         },
     );
-    assert_eq!(hit.answer_status.as_deref(), Some("answerable"));
+    assert_eq!(hit.answer_status, None);
     assert!(
         hit.memories.iter().any(|m| m.r#ref == saved_ref),
         "expected Cobalt memory to be rescued via high cosine: {:?}",
@@ -583,10 +583,10 @@ impl agent_memory_core::ports::Verifier for FixedVerifier {
 #[test]
 fn a_phrase_without_shared_words_is_judged_by_the_verifier_not_by_cosine() {
     for (support, status, degraded) in [
-        (Some(0.02), "abstain", false),
-        (Some(0.97), "answerable", false),
-        // A verifier that fails is reported; it does not pass for "nothing in memory".
-        (None, "answerable", true),
+        (Some(0.02), Some("abstain"), false),
+        (Some(0.97), Some("answerable"), false),
+        // A verifier that fails is reported; it does not pass for "nothing in memory", nor for a yes.
+        (None, None, true),
     ] {
         let engine = Engine::open(
             EngineConfig::default(),
@@ -606,9 +606,11 @@ fn a_phrase_without_shared_words_is_judged_by_the_verifier_not_by_cosine() {
         };
         let reply = engine.handle(&agent, "Recall", &encode_req(meta(), input)).raw();
         let out = RecallOutput::decode(reply.data.unwrap_or_default().as_slice()).unwrap();
-        assert_eq!(out.answer_status.as_deref(), Some(status), "support {support:?}");
-        assert_eq!(out.memories.is_empty(), status == "abstain");
-        let seen = reply.meta.unwrap_or_default().degraded;
+        assert_eq!(out.answer_status.as_deref(), status, "support {support:?}");
+        assert_eq!(out.memories.is_empty(), status == Some("abstain"));
+        let meta = reply.meta.unwrap_or_default();
+        assert_eq!(meta.warnings.iter().any(|w| w == "answer_unchecked"), status.is_none());
+        let seen = meta.degraded;
         assert_eq!(seen.iter().any(|d| d == "verifier_unavailable"), degraded, "{seen:?}");
     }
 }

@@ -139,7 +139,6 @@ pub fn run(prompts: &mut [Prompt], log: &Log, o: &Options) -> Result<Summary, St
         commit_threads: 1,
         max_open_stores: 2,
         recall: agent_memory_core::config::RecallConfig {
-            graph_waits_for_vector: true,
             deadline_ms: 10_000,
             ..Default::default()
         },

@@ -1,9 +1,11 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
+came first; now the question does, and `answerable` is only said when a verifier checked), comes first, then
+[round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
 [round 53](#round-53-2026-12-23-recall-on-a-busy-server) (Recall on a busy CPU: the threads of a model pass no
-longer wait for a paused one, and a Recall waits for its turn, where it was refused after 100 ms), comes
-first, then
+longer wait for a paused one, and a Recall waits for its turn, where it was refused after 100 ms), then
 [round 52](#round-52-2026-12-23-an-answer-brings-what-is-related) (with answer checking on, a large recall
 still gives 113 to 115 right answers of 118, but a default one gave 69, because it returned at most 3
 memories; the answer now comes first and the related memories after it, and a default recall gives 111), then
@@ -147,6 +149,19 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 55 (2026-12-23): recall in a small memory
+
+Agents with 5 to 30 memories got unrelated preferences first, `answerable` for everything, and nothing from `about`
+([causes and numbers](plans/v2.2-small-banks.md)). On 33 held-out questions over small banks the right memory now comes first for 31, from 17.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-138 | **Only the question decides what comes first.** The graph starts from what the question, the call or the session names, never from the hits of the other searches, and its share in the fusion is as strong as that start. `R` (use and age) breaks near-ties only, like `I` (AM-ADR-91). A named subject admits memories that name it in their text. A known conflict replaces the answer only when the best memory is part of it. `recall.graph_waits_for_vector` has no use any more: it is ignored with a warning. |
+| AM-ADR-139 | **`answerable` needs a check.** When no verifier read the memories, `answer_status` is left out and `meta.warnings` has `answer_unchecked`: with `verify_on_read = false`, when the verifier has no time or isn't ready, for `k` above 50, and for a query that asks nothing. `abstain`, `ambiguous` and `conflict` are unchanged. Clients of protocol v1 know four status words, so there is no fifth one: the field was always optional, and warnings may get new words ([§3.2](agent-memory-interfaces.md#32-response)). |
+| AM-ADR-140 | **`about` reads what names the subject, linked or not.** Memories with the name or an alias as whole words join the linked ones. A name that no entity bears answers with those memories and without `entity`, where it was `not_found` (this replaces FX-24 for `about`). |
+
+Rejected: a cutoff on scores that turns an unchecked recall into `abstain`. The closest memory to a question without an answer is about as close as the right one to another question.
 
 ## Round 54 (2026-12-23): no cross-encoder any more
 

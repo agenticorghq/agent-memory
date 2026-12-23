@@ -180,7 +180,6 @@ pub fn extract_sessions(
         date_events,
         commit_threads: 2,
         recall: agent_memory_core::config::RecallConfig {
-            graph_waits_for_vector: true,
             deadline_ms: 10_000,
             ..Default::default()
         },

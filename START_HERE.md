@@ -15,13 +15,12 @@
   had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
 - **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
   2 s: [results](docs/plans/v2.2-background-learning.md).
-- **Outdated facts and conflicts:** the verifier says whether two memories answer the same question, in place of ten
-  cutoffs ([results](docs/plans/v2.2-outdated-facts.md)). For this alone its weights get a small trained addition, which Recall does not use
-  ([results](docs/plans/v2.2-wrong-links.md)). With `verifier-v5-multilingual` that makes 27 wrong links instead of 48 on our labelled memories, closes 73 of 80
-  outdated facts instead of 54, and needs one reading per pair instead of two. Text that a user quotes or forwards makes no
+- **Outdated facts and conflicts:** a linear read-out of the verifier's inner states says whether two memories answer
+  the same question, in place of ten cutoffs ([results](docs/plans/v2.2-outdated-facts.md)). On sealed data it closes 8 of
+  12 corrected facts (3 before) and flags 27 of 32 conflicts (16 before). Text that a user quotes or forwards makes no
   memory. Facts that hold on different days or in different groups are no longer called a conflict, which had cost recall
   6 to 15 of 1,936 checks ([numbers](docs/plans/v2.2-outdated-facts.md#after-the-merge-facts-of-another-day-are-no-conflict)).
-  **A new verifier needs its own addition** ([how](tools/train-slots/README.md), 15 minutes), or nothing is compared by meaning in the background.
+  **A new verifier needs its own read-out** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
   on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
   true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). Facts that an agent stores itself with
@@ -39,12 +38,15 @@
   models with data that allow commercial use and ask for credit only, and from our own examples. On the [third blind
   set](docs/plans/persona/v22-blind-3-results.md#verifiers-from-data-that-anyone-may-use) the multilingual one passes 263 of 352
   (v4.5: 235), answers 50 of 128 questions without knowing (75) and declines 15 of 208 known ones (16). The English one is level
-  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. In the background the
-  multilingual one links fewer pairs wrongly than v4.5 (27, was 37), the English one more than v4.3 (35, was 29). The older ones are gone from the code: a server that has one installed runs without a verifier until the new
+  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. In the background both link more pairs
+  wrongly than before. The older ones are gone from the code: a server that has one installed runs without a verifier until the new
   one is installed, and says so when it starts.
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
   ([numbers](crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)). With that, no model known to have such an origin is left in the code.
+- **Small memories** ([results](docs/plans/v2.2-small-banks.md)): with 5 to 30 memories, tags and age decided what came first. On held-out questions the right
+  memory now comes first for 31 of 33, from 17, without the answer check. **`answerable` is only said when the verifier checked**. Otherwise there is no `answer_status`, and `meta.warnings` has `answer_unchecked`.
+  `about` also finds memories that name the subject in their text. Servers should run with the check on: it costs 13 ms per recall idle and 27 ms busy (p50).
 - **At 1M memories with 1M captured messages** Recall with the answer check takes 62 to 65 ms p50 and 81 to 85 ms p95, from about
   860 and 1,090 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
   (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.
@@ -63,6 +65,10 @@
 - **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
   than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
   English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.
+- **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
+  agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (35), and 20 of 40 searches
+  without an answer get one. On the 352 other checks `verifier-v5-multilingual` passes 259 (244). It also showed that a new background comparison (#56) took 5 to 11
+  of the 80 for conflicts that aren't there (0 to 2 before), so #56 was taken back until that is fixed. These scores of #59 are from a build that still had #56.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 8 to 21 s for a long
   agent turn, from 60 to 129, and 2 to 4 s for a short talk, on one low-priority thread. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
@@ -70,7 +76,7 @@
 - **Next:** publish the two verifiers together with the curator (`models-v2.2-alpha`). Then fewer answers that memory does not have:
   on the third blind set the checkers still answer 28 to 30 of 80 ordinary questions without an answer, and near misses are weaker
   than before ([numbers](docs/plans/v2.2-contrast-multilingual.md#result)). Both new ones have used up that set, so a later verifier
-  needs a new blind set. Score each finished candidate on a blind set once, and don't read its texts.
+  is scored on the fourth. Score each finished candidate on a blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

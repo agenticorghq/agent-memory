@@ -75,7 +75,7 @@ the whole path or of its last component.
   without hard scoping.
 - Session focus: entities touched by the session's recent `recall`, `about` and `remember` calls,
   with decaying weights (≤ 0.3, at most 20 entities), so recall follows the thread of the work.
-- Weak seeds (workspace, session focus, and the vector-seeded entities of §3.1) only rank memories:
+- Weak seeds (workspace, session focus) only rank memories:
   they never deliver rules (§8), so what a recall delivers does not depend on session history or on
   the embedding model.
 - **As built in P1b** (B2, round 21; round 19 found them missing in P1a): the workspace node (§2.2)
@@ -84,8 +84,7 @@ the whole path or of its last component.
   enters its explicit, spotted and touched seeds at 0.3, and every older entry keeps 0.8 of its
   weight per later call, dropped below 0.03, at most 20; `about` and `remember` do not feed it yet. A
   node seeded more than once keeps its largest weight among explicit, spotted, touched, workspace
-  and focus, never the sum; vector-seeding (§3.1) adds only nodes not seeded yet, so a weak seed
-  that is also vector-seeded keeps its own weight. An explicit name that resolves to nothing seeds
+  and focus, never the sum. An explicit name that resolves to nothing seeds
   nothing; an ambiguous one seeds every match with its weight split, as spotting does.
 
 ## 3. Recall pipeline
@@ -94,7 +93,7 @@ the whole path or of its last component.
 query ─┬─ resolution & spotting ─────────── seeds (+ workspace, session focus) ──┐
        ├─ lexical (memory FTS)                         ─ ranked list L ──────────┤
        ├─ vector (hot index; cold with --deep)          ─ ranked list V ──────────┤─▶ weighted RRF ─▶ multipliers ─▶ collapse ─▶ pack ─▶ render
-       ├─ spreading activation from seeds and top L∪V   ─ ranked list G ──────────┘
+       ├─ spreading activation from seeds               ─ ranked list G ──────────┘
        ├─ episodes (messages FTS, seed authors boosted) ─ evidence list E ── (own budget share)
        ├─ rules: matched by explicit, spotted and touched seeds + conflict walk ── never dropped
        ├─ relationship memories for spotted people, agents, teams ── after rules
@@ -107,7 +106,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 | --- | --- | --- | --- | --- |
 | Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem. Drop absent terms first and return them as `unmatched_terms`. Select up to 24 matched terms by rarity, quoted and OR-ed. frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The store takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)); as built in P1b, archived details stay searchable and `deep` changes nothing for them (AM-ADR-89) | 50; **never fewer** (AM-ADR-82: the frequent-term shape is within 1 point of the unwindowed one at 50 candidates, -0.38 on NQ, and fails at 10, -1.60) | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
 | Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 = 1,600 by Hamming distance, also when V returns more than 50; `deep` includes the cold entries (H32), with its own budget | 50; a recall that asks for more (`k` > 50) gets min(`k`, 200), fused as a tail and a second vector share (§3.2; round 47, AM-ADR-131) | Exact cosine after the primary-key rerank |
-| Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2; plus entities mentioned by the top 5 of L ∪ V at 0.3 ("vector-seeded") | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below) |
+| Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2. The hits of L and V seed nothing (AM-ADR-138) | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below); its share in the fusion is as strong as the seed that led to it (§3.2) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by an explicit, spotted or touched person or agent (never a weak seed) are boosted; capture records a message's author when it resolves to a node (round 22) | 10 | BM25, author boost ×1.5 |
 
 **Spreading activation.** A seed node `n` with weight `W_n` passes activation to each memory `m`
@@ -140,6 +139,10 @@ rrf(d)   = Σ_g  w_g / (k + rank_g(d))           defaults: w_L = 1.0, w_V = 0.75
 final(d) = rrf(d) · T · C · U · S · B · X · R · I · D
 ```
 
+**G counts as much as the entity behind it (AM-ADR-138).** `w_G` is multiplied by the weight (at most 1) of the
+strongest seed that reached the memory: a memory about what the question names counts in full, one that only
+the session's focus or the workspace leads to at 0.3 or 0.2 of it. Ranks alone would treat both alike.
+
 **Deep calls (round 47, AM-ADR-131).** A call that asks for more than 50 memories gets a vector list
 of min(`k`, 200) (§3.1), fused in two ways. Its first 50 ranks count at `w_V` exactly as above, and a
 hit past rank 50 that L and G did not find joins with the same share, `w_V / (k + rank)`; then the
@@ -159,12 +162,16 @@ second share lifts a 6k context from 95.5 % to 96.4 % while all evidence in the 
 | `S` status | active 1.0, own staged 0.85, suspect 0.7, probation 0.5 | |
 | `B` time-bounded | 1.15 for a current time-bounded memory (plans, freezes): read as current with a `valid_to` (a superseded memory is never current) | |
 | `X` stale | 0.7 when the memory's source anchor is stale | Re-read before relying |
-| `R` activation | `0.75 + 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25 ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
+| `R` activation | `0.75 + g · 0.5 · σ(B_i(now) + 1.0)`, range 0.75-1.25, `g` the near-tie gate of `I` (AM-ADR-138) ([model §6](agent-memory-model.md#6-forgetting-as-accessibility)) | Recency and frequency of use |
 | `I` importance | `1 + g · e · (0.2 + 0.1 · |v|)`, range 1.0-1.3: `e = max(0, S − 0.55) / 0.45` is the salience above what engine-computed channels reach alone (§3.2.1), `|v|` the emotional intensity, `g` the near-tie gate. Never below 1. On by default (round 25, AM-ADR-91; it was `0.9 + 0.3 · S` and off, AM-ADR-90) | Importance ([model §4](agent-memory-model.md#4-appraisal-and-salience)) |
 | `D` feedback | the smallest `d = 1 − 0.5 · 2^(−age / 30 days)` of the memory's open feedback marks that apply to the question; 1.0 without one (F1, round 26) | Marked harmful or not relevant before |
 
 Factors by phase: P1a uses `T`, `C`, `S` and `B`; P1b adds `R` and `I` (appraisal and activation);
 P2 adds `U` (utility) and `X` (sources); until then the missing factors are 1.0.
+
+`R` is gated since round 55. Before, a memory saved today could count up to 1.6 times one from last spring, more
+than the whole distance between the first and the ninth place of a list, so in a small memory the newest ones
+came first for every question.
 
 **As built in P1b** (round 21). `R` and `I` rank flat (1.0) where there is no evidence: `I` for a
 memory with no appraisal yet (not appraised, or a store written before P1b that the D6 backfill has
@@ -268,7 +275,8 @@ this path when explicitly requested. Alias resolution and access policy are curr
 remain auditable. Purged, retracted or privacy-rewritten content is unavailable in history.
 
 Before its link stage a memory's entities are not in the graph: a name known only from unlinked
-memories answers `not_found` in `about` and `relations` and is `unresolved` in `check`. Rules
+memories answers `not_found` in `relations` and is `unresolved` in `check`, and `about` finds only the memories
+that have the name in their text (§5.1). Rules
 differ: `rule add` resolves or creates its target and `applies_to` nodes in its own transaction, so
 a rule is delivered and checked as soon as it is acknowledged. Tests that need a settled store use
 the bench's drain barrier ([evaluation §2](agent-memory-evaluation.md#2-harness)).
@@ -281,14 +289,13 @@ at 10k and 100k memories, for any query up to 512 tokens. Recall therefore plans
 instead of waiting for its slowest branch, which is the query embedding.
 
 - **Everything starts at once.** On receipt, spotting, the lexical (L) and episode (E) generators,
-  the graph generator's first wave (explicit, spotted, touched, session-focus and workspace seeds)
+  the graph generator (explicit, spotted, touched, session-focus and workspace seeds)
   and the rules start on the store's readers, and the query embedding is queued on the query pool
   ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
-  which no background batch blocks. The vector generator (V) follows the embedding. The graph's
-  second wave (entities of the top 5 of L ∪ V) starts when L is done, with whatever V has by then,
-  so an answer can depend on timing. `recall.graph_waits_for_vector` (default `false`) makes the
-  second wave wait for V until the cut-off instead; the deterministic test harnesses (the trace
-  runner, the LongMemEval harness) set it with `recall.deadline_ms = 10000`, so their rankings never depend on
+  which no background batch blocks. The vector generator (V) follows the embedding. The graph doesn't
+  use what L or V found (since round 55; before, a second wave did, and answers depended on timing), so
+  only a V that misses the cut-off changes an answer. The deterministic test harnesses (the trace runner,
+  the LongMemEval harness) set `recall.deadline_ms = 10000`, so their rankings never depend on
   the machine's load (round 19). When every generator is done, recall fuses at once; the deadline
   only bounds the slow case.
 - **The deadline.** `D` is `RequestMeta.deadline_ms` when the call carries one, otherwise
@@ -413,12 +420,13 @@ and these memories:
 
 | Memory | L | V | G | rrf | T | I | R | final |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| m-6e5d4c3b2a | 2 | 1 | 2 | 115.3 | 1.0 | 1.15 | 1.03 | 136.5 |
-| m-2a3b4c5d6e | 1 | 2 | 1 | 117.4 | 1.0 | 1.07 | 1.05 | 131.9 |
-| m-7a7a7a7a7a | - | 5 | 4 | 61.2 | 1.0 | 0.99 | 0.98 | 59.4 |
-| m-9b9b9b9b9b | 3 | - | 3 | 76.1 | 0.9 | 0.93 | 0.88 | 56.0 |
+| m-6e5d4c3b2a | 2 | 1 | 2 | 105.0 | 1.0 | 1.15 | 1.03 | 124.4 |
+| m-2a3b4c5d6e | 1 | 2 | 1 | 106.7 | 1.0 | 1.07 | 1.05 | 119.9 |
+| m-9b9b9b9b9b | 3 | - | 3 | 66.3 | 0.9 | 1.0 | 0.75 | 44.8 |
+| m-7a7a7a7a7a | - | 5 | 4 | 40.9 | 1.0 | 1.0 | 0.75 | 30.7 |
 
-   Relevance alone is a near-tie (117.4 vs 115.3); salience and activation (P1b factors) put the
+   G counts at 0.7 for what `Deploy_Process` reaches and at 0.35 for m-7a7a. The last two are far behind the
+   best of L and V, so `I` and `R` don't lift them. Relevance alone is a near-tie (106.7 vs 105.0); salience and activation (P1b factors) put the
    high-stakes rollback first. With only P1a factors, m-2a3b would rank first.
 4. **Pack and render**: m-2a3b under FACTS, m-6e5d under EVENTS (label `[fear]` because S ≥ 0.6),
    the authored message under EVIDENCE, all inside the memory fence; m-7a7a and m-9b9b follow in
@@ -435,8 +443,13 @@ thing" in one bounded call.
 
 ### 5.1 Algorithm
 
-1. **Resolve** (§2.2). Ambiguity returns candidates; nothing found returns `not_found`. `resolved_by`
+1. **Resolve** (§2.2). Ambiguity returns candidates. `resolved_by`
    records how: `ref`, `identity`, `name`, `alias`, `fuzzy`, `self` or `workspace`.
+   **By text (round 55, AM-ADR-140):** agents often save a fact without saying whom it is about. So every section
+   reads the memories linked to the entity and those whose text has its name or an alias as whole words
+   (at most 200 per name, through L; a name that two entities bear doesn't count). A name that no entity bears
+   answers with the memories whose text has it, without `entity` and with `ABOUT <name> (named in)` in the text.
+   Only when there are none either, and for a ref or an identity, the answer is `not_found`.
 2. **Profile**: name, kind, aliases, identities, derived summary; for a `document` or `file`, its
    source record (URI, version last read, stale chunks).
 3. **Rules** (never dropped): rules whose target or `applies_to` is the entity (`via: target` or
@@ -572,7 +585,7 @@ Cost: one resolution, the rules cache, at most three graph queries (each bounded
 | `proposed` (rule suggestions) | `recall` and `context` deltas as `PROPOSED RULE (unconfirmed)`, typed with `proposed: true`; `check` warns only; `context`'s pinned block holds active always-rules only | |
 
 Matching uses only explicit, spotted and touched seeds and the walk from them, never the weak seeds
-of §2.3 or vector-seeded entities, so the rules a recall delivers are a function of the store and
+of §2.3, so the rules a recall delivers are a function of the store and
 the input alone (rule recall = 1.0 is deterministic).
 
 - Every rule in the agent's store applies, whether added directly by the admin, applied with a key,

@@ -207,6 +207,12 @@ fn use_evidence(recall: &Response<v1::RecallOutput>) {
                 println!("Episode {} message {}", snippet.episode, snippet.seq);
             }
         }
+        None => {
+            // Close to the question, but nothing judged whether they answer it: read before use.
+            for memory in &data.memories {
+                println!("Candidate {} {}", memory.r#ref, memory.text);
+            }
+        }
         Some("ambiguous" | "conflict") => println!("Clarify the question or resolve conflicting evidence."),
         _ => println!("Ask for more evidence before answering."),
     }

@@ -1,9 +1,10 @@
 //! `about` (interfaces §8.3, recall §5): everything the agent knows about one entity, in one
 //! bounded call.
 //!
-//! Resolve (ref, identity, exact name or alias; `self`); rules (target or `applies_to`, and the
-//! conflict walk's targets; never dropped, outside the fence); facts (memories mentioning the
-//! entity that are semantic or procedural, claims of the `attribute`, `structural`, `lineage` and
+//! Resolve (ref, identity, exact name or alias; `self`; a name that no entity bears answers with the
+//! memories whose text has it); rules (target or `applies_to`, and the
+//! conflict walk's targets; never dropped, outside the fence); facts (memories linked to the
+//! entity, or naming it in their text, that are semantic or procedural, claims of the `attribute`, `structural`, `lineage` and
 //! custom families; collapsed by cardinality; by trust, salience, recency); relations (claims of
 //! the `social` and `work` families, one hop, with direction); episodes (episodic memories
 //! mentioning it, by `0.5 · recency + 0.5 · salience`); timeline on request (every version, oldest
@@ -281,9 +282,10 @@ fn side_effects(ctx: &Ctx, input: &AboutInput, node: &Node, shown: &[(MemRid, St
             });
         }
     }
+    let asked = if node.r#ref.is_empty() { &node.name } else { &node.r#ref };
     effects.push(Effect::Recalled {
         refs: shown.iter().take(20).map(|x| x.1.clone()).collect(),
-        query_hash: blake3::hash(format!("about {}", node.r#ref).as_bytes()).to_hex()[..16].to_string(),
+        query_hash: blake3::hash(format!("about {asked}").as_bytes()).to_hex()[..16].to_string(),
         session: ctx.session_id(),
         at: ctx.now,
     });
@@ -390,8 +392,13 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
                 }
             }
         }
+        // Agents often save a fact without saying whom it is about: what names it is still known.
+        Resolved::NotFound if about_sections::is_name(&input.entity) && !privacy.hides_text(&input.entity) => {
+            (about_sections::unlinked(&input.entity), wire::ResolvedBy::Unspecified, false)
+        }
         Resolved::NotFound => return Err(not_found()),
     };
+    let unlinked = by == wire::ResolvedBy::Unspecified;
     let inspection_privacy = inspecting_placeholder.then(|| privacy.for_placeholder_inspection(node.rid));
     let visible = inspection_privacy.as_ref().unwrap_or(&privacy);
     redact_node_view(&mut node, t, visible);
@@ -401,7 +408,12 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     if want(AboutSection::Rules) {
         let rules = visible.filter_rules(txn, walk::rules_at(txn, ctx.now)?)?;
         let depth = if input.as_of.is_some() { 0 } else { 3 };
-        let w = walk::walk_scoped(txn, &filter, &[(Key::Node(node.rid), node.name.clone())], &[], depth, visible)?;
+        let key = if unlinked {
+            Key::Virtual(node.name.clone())
+        } else {
+            Key::Node(node.rid)
+        };
+        let w = walk::walk_scoped(txn, &filter, &[(key, node.name.clone())], &[], depth, visible)?;
         delivered = walk::deliver(&rules, &[node.rid], &w);
         for rule in &rules {
             if rule.rule.rule_scope == Some(crate::model::enums::RuleScope::Always)
@@ -417,13 +429,26 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         }
     }
 
-    // The entity's memories (every role), then the sections they fall in.
+    // The entity's memories (every role, or named in their text), then the sections they fall in.
     let mentions = txn.mentions_of(node.rid, MentionOrder::Recent, &filter, MENTIONS)?;
     let mut candidates_exhausted = mentions.next_offset.is_some();
     let mut seen = std::collections::HashSet::new();
-    let rids: Vec<MemRid> = mentions.items.iter().map(|m| m.memory).filter(|r| seen.insert(*r)).collect();
-    let mems = admitted_memories(txn, txn.memories(&rids)?, &filter, episode_scope, visible)?;
-    let scoped_stats = input.as_of.is_some() || !visible.is_empty() || rids.len() != mems.len();
+    let mut rids: Vec<MemRid> = mentions.items.iter().map(|m| m.memory).filter(|r| seen.insert(*r)).collect();
+    let linked = rids.len();
+    let lex = ctx.engine.lexical_config();
+    rids.extend(
+        about_sections::naming(txn, &node, &filter, &lex)?
+            .into_iter()
+            .filter(|r| seen.insert(*r)),
+    );
+    let mut mems = admitted_memories(txn, txn.memories(&rids)?, &filter, episode_scope, visible)?;
+    if unlinked && mems.is_empty() {
+        return Err(not_found());
+    }
+    if rids.len() > linked {
+        mems.sort_by(|a, b| b.valid_from.cmp(&a.valid_from).then(b.rid.cmp(&a.rid)));
+    }
+    let scoped_stats = input.as_of.is_some() || !visible.is_empty() || rids.len() > linked || linked != mems.len();
     let stats = if want(AboutSection::Relationship) || want(AboutSection::Appraisal) {
         about_sections::stats_of(txn, &node, &mems, scoped_stats)?
     } else {
@@ -536,6 +561,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         let page = txn.mentions_of(node.rid, MentionOrder::Recent, &any, MENTIONS)?;
         candidates_exhausted |= page.next_offset.is_some();
         let mut rids: Vec<MemRid> = page.items.iter().map(|m| m.memory).collect();
+        rids.extend(about_sections::naming(txn, &node, &any, &lex)?);
         rids.sort();
         rids.dedup();
         let mut v = admitted_memories(txn, txn.memories(&rids)?, &any, episode_scope, visible)?;
@@ -587,7 +613,8 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         } else {
             format!(" aka {}", node.aliases.iter().map(|a| for_render(a)).collect::<Vec<_>>().join(", "))
         };
-        let line = format!("ABOUT {} ({}){aka}", for_render(&node.name), for_render(&node.kind));
+        let kind = if unlinked { "named in" } else { node.kind.as_str() };
+        let line = format!("ABOUT {} ({}){aka}", for_render(&node.name), for_render(kind));
         let c = estimate_tokens(&line) + 1;
         if c <= b {
             text.line("_PROFILE", line);
@@ -618,7 +645,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         bud.carry = b;
     }
     let mut out = AboutOutput {
-        entity: Some(node_to_wire(&node)),
+        entity: (!unlinked).then(|| node_to_wire(&node)),
         resolved_by: by as i32,
         rules: delivered.iter().map(|d| d.to_wire()).collect(),
         sources: Some(Default::default()),
@@ -717,7 +744,11 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         text.after(format!(
             "MORE {}: about {} --section {section} --cursor {c}",
             bud.more.join(", "),
-            node.r#ref
+            if unlinked {
+                format!("{:?}", for_render(&node.name))
+            } else {
+                node.r#ref.clone()
+            }
         ));
     }
     drop(snapshot);
