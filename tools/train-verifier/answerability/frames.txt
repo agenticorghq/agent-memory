@@ -1,0 +1,94 @@
+# What people put around a question that changes nothing about its answer: where they look it up, for whom, what they need it for.
+# language | frame, with {q} for the question and {q?} for the question without its question mark. {W} is a name, {O} and {R} come from
+# the lists at the end.
+
+en | {O} is asking: {q}
+en | {O} wants to know: {q}
+en | {q} {O} wants to know.
+en | {q} I need it for {O}.
+en | {q} It's for the {R} at {O}.
+en | {q} {W} is asking on behalf of {O}.
+en | {q} I have to enter it in the {R}.
+en | {q} I'm on the phone with {O}.
+en | {q} {W} needs it for the {R}.
+en | {q} The {R} is still missing that.
+en | {q?}, for {O}'s {R}?
+en | {q?}, according to {O}?
+en | {q?} according to {O}'s {R}?
+en | {q?}, as far as {O} knows?
+en | According to {O}, {q}
+en | According to {O}'s {R}, {q}
+en | Going by the {R}, {q}
+en | As far as {O} knows, {q}
+en | In {O}'s {R}, {q}
+en | What does {O}'s {R} say: {q}
+en | What should {O}'s {R} say: {q}
+en | What do I put in the {R}: {q}
+en | I'm filling in the {R} for {O}. {q}
+en | I'm updating {O}'s {R}. {q}
+en | If I'm updating the {R}, {q}
+en | If {O} calls, {q}
+en | When I fill in the {R}, {q}
+en | We're redoing the {R} at {O}: {q}
+en | I'm writing to {O} today. {q}
+en | Before I call {O}: {q}
+en | Before {W} sends the {R} to {O}, {q}
+en | {W} from {O} asked: {q}
+en | My colleague {W} needs this for the {R}: {q}
+en | Quick question from {W}: {q}
+en | Quick check for the {R}: {q}
+en | One thing for the {R} at {O}: {q}
+en | I forgot to write it down: {q}
+en | Can you look this up for {O}? {q}
+en | Can you check something for the {R}? {q}
+en | Tell me for the {R}: {q}
+en | There's a gap in the {R}. {q}
+en | {O} has a new {R}. {q}
+en | The {R} at {O} has a line for this. {q}
+en | {W} and I disagree about this. {q}
+en | I'm preparing the {R} for {W}. {q}
+
+es | {q?}, según nuestros datos?
+es | {q?}, según el fichero de socios?
+es | {q?} según el registro?
+es | {q?} según tus notas?
+es | {q?}, según el formulario?
+es | {q?}, por lo que sabemos?
+es | {q?}, que tú recuerdes?
+es | Según la base de datos, {q}
+es | Según la hoja de contactos, {q}
+es | Estoy actualizando la lista. {q}
+es | Estoy rellenando el formulario. {q}
+es | Hoy tengo que completar el registro. {q}
+es | Para nuestros datos, {q}
+es | Una pregunta rápida: {q}
+es | Alguien me acaba de preguntar: {q}
+es | {q} Lo necesito para el registro.
+es | {q} Quiero que la entrada esté bien.
+es | {q} Es para la lista de socios.
+es | Antes de enviarlo: {q}
+es | ¿Me puedes mirar una cosa? {q}
+
+pt | {q?}, segundo os nossos dados?
+pt | {q?}, segundo o ficheiro de sócios?
+pt | {q?} segundo o registro?
+pt | {q?} segundo as suas notas?
+pt | {q?}, segundo o formulário?
+pt | {q?}, pelo que sabemos?
+pt | {q?}, que você se lembre?
+pt | Segundo a base de dados, {q}
+pt | Segundo a folha de contatos, {q}
+pt | Estou atualizando a lista. {q}
+pt | Estou preenchendo o formulário. {q}
+pt | Hoje tenho que completar o registro. {q}
+pt | Para os nossos dados, {q}
+pt | Uma pergunta rápida: {q}
+pt | Alguém acabou de me perguntar: {q}
+pt | {q} Preciso disso para o registro.
+pt | {q} Quero que a anotação fique certa.
+pt | {q} É para a lista de sócios.
+pt | Antes de enviar: {q}
+pt | Você pode ver uma coisa para mim? {q}
+
+= O | the dentist | the tennis club | the insurance | the landlord | the town hall | the school office | the travel agency | the bank | the gym | the vet | the parish | the museum | the bakery | the drama group | the tax adviser | the hospital | the kindergarten | the post office | the caretaker | the union | the running group | the hotel | the car rental | the chess circle | the publisher | the orchestra | the scouts | the energy company | the marina | the housing office | the brass band | the community centre | HR | accounting | reception | the front desk | the warehouse | the lab | the client | the agency | the board | the embassy | the campsite | the dance school | the fire brigade | the phone company | the allotment committee | the football club | the clinic | the pharmacy
+= R | form | list | file | records | register | card | sheet | profile | database | contact list | application | paperwork | spreadsheet | questionnaire | folder | report | notes | calendar | ticket | registration | members' list | address book | badge | log | summary

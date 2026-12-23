@@ -1,14 +1,15 @@
 """Fits the read-out of `crates/agent-memory-embed/src/relation.rs` for one verifier.
 
-    python fit.py <verifier directory> ../../crates/agent-memory-embed/src/relation_<verifier>.bin
+    python fit.py <verifier directory> ../../crates/agent-memory-embed/src/relation_<verifier>.bin [slots-auto.txt]
 
-Needs numpy, torch and transformers. The verifier itself does not change. The strength of the
-regularization is chosen by cross-validation over whole subjects of `slots.txt` alone; no evaluation set of
-this repository is read here.
+`slots-auto.txt` is for a multilingual verifier. Needs numpy, torch and transformers. The verifier itself does
+not change. The strength of the regularization is chosen by cross-validation over whole subjects, a translated
+one together with its original. No evaluation set of this repository is read here.
 """
 
 import pathlib
 import random
+import re
 import sys
 
 import numpy as np
@@ -34,18 +35,28 @@ OPENINGS = {
     "pt": ["Sim,", "Não,", "Já agora,", "Ah, e", "Então", "Bem,", "OK,", "Para saberes,"],
 }
 
+# A number with one of these is a date. The same on another day can be true too.
+MONTHS = re.compile(
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+    "|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
+    "|janeiro|fevereiro|março|abril|maio|junho|julho|setembro|outubro|novembro|dezembro",
+    re.IGNORECASE,
+)
+
 
 def subjects(path):
-    """`(language, questions)` of each subject, each question `[first, change, other, reworded]`."""
+    """`(language, original, questions)` of each subject, each question `[first, change, other, reworded]`. `original` is the
+    place in `slots.txt` of the subject that this one translates, or its own."""
     out = []
     for line in open(path, encoding="utf-8"):
         line = line.strip()
         if line.startswith("@"):
-            out.append((line[1:].strip(), []))
+            language, *original = line[1:].split()
+            out.append((language, int(original[0]) if original else len(out), []))
         elif line and not line.startswith("#"):
             fields = [None if f.strip() == "-" else f.strip() for f in line.split("|")]
             assert len(fields) == 4, line
-            out[-1][1].append(fields)
+            out[-1][2].append(fields)
     return out
 
 
@@ -60,14 +71,31 @@ def spoken(text, language, dice):
     return text.rstrip(".") if dice.random() < 0.5 else text
 
 
+def other_amount(text, firsts, dice):
+    """`text` with another amount in it, which can't be true at the same time: "costs 90 euros", "costs 140 euros". None without an amount.
+    A number that another statement about the subject has too is a name ("Release 9")."""
+    numbers = re.finditer(r"(?<![\w.,:])\d+(?:[.,]\d+)*(?![\w:])", text)
+    amounts = [n for n in numbers if n[0].strip("0.,") and sum(n[0] in f for f in firsts) == 1]
+    if not amounts or MONTHS.search(text):
+        return None
+    n = new = amounts[-1][0]
+    while new == n:
+        if re.fullmatch("(18|19|20)\\d\\d", n):  # a year
+            new = str(int(n) + dice.randint(-4, 4))
+        else:
+            new = re.sub("[1-9]", lambda d: d[0] if dice.random() < 0.3 else str(dice.randint(1, 9)), n)
+    return text[: amounts[-1].start()] + new + text[amounts[-1].end() :]
+
+
 def pairs(subjects):
-    """`(later, earlier, kind, subject, weight)` for every two statements about one subject. One in four
+    """`(later, earlier, kind, original, weight)` for every two statements about one subject. One in four
     times the later one comes with a statement that answers a third question, before or after it.
 
     Where the order does not matter (`EITHER_WAY`) each pair is given once."""
     out = []
     dice = random.Random(0)
-    for s, (language, questions) in enumerate(subjects):
+    for language, s, questions in subjects:
+        firsts = [q[0] for q in questions]
 
         def add(a, b, kind, i, j):
             others = [q[0] for k, q in enumerate(questions) if k not in (i, j)]
@@ -88,6 +116,8 @@ def pairs(subjects):
                     add(other, old, 3, i, i)
             if reworded:
                 add(reworded, first, 1, i, i)
+            if amount := other_amount(first, firsts, dice):
+                add(amount, first, 3, i, i)
             for j in range(i):
                 for a in filter(None, questions[i]):
                     for b in filter(None, questions[j]):
@@ -136,10 +166,11 @@ def odds(x, w):
 
 
 def main():
-    folder, target = sys.argv[1:]
+    folder, target, *more = sys.argv[1:]
     tokenizer = AutoTokenizer.from_pretrained(folder)
     model = load(folder)
-    rows = pairs(subjects(pathlib.Path(__file__).with_name("slots.txt")))
+    files = [pathlib.Path(__file__).with_name("slots.txt"), *more]
+    rows = pairs([subject for file in files for subject in subjects(file)])
     there = states(tokenizer, model, [r[:2] for r in rows])
     back = states(tokenizer, model, [(r[1], r[0]) for r in rows])
     turned = [i for i, r in enumerate(rows) if r[2] in EITHER_WAY]
@@ -152,7 +183,7 @@ def main():
     z = (x - mean) / spread
 
     best = None
-    for c in (3e-3, 1e-2, 3e-2):
+    for c in (1e-2, 3e-2, 1e-1):
         p = torch.zeros(len(y), len(KINDS))
         for k in range(FOLDS):
             held = subject % FOLDS == k

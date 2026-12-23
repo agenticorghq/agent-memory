@@ -8,9 +8,9 @@ answer. Each of the latter comes with its answer: a sentence to add, the same st
 optional part of the statement. So the same question meets a memory that answers it and almost the same memory that doesn't. Neither the subject
 nor the wording of the question tells the two apart, only whether the answer is there.
 
-SQuAD v2 gives more of the same from encyclopedia text. Everything else that the verifier does (kinds of query, two
-memories with each other, comparisons of events) is kept: there the answers of the verifier that training starts from
-are the ones to learn. The word vectors stay as they are. `answerability/dev.txt`, `banks-dev.txt`, `phrases-dev.txt`
+The questions of `open_data.py` give more of the same from news. Everything else that the verifier does (kinds of query, two
+memories with each other, comparisons of events) is kept with some of the pairs of `start.py`. Where a pair has no label, the answer of
+the verifier that training starts from is the one to learn. The word vectors stay as they are. `answerability/dev.txt`, `banks-dev.txt`, `phrases-dev.txt`
 and `intent-dev.txt` are only used to measure, and no persona or benchmark file is read.
 """
 
@@ -29,9 +29,10 @@ import torch.nn.functional as F
 from transformers import AutoTokenizer, get_cosine_schedule_with_warmup
 
 import answerability as task
+import open_data
 import train as base
 from distill import as_stored, keep, phrases, save
-from public_data import SENTENCES, parquet
+from public_data import SENTENCES
 from thinned import load
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "train-slots"))
@@ -54,7 +55,16 @@ def memories(path: Path):
     """Groups of statements about the same people: `statement | answered; … | open; …`. An open question is
     `question => sentence to add`, `question =>> statement with the answer in it`, or just the question if the statement
     has an optional `<part>` for it. Gives `(statement, answered, [(open, answer, whether it replaces the statement)])`."""
-    for block in path.read_text().split("\n\n"):
+    yield from memories_in(path.read_text())
+
+
+def english_memories(langs):
+    """Without the statements that come too close to a sealed question across languages, if the verifier is for several."""
+    return task.HERE / ("memories.txt" if langs == ["en"] else "memories-multi.txt")
+
+
+def memories_in(text: str):
+    for block in text.split("\n\n"):
         group = []
         for line in block.splitlines():
             if line and not line.startswith("#"):
@@ -67,6 +77,111 @@ def memories(path: Path):
                 group.append((text, yes.split("; "), asked))
         if group:
             yield group
+
+
+def across(path: Path, langs):
+    """The groups of a file that has each of them in several languages, a line for every statement and language:
+    `en | statement | …`. Gives them by the languages of the question and of the memory. The answers go with the memory."""
+    by = {}
+    for block in path.read_text().split("\n\n"):
+        lines = [l.split(" | ", 1) for l in block.splitlines() if l and not l.startswith("#")]
+        of = {lang: next(memories_in("\n".join(l for k, l in lines if k == lang)), []) for lang in langs}
+        for asked, stored in ((a, b) for a in langs for b in langs):
+            pair = [
+                (text, yes, [(q, answer, whole) for (q, _, _), (_, answer, whole) in zip(no, own, strict=True)])
+                for (_, yes, no), (text, _, own) in zip(of[asked], of[stored], strict=True)
+            ]
+            if pair:
+                by.setdefault((asked, stored), []).append(pair)
+    return by
+
+
+def examples(langs, copies: float, rng: random.Random):
+    """The pairs of all statements in `langs`. Fewer copies of those across languages, and fewest of what a machine translated."""
+    n = lambda share: max(1, round(copies * share))
+    out = contrasted(list(memories(english_memories(langs))), n(1), rng)
+    out += mentions(task.HERE / "mentions.txt", langs, n(3), rng)
+    for name, share in (("reworded.txt", 3), ("reworded-auto.txt", 2)):  # A machine translated the second one.
+        out += reworded(task.HERE / name, langs, n(share), rng)
+    if langs != ["en"]:
+        for name, within, apart in (("memories-across.txt", 1, 0.6), ("memories-auto.txt", 0.4, 0.2)):
+            for (asked, stored), groups in across(task.HERE / name, langs).items():
+                if (asked, stored) != ("en", "en"):  # These are among those above.
+                    out += contrasted(groups, n(within if asked == stored else apart), rng, asked, stored)
+    return out
+
+
+# Spanish and Portuguese join a preposition and the article after it.
+JOINED = [
+    (re.compile(rf"\b({a}) ({b}) ", re.I), c)
+    for a, b, c in (
+        ("de", "el", "del"), ("a", "el", "al"),
+        ("de", "o", "do"), ("de", "a", "da"), ("de", "os", "dos"), ("de", "as", "das"),
+        ("em", "o", "no"), ("em", "a", "na"), ("em", "os", "nos"), ("em", "as", "nas"),
+        ("a", "o", "ao"), ("a", "a", "à"), ("a", "os", "aos"), ("a", "as", "às"),
+        ("por", "o", "pelo"), ("por", "a", "pela"), ("por", "os", "pelos"), ("por", "as", "pelas"),
+    )
+]  # fmt: skip
+
+
+def mentions(path: Path, langs, copies: int, rng: random.Random):
+    """A thing named in full in the question and in short in the memory, which still answers, and memories about another
+    thing of the kind or with the other statement, which don't. Half of the pairs are answered. In several languages, some of the
+    questions are in another one than the memory."""
+    out = []
+    for block in path.read_text().split("\n\n"):
+        of = {}
+        for line in block.splitlines():
+            if line and not line.startswith("#"):
+                lang, names, *parts = line.split(" | ")
+                of.setdefault(lang, []).append((names.split("; "), [(parts[k], parts[k + 1].split("; ")) for k in (0, 2)]))
+        here = [l for l in of if l in langs]
+        for lang, i in [(l, i) for l in here for i in range(len(of[l])) for _ in range(copies)]:
+            stored = lang if len(here) < 2 or rng.random() < 0.75 else rng.choice([l for l in here if l != lang])
+            n, m = (name if rng.random() < 0.5 else name.split()[0] for name in rng.sample(task.NAMES, 2))
+
+            def said(text, l, thing):
+                text = text.replace("{X}", of[l][i][0][thing])
+                if l != "en":
+                    for apart, joined in JOINED:
+                        text = apart.sub(lambda g: (joined[0].upper() if g[1][0].isupper() else joined[0]) + joined[1:] + " ", text)
+                text = text.replace("{N}", n).replace("{M}", m)
+                return re.sub(r"\w", lambda g: g[0].upper(), text, count=1)
+
+            full, short, other = range(3)
+            for k in (0, 1):
+                asked = of[lang][i][1][k][1]
+                q, named = rng.choice(asked), rng.choice([q for q in asked if "{X}" in q])
+                right, wrong = of[stored][i][1][k][0], of[stored][i][1][1 - k][0]
+                out += [
+                    (said(q, lang, full), said(right, stored, short), SUPPORTS),
+                    (said(q, lang, full), said(wrong, stored, short), ABSENT),
+                    (said(q, lang, full), said(right, stored, full), SUPPORTS)
+                    if rng.random() < 0.5
+                    else (said(q, lang, short), said(right, stored, full), SUPPORTS),
+                    (said(named, lang, full), said(right, stored, other), ABSENT),
+                ]
+    return out
+
+
+def reworded(path: Path, langs, copies: int, rng: random.Random):
+    """Questions that use other words than the memory that answers them, each also with a memory about the same that doesn't. In several
+    languages, half of the questions are in another one than the memory."""
+    out = []
+    for block in path.read_text().split("\n\n"):
+        of = {}
+        for line in block.splitlines():
+            if line and not line.startswith("#"):
+                lang, right, asked, wrong = line.split(" | ")
+                of.setdefault(lang, []).append((right, asked.split("; "), wrong))
+        here = [l for l in of if l in langs]
+        for lang, i in [(l, i) for l in here for i in range(len(of[l])) for _ in range(copies)]:
+            stored = lang if len(here) < 2 or rng.random() < 0.5 else rng.choice([l for l in here if l != lang])
+            n, m = (name if rng.random() < 0.5 else name.split()[0] for name in rng.sample(task.NAMES, 2))
+            right, _, wrong = of[stored][i]
+            for q in of[lang][i][1]:
+                out += [tuple(s.replace("{N}", n).replace("{M}", m) for s in (q, text)) + (label,) for text, label in ((right, SUPPORTS), (wrong, ABSENT))]
+    return out
 
 
 def told(text: str, no, rng: random.Random):
@@ -89,12 +204,45 @@ def told(text: str, no, rng: random.Random):
     return text, has
 
 
-def contrasted(groups, copies: int, rng: random.Random):
+def frames():
+    """What people put around a question without changing its answer, by language, and the lists that fill the gaps in it."""
+    by, lists = {}, {"W": [name.split()[0] for name in task.NAMES]}
+    for line in (task.HERE / "frames.txt").read_text().splitlines():
+        if line and not line.startswith("#"):
+            first, *rest = line.split(" | ")
+            if first.startswith("= "):
+                lists[first[2:]] = rest
+            else:
+                by.setdefault(first, []).append(rest[0])
+    return by, lists
+
+
+def framed(q: str, frame: str, lists, rng: random.Random):
+    """The question in its frame. After a comma it goes on with a small letter, unless a name comes first."""
+    for gap, values in lists.items():
+        frame = frame.replace(f"{{{gap}}}", rng.choice(values))
+    inside = q if ", {q}" not in frame or q[0] == "{" else re.sub(r"\w", lambda m: m[0].lower(), q, count=1)
+    text = frame.replace("{q?}", q.rstrip("?")).replace("{q}", inside)
+    return re.sub(r"(?:^|(?<=[.?] ))\w", lambda m: m[0].upper(), text)
+
+
+def referred(text: str, lang: str, rng: random.Random):
+    """People name someone once and go on with "she", or in Spanish and Portuguese with the verb alone."""
+    first, dot, rest = text.partition(". ")
+    if not dot or "{N}" not in first or "{M}" in first:
+        return text
+    if lang != "en":
+        return first + dot + re.sub(r"^\{N\} (?![yeo] )(\w)", lambda m: m[1].upper(), rest)
+    who, whose = rng.choice([("She", "Her"), ("He", "His")])
+    return first + dot + re.sub(r"^\{N\}('s)? (?!and |or )", lambda m: (whose if m[1] else who) + " ", rest)
+
+
+def contrasted(groups, copies: int, rng: random.Random, lang: str = "en", stored: str = "en"):
     """Questions with memories that have the answers to some of them, and with other memories about the same people.
 
     Each open question should come about as often with a memory that answers it as with its near miss. Otherwise the
     verifier learns the answer from the kind of question."""
-    out = []
+    out, (around, lists) = [], frames()
     # Answers inside the sentence are harder to learn than added ones, so those statements are used twice as often.
     inside = lambda group: any(PART.search(text) or any(whole for *_, whole in no) for text, _, no in group)
     groups = [g for g in groups for _ in range(2 if inside(g) else 1)]
@@ -104,6 +252,8 @@ def contrasted(groups, copies: int, rng: random.Random):
         texts, known = [], []
         for text, _, no in group:
             text, has = told(text, no, rng)
+            if rng.random() < 0.5:
+                text = referred(text, stored, rng)
             known.append(has)
             texts.append(fill(text))
         if rng.random() < 0.4:  # Questions often use only the first name.
@@ -118,8 +268,10 @@ def contrasted(groups, copies: int, rng: random.Random):
             asked += [(q, ABSENT) for q in rng.sample(still_open, min(max(1, len(known[i])), 3, len(still_open)))]
             if rng.random() < 0.3:  # Two questions in one. A memory that answers either is worth returning.
                 two = rng.sample(asked, 2)
-                asked.append((task.joined("en", *(q for q, _ in two)), max(label for _, label in two)))
+                asked.append((task.joined(lang, *(q for q, _ in two)), max(label for _, label in two)))
             for q, label in asked:
+                if q[-1] == "?" and rng.random() < 0.2:
+                    q = framed(q, rng.choice(around[lang]), lists, rng)
                 q = fill(q)[: -1 if rng.random() < 0.12 else None]
                 # Recall shows the date of an event. It answers when something happened, and no label here says so.
                 past = task.WHEN.match(q) and not NEXT.match(q)
@@ -135,7 +287,7 @@ def contrasted(groups, copies: int, rng: random.Random):
 
 
 def passages(rows, count: int, rng: random.Random):
-    """SQuAD questions with one to three sentences: those with the answer, and the ones without it that come closest."""
+    """Questions with one to three sentences: those with the answer, and the ones without it that come closest."""
     stop = set("and are did does for from had has have her his how its many much not that the their was were what when where which who why with".split())
     words = lambda s: set(re.findall(r"\w{3,}", s.lower())) - stop
 
@@ -151,8 +303,9 @@ def passages(rows, count: int, rng: random.Random):
     out = []
     for r in rng.sample(rows, min(count, len(rows))):
         q, sentences = r["question"].strip(), [s for s in SENTENCES.split(r["context"]) if s]
+        own = r.get("own", q)  # The question in the language of the text.
         fit = [k for k, s in enumerate(sentences) if 25 <= len(s) <= 330]
-        closest = lambda ks: max(ks, key=lambda k: len(words(q) & words(sentences[k])) + rng.random() / 2)
+        closest = lambda ks: max(ks, key=lambda k: len(words(own) & words(sentences[k])) + rng.random() / 2)
         if not r["answers"]["text"]:
             if fit:
                 out.append((q, around(sentences, closest(fit)), ABSENT))
@@ -172,7 +325,7 @@ def passages(rows, count: int, rng: random.Random):
 
 
 def sentences(rows, count: int, rng: random.Random):
-    """Single sentences of SQuAD with the questions that they answer and those that another sentence of the paragraph answers."""
+    """Single sentences with the questions that they answer and those that another sentence of the paragraph answers."""
     paragraphs, out = {}, []
     for r in rows:
         if r["answers"]["text"]:
@@ -194,26 +347,30 @@ def sentences(rows, count: int, rng: random.Random):
     return out
 
 
-def kept(items, squad, scale: float, rng: random.Random):
-    """What the verifier does besides telling whether a memory answers a question."""
+def kept(langs, items, public, scale: float, rng: random.Random):
+    """What the verifier does besides telling whether a memory answers a question. Where there is a label, it counts."""
     n = lambda k: int(k * scale)
-    events, kinds = task.comparisons(["en"], task.NAMES, n(60), rng)
-    asked = task.intents(["en"], items, [squad], kinds, rng)
-    out = rng.sample(asked, min(len(asked), n(48000)))
-    out += task.statement_pairs(squad, n(16000), rng)
-    out += base.generate_synthetic_memory_pairs(rng, n(15000)) + base.generate_entity_bank_qa_calibration(rng, n(12000))
-    for r in rng.sample(parquet("nyu-mll/multi_nli", None, "train"), n(12000)):
-        out.append(rng.sample([r["premise"][:360], r["hypothesis"]], 2))
+    events, kinds = task.comparisons(langs, task.NAMES, n(60), rng)
+    asked = task.intents(langs, items, public, kinds, rng)
+    out = rng.sample(asked, min(len(asked), n(48000))) + events + phrases(langs, items, n(15000), rng)
+    out += base.generate_synthetic_memory_pairs(rng, n(30000)) + base.generate_entity_bank_qa_calibration(rng, n(12000))
+    out += task.nli(open_data.entailment("en"), n(24000), rng)
+    if langs != ["en"]:
+        out += base.generate_multilingual_memory_pairs(rng, n(30000))
+        for lang in [*langs[1:], *open_data.others()]:
+            out += task.nli(open_data.entailment(lang), n(12000 if lang in langs else 3000), rng)
     related = slots.pairs(slots.subjects(Path(slots.__file__).with_name("slots.txt")))
-    out += rng.sample(related, min(len(related), n(24000)))
-    rows = [(r[0], r[1], OWN) for r in out] + events + phrases(["en"], items, n(15000), rng)
+    alike = rng.sample(related, min(len(related), n(24000)))
+    for rows in public:
+        alike += task.statement_pairs(rows, n(16000) // len(public), rng)
+    rows = out + [(r[0], r[1], OWN) for r in alike]
     return [r for r in rows if r[0].strip() and r[1].strip()]
 
 
 def banks(path: Path):
     """`= name`, `+ statement`, then `? question | numbers of the statements that answer it` or `! question` without one."""
     for block in path.read_text().split("\n= ")[1:]:
-        lines = block.splitlines()[1:]
+        name, *lines = block.splitlines()
         texts = [l[2:] for l in lines if l.startswith("+ ")]
         asked = []
         for l in lines:
@@ -222,12 +379,25 @@ def banks(path: Path):
                 asked.append((q, {int(k) - 1 for k in right.split(",")}))
             elif l.startswith("! "):
                 asked.append((l[2:], set()))
-        yield texts, asked
+        yield name, (texts, asked)
 
 
-def ask_banks(model, tok, path: Path):
+def bank_checks(multi: bool):
+    """The banks in English, and those that are there in more languages by whether question and memory share theirs."""
+    english = dict(banks(task.HERE / "banks-dev.txt"))
+    out = {"banks": list(english.values())}
+    if multi:
+        of = {}
+        for name, bank in banks(task.HERE / "banks-dev-across.txt"):
+            name, lang = name.split(" | ")
+            of.setdefault(name, {"en": english[name]})[lang] = bank
+        out["banks es, pt"] = [bank for by in of.values() for lang, bank in by.items() if lang != "en"]
+        out["banks across"] = [(by[a][0], by[b][1]) for by in of.values() for a in by for b in by if a != b]
+    return out
+
+
+def ask_banks(name: str, model, tok, sets):
     """Every question with every statement about its person, as Recall asks them."""
-    sets = list(banks(path))
     rows = [(q, text, 0) for texts, asked in sets for q, _ in asked for text in texts]
     p = task.predict(model, task.encode(tok, rows), tok.pad_token_id).softmax(-1)
     takes = iter(((p[:, 1] >= 0.25) & (p[:, 1] >= p[:, 3])).tolist())
@@ -238,7 +408,7 @@ def ask_banks(model, tok, path: Path):
             out["answerable" if right else "absent"] += 1
             out["declined"] += bool(right and not got & right)
             out["answered"] += bool(got and not right)
-    print("  banks     ", out, flush=True)
+    print(f"  {name:12}", out, flush=True)
     return out
 
 
@@ -246,15 +416,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--copies", type=int, default=6, help="times each statement is used, with other names and answers")
-    ap.add_argument("--squad", type=int, default=15000, help="questions from SQuAD v2")
-    ap.add_argument("--kept", type=float, default=0.15, help="share of the pairs that `distill.py` uses for the other tasks")
+    ap.add_argument("--lang", default="en,es,pt", help="en trains on English only")
+    ap.add_argument("--copies", type=int, default=2, help="times each statement is used, with other names and answers")
+    ap.add_argument("--questions", type=int, default=3000, help="questions of `open_data.py`, shared by the languages")
+    ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
+    ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--batch-size", type=int, default=48)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--checkpoint", type=Path, help="where to keep the state of the run; it goes on from there if the file exists")
     args = ap.parse_args()
+    langs = args.lang.split(",")
+    multi = langs != ["en"]
     rng = random.Random(args.seed)
     torch.manual_seed(args.seed)
     torch.set_flush_denormal(True)
@@ -264,29 +438,42 @@ def main():
         if isinstance(module, torch.nn.Dropout):
             module.p = 0.0
 
-    dev = [i for i in task.read_items(task.HERE / "dev.txt") if i[0] == "en"]
-    checks = {"dev": task.handwritten(dev, task.DEV_NAMES, 1, random.Random(1)), "phrases": phrases(["en"], dev, 900, random.Random(4), "phrases-dev.txt")}
-    pool = base.generate_disjoint_supersedes_eval(random.Random(1041))
+    dev = [i for i in task.read_items(task.HERE / "dev.txt") if i[0] in langs]
+    checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
+    checks["phrases"] = phrases(langs, dev, 900, random.Random(4), "phrases-dev.txt")
+    checks["mentions"] = mentions(task.HERE / "mentions-dev.txt", langs, 2, random.Random(5))
+    checks["reworded"] = reworded(task.HERE / "reworded-dev.txt", langs, 2, random.Random(5))
+    pool = base.generate_disjoint_supersedes_eval(random.Random(1041)) + (base.generate_disjoint_multilingual_eval(random.Random(2041)) if multi else [])
 
     def evaluate():
         out = {k: task.report(k, model, tok, rows) for k, rows in checks.items()}
-        out["banks"] = ask_banks(model, tok, task.HERE / "banks-dev.txt")
+        out |= {k: ask_banks(k, model, tok, sets) for k, sets in bank_checks(multi).items()}
         out["two memories"] = task.relations("two memories", model, tok, pool)
-        out["intent"] = task.kinds(model, tok, list(task.intent_dev(["en"])))
+        out["intent"] = task.kinds(model, tok, list(task.intent_dev(langs)))
         return out
 
     print("before:")
     report = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "before": evaluate()}
-    items, squad = list(task.read_items(task.HERE / "en.txt")), parquet("rajpurkar/squad_v2", None, "train")
+    items = [i for l in langs for i in task.read_items(task.HERE / f"{l}.txt")]
+    public = {l: open_data.questions(l) for l in langs}
+    share = args.questions // len(langs)
     parts = {
-        "memories": contrasted(list(memories(task.HERE / "memories.txt")), args.copies, rng),
-        "SQuAD": passages(squad, args.squad, rng) + sentences(squad, args.squad, rng),
+        "memories": examples(langs, args.copies, rng),
+        "questions": [r for l in langs for r in passages(public[l], share, rng) + sentences(public[l], share, rng)],
         "statements": task.handwritten(items, task.NAMES, 2, rng),
-        "of a kind": task.siblings(["en"], task.NAMES, {"en": [q for i in items for q in i[3]]}, 4, rng),
-        "kept": kept(items, squad, args.kept, rng),
+        "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, 4, rng),
+        "kept": kept(langs, items, list(public.values()), args.kept, rng),
     }
+    if multi:
+        other = [(a, b) for a in langs for b in langs if a != b]
+        for asked, stored in other:
+            rows = task.asked_in(public[stored], public[asked])
+            n = int(args.questions * args.across) // len(other)
+            parts["questions"] += passages(rows, n, rng) + sentences(rows, n, rng)
+        parts["statements"] += [r for group in task.translated(items).values() for r in task.handwritten(group, task.NAMES, 1, rng)]
+        parts["of a kind"] += task.siblings_across(task.NAMES, 4, rng)
     for k, part in parts.items():
-        print(f"  {k}: {len(part)} pairs, " + ", ".join(f"{sum(r[2] == c for r in part)} {name}" for c, name in ((1, "answered"), (0, "open"), (OWN, "as before"))))
+        print(f"  {k}: {len(part)} pairs, " + ", ".join(f"{sum(r[2] == c for r in part)} {name}" for c, name in ((1, "answered"), (0, "open"), (OWN, "as before"))), flush=True)
     rows = [r for part in parts.values() for r in part]
     encoded = task.encode(tok, rows, 192)
     label = torch.tensor([r[2] for r in rows])
@@ -319,7 +506,8 @@ def main():
         model.train()
         order = rng.getstate()
         for idx in task.batches(encoded, args.batch_size, rng)[seen - epoch * each :]:
-            logits = model(**task.pad(encoded, idx, tok.pad_token_id)).logits
+            with torch.autocast("cpu", torch.bfloat16):
+                logits = model(**task.pad(encoded, idx, tok.pad_token_id)).logits.float()
             loss = F.kl_div(logits.log_softmax(-1), goal[idx], reduction="batchmean")
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)

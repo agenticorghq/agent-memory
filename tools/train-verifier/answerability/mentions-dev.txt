@@ -1,0 +1,22 @@
+# As mentions.txt, only to measure. Never trained on.
+
+en | the drum kit; the kit; the first-aid kit | {N} sold {X} to {M} in spring. | Who bought {X}?; When did {N} sell {X}? | {X} stands in the basement at {N}'s place. | Where is {X}?; What stands in {N}'s basement?
+en | the harbour office; the office; the ticket office | {N} left a message at {X}: the boat is now called Petrel. | What is {N}'s boat called, according to {X}?; Which boat name does {X} have for {N}? | {X} opens at seven, {N} says. | When does {X} open?; Can {N} go to {X} at eight?
+en | the hiking boots; the boots; the ski boots | {N} waxed {X} last night. | What did {N} do with {X}?; When were {X} waxed? | {X} give {N} blisters on the left heel. | What is the trouble with {X}?; Where do {X} hurt {N}?
+en | the mortgage broker; the broker; the ship broker | {X} found {N} a rate of 3.1 percent. | Which rate did {X} find for {N}?; What did {X} do for {N}? | {N} calls {X} every Friday. | How often does {N} call {X}?; On which day does {N} talk to {X}?
+en | the bird sanctuary; the sanctuary; the donkey sanctuary | {N} counts herons at {X}. | What does {N} do at {X}?; Which birds does {N} count? | {X} let {N} know that the shift moved to Sunday. | When is {N}'s shift at {X} now?; What did {X} tell {N}?
+en | the debate club; the club; the bridge club | {N} filled in a new card for {X} today: {N} is a vegetarian now. | What does {N} eat, according to {X}?; Which diet should {X} note for {N}? | {N} founded {X} with {M}. | Who founded {X}?; With whom did {N} start {X}?
+en | the invoice template; the template; the letter template | {N} changed the font in {X} to Lato. | Which font does {X} use?; What did {N} change in {X}? | {X} still shows the old logo, {N} noticed. | What is outdated in {X}?; What did {N} notice about {X}?
+en | the graduation party; the party; the farewell party | {N} rented a barn for {X}. | Where is {X}?; What did {N} rent for {X}? | {X} ended with a power cut, {N} says. | How did {X} end?; What happened at {X}?
+en | the heat pump; the pump; the bicycle pump | {X} at {N}'s house hums at night. | What is annoying about {X}?; When does {X} hum? | {M} installed {X} for {N} in 2022. | Who installed {X}?; When was {X} installed?
+en | the pension office; the office; the lost property office | {X} has had a letter from {N}, whose address is now in Voss. | In which town does {N} live, for {X}?; Where should {X} write to {N}? | {N} waited two hours at {X}. | How long did {N} wait at {X}?; Where did {N} wait for two hours?
+
+es | la bomba de calor; la bomba; la bomba de la bici | {M} instaló {X} en casa de {N} en 2022. | ¿Quién instaló {X}?; ¿Cuándo se instaló {X}? | {X} zumba por la noche, dice {N}. | ¿Qué molesta de {X}?; ¿Cuándo zumba {X}?
+es | las botas de montaña; las botas; las botas de esquí | {N} enceró {X} anoche. | ¿Qué hizo {N} con {X}?; ¿Cuándo se enceraron {X}? | {X} le hacen ampollas a {N} en el talón. | ¿Qué problema tienen {X}?; ¿Dónde le hacen daño {X} a {N}?
+es | la fiesta de graduación; la fiesta; la fiesta de despedida | {N} alquiló un granero para {X}. | ¿Dónde es {X}?; ¿Qué alquiló {N} para {X}? | {X} terminó con un apagón, dice {N}. | ¿Cómo terminó {X}?; ¿Qué pasó en {X}?
+es | el club de debate; el club; el club de bridge | {N} rellenó hoy una ficha nueva para {X}: ahora es vegetariana. | ¿Qué come {N}, según {X}?; ¿Qué dieta debe apuntar {X} para {N}? | {N} fundó {X} con {M}. | ¿Quién fundó {X}?; ¿Con quién fundó {N} {X}?
+
+pt | a bomba de calor; a bomba; a bomba da bicicleta | {M} instalou {X} em casa de {N} em 2022. | Quem instalou {X}?; Quando foi instalada {X}? | {X} zumbe à noite, diz {N}. | O que incomoda em {X}?; Quando zumbe {X}?
+pt | as botas de caminhada; as botas; as botas de esqui | {N} encerou {X} ontem à noite. | O que fez {N} com {X}?; Quando foram enceradas {X}? | {X} fazem bolhas a {N} no calcanhar. | Que problema têm {X}?; Onde magoam {X} a {N}?
+pt | a festa de formatura; a festa; a festa de despedida | {N} alugou um celeiro para {X}. | Onde é {X}?; O que alugou {N} para {X}? | {X} acabou com um apagão, diz {N}. | Como acabou {X}?; O que aconteceu em {X}?
+pt | o clube de debate; o clube; o clube de bridge | {N} preencheu hoje uma ficha nova para {X}: agora é vegetariana. | O que come {N}, segundo {X}?; Que dieta deve {X} anotar para {N}? | {N} fundou {X} com {M}. | Quem fundou {X}?; Com quem fundou {N} {X}?

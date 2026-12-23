@@ -1,0 +1,397 @@
+# Some of the people of banks-dev.txt in Spanish and Portuguese, line by line. Only used to measure, never trained on (`contrast.py`).
+= Oduya | es
++ Oduya cultiva tomates y okra en el balcón.
++ La madre de Oduya viene de visita desde Ibadán en octubre.
++ Oduya reservó la sala de reuniones pequeña para la reunión de inquilinos.
++ Oduya devolvió la batidora porque la tapa estaba rajada.
++ Oduya va al trabajo en ferri cuando el puente está cerrado.
++ Oduya lee las noticias por la mañana y nunca por la noche.
++ Oduya se apuntó a un curso de portugués para principiantes.
++ A Oduya le robaron la bicicleta delante de la biblioteca.
++ Oduya quiere que pinten el pasillo antes de la visita.
++ El plato favorito de Oduya es el arroz jollof con plátano frito.
+? ¿Qué cultiva Oduya en casa? | 1
+? ¿Quién viene a casa de Oduya en octubre? | 2
+? ¿Por qué devolvió Oduya la batidora? | 4
+? ¿Cómo va Oduya al trabajo cuando cierran el puente? | 5
+? ¿Qué idioma está aprendiendo Oduya? | 7
+? ¿Dónde le robaron la bicicleta a Oduya? | 8
+? ¿Qué comida le gusta más a Oduya? | 10
+? ¿Cuándo lee Oduya las noticias? | 6
+? ¿Qué sala está reservada para la reunión de inquilinos? | 3
+? ¿Qué quiere Oduya que hagan en el pasillo? | 9
+! ¿Cuánto tiempo se queda la madre de Oduya?
+! ¿A qué hora empieza la reunión de inquilinos?
+! ¿Le devolvió la tienda el dinero de la batidora a Oduya?
+! ¿Cuánto tarda el ferri?
+! ¿Qué periódico lee Oduya?
+! ¿Quién da el curso de portugués?
+! ¿Encontró la policía la bicicleta de Oduya?
+! ¿De qué color tiene que ser el pasillo?
+! ¿De qué marca era la batidora?
+! ¿A qué es alérgica la madre de Oduya?
+! ¿A qué se dedica Oduya?
+! ¿Cuándo vuelven a cerrar el puente?
+! ¿Cuánto cuesta el curso de portugués?
+! ¿A qué gimnasio va Oduya?
+= Oduya | pt
++ Oduya cultiva tomates e quiabos na varanda.
++ A mãe de Oduya vem de Ibadan fazer uma visita em outubro.
++ Oduya reservou a sala de reuniões pequena para a reunião dos inquilinos.
++ Oduya devolveu o liquidificador porque a tampa estava rachada.
++ Oduya vai de balsa para o trabalho quando a ponte está fechada.
++ Oduya lê as notícias de manhã e nunca à noite.
++ Oduya se inscreveu num curso de português para iniciantes.
++ A bicicleta de Oduya foi roubada em frente à biblioteca.
++ Oduya quer o corredor pintado antes da visita.
++ O prato preferido de Oduya é arroz jollof com banana-da-terra frita.
+? O que Oduya cultiva em casa? | 1
+? Quem vem ficar com Oduya em outubro? | 2
+? Por que Oduya devolveu o liquidificador? | 4
+? Como Oduya vai para o trabalho quando a ponte está fechada? | 5
+? Que língua Oduya está aprendendo? | 7
+? Onde roubaram a bicicleta de Oduya? | 8
+? De que comida Oduya mais gosta? | 10
+? Quando Oduya lê as notícias? | 6
+? Que sala está reservada para a reunião dos inquilinos? | 3
+? O que Oduya quer que façam no corredor? | 9
+! Quanto tempo a mãe de Oduya vai ficar?
+! A que horas começa a reunião dos inquilinos?
+! A loja devolveu o dinheiro do liquidificador a Oduya?
+! Quanto tempo leva a balsa?
+! Que jornal Oduya lê?
+! Quem dá o curso de português?
+! A polícia encontrou a bicicleta de Oduya?
+! De que cor deve ficar o corredor?
+! De que marca era o liquidificador?
+! A que a mãe de Oduya é alérgica?
+! Em que Oduya trabalha?
+! Quando a ponte fecha de novo?
+! Quanto custa o curso de português?
+! Que academia Oduya frequenta?
+= Clémence | es
++ Clémence escribe su tesis sobre las marismas.
++ El director de tesis de Clémence quiere el segundo capítulo para el viernes.
++ Clémence comparte despacho con dos doctorandos.
++ Clémence tiene un pedido fijo de leche de avena en la tienda de la esquina.
++ Pistache, el gato de Clémence, toma pastillas para la tiroides dos veces al día.
++ Clémence le prestó su saco de dormir a Wim.
++ Clémence toca la viola en una orquesta de aficionados.
++ Clémence está preparando una excursión de estudio al mar de Frisia.
++ El seguro del patinete de Clémence vence en agosto.
++ A Clémence no le gustan las llamadas y prefiere mensajes de texto.
+? ¿De qué trata la tesis de Clémence? | 1
+? ¿Qué capítulo hay que entregar el viernes? | 2
+? ¿Cada cuánto necesita pastillas el gato? | 5
+? ¿Quién tiene el saco de dormir de Clémence? | 6
+? ¿Qué instrumento toca Clémence? | 7
+? ¿Cuándo se acaba el seguro del patinete? | 9
+? ¿Cómo quiere Clémence que se pongan en contacto con ella? | 10
+? ¿Qué encarga Clémence en la tienda de la esquina? | 4
+? ¿Adónde va la excursión de estudio? | 8
+? ¿Con cuántas personas comparte despacho Clémence? | 3
+! ¿Cuándo defiende Clémence la tesis?
+! ¿Cómo se llama el director de tesis de Clémence?
+! ¿Quién es el veterinario de Pistache?
+! ¿Qué edad tiene Pistache?
+! ¿Para qué usa Wim el saco de dormir?
+! ¿Cuándo es el próximo concierto de la orquesta?
+! ¿Quién acompaña a Clémence en la excursión?
+! ¿Cuánto cuesta el seguro del patinete?
+! ¿Cuál es el número de teléfono de Clémence?
+! ¿Entregó Clémence el segundo capítulo?
+! ¿A qué universidad va Clémence?
+! ¿A qué se dedica el hermano de Clémence?
+! ¿Cuántas páginas tiene la tesis hasta ahora?
+! ¿De qué color es el patinete de Clémence?
+= Clémence | pt
++ Clémence está escrevendo a tese sobre pântanos de maré.
++ O orientador de Clémence quer o segundo capítulo até sexta-feira.
++ Clémence divide a sala com dois doutorandos.
++ Clémence tem uma encomenda fixa de leite de aveia na loja da esquina.
++ Pistache, o gato de Clémence, toma comprimidos para a tireoide duas vezes por dia.
++ Clémence emprestou o saco de dormir a Wim.
++ Clémence toca viola numa orquestra amadora.
++ Clémence está planejando uma viagem de campo ao mar de Wadden.
++ O seguro do patinete de Clémence vence em agosto.
++ Clémence não gosta de telefonemas e prefere mensagens de texto.
+? Sobre o que é a tese de Clémence? | 1
+? Que capítulo tem de ser entregue na sexta-feira? | 2
+? Com que frequência o gato precisa de comprimidos? | 5
+? Quem está com o saco de dormir de Clémence? | 6
+? Que instrumento Clémence toca? | 7
+? Quando acaba o seguro do patinete? | 9
+? Como Clémence quer ser contatada? | 10
+? O que Clémence encomenda na loja da esquina? | 4
+? Para onde vai a viagem de campo? | 8
+? Com quantas pessoas Clémence divide a sala? | 3
+! Quando Clémence vai defender a tese?
+! Como se chama o orientador de Clémence?
+! Quem é o veterinário de Pistache?
+! Quantos anos tem Pistache?
+! Para que Wim está usando o saco de dormir?
+! Quando é o próximo concerto da orquestra?
+! Quem vai com Clémence na viagem de campo?
+! Quanto custa o seguro do patinete?
+! Qual é o número de telefone de Clémence?
+! Clémence entregou o segundo capítulo?
+! Em que universidade Clémence estuda?
+! O que faz o irmão de Clémence?
+! Quantas páginas a tese tem até agora?
+! De que cor é o patinete de Clémence?
+= Hollis | es
++ Hollis coordina a los voluntarios de la protectora de animales.
++ La furgoneta de la protectora no pasó la inspección por los frenos.
++ Hollis acogió el invierno pasado a un galgo llamado Biscuit.
++ Hollis quiere el horario de los voluntarios impreso en letra grande.
++ La protectora recibe pienso de un supermercado todos los lunes.
++ A Hollis le mordió un loro en 2019.
++ Hollis conduce una camioneta verde.
++ El veterinario pasa por la protectora el primer miércoles de mes.
++ Hollis pidió a la junta una segunda lavadora.
++ Hollis toma té con miel, nunca café.
+? ¿Por qué no pasó la inspección la furgoneta? | 2
+? ¿Cómo se llamaba el galgo? | 3
+? ¿Cómo hay que imprimir el horario de los voluntarios? | 4
+? ¿Qué día llega el pienso? | 5
+? ¿Cuándo va el veterinario a la protectora? | 8
+? ¿Qué le pidió Hollis a la junta? | 9
+? ¿Qué le gusta beber a Hollis? | 10
+? ¿De qué color es la camioneta de Hollis? | 7
+? ¿Qué animal mordió a Hollis? | 6
+? ¿Qué hace Hollis en la protectora? | 1
+! ¿Ya han reparado la furgoneta?
+! ¿Quién adoptó a Biscuit?
+! ¿Cuántos voluntarios tiene la protectora?
+! ¿Qué supermercado dona el pienso?
+! ¿Cómo se llama el veterinario?
+! ¿Aprobó la junta la lavadora?
+! ¿Cuántos perros hay ahora en la protectora?
+! ¿La camioneta de Hollis es de gasolina o diésel?
+! ¿Dónde nació Hollis?
+! ¿Hubo que dar puntos por la mordedura del loro?
+! ¿Qué edad tiene Biscuit?
+! ¿A qué hora cierra la protectora?
+! ¿Qué tipo de miel compra Hollis?
+! ¿Qué presupuesto tiene la protectora?
+= Hollis | pt
++ Hollis coordena os voluntários do abrigo de animais.
++ A van do abrigo foi reprovada na inspeção por causa dos freios.
++ Hollis acolheu no inverno passado um galgo chamado Biscuit.
++ Hollis quer a escala dos voluntários impressa em letra grande.
++ O abrigo recebe ração de um supermercado toda segunda-feira.
++ Hollis levou uma bicada de um papagaio em 2019.
++ Hollis dirige uma caminhonete verde.
++ O veterinário visita o abrigo na primeira quarta-feira do mês.
++ Hollis pediu à diretoria uma segunda máquina de lavar.
++ Hollis bebe chá com mel, nunca café.
+? Por que a van foi reprovada na inspeção? | 2
+? Como se chamava o galgo? | 3
+? Como a escala dos voluntários deve ser impressa? | 4
+? Em que dia chega a ração? | 5
+? Quando o veterinário vai ao abrigo? | 8
+? O que Hollis pediu à diretoria? | 9
+? O que Hollis gosta de beber? | 10
+? De que cor é a caminhonete de Hollis? | 7
+? Que animal bicou Hollis? | 6
+? O que Hollis faz no abrigo? | 1
+! A van já foi consertada?
+! Quem adotou Biscuit?
+! Quantos voluntários o abrigo tem?
+! Que supermercado doa a ração?
+! Como se chama o veterinário?
+! A diretoria aprovou a máquina de lavar?
+! Quantos cães há no abrigo agora?
+! A caminhonete de Hollis é a gasolina ou a diesel?
+! Onde Hollis nasceu?
+! A bicada do papagaio precisou de pontos?
+! Quantos anos tem Biscuit?
+! A que horas o abrigo fecha?
+! Que tipo de mel Hollis compra?
+! Qual é o orçamento do abrigo?
+= Ottilie | es
++ Ottilie llamó al afinador de pianos el lunes; puede venir el 14 o el 21, y ella se inclina por la segunda fecha porque hasta entonces su sobrino duerme en la sala de música.
++ Después de la inundación del sótano, Ottilie llevó los álbumes de fotos al desván y tiró dos alfombras. El seguro quiere una lista de todo lo dañado.
++ El club de lectura de Ottilie lee este mes una novela húngara. Se le hace lenta, pero quiere terminarla antes de la reunión en casa de Regina.
++ Ottilie pasea por las mañanas, entre semana, al perro del vecino, un spaniel sordo, mientras el vecino se recupera de una operación de cadera.
++ El instalador de la bomba de calor presupuestó 14.200 por todo el trabajo y dijo que la solicitud de la subvención hay que enviarla antes de empezar la obra.
++ Ottilie quiere los papeles de Hacienda ordenados por meses, no por tipo, y guarda los recibos en una lata de galletas.
+? ¿Qué fecha prefiere Ottilie para el afinador? | 1
+? ¿Dónde están ahora los álbumes de fotos? | 2
+? ¿Qué le parece la novela a Ottilie? | 3
+? ¿Por qué pasea Ottilie al perro del vecino? | 4
+? ¿Cuánto costaría la bomba de calor? | 5
+? ¿Cómo hay que ordenar los papeles de Hacienda de Ottilie? | 6
+? ¿Qué necesita el seguro de Ottilie? | 2
+? ¿Dónde se reúne el club de lectura? | 3
+! ¿Cuánto cobra el afinador de pianos?
+! ¿Cuándo se marcha del todo el sobrino?
+! ¿Cuánto pagará el seguro por los daños?
+! ¿Qué causó la inundación del sótano?
+! ¿Quién escribió la novela húngara?
+! ¿Qué día se reúne el club de lectura?
+! ¿Cómo se llama el perro del vecino?
+! ¿Cuándo operaron al vecino?
+! ¿De cuánto es la subvención para la bomba de calor?
+! ¿Cuándo instalan la bomba de calor?
+! ¿Aceptó Ottilie el presupuesto del instalador?
+! ¿Cuánto tiene que pagar Ottilie a Hacienda?
+! ¿Ha enviado Ottilie la lista al seguro?
+! ¿Qué piano tiene Ottilie?
+! ¿Cuándo saca Ottilie la basura del vecino?
+! ¿Quién es el asesor fiscal de Ottilie?
+= Ottilie | pt
++ Ottilie ligou para o afinador de pianos na segunda-feira; ele pode vir no dia 14 ou no dia 21, e ela tende para a segunda data porque o sobrinho dorme na sala de música até lá.
++ Depois da inundação no porão, Ottilie levou os álbuns de fotos para o sótão e jogou fora dois tapetes. O seguro quer uma lista de tudo o que estragou.
++ O clube de leitura de Ottilie está lendo um romance húngaro este mês. Ela acha o livro lento, mas quer terminá-lo antes do encontro na casa de Regina.
++ Ottilie passeia com o cachorro do vizinho, um spaniel surdo, nas manhãs de semana, enquanto o vizinho se recupera de uma cirurgia no quadril.
++ O instalador da bomba de calor orçou 14.200 pelo serviço todo e disse que o pedido do subsídio tem de ser enviado antes de a obra começar.
++ Ottilie quer os papéis do imposto organizados por mês, não por tipo, e guarda os recibos numa lata de biscoitos.
+? Que data Ottilie prefere para o afinador? | 1
+? Onde estão os álbuns de fotos agora? | 2
+? O que Ottilie acha do romance? | 3
+? Por que Ottilie passeia com o cachorro do vizinho? | 4
+? Quanto custaria a bomba de calor? | 5
+? Como os papéis do imposto de Ottilie devem ser organizados? | 6
+? O que o seguro precisa de Ottilie? | 2
+? Onde o clube de leitura se encontra? | 3
+! Quanto cobra o afinador de pianos?
+! Quando o sobrinho vai embora de vez?
+! Quanto o seguro vai pagar pelos estragos?
+! O que causou a inundação no porão?
+! Quem escreveu o romance húngaro?
+! Em que dia o clube de leitura se encontra?
+! Como se chama o cachorro do vizinho?
+! Quando foi a cirurgia do vizinho?
+! De quanto é o subsídio para a bomba de calor?
+! Quando a bomba de calor vai ser instalada?
+! Ottilie aceitou o orçamento do instalador?
+! Quanto Ottilie tem de pagar de imposto?
+! Ottilie já mandou a lista para o seguro?
+! Que piano Ottilie tem?
+! Quando Ottilie leva o lixo do vizinho para fora?
+! Quem é o contador de Ottilie?
+= Ignatius | es
++ Ignatius tuvo ayer su primera sesión de fisioterapia para el hombro. Tiene que hacer tres ejercicios cada mañana y no puede nadar hasta que se le pase el dolor.
++ Ignatius y su hermana Perpetua están vendiendo la casa de sus padres. Una agente inmobiliaria apellidada Lindgren la tasó en 410.000, pero a Perpetua le parece poco.
++ Ignatius es vegetariano entre semana y come pescado los domingos; no soporta el cilantro.
++ El colegio le pidió a Ignatius que volviera a entrenar al equipo de ajedrez. Dijo que lo decidiría después de las vacaciones.
++ Ignatius guarda copias de sus fotos en un disco externo en el armario del pasillo y en una cuenta en la nube que paga Perpetua.
++ El dentista encontró una grieta en una muela de Ignatius y propuso una corona, que el seguro cubre en un ochenta por ciento.
+? ¿Qué no puede hacer Ignatius por culpa del hombro? | 1
+? ¿Cuánto vale la casa según Lindgren? | 2
+? ¿Qué hierba no soporta Ignatius? | 3
+? ¿Qué le contestó Ignatius al colegio sobre el equipo de ajedrez? | 4
+? ¿Dónde guarda Ignatius las copias de sus fotos? | 5
+? ¿Qué encontró el dentista? | 6
+? ¿Con quién comparte Ignatius la casa de los padres? | 2
+? ¿Qué parte de la corona paga el seguro? | 6
+! ¿Cómo se llama el fisioterapeuta?
+! ¿Cuándo es la próxima sesión de fisioterapia?
+! ¿Cómo se lesionó Ignatius el hombro?
+! ¿A qué precio se vendió la casa de los padres?
+! ¿Qué precio quiere Perpetua por la casa?
+! ¿Cuántas habitaciones tiene la casa de los padres?
+! ¿Qué desayuna Ignatius?
+! ¿Va a entrenar Ignatius al equipo de ajedrez este año?
+! ¿Cuántos niños hay en el equipo de ajedrez?
+! ¿Cuánto espacio tiene la cuenta en la nube?
+! ¿Cuánto paga Perpetua por la cuenta en la nube?
+! ¿Ya le han puesto la corona a Ignatius?
+! ¿Cuánto costará la corona?
+! ¿En qué lado está la muela rajada?
+! ¿También es vegetariana Perpetua?
+! ¿Adónde se mudaron los padres?
+= Ignatius | pt
++ Ignatius teve ontem a primeira sessão de fisioterapia para o ombro. Tem de fazer três exercícios toda manhã e não pode nadar até a dor passar.
++ Ignatius e a irmã Perpetua estão vendendo a casa dos pais. Uma corretora chamada Lindgren avaliou a casa em 410.000, mas Perpetua acha pouco.
++ Ignatius é vegetariano durante a semana e come peixe aos domingos; não suporta coentro.
++ A escola pediu a Ignatius que voltasse a treinar a equipe de xadrez. Ele disse que decide depois das férias.
++ Ignatius guarda cópias das fotos num disco externo no armário do corredor e numa conta na nuvem que Perpetua paga.
++ O dentista encontrou uma rachadura num molar de Ignatius e sugeriu uma coroa, que o seguro cobre em oitenta por cento.
+? O que Ignatius não pode fazer por causa do ombro? | 1
+? Quanto a casa vale para Lindgren? | 2
+? Que erva Ignatius detesta? | 3
+? O que Ignatius respondeu à escola sobre a equipe de xadrez? | 4
+? Onde Ignatius guarda as cópias das fotos? | 5
+? O que o dentista encontrou? | 6
+? Com quem Ignatius divide a casa dos pais? | 2
+? Que parte da coroa o seguro paga? | 6
+! Como se chama o fisioterapeuta?
+! Quando é a próxima sessão de fisioterapia?
+! Como Ignatius machucou o ombro?
+! Por quanto a casa dos pais foi vendida?
+! Que preço Perpetua quer pela casa?
+! Quantos quartos tem a casa dos pais?
+! O que Ignatius come no café da manhã?
+! Ignatius vai treinar a equipe de xadrez este ano?
+! Quantas crianças há na equipe de xadrez?
+! Quanto espaço tem a conta na nuvem?
+! Quanto Perpetua paga pela conta na nuvem?
+! Ignatius já colocou a coroa?
+! Quanto vai custar a coroa?
+! De que lado fica o dente rachado?
+! Perpetua também é vegetariana?
+! Para onde os pais se mudaram?
+= Annika | es
++ Annika pasó el clúster de pruebas a la nueva versión de Kubernetes el jueves; dos tareas programadas dejaron de funcionar y solo revirtió el planificador.
++ Annika prefiere pull requests pequeñas con una prueba para cada error, y no revisa nada después de las seis de la tarde.
++ El cliente de Oslo se quejó de exportaciones lentas. Annika descubrió que falta un índice en la tabla de pedidos y quiere añadirlo en la próxima ventana de mantenimiento.
++ El equipo de Annika guarda las contraseñas en una bóveda compartida; los códigos de emergencia están impresos en la caja fuerte del tercer piso.
++ El contrato con el proveedor de monitorización termina en marzo y Annika querría sustituirlo por algo alojado en casa.
++ Annika le pidió a Jorge que escribiera la guía de migración, y él envió un primer borrador al que le falta la parte de cómo volver atrás.
+? ¿Qué se rompió tras actualizar el entorno de pruebas? | 1
+? ¿Hasta qué hora revisa código Annika? | 2
+? ¿Por qué iban lentas las exportaciones del cliente de Oslo? | 3
+? ¿Dónde están los códigos de emergencia? | 4
+? ¿Cuándo se acaba el contrato de monitorización? | 5
+? ¿Qué falta en el borrador de la guía de migración? | 6
+? ¿Quién escribe la guía de migración? | 6
+? ¿Qué tipo de pull requests le gustan a Annika? | 2
+! ¿Cuándo es la próxima ventana de mantenimiento?
+! ¿Ya se ha añadido el índice a la tabla de pedidos?
+! ¿Cuándo pasa producción a la nueva versión de Kubernetes?
+! ¿Qué tareas programadas dejaron de funcionar?
+! ¿Quién sabe la combinación de la caja fuerte?
+! ¿Cuánto cobra el proveedor de monitorización?
+! ¿Qué herramienta sustituirá al proveedor de monitorización?
+! ¿Cuándo terminará Jorge la guía de migración?
+! ¿Cómo se llama el cliente de Oslo?
+! ¿Cuántos pedidos tiene el cliente de Oslo?
+! ¿Qué gestor de contraseñas usa Annika en casa?
+! ¿Quién aprueba los despliegues a producción?
+! ¿Qué le pareció a Annika el borrador de Jorge?
+! ¿Cuánto duró la actualización del entorno de pruebas?
+! ¿Qué hay en el segundo piso?
+! ¿Quién revisa las pull requests por la noche?
+= Annika | pt
++ Annika passou o cluster de testes para a nova versão do Kubernetes na quinta-feira; duas tarefas agendadas pararam de funcionar e ela reverteu só o agendador.
++ Annika prefere pull requests pequenos com um teste para cada bug, e não revisa nada depois das seis da tarde.
++ O cliente de Oslo reclamou de exportações lentas. Annika descobriu que falta um índice na tabela de pedidos e quer acrescentá-lo na próxima janela de manutenção.
++ A equipe de Annika guarda as senhas num cofre digital compartilhado; os códigos de emergência estão impressos no cofre do terceiro andar.
++ O contrato com o fornecedor de monitoramento termina em março e Annika gostaria de trocá-lo por algo hospedado em casa.
++ Annika pediu a Jorge que escrevesse o guia de migração, e ele mandou um primeiro rascunho sem a parte sobre como voltar atrás.
+? O que quebrou depois da atualização do ambiente de testes? | 1
+? Até que horas Annika revisa código? | 2
+? Por que as exportações do cliente de Oslo estavam lentas? | 3
+? Onde estão os códigos de emergência? | 4
+? Quando acaba o contrato de monitoramento? | 5
+? O que falta no rascunho do guia de migração? | 6
+? Quem escreve o guia de migração? | 6
+? De que tipo de pull request Annika gosta? | 2
+! Quando é a próxima janela de manutenção?
+! O índice da tabela de pedidos já foi acrescentado?
+! Quando a produção passa para a nova versão do Kubernetes?
+! Quais tarefas agendadas pararam de funcionar?
+! Quem sabe o segredo do cofre?
+! Quanto cobra o fornecedor de monitoramento?
+! Que ferramenta vai substituir o fornecedor de monitoramento?
+! Quando Jorge vai terminar o guia de migração?
+! Como se chama o cliente de Oslo?
+! Quantos pedidos tem o cliente de Oslo?
+! Que gerenciador de senhas Annika usa em casa?
+! Quem aprova as implantações em produção?
+! O que Annika achou do rascunho de Jorge?
+! Quanto tempo levou a atualização do ambiente de testes?
+! O que há no segundo andar?
+! Quem revisa pull requests à noite?

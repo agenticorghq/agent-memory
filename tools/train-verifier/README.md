@@ -1,41 +1,43 @@
 # Training the verifiers
 
-- `train.py` trains the five classes (`absent`, `supports`, `contradicts`, `context_only`, `supersedes`)
-  up to `verifier-v4` and `verifier-v4.1-multilingual`.
-- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.4-multilingual`.
-  It teaches one distinction and one extra task:
-  - a memory about the right thing that lacks what is asked for is no answer, and neither is one that says it
-    about another thing of the same kind;
-  - the pair `(query, "[intent]")` asks what kind of request the query is.
+Every verifier starts from a public language model and learns from data that anyone may use commercially, without
+share-alike. So the weights can be released under Apache 2.0. The older ones (`verifier-v2` to `verifier-v4.5-multilingual`) can't
+make that claim: see [where they come from](#the-older-verifiers).
 
-  In the multilingual run, about a third of the questions are in another language than the statement. Without right
-  answers among those, the verifier declines about half of what memory knows when someone asks in another language.
-  About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
-  and goes on with "she" or "it".
+1. `start.py` trains a first verifier from the bare language model. It learns the five classes (`absent`, `supports`,
+   `contradicts`, `context_only`, `supersedes`) and one extra task: the pair `(query, "[intent]")` asks what kind of request
+   the query is. Every pair has a label. There is no teacher.
+2. `contrast.py` goes on from there. It teaches that [a memory about the right thing can still lack the answer](#memories-that-lack-the-answer-contrastpy).
+3. `average.py` takes the mean of several runs, which is better than each of them.
+4. `distill.py` makes [a thinner and faster copy](#a-thinner-copy-distillpy). Only this copy is installed.
+5. [`tools/train-slots`](../train-slots/README.md) fits the read-out that compares two memories.
 
 ```sh
-python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
-python answerability.py --base <verifier-v4> --lang en --out <dir>
-python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
-
-# verifier-v4.4-multilingual is the mean of these three:
-python answerability.py --base <verifier-v4.1-multilingual> --out <a>
-python answerability.py --base <verifier-v4.2-multilingual> --lr 2e-5 --out <b>
-python answerability.py --base <verifier-v4.2-multilingual> --known --out <c>
+python start.py --base <MiniLMv2-L6-H384-distilled-from-BERT-Large> --lang en --out <start>
+python contrast.py --base <start> --lang en --seed 41 --out <a>        # and again with seeds 42, 43 and 44
+python average.py <mean> <start> <a> <b> <c> <d>
+python distill.py --teacher <mean> --lang en --out <first>
+python distill.py --teacher <mean> --lang en --start <first> --seed 8 --out <copy>
 ```
 
-They take about 30 minutes on 4 CPU cores and 7 GB of memory; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
-one English run alone was no better than `verifier-v4`. The three differ in the version of the examples.
-`verifier-v4.2-multilingual`, a step on the way that was never published, is one run without pairs across languages.
-Results: [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md) and
-[across languages](../../docs/plans/v2.2-across-languages.md).
+`answerability.py` holds the examples that all of them share, and how a verifier is measured.
+
+Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. Its mean leaves out the start and
+is a little less ready to answer, both chosen on the older persona sets: `average.py <mean> <a> <b> <c> <d> --supports -0.6`
+([all commands](../../docs/plans/v2.2-contrast-multilingual.md#how-it-is-trained)). All of it runs on 4 CPU cores and 8 to 12 GB
+of memory; no GPU is needed.
+
+In the multilingual runs, about a third of the questions are in another language than the statement. Without right
+answers among those, the verifier declines about half of what memory knows when someone asks in another language.
+About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
+and goes on with "she" or "it".
 
 **One run says little.** Two runs that differ only in `--seed` passed 1,732 and 1,755 of the 1,936 checks of the older
 persona sets. Compare means of runs, and look at wrong answers and declined ones separately.
 
 ## Memories that lack the answer: `contrast.py`
 
-`contrast.py` continues from a finished English verifier. It uses pairs that differ in one thing only, whether the answer
+`contrast.py` continues from a finished verifier. It uses pairs that differ in one thing only, whether the answer
 is there. `answerability/memories.txt` holds statements with questions that they answer and questions that they only seem to
 answer, each of these with its answer: a sentence to add, the statement again with the answer in it, or an optional part of
 the statement. A memory in training is a statement with some of those answers:
@@ -49,50 +51,76 @@ the statement. A memory in training is a statement with some of those answers:
 
 Both forms are needed. With added sentences only, a verifier learns to look for a second sentence and declines answers
 that stand inside the first. Each open question must also come about as often with its answer as without it, or the kind
-of question alone says "absent". Single sentences from SQuAD, each with a question that it answers and one that the next
+of question alone says "absent". Single sentences from the news, each with a question that it answers and one that the next
 sentence answers, add more of the same.
 
-```sh
-python contrast.py --base <start> --out <a>
-python contrast.py --base <start> --out <b> --seed 12
-python average.py <out dir> <start> <a> <b>
-```
+The mean of the start and four such runs is better than each of them. On the older persona sets the English one passes 1,818 of 1,936 checks, seeds 41 and 42 pass 1,801 and 1,798.
 
-One run answers fewer questions without knowing but also declines a few more of the known ones. The mean with the verifier
-that it started from keeps about half of the gain and declines no more than the start.
+People name a thing in full once and then in short. Public questions repeat the words of their text, so a verifier trained only
+on them refuses "The course that Marek signed up for starts on Monday" for "When does the photography course start?". `mentions.txt` teaches
+this: the same question with the short name, with the name of another thing of the kind, and with something else said about the right one.
 
-About 20 minutes on 4 CPU cores. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
+People also ask in other words than the memory has, and say what they want the answer for: "We're choosing the cinema for tonight. What do we have to look
+out for with Tom?" with "Tom only watches films with subtitles". The questions that a memory seems to answer differ from it in the same way, so without examples of
+its own `contrast.py` teaches to decline both. `reworded.txt` and `reworded-auto.txt` hold such questions, each with a memory that answers it and one about the same that does not.
+And a fifth of all questions, with an answer or without, get something around them that doesn't change the answer (`frames.txt`): "…, according to the club's list?", "I'm on
+the phone with the dentist."
+
+For Spanish and Portuguese there are `memories-across.txt`, 263 of the statements translated for this, and `memories-auto.txt`, the
+others translated by machine; both also ask in one language about the statement in another. `memories-multi.txt` is `memories.txt` without
+what comes too close to a sealed question across languages.
+
+A run takes 5 to 10 minutes on 4 CPU cores. **More is worse here:** two passes over five times as many pairs from the same statements
+learn them by heart. They answer fewer open questions then, but decline about twice as many of the known facts in the older
+persona sets. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
 way Recall asks: every question with every memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
 
-## The data of `answerability.py` and `contrast.py`
+## The data
+
+**Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it
+learned from. Public data are in `open_data.py`.
 
 | Part | Source | Licence |
 | --- | --- | --- |
+| The language models | `nreimers/MiniLMv2-L6-H384-distilled-from-BERT-Large` (English), `hotchpotch/mMiniLMv2-L6-H384` (multilingual), both by Microsoft | MIT |
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
-| Statements with open questions and the sentences that answer them (English) | `answerability/memories.txt`, written for this | this repository's |
-| Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
-| Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
-| Things of a kind in three languages at once | `answerability/siblings-across.txt`, written for this | this repository's |
+| Statements with open questions and the sentences that answer them | `answerability/memories.txt`, `memories-multi.txt`, `memories-across.txt`, written for this; `memories-auto.txt`, translated by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| Things named in full and then in short ("the photography course", "the course"), with what is said about each | `answerability/mentions.txt`, written for this | this repository's |
+| Memories with questions in other words, and memories about the same without the answer | `answerability/reworded.txt`, written for this; `reworded-auto.txt`, its Spanish and Portuguese by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| What people put around a question ("for our records") | `answerability/frames.txt`, written for this | this repository's |
+| Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
+| Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
-| Paragraphs with the answer cut out, with another name in it, and unanswerable questions | SQuAD v2 (English) | CC BY-SA 4.0 |
-| | `nunorc/squad_v1_pt` (Portuguese) | MIT |
-| | SQAC, copy `avacaondata/sqac_fixed` (Spanish) | CC BY-SA 4.0 |
-| | TyDi QA (9 languages) | Apache 2.0 |
-| The question of one SQuAD with the text of another, matched by id | the English and Portuguese ones above | as above |
-| | `ccasimiro/squad_es` v2 (Spanish, translated by machine) | CC BY 4.0 |
-| Older data, so that nothing already learned is lost | `train.py`: SQuAD v2, MultiNLI, templates | mixed, see their cards |
+| Short phrases | `answerability/phrases.txt`, written for this | this repository's |
+| Made-up memories, their corrections and conflicts | templates in `train.py`, written for this | this repository's |
+| Questions about news, with the paragraph | [QAMR](https://github.com/uwnlp/qamr), only its Wikinews half | MIT, © 2017 Julian Michael |
+| The paragraphs | Wikinews, copy `malteos/wikinews` | CC BY 2.5; public domain before 25 September 2005 |
+| Questions about old children's stories | FairytaleQA, copy `WorkInTheDark/FairytaleQA` | Apache 2.0; the stories are in the public domain |
+| Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
+| News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `banks-dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.
-XQuAD (CC BY-SA 4.0) is only used to measure.
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
+trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
-**`train.py` used XNLI for the multilingual verifiers up to v4.1, and XNLI allows non-commercial use only
-(CC BY-NC 4.0).** `answerability.py` adds no more of it, but the later multilingual ones start from v4.1.
+**Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a
+copy has a freer label. The Spanish and Portuguese SQuADs are translations of SQuAD, so its licence comes first, whatever their cards say.
+The questions of TyDi QA are Apache 2.0, but its texts are from Wikipedia. One book of MultiNLI's fiction is share-alike.
+
+**Tried without success:** questions about other Wikinews sentences, written by Qwen2.5-1.5B-Instruct. About one in four was not answered by its
+sentence, which teaches exactly the mistake that a verifier should not make.
+
+### The older verifiers
+
+Comparing weights shows it: the English `verifier-v4` was fine-tuned from `cross-encoder/ms-marco-MiniLM-L6-v2`, trained on MS MARCO,
+which Microsoft offers for non-commercial research. The multilingual `verifier-v4.1` was trained on XNLI (CC BY-NC 4.0) and learned from `verifier-v4`.
+Both also used SQuAD v2 and SQAC. Versions 4.2 to 4.5 continue from these two. **Don't use any of them as `--base` or `--teacher`.**
 
 ## Rules for new examples
 
 - Write what teaches the general distinction. Don't copy a case from the persona histories or from
-  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed.
+  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed. Whoever writes can't look there, so compare new texts before anything is trained on them:
+  `tools/blind-set/overlap.py` finds the closest pairs, and someone who doesn't write examples reads them.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
 - In `memories.txt`, a block of lines is about the same people. A statement must not answer the questions of another one in
@@ -110,21 +138,18 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 others can best make up for, and trains what is left to give the answers of the model it started from.
 
 ```sh
-python distill.py --teacher <verifier-v4.4-multilingual> --out <dir>
-python distill.py --teacher <verifier-v4.4-multilingual> --start <dir> --seed 8 --out <second dir>
-python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
+python distill.py --teacher <mean> --out <dir>
+python distill.py --teacher <mean> --start <dir> --seed 8 --out <second dir>
 ```
 
-The first two make a multilingual copy from nothing. `verifier-v4.5-multilingual` took one step from the older thin copy instead,
-`--start <verifier-v4.3-multilingual> --seed 9 --epochs 1`, 50 minutes and 12 GB of memory. The first 4,000 of its 8,879 steps copied
-an earlier mean of runs, the rest v4.4.
+The second step trains the copy again on new pairs. Each takes about 50 minutes and up to 12 GB of memory.
 
 `--checkpoint <file>` writes the state of the run every 1,000 steps and after each epoch. The same command goes on from there
 after a restart.
 
-It uses labels for one thing only. Shown a short phrase that names something ("folding bicycle"), v4.2 often misses the
+It uses labels for one thing only. Shown a short phrase that names something ("folding bicycle"), a verifier often misses the
 statement about it, and sometimes finds support in one about something else. For the pairs made from
-`answerability/phrases.txt`, written for this, the label counts and not the answer of v4.2. `phrases-dev.txt` only measures.
+`answerability/phrases.txt`, written for this, the label counts and not the answer of the teacher. `phrases-dev.txt` only measures.
 
 `transformers` can't load a model with fewer heads by itself; `thinned.py` can. **A thinner copy has its own weights, so it
 needs its own read-out from [`tools/train-slots`](../train-slots/README.md).**

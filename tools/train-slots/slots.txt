@@ -2313,3 +2313,105 @@ O relatório do revisor diz que no comboio da noite para Beja não havia um úni
 O relatório do revisor diz que no comboio da manhã para Elvas o aquecimento não funcionava. | - | O mecânico que ia no comboio da manhã para Elvas diz que o aquecimento funcionava bem. | -
 O relatório do revisor diz que o comboio da noite para Beja esteve parado uma hora. | - | Os dados da empresa dizem que o comboio da noite para Beja esteve parado dez minutos. | -
 O relatório do revisor diz que ficou uma mala esquecida no comboio da manhã para Elvas. | - | Nos perdidos e achados há três malas do comboio da manhã para Elvas. | -
+
+@ en
+Beginners need no instrument for the accordion course. | From autumn on beginners must bring their own instrument to the accordion course. | The booking form says beginners have to bring an instrument to the accordion course. | Those who start the accordion course can borrow an instrument.
+The accordion course meets in the music pavilion. | The accordion course found a new place in the town library. | - | The music pavilion is where the accordion course takes place.
+
+@ en
+Ragna commutes by ferry. | Ragna gave up the ferry and drives to work. | - | Ragna takes the ferry to get to work.
+Ragna is on a gluten-free diet. | Ragna's doctor says gluten is fine for Ragna again. | - | Ragna eats nothing that contains gluten.
+Ragna's daughter goes to school in Molde. | Ragna's daughter switched to a school in Voss. | The class register puts Ragna's daughter at a school in Bodø. | The school that Ragna's daughter attends is in Molde.
+Ragna wears a size 39 shoe. | - | The fitting card has Ragna's shoe size as 41. | Shoes fit Ragna in size 39.
+Ragna goes to bed early. | Lately Ragna stays up past midnight. | - | By nine in the evening Ragna is usually asleep.
+
+@ en
+The beehives stand on the south slope. | The beehives were carried down to the orchard. | The inspector's map draws the beehives at the edge of the wood. | You find the beehives on the slope that faces south.
+The beehives gave 60 kilos of honey. | - | The ledger books 85 kilos of honey from the beehives. | We harvested sixty kilos of honey from the beehives.
+Emeka checks the beehives every ten days. | Emeka only checks the beehives once a month these days. | - | Every ten days somebody looks at the beehives, and that is Emeka.
+The beehives are painted yellow. | The beehives got a coat of blue paint. | - | Yellow is the colour of the beehives.
+
+@ en
+The payroll job writes its output as CSV. | The payroll job was changed to write JSON. | The interface document says the payroll job delivers XML. | CSV files are what comes out of the payroll job.
+The payroll job is started by hand. | A timer starts the payroll job now, nobody has to do it by hand. | The manual says a timer starts the payroll job. | Somebody has to kick off the payroll job manually.
+
+@ en
+The choir rehearses in the old brewery. | The choir had to leave the old brewery and rehearses in the gym. | The city calendar has the choir rehearsing in the parish hall. | Rehearsals of the choir take place in the old brewery.
+The choir is going on tour in October. | The tour of the choir was brought forward to August. | The poster has the choir touring in September. | October is when the choir goes on tour.
+The choir takes nobody under sixteen. | The choir lowered its minimum age to twelve. | The statutes set the choir's minimum age at eighteen. | You must be at least sixteen to sing in the choir.
+
+@ en
+Bartosz is saving up for a boat. | Bartosz dropped the boat, the savings are for a workshop now. | - | Bartosz puts money aside because of a boat.
+Bartosz is the treasurer of the sailing club. | Bartosz stepped down, the sailing club's treasurer is Imke now. | The bank lists Yolanda as the treasurer of the sailing club. | The sailing club's money is managed by Bartosz.
+Bartosz answers messages within a day. | - | - | You hear back from Bartosz in less than 24 hours.
+Bartosz hates being called Bart. | Bartosz does not mind being called Bart any more. | - | Don't call Bartosz Bart, it annoys him.
+Bartosz sold his motorbike. | Bartosz bought the motorbike back. | - | The motorbike no longer belongs to Bartosz.
+
+@ en
+Only the core team may write to the test database. | Everyone in engineering may write to the test database now. | - | The test database is read-only for all but the core team.
+The test database lives in Dublin. | We migrated the test database from Dublin to Paris. | The invoice places the test database in Milan. | Dublin is where the test database is hosted.
+
+@ en
+The bakery van leaves at 05:15. | The bakery van sets off at 04:40 from this week on. | The delivery sheet has the bakery van leaving at 05:50. | A quarter past five is when the bakery van gets going.
+Kerstin drives the bakery van. | Kerstin hurt her arm, so Osman drives the bakery van. | - | At the wheel of the bakery van sits Kerstin.
+The bakery van serves nineteen shops. | Three shops were added, the bakery van serves twenty-two. | The contract counts sixteen shops for the bakery van. | There are nineteen shops on the bakery van's round.
+The bakery van has no cooling. | A cooling unit was built into the bakery van. | - | It gets warm in the bakery van because there is no cooling.
+
+@ en
+Thandiwe is writing a thesis about lichens. | Thandiwe changed the topic of the thesis to mosses. | - | Lichens are the subject of Thandiwe's thesis.
+Thandiwe's supervisor is Professor Quist. | Professor Quist left, Thandiwe's supervisor is Professor Adeyemi. | The faculty page gives Professor Brandl as Thandiwe's supervisor. | Professor Quist supervises Thandiwe.
+Thandiwe has to hand in by the end of June. | Thandiwe got an extension until the end of September. | The exam office has the end of July as Thandiwe's deadline. | June is Thandiwe's last month before the thesis is due.
+Thandiwe cannot work in noisy rooms. | - | - | Thandiwe needs quiet to get anything done.
+Thandiwe rents a room from an aunt. | Thandiwe moved out of the aunt's place into a shared flat. | - | Thandiwe lives with an aunt and pays her rent.
+
+@ en
+The sauna holds six people. | They enlarged the sauna, ten people fit in now. | The safety notice allows eight people in the sauna. | More than six people do not fit into the sauna.
+A visit to the sauna is free for members. | Members have to pay 4 euros for the sauna now. | - | Members do not pay anything for the sauna.
+The sauna's stove burns birch wood. | The sauna's stove was replaced by an electric one. | - | Birch is what the stove of the sauna is fed with.
+
+@ en
+Ilse is the emergency contact for Henrike. | Henrike made Walid the emergency contact instead of Ilse. | The insurance form lists Pavel as Henrike's emergency contact. | If something happens to Henrike, call Ilse.
+Henrike takes blood thinners. | Henrike was taken off blood thinners. | - | Henrike is on medication that thins the blood.
+Henrike uses a hearing aid on the right. | - | The clinic's file has Henrike's hearing aid on the left. | In the right ear Henrike has a hearing aid.
+Henrike turned down the job in Aarhus. | Henrike changed her mind and accepted the job in Aarhus. | - | Henrike did not take the job in Aarhus.
+
+@ en
+The drone may fly up to 80 metres. | The limit for the drone was raised to 110 metres. | The permit says the drone may fly up to 100 metres. | Eighty metres is the highest the drone is allowed to go.
+The drone's battery lasts 25 minutes. | With the new cells the drone's battery lasts 38 minutes. | The box promises 45 minutes per charge for the drone. | After 25 minutes in the air the drone needs charging.
+The drone is insured until May. | The insurance of the drone was extended until November. | - | In May the insurance of the drone runs out.
+The drone is kept in Anselm's garage. | The drone was moved from Anselm's garage to the club house. | - | Anselm has the drone at home in the garage.
+
+@ en
+Class 4b goes swimming on Thursdays. | Swimming for class 4b was shifted to Mondays. | The plan on the wall has class 4b swimming on Tuesdays. | On Thursdays the pool belongs to class 4b.
+Class 4b has 23 children. | Two children left, class 4b is down to 21. | The school office counts 25 children in class 4b. | There are twenty-three children in class 4b.
+Class 4b is learning about volcanoes. | Class 4b is done with volcanoes and learns about rivers. | - | Volcanoes are the current topic in class 4b.
+Class 4b's teacher is Mr. Haugen. | Ms. Oyelaran has taken class 4b over from Mr. Haugen. | The yearbook has Ms. Lindt as the teacher of class 4b. | Mr. Haugen teaches class 4b.
+
+@ en
+The mobile plan includes 10 gigabytes. | The mobile plan was bumped to 25 gigabytes. | The contract says the mobile plan includes 15 gigabytes. | You can use ten gigabytes a month with the mobile plan.
+The mobile plan can be cancelled monthly. | The mobile plan now runs for a full year at a time. | The fine print binds you to the mobile plan for two years. | You can get out of the mobile plan every month.
+The mobile plan costs 14 euros. | They put the mobile plan up to 17 euros. | The bill shows 19 euros for the mobile plan. | We pay fourteen euros for the mobile plan.
+The mobile plan does not work abroad. | The mobile plan works abroad since the last update. | - | Once you leave the country, the mobile plan is no use.
+
+@ en
+The report template is maintained by Solveig. | Solveig gave the report template to Tarek to maintain. | The header of the report template names Judit as its maintainer. | Changes to the report template go through Solveig.
+The report template uses the font Garamond. | We switched the report template from Garamond to Lato. | The brand guide sets the report template in Futura. | Texts in the report template are set in Garamond.
+The report template has a page for risks. | The page for risks was cut from the report template. | - | There is a risks page in the report template.
+
+@ en
+Casimir is afraid of dogs. | Casimir got over the fear of dogs. | - | Dogs scare Casimir.
+Casimir's visa expires in February. | Casimir's visa was renewed until December. | The embassy has Casimir's visa expiring in April. | Casimir needs a new visa by February.
+Casimir works nights at the hospital. | Casimir was moved to the day shift at the hospital. | The roster has Casimir on the early shift. | Casimir does night shifts in the hospital.
+Casimir has a brother in Quito. | Casimir's brother left Quito for Lima. | - | Casimir's brother lives in Quito.
+
+@ en
+The translation of the brochure is due on the 9th. | The translation of the brochure can wait until the 20th. | The order says the translation of the brochure is due on the 14th. | We need the translated brochure by the 9th.
+Noor translates the brochure into Arabic. | Noor is ill, Sami translates the brochure into Arabic. | - | The Arabic version of the brochure is made by Noor.
+The brochure is printed on recycled paper. | We went back to glossy paper for the brochure. | The print shop has glossy paper down for the brochure. | The paper of the brochure is recycled.
+The brochure has 16 pages. | The brochure grew to 24 pages. | The offer is for a brochure of 20 pages. | There are sixteen pages in the brochure.
+
+@ en
+Dimitra's flight lands at 18:20. | Dimitra's flight is late and lands at 21:05. | The travel agency has Dimitra landing at 17:45. | Dimitra touches down at twenty past six in the evening.
+Dimitra is staying at the Hotel Astoria. | Dimitra changed to a guest house by the river. | The expense sheet has Dimitra at the Hotel Regent. | The Astoria is Dimitra's hotel.
+Dimitra is coming alone. | Dimitra is bringing a colleague after all. | The guest list has Dimitra coming with two colleagues. | Nobody accompanies Dimitra.
+Dimitra does not drink coffee. | Dimitra has got used to coffee and drinks it now. | - | Coffee is not for Dimitra.

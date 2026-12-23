@@ -107,7 +107,7 @@ def main():
     parser.add_argument("--rounds", type=int, default=2, help="times 40 questions")
     parser.add_argument("--clients", type=int, default=1, help="how many ask a daemon at once")
     parser.add_argument("--unmarked", action="store_true", help="ask without question marks")
-    parser.add_argument("--verifier", default="verifier-v4.5-multilingual")
+    parser.add_argument("--verifier", default="verifier-v5-multilingual")
     args = parser.parse_args()
     daemons, load = [Daemon(spec, args) for spec in args.daemons], []
     try:

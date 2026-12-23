@@ -153,276 +153,68 @@ pub const RERANK_BEST: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
-/// A thinner copy of [`VERIFIER_V4_2`] that needs half the time: 8 of 12 attention heads and a third of the
-/// feed-forward neurons in each layer (`docs/plans/v2.2-thinner-verifier.md`).
-pub const VERIFIER_V4_3: Manifest = Manifest {
-    model: "verifier-v4.3",
-    repo: "agenticorghq/agent-memory-verifier-v4.3",
+/// Tells which memories answer a question, in English. Trained from Microsoft's MiniLMv2 on data that allow commercial
+/// use and ask for no share-alike (`docs/plans/v2.2-open-checkers.md`). 6 layers with 8 of 12 attention heads and a third
+/// of the feed-forward neurons.
+pub const VERIFIER_V5: Manifest = Manifest {
+    model: "verifier-v5",
+    repo: "agenticorghq/agent-memory-verifier-v5",
     revision: "v2.2",
     files: &[
         ModelFile {
             name: "config.json",
-            size: 1126,
-            blake3: "c19908c7499db400e4bddaca0553448092229d452b8409fbe39c0e0b632e987b",
+            size: 1_167,
+            blake3: "1a0d728cc00a0c0d03fcfe939a5be169a16623f0fc3ff1a706bcd64ecb61f819",
         },
         ModelFile {
             name: WEIGHTS,
             size: 67_245_772,
-            blake3: "b1d72fce12190d893cbef592b75cbf9a8c1651ab47a41aa4bfec4984f3db7edf",
+            blake3: "566ca12f25234161955e8be0a73ad04ccb7214e01e2c819154263faa9a1b91da",
         },
-        VERIFIER_V4.files[2],
+        ModelFile {
+            name: "tokenizer.json",
+            size: 466_081,
+            blake3: "9fdb27c8a17d86ed639265aaca37d031ae8605169cd245d10f6e7e3e9d0b4ea1",
+        },
     ],
-    ..VERIFIER_V4
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
 };
 
-/// A thinner copy of [`VERIFIER_V4_4_MULTILINGUAL`], as [`VERIFIER_V4_3`] is of the English one.
-pub const VERIFIER_V4_5_MULTILINGUAL: Manifest = Manifest {
-    model: "verifier-v4.5-multilingual",
-    repo: "agenticorghq/agent-memory-verifier-v4.5-multilingual",
-    revision: "v2.2",
+/// [`VERIFIER_V5`] for many languages, trained most in English, Spanish and Portuguese, also for a question in another
+/// language than the memory. Its base is Microsoft's mMiniLMv2, with 250,000 word vectors that are read from the disk.
+pub const VERIFIER_V5_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v5-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v5-multilingual",
     files: &[
         ModelFile {
             name: "config.json",
-            size: 966,
-            blake3: "83ebb647a49101831f9e99464dd3ee128776b80be78c3a384fb98141f981df96",
+            size: 1_216,
+            blake3: "3c96c9150e381e22c05486dee1eb02197521a89772fd9af032a858454a46ca6a",
         },
         ModelFile {
             name: WEIGHTS,
             size: 212_367_284,
-            blake3: "4fdd9599300731a0c909ef0f4427650ba474f15aa7edbb7bb8088790401ff3b8",
-        },
-        VERIFIER_V4_1_MULTILINGUAL.files[2],
-    ],
-    ..VERIFIER_V4_1_MULTILINGUAL
-};
-
-/// `verifier-v4`, trained further to refuse a memory about the right thing that lacks what was
-/// asked, and to tell what a query asks for (`docs/plans/v2.2-answerability-results.md`).
-pub const VERIFIER_V4_2: Manifest = Manifest {
-    model: "verifier-v4.2",
-    repo: "agenticorghq/agent-memory-verifier-v4.2",
-    revision: "v2.2",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 1099,
-            blake3: "967fa704f891f6be31475208aa34e1514c987791af980b2f8a42c903a0a55da9",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 90_872_540,
-            blake3: "9e9d241a7a098b0efdf6e73eb261f48253ff3c85a6c26b3b5636c43f76be3268",
-        },
-        VERIFIER_V4.files[2],
-    ],
-    ..VERIFIER_V4
-};
-
-/// `verifier-v4.1-multilingual` with the training of [`VERIFIER_V4_2`] in English, Spanish and
-/// Portuguese, also for a question in another language than the memory
-/// (`docs/plans/v2.2-across-languages.md`).
-pub const VERIFIER_V4_4_MULTILINGUAL: Manifest = Manifest {
-    model: "verifier-v4.4-multilingual",
-    repo: "agenticorghq/agent-memory-verifier-v4.4-multilingual",
-    revision: "v2.2",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 939,
-            blake3: "f937d37141af59fdff381f85ab79bcb31c9761e24e183f540b03afc9a7a620b5",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 235_994_092,
-            blake3: "960526490aa0e0c0c2aa587a1620755b2d49caecc77568fdf1a60434b8df4fc1",
-        },
-        VERIFIER_V4_1_MULTILINGUAL.files[2],
-    ],
-    ..VERIFIER_V4_1_MULTILINGUAL
-};
-
-/// v2.1 Calibrated English System-1 5-class decision encoder (22M MiniLM-L6-H384, Apache-2.0):
-/// trained with balanced SQuADv2 same-paragraph hard negatives & multi-slot entity-bank QA
-/// calibration (`87 MB`, `7.78 ms` 1-pair CPU, `8.34e-7` PyTorch parity, `174/176 = 98.86%`
-/// sealed blind `m19-independent` with `0` unsupported returns).
-pub const VERIFIER_V4: Manifest = Manifest {
-    model: "verifier-v4",
-    repo: "agenticorghq/agent-memory-verifier-v4",
-    revision: "v2.1",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 1_075,
-            blake3: "d4d319c0f4edd74ed2a727958b225cc145a4890f0f18a1d779c5d1573cd356ac",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 90_872_540,
-            blake3: "dc7b4022c9330ef34643e87205939d8e17453386f5606932f5cd13947b0687af",
+            blake3: "095b43d00c190c5a1b3139b22f30129e4945f49ae020416043cfe149fb123fc1",
         },
         ModelFile {
             name: "tokenizer.json",
-            size: 711_494,
-            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
+            size: 17_098_273,
+            blake3: "d119c3ebedf4da7ad37c9d46458786e6a89a7047ff8fda06afed12bec192c3d4",
         },
     ],
-    dims: 5,
-    pooling: "logits",
-    query_prefix: "",
-    doc_prefix: "",
-    max_tokens: 160,
-    cls_id: 101,
-    sep_id: 102,
-    pad_id: 0,
-    centre: &[],
-    centre_blake3: EMPTY_BLAKE3,
-};
-
-/// v2.1 System-1 5-class Laya-style decision encoder (22M MiniLM-L6-H384, Apache-2.0):
-/// classifies `(absent, supports, contradicts, context_only, supersedes)` at ~8 ms/pair CPU.
-pub const VERIFIER_V3: Manifest = Manifest {
-    model: "verifier-v3",
-    repo: "agenticorghq/agent-memory-verifier-v3",
-    revision: "v2.1",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 1_075,
-            blake3: "d4d319c0f4edd74ed2a727958b225cc145a4890f0f18a1d779c5d1573cd356ac",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 90_872_540,
-            blake3: "cc1f017332c9a25c5e6d80b2cfcbd3844ad3bcd7eb47e0a3fda841606642d4fb",
-        },
-        ModelFile {
-            name: "tokenizer.json",
-            size: 711_494,
-            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
-        },
-    ],
-    dims: 5,
-    pooling: "logits",
-    query_prefix: "",
-    doc_prefix: "",
-    max_tokens: 160,
-    cls_id: 101,
-    sep_id: 102,
-    pad_id: 0,
-    centre: &[],
-    centre_blake3: EMPTY_BLAKE3,
-};
-
-/// v2.1 KL-distilled 4.4M System-1 5-class decision encoder (BERT-Tiny L2-H128, Apache-2.0):
-/// ~0.35 ms/pair CPU, 17.5 MB footprint.
-pub const VERIFIER_TINY_V3: Manifest = Manifest {
-    model: "verifier-tiny-v3",
-    repo: "agenticorghq/agent-memory-verifier-tiny-v3",
-    revision: "v2.1",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 1_073,
-            blake3: "987ace038e79bf7d0e6b338b0d26d4392241ede11ff71a91fa2de0175d48cb71",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 17_550_828,
-            blake3: "fd7687be62dd6690e34e5ad67d0fb0edd3fad17bcc157639e185b68e09816492",
-        },
-        ModelFile {
-            name: "tokenizer.json",
-            size: 711_494,
-            blake3: "09dc22a86a784c6af6e7c1616e805baa8c69cd3d296928c3ecb8f47d02cab2b5",
-        },
-    ],
-    dims: 5,
-    pooling: "logits",
-    query_prefix: "",
-    doc_prefix: "",
-    max_tokens: 160,
-    cls_id: 101,
-    sep_id: 102,
-    pad_id: 0,
-    centre: &[],
-    centre_blake3: EMPTY_BLAKE3,
-};
-
-/// v2.1 Calibrated Multilingual System-1 5-class decision encoder (mMiniLMv2-L6-H384 distilled
-/// from XLM-RoBERTa-Large + cross-tokenizer English KL-distillation from calibrated `verifier-v4`
-/// with 1:1 SQuADv2 same-paragraph hard negatives & entity-bank QA calibration, Apache-2.0):
-/// 250k BF16 paged vocabulary (`12 MiB` hot prefix RAM), `100.0%` ES/PT Pool B F1 (`560/560`),
-/// `98.8%` EN Pool B supersedes / `100.0%` contradicts / `99.7%` absent, `2.56e-6` pure-Rust
-/// parity vs PyTorch, **`166/176` (`94.32%`, beats 25k-line M19)** sealed blind `m19-independent`
-/// sync (`0` unsupported) and `166/176` 4-split sync (`+13` vs `verifier-v4-multilingual`).
-pub const VERIFIER_V4_1_MULTILINGUAL: Manifest = Manifest {
-    model: "verifier-v4.1-multilingual",
-    repo: "agenticorghq/agent-memory-verifier-v4.1-multilingual",
-    revision: "v2.1",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 915,
-            blake3: "9a9431799e1ca23d71ee5adb4245846551dc175eae701f966da46cfb7a000334",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 235_994_092,
-            blake3: "e963281e8bf649ada45b3b6c53d8348ba740b4c5d37eb976076726160984fd57",
-        },
-        ModelFile {
-            name: "tokenizer.json",
-            size: 17_082_832,
-            blake3: "847d1803e6c50e9e64e4367843d5417830b2145ab5eccd7cf6315969e130910d",
-        },
-    ],
-    dims: 5,
-    pooling: "logits",
-    query_prefix: "",
-    doc_prefix: "",
-    max_tokens: 160,
     cls_id: 0,
     sep_id: 2,
     pad_id: 1,
-    centre: &[],
-    centre_blake3: EMPTY_BLAKE3,
-};
-
-/// v2.1 Multilingual System-1 5-class decision encoder (mMiniLMv2-L6-H384 distilled from
-/// XLM-RoBERTa-Large + cross-tokenizer English KL-distillation from `verifier-v3`, Apache-2.0):
-/// 250k BF16 paged vocabulary (`12 MiB` hot prefix RAM), `100.0%` ES/PT Pool B F1, `98.8%` EN
-/// Pool B supersedes F1, `9.5e-6` pure-Rust parity vs PyTorch.
-pub const VERIFIER_V4_MULTILINGUAL: Manifest = Manifest {
-    model: "verifier-v4-multilingual",
-    repo: "agenticorghq/agent-memory-verifier-v4-multilingual",
-    revision: "v2.1",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 915,
-            blake3: "9a9431799e1ca23d71ee5adb4245846551dc175eae701f966da46cfb7a000334",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 235_994_092,
-            blake3: "de661b8eeddfb061c24c1466a6aefd5df00755c416b50a98b3db3f14054e8d3f",
-        },
-        ModelFile {
-            name: "tokenizer.json",
-            size: 17_082_832,
-            blake3: "847d1803e6c50e9e64e4367843d5417830b2145ab5eccd7cf6315969e130910d",
-        },
-    ],
-    dims: 5,
-    pooling: "logits",
-    query_prefix: "",
-    doc_prefix: "",
-    max_tokens: 160,
-    cls_id: 0,
-    sep_id: 2,
-    pad_id: 1,
-    centre: &[],
-    centre_blake3: EMPTY_BLAKE3,
+    ..VERIFIER_V5
 };
 
 /// v2 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual

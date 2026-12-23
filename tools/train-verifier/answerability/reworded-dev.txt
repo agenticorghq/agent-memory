@@ -1,0 +1,30 @@
+# As reworded.txt, only to measure. Never trained on.
+
+en | {N} has the key to the archive. | Who can let me into the archive?; Whom do I ask when the archive is locked? | {N} spent the morning in the archive.
+en | {N} was vaccinated against tetanus in 2031. | Is {N} protected against tetanus?; For the camp form: when was {N}'s last tetanus jab? | {N} cut a finger on a rusty nail.
+en | {N} sat out the whole match with a sprained ankle. | Did {N} play in the match?; Why wasn't {N} on the pitch? | {N} watched the match with {M}.
+en | {N} signs everything with N.K. | Which initials does {N} use?; What does {N} write at the bottom of a letter? | {N} signed the letter yesterday.
+en | {N}'s contract ends on 30 September. | Until when does {N} work for us?; For the access list: when does {N}'s badge expire? | {N} is hoping for a new contract.
+en | {N} faints at the sight of blood. | Should {N} help at the first-aid stand?; What makes {N} pass out? | {N} gave blood on Monday.
+en | {N} drinks only tap water. | What should be on the table for {N} at the dinner?; Does {N} want wine? | {N} spilled the water at dinner.
+en | The wedding is off, {N} says. | Is {N} still getting married?; Do I have to keep the date of {N}'s wedding free? | {N} is thinking about where to have the wedding.
+en | {N} took the lead on the audit after {M} quit. | Who runs the audit now?; Why isn't {M} in charge of the audit any more? | {N} and {M} worked on the audit together.
+en | {N} commutes from Uppsala. | In which town does {N} live?; Where does {N} come from in the morning? | {N}'s commute takes an hour.
+en | {N} has the window desk from Monday on. | Where will {N} be sitting next week?; For the seating plan: which desk is {N}'s? | {N} cleaned the desk on Monday.
+en | {N} never got past the interview. | Did {N} get the job?; How far did {N} get with the application? | {N} is preparing for the interview.
+en | The printer on {N}'s floor only takes A3 paper now. | Can I print an A4 page on {N}'s floor?; What paper does the printer near {N} need? | {N} printed the posters this morning.
+en | {N} grows everything without pesticides. | Are {N}'s vegetables sprayed?; How does {N} garden? | {N} sells vegetables at the market.
+en | {N} and {M} share a birthday, the 3rd of May. | When does {M} have a birthday?; Who was born on the same day as {N}? | {N} forgot {M}'s birthday.
+en | {N} brought the scooter to the scrapyard. | Does {N} still have the scooter?; What became of {N}'s scooter? | {N} rode the scooter to work.
+
+es | {N} tiene la llave del archivo. | ¿Quién me puede abrir el archivo?; ¿A quién pregunto si el archivo está cerrado? | {N} pasó la mañana en el archivo.
+es | El contrato de {N} termina el 30 de septiembre. | ¿Hasta cuándo trabaja {N} con nosotros?; Para la lista de accesos: ¿cuándo caduca el pase de {N}? | {N} espera un contrato nuevo.
+es | {N} se marea al ver sangre. | ¿Debería ayudar {N} en el puesto de primeros auxilios?; ¿Qué hace que {N} se desmaye? | {N} donó sangre el lunes.
+es | {N} viene cada día desde Toledo. | ¿En qué ciudad vive {N}?; ¿De dónde sale {N} por la mañana? | {N} tarda una hora en llegar.
+es | {N} llevó el patinete al desguace. | ¿Tiene todavía {N} el patinete?; ¿Qué fue del patinete de {N}? | {N} fue al trabajo en patinete.
+
+pt | {N} tem a chave do arquivo. | Quem me pode abrir o arquivo?; A quem pergunto se o arquivo estiver fechado? | {N} passou a manhã no arquivo.
+pt | O contrato de {N} termina a 30 de setembro. | Até quando trabalha {N} connosco?; Para a lista de acessos: quando expira o cartão de {N}? | {N} espera um contrato novo.
+pt | {N} desmaia quando vê sangue. | {N} deve ajudar no posto de primeiros socorros?; O que faz {N} perder os sentidos? | {N} deu sangue na segunda-feira.
+pt | {N} vem todos os dias de Setúbal. | Em que cidade vive {N}?; De onde vem {N} de manhã? | {N} demora uma hora a chegar.
+pt | {N} levou a trotinete para a sucata. | {N} ainda tem a trotinete?; O que foi feito da trotinete de {N}? | {N} foi de trotinete para o trabalho.

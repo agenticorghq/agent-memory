@@ -32,21 +32,23 @@
   Threads that share a model pass no longer wait for one that Linux has paused (`agent-memory-embed/src/crew.rs`). At 1M memories 8 clients at
   once are no longer refused, but 4 clients fill 4 cores and most answers then go out unchecked, unless `recall.deadline_ms` is
   raised ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
-- **Thinner verifiers, same accuracy:** `verifier-v4.3-multilingual` and `verifier-v4.3` are copies of v4.2 with the same six layers and
-  a third of the inner units. Recall with `verify_on_read = true` takes 23 ms p50 on AVX2 (35 before), so the goal of 25 is met on an
-  idle machine. On the second blind set they pass 311 and 319 of 352 (311 and 318), answer 17 and 8 of 96 absent questions (15 and 9) and
-  decline 10 and 11 of 144 known ones (11 and 8) ([results](docs/plans/v2.2-thinner-verifier.md)). They go first when installed, but
-  their files are **not published** either.
+- **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
+  ones, which came from data for non-commercial use only ([results, sources and open legal
+  points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
+  models with data that allow commercial use and ask for credit only, and from our own examples. On the [third blind
+  set](docs/plans/persona/v22-blind-3-results.md#verifiers-from-data-that-anyone-may-use) the multilingual one passes 263 of 352
+  (v4.5: 235), answers 50 of 128 questions without knowing (75) and declines 15 of 208 known ones (16). The English one is level
+  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. In the background both link more pairs
+  wrongly than before. The older ones are gone from the code: a server that has one installed runs without a verifier until the new
+  one is installed, and says so when it starts.
 - **At 1M memories with 1M captured messages** Recall with the answer check takes 62 to 65 ms p50 and 81 to 85 ms p95, from about
   860 and 1,090 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
   (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.
-- **Fewer answers that memory does not have:** `verifier-v4.2-multilingual` and `verifier-v4.2` learned that a memory about the
-  right thing can still lack what is asked ([results](docs/plans/v2.2-answerability-results.md), [training](tools/train-verifier/README.md)).
-  On the [second blind set](docs/plans/persona/v22-blind-2-results.md) the multilingual one answers 15 (was 19) of 96 questions without an
-  answer and declines 11 (was 9) of 144 known ones; the English one 9 (was 8) and 8 (was 13). The goal of 0 wrong answers is still missed.
-  They also tell questions from tasks and labels in any language; the English word lists for that are gone, which costs the published
-  `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not
-  published**: without them the daemon uses an older verifier, or none.
+- **History of the verifiers** (none of these can be installed any more): [v4.2, which learned that a memory about the right thing
+  can lack the answer](docs/plans/v2.2-answerability-results.md), [v4.3, a third of the inner units with the same accuracy: Recall
+  in 23 ms](docs/plans/v2.2-thinner-verifier.md), [v4.4 and v4.5, questions in another language than the
+  memory](docs/plans/v2.2-across-languages.md), [training with nearly the same memory with and without the
+  answer](docs/plans/v2.2-contrast.md).
 - **A large recall is for reading:** with the verifier on, Recall returned at most 3 memories even when 200 were asked for,
   and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
@@ -55,23 +57,12 @@
   with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
   ([round 52](crates/agent-memory-testkit/external-results/longmemeval/round52/README.md)).
 - **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
-  than the memory. The English verifiers answer 31 to 34 of the 80, the multilingual ones 49 to 58. Across English, Spanish and Portuguese the multilingual ones
-  find 23 to 28 of 64 known facts, against 25 to 31 of 32 in the same language. Multilingual v4.2 beats v4.1; English v4.2 does not beat v4.
-- **Questions in another language than the memory:** the multilingual v4.2 and v4.3 declined a third to half of the known ones, because no
-  verifier had ever been trained on a matching question and memory in two languages. `verifier-v4.4-multilingual` and its thinner copy
-  `verifier-v4.5-multilingual` replace them ([results](docs/plans/v2.2-across-languages.md)). On sealed questions of our own the thinner one declines 10 of 120, from
-  47, and on the third blind set 11 of 64, from 21. It answers more open questions across languages (23 of 32, from 14) and
-  fewer ordinary ones (41 of 80, from 51). Both blind totals and the older sets are a little better than before. The numbers of the multilingual
-  v4.2 and v4.3 above are those of the older weights, which are no longer in the code.
-- **How to answer less without knowing:** training on the same question with a memory that answers it and with nearly the same one that does not
-  ([method and numbers](docs/plans/v2.2-contrast.md)). On development sets English v4.3 goes from 48 to 39 of 220 wrong answers and from 24 to 17 of 512
-  in the older sets, and declines no more. No verifier of this kind is installed yet: the one to install starts from commercially usable data.
-- **Verifiers v4.2 to v4.5 will not be published.** Everything here is to be released under Apache 2.0, and MS MARCO is behind every verifier up to
-  now, XNLI also behind the multilingual ones: both allow non-commercial use only. The model release `models-v2.1-alpha` is being withdrawn for the same
-  reason. The embedder still comes from Hugging Face by itself.
-- **Next:** train the verifiers again, from data that anyone may use commercially, and publish them together with the curator. Then fewer answers that
-  memory does not have: on the third blind set the checkers still answer 31 to 41 of 80 ordinary questions without an answer, and only a better teacher can
-  change that. Score each finished candidate on the third blind set once, and don't read its texts.
+  than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
+  English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.
+- **Next:** publish the two verifiers together with the curator (`models-v2.2-alpha`). Then fewer answers that memory does not have:
+  on the third blind set the checkers still answer 28 to 30 of 80 ordinary questions without an answer, and near misses are weaker
+  than before ([numbers](docs/plans/v2.2-contrast-multilingual.md#result)). Both new ones have used up that set, so a later verifier
+  needs a new blind set. Score each finished candidate on a blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

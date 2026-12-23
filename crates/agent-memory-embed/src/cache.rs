@@ -62,15 +62,8 @@ pub fn manifests() -> &'static [&'static Manifest] {
 /// managed in the same content-addressed blake3 cache.
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
-        &manifest::VERIFIER_V4_5_MULTILINGUAL,
-        &manifest::VERIFIER_V4_3,
-        &manifest::VERIFIER_V4_4_MULTILINGUAL,
-        &manifest::VERIFIER_V4_2,
-        &manifest::VERIFIER_V4_1_MULTILINGUAL,
-        &manifest::VERIFIER_V4_MULTILINGUAL,
-        &manifest::VERIFIER_V4,
-        &manifest::VERIFIER_V3,
-        &manifest::VERIFIER_TINY_V3,
+        &manifest::VERIFIER_V5_MULTILINGUAL,
+        &manifest::VERIFIER_V5,
         &manifest::CURATOR_0_5B_V3_Q8,
         &manifest::CURATOR_0_5B_V2_Q8,
     ]
@@ -147,20 +140,10 @@ impl ModelCache {
 
     /// The preferred installed verifier: the newest multilingual one, then the newest English one.
     pub fn preferred_verifier_dir(&self) -> Option<PathBuf> {
-        [
-            &manifest::VERIFIER_V4_5_MULTILINGUAL,
-            &manifest::VERIFIER_V4_4_MULTILINGUAL,
-            &manifest::VERIFIER_V4_1_MULTILINGUAL,
-            &manifest::VERIFIER_V4_MULTILINGUAL,
-            &manifest::VERIFIER_V4_3,
-            &manifest::VERIFIER_V4_2,
-            &manifest::VERIFIER_V4,
-            &manifest::VERIFIER_V3,
-            &manifest::VERIFIER_TINY_V3,
-        ]
-        .into_iter()
-        .find(|m| self.is_installed(m))
-        .map(|m| self.dir_for(m))
+        [&manifest::VERIFIER_V5_MULTILINGUAL, &manifest::VERIFIER_V5]
+            .into_iter()
+            .find(|m| self.is_installed(m))
+            .map(|m| self.dir_for(m))
     }
 
     /// Returns the preferred installed local Curator directory, preferring the latest pinned
@@ -472,17 +455,7 @@ mod tests {
         assert!(cache.preferred_verifier_dir().is_none());
 
         // Each one installed on top of the others takes over.
-        for m in [
-            &manifest::VERIFIER_TINY_V3,
-            &manifest::VERIFIER_V3,
-            &manifest::VERIFIER_V4,
-            &manifest::VERIFIER_V4_2,
-            &manifest::VERIFIER_V4_3,
-            &manifest::VERIFIER_V4_MULTILINGUAL,
-            &manifest::VERIFIER_V4_1_MULTILINGUAL,
-            &manifest::VERIFIER_V4_4_MULTILINGUAL,
-            &manifest::VERIFIER_V4_5_MULTILINGUAL,
-        ] {
+        for m in [&manifest::VERIFIER_V5, &manifest::VERIFIER_V5_MULTILINGUAL] {
             seed_manifest_files(&cache, m);
             assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(m)), "{}", m.model);
         }

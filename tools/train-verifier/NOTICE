@@ -1,0 +1,45 @@
+Answer checkers ("verifiers") of agent-memory
+https://github.com/agenticorghq/agent-memory
+Released under the Apache License 2.0.
+
+They were trained from and with the following work. How: tools/train-verifier/README.md.
+
+MiniLMv2 (the English one: MiniLMv2-L6-H384-distilled-from-BERT-Large; the multilingual one: mMiniLMv2-L6-H384)
+  https://github.com/microsoft/unilm/tree/master/minilm
+  MIT License, Copyright (c) Microsoft Corporation
+
+QAMR, its questions about Wikinews
+  https://github.com/uwnlp/qamr
+  MIT License, Copyright (c) 2017 Julian Michael
+
+Wikinews, articles in English
+  https://en.wikinews.org
+  Creative Commons Attribution 2.5, https://creativecommons.org/licenses/by/2.5/; public domain before 25 September 2005
+
+FairytaleQA
+  https://github.com/uci-soe/FairytaleQAData
+  Apache License 2.0
+
+MultiNLI, without the genre "fiction"
+  https://cims.nyu.edu/~sbowman/multinli/
+  Open American National Corpus licence: free for any use
+
+Translation models of Helsinki-NLP (only the multilingual one)
+  https://huggingface.co/Helsinki-NLP
+  Apache License 2.0; opus-mt-en-de and opus-mt-tc-big-en-pt: Creative Commons Attribution 4.0,
+  https://creativecommons.org/licenses/by/4.0/
+
+The MIT License, for MiniLMv2 and QAMR:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+  COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
