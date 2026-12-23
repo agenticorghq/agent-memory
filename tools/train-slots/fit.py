@@ -32,6 +32,8 @@ BATCH = 64
 RATE = 1e-3
 # Related statements are rare, so each such pair is said in this many ways, which share its weight.
 WAYS = 3
+# How often what is said in answer to one question is given to two different things.
+OTHERS = 2
 
 
 # How people begin a sentence when they talk.
@@ -51,12 +53,13 @@ MONTHS = re.compile(
 
 
 def subjects(path):
-    """`(language, place, questions)` of each subject, each question `[first, change, other, reworded]`."""
+    """`(language, thing, questions)` of each subject, each question `[first, change, other, reworded]`."""
     out = []
     for line in open(path, encoding="utf-8"):
         line = line.strip()
         if line.startswith("@"):
-            out.append((line[1:].strip(), len(out), []))
+            language, *thing = line[1:].split(maxsplit=1)
+            out.append((language, thing[0] if thing else None, []))
         elif line and not line.startswith("#"):
             fields = [None if f.strip() == "-" else f.strip() for f in line.split("|")]
             assert len(fields) == 4, line
@@ -98,7 +101,7 @@ def pairs(subjects):
     Each pair is given once, also where the order does not matter."""
     out = []
     dice = random.Random(0)
-    for language, s, questions in subjects:
+    for s, (language, _, questions) in enumerate(subjects):
         firsts = [q[0] for q in questions]
 
         def add(a, b, kind, i, j):
@@ -126,6 +129,67 @@ def pairs(subjects):
                 for a in filter(None, questions[i]):
                     for b in filter(None, questions[j]):
                         add(a, b, 0, i, j)
+    return out
+
+
+def two_things(thing, things, dice):
+    """What to call two different things, one of them maybe `thing` itself: "Marlin" and "Heron", "room 5" and "room 8", "the login
+    service" and "the search page", or "the login service A" and "the login service B"."""
+    number = re.search(r"\d+", thing)
+    if number:
+        pair = thing, thing[: number.start()] + str(int(number[0]) + dice.choice([1, 2, 3, 10])) + thing[number.end() :]
+    elif thing[0].isupper() or dice.random() < 0.5:
+        pair = thing, dice.choice([t for t in things if t != thing and t[0].isupper() == thing[0].isupper()])
+    else:
+        pair = [f"{thing} {mark}" for mark in dice.choice(["AB", "12", "23"])]
+    return dice.sample(pair, 2)
+
+
+def other_things(subjects):
+    """What is said about one thing is unrelated to the same about another, however alike the two sound."""
+    out = []
+    dice = random.Random(1)
+    for s, (language, thing, questions) in enumerate(subjects):
+        if not thing:
+            continue
+        things = [t for l, t, _ in subjects if l == language and t]
+        named = re.compile(rf"\b{re.escape(thing)}\b", re.IGNORECASE)
+
+        def add(a, b, one, two, kind, weight):
+            out.append((spoken(named.sub(one, a), language, dice), spoken(named.sub(two, b), language, dice), kind, s, weight))
+
+        for question in questions:
+            said = [t for t in question if t and named.search(t)]
+            for _ in range(OTHERS if said else 0):
+                add(dice.choice(said), dice.choice(said), *two_things(thing, things, dice), 0, 1)
+            # The mark itself says nothing: about one and the same thing it is as before.
+            if thing[0].islower() and question[0] in said:
+                one = two_things(thing, things, dice)[0]
+                for text, kind in zip(question[1:], (2, 3, 1)):
+                    if text in said:
+                        add(text, question[0], one, one, kind, 1 / WAYS)
+    return out
+
+
+def alike(subjects):
+    """Each statement with one about another thing that has many of its words, the rare ones above all."""
+    dice = random.Random(2)
+    said = [(s, t) for s, (*_, questions) in enumerate(subjects) for q in questions for t in q if t]
+    words = [set(re.findall(r"\w+", t.lower())) for _, t in said]
+    known = {w: k for k, w in enumerate(sorted(set().union(*words)))}
+    x = torch.zeros(len(said), len(known))
+    for row, own in zip(x, words):
+        row[[known[w] for w in own]] = 1
+    x = F.normalize(x * (len(said) / x.sum(0)).log(), dim=1)
+    out = []
+    for i, near in enumerate((x @ x.T).topk(20).indices.tolist()):
+        s, text = said[i]
+        language, thing, _ = subjects[s]
+        # Two subjects without a name, or with the same one, may be about the same thing.
+        others = [j for j in near if subjects[said[j][0]][0] == language and subjects[said[j][0]][1] != thing]
+        if others:
+            pair = dice.sample([text, said[dice.choice(others[:4])][1]], 2)
+            out.append((*(spoken(t, language, dice) for t in pair), 0, s, 1))
     return out
 
 
@@ -261,7 +325,8 @@ def main():
     torch.manual_seed(args.seed)
     torch.set_flush_denormal(True)
 
-    rows = pairs(subjects(pathlib.Path(__file__).with_name("slots.txt")))
+    told = subjects(pathlib.Path(__file__).with_name("slots.txt"))
+    rows = pairs(told) + other_things(told) + alike(told)
     held = [r for r in rows if args.hold and r[3] % args.hold == 0]
     rows = [r for r in rows if not args.hold or r[3] % args.hold]
     rows += [(r[1], r[0], *r[2:]) for r in rows if r[2] in EITHER_WAY]

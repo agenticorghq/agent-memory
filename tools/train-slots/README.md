@@ -5,13 +5,17 @@ Trains what a verifier compares two memories with: are they unrelated, the same 
 For this one task each of its matrices gets the product of two thin ones added (a LoRA of rank 16), and four sums
 over its last inner states give the answer. That is 845 KB per verifier, in the binary.
 
-- `slots.txt`: 391 subjects with invented statements in English, Spanish and Portuguese, grouped by the question they
+- `slots.txt`: 471 subjects with invented statements in English, Spanish and Portuguese, grouped by the question they
   answer. None comes from an evaluation set of this repository. Its header explains the format. Statements of
   different lines answer different questions, so many subjects are about things that are easily confused: the same
-  on another day, place or group, and in the last 90 subjects when something opens and when it closes, a price and
-  a fee, or the same number twice.
-- `fit.py`: makes the pairs, some of them the way people talk and some with another amount in the same sentence
-  ("costs 90 euros", "costs 140 euros"), and trains. How to run it is at the top. About 15 minutes on 4 cores.
+  on another day, place or group, when something opens and when it closes, a price and a fee, or the same number
+  twice. The last 80 are small sets of notes such as an agent keeps about servers, people and tasks, and reports of
+  two sources that contradict each other.
+- `fit.py`: makes the pairs and trains. Some statements are put the way people talk, some with another amount in the
+  same sentence ("costs 90 euros", "costs 140 euros"). Two statements are also unrelated if they say the same
+  about two things ("The backup of Marlin runs at 4.", "The backup of Heron runs at 5."), which `fit.py` makes from
+  the thing that a subject names in its header, or if they only share many words with a statement of another subject.
+  How to run it is at the top. About 15 minutes on 4 cores.
 
 An addition belongs to one weights file. **A verifier without one links and closes nothing by meaning in the
 background**, so a new verifier needs its own and a line in `TRAINED`. Put the numbers that `fit.py` prints at the end

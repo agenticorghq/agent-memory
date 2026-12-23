@@ -1,0 +1,450 @@
+# Small banks of notes like those of working agents, for `consolidation_quality.rs`: many notes about two or three things of
+# one kind (servers, people, tasks), where the same is said about each. Format as in `consolidation.txt`. Written after the
+# comparison of two memories had called notes about different things a conflict; `held4` was written before the fix was scored.
+
+@ dev4 print-shop
+> The print shop's web store runs on the server merlin, in the folder /srv/store. | The web store moved from merlin to the new server percival on 4 November.
+- Order files from customers are kept on the server gawain, under /data/orders, for 90 days.
+- Merlin has 8 GB of memory; the store alone takes about 5 GB of it.
+- Gawain has 32 GB of memory and two 4 TB disks in a mirror.
+- Nightly backups of merlin go to gawain at 02:15.
+- Nightly backups of gawain go to a rented box in Falkenstein at 03:40.
+- Petra Holm runs the print shop and decides about prices.
+- Jonas Lindqvist looks after both servers and is the one to call when something is down.
+- Petra wants a short message before any restart of the store, also at night.
+- Jonas prefers to get alerts by text message, not by email.
+- The large-format printer is an Epson and takes PDF files only.
+- The small label printer takes PNG files at 300 dpi.
+- Customers can cancel an order until it is printed; after that they pay half.
+- Rush orders cost 35% more and are ready the next working day.
+- The store's database is PostgreSQL 16 and listens on port 5432 on localhost only.
+- The queue that hands jobs to the printers is RabbitMQ on port 5672, also on localhost.
+
+@ dev4 billing-agent
+> Invoices are due 30 days after they are sent. | Since January, invoices are due after 14 days instead of 30.
+- Invoices are created on the first working day of each month by the job make-invoices.
+- Reminders for unpaid invoices are sent by the job send-reminders every Tuesday at 09:00.
+- The job make-invoices needs about 40 minutes and must not run while the ledger export is running.
+- The ledger export starts at 06:00 and takes 15 minutes.
+- Credit notes are approved by Marta; invoices above 10,000 euros are approved by Olaf.
+- Marta works from Monday to Thursday and is not to be called on Fridays.
+- Olaf is on parental leave until 15 January; Ines stands in for him.
+- The test account for invoices is customer 90001, the test account for credit notes is customer 90002.
+- The API key for the payment provider expires on 30 June.
+- The certificate of billing.example.net expires on 12 March.
+- The staging copy of billing has no real customer data and may be reset at any time.
+- Never reset the production copy of billing; ask Ines first even for a restart.
+- Swedish customers are billed in kronor, all others in euros.
+
+@ dev4 game-server
+> The build that runs on Borealis is 1.14.2. | Borealis was updated to build 1.15.0 this morning.
+- The game server Aurora is for players in Europe and holds up to 120 players.
+- The game server Borealis is for players in North America and holds up to 80 players.
+- Aurora restarts every day at 05:00 UTC.
+- Borealis restarts every day at 10:00 UTC.
+- The build that runs on Aurora is 1.14.2.
+- Kaito maintains the anti-cheat module; Lucia maintains the matchmaking.
+- Matchmaking times out after 45 seconds and then puts the player with bots.
+- Voice chat is off for accounts younger than 7 days.
+- The status page is updated by hand by whoever is on call.
+- Lucia wants bug reports with the match id, otherwise she closes them.
+- Kaito wants cheat reports with a replay file attached.
+- A patch goes to the test server first and stays there for at least two days.
+- The seasonal event starts on 1 December and ends on 6 January.
+- Skins from the seasonal event can be bought for 400 coins, normal skins for 250.
+
+@ dev4 clinic-notes
+> The clinic opens at 08:00 on weekdays. | From 1 March the clinic opens at 07:30 on weekdays.
+- Dr. Amari sees patients in room 3 on Mondays and Wednesdays.
+- Dr. Belinsky sees patients in room 5 on Tuesdays and Thursdays.
+- The laboratory accepts samples until 11:30 on weekdays.
+- Test results from the laboratory are usually back after two days, cultures after five.
+- The appointment system is called Medora; patient letters are written in DocuLine.
+- Medora is down for maintenance every first Sunday of the month from 20:00 to 23:00.
+- The front desk calls patients who miss an appointment on the same day.
+- Patients under 16 need a parent with them for vaccinations.
+- Repeat prescriptions can be picked up after 14:00 the next day.
+- Dr. Amari wants her letters without abbreviations.
+- Dr. Belinsky dictates his letters and signs them on Fridays.
+- The key for the medicine cabinet is with the head nurse, Tomasz.
+- The key for the archive in the basement is at the front desk.
+
+@ dev4 mobile-app
+> The minimum Android version is 9. | We dropped Android 9 and 10; the app now needs at least Android 11.
+- The Android app is built with Gradle on the machine build-03.
+- The iOS app is built with Xcode on the Mac mini in the office.
+- The minimum iOS version is 15.
+- Crash reports go to Sentry, usage numbers go to our own Matomo.
+- Releases to the Play Store go to 10% of users first, then to everybody after two days.
+- Releases to the App Store go to everybody at once after the review.
+- The app keeps photos on the phone until they are uploaded over Wi-Fi.
+- Push messages go through Firebase; mails to users go through Postmark.
+- Noor is responsible for the Android app and Felix for the iOS app.
+- Noor is on holiday from 2 to 13 August.
+- Felix is on holiday from 16 to 27 August.
+- The login token is valid for 30 days, the refresh token for 180 days.
+- A user is logged out after 5 wrong codes and has to wait 15 minutes.
+- Dark mode was asked for by 40 users, export to CSV by 12.
+- The onboarding has four screens; Felix wants to cut it to two.
+
+@ dev4 farm-coop
+> The price for organic milk is 58 cents per litre. | The price for organic milk went up to 61 cents per litre.
+- The cooperative has 14 farms; the largest is the one of the Oduya family.
+- Milk is collected on even days in the north and on odd days in the south.
+- The milk truck in the north holds 12,000 litres, the one in the south 9,000.
+- Eggs are collected every morning by the farm shop itself.
+- The price for conventional milk is 43 cents per litre.
+- Payments to the farms go out on the 10th of the month.
+- The cooling tank in the north must stay under 5 degrees; an alarm goes to Bea's phone.
+- The cooling tank in the south has no alarm yet; Bea checks it twice a day.
+- Bea drives the northern truck, Samir the southern one.
+- Samir also repairs the milking machines.
+- Members meet on the last Friday of each quarter in the hall in Weldon.
+- New members pay 500 euros once and 60 euros a year.
+- The website is made by Bea's nephew; ask him before changing it.
+
+@ dev4 asistente-taller
+> El encargado del almacén es Ramiro. | Desde esta semana Lourdes lleva el almacén en lugar de Ramiro.
+- El taller abre de lunes a viernes a las 8:30 y los sábados a las 10:00.
+- Las piezas de Bosch llegan los martes; las de Valeo llegan los jueves.
+- La encargada de las facturas es Celia.
+- Una revisión completa cuesta 95 euros y un cambio de aceite 60.
+- El elevador 1 aguanta 3 toneladas y el elevador 2 aguanta 5.
+- Los clientes de la flota de taxis pagan a fin de mes; los demás pagan al recoger el coche.
+- El programa de citas está en el ordenador de la entrada; el de diagnosis, en el portátil del taller.
+- Celia prefiere que le manden los albaranes escaneados y no en papel.
+- Ramiro no trabaja los miércoles por la tarde.
+- El seguro de los coches de sustitución caduca en septiembre.
+- La inspección del elevador 2 toca en noviembre.
+
+@ dev4 deploy-notes
+> The gateway keeps connections open for 60 seconds. | The gateway's keep-alive is 30 seconds now, 60 was too long for the load balancer.
+- The API gateway runs on node 1 and node 2; node 3 is only for batch jobs.
+- Node 1 is in Frankfurt, node 2 in Amsterdam and node 3 in Warsaw.
+- Use `make deploy-api` for the gateway and `make deploy-jobs` for the batch jobs.
+- A deploy of the gateway takes 4 minutes, a deploy of the batch jobs 12 minutes.
+- No deploys on Fridays after 14:00.
+- Hotfixes may go out at any time if Wen or Dimitri agrees.
+- Logs of the gateway are kept for 14 days, logs of the batch jobs for 60 days.
+- The health check of the gateway is /healthz; the one of the batch runner is /ready.
+- Redis on node 3 lost its data on 3 May because persistence was switched off.
+- Redis on node 3 now writes to disk every 60 seconds.
+- The gateway was down for 11 minutes on 9 June because the certificate had expired.
+- Certificates are now renewed by a timer every Sunday night.
+- Wen is on call in even weeks, Dimitri in odd weeks.
+- Metrics are in Grafana under "Edge"; alerts are in Alertmanager and go to the channel #ops-alerts.
+- Rate limit for normal customers is 100 requests per second, for partners 500.
+- The batch job nightly-rollup reads from the replica, never from the primary database.
+- The batch job geo-import reads files from the bucket raw-geo and deletes them afterwards.
+- Staging has the same nodes in small: stage-1, stage-2 and stage-3.
+- Task 212: move the gateway's config to the repository. Dimitri has started on it.
+- Task 215: move the batch jobs' config to the repository. Nobody has started on it.
+- Task 219: alert when a disk is more than 85% full. Done on 21 June.
+
+@ dev4 agents-office
+> The main branch of wick is called master. | The main branch of wick was renamed from master to main.
+- @fern plans the week and hands out tasks; @moss reviews pull requests.
+- @fern answers questions about priorities, @moss answers questions about code style.
+- @reed writes the release notes from the merged pull requests every Thursday.
+- @reed must not publish the release notes before @fern has read them.
+- Pull requests with more than 400 changed lines are split first.
+- Pull requests that touch the database need a second review by a person.
+- The repository "lantern" has the web app, the repository "wick" has the command line tool.
+- Tests of lantern take 9 minutes, tests of wick take 2 minutes.
+- Lantern is written in TypeScript, wick in Go.
+- The main branch of lantern is called main.
+- Ari, the owner, wants a summary at 17:00 each day in at most five lines.
+- Ari does not want to be asked about dependency updates.
+- Budget for the agents is 300 dollars a month; 180 were used in the first half of October.
+- When a tool call fails twice, write it to the channel #blocked and go on with something else.
+
+@ dev4 two offices
+- Harbor runs on the server in Lisbon and listens on port 7443.
+- Quill runs on the server in Porto and listens on port 8080.
+- Harbor is restarted every Sunday at four in the morning.
+- Quill is restarted every Wednesday at two in the morning.
+- The backup of Harbor goes to the storage box in the basement.
+- The backup of Quill goes to a rented bucket in Frankfurt.
+- Dana Reyes looks after Harbor and is reachable until six in the evening.
+- Otto Brand looks after Quill and is reachable until four in the afternoon.
+- The certificate of Harbor was renewed on 2 March.
+- The certificate of Quill was renewed on 19 January.
+- A deploy of Harbor needs the migration first, otherwise the workers crash.
+- A deploy of Quill must not run while the nightly import is still going.
+- Dana wants reports as a table with one line per incident.
+- Otto wants reports as a short text without tables.
+- Task H-14 is finished and waits for a review by Dana.
+- Task H-15 is not started, because the test data is missing.
+- Office 1 has 12 people and closes at six.
+- Office 2 has 31 people and closes at eight.
+- The release of Harbor on Monday took nine minutes.
+- The release of Harbor on Thursday took twenty-five minutes, because one test was repeated.
+
+@ dev4 two servers
+- The mail server has 16 gigabytes of memory and runs Debian.
+- The web server has 64 gigabytes of memory and runs Alpine.
+- The mail server is patched on the first Monday of the month.
+- The web server is patched every Friday.
+- The mail server was down for eleven minutes on 4 March.
+- The web server was down for two hours on 9 March.
+- Logs of the mail server are kept for ninety days.
+- Logs of the web server are kept for a week.
+- The mail server may be restarted at any time.
+- The web server must not be restarted during the day.
+- The disk of the mail server is 40 percent full.
+- The disk of the web server is 91 percent full.
+
+@ dev4 two people
+- Ilse wants to be called before a visit.
+- Bruno does not want to be called, only messages.
+- Ilse works from Monday to Wednesday.
+- Bruno works from Wednesday to Saturday.
+- Ilse's desk is on the third floor beside the printer.
+- Bruno's desk is on the ground floor beside the stairs.
+- Ilse was in the training on 12 May.
+- Bruno missed the training on 12 May.
+- Ilse takes her coffee without milk.
+- Bruno takes his coffee with a lot of milk.
+- Ilse approves invoices of up to 500 euros.
+- Bruno approves invoices of up to 3,000 euros.
+
+@ dev4 two tasks
+- The export of the customer list is finished and was accepted by Nora.
+- The export of the price list is blocked, because the supplier has not answered.
+- The tests of the import passed on Tuesday.
+- The tests of the export failed on Tuesday with a timeout.
+- Ticket 311 is open and belongs to Kemal.
+- Ticket 312 is closed and belonged to Lucia.
+- The import needs the new schema.
+- The export still works with the old schema.
+- Pull request 80 was merged after two reviews.
+- Pull request 81 was closed without a merge.
+- The demo for the bank is on 3 June at ten.
+- The demo for the hospital is on 17 June at two.
+
+@ dev4 two trips
+- The train to Ghent leaves at 7:12 from platform 4.
+- The train to Bruges leaves at 9:40 from platform 11.
+- The flat in Ghent has two bedrooms and no lift.
+- The flat in Bruges has one bedroom and a lift.
+- The deposit for Ghent was paid on 2 July.
+- The deposit for Bruges has not been paid yet.
+- In Ghent the group wants to eat out every evening.
+- In Bruges the group wants to cook.
+- The museum in Ghent is closed on Mondays.
+- The museum in Bruges is open on Mondays.
+
+@ held4 school-it
+~ The Wi-Fi for pupils is called campus-kids and its password changes every term. | The password of the pupils' Wi-Fi, campus-kids, is changed each term.
+> The server room is on the ground floor next to the gym. | The server room moved to the first floor, next to the library.
+- The classroom laptops run Linux Mint, the ones of the teachers run Windows 11.
+- There are 64 classroom laptops and 22 laptops for teachers.
+- Classroom laptops are charged in the cart on the second floor.
+- The Wi-Fi for staff is called campus-staff and needs a personal login.
+- Mrs. Okonkwo is responsible for the laptops, Mr. Varga for the network.
+- Mr. Varga is in the building on Mondays and Thursdays only.
+- Mrs. Okonkwo can be reached at extension 214.
+- The projector in room 12 has a broken fan and is waiting for a spare part.
+- The projector in room 7 needs the HDMI adapter from the drawer.
+- The grade system closes for entries on 20 June at noon.
+- The timetable system shows changes from the next morning on.
+- Printing is free up to 200 pages per teacher a month.
+- Pupils pay 5 cents per page.
+
+@ held4 research-lab
+> The report for the river study is due on 15 September. | The funder gave us two more weeks: the river study's report is now due on 29 September.
+- Freezer A holds the samples of the river study, freezer B the ones of the soil study.
+- Freezer A is kept at -80 degrees and freezer B at -20 degrees.
+- Dr. Nwosu leads the river study; Dr. Castell leads the soil study.
+- The river study ends in December, the soil study runs until the end of next year.
+- Samples of the river study are labelled R- and a number, the ones of the soil study S- and a number.
+- The sequencer is booked by the river study on Tuesdays.
+- The microscope can be booked for at most three hours a day.
+- The report for the soil study is due on 30 October.
+- Raw data goes to the share \\lab\raw, results go to \\lab\results.
+- Raw data is never changed; corrections go into a file next to it.
+- Dr. Castell wants figures in black and white.
+- Dr. Nwosu wants figures as SVG files.
+- The autoclave is repaired by the company Heliotec, phone calls before 10:00 only.
+- Gloves are ordered by Ilse every second month.
+
+@ held4 shop-support
+> Standard shipping costs 4.90 and express shipping 12.90. | Standard shipping was raised to 5.90; express stays the same.
+- Returns are accepted within 30 days, for shoes within 60 days.
+- Refunds take 3 to 5 working days by card and up to 10 by bank transfer.
+- A replacement is sent free of charge if the item arrived damaged.
+- Support answers in chat from 08:00 to 20:00 and by mail around the clock.
+- Orders above 75 are shipped for free with standard shipping.
+- Orders to Switzerland take 6 days because of customs.
+- Orders within Germany take 2 days.
+- Gift cards are valid for three years and can't be paid out.
+- Discount codes can't be combined with the summer sale.
+- The customer with number 48211 always wants parcels left with the neighbour.
+- The customer with number 48377 wants to be called before delivery.
+- The chat bot hands over to a person after two failed answers.
+- The team lead for chat is Yasmin, for mail it is Oskar.
+- Complaints about a driver go to the parcel service, not to us.
+
+@ held4 data-platform
+> The dashboard "Sales" is refreshed every 30 minutes. | The Sales dashboard is refreshed every 5 minutes since the new cluster is up.
+- The table orders_raw is loaded every hour from Kafka; orders_clean is built from it at 01:00.
+- The table customers_raw is loaded once a day at 23:00.
+- orders_clean has about 41 million rows, customers_raw about 2 million.
+- Rows in orders_clean without a country are given "ZZ".
+- Column amount is in cents, column weight is in grams.
+- The dashboard "Stock" is refreshed every 6 hours.
+- The dashboard "Sales" belongs to Henrike, the dashboard "Stock" belongs to Paulo.
+- Queries that scan more than 500 GB need Paulo's OK.
+- Paulo's team works in Lisbon, Henrike's team in Hamburg.
+- The Spark cluster has 6 workers with 16 cores each.
+- The Kafka cluster has 3 brokers in three zones.
+- Topic orders keeps messages for 7 days, topic clicks for 24 hours.
+- On 14 February orders_clean was built twice and revenue looked doubled for a morning.
+- On 2 April the load of customers_raw failed because a column was renamed.
+- Schema changes are announced in #data-changes one week ahead.
+- The password for the warehouse is in the vault under data/warehouse, the one for Kafka under data/kafka.
+- To rebuild a day by hand run `rebuild orders_clean --day 2026-04-02`.
+- To check a day by hand run `audit orders_clean --day 2026-04-02`.
+- Task DP-31 is to split clicks by region. Status: in review with Henrike.
+- Task DP-34 is to delete rows older than five years. Status: blocked, waits for legal.
+
+@ held4 home-assistant
+> Mila's piano lesson is on Wednesday at 16:00. | The piano lesson of Mila moved to Friday at 15:30.
+- The heating in the living room is set to 21 degrees, the one in the bedroom to 17.
+- The front door locks itself at 22:00, the garden door has to be locked by hand.
+- Mila goes to school at 07:40, Theo to kindergarten at 08:15.
+- Theo's swimming lesson is on Saturday at 10:30.
+- The bins are collected on Thursday, paper only every second Thursday.
+- Mila is allergic to hazelnuts.
+- Theo does not like mushrooms.
+- The car needs new tyres before November.
+- The bicycle of Mila has a flat tyre.
+- The robot vacuum starts at 11:00 when nobody is at home.
+- Grandma visits on the first weekend of the month and sleeps in the study.
+- The internet contract runs until May, the electricity contract until October.
+- The washing machine is a Miele from 2019, the dryer a Bosch from 2022.
+
+@ held4 assistente-obra
+> A grua fica na Rua das Flores até ao fim de março. | A grua já não está na Rua das Flores, foi levada para a Avenida Central ontem.
+- A obra da Rua das Flores termina em julho; a da Avenida Central termina em novembro.
+- O engenheiro da Rua das Flores é o Duarte; o da Avenida Central é a Teresa.
+- O cimento é entregue às segundas; os tijolos são entregues às quartas.
+- O contentor de entulho é trocado todas as sextas.
+- Os trabalhadores começam às 7:30 e param para almoço ao meio-dia.
+- O eletricista vem nos dias 12 e 13; o canalizador vem no dia 18.
+- A licença da Rua das Flores está no escritório; a da Avenida Central ainda não chegou.
+- A Teresa quer fotografias da obra todas as sextas.
+- O Duarte quer ser avisado quando chover mais de um dia seguido.
+- O orçamento da Avenida Central é de 480 mil euros, o da Rua das Flores de 210 mil.
+
+@ held4 ops-fleet
+> srv-charlie runs four build runners. | There are six build runners on srv-charlie since yesterday.
+- srv-alpha: Debian 12, 16 GB, runs the mail server and the calendar.
+- srv-bravo: Debian 12, 64 GB, runs the video archive.
+- srv-charlie: Ubuntu 24.04, 32 GB, runs the build runners.
+- SSH on srv-alpha listens on port 2222, on srv-bravo on port 22.
+- Updates on srv-alpha are installed on Sundays by unattended-upgrades; srv-bravo is updated by hand.
+- srv-bravo has one bad disk, the replacement was ordered on 8 October.
+- srv-alpha needs a reboot for the new kernel, Rosa agreed to Sunday at 07:00.
+- Rosa owns the mail server; Emil owns the video archive and the build runners.
+- The archive on srv-bravo grows by about 300 GB a month and is 71% full.
+- The mailboxes on srv-alpha take 210 GB in total.
+- Emil says the build runners may be restarted at any time.
+- Rosa says the mail server must never be restarted during office hours.
+- The monitoring for all three servers is Zabbix at monitor.example.org.
+- The incident of 1 October: srv-alpha was full because of a log file of 40 GB; logs are rotated daily now.
+- The incident of 17 October: srv-charlie lost its network after a switch was replaced; nothing to do on our side.
+- Backups of srv-alpha run at 01:00, backups of srv-charlie are not needed.
+
+@ held4 two greenhouses
+> The door code of Greenhouse East is 6614. | The door code of Greenhouse East was changed to 7185.
+- Greenhouse East is kept at 24 degrees and grows orchids.
+- Greenhouse West is kept at 15 degrees and grows salad.
+- Greenhouse East is watered every morning by a timer.
+- Greenhouse West is watered by hand twice a week.
+- The roof of Greenhouse East was repaired in April.
+- The roof of Greenhouse West leaks above the third table.
+- Mireille has worked in Greenhouse East since 2018.
+- Sandor has worked in Greenhouse West since last summer.
+- Mireille starts at six and leaves at two.
+- Sandor starts at nine and leaves at five.
+- The door code of Greenhouse West is 9023.
+
+@ held4 two releases
+> Pull request 310 is a draft. | Pull request 310 is no longer a draft, it was merged at noon.
+- Release 4.1 of the reader came out on 3 May and fixed the search.
+- Release 4.2 of the reader came out on 24 May and added bookmarks.
+- Release 4.1 needs 90 megabytes on the phone.
+- Release 4.2 needs 130 megabytes on the phone.
+- Bug 77 is open and belongs to Tariq.
+- Bug 78 is closed and belonged to Solange.
+- Bug 79 is waiting for an answer from the user who reported it.
+- The tests on the tablet passed on Monday.
+- The tests on the phone failed on Monday, two of them with a timeout.
+- Tariq reviews changes in the morning.
+- Solange reviews changes after lunch.
+- Pull request 312 is a draft too.
+- Pull request 315 was closed because nobody needed it.
+
+@ held4 two daughters
+> Livia wants a bicycle for her birthday. | Livia no longer wants a bicycle for her birthday, she wants a telescope.
+- Livia is nine and goes to the school by the river.
+- Amalia is twelve and goes to the school in the old town.
+- Livia has ballet on Tuesdays.
+- Amalia has judo on Thursdays.
+- Livia doesn't eat cheese.
+- Amalia doesn't eat mushrooms.
+- Livia's teacher is Mr. Fontaine.
+- Amalia's teacher is Mrs. Drescher.
+- Livia has to be picked up at three.
+- Amalia comes home alone at half past four.
+- Livia was ill on Monday and stayed in bed.
+- Amalia was ill on Wednesday and went to school anyway.
+- Amalia wants a skateboard for her birthday.
+
+@ held4 two databases
+> Backups of ledger are kept for 30 days. | Since the audit, backups of ledger are kept for 180 days.
+- Database ledger runs on version 15 and has 40 tables.
+- Database catalog runs on version 17 and has 12 tables.
+- Database ledger is copied to the second site every hour.
+- Database catalog is copied to the second site once a night.
+- A restore of ledger takes two hours.
+- A restore of catalog takes ten minutes.
+- Only Hedwig may delete rows in ledger.
+- Everybody in the team may delete rows in catalog.
+- The disk under ledger is 64 percent full.
+- The disk under catalog is 22 percent full.
+- Ledger was moved to new disks in February.
+- Catalog still runs on the old disks.
+- Backups of catalog are kept for 7 days.
+
+@ held4 dos cocinas
+> El menú del centro cuesta 14 euros. | El menú del centro cuesta ahora 16 euros.
+- La cocina del centro abre a las doce y cierra a las cuatro.
+- La cocina del puerto abre a la una y cierra a las once.
+- En la cocina del centro trabajan cinco personas.
+- En la cocina del puerto trabajan ocho personas.
+- El horno del centro es de gas.
+- El horno del puerto es eléctrico.
+- Rosendo cocina en el centro los días de diario.
+- Milagros cocina en el puerto los fines de semana.
+- El pescado del puerto llega a las siete de la mañana.
+- La verdura del centro llega a las nueve.
+- El menú del puerto cuesta 22 euros.
+
+@ held4 two agents
+> @onyx runs the whole test suite after every change. | @onyx only runs the whole test suite at night now; after a change it runs the tests of that part.
+- @sable writes the code and @onyx tests it.
+- @sable works on the branch feature-login.
+- @onyx works on the branch test-login.
+- @sable may use 200,000 tokens a day.
+- @onyx may use 50,000 tokens a day.
+- @sable reports at noon in three lines.
+- @onyx reports in the evening with a table.
+- @sable stopped on 7 October because its key had expired.
+- @onyx stopped on 9 October because the disk was full.
+- @sable doesn't touch the files in infra/.
+- @onyx doesn't touch any file outside tests/.
+- The person in charge of @sable is Verena, the one in charge of @onyx is Lasse.
+- Verena wants to approve every new dependency.
+- Lasse wants to see every test that is switched off.
