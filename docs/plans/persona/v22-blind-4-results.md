@@ -42,7 +42,8 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
   which can just be luck). On the 352 checks 13 are won and 1 lost without the verifier, 20 won and 5 lost with it, most of them questions in another
   language than the memory: 7 known facts declined instead of 22. Searches without an answer are not better: still 20 of 40 in small banks, 64 instead of 62 of 128.
 - **Seen after the score:** whoever built #59 printed a report with its texts by mistake and so read the searches and memories of one of the ten banks. The engine
-  was finished and did not change afterwards. A later candidate by the same author should be judged without that bank.
+  was finished and did not change afterwards. The reports with texts were also in the project's shared folder for about two
+  minutes. A later candidate by the same author should be judged without that bank.
 - **Limits:** 80 known searches in 10 banks are few, so a gap of 5 can be luck. The texts are by language models, and no native speaker has read them.
 
 The training texts that came with #56 were compared with the set after the seal; none is close.
