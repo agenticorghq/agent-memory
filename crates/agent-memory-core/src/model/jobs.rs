@@ -78,6 +78,8 @@ pub struct Lease {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobOutcome {
     Done,
+    /// Nothing was tried yet: ready again at the given time.
+    Later(Millis),
     /// Retry at the given time (after the backoff), or dead when `retry_at` is `None`.
     Failed {
         error: String,

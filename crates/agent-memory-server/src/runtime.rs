@@ -254,11 +254,11 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                     let threads = curator_threads(file);
                     let unload_after = unload_after(
                         file,
-                        agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV,
+                        agent_memory_embed::managed_curator::CURATOR_UNLOAD_MINUTES_ENV,
                         "curator.unload_after_minutes",
                     )?
-                    .unwrap_or(agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER);
-                    let curator = agent_memory_embed::curator::ManagedCurator::open(
+                    .unwrap_or(agent_memory_embed::managed_curator::DEFAULT_UNLOAD_AFTER);
+                    let curator = agent_memory_embed::managed_curator::ManagedCurator::open(
                         dir.clone(),
                         max_tokens,
                         threads,
