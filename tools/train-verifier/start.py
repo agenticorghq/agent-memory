@@ -111,6 +111,7 @@ def main():
     checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
     checks["phrases"] = phrases(langs, dev, 900, random.Random(4), "phrases-dev.txt")
     checks["mentions"] = contrast.mentions(task.HERE / "mentions-dev.txt", langs, 2, random.Random(5))
+    checks["reworded"] = contrast.reworded(task.HERE / "reworded-dev.txt", langs, 2, random.Random(5))
     pools = {"two memories": base.generate_disjoint_supersedes_eval(random.Random(1041))}
     if langs != ["en"]:
         pools["in es, pt"] = base.generate_disjoint_multilingual_eval(random.Random(2041))

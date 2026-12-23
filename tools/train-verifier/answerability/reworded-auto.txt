@@ -1,0 +1,1 @@
+# As reworded.txt. The Spanish and Portuguese lines were translated by a machine (`translate.py`).

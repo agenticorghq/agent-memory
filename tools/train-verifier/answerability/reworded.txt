@@ -1,0 +1,124 @@
+# Questions that a memory answers although they use other words: with a purpose or a source that the memory doesn't repeat, with the kind of
+# thing in place of its name, or one small step away. The last field is a memory about the same that does not answer them.
+# language | memory | questions that it answers | memory that answers none of them
+# The lines of a block say the same.
+
+en | {N} plays the cello in the town orchestra. | Which instrument should the stage crew expect from {N}?; I'm doing the seating for the concert. In which section does {N} sit? | {N} is late for the town orchestra again.
+es | {N} toca el violonchelo en la orquesta municipal. | ¿Con qué instrumento cuentan los del escenario por parte de {N}?; Estoy organizando los asientos para el concierto. ¿En qué sección se sienta {N}? | {N} vuelve a llegar tarde a la orquesta municipal.
+pt | {N} toca violoncelo na orquestra municipal. | Com que instrumento deve contar a equipa de palco da parte de {N}?; Estou a organizar os lugares para o concerto. Em que naipe se senta {N}? | {N} chega outra vez tarde à orquestra municipal.
+
+en | {N} writes with the left hand. | Which pair of scissors should I put out for {N}?; We're sharing a desk tomorrow. On which side of {N} do I sit best? | {N} has cut the paper with the scissors.
+es | {N} escribe con la izquierda. | ¿Qué tijeras le pongo a {N}?; Mañana compartimos mesa. ¿A qué lado de {N} me siento mejor? | {N} ha cortado el papel con las tijeras.
+pt | {N} escreve com a mão esquerda. | Que tesoura ponho para {N}?; Amanhã partilhamos a mesa. De que lado de {N} me sento melhor? | {N} cortou o papel com a tesoura.
+
+en | {N} uses a wheelchair. | We're looking for a restaurant. What does it need so that {N} can come along?; Would a table up on the gallery suit {N}? | {N} chose the restaurant for tonight.
+es | {N} va en silla de ruedas. | Estamos buscando restaurante. ¿Qué debe tener para que venga {N}?; ¿Le vendría bien a {N} una mesa arriba, en la galería? | {N} eligió el restaurante de esta noche.
+pt | {N} anda em cadeira de rodas. | Estamos à procura de restaurante. O que precisa de ter para {N} poder vir?; Uma mesa lá em cima, na galeria, serve para {N}? | {N} escolheu o restaurante desta noite.
+
+en | {N} looks after the reptiles at the zoo. | Whom do I call when one of the snakes is ill?; Which animals does {N} work with? | {N} has a season ticket for the zoo.
+es | {N} cuida de los reptiles del zoo. | ¿A quién llamo cuando se pone enferma una serpiente?; ¿Con qué animales trabaja {N}? | {N} tiene un abono anual del zoo.
+pt | {N} trata dos répteis no jardim zoológico. | A quem ligo quando uma das cobras adoece?; Com que animais trabalha {N}? | {N} tem um passe anual do jardim zoológico.
+
+en | {N} is afraid of heights. | Should {N} be the one to go up the ladder?; Why did {N} not want to walk over the glass bridge? | {N} painted the wall next to the ladder.
+es | {N} tiene miedo a las alturas. | ¿Conviene que suba {N} a la escalera de mano?; ¿Por qué no quiso {N} cruzar el puente de cristal? | {N} pintó la pared que hay junto a la escalera de mano.
+pt | {N} tem medo das alturas. | Deve ser {N} a subir ao escadote?; Porque é que {N} não quis atravessar a ponte de vidro? | {N} pintou a parede ao lado do escadote.
+
+en | {N}'s washing goes to the launderette until the flat has a connection for a machine. | Does {N} do the laundry at home?; Why doesn't {N} have a washing machine yet? | {N} shares the flat with {M}.
+es | {N} lleva la ropa a la lavandería hasta que el piso tenga toma para la lavadora. | ¿Lava {N} la ropa en casa?; ¿Por qué no tiene {N} lavadora todavía? | {N} comparte el piso con {M}.
+pt | {N} leva a roupa à lavandaria até o apartamento ter ligação para uma máquina. | {N} lava a roupa em casa?; Porque é que {N} ainda não tem máquina de lavar? | {N} partilha o apartamento com {M}.
+
+en | {N} only watches films with subtitles. | Is a dubbed version all right for {N}?; We're choosing the cinema for tonight. What do we have to look out for with {N}? | {N} watched a film with {M} last night.
+es | {N} solo ve películas con subtítulos. | ¿Le vale a {N} una versión doblada?; Estamos eligiendo el cine para esta noche. ¿Qué hay que tener en cuenta con {N}? | {N} vio una película con {M} anoche.
+pt | {N} só vê filmes com legendas. | Uma versão dobrada serve para {N}?; Estamos a escolher o cinema para hoje à noite. O que é preciso ter em conta com {N}? | {N} viu um filme com {M} ontem à noite.
+
+en | {N} takes the 7:12 every morning. | Which train does {N} commute on?; When does {N} have to be at the station? | {N} missed the train this morning.
+es | {N} coge el de las 7:12 todas las mañanas. | ¿Con qué tren va {N} al trabajo?; ¿A qué hora tiene que estar {N} en la estación? | {N} perdió el tren esta mañana.
+pt | {N} apanha o das 7:12 todas as manhãs. | Em que comboio vai {N} para o trabalho?; A que horas tem {N} de estar na estação? | {N} perdeu o comboio esta manhã.
+
+en | {N} wants the birthday money to go to the lifeboats this year. | Which charity has {N} picked?; What can we give {N} instead of a present? | {N} got money from {M} for the birthday.
+es | {N} quiere que el dinero del cumpleaños sea este año para los botes de salvamento. | ¿Qué causa benéfica ha elegido {N}?; ¿Qué le damos a {N} en lugar de un regalo? | {M} le dio dinero a {N} por el cumpleaños.
+pt | {N} quer que o dinheiro dos anos vá este ano para os salva-vidas. | Que causa escolheu {N}?; O que podemos dar a {N} em vez de uma prenda? | {N} recebeu dinheiro de {M} nos anos.
+
+en | {N} and {M} haven't spoken since the row about the fence. | Can I put {N} and {M} at the same table?; What came between {N} and {M}? | {N} and {M} built the fence last summer.
+es | {N} y {M} no se hablan desde la pelea por la valla. | ¿Puedo sentar a {N} y a {M} en la misma mesa?; ¿Qué enfrentó a {N} y a {M}? | {N} y {M} hicieron la valla el verano pasado.
+pt | {N} e {M} não se falam desde a discussão sobre a vedação. | Posso sentar {N} e {M} à mesma mesa?; O que é que separou {N} e {M}? | {N} e {M} fizeram a vedação no verão passado.
+
+en | {N}'s bike has a flat tyre at the back. | What does {N} need from the bike shop?; Which wheel has to come off {N}'s bike? | {N} rode the bike to the bike shop.
+es | {N} lleva pinchada la rueda de atrás de la bici. | ¿Qué necesita {N} de la tienda de bicis?; ¿Qué rueda hay que quitarle a la bici de {N}? | {N} fue en bici a la tienda de bicis.
+pt | {N} tem o pneu de trás da bicicleta furado. | O que precisa {N} da loja de bicicletas?; Que roda tem de sair da bicicleta de {N}? | {N} foi de bicicleta à loja de bicicletas.
+
+en | {N} turned forty last Tuesday. | How old is {N}?; Which birthday did {N} just have? | {N} had a party last Tuesday.
+es | {N} cumplió cuarenta el martes pasado. | ¿Cuántos años tiene {N}?; ¿Qué cumpleaños acaba de celebrar {N}? | {N} dio una fiesta el martes pasado.
+pt | {N} fez quarenta anos na terça-feira passada. | Que idade tem {N}?; Que aniversário acabou {N} de fazer? | {N} deu uma festa na terça-feira passada.
+
+en | {N} always parks behind the bakery. | Where will I find {N}'s car?; Where does {N} leave the car? | {N} has sold the car to the baker.
+es | {N} siempre aparca detrás de la panadería. | ¿Dónde encuentro el coche de {N}?; ¿Dónde deja {N} el coche? | {N} le vendió el coche al panadero.
+pt | {N} estaciona sempre atrás da padaria. | Onde encontro o carro de {N}?; Onde é que {N} deixa o carro? | {N} vendeu o carro ao padeiro.
+
+en | The invoices for {N} go out through {M}. | Who bills {N}?; Whom do I tell when {N}'s invoice is wrong? | {N} paid the last invoice twice.
+es | Las facturas de {N} las envía {M}. | ¿Quién le factura a {N}?; ¿A quién aviso si la factura de {N} está mal? | {N} pagó dos veces la última factura.
+pt | As faturas de {N} são enviadas por {M}. | Quem fatura a {N}?; A quem aviso quando a fatura de {N} está errada? | {N} pagou duas vezes a última fatura.
+
+en | {N} had the cast taken off this morning. | Is {N}'s arm still in plaster?; What did the doctor remove for {N} today? | {N} has had to write with the left hand for weeks.
+es | A {N} le quitaron la escayola esta mañana. | ¿Sigue {N} con el brazo escayolado?; ¿Qué le quitó hoy el médico a {N}? | {N} lleva semanas escribiendo con la mano izquierda.
+pt | {N} tirou o gesso esta manhã. | {N} ainda tem o braço engessado?; O que é que o médico tirou hoje a {N}? | {N} escreve há semanas com a mão esquerda.
+
+en | {N} doubled the entry fee to 12 euros. | How much was the entry before {N} changed it?; What does it cost to get in now? | {N} sells the entry tickets at the door.
+es | {N} dobló el precio de la entrada a 12 euros. | ¿Cuánto costaba la entrada antes de que {N} la cambiara?; ¿Cuánto cuesta entrar ahora? | {N} vende las entradas en la puerta.
+pt | {N} duplicou o preço da entrada para 12 euros. | Quanto custava a entrada antes de {N} a mudar?; Quanto custa entrar agora? | {N} vende os bilhetes à porta.
+
+en | {M} is married to {N}'s sister. | How is {M} related to {N}?; Who is {N}'s brother-in-law? | {M} was at the wedding of {N}'s cousin.
+es | {M} está casado con la hermana de {N}. | ¿Qué relación tiene {M} con {N}?; ¿Quién es el cuñado de {N}? | {M} estuvo en la boda de la prima de {N}.
+pt | {M} é casado com a irmã de {N}. | Qual é o parentesco entre {M} e {N}?; Quem é o cunhado de {N}? | {M} esteve no casamento da prima de {N}.
+
+en | {N} answers emails only before noon. | When is the best time to write to {N}?; Will {N} reply this afternoon? | {N} has a new email address.
+es | {N} solo contesta correos por la mañana. | ¿Cuándo es mejor escribirle a {N}?; ¿Contestará {N} esta tarde? | {N} tiene una nueva dirección de correo.
+pt | {N} só responde a e-mails de manhã. | Qual é a melhor altura para escrever a {N}?; {N} vai responder esta tarde? | {N} tem um novo endereço de e-mail.
+
+en | {N}'s knees are bad, so stairs are out of the question. | Should I book {N} a room on the ground floor?; Why does {N} need the lift? | {N} has booked a room on the third floor.
+es | {N} tiene mal las rodillas, así que nada de escaleras. | ¿Le reservo a {N} una habitación en la planta baja?; ¿Por qué necesita {N} el ascensor? | {N} ha reservado una habitación en el tercer piso.
+pt | {N} tem problemas nos joelhos, por isso nada de escadas. | Reservo para {N} um quarto no rés do chão?; Porque é que {N} precisa do elevador? | {N} reservou um quarto no terceiro andar.
+
+en | {N} is colour-blind and mixes up red and green. | Which colours should I avoid in the chart for {N}?; Why does {N} have trouble with the chart? | {N} drew the chart for the annual meeting.
+es | {N} es daltónico y confunde el rojo y el verde. | ¿Qué colores evito en el gráfico para {N}?; ¿Por qué le cuesta a {N} leer el gráfico? | {N} dibujó el gráfico para la reunión anual.
+pt | {N} é daltónico e confunde o vermelho com o verde. | Que cores devo evitar no gráfico para {N}?; Porque é que {N} tem dificuldade com o gráfico? | {N} desenhou o gráfico para a reunião anual.
+
+# Only in English.
+
+en | {N} set the alarm for half past four. | When does {N} want to get up?; Will {N} sleep until six? | {N} slept through the alarm.
+
+en | {N} blames the wet basement on the neighbour's gutter. | Where does the water in {N}'s basement come from?; Who should fix the gutter, if you ask {N}? | {N} pumped the water out of the basement.
+
+en | {N} is the only one with admin rights. | Who can add a new user?; Whom do I ask when I'm locked out? | {N} asked who has admin rights.
+
+en | {N} is saving for a cargo bike. | What does {N} put money aside for?; What is {N}'s next big purchase? | {N} lent {M} some money.
+
+en | {N} only has the evenings of the 6th and the 9th free. | On which dates could we meet {N}?; Is {N} available on the evening of the 7th? | {N} suggested meeting one evening.
+
+en | {N}'s flight lands at 22:40. | When should someone pick {N} up from the airport?; Will {N} be here in time for dinner at eight? | {N} booked the flight with a travel agent.
+
+en | {N} deleted the shared folder by accident. | Who is responsible for the missing folder?; What happened to the shared folder? | {N} can't open the shared folder.
+
+en | {N} spells the surname with two t's. | For the certificate: how is {N}'s surname written?; Is one t enough in {N}'s surname? | {N}'s surname is misspelt on the certificate.
+
+en | {N} is taking over the choir while {M} is on parental leave. | Who conducts the choir at the moment?; Why isn't {M} conducting? | {N} sings in the choir with {M}.
+
+en | The landlord gave {N} until the end of March to leave. | By when does {N} need a new flat?; How long can {N} stay in the flat? | The landlord is selling the house that {N} lives in.
+
+en | {N} got the contract, and {M}'s firm came second. | Who won the tender?; Did {M}'s firm get the order? | {N} and {M}'s firm both sent in an offer.
+
+en | {N} buried the dog under the apple tree in May. | Is {N}'s dog still alive?; When did {N} lose the dog? | {N} planted the apple tree in May.
+
+en | {N}'s doctor has ruled out a fracture. | Is anything broken in {N}'s foot?; What did the doctor find out about {N}'s foot? | {N} is waiting for the X-ray of the foot.
+
+en | {N} prefers the aisle. | Which seat should I book for {N}?; Would {N} like to sit by the window? | {N} is flying to Oslo with {M}.
+
+en | {N}'s grandfather built the boat in 1931. | How old is {N}'s boat?; Who made the boat that {N} has? | {N} sails the boat every summer.
+
+en | {N} forgot the password and has to wait for a reset. | Why can't {N} log in?; What is {N} waiting for? | {N} changes the password every month.
+
+en | {N} teaches chemistry at the grammar school. | What does {N} do for a living?; Which subject does {N} give? | {N} is meeting a teacher at the grammar school.
+
+en | {N} ordered the vegetarian menu for table four. | What does table four get to eat?; Who ordered for table four? | {N} is sitting at table four.
+
+en | {N} is stuck in Vienna because of the snow. | Why isn't {N} here yet?; Which city is {N} in right now? | {N} is looking forward to the snow.

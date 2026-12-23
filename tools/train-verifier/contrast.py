@@ -101,6 +101,8 @@ def examples(langs, copies: float, rng: random.Random):
     n = lambda share: max(1, round(copies * share))
     out = contrasted(list(memories(english_memories(langs))), n(1), rng)
     out += mentions(task.HERE / "mentions.txt", langs, n(3), rng)
+    for name, share in (("reworded.txt", 3), ("reworded-auto.txt", 1)):  # A machine translated the second one.
+        out += reworded(task.HERE / name, langs, n(share), rng)
     if langs != ["en"]:
         for name, within, apart in (("memories-across.txt", 1, 0.6), ("memories-auto.txt", 0.4, 0.2)):
             for (asked, stored), groups in across(task.HERE / name, langs).items():
@@ -159,6 +161,26 @@ def mentions(path: Path, langs, copies: int, rng: random.Random):
                     else (said(q, lang, short), said(right, stored, full), SUPPORTS),
                     (said(named, lang, full), said(right, stored, other), ABSENT),
                 ]
+    return out
+
+
+def reworded(path: Path, langs, copies: int, rng: random.Random):
+    """Questions that use other words than the memory that answers them, each also with a memory about the same that doesn't. In several
+    languages, half of the questions are in another one than the memory."""
+    out = []
+    for block in path.read_text().split("\n\n"):
+        of = {}
+        for line in block.splitlines():
+            if line and not line.startswith("#"):
+                lang, right, asked, wrong = line.split(" | ")
+                of.setdefault(lang, []).append((right, asked.split("; "), wrong))
+        here = [l for l in of if l in langs]
+        for lang, i in [(l, i) for l in here for i in range(len(of[l])) for _ in range(copies)]:
+            stored = lang if len(here) < 2 or rng.random() < 0.5 else rng.choice([l for l in here if l != lang])
+            n, m = (name if rng.random() < 0.5 else name.split()[0] for name in rng.sample(task.NAMES, 2))
+            right, _, wrong = of[stored][i]
+            for q in of[lang][i][1]:
+                out += [tuple(s.replace("{N}", n).replace("{M}", m) for s in (q, text)) + (label,) for text, label in ((right, SUPPORTS), (wrong, ABSENT))]
     return out
 
 
@@ -383,6 +405,7 @@ def main():
     checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
     checks["phrases"] = phrases(langs, dev, 900, random.Random(4), "phrases-dev.txt")
     checks["mentions"] = mentions(task.HERE / "mentions-dev.txt", langs, 2, random.Random(5))
+    checks["reworded"] = reworded(task.HERE / "reworded-dev.txt", langs, 2, random.Random(5))
     pool = base.generate_disjoint_supersedes_eval(random.Random(1041)) + (base.generate_disjoint_multilingual_eval(random.Random(2041)) if multi else [])
 
     def evaluate():
