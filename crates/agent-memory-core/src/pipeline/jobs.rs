@@ -74,6 +74,21 @@ pub fn failure(lease: &Lease, now: Millis, error: &str) -> JobOutcome {
     }
 }
 
+/// As [`failure`], for a result that could not be saved. One that the store refuses as it is, it refuses every
+/// time, so the work is not done again: `maintain requeue` gives it another try after an update.
+pub fn unsaved(lease: &Lease, now: Millis, error: &ApiError) -> JobOutcome {
+    use agent_memory_proto::v1::ErrorCode;
+    match failure(lease, now, &error.message) {
+        JobOutcome::Failed { error: text, .. } if matches!(error.code, ErrorCode::Conflict | ErrorCode::InvalidInput) => {
+            JobOutcome::Failed {
+                error: text,
+                retry_at: None,
+            }
+        }
+        other => other,
+    }
+}
+
 /// The memory a stage job targets; `None` when it was purged meanwhile (the job is done).
 pub fn target_memory(txn: &mut dyn WriteTxn, lease: &Lease) -> Result<Option<Memory>, ApiError> {
     let rid = parse_target(&lease.target).ok_or_else(|| ApiError::internal("a stage job without a memory target"))?;
@@ -113,4 +128,28 @@ pub fn advance_with(txn: &mut dyn WriteTxn, m: &Memory, stage: Stage, now: Milli
         data: [vec![("stage".into(), stage.word().into())], extra].concat(),
     }])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::{JobRid, StoreError, StoreErrorKind};
+
+    #[test]
+    fn what_the_store_refuses_as_it_is_is_not_tried_again() {
+        let lease = Lease {
+            job: JobRid(1),
+            kind: JobKind::Extract,
+            target: "e:1".into(),
+            token: String::new(),
+            attempts: 0,
+        };
+        let again = |kind| match unsaved(&lease, 5, &StoreError::new(kind, "no").into()) {
+            JobOutcome::Failed { retry_at, .. } => retry_at,
+            JobOutcome::Done => panic!("it failed"),
+        };
+        assert_eq!(again(StoreErrorKind::Conflict), None);
+        assert_eq!(again(StoreErrorKind::Busy), Some(5 + BACKOFF_MS[0]));
+        assert_eq!(again(StoreErrorKind::Io), Some(5 + BACKOFF_MS[0]));
+    }
 }

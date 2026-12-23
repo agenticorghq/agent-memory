@@ -82,35 +82,31 @@ fn drain(engine: &Engine) {
 }
 
 /// An engine that has distilled one conversation into `facts`.
-fn learned(facts: Vec<&'static str>, forget_meanwhile: bool) -> Arc<Engine> {
+fn engine(curator: Arc<dyn MemoryCurator>) -> Arc<Engine> {
     let cfg = EngineConfig {
         extract_jobs: true,
         ..Default::default()
     };
-    let while_reading = Arc::new(OnceLock::new());
-    let curator = Curator {
-        facts,
-        forget: while_reading.clone(),
-    };
     let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
-    let engine =
-        Arc::new(Engine::open(cfg, Arc::new(MemoryBackend::new()), clock, Arc::new(SeqIds::new(1))).with_curator(Arc::new(curator)));
+    let engine = Arc::new(Engine::open(cfg, Arc::new(MemoryBackend::new()), clock, Arc::new(SeqIds::new(1))).with_curator(curator));
     let create = AgentCreateInput {
         agent_id: Some(A.into()),
         display_name: "Distill".into(),
         ..Default::default()
     };
     call(&engine, &Caller::admin("adm"), "AgentCreate", create);
-    let said = |role: &str, text: &str| CapturedMessage {
+    engine
+}
+
+fn said(role: &str, text: &str) -> CapturedMessage {
+    CapturedMessage {
         role: role.into(),
         text: text.into(),
         ..Default::default()
-    };
-    let messages = vec![
-        said("user", "Remember that the warehouse deploys run every Friday."),
-        said("assistant", "Noted."),
-        said("user", "Marguerite Oduya says hello."),
-    ];
+    }
+}
+
+fn capture(engine: &Engine, messages: Vec<CapturedMessage>) {
     let input = CaptureInput {
         events: vec![CaptureEvent {
             at: None,
@@ -118,7 +114,21 @@ fn learned(facts: Vec<&'static str>, forget_meanwhile: bool) -> Arc<Engine> {
         }],
         hook: None,
     };
-    let _: CaptureOutput = agent(&engine, "Capture", input);
+    let _: CaptureOutput = agent(engine, "Capture", input);
+}
+
+fn learned(facts: Vec<&'static str>, forget_meanwhile: bool) -> Arc<Engine> {
+    let while_reading = Arc::new(OnceLock::new());
+    let engine = engine(Arc::new(Curator {
+        facts,
+        forget: while_reading.clone(),
+    }));
+    let messages = vec![
+        said("user", "Remember that the warehouse deploys run every Friday."),
+        said("assistant", "Noted."),
+        said("user", "Marguerite Oduya says hello."),
+    ];
+    capture(&engine, messages);
     // The person is known, so there is somebody to forget.
     let known = RememberInput {
         text: "Checkout is owned by Marguerite Oduya.".into(),
@@ -154,6 +164,36 @@ fn forgetting_a_person_leaves_what_the_same_conversation_taught() {
     assert_eq!(recalled(&engine), [DEPLOYS]);
     forget(&engine);
     assert_eq!(recalled(&engine), [DEPLOYS], "it does not rest on the turn that names them");
+}
+
+/// A curator that writes refers to the conversation itself as "NEW". That one is stored too.
+struct OfTheConversation;
+
+impl MemoryCurator for OfTheConversation {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+        Ok(vec![CuratorAction::UpdateRelationship {
+            counterpart: PERSON.into(),
+            summary: "Runs the warehouse.".into(),
+            lineage_refs: vec!["NEW".into()],
+        }])
+    }
+}
+
+#[test]
+fn what_a_long_conversation_teaches_fits_into_a_memory() {
+    let engine = engine(Arc::new(OfTheConversation));
+    capture(&engine, vec![said("user", &"Marguerite Oduya runs the warehouse. ".repeat(100))]);
+    agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+    let all = Listing {
+        show: Show::All,
+        limit: 50,
+        ..Default::default()
+    };
+    let (rows, ..) = engine.inspect(A).unwrap().list(&all).unwrap();
+    assert!(!rows.is_empty());
+    for row in rows {
+        assert!(row.memory.text.chars().count() <= 2_000, "{} characters", row.memory.text.len());
+    }
 }
 
 #[test]

@@ -22,7 +22,7 @@ use crate::read::privacy::Privacy;
 use crate::read::walk;
 use crate::storage::*;
 use crate::text::{name_key, text_hash};
-use crate::write::intake::search_extra;
+use crate::write::intake::{search_extra, GIST_MAX};
 
 const WEEK_MS: i64 = 7 * 86_400_000;
 
@@ -114,6 +114,8 @@ fn build_memory(
         .chain(triple.iter().flat_map(|t| [t.subject.as_str(), t.object.as_str()]))
         .collect();
     let epoch = crate::write::epochs::current(txn)?;
+    // The store takes no longer ones, and the text here can be a whole conversation.
+    let text: String = text.chars().take(GIST_MAX).collect();
     let memory = Memory {
         rid: MemRid(0),
         id,

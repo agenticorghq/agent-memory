@@ -102,14 +102,15 @@ fn sources(memory: &str, turns: &[Turn]) -> Vec<u32> {
     turns.iter().filter(|t| shared(t) == most).map(|t| t.0).collect()
 }
 
-/// The memory a quote becomes.
-fn remember(q: &Quote) -> CuratorAction {
+/// The memory a quote becomes. It holds since it was said: a conversation that is read late says nothing about
+/// what came after it.
+fn remember(q: &Quote, said_at: Millis) -> CuratorAction {
     CuratorAction::Add {
         kind: Kind::Fact,
         text: q.text.clone(),
         about: vec![],
         triple: None,
-        valid_from_ms: None,
+        valid_from_ms: Some(said_at),
         salience: None,
     }
 }
@@ -157,12 +158,12 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     let hidden = privacy.hidden_episode_messages(&*txn, ep_rid, &msgs)?;
                     msgs.retain(|m| !hidden.contains(&m.seq));
                     let (transcript, turns, said) = format_transcript(&msgs);
-                    (!transcript.is_empty()).then_some((transcript, turns, said, ep.session, privacy))
+                    (!transcript.is_empty()).then_some((transcript, turns, said, ep, privacy))
                 }
             }
         };
 
-        let Some((transcript, turns, said, session, privacy)) = read else {
+        let Some((transcript, turns, said, episode, privacy)) = read else {
             let l = lease.clone();
             engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
                 Ok(txn.finish(l.job, &l.token, &JobOutcome::Done)?)
@@ -178,7 +179,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
         let outcome = match curator.read(&listen::said(&said)) {
             Ok(Some(readings)) => {
                 quotes = listen::quotes(&said, &readings);
-                Ok(quotes.iter().map(remember).collect())
+                Ok(quotes.iter().map(|q| remember(q, episode.occurred_at.min(now))).collect())
             }
             Ok(None) => {
                 let existing = curator_context::gather(engine, agent, store.as_ref(), now, &transcript, MAX_EXISTING_CONTEXT)?;
@@ -203,7 +204,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     let sp = txn.savepoint()?;
                     let by = Author {
                         name: ACTOR,
-                        session: session.as_deref(),
+                        session: episode.session.as_deref(),
                     };
                     let learned =
                         reconcile::apply_observation_actions(txn, &transcript, actions, &ids, finish_now, by).and_then(|report| {
@@ -224,7 +225,7 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                         }
                         Err(e) => {
                             txn.rollback_to(sp)?;
-                            let fail = jobs::failure(&lease, finish_now, &e.message);
+                            let fail = jobs::unsaved(&lease, finish_now, &e);
                             txn.finish(lease.job, &lease.token, &fail)?;
                         }
                     }

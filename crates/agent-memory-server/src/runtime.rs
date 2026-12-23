@@ -261,7 +261,7 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                         agent_memory_platform::yield_to_others,
                         unload_after,
                     )
-                        .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
+                    .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
                 } else if mode == Some("local") {
                     return Err(
