@@ -7,17 +7,20 @@ make that claim: see [where they come from](#the-older-verifiers).
 1. `start.py` trains a first verifier from the bare language model. It learns the five classes (`absent`, `supports`,
    `contradicts`, `context_only`, `supersedes`) and one extra task: the pair `(query, "[intent]")` asks what kind of request
    the query is. Every pair has a label. There is no teacher.
-2. `answerability.py` goes on from there. It teaches that a memory about the right thing that lacks what is asked for is no
-   answer, and neither is one that says it about another thing of the same kind.
+2. `contrast.py` goes on from there. It teaches that [a memory about the right thing can still lack the answer](#memories-that-lack-the-answer-contrastpy).
 3. `average.py` takes the mean of several runs, which is better than each of them.
-4. `distill.py` makes a thinner and faster copy.
+4. `distill.py` makes [a thinner and faster copy](#a-thinner-copy-distillpy). Only this copy is installed.
+5. [`tools/train-slots`](../train-slots/README.md) fits the read-out that compares two memories.
 
 ```sh
 python start.py --base <MiniLMv2-L6-H384-distilled-from-BERT-Large> --lang en --out <start>
-python answerability.py --base <start> --lang en --out <a>        # and again with --seed
-python average.py <mean> <a>/epoch-1 <b>/epoch-1 <c>/epoch-1
-python distill.py --teacher <mean> --lang en --out <copy>
+python contrast.py --base <start> --lang en --kept 0.4 --out <a>        # and again with --seed
+python average.py <mean> <a> <b>
+python distill.py --teacher <mean> --lang en --out <first>
+python distill.py --teacher <mean> --lang en --start <first> --seed 8 --out <copy>
 ```
+
+`answerability.py` holds the examples that all of them share, and how a verifier is measured.
 
 Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. All of it runs on 4 CPU cores and 8 to 12 GB
 of memory; no GPU is needed.

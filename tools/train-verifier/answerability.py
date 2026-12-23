@@ -1,10 +1,7 @@
-#!/usr/bin/env python3
-"""Fine-tune a verifier to tell "about the right thing" from "states what was asked".
+"""The examples that tell "about the right thing" from "states what was asked", and how to measure a verifier.
 
-The released verifiers answer `supports` for a memory that names everything in the question but not
-the detail asked for: "N asked the landlord for permission" for "Did the landlord agree?". They
-were trained on wrong sentences and other slots, and hardly ever on the right sentence without the
-answer. This script adds such pairs and keeps the rest of the model where it was:
+A verifier easily answers `supports` for a memory that names everything in the question but not the detail asked
+for: "N asked the landlord for permission" for "Did the landlord agree?". These pairs are about that:
 
   * `answerability/{en,es,pt}.txt`: written by hand. One statement, questions that it answers and
     questions that only presuppose it. Many come in pairs, where a second statement does answer.
@@ -18,37 +15,27 @@ answer. This script adds such pairs and keeps the rest of the model where it was
     (`answerability/across.txt`, `siblings-across.txt`) and the public questions in another language than their texts.
     Without pairs that do answer, a change of language becomes a sign of "no answer".
 
-A third part teaches the verifier to tell what kind of request a query is, in any language: a bare
-label, a question, a comparison of dates or a request to browse (which a plain statement also is). Recall
-asks for it with the pair (query, "[intent]"), and the first four classes stand for the kinds
-(`answerability/intent.txt`).
+Others teach what kind of request a query is, in any language: a bare label, a question, a comparison of dates or a
+request to browse (which a plain statement also is). Recall asks for it with the pair (query, "[intent]"), and the first
+four classes stand for the kinds (`answerability/intent.txt`).
 
-The older training data (`train.py`) is mixed in, with the starting checkpoint as teacher, so that
-`contradicts`, `context_only` and `supersedes` keep their meaning. So are pairs of public statements in
-all languages, for which only the teacher's answer counts. `answerability/dev.txt` is never
-trained on. No persona or benchmark file is read.
-
-    answerability.py --base <checkpoint> --out <dir> [--lang en] [--epochs 1]
+`start.py`, `contrast.py` and `distill.py` train with them. `answerability/dev.txt` and `intent-dev.txt` are only used to
+measure, and no persona or benchmark file is read.
 """
 
 from __future__ import annotations
 
-import argparse
 import datetime as dt
-import json
 import random
 import re
-import time
 from collections import defaultdict
 from pathlib import Path
 
 import torch
-from safetensors.torch import load_file, save_file
-from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_cosine_schedule_with_warmup
 
 import open_data
 import train as base
-from public_data import SENTENCES, parquet
+from public_data import SENTENCES
 
 HERE = Path(__file__).parent / "answerability"
 ABSENT, SUPPORTS = 0, 1
@@ -488,163 +475,3 @@ def kinds(model, tok, rows):
     print(f"  {'':12} {per}")
     print(f"  {'intent':12} {len(rows) - len(wrong)}/{len(rows)}", *wrong[:25], sep="\n    ", flush=True)
     return {"right": len(rows) - len(wrong), "of": len(rows)}
-
-
-def save(model, args, out: Path, before, after):
-    """The tensor types of the starting checkpoint (BF16 word vectors in the multilingual one)."""
-    start = Path(args.base)
-    out.mkdir(parents=True, exist_ok=True)
-    types = {k: v.dtype for k, v in load_file(str(start / "model.safetensors")).items()}
-    state = model.state_dict()
-    save_file({k: state[k].contiguous().to(t) for k, t in types.items()}, str(out / "model.safetensors"))
-    config = json.loads((start / "config.json").read_text()) | {"query_intent": True}
-    (out / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
-    (out / "tokenizer.json").write_bytes((start / "tokenizer.json").read_bytes())
-    (out / "metrics.json").write_text(json.dumps({"args": vars(args), "before": before, "after": after}, indent=2) + "\n")
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--base", required=True)
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--lang", default="en,es,pt", help="en trains on English only")
-    ap.add_argument("--epochs", type=int, default=1)
-    ap.add_argument("--lr", type=float, default=3e-5)
-    ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--cut", type=int, default=24000, help="cut-answer pairs in all")
-    ap.add_argument("--near", type=int, default=6000, help="near misses and answers in all")
-    ap.add_argument("--renamed", type=int, default=8000, help="pairs with another name in all")
-    ap.add_argument("--across", type=float, default=0.5, help="pairs across languages, as a share of those within one")
-    ap.add_argument("--old", type=int, default=12000, help="pairs of the older training data in all")
-    ap.add_argument("--pairs", type=int, default=8000, help="pairs of statements without a label in all")
-    ap.add_argument("--keep", type=float, default=3.0, help="weight of the starting checkpoint's answers on the older data")
-    ap.add_argument("--known", action="store_true", help="--base already knows this within a language, so its answers count for all but the pairs across languages")
-    ap.add_argument("--copies", type=int, default=6, help="times each handwritten item is used, with other names")
-    ap.add_argument("--seed", type=int, default=7)
-    args = ap.parse_args()
-    rng = random.Random(args.seed)
-    torch.manual_seed(args.seed)
-    torch.set_flush_denormal(True)
-    langs = args.lang.split(",")
-    multi = langs != ["en"]
-
-    items = [i for l in langs for i in read_items(HERE / f"{l}.txt")]
-    new = handwritten(items, NAMES, args.copies, rng)
-    alike = siblings(langs, NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, args.copies, rng)
-    events, asked = comparisons(langs, NAMES, 4 * args.copies, rng)
-    print(f"handwritten {len(items)} statements, {len(new)} pairs, {len(alike)} about things of a kind, {len(events)} of events", flush=True)
-    new += alike + events
-    public = open_data.sources(langs)
-    for name, rows in zip(langs + ["other languages"], public):
-        got = cut_answers(rows, args.cut // len(public), rng)
-        near = near_misses(rows, args.near // len(public), rng)
-        other = renamed(rows, args.renamed // len(public), rng)
-        print(f"{name}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
-        new += got + near + other
-
-    across = []
-    if multi and args.across:
-        n = lambda k: int(k * args.across)
-        own = [r for group in translated(items).values() for r in handwritten(group, NAMES, n(args.copies), rng)]
-        alike = siblings_across(NAMES, n(2 * args.copies), rng)
-        print(f"across languages: {len(own)} pairs with translated statements, {len(alike)} about things of a kind", flush=True)
-        across += own + alike
-        pairs = [(a, b) for a in langs for b in langs if a != b]
-        for a, b in pairs:
-            rows = across_languages(a, b)
-            got = cut_answers(rows, n(args.cut) // len(pairs), rng)
-            near = near_misses(rows, n(args.near) // len(pairs), rng)
-            other = renamed(rows, n(args.renamed) // len(pairs), rng)
-            print(f"text {a}, question {b}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
-            across += got + near + other
-
-    asked = intents(langs, items, public, asked, rng)
-    print(f"kinds of request: {len(asked)} queries", flush=True)
-    new += asked
-
-    n = args.old
-    old = near_misses(public[0], n // 3, rng) + nli(open_data.entailment("en"), n // 4, rng) + base.generate_synthetic_memory_pairs(rng, n // 4)
-    old += base.generate_entity_bank_qa_calibration(rng, n // 8)
-    if multi:
-        old += base.generate_multilingual_memory_pairs(rng, n // 4 + n // 8)
-    if args.known:
-        old, new = new + old, []
-    new += across
-    # From here on there is no label, only what the starting checkpoint says.
-    unlabelled = [p for rows in public for p in statement_pairs(rows, args.pairs // len(public), rng)]
-    print(f"older data {len(old)} pairs, {len(unlabelled)} pairs of statements", flush=True)
-    public.clear()  # 3 GB
-
-    dev = [i for i in read_items(HERE / "dev.txt") if i[0] in langs]
-    dev_rows = {l: handwritten([i for i in dev if i[0] == l], DEV_NAMES, 1, random.Random(1)) for l in langs}
-    if multi:
-        for l in ("es", "tr"):
-            dev_rows[f"xquad-{l}"] = cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2), 0)
-        # Text and question in two languages. Turkish is in none of the question sets, so it shows what carries over.
-        for a, b in (("en", "es"), ("es", "en"), ("en", "tr")):
-            rows = asked_in(*(parquet("google/xquad", f"xquad.{l}", "validation") for l in (a, b)))
-            dev_rows[f"{b} asks {a}"] = cut_answers(rows, 600, random.Random(2), 0)
-    dev_rows["squad-dev"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 0)
-    dev_rows["two of them"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 1)
-    pool = {"pool B en": base.generate_disjoint_supersedes_eval(random.Random(1041))}
-    if multi:
-        pool["pool B es/pt"] = base.generate_disjoint_multilingual_eval(random.Random(2041))
-
-    tok = AutoTokenizer.from_pretrained(args.base)
-    # "eager" attention and bf16 make a step on a CPU nearly twice as fast.
-    model = AutoModelForSequenceClassification.from_pretrained(args.base, attn_implementation="eager").float()
-    if model.config.num_labels != len(base.LABELS):
-        raise SystemExit("the starting checkpoint needs five classes")
-
-    def evaluate():
-        out = {k: report(k, model, tok, v) for k, v in dev_rows.items()}
-        out["intent"] = kinds(model, tok, list(intent_dev(langs)))
-        out.update({k: relations(k, model, tok, v) for k, v in pool.items()})
-        return out
-
-    print("before:")
-    before = evaluate()
-    rows = new + old + unlabelled
-    encoded = encode(tok, rows)
-    teacher = torch.zeros(len(rows), len(base.LABELS))
-    teacher[len(new) :] = predict(model, encoded[len(new) :], tok.pad_token_id)
-    labels = torch.tensor([r[2] for r in rows])
-    is_old = torch.arange(len(rows)) >= len(new)
-    labels[len(new) + len(old) :] = -100
-    # The word vectors stay as they are: a few hundred statements say nothing about most of the vocabulary.
-    for p in model.base_model.embeddings.parameters():
-        p.requires_grad_(False)
-    params = [p for p in model.parameters() if p.requires_grad]
-    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
-    steps = args.epochs * ((len(rows) + args.batch_size - 1) // args.batch_size)
-    sched = get_cosine_schedule_with_warmup(opt, steps // 10, steps)
-    print(f"{len(rows)} pairs, {steps} steps", flush=True)
-    t0, after = time.time(), None
-    for epoch in range(args.epochs):
-        model.train()
-        total = 0.0
-        for step, idx in enumerate(batches(encoded, args.batch_size, rng), 1):
-            with torch.autocast("cpu", torch.bfloat16):
-                logits = model(**pad(encoded, idx, tok.pad_token_id)).logits.float()
-            loss = torch.nn.functional.cross_entropy(logits, labels[idx], label_smoothing=0.02, reduction="sum") / len(idx)
-            keep = is_old[idx]
-            if keep.any():
-                kl = torch.nn.functional.kl_div(
-                    logits[keep].log_softmax(-1), teacher[idx][keep].softmax(-1), reduction="batchmean"
-                )
-                loss = loss + args.keep * kl * keep.float().mean()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(params, 1.0)
-            opt.step()
-            opt.zero_grad()
-            sched.step()
-            total += loss.item()
-            if step % 250 == 0:
-                print(f"  epoch {epoch + 1} step {step} loss {total / step:.4f} {time.time() - t0:.0f}s", flush=True)
-        print(f"after epoch {epoch + 1} ({time.time() - t0:.0f}s):")
-        after = evaluate()
-        save(model, args, Path(args.out) / f"epoch-{epoch + 1}", before, after)
-
-
-if __name__ == "__main__":
-    main()
