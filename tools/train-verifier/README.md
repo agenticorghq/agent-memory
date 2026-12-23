@@ -8,13 +8,18 @@
     about another thing of the same kind;
   - the pair `(query, "[intent]")` asks what kind of request the query is.
 
+  In the multilingual run, a third of the pairs have the question in another language than the statement. Without right
+  answers among those, the verifier declines about half of what memory knows when someone asks in another language.
+  About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
+  and goes on with "she" or "it".
+
 ```sh
 python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
 python answerability.py --base <verifier-v4> --lang en --out <dir>
 python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
 ```
 
-They take about 35 and 20 minutes on 4 CPU cores; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
+They take about 30 minutes on 4 CPU cores and 7 GB of memory; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
 one English run alone was no better than `verifier-v4`. The three differ in the version of the examples. Runs that
 differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multilingual` is one run. Results:
 [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md).
@@ -26,11 +31,15 @@ differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multili
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
+| The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
+| Things of a kind in three languages at once | `answerability/siblings-across.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
 | Paragraphs with the answer cut out, with another name in it, and unanswerable questions | SQuAD v2 (English) | CC BY-SA 4.0 |
 | | `nunorc/squad_v1_pt` (Portuguese) | MIT |
 | | SQAC, copy `avacaondata/sqac_fixed` (Spanish) | CC BY-SA 4.0 |
 | | TyDi QA (9 languages) | Apache 2.0 |
+| The question of one SQuAD with the text of another, matched by id | the English and Portuguese ones above | as above |
+| | `ccasimiro/squad_es` v2 (Spanish, translated by machine) | CC BY 4.0 |
 | Older data, so that nothing already learned is lost | `train.py`: SQuAD v2, MultiNLI, templates | mixed, see their cards |
 
 `answerability/dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.

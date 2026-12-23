@@ -233,8 +233,9 @@ def cut(sentence: str, at: int, answer: str) -> str:
     return re.sub(r"\s+([,.;:)])", r"\1", re.sub(r"\s{2,}", " ", re.sub(r"\(\s*\)", "", out))).strip()
 
 
-def cut_answers(rows, limit: int, rng: random.Random):
-    """Pairs of a question with its sentence, with and without the answer in it."""
+def cut_answers(rows, limit: int, rng: random.Random, more: float = 0.5):
+    """Pairs of a question with its sentence, with and without the answer in it. `more` is the share that also
+    has the sentence before it: a memory can have more than one, with "she" or "it" in the second."""
     by_sentence = defaultdict(list)
     for r in rows:
         if not r["answers"]["text"]:
@@ -245,18 +246,21 @@ def cut_answers(rows, limit: int, rng: random.Random):
             continue
         at, s = found
         if 30 <= len(s) <= 300 and s.count(answer) == 1 and s[start - at :].startswith(answer) and len(answer) < 0.5 * len(s):
-            by_sentence[s].append((r["question"].strip(), start - at, answer))
+            before = SENTENCES.split(r["context"][:at].strip())[-1]
+            by_sentence[s].append((r["question"].strip(), start - at, answer, before))
     out = []
     keys = list(by_sentence)
     rng.shuffle(keys)
     for s in keys:
         qs = by_sentence[s]
-        q, at, answer = rng.choice(qs)
+        q, at, answer, before = rng.choice(qs)
         short = cut(s, at, answer)
-        out += [(q, s, SUPPORTS), (q, short, ABSENT)]
+        lead = more and rng.random() < more and 0 < len(before) <= 200 and answer.lower() not in before.lower()
+        lead = before + " " if lead else ""
+        out += [(q, lead + s, SUPPORTS), (q, lead + short, ABSENT)]
         others = [o for o in qs if o[2] in short and o[2] != answer and o[2] not in answer and answer not in o[2]]
         if others:
-            out.append((rng.choice(others)[0], short, SUPPORTS))
+            out.append((rng.choice(others)[0], lead + short, SUPPORTS))
         if len(out) >= limit:
             break
     return out
@@ -567,12 +571,13 @@ def main():
     dev_rows = {l: handwritten([i for i in dev if i[0] == l], DEV_NAMES, 1, random.Random(1)) for l in langs}
     if multi:
         for l in ("es", "de"):
-            dev_rows[f"xquad-{l}"] = cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2))
+            dev_rows[f"xquad-{l}"] = cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2), 0)
         # Text and question in two languages. German is in none of the question sets, so it shows what carries over.
         for a, b in (("en", "es"), ("es", "en"), ("en", "de")):
             rows = asked_in(*(parquet("google/xquad", f"xquad.{l}", "validation") for l in (a, b)))
-            dev_rows[f"{b} asks {a}"] = cut_answers(rows, 600, random.Random(2))
-    dev_rows["squad-dev"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2))
+            dev_rows[f"{b} asks {a}"] = cut_answers(rows, 600, random.Random(2), 0)
+    dev_rows["squad-dev"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 0)
+    dev_rows["two of them"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 1)
     pool = {"pool B en": base.generate_disjoint_supersedes_eval(random.Random(1041))}
     if multi:
         pool["pool B es/pt"] = base.generate_disjoint_multilingual_eval(random.Random(2041))
@@ -598,7 +603,7 @@ def main():
     labels = torch.tensor([r[2] for r in rows])
     is_old = torch.arange(len(rows)) >= len(new)
     labels[len(new) + len(old) :] = -100
-    # The word vectors stay as they are: 435 statements say nothing about most of the vocabulary.
+    # The word vectors stay as they are: a few hundred statements say nothing about most of the vocabulary.
     for p in model.base_model.embeddings.parameters():
         p.requires_grad_(False)
     params = [p for p in model.parameters() if p.requires_grad]
