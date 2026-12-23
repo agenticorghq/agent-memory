@@ -37,8 +37,8 @@ persona sets. Compare means of runs, and look at wrong answers and declined ones
 
 `contrast.py` continues from `verifier-v4.3` and gives `verifier-v4.6` (English). It uses pairs that differ in one thing
 only, whether the answer is there. `answerability/memories.txt` holds statements with questions that they answer and
-questions that they only seem to answer, each of these with its answer: a sentence to add, or the statement again with
-the answer in it. A memory in training is a statement with up to three of those answers:
+questions that they only seem to answer, each of these with its answer: a sentence to add, the statement again with the
+answer in it, or an optional part of the statement. A memory in training is a statement with some of those answers:
 
 | Question | Memory | Label |
 | --- | --- | --- |
@@ -53,8 +53,13 @@ of question alone says "absent". Single sentences from SQuAD, each with a questi
 sentence answers, add more of the same.
 
 ```sh
-python contrast.py --base <verifier-v4.3> --out <dir>
+python contrast.py --base <verifier-v4.3> --out <a>
+python contrast.py --base <verifier-v4.3> --out <b> --seed 12
+python average.py <out dir> <verifier-v4.3> <a> <b>
 ```
+
+One run answers fewer questions without knowing but also declines a few more of the known ones. The mean with the verifier
+that it started from keeps most of the gain and loses nothing.
 
 About 20 minutes on 4 CPU cores. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the way Recall asks: every question with every
 memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
@@ -93,6 +98,9 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 - In `memories.txt`, a block of lines is about the same people. A statement must not answer the questions of another one in
   its block. The sentence after `=>` answers its question together with the statement, and no other open question. After
   `=>>` stands the whole statement with the answer in it, which still answers the questions of the second field.
+- `{N} bought a< used> bicycle< for 180>. | … | Is {N}'s bicycle new or used?; What did {N}'s bicycle cost?` is shorter and
+  gives more: the script puts in any of the `<parts>`, and each has its question, in order. The sentence must read well
+  without them.
 - In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
   them and plain questions had one, every question with two names was read as a comparison.
 
