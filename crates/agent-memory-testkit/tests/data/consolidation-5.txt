@@ -1,0 +1,151 @@
+# The same sentence with another value and nothing that says which one is newer ("is on the first floor", "is on the third
+# floor"), next to the same sentence about another thing, which is no conflict. For `consolidation_quality.rs`; format as in
+# `consolidation.txt`. Written after the comparison of two memories had missed such a pair; `held5` was not looked at pair by pair.
+
+@ dev5 a school
+! The music room is on the first floor. | The music room is on the third floor.
+- The art room is on the second floor.
+! The caretaker's flat is in the north wing. | The caretaker's flat is in the south wing.
+- The library is in the west wing.
+! The maths teacher is Mr. Oduya. | The maths teacher is Mrs. Kessel.
+- The biology teacher is Mrs. Falk.
+! The school play is on Thursday. | The school play is on Friday.
+- The parents' evening is on Tuesday.
+! The new lockers are green. | The new lockers are grey.
+- The new benches are blue.
+! The bus to the pool leaves from the main gate. | The bus to the pool leaves from the car park.
+- The bus to the museum leaves from the church.
+
+@ dev5 a small company
+! The backup tapes are in the cellar. | The backup tapes are in the attic.
+- The spare monitors are in the storeroom.
+! Henrik sits in room Elm. | Henrik sits in room Birch.
+- Ayumi sits in room Oak.
+! The staging cluster runs in Frankfurt. | The staging cluster runs in Dublin.
+- The production cluster runs in Stockholm.
+! The contract with the cleaners ends in March. | The contract with the cleaners ends in August.
+- The contract with the caterer ends in May.
+! The intranet is written in Python. | The intranet is written in Ruby.
+- The shop is written in Go.
+! The visitor badge is yellow. | The visitor badge is red.
+- The staff badge is white.
+! Release notes are written by Tomke. | Release notes are written by Farid.
+- Test plans are written by Aurelie.
+
+@ dev5 una casa
+! La caldera está en el sótano. | La caldera está en la cocina.
+- La lavadora está en el garaje.
+! El médico de la abuela es el doctor Arrieta. | El médico de la abuela es el doctor Saldaña.
+- El dentista de la abuela es el doctor Quiroga.
+! La clase de yoga es los martes. | La clase de yoga es los jueves.
+- La clase de cerámica es los lunes.
+! La puerta del patio es de madera. | La puerta del patio es de hierro.
+- La puerta del garaje es de aluminio.
+! Bruno vive en Vigo. | Bruno vive en Cádiz.
+- Noa vive en Burgos.
+! El coche de Elvira es azul. | El coche de Elvira es negro.
+- El coche de Ramón es blanco.
+
+@ dev5 um clube
+! O treino dos juniores é no pavilhão. | O treino dos juniores é no estádio.
+- O treino dos seniores é na praia.
+! O treinador da equipa é o Valter. | O treinador da equipa é o Nuno.
+- O médico da equipa é o Gaspar.
+! As camisolas novas são verdes. | As camisolas novas são amarelas.
+- Os calções novos são pretos.
+! A sede fica no segundo andar. | A sede fica no quinto andar.
+- O bar fica no primeiro andar.
+! O torneio é em Braga. | O torneio é em Faro.
+- O estágio é em Leiria.
+! A reunião dos sócios é na quarta. | A reunião dos sócios é na sexta.
+- O jantar dos sócios é no sábado.
+
+@ dev5 a user
+! The user prefers tabs. | The user prefers spaces.
+- The user prefers single quotes.
+! The user wants short answers. | The user wants detailed answers.
+- The user wants sources with every answer.
+! Meetings with the user are held in person. | Meetings with the user are held by video.
+- Interviews are held by phone.
+! The user's time zone is Lisbon. | The user's time zone is Toronto.
+- The team's time zone is Helsinki.
+! The report is a PDF. | The report is a spreadsheet.
+- The slide deck is a web page.
+! The deploy bot is on. | The deploy bot is off.
+- The lint bot is on.
+! Reports go to the channel ops-daily. | Reports go to the channel night-watch.
+- Invoices go to the channel accounts.
+
+@ held5 a hospital ward
+! The linen cupboard is on the fourth floor. | The linen cupboard is on the second floor.
+- The drug cupboard is on the first floor.
+! Nurse Adeyemi works the night shift. | Nurse Adeyemi works the early shift.
+- Nurse Brandvold works the late shift.
+! The defibrillator is behind the reception desk. | The defibrillator is behind the waiting room door.
+- The oxygen bottles are behind the lift.
+! The ward meeting is on Monday. | The ward meeting is on Wednesday.
+- The training session is on Friday.
+! Mr. Castellan is in room Lavender. | Mr. Castellan is in room Sage.
+- Mrs. Ilves is in room Thyme.
+! The wristbands for allergies are orange. | The wristbands for allergies are purple.
+- The wristbands for visitors are white.
+
+@ held5 a software project
+! The logs are kept in Paris. | The logs are kept in Warsaw.
+- The images are kept in Madrid.
+! The parser is written in Rust. | The parser is written in Kotlin.
+- The scheduler is written in Java.
+! Noor lives in Utrecht. | Noor lives in Ghent.
+- Emil lives in Malmö.
+! The design files are on the shared drive. | The design files are on the wiki.
+- The meeting notes are on the notice board.
+! The mobile app talks to the gateway over gRPC. | The mobile app talks to the gateway over REST.
+- The web app talks to the gateway over WebSockets.
+! The nightly tests run on the machine Osprey. | The nightly tests run on the machine Heron.
+- The nightly backups run on the machine Kestrel.
+! The licence of the font is held by Annika. | The licence of the font is held by Pierre.
+- The licence of the photos is held by Dolores.
+
+@ held5 una tienda
+! El almacén está en la primera planta. | El almacén está en la tercera planta.
+- La oficina está en la segunda planta.
+! El proveedor de cajas es de Zaragoza. | El proveedor de cajas es de Murcia.
+- El proveedor de cintas es de Toledo.
+! La encargada es Mireia. | La encargada es Candela.
+- La cajera es Rocío.
+! El inventario se hace en enero. | El inventario se hace en julio.
+- La limpieza a fondo se hace en octubre.
+! Las bolsas grandes son de papel. | Las bolsas grandes son de tela.
+- Las bolsas pequeñas son de plástico.
+! El descanso de Fermín es a las once. | El descanso de Fermín es a las doce.
+- El descanso de Lola es a las diez.
+
+@ held5 uma viagem
+! O hotel fica perto da estação. | O hotel fica perto do porto.
+- O restaurante fica perto da catedral.
+! O guia chama-se Anselmo. | O guia chama-se Teodoro.
+- O motorista chama-se Baltazar.
+! O passeio de barco é na terça. | O passeio de barco é na quinta.
+- O passeio a pé é na segunda.
+! A Iolanda viaja de comboio. | A Iolanda viaja de carro.
+- O Custódio viaja de avião.
+! A mala da Graça é vermelha. | A mala da Graça é castanha.
+- A mala do Heitor é cinzenta.
+! O quarto dos pais é no terceiro andar. | O quarto dos pais é no sexto andar.
+- O quarto dos filhos é no segundo andar.
+
+@ held5 another user
+! Paulina wants to be reached by phone. | Paulina wants to be reached by text message.
+- Paulina prefers mornings for meetings.
+! The editor indents with two spaces. | The editor indents with four spaces.
+- The editor wraps lines at 100 characters.
+! The API key lives in the vault. | The API key lives in the environment file.
+- The certificate lives in the folder certs.
+! The feature flag is enabled. | The feature flag is disabled.
+- The old banner is enabled.
+! The user signs letters with the full name. | The user signs letters with the initials.
+- The user signs contracts with a stamp.
+! The default currency is the euro. | The default currency is the pound.
+- The second currency is the franc.
+! Questions about taxes go to Ruben. | Questions about taxes go to Ingeborg.
+- Questions about insurance go to Stellan.
