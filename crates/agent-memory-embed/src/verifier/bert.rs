@@ -187,7 +187,7 @@ impl FastBert {
             spans.push(total..total + len);
             total += len;
         }
-        if spans.iter().any(|span| span.is_empty()) {
+        if pairs.is_empty() || spans.iter().any(|span| span.is_empty()) {
             let states = if states { pairs.len() * relation::STATES * h } else { 0 };
             return (vec![VerifierScores::default(); pairs.len()], vec![0.0; states]);
         }
@@ -424,10 +424,10 @@ fn mean(rows: &[f32], h: usize) -> Vec<f32> {
 /// Token ids and type ids of one pair.
 pub(super) type Encoded = (Vec<u32>, Vec<u32>);
 
-/// Cuts `rows` rows into as even shares as whole panels allow, at most one for each thread.
-fn shares(rows: usize, threads: usize) -> Vec<Range<usize>> {
+/// Cuts `rows` rows into at most `most` shares, as even as whole panels allow.
+fn shares(rows: usize, most: usize) -> Vec<Range<usize>> {
     let panels = rows.div_ceil(PANEL);
-    let n = threads.clamp(1, panels.max(1));
+    let n = most.clamp(1, panels.max(1));
     (0..n)
         .map(|i| (panels * i / n * PANEL).min(rows)..(panels * (i + 1) / n * PANEL).min(rows))
         .collect()

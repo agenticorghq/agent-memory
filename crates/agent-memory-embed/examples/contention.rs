@@ -1,4 +1,4 @@
-//! Query latency with one and two threads, on an idle CPU and on a saturated one:
+//! Query latency with one, two and four threads, on an idle CPU and on a saturated one:
 //! `cargo run --release -p agent-memory-embed --example contention -- <model dir> [verifier dir]`.
 //! The load is one spinning process per CPU, like a parallel build. `LOAD_NICE=10` runs it at that
 //! niceness, which has the same effect as giving the daemon more CPU weight.
@@ -57,7 +57,7 @@ fn main() {
     let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
     for busy in [0, cpus] {
         let load = burn(busy);
-        for threads in [1, 2] {
+        for threads in [1, 2, 4] {
             let cfg = EmbedConfig {
                 query_threads: threads,
                 ..Default::default()

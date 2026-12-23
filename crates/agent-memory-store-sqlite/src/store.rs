@@ -287,7 +287,7 @@ impl SqliteStore {
     }
 
     /// A reader connection: a pooled one, a new one below the store's and the process' limits, or
-    /// one freed within 100 ms (storage §7.2), else `Busy`.
+    /// one freed within the wait (storage §7.2), else `Busy`.
     fn reader(&self) -> Result<ReaderLease<'_>, StoreError> {
         self.readers.take(ReaderKind::Ordinary, || self.open_reader())
     }

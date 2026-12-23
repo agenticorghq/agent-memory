@@ -131,15 +131,17 @@ pub(crate) fn measure(
         for &clients in &o.clients {
             // A fresh engine, which remembers no question.
             let eng = open(&o.root, embedder, check)?;
-            out.push_str(&crowd(&eng, &asked, clients)?.rows(&format!("{name}, {clients} clients at once")));
+            let (t, refused) = crowd(&eng, &asked, clients)?;
+            out.push_str(&t.rows(&format!("{name}, {clients} clients at once ({refused} calls refused)")));
         }
     }
     saving(o, embedder, out)?;
     startup(o, out)
 }
 
-/// Several clients share `qs`. Each one's answers are left out: their order says nothing.
-fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<Timed, String> {
+/// Several clients share `qs`. Each one's answers are left out: their order says nothing. Also counts the
+/// calls that the store refused as busy; their times are left out.
+fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<(Timed, usize), String> {
     let none = json!({});
     for q in qs.iter().take(5) {
         ask(eng, q, &none)?;
@@ -147,7 +149,11 @@ fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<Timed, String> {
     let next = AtomicUsize::new(5);
     let client = || -> Result<Vec<_>, String> {
         let mine = std::iter::from_fn(|| qs.get(next.fetch_add(1, Ordering::Relaxed)));
-        mine.map(|q| ask(eng, q, &none)).collect()
+        mine.map(|q| match ask(eng, q, &none) {
+            Err(e) if e.contains("code: Busy") => Ok(None),
+            other => other.map(Some),
+        })
+        .collect()
     };
     let calls = std::thread::scope(|s| {
         let threads: Vec<_> = (0..clients).map(|_| s.spawn(client)).collect();
@@ -157,13 +163,16 @@ fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<Timed, String> {
         }
         Ok::<_, String>(calls)
     })?;
-    Ok(Timed {
+    let asked = calls.len();
+    let calls: Vec<_> = calls.into_iter().flatten().collect();
+    let timed = Timed {
         ms: calls.iter().map(|c| c.0).collect(),
         late: calls.iter().filter(|c| c.1).count(),
         unchecked: calls.iter().filter(|c| c.2).count(),
         branches: Vec::new(),
         answers: Vec::new(),
-    })
+    };
+    Ok((timed, asked - calls.len()))
 }
 
 fn call(eng: &Engine, method: &str, input: Value) -> Result<f64, String> {
