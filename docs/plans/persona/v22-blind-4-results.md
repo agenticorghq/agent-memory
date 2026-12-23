@@ -27,7 +27,7 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
 - **Half of the searches without an answer get one** (20 of 40): 18 of the 30 with a memory on the same subject, 2 of the 10 without. Keywords are worse than questions: 8 of 10
   against 12 of 30.
 - **Tags hardly matter.** Without them, one answer fewer comes first; everything else is the same.
-- **Since #56 more memories of a small bank are taken for conflicts**, though no bank holds one: 11 of the 80 known searches instead of 2 without the verifier on read, 5
+- **Since #56 more memories of a small bank are taken for conflicts**, though none was written into a bank: 11 of the 80 known searches instead of 2 without the verifier on read, 5
   instead of none with it. Without the verifier 11 searches are lost and 2 won, which is hardly luck; with it 3 are lost. The 352 other checks don't show it (1 lost).
 - **On the 352 checks the verifier does worse than on the [third set](v22-blind-3-results.md#verifiers-from-data-that-anyone-may-use)**: 62 instead of 50 questions
   without an answer are answered, and 31 instead of 15 known facts declined. The texts differ, so part of this may be a harder set; part may be that some training texts were close to the third one.
