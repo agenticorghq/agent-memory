@@ -19,11 +19,31 @@ one English run alone was no better than `verifier-v4`. The three differ in the 
 differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multilingual` is one run. Results:
 [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md).
 
-## The data of `answerability.py`
+## Memories that lack the answer: `contrast.py`
+
+`contrast.py` continues from `verifier-v4.3` and gives `verifier-v4.4` (English). It uses pairs that differ in one thing
+only, whether the answer is there. `answerability/memories.txt` holds statements with questions that they answer and
+questions that they only seem to answer, each of these with a sentence that does. A memory in training is a statement
+with up to three of those sentences:
+
+| Question | Memory | Label |
+| --- | --- | --- |
+| How big is the discount? | Ana promised Halvorsen a discount without asking. | absent |
+| How big is the discount? | Ana promised Halvorsen a discount without asking. It is five percent. | supports |
+
+```sh
+python contrast.py --base <verifier-v4.3> --out <dir>
+```
+
+About 45 minutes on 4 CPU cores. `answerability/banks-dev.txt` measures it the way Recall asks: every question with every
+memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
+
+## The data of `answerability.py` and `contrast.py`
 
 | Part | Source | Licence |
 | --- | --- | --- |
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
+| Statements with open questions and the sentences that answer them (English) | `answerability/memories.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
@@ -33,7 +53,7 @@ differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multili
 | | TyDi QA (9 languages) | Apache 2.0 |
 | Older data, so that nothing already learned is lost | `train.py`: SQuAD v2, MultiNLI, templates | mixed, see their cards |
 
-`answerability/dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.
+`answerability/dev.txt`, `banks-dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.
 XQuAD (CC BY-SA 4.0) is only used to measure.
 
 **`train.py` used XNLI for the multilingual verifiers up to v4.1, and XNLI allows non-commercial use only
@@ -45,6 +65,8 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
   `crates/agent-memory-testkit/tests/data/answerability`, which is sealed.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
+- In `memories.txt`, a block of lines is about the same people. A statement must not answer the questions of another one in
+  its block. The sentence after `=>` answers its question together with the statement, and no other open question.
 - In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
   them and plain questions had one, every question with two names was read as a comparison.
 
