@@ -510,6 +510,7 @@ def main():
     ap.add_argument("--old", type=int, default=12000, help="pairs of the older training data in all")
     ap.add_argument("--pairs", type=int, default=8000, help="pairs of statements without a label in all")
     ap.add_argument("--keep", type=float, default=3.0, help="weight of the starting checkpoint's answers on the older data")
+    ap.add_argument("--known", action="store_true", help="--base already knows this within a language, so its answers count for all but the pairs across languages")
     ap.add_argument("--copies", type=int, default=6, help="times each handwritten item is used, with other names")
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
@@ -537,12 +538,13 @@ def main():
         print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
         new += got + near + other
 
+    across = []
     if multi and args.across:
         n = lambda k: int(k * args.across)
         own = [r for group in translated(items).values() for r in handwritten(group, NAMES, n(args.copies), rng)]
         alike = siblings_across(NAMES, n(2 * args.copies), rng)
         print(f"across languages: {len(own)} pairs with translated statements, {len(alike)} about things of a kind", flush=True)
-        new += own + alike
+        across += own + alike
         pairs = [(a, b) for a in langs for b in langs if a != b]
         for a, b in pairs:
             rows = across_languages(a, b)
@@ -550,7 +552,7 @@ def main():
             near = near_misses(rows, n(args.near) // len(pairs), rng)
             other = renamed(rows, n(args.renamed) // len(pairs), rng)
             print(f"SQuAD, text {a} question {b}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
-            new += got + near + other
+            across += got + near + other
 
     asked = intents(langs, items, public, asked, rng)
     print(f"kinds of request: {len(asked)} queries", flush=True)
@@ -562,6 +564,9 @@ def main():
     if multi:
         # No XNLI here, although `train.py` uses it: its licence is non-commercial (CC BY-NC 4.0).
         old += base.generate_multilingual_memory_pairs(rng, n // 4 + n // 8)
+    if args.known:
+        old, new = new + old, []
+    new += across
     # From here on there is no label, only what the starting checkpoint says.
     unlabelled = [p for rows in public for p in statement_pairs(rows, args.pairs // len(public), rng)]
     print(f"older data {len(old)} pairs, {len(unlabelled)} pairs of statements", flush=True)

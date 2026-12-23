@@ -670,159 +670,141 @@ pt 162 | en | The slow search page was fixed by adding an index on the title col
 pt 163 | en | The importer has run in Go since the March release.
 es 159 | en | {N} rolled back the payments release after an alert.
 pt 164 | en | The deploy failed because the disk on the build machine was full.
-en 260 | es | {N} escribió esta mañana al dentista. Su nuevo teléfono es el 555 0182.
-en 260 | pt | {N} escreveu ao dentista esta manhã. O novo telefone dela é 555 0182.
-es 160 | en | {N} wrote to the dentist this morning. Her new phone number is 555 0182.
-es 160 | pt | {N} escreveu ao dentista esta manhã. O novo telefone dela é 555 0182.
-pt 165 | en | {N} wrote to the dentist this morning. Her new phone number is 555 0182.
-pt 165 | es | {N} escribió esta mañana al dentista. Su nuevo teléfono es el 555 0182.
-en 261 | es | La biblioteca tiene un formulario nuevo de {N}. Vive en Turnhout desde el 14 de marzo de 2031.
-en 261 | pt | A biblioteca tem uma ficha nova de {N}. Ele mora em Turnhout desde 14 de março de 2031.
-es 161 | en | The library has a new form from {N}. He has lived in Turnhout since 14 March 2031.
-es 161 | pt | A biblioteca tem uma ficha nova de {N}. Ele mora em Turnhout desde 14 de março de 2031.
-pt 166 | en | The library has a new form from {N}. He has lived in Turnhout since 14 March 2031.
-pt 166 | es | La biblioteca tiene un formulario nuevo de {N}. Vive en Turnhout desde el 14 de marzo de 2031.
-en 262 | es | {N} y {M} se vieron el martes. Acordaron pagar el alquiler a medias.
-en 262 | pt | {N} e {M} se encontraram na terça. Combinaram dividir o aluguel ao meio.
-es 162 | en | {N} and {M} met on Tuesday. They agreed to split the rent in half.
-es 162 | pt | {N} e {M} se encontraram na terça. Combinaram dividir o aluguel ao meio.
-pt 167 | en | {N} and {M} met on Tuesday. They agreed to split the rent in half.
-pt 167 | es | {N} y {M} se vieron el martes. Acordaron pagar el alquiler a medias.
-en 263 | es | El hervidor viejo se rompió. {N} calienta ahora el agua en un cazo sobre el hornillo.
-en 263 | pt | A chaleira velha quebrou. {N} agora ferve água numa panelinha no fogareiro.
-es 163 | en | The old kettle broke. {N} now boils water in a small pan on the camping stove.
-es 163 | pt | A chaleira velha quebrou. {N} agora ferve água numa panelinha no fogareiro.
-pt 168 | en | The old kettle broke. {N} now boils water in a small pan on the camping stove.
-pt 168 | es | El hervidor viejo se rompió. {N} calienta ahora el agua en un cazo sobre el hornillo.
-en 264 | es | {N} volvió del médico. Nada de correr hasta que se cure la rodilla.
-en 264 | pt | {N} voltou do médico. Nada de correr até o joelho sarar.
-es 164 | en | {N} came back from the doctor. No more running until the knee has healed.
-es 164 | pt | {N} voltou do médico. Nada de correr até o joelho sarar.
-pt 169 | en | {N} came back from the doctor. No more running until the knee has healed.
-pt 169 | es | {N} volvió del médico. Nada de correr hasta que se cure la rodilla.
-en 265 | es | Llegó una carta del banco de {N}. Dice que bloquearán la tarjeta el 1 de junio.
-en 265 | pt | Chegou uma carta do banco de {N}. Diz que o cartão será bloqueado em 1º de junho.
-es 165 | en | A letter from {N}'s bank arrived. It says the card will be blocked on 1 June.
-es 165 | pt | Chegou uma carta do banco de {N}. Diz que o cartão será bloqueado em 1º de junho.
-pt 170 | en | A letter from {N}'s bank arrived. It says the card will be blocked on 1 June.
-pt 170 | es | Llegó una carta del banco de {N}. Dice que bloquearán la tarjeta el 1 de junio.
-en 266 | es | La impresora del segundo piso no funciona. Usad la que está junto a recepción.
-en 266 | pt | A impressora do segundo andar está com defeito. Usem a que fica ao lado da recepção.
-es 166 | en | The printer on the second floor is out of order. Please use the one next to reception.
-es 166 | pt | A impressora do segundo andar está com defeito. Usem a que fica ao lado da recepção.
-pt 171 | en | The printer on the second floor is out of order. Please use the one next to reception.
-pt 171 | es | La impresora del segundo piso no funciona. Usad la que está junto a recepción.
-en 267 | es | {N} dejó un recado en recepción. El paquete es para {M}, no para el almacén.
-en 267 | pt | {N} deixou um recado na recepção. O pacote é para {M}, não para o depósito.
-es 167 | en | {N} left a message at the front desk. The parcel is for {M}, not for the warehouse.
-es 167 | pt | {N} deixou um recado na recepção. O pacote é para {M}, não para o depósito.
-pt 172 | en | {N} left a message at the front desk. The parcel is for {M}, not for the warehouse.
-pt 172 | es | {N} dejó un recado en recepción. El paquete es para {M}, no para el almacén.
-en 268 | es | Probamos la importación dos veces. Solo funciona si el archivo está guardado en UTF-8.
-en 268 | pt | Testamos a importação duas vezes. Só funciona quando o arquivo está salvo em UTF-8.
-es 168 | en | We tried the import twice. It only works when the file is saved as UTF-8.
-es 168 | pt | Testamos a importação duas vezes. Só funciona quando o arquivo está salvo em UTF-8.
-pt 173 | en | We tried the import twice. It only works when the file is saved as UTF-8.
-pt 173 | es | Probamos la importación dos veces. Solo funciona si el archivo está guardado en UTF-8.
-en 269 | es | {N} cambia de trabajo. Desde septiembre dará clases de química en Braga.
-en 269 | pt | {N} vai mudar de emprego. A partir de setembro vai dar aulas de química em Braga.
-es 169 | en | {N} is changing jobs. From September he will be teaching chemistry in Braga.
-es 169 | pt | {N} vai mudar de emprego. A partir de setembro vai dar aulas de química em Braga.
-pt 174 | en | {N} is changing jobs. From September he will be teaching chemistry in Braga.
-pt 174 | es | {N} cambia de trabajo. Desde septiembre dará clases de química en Braga.
-en 270 | es | La tienda recibió el pedido corregido de {N}. Necesita la talla 41, no la 40.
-en 270 | pt | A loja recebeu o pedido corrigido de {N}. Ela precisa do tamanho 41, não do 40.
-es 170 | en | The shop got {N}'s corrected order. She needs size 41, not 40.
-es 170 | pt | A loja recebeu o pedido corrigido de {N}. Ela precisa do tamanho 41, não do 40.
-pt 175 | en | The shop got {N}'s corrected order. She needs size 41, not 40.
-pt 175 | es | La tienda recibió el pedido corregido de {N}. Necesita la talla 41, no la 40.
-en 271 | es | Llovió todo el fin de semana. {N} tuvo que cancelar la fiesta del jardín.
-en 271 | pt | Choveu o fim de semana inteiro. {N} teve que cancelar a festa no jardim.
-es 171 | en | It rained all weekend. {N} had to call off the garden party.
-es 171 | pt | Choveu o fim de semana inteiro. {N} teve que cancelar a festa no jardim.
-pt 176 | en | It rained all weekend. {N} had to call off the garden party.
-pt 176 | es | Llovió todo el fin de semana. {N} tuvo que cancelar la fiesta del jardín.
-en 272 | es | {N} llamó al seguro por la gotera. Mandaron a alguien esa misma tarde.
-en 272 | pt | {N} ligou para a seguradora por causa do vazamento. Mandaram alguém na mesma tarde.
-es 172 | en | {N} phoned the insurance company about the leak. They sent somebody the same afternoon.
-es 172 | pt | {N} ligou para a seguradora por causa do vazamento. Mandaram alguém na mesma tarde.
-pt 177 | en | {N} phoned the insurance company about the leak. They sent somebody the same afternoon.
-pt 177 | es | {N} llamó al seguro por la gotera. Mandaron a alguien esa misma tarde.
-en 273 | es | Ya salió la actualización. Quien tenga la versión 3 debe instalar el parche a mano.
-en 273 | pt | A atualização saiu. Quem está na versão 3 precisa instalar a correção à mão.
-es 173 | en | The update is out. Anyone on version 3 has to install the fix by hand.
-es 173 | pt | A atualização saiu. Quem está na versão 3 precisa instalar a correção à mão.
-pt 178 | en | The update is out. Anyone on version 3 has to install the fix by hand.
-pt 178 | es | Ya salió la actualización. Quien tenga la versión 3 debe instalar el parche a mano.
-en 274 | es | {N} iba antes en autobús. Ahora toma el tren de las 7:20.
-en 274 | pt | {N} ia de ônibus. Agora pega o trem das 7h20.
-es 174 | en | {N} used to take the bus. These days it's the 7:20 train.
-es 174 | pt | {N} ia de ônibus. Agora pega o trem das 7h20.
-pt 179 | en | {N} used to take the bus. These days it's the 7:20 train.
-pt 179 | es | {N} iba antes en autobús. Ahora toma el tren de las 7:20.
-en 275 | es | Se hicieron dos llaves del estudio. Una la tiene {N} y la otra está en la caja fuerte.
-en 275 | pt | Fizeram duas chaves do estúdio. Uma está com {N}, a outra está no cofre.
-es 175 | en | Two keys were made for the studio. One is with {N}, the other is in the safe.
-es 175 | pt | Fizeram duas chaves do estúdio. Uma está com {N}, a outra está no cofre.
-pt 180 | en | Two keys were made for the studio. One is with {N}, the other is in the safe.
-pt 180 | es | Se hicieron dos llaves del estudio. Una la tiene {N} y la otra está en la caja fuerte.
-en 276 | es | {N} probó las dos salsas. La de jengibre le parece demasiado dulce.
-en 276 | pt | {N} provou os dois molhos. O de gengibre é doce demais para ele.
-es 176 | en | {N} tasted both sauces. The one with ginger is far too sweet for him.
-es 176 | pt | {N} provou os dois molhos. O de gengibre é doce demais para ele.
-pt 181 | en | {N} tasted both sauces. The one with ginger is far too sweet for him.
-pt 181 | es | {N} probó las dos salsas. La de jengibre le parece demasiado dulce.
-en 277 | es | La reunión se alargó. Nadie llegó al punto de {N} sobre el presupuesto.
-en 277 | pt | A reunião se estendeu. Ninguém chegou ao ponto de {N} sobre o orçamento.
-es 177 | en | The meeting ran late. Nobody got to {N}'s point about the budget.
-es 177 | pt | A reunião se estendeu. Ninguém chegou ao ponto de {N} sobre o orçamento.
-pt 182 | en | The meeting ran late. Nobody got to {N}'s point about the budget.
-pt 182 | es | La reunión se alargó. Nadie llegó al punto de {N} sobre el presupuesto.
-en 278 | es | Le cambiaron el portátil a {N} el lunes. El viejo se lo quedó {M}.
-en 278 | pt | O notebook de {N} foi trocado na segunda. O antigo ficou com {M}.
-es 178 | en | {N}'s laptop was replaced on Monday. The old one went to {M}.
-es 178 | pt | O notebook de {N} foi trocado na segunda. O antigo ficou com {M}.
-pt 183 | en | {N}'s laptop was replaced on Monday. The old one went to {M}.
-pt 183 | es | Le cambiaron el portátil a {N} el lunes. El viejo se lo quedó {M}.
-en 279 | es | El veterinario vio a la gata. Pesa 5,2 kilos y debería comer menos.
-en 279 | pt | O veterinário examinou a gata. Ela pesa 5,2 quilos e deveria comer menos.
-es 179 | en | The vet has seen the cat. She weighs 5.2 kilos and should eat less.
-es 179 | pt | O veterinário examinou a gata. Ela pesa 5,2 quilos e deveria comer menos.
-pt 184 | en | The vet has seen the cat. She weighs 5.2 kilos and should eat less.
-pt 184 | es | El veterinario vio a la gata. Pesa 5,2 kilos y debería comer menos.
-en 280 | es | {N} mandó una nota a la asociación. A partir de ahora hay que apuntarla como vegetariana.
-en 280 | pt | {N} mandou um bilhete à associação. A partir de agora é para registrá-la como vegetariana.
-es 180 | en | {N} has sent the association a note. Please list her as a vegetarian from now on.
-es 180 | pt | {N} mandou um bilhete à associação. A partir de agora é para registrá-la como vegetariana.
-pt 185 | en | {N} has sent the association a note. Please list her as a vegetarian from now on.
-pt 185 | es | {N} mandó una nota a la asociación. A partir de ahora hay que apuntarla como vegetariana.
-en 281 | es | Hubo un lío con las habitaciones. {N} está en la 214 y {M} en la 216.
-en 281 | pt | Houve uma confusão com os quartos. {N} está no 214 e {M} no 216.
-es 181 | en | There was a mix-up with the rooms. {N} is in 214 and {M} is in 216.
-es 181 | pt | Houve uma confusão com os quartos. {N} está no 214 e {M} no 216.
-pt 186 | en | There was a mix-up with the rooms. {N} is in 214 and {M} is in 216.
-pt 186 | es | Hubo un lío con las habitaciones. {N} está en la 214 y {M} en la 216.
-en 282 | es | {N} por fin tuvo respuesta de la editorial. Quieren el libro, pero con cincuenta páginas menos.
-en 282 | pt | {N} finalmente teve resposta da editora. Eles querem o livro, mas com cinquenta páginas a menos.
-es 182 | en | {N} finally heard back from the publisher. They want the book, but fifty pages shorter.
-es 182 | pt | {N} finalmente teve resposta da editora. Eles querem o livro, mas com cinquenta páginas a menos.
-pt 187 | en | {N} finally heard back from the publisher. They want the book, but fifty pages shorter.
-pt 187 | es | {N} por fin tuvo respuesta de la editorial. Quieren el libro, pero con cincuenta páginas menos.
-en 283 | es | El primer servidor sigue encendido. Solo el segundo se apaga por la noche.
-en 283 | pt | O primeiro servidor continua ligado. Só o segundo é desligado à noite.
-es 183 | en | The first server keeps running. Only the second one is switched off at night.
-es 183 | pt | O primeiro servidor continua ligado. Só o segundo é desligado à noite.
-pt 188 | en | The first server keeps running. Only the second one is switched off at night.
-pt 188 | es | El primer servidor sigue encendido. Solo el segundo se apaga por la noche.
-en 284 | es | {N} preguntó dónde aparcar. Detrás de la panadería hay un sitio que nadie usa entre semana.
-en 284 | pt | {N} perguntou onde estacionar. Atrás da padaria há uma vaga que ninguém usa durante a semana.
-es 184 | en | {N} asked about parking. There is a space behind the bakery that nobody uses on weekdays.
-es 184 | pt | {N} perguntou onde estacionar. Atrás da padaria há uma vaga que ninguém usa durante a semana.
-pt 189 | en | {N} asked about parking. There is a space behind the bakery that nobody uses on weekdays.
-pt 189 | es | {N} preguntó dónde aparcar. Detrás de la panadería hay un sitio que nadie usa entre semana.
-en 285 | es | Según el turno nuevo, {N} trabaja por la mañana. {M} entra a las dos.
-en 285 | pt | Pela nova escala, {N} trabalha de manhã. {M} entra às duas.
-es 185 | en | According to the new rota, {N} works mornings. {M} takes over at two.
-es 185 | pt | Pela nova escala, {N} trabalha de manhã. {M} entra às duas.
-pt 190 | en | According to the new rota, {N} works mornings. {M} takes over at two.
-pt 190 | es | Según el turno nuevo, {N} trabaja por la mañana. {M} entra a las dos.
+en 260 | es | La biblioteca tiene un formulario nuevo de {N}. Vive en Turnhout desde el 14 de marzo de 2031.
+en 260 | pt | A biblioteca tem uma ficha nova de {N}. Ele mora em Turnhout desde 14 de março de 2031.
+es 160 | en | The library has a new form from {N}. He has lived in Turnhout since 14 March 2031.
+es 160 | pt | A biblioteca tem uma ficha nova de {N}. Ele mora em Turnhout desde 14 de março de 2031.
+pt 165 | en | The library has a new form from {N}. He has lived in Turnhout since 14 March 2031.
+pt 165 | es | La biblioteca tiene un formulario nuevo de {N}. Vive en Turnhout desde el 14 de marzo de 2031.
+en 261 | es | {N} y {M} se vieron el martes. Acordaron pagar el alquiler a medias.
+en 261 | pt | {N} e {M} se encontraram na terça. Combinaram dividir o aluguel ao meio.
+es 161 | en | {N} and {M} met on Tuesday. They agreed to split the rent in half.
+es 161 | pt | {N} e {M} se encontraram na terça. Combinaram dividir o aluguel ao meio.
+pt 166 | en | {N} and {M} met on Tuesday. They agreed to split the rent in half.
+pt 166 | es | {N} y {M} se vieron el martes. Acordaron pagar el alquiler a medias.
+en 262 | es | El hervidor viejo se rompió. {N} calienta ahora el agua en un cazo sobre el hornillo.
+en 262 | pt | A chaleira velha quebrou. {N} agora ferve água numa panelinha no fogareiro.
+es 162 | en | The old kettle broke. {N} now boils water in a small pan on the camping stove.
+es 162 | pt | A chaleira velha quebrou. {N} agora ferve água numa panelinha no fogareiro.
+pt 167 | en | The old kettle broke. {N} now boils water in a small pan on the camping stove.
+pt 167 | es | El hervidor viejo se rompió. {N} calienta ahora el agua en un cazo sobre el hornillo.
+en 263 | es | Llegó una carta del banco de {N}. Dice que bloquearán la tarjeta el 1 de junio.
+en 263 | pt | Chegou uma carta do banco de {N}. Diz que o cartão será bloqueado em 1º de junho.
+es 163 | en | A letter from {N}'s bank arrived. It says the card will be blocked on 1 June.
+es 163 | pt | Chegou uma carta do banco de {N}. Diz que o cartão será bloqueado em 1º de junho.
+pt 168 | en | A letter from {N}'s bank arrived. It says the card will be blocked on 1 June.
+pt 168 | es | Llegó una carta del banco de {N}. Dice que bloquearán la tarjeta el 1 de junio.
+en 264 | es | La impresora del segundo piso no funciona. Usad la que está junto a recepción.
+en 264 | pt | A impressora do segundo andar está com defeito. Usem a que fica ao lado da recepção.
+es 164 | en | The printer on the second floor is out of order. Please use the one next to reception.
+es 164 | pt | A impressora do segundo andar está com defeito. Usem a que fica ao lado da recepção.
+pt 169 | en | The printer on the second floor is out of order. Please use the one next to reception.
+pt 169 | es | La impresora del segundo piso no funciona. Usad la que está junto a recepción.
+en 265 | es | {N} dejó un recado en recepción. El paquete es para {M}, no para el almacén.
+en 265 | pt | {N} deixou um recado na recepção. O pacote é para {M}, não para o depósito.
+es 165 | en | {N} left a message at the front desk. The parcel is for {M}, not for the warehouse.
+es 165 | pt | {N} deixou um recado na recepção. O pacote é para {M}, não para o depósito.
+pt 170 | en | {N} left a message at the front desk. The parcel is for {M}, not for the warehouse.
+pt 170 | es | {N} dejó un recado en recepción. El paquete es para {M}, no para el almacén.
+en 266 | es | Probamos la importación dos veces. Solo funciona si el archivo está guardado en UTF-8.
+en 266 | pt | Testamos a importação duas vezes. Só funciona quando o arquivo está salvo em UTF-8.
+es 166 | en | We tried the import twice. It only works when the file is saved as UTF-8.
+es 166 | pt | Testamos a importação duas vezes. Só funciona quando o arquivo está salvo em UTF-8.
+pt 171 | en | We tried the import twice. It only works when the file is saved as UTF-8.
+pt 171 | es | Probamos la importación dos veces. Solo funciona si el archivo está guardado en UTF-8.
+en 267 | es | {N} cambia de trabajo. Desde septiembre dará clases de química en Braga.
+en 267 | pt | {N} vai mudar de emprego. A partir de setembro vai dar aulas de química em Braga.
+es 167 | en | {N} is changing jobs. From September he will be teaching chemistry in Braga.
+es 167 | pt | {N} vai mudar de emprego. A partir de setembro vai dar aulas de química em Braga.
+pt 172 | en | {N} is changing jobs. From September he will be teaching chemistry in Braga.
+pt 172 | es | {N} cambia de trabajo. Desde septiembre dará clases de química en Braga.
+en 268 | es | Llovió todo el fin de semana. {N} tuvo que cancelar la fiesta del jardín.
+en 268 | pt | Choveu o fim de semana inteiro. {N} teve que cancelar a festa no jardim.
+es 168 | en | It rained all weekend. {N} had to call off the garden party.
+es 168 | pt | Choveu o fim de semana inteiro. {N} teve que cancelar a festa no jardim.
+pt 173 | en | It rained all weekend. {N} had to call off the garden party.
+pt 173 | es | Llovió todo el fin de semana. {N} tuvo que cancelar la fiesta del jardín.
+en 269 | es | {N} llamó al seguro por la gotera. Mandaron a alguien esa misma tarde.
+en 269 | pt | {N} ligou para a seguradora por causa do vazamento. Mandaram alguém na mesma tarde.
+es 169 | en | {N} phoned the insurance company about the leak. They sent somebody the same afternoon.
+es 169 | pt | {N} ligou para a seguradora por causa do vazamento. Mandaram alguém na mesma tarde.
+pt 174 | en | {N} phoned the insurance company about the leak. They sent somebody the same afternoon.
+pt 174 | es | {N} llamó al seguro por la gotera. Mandaron a alguien esa misma tarde.
+en 270 | es | Ya salió la actualización. Quien tenga la versión 3 debe instalar el parche a mano.
+en 270 | pt | A atualização saiu. Quem está na versão 3 precisa instalar a correção à mão.
+es 170 | en | The update is out. Anyone on version 3 has to install the fix by hand.
+es 170 | pt | A atualização saiu. Quem está na versão 3 precisa instalar a correção à mão.
+pt 175 | en | The update is out. Anyone on version 3 has to install the fix by hand.
+pt 175 | es | Ya salió la actualización. Quien tenga la versión 3 debe instalar el parche a mano.
+en 271 | es | {N} iba antes en autobús. Ahora toma el tren de las 7:20.
+en 271 | pt | {N} ia de ônibus. Agora pega o trem das 7h20.
+es 171 | en | {N} used to take the bus. These days it's the 7:20 train.
+es 171 | pt | {N} ia de ônibus. Agora pega o trem das 7h20.
+pt 176 | en | {N} used to take the bus. These days it's the 7:20 train.
+pt 176 | es | {N} iba antes en autobús. Ahora toma el tren de las 7:20.
+en 272 | es | Se hicieron dos llaves del estudio. Una la tiene {N} y la otra está en la caja fuerte.
+en 272 | pt | Fizeram duas chaves do estúdio. Uma está com {N}, a outra está no cofre.
+es 172 | en | Two keys were made for the studio. One is with {N}, the other is in the safe.
+es 172 | pt | Fizeram duas chaves do estúdio. Uma está com {N}, a outra está no cofre.
+pt 177 | en | Two keys were made for the studio. One is with {N}, the other is in the safe.
+pt 177 | es | Se hicieron dos llaves del estudio. Una la tiene {N} y la otra está en la caja fuerte.
+en 273 | es | {N} probó las dos salsas. La de jengibre le parece demasiado dulce.
+en 273 | pt | {N} provou os dois molhos. O de gengibre é doce demais para ele.
+es 173 | en | {N} tasted both sauces. The one with ginger is far too sweet for him.
+es 173 | pt | {N} provou os dois molhos. O de gengibre é doce demais para ele.
+pt 178 | en | {N} tasted both sauces. The one with ginger is far too sweet for him.
+pt 178 | es | {N} probó las dos salsas. La de jengibre le parece demasiado dulce.
+en 274 | es | La reunión se alargó. Nadie llegó al punto de {N} sobre el presupuesto.
+en 274 | pt | A reunião se estendeu. Ninguém chegou ao ponto de {N} sobre o orçamento.
+es 174 | en | The meeting ran late. Nobody got to {N}'s point about the budget.
+es 174 | pt | A reunião se estendeu. Ninguém chegou ao ponto de {N} sobre o orçamento.
+pt 179 | en | The meeting ran late. Nobody got to {N}'s point about the budget.
+pt 179 | es | La reunión se alargó. Nadie llegó al punto de {N} sobre el presupuesto.
+en 275 | es | Le cambiaron el portátil a {N} el lunes. El viejo se lo quedó {M}.
+en 275 | pt | O notebook de {N} foi trocado na segunda. O antigo ficou com {M}.
+es 175 | en | {N}'s laptop was replaced on Monday. The old one went to {M}.
+es 175 | pt | O notebook de {N} foi trocado na segunda. O antigo ficou com {M}.
+pt 180 | en | {N}'s laptop was replaced on Monday. The old one went to {M}.
+pt 180 | es | Le cambiaron el portátil a {N} el lunes. El viejo se lo quedó {M}.
+en 276 | es | El veterinario vio a la gata. Pesa 5,2 kilos y debería comer menos.
+en 276 | pt | O veterinário examinou a gata. Ela pesa 5,2 quilos e deveria comer menos.
+es 176 | en | The vet has seen the cat. She weighs 5.2 kilos and should eat less.
+es 176 | pt | O veterinário examinou a gata. Ela pesa 5,2 quilos e deveria comer menos.
+pt 181 | en | The vet has seen the cat. She weighs 5.2 kilos and should eat less.
+pt 181 | es | El veterinario vio a la gata. Pesa 5,2 kilos y debería comer menos.
+en 277 | es | {N} mandó una nota a la asociación. A partir de ahora hay que apuntarla como vegetariana.
+en 277 | pt | {N} mandou um bilhete à associação. A partir de agora é para registrá-la como vegetariana.
+es 177 | en | {N} has sent the association a note. Please list her as a vegetarian from now on.
+es 177 | pt | {N} mandou um bilhete à associação. A partir de agora é para registrá-la como vegetariana.
+pt 182 | en | {N} has sent the association a note. Please list her as a vegetarian from now on.
+pt 182 | es | {N} mandó una nota a la asociación. A partir de ahora hay que apuntarla como vegetariana.
+en 278 | es | Hubo un lío con las habitaciones. {N} está en la 214 y {M} en la 216.
+en 278 | pt | Houve uma confusão com os quartos. {N} está no 214 e {M} no 216.
+es 178 | en | There was a mix-up with the rooms. {N} is in 214 and {M} is in 216.
+es 178 | pt | Houve uma confusão com os quartos. {N} está no 214 e {M} no 216.
+pt 183 | en | There was a mix-up with the rooms. {N} is in 214 and {M} is in 216.
+pt 183 | es | Hubo un lío con las habitaciones. {N} está en la 214 y {M} en la 216.
+en 279 | es | {N} por fin tuvo respuesta de la editorial. Quieren el libro, pero con cincuenta páginas menos.
+en 279 | pt | {N} finalmente teve resposta da editora. Eles querem o livro, mas com cinquenta páginas a menos.
+es 179 | en | {N} finally heard back from the publisher. They want the book, but fifty pages shorter.
+es 179 | pt | {N} finalmente teve resposta da editora. Eles querem o livro, mas com cinquenta páginas a menos.
+pt 184 | en | {N} finally heard back from the publisher. They want the book, but fifty pages shorter.
+pt 184 | es | {N} por fin tuvo respuesta de la editorial. Quieren el libro, pero con cincuenta páginas menos.
+en 280 | es | El primer servidor sigue encendido. Solo el segundo se apaga por la noche.
+en 280 | pt | O primeiro servidor continua ligado. Só o segundo é desligado à noite.
+es 180 | en | The first server keeps running. Only the second one is switched off at night.
+es 180 | pt | O primeiro servidor continua ligado. Só o segundo é desligado à noite.
+pt 185 | en | The first server keeps running. Only the second one is switched off at night.
+pt 185 | es | El primer servidor sigue encendido. Solo el segundo se apaga por la noche.
+en 281 | es | {N} preguntó dónde aparcar. Detrás de la panadería hay un sitio que nadie usa entre semana.
+en 281 | pt | {N} perguntou onde estacionar. Atrás da padaria há uma vaga que ninguém usa durante a semana.
+es 181 | en | {N} asked about parking. There is a space behind the bakery that nobody uses on weekdays.
+es 181 | pt | {N} perguntou onde estacionar. Atrás da padaria há uma vaga que ninguém usa durante a semana.
+pt 186 | en | {N} asked about parking. There is a space behind the bakery that nobody uses on weekdays.
+pt 186 | es | {N} preguntó dónde aparcar. Detrás de la panadería hay un sitio que nadie usa entre semana.
+en 282 | es | Según el turno nuevo, {N} trabaja por la mañana. {M} entra a las dos.
+en 282 | pt | Pela nova escala, {N} trabalha de manhã. {M} entra às duas.
+es 182 | en | According to the new rota, {N} works mornings. {M} takes over at two.
+es 182 | pt | Pela nova escala, {N} trabalha de manhã. {M} entra às duas.
+pt 187 | en | According to the new rota, {N} works mornings. {M} takes over at two.
+pt 187 | es | Según el turno nuevo, {N} trabaja por la mañana. {M} entra a las dos.
