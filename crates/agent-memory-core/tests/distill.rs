@@ -1,7 +1,7 @@
 //! What a distilled memory cites, and what forgetting a person in the same conversation does to it.
 #![forbid(unsafe_code)]
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -215,6 +215,58 @@ fn a_curator_that_repeats_itself_is_asked_once() {
         }
         assert_eq!(curator.asked.load(Ordering::Relaxed), asked);
     }
+}
+
+/// A curator that loads when it is asked, and counts how often it is asked.
+#[derive(Default)]
+struct Asleep {
+    asked: AtomicUsize,
+    awake: AtomicBool,
+}
+
+impl MemoryCurator for Asleep {
+    fn state(&self) -> &'static str {
+        if self.awake.load(Ordering::Relaxed) {
+            "ready"
+        } else {
+            "unloaded"
+        }
+    }
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+        self.awake.store(true, Ordering::Relaxed);
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        Ok(vec![])
+    }
+}
+
+#[test]
+fn a_few_words_wait_for_a_curator_that_is_not_in_memory() {
+    let curator = Arc::new(Asleep::default());
+    let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
+    let engine = engine_at(clock.clone(), curator.clone());
+    let round = || agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+    let asked = || curator.asked.load(Ordering::Relaxed);
+
+    capture(&engine, vec![said("user", "ok, thanks!"), said("assistant", "You're welcome.")]);
+    round();
+    assert_eq!(asked(), 0, "not worth loading it");
+    clock.advance(300_000).unwrap();
+    capture(&engine, vec![said("user", "The warehouse deploys run every Friday.")]);
+    round();
+    assert_eq!(asked(), 1, "worth it");
+    clock.advance(300_000).unwrap();
+    round();
+    assert_eq!(asked(), 2, "read while it is in memory anyway");
+
+    curator.awake.store(false, Ordering::Relaxed);
+    capture(&engine, vec![said("user", "I'm diabetic.")]);
+    for minutes in (0..60).step_by(5) {
+        round();
+        assert_eq!(asked(), 2, "after {minutes} minutes");
+        clock.advance(300_000).unwrap();
+    }
+    round();
+    assert_eq!(asked(), 3, "nothing is dropped unread");
 }
 
 #[test]

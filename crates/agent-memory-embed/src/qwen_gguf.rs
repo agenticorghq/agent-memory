@@ -143,6 +143,21 @@ impl KvCache {
     }
 }
 
+/// Some tokens, and what the model has read before them.
+pub struct Part<'a> {
+    pub tokens: &'a [u32],
+    pub cache: &'a mut KvCache,
+}
+
+/// Where a [`Part`] lies among all tokens of a pass, and what its attention needs.
+struct Span {
+    at: usize,
+    len: usize,
+    cos: Tensor,
+    sin: Tensor,
+    mask: Option<Tensor>,
+}
+
 /// The weights of one matrix product. candle's fast kernels want widths that are multiples of 256, which the 896 of
 /// Qwen2.5 0.5B is not. Where the integer kernel of the embedder runs, it does the work instead, on the same
 /// weights with one scale per row in place of one per 32 values.
@@ -328,57 +343,53 @@ impl QwenGguf {
 
     /// As [`Self::forward`], but returns the normed state of the last token, `[1, 1, hidden]`.
     pub fn state(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
-        let h = self.run(tokens, cache, self.layers.len(), None)?;
+        let h = self.run(&mut [Part { tokens, cache }], self.layers.len(), None)?;
         rms_norm(&h.narrow(1, tokens.len() - 1, 1)?, &self.final_norm, self.cfg.rms_norm_eps)
     }
 
-    /// What the first `layers` layers make of every token, `[1, tokens, hidden]`. The later ones do not run, so
-    /// only another call with as many can go on with `cache`.
-    pub fn read(&self, tokens: &[u32], cache: &mut KvCache, layers: usize) -> Result<Tensor> {
-        self.run(tokens, cache, layers, None)
+    /// What the first `layers` layers make of every token of `parts`, one part behind the other, `[1, tokens,
+    /// hidden]`. The later ones do not run, so only another call with as many can go on with the caches.
+    pub fn read(&self, parts: &mut [Part<'_>], layers: usize) -> Result<Tensor> {
+        self.run(parts, layers, None)
     }
 
-    /// What the layers up to the last one with an `adapter` make of every token, `[1, tokens, hidden]`. The
-    /// later ones do not run.
-    pub fn adapted_states(&self, tokens: &[u32], adapter: &Adapter) -> Result<Tensor> {
-        self.run(tokens, &mut self.new_cache(), adapter.end(), Some(adapter))
+    /// As [`Self::read`], up to the last layer with an `adapter`, each part from its start.
+    pub fn adapted_states(&self, parts: &[&[u32]], adapter: &Adapter) -> Result<Tensor> {
+        let mut caches = vec![self.new_cache(); parts.len()];
+        let mut parts: Vec<Part<'_>> = parts
+            .iter()
+            .zip(&mut caches)
+            .map(|(tokens, cache)| Part { tokens, cache })
+            .collect();
+        self.run(&mut parts, adapter.end(), Some(adapter))
     }
 
-    fn run(&self, tokens: &[u32], cache: &mut KvCache, layers: usize, adapter: Option<&Adapter>) -> Result<Tensor> {
-        let seq_len = tokens.len();
-        if seq_len == 0 {
-            bail!("forward called with empty token slice");
-        }
-        let offset = cache.seq_len();
-        if offset + seq_len > self.max_seq {
-            bail!("sequence length {} exceeds max_seq {}", offset + seq_len, self.max_seq);
-        }
-
-        let ids = Tensor::new(tokens, &Device::Cpu)?;
-        // `[seq_len, hidden]` -> `[1, seq_len, hidden]`
-        let mut h = self.embed_tokens.embedding(&ids)?.unsqueeze(0)?;
-
-        let cos = self.cos.narrow(0, offset, seq_len)?.contiguous()?;
-        let sin = self.sin.narrow(0, offset, seq_len)?.contiguous()?;
-        let n_heads = self.cfg.num_attention_heads;
-        let n_kv = self.cfg.num_key_value_heads;
-        let head_dim = self.cfg.head_dim();
-        let group = n_heads / n_kv;
-        let scale = 1.0f64 / (head_dim as f64).sqrt();
-        let total_len = offset + seq_len;
-
-        let causal_mask = if seq_len > 1 {
-            let mut m = vec![0.0f32; seq_len * total_len];
-            for i in 0..seq_len {
-                let allowed = offset + i;
-                for j in (allowed + 1)..total_len {
-                    m[i * total_len + j] = f32::NEG_INFINITY;
-                }
+    /// Fetching the weights takes as long as multiplying a dozen tokens, so texts that have nothing to do with each
+    /// other share it. Each only attends to its own past.
+    fn run(&self, parts: &mut [Part<'_>], layers: usize, adapter: Option<&Adapter>) -> Result<Tensor> {
+        let mut spans = Vec::with_capacity(parts.len());
+        let mut end = 0;
+        for part in parts.iter() {
+            let (past, len) = (part.cache.seq_len(), part.tokens.len());
+            if len == 0 {
+                bail!("forward called with empty token slice");
             }
-            Some(Tensor::from_vec(m, (1, 1, seq_len, total_len), &Device::Cpu)?)
-        } else {
-            None
-        };
+            if past + len > self.max_seq {
+                bail!("sequence length {} exceeds max_seq {}", past + len, self.max_seq);
+            }
+            spans.push(Span {
+                at: end,
+                len,
+                cos: self.cos.narrow(0, past, len)?.contiguous()?,
+                sin: self.sin.narrow(0, past, len)?.contiguous()?,
+                mask: causal_mask(past, len)?,
+            });
+            end += len;
+        }
+        let tokens: Vec<u32> = parts.iter().flat_map(|p| p.tokens).copied().collect();
+        // `[tokens, hidden]` -> `[1, tokens, hidden]`
+        let ids = Tensor::new(tokens, &Device::Cpu)?;
+        let mut h = self.embed_tokens.embedding(&ids)?.unsqueeze(0)?;
 
         for (idx, layer) in self.layers.iter().take(layers).enumerate() {
             let residual = h.clone();
@@ -401,48 +412,11 @@ impl QwenGguf {
                 v = (v + norm.broadcast_matmul(&of_v.0)?.broadcast_matmul(&of_v.1)?)?;
             }
 
-            let q = q.reshape((1, seq_len, n_heads, head_dim))?.transpose(1, 2)?.contiguous()?;
-            let k = k.reshape((1, seq_len, n_kv, head_dim))?.transpose(1, 2)?.contiguous()?;
-            let v = v.reshape((1, seq_len, n_kv, head_dim))?.transpose(1, 2)?.contiguous()?;
-
-            let q = match &layer.q_norm {
-                Some(w) => rms_norm(&q, w, self.cfg.rms_norm_eps)?,
-                None => q,
-            };
-            let k = match &layer.k_norm {
-                Some(w) => rms_norm(&k, w, self.cfg.rms_norm_eps)?,
-                None => k,
-            };
-
-            let q = rope(&q, &cos, &sin)?;
-            let k = rope(&k, &cos, &sin)?;
-
-            let (k_all, v_all) = match cache.layers[idx].take() {
-                Some((pk, pv)) => (Tensor::cat(&[&pk, &k], 2)?, Tensor::cat(&[&pv, &v], 2)?),
-                None => (k, v),
-            };
-            cache.layers[idx] = Some((k_all.clone(), v_all.clone()));
-
-            let q_dim = n_heads * head_dim;
-            let attn_out = if seq_len == 1 {
-                // Zero-copy GQA decode: `[n_kv, group, head_dim]` x `[n_kv, head_dim, total_len]`.
-                let q3 = q.reshape((n_kv, group, head_dim))?;
-                let k3 = k_all.squeeze(0)?.transpose(1, 2)?;
-                let v3 = v_all.squeeze(0)?;
-                let scores = (q3.matmul(&k3)? * scale)?;
-                let probs = softmax_last_dim(&scores)?;
-                probs.matmul(&v3)?.reshape((1, 1, q_dim))?
-            } else {
-                let k_rep = repeat_kv(&k_all, group)?;
-                let v_rep = repeat_kv(&v_all, group)?;
-                let mut scores = (q.matmul(&k_rep.transpose(2, 3)?)? * scale)?;
-                if let Some(mask) = &causal_mask {
-                    scores = scores.broadcast_add(mask)?;
-                }
-                let probs = softmax_last_dim(&scores)?;
-                probs.matmul(&v_rep)?.transpose(1, 2)?.reshape((1, seq_len, q_dim))?
-            };
-
+            let seen = spans.iter().zip(parts.iter_mut()).map(|(span, part)| {
+                let own = |x: &Tensor| x.narrow(1, span.at, span.len);
+                self.attend(layer, span, [own(&q)?, own(&k)?, own(&v)?], &mut part.cache.layers[idx])
+            });
+            let attn_out = Tensor::cat(&seen.collect::<Result<Vec<_>>>()?, 1)?;
             h = (residual + layer.o_proj.forward(&attn_out)?)?;
 
             let residual = h.clone();
@@ -456,6 +430,41 @@ impl QwenGguf {
         Ok(h)
     }
 
+    /// What each token of one part takes from the ones before it, `[1, len, heads * head_dim]`.
+    fn attend(&self, layer: &Layer, span: &Span, [q, k, v]: [Tensor; 3], past: &mut Option<(Tensor, Tensor)>) -> Result<Tensor> {
+        let n_kv = self.cfg.num_key_value_heads;
+        let head_dim = self.cfg.head_dim();
+        let group = self.cfg.num_attention_heads / n_kv;
+        let len = span.len;
+        let heads = |x: Tensor, n: usize| x.reshape((1, len, n, head_dim))?.transpose(1, 2)?.contiguous();
+        let normed = |x: Tensor, weights: &Option<Tensor>| match weights {
+            Some(w) => rms_norm(&x, w, self.cfg.rms_norm_eps),
+            None => Ok(x),
+        };
+        let q = rope(&normed(heads(q, n_kv * group)?, &layer.q_norm)?, &span.cos, &span.sin)?;
+        let k = rope(&normed(heads(k, n_kv)?, &layer.k_norm)?, &span.cos, &span.sin)?;
+        let v = heads(v, n_kv)?;
+        let (k, v) = match past.take() {
+            Some((pk, pv)) => (Tensor::cat(&[&pk, &k], 2)?, Tensor::cat(&[&pv, &v], 2)?),
+            None => (k, v),
+        };
+        *past = Some((k.clone(), v.clone()));
+
+        // `group` heads in a row look at the same keys, so they are one matrix: `[n_kv, group * len, head_dim]`.
+        let q = q.reshape((n_kv, group * len, head_dim))?;
+        let scale = 1.0f64 / (head_dim as f64).sqrt();
+        let mut scores = (q.matmul(&k.squeeze(0)?.transpose(1, 2)?)? * scale)?;
+        if let Some(mask) = &span.mask {
+            let flat = scores.dims3()?;
+            scores = scores.reshape((n_kv, group, len, flat.2))?.broadcast_add(mask)?.reshape(flat)?;
+        }
+        let taken = softmax_last_dim(&scores)?.matmul(&v.squeeze(0)?)?;
+        taken
+            .reshape((1, n_kv * group, len, head_dim))?
+            .transpose(1, 2)?
+            .reshape((1, len, n_kv * group * head_dim))
+    }
+
     /// Greedy argmax token id from logits `[vocab_size]`.
     pub fn argmax(logits: &Tensor) -> Result<u32> {
         let idx = logits.argmax(D::Minus1)?.to_scalar::<u32>()?;
@@ -463,12 +472,17 @@ impl QwenGguf {
     }
 }
 
-fn repeat_kv(x: &Tensor, group: usize) -> Result<Tensor> {
-    if group == 1 {
-        return Ok(x.clone());
+/// `[len, past + len]`, minus infinity where a token would look at a later one. `None` for a single token.
+fn causal_mask(past: usize, len: usize) -> Result<Option<Tensor>> {
+    if len == 1 {
+        return Ok(None);
     }
-    let (b, n_kv, seq, d) = x.dims4()?;
-    x.unsqueeze(2)?.expand((b, n_kv, group, seq, d))?.reshape((b, n_kv * group, seq, d))
+    let total = past + len;
+    let mut m = vec![0.0f32; len * total];
+    for (i, row) in m.chunks_exact_mut(total).enumerate() {
+        row[past + i + 1..].fill(f32::NEG_INFINITY);
+    }
+    Tensor::from_vec(m, (len, total), &Device::Cpu).map(Some)
 }
 
 /// Summary returned after converting a HuggingFace safetensors directory into a quantized GGUF.

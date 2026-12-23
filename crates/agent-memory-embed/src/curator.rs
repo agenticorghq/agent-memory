@@ -4,8 +4,9 @@
 //! that let the rest of the machine go first (`am-listener-*`). It writes only for a `Reconcile` call, whose
 //! caller waits (`am-curator-*`).
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, TryLockError};
+use std::sync::{Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
@@ -14,20 +15,12 @@ use candle_core::Tensor;
 use tokenizers::Tokenizer;
 
 use crate::hash_file;
-use crate::idle::IdleModel;
 use crate::outdated::{self, Outdated};
-use crate::qwen_gguf::{KvCache, QwenGguf};
+use crate::qwen_gguf::{KvCache, Part, QwenGguf};
 use crate::readout::{self, ReadOut};
 
 /// Environment variable pointing at a local quantized Curator GGUF model directory.
 pub const CURATOR_DIR_ENV: &str = "AGENT_MEMORY_CURATOR_DIR";
-
-/// Environment variable overriding `[curator] unload_after_minutes` (`0` = keep permanently loaded).
-pub const CURATOR_UNLOAD_MINUTES_ENV: &str = "AGENT_MEMORY_CURATOR_UNLOAD_MINUTES";
-
-/// Default idle duration before [`ManagedCurator`] releases its GGUF weights back to the OS
-/// (matches `ManagedEmbedder`'s 15-minute idle policy).
-pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
 
 /// How many threads work on the curator's answers. It has all the time in the world, and more threads need more
 /// processor time for the same work: they wait for each other after every layer.
@@ -47,6 +40,9 @@ pub const DEFAULT_MAX_SEQ: usize = 1536;
 /// Prompt tokens read at a time by [`LocalSlmCurator::choose`]: how often it looks at the clock.
 const STEP_TOKENS: usize = 16;
 
+/// The most tokens the model reads at once. Fewer cost more each, because every pass fetches all weights.
+const PASS_TOKENS: usize = 256;
+
 /// The words that name each choice in the curator's JSON.
 const CHOICES: [(&str, Choice); 6] = [
     ("add", Choice::Add),
@@ -57,11 +53,11 @@ const CHOICES: [(&str, Choice); 6] = [
     ("upsert_procedure", Choice::UpsertProcedure),
 ];
 
-fn ce(what: &str, err: impl std::fmt::Display) -> EmbedError {
+pub(crate) fn ce(what: &str, err: impl std::fmt::Display) -> EmbedError {
     EmbedError(format!("curator {what}: {err}"))
 }
 
-fn find_gguf(dir: &Path) -> Result<PathBuf, EmbedError> {
+pub(crate) fn find_gguf(dir: &Path) -> Result<PathBuf, EmbedError> {
     for name in ["model.gguf", "curator.gguf", "model-q4_0.gguf", "model-q8_0.gguf"] {
         let p = dir.join(name);
         if p.is_file() {
@@ -113,7 +109,7 @@ impl LocalSlmCurator {
     }
 
     /// As [`Self::load`]. The threads that work in the background call `yields` first.
-    fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn()) -> Result<Self, EmbedError> {
+    pub(crate) fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn()) -> Result<Self, EmbedError> {
         let gguf = find_gguf(dir)?;
         let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| ce("tokenizer.json", e))?;
         let threads = |name: &'static str, on_start: fn()| {
@@ -238,62 +234,122 @@ impl LocalSlmCurator {
     /// What "keep" and "leans" are fitted on: the state after the sentence, read on its own, and the mean
     /// over it.
     pub fn sentence_state(&self, speaker: &str, text: &str) -> Result<Vec<f32>, EmbedError> {
-        self.states(speaker, &[text])
+        Ok(self.sentence_states(&[Said { speaker, text }])?.remove(0))
+    }
+
+    /// [`Self::sentence_state`] of each.
+    pub fn sentence_states(&self, said: &[Said<'_>]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let mut starts: Vec<(&str, KvCache)> = vec![];
+        let mut ids = Vec::with_capacity(said.len());
+        for s in said {
+            if !starts.iter().any(|(speaker, _)| *speaker == s.speaker) {
+                starts.push((s.speaker, self.heard(s.speaker)?));
+            }
+            ids.push(self.line(s.text)?);
+        }
+        let start = |s: &Said<'_>| starts.iter().find(|(speaker, _)| *speaker == s.speaker).map(|(_, kv)| kv.clone());
+        let mut rows = Vec::with_capacity(said.len());
+        for pass in passes(&ids) {
+            let mut caches: Vec<KvCache> = said[pass.clone()].iter().filter_map(start).collect();
+            let mut parts: Vec<Part<'_>> = ids[pass.clone()]
+                .iter()
+                .zip(&mut caches)
+                .map(|(tokens, cache)| Part { tokens, cache })
+                .collect();
+            rows.extend(self.states(&mut parts, &ids[pass])?);
+        }
+        Ok(rows)
     }
 
     /// What "quoted" is fitted on, for each sentence that a speaker says in a row: the state after the
     /// sentence and the mean over it, then both for the sentence before and the one after, or zeros.
     pub fn stretch_states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
-        let width = 2 * self.model.config().hidden_size;
-        let nothing = vec![0.0; width];
+        let nothing = vec![0.0; 2 * self.model.config().hidden_size];
+        let ids = sentences.iter().map(|text| self.line(text)).collect::<Result<Vec<_>, _>>()?;
         // One row of zeros before the first and after the last.
-        let rows = [&nothing, &self.states(speaker, sentences)?, &nothing].map(Vec::as_slice).concat();
-        let row = |i: usize| &rows[i * width..(i + 1) * width];
-        Ok((1..=sentences.len()).map(|i| [row(i), row(i - 1), row(i + 1)].concat()).collect())
-    }
-
-    /// The state after each of `sentences` and the mean over it, one behind the other. The model reads all
-    /// of them once, each after the ones before.
-    fn states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<f32>, EmbedError> {
-        let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("stretch tokenize", e));
-        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
-        let read = |ids: &[u32], kv: &mut KvCache| -> Result<Vec<f32>, EmbedError> {
-            self.quiet
-                .install(|| self.model.read(ids, kv, readout::LAYERS))
-                .and_then(|s| {
-                    let s = s.squeeze(0)?;
-                    Tensor::cat(&[s.get(ids.len() - 1)?, s.mean(0)?], 0)?.to_vec1()
-                })
-                .map_err(|e| ce("read", e))
-        };
-        let start = || -> Result<KvCache, EmbedError> {
-            let mut kv = self.reader_kv.clone();
-            read(ids(readout::said_by(speaker))?.get_ids(), &mut kv)?;
-            Ok(kv)
-        };
-        let mut kv = start()?;
-        let mut rows = Vec::with_capacity(2 * self.model.config().hidden_size * sentences.len());
-        for text in sentences {
-            let ids = ids(format!("\n{text}"))?;
-            if kv.seq_len() + ids.len() > DEFAULT_MAX_SEQ {
-                kv = start()?;
+        let mut rows = vec![nothing.clone()];
+        let start = self.heard(speaker)?;
+        let mut kv = start.clone();
+        for pass in passes(&ids) {
+            let tokens = ids[pass.clone()].concat();
+            if kv.seq_len() + tokens.len() > DEFAULT_MAX_SEQ {
+                kv = start.clone();
             }
-            rows.extend(read(ids.get_ids(), &mut kv)?);
+            let mut part = [Part {
+                tokens: &tokens,
+                cache: &mut kv,
+            }];
+            rows.extend(self.states(&mut part, &ids[pass])?);
         }
-        Ok(rows)
+        rows.push(nothing);
+        Ok(rows.windows(3).map(|r| [&r[1][..], &r[0], &r[2]].concat()).collect())
     }
 
-    /// How likely it is that `older` no longer holds, now that `said` was said. `None` without an adapter.
-    fn odds_outdated(&self, said: &str, older: &str) -> Result<Option<f32>, EmbedError> {
-        let Some(outdated) = &self.outdated else { return Ok(None) };
-        let text = outdated::question(said, older);
-        let ids = self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e))?;
+    fn line(&self, text: &str) -> Result<Vec<u32>, EmbedError> {
+        let ids = self
+            .tokenizer
+            .encode(format!("\n{text}"), false)
+            .map_err(|e| ce("line tokenize", e))?;
+        Ok(ids.get_ids().to_vec())
+    }
+
+    /// The state in which the model hears the first sentence of `speaker`.
+    fn heard(&self, speaker: &str) -> Result<KvCache, EmbedError> {
+        let ids = self
+            .tokenizer
+            .encode(readout::said_by(speaker), false)
+            .map_err(|e| ce("speaker tokenize", e))?;
+        let mut kv = self.reader_kv.clone();
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
         self.quiet
-            .install(|| self.model.adapted_states(ids.get_ids(), outdated.adapter()))
-            .and_then(|s| outdated.odds(&s.squeeze(0)?.get(ids.len() - 1)?))
-            .map(Some)
-            .map_err(|e| ce("read", e))
+            .install(|| {
+                let tokens = ids.get_ids();
+                self.model.read(&mut [Part { tokens, cache: &mut kv }], readout::LAYERS)
+            })
+            .map_err(|e| ce("read", e))?;
+        Ok(kv)
+    }
+
+    /// Reads `parts`, which hold `sentences` one behind the other: the state after each and the mean over it.
+    fn states(&self, parts: &mut [Part<'_>], sentences: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        let read = || {
+            let states = self.model.read(parts, readout::LAYERS)?.squeeze(0)?;
+            let mut at = 0;
+            let row = |ids: &Vec<u32>| {
+                let own = states.narrow(0, at, ids.len())?;
+                at += ids.len();
+                Tensor::cat(&[own.get(ids.len() - 1)?, own.mean(0)?], 0)?.to_vec1()
+            };
+            sentences.iter().map(row).collect::<candle_core::Result<Vec<_>>>()
+        };
+        self.quiet.install(read).map_err(|e| ce("read", e))
+    }
+
+    /// How likely it is that each of `older` no longer holds, now that `said` was said. `None` without an adapter.
+    fn odds_outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, EmbedError> {
+        let Some(outdated) = &self.outdated else { return Ok(None) };
+        let question = |older: &&str| {
+            let ids = self.tokenizer.encode(outdated::question(said, older), false);
+            ids.map(|ids| ids.get_ids().to_vec()).map_err(|e| ce("pair tokenize", e))
+        };
+        let ids = older.iter().map(question).collect::<Result<Vec<_>, _>>()?;
+        let mut odds = Vec::with_capacity(older.len());
+        for pass in passes(&ids) {
+            let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+            let parts: Vec<&[u32]> = ids[pass].iter().map(Vec::as_slice).collect();
+            let read = || {
+                let states = self.model.adapted_states(&parts, outdated.adapter())?.squeeze(0)?;
+                let mut end = 0;
+                let answer = |ids: &&[u32]| {
+                    end += ids.len();
+                    outdated.odds(&states.get(end - 1)?)
+                };
+                parts.iter().map(answer).collect::<candle_core::Result<Vec<_>>>()
+            };
+            odds.extend(self.quiet.install(read).map_err(|e| ce("read", e))?);
+        }
+        Ok(Some(odds))
     }
 
     /// The first action word [`Self::generate_json`] would write, and nothing after it.
@@ -354,11 +410,29 @@ impl LocalSlmCurator {
     }
 }
 
+/// How to read `texts` in passes of at most [`PASS_TOKENS`], or of one longer text.
+fn passes(texts: &[Vec<u32>]) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = vec![];
+    let mut tokens = 0;
+    for (i, ids) in texts.iter().enumerate() {
+        tokens += ids.len();
+        match out.last_mut().filter(|_| tokens <= PASS_TOKENS) {
+            Some(pass) => pass.end = i + 1,
+            None => {
+                out.push(i..i + 1);
+                tokens = ids.len();
+            }
+        }
+    }
+    out
+}
+
 /// The state of the first `layers` layers after `text`, for prompts that always start the same.
 fn prefix(model: &QwenGguf, tokenizer: &Tokenizer, pool: &rayon::ThreadPool, text: &str, layers: usize) -> Result<KvCache, EmbedError> {
     let ids = tokenizer.encode(text, false).map_err(|e| ce("system tokenize", e))?;
     let mut kv = model.new_cache();
-    pool.install(|| model.read(ids.get_ids(), &mut kv, layers))
+    let tokens = ids.get_ids();
+    pool.install(|| model.read(&mut [Part { tokens, cache: &mut kv }], layers))
         .map_err(|e| ce("system prefill", e))?;
     Ok(kv)
 }
@@ -398,16 +472,19 @@ impl MemoryCurator for LocalSlmCurator {
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         let Some(readout) = &self.readout else { return Ok(None) };
         let read = || -> Result<Vec<Reading>, EmbedError> {
-            let one = |s: &Said<'_>| Ok(readout.sentence(&self.sentence_state(s.speaker, s.text)?));
-            let mut readings = said.iter().map(one).collect::<Result<Vec<_>, EmbedError>>()?;
-            // Whose words they are only matters for what may end up in a memory.
-            if readings.iter().any(|r| r.keep) {
-                let mut rest = readings.iter_mut();
-                for stretch in said.chunk_by(|a, b| a.speaker == b.speaker) {
-                    let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
-                    for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
-                        reading.quoted = readout.quoted(state);
-                    }
+            let states = self.sentence_states(said)?;
+            let mut readings: Vec<Reading> = states.iter().map(|s| readout.sentence(s)).collect();
+            // Whose words they are only matters for what may end up in a memory: up to the last sentence that is
+            // kept, which the one after it helps to judge.
+            let Some(last) = readings.iter().rposition(|r| r.keep) else {
+                return Ok(readings);
+            };
+            let heard = &said[..said.len().min(last + 2)];
+            let mut rest = readings.iter_mut();
+            for stretch in heard.chunk_by(|a, b| a.speaker == b.speaker) {
+                let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
+                for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
+                    reading.quoted = readout.quoted(state);
                 }
             }
             Ok(readings)
@@ -416,123 +493,11 @@ impl MemoryCurator for LocalSlmCurator {
     }
 
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
-        older
-            .iter()
-            .map(|o| self.odds_outdated(said, o))
-            .collect::<Result<_, _>>()
-            .map_err(|e| e.to_string())
+        self.odds_outdated(said, older).map_err(|e| e.to_string())
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
         self.first_choice(observation, existing, until).map_err(|e| e.to_string())
-    }
-}
-
-/// Lifecycle wrapper around [`LocalSlmCurator`] with lazy loading and idle unloading, mirroring
-/// [`crate::managed::ManagedEmbedder`].
-///
-/// - When `unload_after > 0` (default 15 minutes): validates model files at startup without
-///   allocating weights (`state() == "unloaded"`), loads single-flight on first `reconcile()`,
-///   and releases weights back to the OS once idle with zero in-flight calls.
-/// - When `unload_after == 0`: eagerly loads weights at startup and keeps them permanently warm.
-pub struct ManagedCurator {
-    model: IdleModel<dyn MemoryCurator>,
-}
-
-impl ManagedCurator {
-    /// Validates the GGUF curator directory on disk and configures lazy/idle-unload lifecycle.
-    /// When `unload_after` is zero, loads the model eagerly at startup and never auto-unloads.
-    /// The threads that work in the background call `yields` first: a server lowers their priority there.
-    pub fn open(dir: PathBuf, max_new_tokens: usize, threads: usize, yields: fn(), unload_after: Duration) -> Result<Self, EmbedError> {
-        let _ = find_gguf(&dir)?;
-        let tok = dir.join("tokenizer.json");
-        if !tok.is_file() {
-            return Err(ce("tokenizer.json", format!("missing {}", tok.display())));
-        }
-        Self::open_with_loader(unload_after, move || {
-            let loaded = LocalSlmCurator::load_with(&dir, max_new_tokens, threads, yields)?;
-            Ok(Arc::new(loaded) as Arc<dyn MemoryCurator>)
-        })
-    }
-
-    /// Constructs a [`ManagedCurator`] backed by a custom loader closure (used by [`Self::open`]
-    /// and deterministic lifecycle unit tests).
-    pub fn open_with_loader<F>(unload_after: Duration, loader: F) -> Result<Self, EmbedError>
-    where
-        F: Fn() -> Result<Arc<dyn MemoryCurator>, EmbedError> + Send + Sync + 'static,
-    {
-        Ok(Self {
-            model: IdleModel::new(unload_after, loader)?,
-        })
-    }
-
-    /// Configured idle timeout (`Duration::ZERO` means stay permanently loaded).
-    pub fn unload_after(&self) -> Duration {
-        self.model.unload_after()
-    }
-
-    /// Whether the curator weights are currently resident in memory.
-    pub fn is_loaded(&self) -> bool {
-        self.model.is_loaded()
-    }
-
-    /// Number of times the model has been loaded (initial load + reloads after idle unload).
-    pub fn loads(&self) -> u64 {
-        self.model.loads()
-    }
-
-    /// Number of times the model has been unloaded due to idleness.
-    pub fn unloads(&self) -> u64 {
-        self.model.unloads()
-    }
-
-    /// Unloads resident weights when no call is in flight and at least `idle` has elapsed since
-    /// the last call completed. Returns `true` if weights were dropped.
-    pub fn unload_if_idle_for(&self, idle: Duration) -> bool {
-        self.model.unload_if_idle_for(idle)
-    }
-}
-
-impl MemoryCurator for ManagedCurator {
-    fn ready(&self) -> bool {
-        true
-    }
-
-    fn state(&self) -> &'static str {
-        self.model.residency()
-    }
-
-    fn unload_if_idle(&self) -> bool {
-        self.model.unload_if_idle()
-    }
-
-    /// The model does. Loading it can fail for a while.
-    fn repeats_itself(&self) -> bool {
-        self.model.residency() == "ready"
-    }
-
-    fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
-        self.model.acquire().map_err(|e| e.to_string())?.reconcile(observation, existing)
-    }
-
-    fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
-        self.model.acquire().map_err(|e| e.to_string())?.read(said)
-    }
-
-    fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
-        self.model.acquire().map_err(|e| e.to_string())?.outdated(said, older)
-    }
-
-    fn warm(&self) {
-        // A failed load is reported by the call that needs the model.
-        let _ = self.model.acquire();
-    }
-
-    fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
-        self.model
-            .acquire()
-            .map_err(|e| e.to_string())?
-            .choose(observation, existing, until)
     }
 }
 
@@ -574,8 +539,6 @@ fn json_object_complete(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Barrier;
 
     #[test]
     fn detects_complete_json_objects_with_braces_in_strings() {
@@ -597,148 +560,5 @@ mod tests {
             Some(Choice::Supersede)
         );
         assert_eq!(choice_in(r#"{"actions":[{"action":"additional""#), None);
-    }
-
-    struct StubCurator {
-        drops: Arc<AtomicUsize>,
-        calls: Arc<AtomicUsize>,
-        enter: Option<Arc<Barrier>>,
-        release: Option<Arc<Barrier>>,
-    }
-
-    impl Drop for StubCurator {
-        fn drop(&mut self) {
-            self.drops.fetch_add(1, Ordering::SeqCst);
-        }
-    }
-
-    impl MemoryCurator for StubCurator {
-        fn reconcile(&self, _observation: &str, _existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
-            self.calls.fetch_add(1, Ordering::SeqCst);
-            if let Some(b) = &self.enter {
-                b.wait();
-            }
-            if let Some(b) = &self.release {
-                b.wait();
-            }
-            Ok(Vec::new())
-        }
-    }
-
-    #[test]
-    fn managed_curator_lazy_loads_unloads_when_idle_and_reloads_on_demand() {
-        let drops = Arc::new(AtomicUsize::new(0));
-        let calls = Arc::new(AtomicUsize::new(0));
-        let (d, c) = (drops.clone(), calls.clone());
-        let managed = ManagedCurator::open_with_loader(Duration::from_millis(30), move || {
-            Ok(Arc::new(StubCurator {
-                drops: d.clone(),
-                calls: c.clone(),
-                enter: None,
-                release: None,
-            }) as Arc<dyn MemoryCurator>)
-        })
-        .unwrap();
-
-        // Starts unloaded (zero weights in RAM) yet reports ready() == true so callers wake it.
-        assert!(managed.ready());
-        assert!(!managed.is_loaded());
-        assert_eq!(managed.state(), "unloaded");
-        assert_eq!(managed.loads(), 0);
-
-        // First reconcile lazily loads and runs.
-        assert_eq!(managed.reconcile("obs 1", &[]).unwrap(), Vec::new());
-        assert!(managed.is_loaded());
-        assert_eq!(managed.state(), "ready");
-        assert_eq!(managed.loads(), 1);
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
-
-        // Before idle timeout expires, stays loaded.
-        assert!(!managed.unload_if_idle_for(Duration::from_secs(60)));
-        assert!(managed.is_loaded());
-        assert_eq!(drops.load(Ordering::SeqCst), 0);
-
-        // After idle timeout, unloads and actually drops the underlying instance.
-        std::thread::sleep(Duration::from_millis(45));
-        assert!(managed.unload_if_idle());
-        assert!(!managed.is_loaded());
-        assert_eq!(managed.state(), "unloaded");
-        assert_eq!(managed.unloads(), 1);
-        assert_eq!(drops.load(Ordering::SeqCst), 1);
-
-        // Next reconcile seamlessly reloads on demand.
-        assert_eq!(managed.reconcile("obs 2", &[]).unwrap(), Vec::new());
-        assert!(managed.is_loaded());
-        assert_eq!(managed.state(), "ready");
-        assert_eq!(managed.loads(), 2);
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
-    }
-
-    #[test]
-    fn managed_curator_zero_timeout_loads_eagerly_and_never_unloads() {
-        let drops = Arc::new(AtomicUsize::new(0));
-        let calls = Arc::new(AtomicUsize::new(0));
-        let (d, c) = (drops.clone(), calls.clone());
-        let managed = ManagedCurator::open_with_loader(Duration::ZERO, move || {
-            Ok(Arc::new(StubCurator {
-                drops: d.clone(),
-                calls: c.clone(),
-                enter: None,
-                release: None,
-            }) as Arc<dyn MemoryCurator>)
-        })
-        .unwrap();
-
-        assert!(managed.is_loaded());
-        assert_eq!(managed.state(), "ready");
-        assert_eq!(managed.loads(), 1);
-        assert!(!managed.unload_if_idle());
-        assert!(managed.is_loaded());
-        assert_eq!(drops.load(Ordering::SeqCst), 0);
-    }
-
-    #[test]
-    fn managed_curator_never_unloads_while_reconcile_is_in_flight() {
-        let drops = Arc::new(AtomicUsize::new(0));
-        let calls = Arc::new(AtomicUsize::new(0));
-        let enter = Arc::new(Barrier::new(2));
-        let release = Arc::new(Barrier::new(2));
-        let (d, c, e, r) = (drops.clone(), calls.clone(), enter.clone(), release.clone());
-        let managed = Arc::new(
-            ManagedCurator::open_with_loader(Duration::from_millis(10), move || {
-                Ok(Arc::new(StubCurator {
-                    drops: d.clone(),
-                    calls: c.clone(),
-                    enter: Some(e.clone()),
-                    release: Some(r.clone()),
-                }) as Arc<dyn MemoryCurator>)
-            })
-            .unwrap(),
-        );
-
-        let m_bg = managed.clone();
-        let handle = std::thread::spawn(move || m_bg.reconcile("slow obs", &[]).unwrap());
-        enter.wait();
-        std::thread::sleep(Duration::from_millis(25));
-        // Even though elapsed > timeout, reconcile is still in flight so unload MUST refuse.
-        assert!(!managed.unload_if_idle());
-        assert!(managed.is_loaded());
-        assert_eq!(drops.load(Ordering::SeqCst), 0);
-
-        release.wait();
-        handle.join().unwrap();
-
-        std::thread::sleep(Duration::from_millis(25));
-        assert!(managed.unload_if_idle());
-        assert!(!managed.is_loaded());
-        assert_eq!(drops.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn managed_curator_open_validates_missing_files_before_lazy_start() {
-        let err = ManagedCurator::open(PathBuf::from("/nonexistent-curator-dir"), 128, 2, || (), DEFAULT_UNLOAD_AFTER)
-            .err()
-            .expect("missing directory must fail fast");
-        assert!(err.0.contains("no GGUF model file"), "{err}");
     }
 }

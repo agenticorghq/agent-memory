@@ -95,47 +95,44 @@ pub fn finish(c: &Connection, job: JobRid, token: &LeaseToken, outcome: &JobOutc
     }
     let rid = job.0 as i64;
     crate::episodes::clear_job_payload(c, job)?;
-    match outcome {
+    let (tried, error, again) = match outcome {
         JobOutcome::Done => {
             exec(c, "finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
+            return Ok(true);
         }
-        JobOutcome::Failed { error, retry_at } => {
-            let error: String = error.chars().take(1024).collect();
-            match retry_at {
-                Some(t) => {
-                    // SPEC: `jobs_once` allows one ready job per (kind, target); a failed job whose
-                    // target got a ready twin while it was leased is dropped (the twin runs).
-                    let twin: Option<i64> = c
-                        .query_row(
-                            "SELECT rid FROM pipeline_jobs WHERE kind = ? AND target = ? AND state = 0",
-                            params![kind, target],
-                            |r| r.get(0),
-                        )
-                        .optional()
-                        .map_err(|e| err("finish", e))?;
-                    if twin.is_some() {
-                        exec(c, "finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
-                    } else {
-                        exec(
-                            c,
-                            "finish",
-                            "UPDATE pipeline_jobs SET state = 0, attempts = attempts + 1, next_attempt_at = ?, last_error = ?,
-                               lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
-                            params![t, error, rid],
-                        )?;
-                    }
-                }
-                None => {
-                    exec(
-                        c,
-                        "finish",
-                        "UPDATE pipeline_jobs SET state = 3, attempts = attempts + 1, last_error = ?,
-                           lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
-                        params![error, rid],
-                    )?;
-                }
-            }
-        }
+        JobOutcome::Later(at) => (0, None, Some(*at)),
+        JobOutcome::Failed { error, retry_at } => (1, Some(error.chars().take(1024).collect::<String>()), *retry_at),
+    };
+    let Some(at) = again else {
+        exec(
+            c,
+            "finish",
+            "UPDATE pipeline_jobs SET state = 3, attempts = attempts + ?, last_error = ?,
+               lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
+            params![tried, error, rid],
+        )?;
+        return Ok(true);
+    };
+    // SPEC: `jobs_once` allows one ready job per (kind, target); a failed job whose
+    // target got a ready twin while it was leased is dropped (the twin runs).
+    let twin: Option<i64> = c
+        .query_row(
+            "SELECT rid FROM pipeline_jobs WHERE kind = ? AND target = ? AND state = 0",
+            params![kind, target],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| err("finish", e))?;
+    if twin.is_some() {
+        exec(c, "finish", "DELETE FROM pipeline_jobs WHERE rid = ?", [rid])?;
+    } else {
+        exec(
+            c,
+            "finish",
+            "UPDATE pipeline_jobs SET state = 0, attempts = attempts + ?, next_attempt_at = ?, last_error = coalesce(?, last_error),
+               lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL WHERE rid = ?",
+            params![tried, at, error, rid],
+        )?;
     }
     Ok(true)
 }

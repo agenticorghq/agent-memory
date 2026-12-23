@@ -82,7 +82,13 @@ impl Int16Weight {
 
 /// The step that rounds `row` to integers of at most `max`.
 pub(super) fn step(row: &[f32], max: f32) -> f32 {
-    let largest = row.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let mut most = [0.0f32; 16];
+    for chunk in row.chunks(16) {
+        for (m, v) in most.iter_mut().zip(chunk) {
+            *m = m.max(v.abs());
+        }
+    }
+    let largest = most.into_iter().fold(0.0f32, f32::max);
     if largest > 0.0 {
         largest / max
     } else {

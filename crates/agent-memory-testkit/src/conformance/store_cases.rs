@@ -349,6 +349,13 @@ pub(super) fn queue_leases_and_coalescing(kind: BackendKind) -> Result<(), Strin
     );
     let back = s(w.claim("w4", &[JobKind::Link], 5000, 1000, 5))?;
     ensure!(back.len() == 1 && back[0].attempts == 1, "retried with its attempt count");
+    ensure!(s(w.finish(back[0].job, &back[0].token, &JobOutcome::Later(6000)))?, "later");
+    ensure!(
+        s(w.claim("w4", &[JobKind::Link], 5999, 1000, 5))?.is_empty(),
+        "not before the time it was put off to"
+    );
+    let back = s(w.claim("w4", &[JobKind::Link], 6000, 1000, 5))?;
+    ensure!(back.len() == 1 && back[0].attempts == 1, "putting it off is no attempt");
     s(w.commit())?;
     Ok(())
 }

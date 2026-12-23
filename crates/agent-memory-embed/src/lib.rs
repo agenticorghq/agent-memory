@@ -22,6 +22,7 @@ pub mod download;
 pub mod granite;
 mod idle;
 pub mod managed;
+pub mod managed_curator;
 pub mod managed_verifier;
 pub mod manifest;
 mod outdated;

@@ -463,25 +463,30 @@ impl WriteTxn for Txn<'_> {
         if j.state != JobState::Leased || j.lease_token.as_deref() != Some(token.as_str()) {
             return Ok(false);
         }
-        match outcome {
-            JobOutcome::Done => self.log(|st| st.set_job(job, None)),
+        let next = match outcome {
+            JobOutcome::Done => {
+                self.log(|st| st.set_job(job, None));
+                return Ok(true);
+            }
+            JobOutcome::Later(at) => Some(*at),
             JobOutcome::Failed { error, retry_at } => {
                 j.attempts += 1;
-                j.payload = None;
                 j.last_error = Some(error.chars().take(1024).collect());
-                j.lease_token = None;
-                j.lease_owner = None;
-                j.lease_expires_at = None;
-                match retry_at {
-                    Some(t) => {
-                        j.state = JobState::Ready;
-                        j.next_attempt_at = *t;
-                    }
-                    None => j.state = JobState::Dead,
-                }
-                self.log(|st| st.set_job(job, Some(j)));
+                *retry_at
             }
+        };
+        j.payload = None;
+        j.lease_token = None;
+        j.lease_owner = None;
+        j.lease_expires_at = None;
+        match next {
+            Some(t) => {
+                j.state = JobState::Ready;
+                j.next_attempt_at = t;
+            }
+            None => j.state = JobState::Dead,
         }
+        self.log(|st| st.set_job(job, Some(j)));
         Ok(true)
     }
 

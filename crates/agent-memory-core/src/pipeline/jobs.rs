@@ -149,7 +149,7 @@ mod tests {
         };
         let again = |kind| match unsaved(&lease, 5, &StoreError::new(kind, "no").into()) {
             JobOutcome::Failed { retry_at, .. } => retry_at,
-            JobOutcome::Done => panic!("it failed"),
+            _ => panic!("it failed"),
         };
         assert_eq!(again(StoreErrorKind::Conflict), None);
         assert_eq!(again(StoreErrorKind::Busy), Some(5 + BACKOFF_MS[0]));

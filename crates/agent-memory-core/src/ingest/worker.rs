@@ -557,7 +557,7 @@ pub fn fail(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
         };
         let next = match &outcome {
             JobOutcome::Failed { retry_at, .. } => *retry_at,
-            JobOutcome::Done => None,
+            JobOutcome::Done | JobOutcome::Later(_) => None,
         };
         if !txn.finish(job, &token, &outcome)? {
             return Err(lease_guard::lost());

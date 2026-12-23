@@ -31,6 +31,23 @@ const LEASE_MS: i64 = 120_000;
 const MAX_TRANSCRIPT_CHARS: usize = 4_096;
 const MAX_EXISTING_CONTEXT: usize = 24;
 
+/// Loading a curator takes longer than reading a short talk, so while it is not in memory, a few words such as
+/// "ok, thanks" don't start it. They are looked at again every [`LOOK_AGAIN_MS`], and read as soon as something
+/// else has loaded it, or after this long.
+const FEW_WORDS_WAIT_MS: i64 = 3_600_000;
+/// Shorter than a loaded curator stays in memory by default, so that what waits is read before it goes.
+const LOOK_AGAIN_MS: i64 = 300_000;
+/// "I'm diabetic" is worth keeping, so no number of words is few enough to drop a sentence unread. Only ASCII
+/// counts as few words, since not every script puts spaces between them.
+const FEW_WORDS: usize = 3;
+
+/// When to look at the conversation again, if it is not worth starting the curator for now.
+fn wait_until(said: &[Sentence], recorded_at: Millis, now: Millis) -> Option<Millis> {
+    let few = |s: &Sentence| s.text.split_whitespace().count() <= FEW_WORDS && s.text.is_ascii();
+    let end = recorded_at + FEW_WORDS_WAIT_MS;
+    (now < end && said.iter().all(few)).then(|| end.min(now + LOOK_AGAIN_MS))
+}
+
 fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
     target.strip_prefix("e:")?.parse().ok().map(EpisodeRid)
 }
@@ -170,6 +187,18 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             })?;
             continue;
         };
+
+        let wait = if curator.state() == "unloaded" {
+            wait_until(&said, episode.recorded_at, now)
+        } else {
+            None
+        };
+        if let Some(at) = wait {
+            engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
+                Ok(txn.finish(lease.job, &lease.token, &JobOutcome::Later(at))?)
+            })?;
+            continue;
+        }
 
         // 2. Run the curator off-transaction on CPU. One that writes gets relevant existing memories
         //    via hybrid retrieval (vector + entity + IDF-FTS + recency); what one that reads keeps

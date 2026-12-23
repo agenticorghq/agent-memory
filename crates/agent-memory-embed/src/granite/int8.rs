@@ -40,22 +40,22 @@ impl Int8Weight {
         let mut scales = Vec::with_capacity(outputs);
         let mut largest = 0u64;
         let mut row = vec![0.0f32; depth];
-        for o in 0..outputs {
-            fill(o, &mut row);
-            let scale = pairs::step(&row, 127.0);
-            scales.push(scale);
-            let mut squares = 0u64;
-            let (block, j) = (o / tile_n, o % tile_n);
-            let words = &mut data[block * steps * half..(block + 1) * steps * half];
-            for (k, &w) in row.iter().enumerate() {
-                let q = (w / scale).round().clamp(-127.0, 127.0) as i32;
-                squares += u64::from(q.unsigned_abs()).pow(2);
-                let byte = (q + 128) as u32;
-                let shift = 8 * (2 * (k % 2) + j / half);
-                let word = &mut words[k / 2 * half + j % half];
-                *word = *word & !(0xFF << shift) | byte << shift;
+        let mut bytes = vec![0x80u8; tile_n * 2 * steps];
+        let arch = Arch::new();
+        for (block, words) in data.chunks_exact_mut(steps * half).enumerate() {
+            for (j, bytes) in bytes.chunks_exact_mut(2 * steps).enumerate() {
+                fill(block * tile_n + j, &mut row);
+                let scale = pairs::step(&row, 127.0);
+                scales.push(scale);
+                largest = largest.max(arch.dispatch(Bytes { row: &row, scale, bytes }));
             }
-            largest = largest.max(squares);
+            let (even, odd) = bytes.split_at(half * 2 * steps);
+            for (j, (a, b)) in even.chunks_exact(2 * steps).zip(odd.chunks_exact(2 * steps)).enumerate() {
+                let words = words[j..].iter_mut().step_by(half);
+                for (word, (a, b)) in words.zip(a.chunks_exact(2).zip(b.chunks_exact(2))) {
+                    *word = u32::from_le_bytes([a[0], b[0], a[1], b[1]]);
+                }
+            }
         }
         Self {
             data,
@@ -85,6 +85,35 @@ impl Int8Weight {
         } else {
             Arch::new().dispatch(matmul);
         }
+    }
+}
+
+/// Rounds `row / scale` to `q` and writes `q + 128`. Returns the sum of the squares of all `q`.
+struct Bytes<'a> {
+    row: &'a [f32],
+    scale: f32,
+    bytes: &'a mut [u8],
+}
+
+impl WithSimd for Bytes<'_> {
+    type Output = u64;
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, _: S) -> u64 {
+        // The largest number below a half: adding it and cutting off rounds halves away from zero, as `round` does.
+        const HALF: f32 = 0.499_999_97;
+        let mut squares = 0u64;
+        for (row, bytes) in self.row.chunks(64).zip(self.bytes.chunks_mut(64)) {
+            let mut sum = 0i32;
+            for (w, byte) in row.iter().zip(bytes) {
+                let w = (w / self.scale).clamp(-127.0, 127.0);
+                let q = (w + HALF.copysign(w)) as i32;
+                sum += q * q;
+                *byte = (q + 128) as u8;
+            }
+            squares += sum as u64;
+        }
+        squares
     }
 }
 
@@ -258,6 +287,27 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn weights_round_like_f32_round() {
+        let mut row = values(4_096, 3);
+        row.extend((-1_270..=1_270).flat_map(|i| {
+            let v = i as f32 / 10.0;
+            [v, v.next_up(), v.next_down()]
+        }));
+        for scale in [1.0, 0.003_7] {
+            let row: Vec<f32> = row.iter().map(|v| v * scale).collect();
+            let q: Vec<i32> = row.iter().map(|w| (w / scale).round().clamp(-127.0, 127.0) as i32).collect();
+            let mut bytes = vec![0u8; row.len()];
+            let squares = Arch::new().dispatch(Bytes {
+                row: &row,
+                scale,
+                bytes: &mut bytes,
+            });
+            assert!(bytes.iter().zip(&q).all(|(b, q)| i32::from(*b) - 128 == *q));
+            assert_eq!(squares, q.iter().map(|q| (q * q) as u64).sum::<u64>());
         }
     }
 
