@@ -1,7 +1,8 @@
 # Results on the fourth blind set
 
 [The set and its rules](v22-blind-4/README.md) were committed as `3e9dd72` before the first run. One block per scored build; each candidate is scored once, next to
-the default verifier in the same build. Add a finished candidate below the baseline, also when it is worse. Totals can't be compared with other sets.
+the default verifier in the same build. The seal also lists the code that lays the set out and scores it; that code may change later (`replay.rs` did, in one line about shutdown),
+the files in `v22-blind-4/` may not. Add a finished candidate below the baseline, also when it is worse. Totals can't be compared with other sets.
 
 **Baseline:** `3e9dd72`, whose engine is `main` at `f6c441e`. **`main` after #56:** `77da0c9`, whose engine is `main` at `57f60f0`; it compares memories
 in the background in a new way. Compare later candidates with that one. All rows use `verifier-v5-multilingual`.
