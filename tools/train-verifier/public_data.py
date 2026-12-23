@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 
 CACHE = Path("~/.cache/verifier-data").expanduser()
 SQUAD_ES = "https://raw.githubusercontent.com/ccasimiro88/TranslateAlignRetrieve/master/SQuAD-es-v2.0/train-v2.0-es.json"
-SENTENCES = re.compile(r"(?<=[.!?])\s+")
+SENTENCES = re.compile(r"(?<=[.!?。！？।])\s+")
 
 
 def parquet(repo: str, config: str | None = None, split: str = "train"):

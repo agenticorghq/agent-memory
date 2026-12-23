@@ -8,14 +8,14 @@ answer. This script adds such pairs and keeps the rest of the model where it was
 
   * `answerability/{en,es,pt}.txt`: written by hand. One statement, questions that it answers and
     questions that only presuppose it. Many come in pairs, where a second statement does answer.
-  * Public question answering sets (SQuAD v2, SQuAD PT, SQAC, TyDi QA). The answer is cut out of its
+  * Public questions with their texts (`open_data.py`), in other languages by machine translation. The answer is cut out of its
     sentence, so the same sentence no longer answers. Another question about the same cut sentence
     stays answerable, so a hole in the text is no clue. The same sets give near misses: the sentence
     of the paragraph that is closest to the question and does not answer it.
   * The same statement about something else: `answerability/siblings.txt`, another person in the
     handwritten items, and another name in the public ones.
   * All of this again with the question in another language than the statement: translated statements
-    (`answerability/across.txt`, `siblings-across.txt`) and the question of another translation of SQuAD.
+    (`answerability/across.txt`, `siblings-across.txt`) and the public questions in another language than their texts.
     Without pairs that do answer, a change of language becomes a sign of "no answer".
 
 A third part teaches the verifier to tell what kind of request a query is, in any language: a bare
@@ -46,8 +46,9 @@ import torch
 from safetensors.torch import load_file, save_file
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_cosine_schedule_with_warmup
 
+import open_data
 import train as base
-from public_data import SENTENCES, parquet, squad_es
+from public_data import SENTENCES, parquet
 
 HERE = Path(__file__).parent / "answerability"
 ABSENT, SUPPORTS = 0, 1
@@ -188,9 +189,8 @@ def asked_in(rows, others):
 
 
 def across_languages(text: str, question: str):
-    """SQuAD with the text in one language and the question in another."""
-    of = {"en": lambda: parquet("rajpurkar/squad_v2"), "es": squad_es, "pt": lambda: parquet("nunorc/squad_v1_pt")}
-    return asked_in(of[text](), of[question]())
+    """The public questions with the text in one language and the question in another."""
+    return asked_in(open_data.questions(text), open_data.questions(question))
 
 
 def comparisons(langs, names, copies: int, rng: random.Random):
@@ -249,11 +249,11 @@ def cut_answers(rows, limit: int, rng: random.Random, more: float = 0.5):
             before = SENTENCES.split(r["context"][:at].strip())[-1]
             by_sentence[s].append((r["question"].strip(), start - at, answer, before))
     out = []
-    keys = list(by_sentence)
-    rng.shuffle(keys)
-    for s in keys:
+    # Another question about the same sentence only when every sentence has had one.
+    keys = [(turn, rng.random(), s) for s, qs in by_sentence.items() for turn in range(len(rng.shuffle(qs) or qs))]
+    for turn, _, s in sorted(keys):
         qs = by_sentence[s]
-        q, at, answer, before = rng.choice(qs)
+        q, at, answer, before = qs[turn]
         short = cut(s, at, answer)
         lead = more and rng.random() < more and 0 < len(before) <= 200 and answer.lower() not in before.lower()
         lead = before + " " if lead else ""
@@ -298,7 +298,7 @@ def closest(question: str, sentences):
 
 def near_misses(rows, limit: int, rng: random.Random):
     """Half: the sentence of the paragraph that shares the most words with the question, without the answer
-    in it. Questions that people wrote to have no answer (SQuAD v2) come first. Half: sentences that do answer."""
+    in it. Questions without an answer, where a source has them, come first. Half: sentences that do answer."""
     rows = rng.sample(rows, min(len(rows), limit * 4))
     rows.sort(key=lambda r: bool(r["answers"]["text"]))
     no, yes = [], []
@@ -342,7 +342,15 @@ def statement_pairs(rows, limit: int, rng: random.Random):
     return out
 
 
-base.load_dataset = parquet  # `train.py` reads the same files, without the `datasets` cache
+def nli(rows, count: int, rng: random.Random):
+    """A statement that follows from a text is supported by it, one that can't be true with it contradicts it. As many of each kind."""
+    by = {0: [], 1: [], 2: []}
+    for r in rows:
+        text, said = " ".join(r["premise"].split())[:360], " ".join(r["hypothesis"].split())[:240]
+        if min(len(text), len(said)) >= 12:
+            by[r["label"]].append((said, text) if r["label"] == 0 else (text, said))
+    classes = {0: SUPPORTS, 1: ABSENT, 2: base.LABEL2ID["contradicts"]}
+    return [(*pair, classes[k]) for k, pairs in by.items() for pair in rng.sample(pairs, min(len(pairs), count // 3))]
 
 
 def intent_phrases(langs):
@@ -435,7 +443,7 @@ def batches(encoded, size, rng, shuffle=True):
 
 
 def pad(encoded, idx, pad_id):
-    width = max(len(encoded[i]["input_ids"]) for i in idx)
+    width = -(-max(len(encoded[i]["input_ids"]) for i in idx) // 8) * 8  # fewer shapes, for which PyTorch keeps memory
     fill = {"input_ids": pad_id, "attention_mask": 0, "token_type_ids": 0}
     return {k: torch.tensor([encoded[i][k] + [fill[k]] * (width - len(encoded[i][k])) for i in idx]) for k in encoded[idx[0]]}
 
@@ -526,16 +534,12 @@ def main():
     events, asked = comparisons(langs, NAMES, 4 * args.copies, rng)
     print(f"handwritten {len(items)} statements, {len(new)} pairs, {len(alike)} about things of a kind, {len(events)} of events", flush=True)
     new += alike + events
-    sources = [("rajpurkar/squad_v2", None)]
-    if multi:
-        sources += [("nunorc/squad_v1_pt", None), ("avacaondata/sqac_fixed", None), ("google-research-datasets/tydiqa", "secondary_task")]
-    public = []
-    for repo, config in sources:
-        public.append(parquet(repo, config, "train"))
-        got = cut_answers(public[-1], args.cut // len(sources), rng)
-        near = near_misses(public[-1], args.near // len(sources), rng)
-        other = renamed(public[-1], args.renamed // len(sources), rng)
-        print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
+    public = open_data.sources(langs)
+    for name, rows in zip(langs + ["other languages"], public):
+        got = cut_answers(rows, args.cut // len(public), rng)
+        near = near_misses(rows, args.near // len(public), rng)
+        other = renamed(rows, args.renamed // len(public), rng)
+        print(f"{name}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
         new += got + near + other
 
     across = []
@@ -551,7 +555,7 @@ def main():
             got = cut_answers(rows, n(args.cut) // len(pairs), rng)
             near = near_misses(rows, n(args.near) // len(pairs), rng)
             other = renamed(rows, n(args.renamed) // len(pairs), rng)
-            print(f"SQuAD, text {a} question {b}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
+            print(f"text {a}, question {b}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
             across += got + near + other
 
     asked = intents(langs, items, public, asked, rng)
@@ -559,10 +563,9 @@ def main():
     new += asked
 
     n = args.old
-    old = base.load_public_pairs(rng, n // 8, n // 4, 0, n // 6) + base.generate_synthetic_memory_pairs(rng, n // 4)
+    old = near_misses(public[0], n // 3, rng) + nli(open_data.entailment("en"), n // 4, rng) + base.generate_synthetic_memory_pairs(rng, n // 4)
     old += base.generate_entity_bank_qa_calibration(rng, n // 8)
     if multi:
-        # No XNLI here, although `train.py` uses it: its licence is non-commercial (CC BY-NC 4.0).
         old += base.generate_multilingual_memory_pairs(rng, n // 4 + n // 8)
     if args.known:
         old, new = new + old, []

@@ -31,6 +31,7 @@ from safetensors.torch import load_file, save_file
 from transformers import AutoTokenizer, get_cosine_schedule_with_warmup
 
 import answerability as task
+import open_data
 import train as base
 from public_data import parquet
 from thinned import load
@@ -122,10 +123,7 @@ def gather(langs, scale: float, rng: random.Random):
         parts["one person"] += [r for group in groups.values() for r in banks(group, n(40000) // len(groups), rng)]
     events, kinds = task.comparisons(langs, task.NAMES, n(40), rng)
     parts["two events"] = [r[:2] for r in events]
-    sources = [("rajpurkar/squad_v2", None)]
-    if multi:
-        sources += [("nunorc/squad_v1_pt", None), ("avacaondata/sqac_fixed", None), ("google-research-datasets/tydiqa", "secondary_task")]
-    public = [parquet(repo, config, "train") for repo, config in sources]
+    public = open_data.sources(langs)
     share = lambda k: n(k) // len(public)
     for rows in public:
         got = task.cut_answers(rows, share(40000), rng) + task.near_misses(rows, share(32000), rng) + task.renamed(rows, share(24000), rng)
@@ -140,8 +138,11 @@ def gather(langs, scale: float, rng: random.Random):
     if multi:
         made += base.generate_multilingual_memory_pairs(rng, n(15000))
     parts["made memories"] = [r[:2] for r in made]
-    nli = rng.sample(parquet("nyu-mll/multi_nli", None, "train"), n(12000))
-    parts["MultiNLI"] = [(r["premise"][:360], r["hypothesis"]) if rng.random() < 0.5 else (r["hypothesis"], r["premise"][:360]) for r in nli]
+    parts["MultiNLI"] = []
+    for lang in langs + open_data.others() * multi:
+        rows = open_data.entailment(lang)
+        rows = rng.sample(rows, min(len(rows), n(12000 if lang == "en" else 3000)))
+        parts["MultiNLI"] += [tuple(rng.sample([r["premise"][:360], r["hypothesis"]], 2)) for r in rows]
     related = [r for r in slots.pairs(slots.subjects(Path(slots.__file__).with_name("slots.txt")))]
     related = [r[:2] for r in rng.sample(related, min(len(related), n(24000)))]
     parts["two memories"] = related
