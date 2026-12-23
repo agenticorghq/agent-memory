@@ -26,7 +26,7 @@ use crate::write::reconcile::{self, Author};
 
 /// `created_by` of what a conversation taught.
 pub(super) const ACTOR: &str = "curator:episode";
-const WORKER_ID: &str = "curator-distill";
+pub(crate) const WORKER_ID: &str = "curator-distill";
 const LEASE_MS: i64 = 120_000;
 const MAX_TRANSCRIPT_CHARS: usize = 4_096;
 const MAX_EXISTING_CONTEXT: usize = 24;
@@ -220,8 +220,9 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                             Ok(report)
                         });
                     match learned {
+                        // The job was handed on meanwhile, so whoever has it now saves what it learns.
+                        Ok(_) if !txn.finish(lease.job, &lease.token, &JobOutcome::Done)? => txn.rollback_to(sp)?,
                         Ok(report) => {
-                            txn.finish(lease.job, &lease.token, &JobOutcome::Done)?;
                             let lessons = u64::from(report.added + report.procedures_upserted);
                             stats = Some((lessons, u64::from(report.conflicts_flagged), u64::from(report.superseded)));
                         }

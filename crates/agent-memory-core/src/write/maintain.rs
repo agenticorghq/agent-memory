@@ -270,9 +270,10 @@ pub struct ShutdownReport {
 }
 
 /// Graceful shutdown of the stores (server and CLI §6.3), after the pipeline workers stopped:
-/// leases the in-process worker still holds in `agents` are released, then every open store is
+/// the leases that this process still holds are released, then every open store is
 /// closed, which checkpoints its WAL (`TRUNCATE`).
-pub fn shutdown(engine: &Engine, agents: &[AgentId]) -> ShutdownReport {
+pub fn shutdown(engine: &Engine) -> ShutdownReport {
+    let agents = &engine.stores.open_agents();
     let mut r = ShutdownReport::default();
     for a in agents {
         let leased = engine
@@ -283,7 +284,7 @@ pub fn shutdown(engine: &Engine, agents: &[AgentId]) -> ShutdownReport {
             .and_then(|(_, s)| s.read().ok().and_then(|t| t.pipeline_depth().ok()))
             .is_some_and(|d| d.leased_jobs > 0);
         if leased {
-            r.leases_released += crate::runtime::workers::release_stale_leases(engine, a).unwrap_or(0);
+            r.leases_released += crate::runtime::workers::release_all_leases(engine, a).unwrap_or(0);
         }
     }
     for a in agents {

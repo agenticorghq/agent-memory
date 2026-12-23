@@ -16,11 +16,11 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::runtime::lanes::Priority;
-use crate::storage::AgentId;
+use crate::storage::{AgentId, Store};
 
 /// Hears a failed round: the agent and the error.
 type ErrorHook = Arc<dyn Fn(&str, &crate::error::ApiError) + Send + Sync>;
@@ -210,8 +210,8 @@ impl PipelinePool {
 
     /// Waits until no agent is queued or running (tests, shutdown), up to `timeout`.
     pub fn idle(&self, timeout: Duration) -> bool {
-        let end = std::time::Instant::now() + timeout;
-        while std::time::Instant::now() < end {
+        let end = Instant::now() + timeout;
+        while Instant::now() < end {
             if self.backlog() == 0 {
                 return true;
             }
@@ -223,6 +223,23 @@ impl PipelinePool {
     /// Stops the workers after the rounds in flight; queued agents are dropped (their jobs stay
     /// in the stores and run after the next start).
     pub fn stop(&self) {
+        self.halt();
+        for t in self.take_threads() {
+            let _ = t.join();
+        }
+    }
+
+    /// [`Self::stop`], without waiting for a round that takes longer than `until`: its jobs run again.
+    pub fn stop_by(&self, until: Instant) {
+        self.halt();
+        join_by(self.take_threads(), until);
+    }
+
+    fn take_threads(&self) -> Vec<JoinHandle<()>> {
+        self.threads.lock().map(|mut t| std::mem::take(&mut *t)).unwrap_or_default()
+    }
+
+    fn halt(&self) {
         {
             let mut st = self.shared.state.lock().unwrap_or_else(|e| e.into_inner());
             st.stop = true;
@@ -230,10 +247,6 @@ impl PipelinePool {
             st.queued.clear();
         }
         self.shared.cv.notify_all();
-        let threads: Vec<_> = self.threads.lock().map(|mut t| std::mem::take(&mut *t)).unwrap_or_default();
-        for t in threads {
-            let _ = t.join();
-        }
     }
 }
 
@@ -282,13 +295,52 @@ fn worker(sh: Arc<Shared>, on_error: ErrorHook) {
     }
 }
 
+/// Waits until `until` for `threads` to end, and leaves the others to end with the process. A model may think
+/// for a minute; what it was asked is asked again after the next start.
+pub fn join_by(threads: impl IntoIterator<Item = JoinHandle<()>>, until: Instant) {
+    for t in threads {
+        while !t.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if t.is_finished() {
+            let _ = t.join();
+        }
+    }
+}
+
 /// Releases the leases of the in-process worker that an earlier process left in the store.
 pub fn release_stale_leases(engine: &Engine, agent: &AgentId) -> Result<u64, crate::error::ApiError> {
     let Some((_, store)) = engine.stores.active(agent)? else {
         return Ok(0);
     };
+    release(engine, agent, store, &[crate::pipeline::WORKER])
+}
+
+/// Releases the leases of every worker of this process, which is about to end.
+pub(crate) fn release_all_leases(engine: &Engine, agent: &AgentId) -> Result<u64, crate::error::ApiError> {
+    let Some((_, store)) = engine.stores.active(agent)? else {
+        return Ok(0);
+    };
+    release(
+        engine,
+        agent,
+        store,
+        &[crate::pipeline::WORKER, crate::pipeline::distill::WORKER_ID],
+    )
+}
+
+fn release(
+    engine: &Engine,
+    agent: &AgentId,
+    store: Arc<dyn Store>,
+    workers: &'static [&'static str],
+) -> Result<u64, crate::error::ApiError> {
     let (n, _) = engine.lanes.submit(agent, store, Priority::Pipeline, move |txn| {
-        Ok(txn.release_leases(crate::pipeline::WORKER)?)
+        let mut n = 0;
+        for w in workers {
+            n += txn.release_leases(&w.to_string())?;
+        }
+        Ok(n)
     })?;
     Ok(n)
 }

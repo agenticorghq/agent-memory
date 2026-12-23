@@ -4,6 +4,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Clock, RandomIds, SystemClock};
 use agent_memory_core::storage::Backend;
@@ -17,6 +18,9 @@ use crate::identity::ServerIdentity;
 use crate::layout::{Layout, Settings};
 use crate::listener::{self, Listener};
 use crate::pipeline::Background;
+
+/// How long a stop waits for background work, such as a model that is thinking.
+const WORKERS_GRACE: Duration = Duration::from_secs(2);
 
 /// Which storage backend `serve` opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -581,7 +585,8 @@ impl Running {
     }
 
     /// Graceful shutdown: stop accepting, `GoAway{shutdown}` to every connection, let the
-    /// in-flight calls finish (5 s at most), stop the background workers, release the lock.
+    /// in-flight calls finish (5 s at most), stop the background workers ([`WORKERS_GRACE`] at most),
+    /// release the lock.
     pub fn shutdown(mut self) {
         if let Some(mut m) = self.mcp_http.take() {
             m.stop();
@@ -594,22 +599,22 @@ impl Running {
         }
         self.shared.shutdown();
         self.shared.timers.stop();
-        self.shared.pool.shutdown();
+        let until = Instant::now() + WORKERS_GRACE;
+        self.shared.pool.shutdown(until);
         self.housekeeper.stop();
         if let Some(w) = &self.extract_worker {
-            w.stop();
+            w.stop(until);
         }
         if let Some(w) = &self.review_worker {
-            w.stop();
+            w.stop(until);
         }
         #[cfg(feature = "embed")]
         if let Some(m) = &self.models {
             m.stop();
         }
-        self.background.stop();
-        // The workers are stopped: release what they held and checkpoint every open store.
-        let agents = self.background.pool().seen();
-        let r = self.engine.shutdown(&agents);
+        self.background.stop(until);
+        // The workers are stopped, or wait for a model whose answer comes too late: release what they held and checkpoint every open store.
+        let r = self.engine.shutdown();
         if r.leases_released > 0 {
             eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
         }
