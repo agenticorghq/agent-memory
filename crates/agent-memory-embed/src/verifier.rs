@@ -23,13 +23,12 @@ use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 use crate::crew::Crew;
 use crate::quant::WeightQuant;
 use crate::relation::RelationReadOut;
-use crate::rerank::BertConfig;
 use crate::stfile::StFile;
 use crate::word_emb::err;
 use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS};
 
 mod bert;
-use bert::{Encoded, FastBert};
+use bert::{BertConfig, Encoded, FastBert};
 
 /// Scores remembered at most (about 200 KiB).
 const RECENT_PAIRS: usize = 4_096;

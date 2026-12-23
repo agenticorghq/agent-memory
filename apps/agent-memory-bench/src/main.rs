@@ -48,12 +48,12 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
        agent-memory-bench fleet [--root <dir on the real disk>] [--agents <n>] [--memories <n>] [--max-open <n>] [--requests <n>] [--clients <n>] [--zipf <s,s,s>] [--cold <n>] [--reuse] [--keep]
-       agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--latency-only] [--messages <n>] [--clients <n,...>] [--answers <file>] [--budgets <tokens:k,...>] [--rerank <model dir>] [--out <report.md>]
+       agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--latency-only] [--messages <n>] [--clients <n,...>] [--answers <file>] [--budgets <tokens:k,...>] [--out <report.md>]
        agent-memory-bench capacity [--dir <dir>] [--secs <n>] [--clients <n>] [--agents <n>] [--pool <n>] [--designs a,b-files,b-syncfs] [--cases one,many]
        agent-memory-bench blocklevel check|record|verify [--dir <dir>] [--secs <n>] [--disk-mib <n>] [--states <n>] [--no-reorder] [--seed <n>]
        agent-memory-bench recall-e2e, remember-e2e, recall-fusion: see e2e/cli.rs
        agent-memory-bench event-dates --cache <dir> --out <file>
-       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--rerank <dir>] [--rerank-best <dir>] [--verifier <dir>] [--no-aside-keys]";
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--verifier <dir>] [--no-aside-keys]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -96,8 +96,6 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
         profile: agent_memory_extract::prompt::Profile::Agent,
         k: agent_memory_testkit::longmemeval::agent::K,
         max_tokens: agent_memory_testkit::longmemeval::agent::MAX_TOKENS,
-        rerank: None,
-        rerank_best: None,
         verifier: None,
         aside_keys: true,
     };
@@ -127,8 +125,6 @@ fn longmemeval(mut it: std::slice::Iter<'_, String>) {
             "--no-supersede-extracted" => o.supersede_extracted = false,
             "--k" => o.k = num(val()) as u32,
             "--max-tokens" => o.max_tokens = num(val()) as u32,
-            "--rerank" => o.rerank = Some(val().into()),
-            "--rerank-best" => o.rerank_best = Some(val().into()),
             "--verifier" => o.verifier = Some(val().into()),
             "--no-aside-keys" => o.aside_keys = false,
             _ => fail(USAGE, 2),

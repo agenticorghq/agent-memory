@@ -148,6 +148,17 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 54 (2026-12-23): no cross-encoder any more
+
+The owner wants everything under Apache 2.0, without data for non-commercial use. After the verifiers ([results](plans/v2.2-open-checkers.md)) the
+two cross-encoders of round 28 were the last models with such an origin, and every server with default settings downloaded and used them.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-137 | **Recall has no cross-encoder** (replaces AM-ADR-100, which the owner chose on 2026-12-09, and AM-ADR-106). Measured again on today's recall ([numbers](../crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)), they add nothing on short memories (1,805 of 1,936 checks pass without one, 1,802 and 1,804 with) and nothing to a large recall. A default recall over whole chat messages holds all the evidence for 80.7 % of 419 questions without and 83.1 % with the fast one. That is not worth 10 ms per recall, 135 MB of memory, a 110 MB download and a licence question. The `Reranker` port, its loader, the settings `recall.rerank*` and the bench options go too. A configuration file that still has the settings loads with a warning. |
+
+Not built: letting the verifier order the candidates. It does so as well as the fast cross-encoder, but it would have to read 20 memories instead of 6.
+
 ## Round 53 (2026-12-23): Recall on a busy server
 
 When other programs keep every core busy, 95 % of Recalls without the answer check should take at most 50 ms. They took

@@ -202,7 +202,7 @@ impl Support {
                 slot += 1;
             }
         }
-        // Wire scores are display ranks, as after local reranking.
+        // Wire scores are display ranks.
         for ((_, s), score) in ranked.iter_mut().zip(scores) {
             *s = score;
         }

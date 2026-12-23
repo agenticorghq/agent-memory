@@ -141,8 +141,7 @@ pub fn tuned_conditions(specs: &[String]) -> Result<Vec<Condition>, String> {
 /// `name:key=value,...` with keys `cap=N` / `decay=X` (session diversity), `tw=X` (time-window
 /// boost), `to=X` (ordering weight), `av=X` / `al=X` (advice: vector / lexical scale), `nb=N@X`
 /// (neighbours of the top N hits at X times their score), `ni=1` / `nr=1` (rank without the
-/// salience factor `I` / the activation factor `R`), `rr=N` (the cross-encoder reorders the top N;
-/// needs `--rerank`), `vd=N` (the vector generator's depth when `k` is above 50; 0: always 50), `vx=X` (a deep call's second
+/// salience factor `I` / the activation factor `R`), `vd=N` (the vector generator's depth when `k` is above 50; 0: always 50), `vx=X` (a deep call's second
 /// vector share; 0: none).
 pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
     let (name, rest) = spec
@@ -162,7 +161,6 @@ pub fn parse_tuning(spec: &str) -> Result<(String, RecallTuning), String> {
             "av" => t.advice.vector_scale = f(v)?,
             "al" => t.advice.lexical_scale = f(v)?,
             "fg" => t.facts.generator_size = f(v)? as usize,
-            "rr" => t.rerank_top = Some(f(v)? as usize),
             "vd" => t.vector_depth = f(v)? as usize,
             "vx" => t.vector_extra = f(v)?,
             "ni" => t.factors.no_salience = f(v)? != 0.0,
@@ -327,9 +325,6 @@ pub struct Settings<'a> {
     /// `recall`'s `k` and token budget.
     pub k: u32,
     pub max_tokens: u32,
-    /// The cross-encoder the `rr=N` conditions use.
-    pub reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
-    pub reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>>,
     pub aside_keys: bool,
     /// The answer checker, and `recall.verify_on_read` with it (`None`: no verifier, as before v2.1).
     pub verifier: Option<Arc<dyn agent_memory_core::ports::Verifier>>,
@@ -363,12 +358,6 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         ..EngineConfig::default()
     };
     let mut engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(s.embedder.clone());
-    if let Some(r) = &s.reranker {
-        engine = engine.with_reranker(r.clone());
-    }
-    if let Some(r) = &s.reranker_best {
-        engine = engine.with_reranker_best(r.clone());
-    }
     let corpus = q.corpus();
     let ids: Vec<String> = corpus.iter().map(|c| c.2.clone()).collect();
     let mut by_tag: HashMap<String, usize> = HashMap::new();

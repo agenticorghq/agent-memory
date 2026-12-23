@@ -105,13 +105,6 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.salience_factor", Kind::Bool, true),
     ("recall.source_tag", Kind::Bool, true),
     ("recall.lexical_max_terms", Kind::Int(1, 1024), true),
-    ("recall.rerank", Kind::Word(&["auto", "off"]), true),
-    ("recall.rerank_model_dir", Kind::Str, true),
-    ("recall.rerank_best_model_dir", Kind::Str, true),
-    ("recall.rerank_top", Kind::Int(0, 100), true),
-    ("recall.rerank_best_top", Kind::Int(0, 100), true),
-    ("recall.rerank_budget_ms", Kind::Int(1, 10_000), true),
-    ("recall.rerank_best_budget_ms", Kind::Int(1, 10_000), true),
     ("recall.verifier_model_dir", Kind::Str, true),
     ("recall.verify_on_read", Kind::Bool, true),
     ("recall.verifier_unload_after_minutes", Kind::Int(0, 1 << 20), true),
@@ -434,6 +427,8 @@ impl FileConfig {
             let Some((kind, applied)) = schema(&key) else {
                 let why = if key.ends_with("vector_wait_ms") {
                     " (removed: recall degrades at once until the model is ready, AM-ADR-81)"
+                } else if key.starts_with("recall.rerank") {
+                    " (removed: recall has no cross-encoder any more, AM-ADR-137)"
                 } else {
                     ""
                 };
@@ -561,8 +556,7 @@ impl FileConfig {
         }
     }
 
-    /// A path key (`recall.rerank_model_dir`, `recall.rerank_best_model_dir`) with a leading `~`
-    /// expanded.
+    /// A path key such as `recall.verifier_model_dir`, with a leading `~` expanded.
     pub fn path(&self, key: &str) -> Option<PathBuf> {
         let p = self.str(key)?;
         match p.strip_prefix("~/") {
@@ -612,18 +606,6 @@ impl FileConfig {
         }
         if let Some(n) = self.int("recall.lexical_max_terms") {
             r.lexical_max_terms = Some(n as usize);
-        }
-        if let Some(n) = self.int("recall.rerank_top") {
-            r.rerank_top = n as usize;
-        }
-        if let Some(n) = self.int("recall.rerank_best_top") {
-            r.rerank_best_top = n as usize;
-        }
-        if let Some(n) = self.int("recall.rerank_budget_ms") {
-            r.rerank_budget_ms = n as u64;
-        }
-        if let Some(n) = self.int("recall.rerank_best_budget_ms") {
-            r.rerank_best_budget_ms = n as u64;
         }
         if let Some(b) = self.bool("recall.verify_on_read") {
             r.verify_on_read = b;

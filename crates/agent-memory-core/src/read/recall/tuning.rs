@@ -95,8 +95,6 @@ pub struct RecallTuning {
     pub temporal: TemporalTuning,
     pub advice: AdviceTuning,
     pub neighbours: NeighbourTuning,
-    /// Bench lever: `recall.rerank_top` for this condition (`None`: the configuration's).
-    pub rerank_top: Option<usize>,
     /// The vector generator's most candidates when the call's `k` is above the generators' 50
     /// (round 47, AM-ADR-131): `min(k, vector_depth)`; 0 (or 50 and below): always 50.
     pub vector_depth: usize,

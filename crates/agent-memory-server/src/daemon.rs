@@ -365,7 +365,6 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
             .unwrap_or(true)
     });
     let curator_mode = cfg.file.str("curator.mode").unwrap_or("auto").to_string();
-    let rerank_cfg = cfg.file.str("recall.rerank").unwrap_or("auto").to_string();
     #[cfg(feature = "embed")]
     let embed_unload_min = cfg.models.as_ref().map_or(0, |m| m.unload_after.as_secs() / 60);
     #[cfg(not(feature = "embed"))]
@@ -391,7 +390,7 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     #[cfg(not(feature = "embed"))]
     let simd_lanes = 0usize;
     eprintln!(
-        "agent-memoryd: runtime simd_lanes={simd_lanes} embed_unload={embed_unload_min}m verify_on_read={verify_on_read} curator={curator_mode} rerank={rerank_cfg}"
+        "agent-memoryd: runtime simd_lanes={simd_lanes} embed_unload={embed_unload_min}m verify_on_read={verify_on_read} curator={curator_mode}"
     );
     while agent_memory_platform::termination_requests() == 0 {
         std::thread::sleep(Duration::from_millis(50));

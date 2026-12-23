@@ -69,12 +69,8 @@ pub struct Options {
     /// `recall`'s `k` and token budget (50 and 8,000 in I1).
     pub k: u32,
     pub max_tokens: u32,
-    /// The cross-encoder's directory (recall §3.7, round 28), for `--tune name:rr=N` conditions.
-    pub rerank: Option<PathBuf>,
     /// Index aside keys (recall §3.1, round 31; `--no-aside-keys` turns them off).
     pub aside_keys: bool,
-    /// The best cross-encoder's directory: with a bench deadline of 10 s it is the one used.
-    pub rerank_best: Option<PathBuf>,
     /// The verifier's directory: recall then checks its answers (`recall.verify_on_read`), as a server
     /// with a verifier installed does. Without it the option is off.
     pub verifier: Option<PathBuf>,
@@ -229,18 +225,6 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
         questions.truncate(n);
     }
     let (emb, cache, emb_info) = embedder(o)?;
-    let reranker: Option<Arc<dyn agent_memory_core::ports::Reranker>> = match &o.rerank {
-        Some(d) => Some(Arc::new(
-            agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?,
-        )),
-        None => None,
-    };
-    let reranker_best: Option<Arc<dyn agent_memory_core::ports::Reranker>> = match &o.rerank_best {
-        Some(d) => Some(Arc::new(
-            agent_memory_embed::rerank::BertReranker::load(d, 256, 2).map_err(|e| e.to_string())?,
-        )),
-        None => None,
-    };
     let conditions = if o.tune.is_empty() {
         agent::conditions()
     } else {
@@ -282,8 +266,6 @@ pub fn run(o: &Options) -> Result<report::Summary, String> {
                         supersede_extracted: o.supersede_extracted,
                         k: o.k,
                         max_tokens: o.max_tokens,
-                        reranker: reranker.clone(),
-                        reranker_best: reranker_best.clone(),
                         aside_keys: o.aside_keys,
                         verifier: verifier.clone(),
                     };
