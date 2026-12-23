@@ -91,8 +91,8 @@ unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
 
-What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): 2 to 4 s of processor
-time for a short one and 8 to 21 s for a long agent turn, on one thread that lets other programs go first (Linux).
+What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): about 1 s of processor
+time for a short one and 3 to 16 s for a long agent turn, on one thread that lets other programs go first (Linux).
 Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 
 With the verifier and the curator idle, the daemon holds about **110 MiB** (`granite-r2` stays loaded).

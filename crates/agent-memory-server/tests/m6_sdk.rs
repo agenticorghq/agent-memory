@@ -258,7 +258,8 @@ fn sdk_captures_ordered_events_and_replays_identical_writes_after_restart() {
     assert_eq!(historical.data.knowledge_revision, Some(revision));
     assert!(historical.data.memories.iter().any(|m| m.r#ref == original));
     assert!(!historical.data.memories.iter().any(|m| m.r#ref == correction.data.written[0].r#ref));
-    assert_eq!(historical.data.answer_status.as_deref(), Some("answerable"));
+    // No verifier is installed here, so nobody checked whether they answer.
+    assert_eq!(historical.data.answer_status, None);
     assert_ne!(historical.meta.revision, 0);
 }
 

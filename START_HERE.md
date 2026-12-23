@@ -69,10 +69,10 @@
   agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (35), and 20 of 40 searches
   without an answer get one. On the 352 other checks `verifier-v5-multilingual` passes 259 (244). It also showed that a new background comparison (#56) took 5 to 11
   of the 80 for conflicts that aren't there (0 to 2 before), so #56 was taken back until that is fixed. These scores of #59 are from a build that still had #56.
-- **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 8 to 21 s for a long
-  agent turn, from 60 to 129, and 2 to 4 s for a short talk, on one low-priority thread. The curator runs on our own integer kernels, and
+- **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
+  agent turn, from 60 to 129, and about 1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
-  after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly the questions about older memories.
+  after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly reading: each sentence once alone and once in its place.
 - **Next:** publish the two verifiers together with the curator (`models-v2.2-alpha`). Then fewer answers that memory does not have:
   on the third blind set the checkers still answer 28 to 30 of 80 ordinary questions without an answer, and near misses are weaker
   than before ([numbers](docs/plans/v2.2-contrast-multilingual.md#result)). Both new ones have used up that set, so a later verifier

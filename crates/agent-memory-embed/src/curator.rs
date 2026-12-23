@@ -6,7 +6,7 @@
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, TryLockError};
+use std::sync::{Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
@@ -109,7 +109,7 @@ impl LocalSlmCurator {
     }
 
     /// As [`Self::load`]. The threads that work in the background call `yields` first.
-    fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn()) -> Result<Self, EmbedError> {
+    pub(crate) fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn()) -> Result<Self, EmbedError> {
         let gguf = find_gguf(dir)?;
         let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| ce("tokenizer.json", e))?;
         let threads = |name: &'static str, on_start: fn()| {
@@ -539,8 +539,6 @@ fn json_object_complete(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Barrier;
 
     #[test]
     fn detects_complete_json_objects_with_braces_in_strings() {
