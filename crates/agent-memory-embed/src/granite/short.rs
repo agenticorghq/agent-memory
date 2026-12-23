@@ -174,7 +174,13 @@ impl PackedWeight {
         }
     }
 
-    pub(super) fn outputs(&self) -> usize {
+    /// Whether INT8 weights with this many outputs run in integers on this CPU.
+    pub(crate) fn fits_integers(outputs: usize) -> bool {
+        let tile_n = tile_for(outputs);
+        outputs % tile_n == 0 && pairs::supports(tile_n)
+    }
+
+    pub(crate) fn outputs(&self) -> usize {
         match self {
             Self::Int8(w) => w.outputs,
             Self::Int16(w) => w.outputs,

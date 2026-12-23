@@ -7,6 +7,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use agent_memory_core::pipeline::rem;
+use agent_memory_core::runtime::workers::join_by;
 use agent_memory_core::Engine;
 
 use crate::pipeline::Background;
@@ -57,11 +58,10 @@ impl ReviewWorker {
         }
     }
 
-    pub fn stop(&self) {
+    /// Waits for the current round, but not beyond `until`.
+    pub fn stop(&self, until: Instant) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(h) = self.handle.lock().ok().and_then(|mut h| h.take()) {
-            let _ = h.join();
-        }
+        join_by(self.handle.lock().ok().and_then(|mut h| h.take()), until);
     }
 }
 

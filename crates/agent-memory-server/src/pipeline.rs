@@ -6,7 +6,7 @@
 //! runs the periodic work: the sweep that wakes agents whose retries or expired leases are due.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::runtime::scheduler::SchedulerHandle;
 use agent_memory_core::runtime::workers::PipelinePool;
@@ -81,11 +81,11 @@ impl Background {
         &self.pool
     }
 
-    /// Stops the scheduler and the workers after the rounds in flight.
-    pub fn stop(&self) {
+    /// Stops the scheduler and the workers after the rounds in flight, or at `until`.
+    pub fn stop(&self, until: Instant) {
         if let Some(h) = self.scheduler.lock().ok().and_then(|mut s| s.take()) {
             h.stop();
         }
-        self.pool.stop();
+        self.pool.stop_by(until);
     }
 }

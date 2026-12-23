@@ -14,6 +14,7 @@ use candle_core::{bail, DType, Device, Error, Module, Result, Tensor, D};
 use candle_nn::ops::{rms_norm, silu, softmax_last_dim};
 use candle_nn::rotary_emb::rope;
 
+use crate::granite::short::{PackedInput, PackedWeight};
 use crate::stfile::StFile;
 
 /// Qwen2 / Qwen2.5 model hyperparameters stored in GGUF metadata.
@@ -142,21 +143,53 @@ impl KvCache {
     }
 }
 
+/// The weights of one matrix product. candle's fast kernels want widths that are multiples of 256, which the 896 of
+/// Qwen2.5 0.5B is not. Where the integer kernel of the embedder runs, it does the work instead, on the same
+/// weights with one scale per row in place of one per 32 values.
+enum Linear {
+    Packed(PackedWeight),
+    Gguf(QMatMul),
+}
+
+impl Linear {
+    fn new(weights: QTensor) -> Result<Self> {
+        let (outputs, depth) = weights.shape().dims2()?;
+        if weights.dtype() == GgmlDType::Q8_0 && PackedWeight::fits_integers(outputs) {
+            let rows: Vec<f32> = weights.dequantize(&Device::Cpu)?.flatten_all()?.to_vec1()?;
+            return Ok(Self::Packed(PackedWeight::from_f32_rows_int8(&rows, outputs, depth)));
+        }
+        Ok(Self::Gguf(QMatMul::from_qtensor(weights)?))
+    }
+
+    /// `x` for each token, `[1, tokens, depth]`.
+    fn forward(&self, x: &Tensor) -> Result<Tensor> {
+        let weights = match self {
+            Self::Packed(weights) => weights,
+            Self::Gguf(weights) => return weights.forward(x),
+        };
+        let tokens = x.dim(1)?;
+        let rows: Vec<f32> = x.flatten_all()?.to_vec1()?;
+        let mut y = vec![0.0; tokens * weights.outputs()];
+        weights.matmul_single(&rows, tokens, &mut y, false, &mut PackedInput::new());
+        Tensor::from_vec(y, (1, tokens, weights.outputs()), &Device::Cpu)
+    }
+}
+
 struct Layer {
     input_norm: Tensor,
-    q_proj: QMatMul,
+    q_proj: Linear,
     q_bias: Option<Tensor>,
     q_norm: Option<Tensor>,
-    k_proj: QMatMul,
+    k_proj: Linear,
     k_bias: Option<Tensor>,
     k_norm: Option<Tensor>,
-    v_proj: QMatMul,
+    v_proj: Linear,
     v_bias: Option<Tensor>,
-    o_proj: QMatMul,
+    o_proj: Linear,
     post_attn_norm: Tensor,
-    gate_proj: QMatMul,
-    up_proj: QMatMul,
-    down_proj: QMatMul,
+    gate_proj: Linear,
+    up_proj: Linear,
+    down_proj: Linear,
 }
 
 /// A small change to what some layers look for (`q`) and pass on (`v`), trained for one question. Each is
@@ -212,6 +245,10 @@ fn load_qmatmul<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &m
     QMatMul::from_qtensor(qt)
 }
 
+fn load_linear<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &mut R, name: &str) -> Result<Linear> {
+    Linear::new(ct.tensor(r, name, &Device::Cpu)?)
+}
+
 fn load_f32<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &mut R, name: &str) -> Result<Tensor> {
     ct.tensor(r, name, &Device::Cpu)?.dequantize(&Device::Cpu)
 }
@@ -246,19 +283,19 @@ impl QwenGguf {
             let p = format!("model.layers.{i}");
             layers.push(Layer {
                 input_norm: load_f32(&ct, &mut reader, &format!("{p}.input_layernorm.weight"))?,
-                q_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.self_attn.q_proj.weight"))?,
+                q_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.q_proj.weight"))?,
                 q_bias: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.q_proj.bias"))?,
                 q_norm: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.q_norm.weight"))?,
-                k_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.self_attn.k_proj.weight"))?,
+                k_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.k_proj.weight"))?,
                 k_bias: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.k_proj.bias"))?,
                 k_norm: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.k_norm.weight"))?,
-                v_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.self_attn.v_proj.weight"))?,
+                v_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.v_proj.weight"))?,
                 v_bias: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.v_proj.bias"))?,
-                o_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.self_attn.o_proj.weight"))?,
+                o_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.o_proj.weight"))?,
                 post_attn_norm: load_f32(&ct, &mut reader, &format!("{p}.post_attention_layernorm.weight"))?,
-                gate_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.mlp.gate_proj.weight"))?,
-                up_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.mlp.up_proj.weight"))?,
-                down_proj: load_qmatmul(&ct, &mut reader, &format!("{p}.mlp.down_proj.weight"))?,
+                gate_proj: load_linear(&ct, &mut reader, &format!("{p}.mlp.gate_proj.weight"))?,
+                up_proj: load_linear(&ct, &mut reader, &format!("{p}.mlp.up_proj.weight"))?,
+                down_proj: load_linear(&ct, &mut reader, &format!("{p}.mlp.down_proj.weight"))?,
             });
         }
         let (cos, sin) = precompute_rope(max_seq, cfg.head_dim(), cfg.rope_theta)?;
@@ -497,4 +534,27 @@ pub fn quantize_hf_dir_to_gguf(hf_dir: &Path, out_gguf: &Path, layer_dtype: Ggml
         tensors: quantized.len(),
         bytes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 896 is the width of Qwen2.5 0.5B. 24 fits no kernel of ours, so candle multiplies there.
+    #[test]
+    fn every_product_is_close_to_the_exact_one() {
+        for (outputs, depth) in [(896, 128), (128, 896), (24, 64)] {
+            let values = |n: usize, step: f32| (0..n).map(|i| (i as f32 * step).sin()).collect::<Vec<f32>>();
+            let weights = Tensor::from_vec(values(outputs * depth, 0.7), (outputs, depth), &Device::Cpu).unwrap();
+            let x = Tensor::from_vec(values(3 * depth, 1.3), (1, 3, depth), &Device::Cpu).unwrap();
+            let exact = x.broadcast_matmul(&weights.t().unwrap()).unwrap();
+            let linear = Linear::new(QTensor::quantize(&weights, GgmlDType::Q8_0).unwrap()).unwrap();
+            let got = linear.forward(&x).unwrap();
+            assert_eq!(got.dims(), exact.dims());
+            let off = (got - exact).unwrap().abs().unwrap().max_all().unwrap().to_scalar::<f32>().unwrap();
+            // The most a product of two such vectors can be.
+            let most = depth as f32 / 2.0;
+            assert!(off < 0.005 * most, "{outputs} x {depth}: off by {off} of {most}");
+        }
+    }
 }

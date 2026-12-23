@@ -245,7 +245,7 @@ impl<'a> Replay<'a> {
             BackendKind::Memory => return Err("the memory backend cannot reopen a persistent store".into()),
         }
         if let Some(runtime) = self.runtime.take() {
-            runtime.engine.shutdown(std::slice::from_ref(&self.agent));
+            runtime.engine.shutdown();
             drop(runtime);
         }
         let backend = SqliteBackend::open(config).map_err(|error| format!("SQLite reopen: {error}"))?;
