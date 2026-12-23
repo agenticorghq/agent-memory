@@ -10,7 +10,7 @@ remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does 
 - `fit.py`: fits the read-outs and prints how well they do in cross-validation. How to run it is at the top.
 
 Each read-out belongs to one model file: for other weights, write the states again and fit again.
-Cross-validated: "keep" finds KF% with KN% false, "leans" finds LF% with LN% false, "quoted" finds QF% with QN% false.
+Cross-validated: "keep" finds 96% with 3% false, "leans" finds 63% with 3% false, "quoted" finds 92% with 3% false.
 Read with all 24 layers, as before, it was 92% with 9%, 44% with 3% and 83% with 4%.
 
 ## Does an older memory still hold?
@@ -19,11 +19,13 @@ Read with all 24 layers, as before, it was 92% with 9%, 44% with 3% and 83% with
 these, so eight of its layers get a small adapter (`crates/agent-memory-embed/src/outdated.rs`), used for this question
 alone.
 
-- `around.txt`: 447 invented facts in English, Spanish and Portuguese, each with news that ends it, talk that touches it
-  and leaves it true, and other facts that stay true after that news.
+- `around.txt`: 841 invented facts in English, Spanish and Portuguese, each with news that ends it, talk that touches it
+  and leaves it true (plans, one-time exceptions, news about somebody else), and other facts that stay true after that
+  news.
 - `pairs.py`: makes the pairs from it and from `../train-slots/slots.txt`. The same news about somebody else is an
   example that ends nothing.
-- `outdated.py`: trains the adapter three times from the same start and writes the mean. How to run it is at the top.
+- `outdated.py`: trains the adapter. How to run it is at the top.
+- `unseen.txt`: 43 more facts that are never trained on. `outdated.py` reports how it does on them.
 
 It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
 

@@ -15,7 +15,7 @@ const REACH: usize = 3;
 /// Longer than this is pasted text, not a sentence somebody said.
 const MAX_SENTENCE_CHARS: usize = 400;
 /// A quote stops growing here.
-const MAX_QUOTE_CHARS: usize = 600;
+pub(super) const MAX_QUOTE_CHARS: usize = 600;
 
 const OPENING_QUOTES: [char; 5] = ['"', '“', '«', '„', '\''];
 

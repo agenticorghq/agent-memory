@@ -2,7 +2,7 @@
 
     python outdated.py <curator directory> ../../crates/agent-memory-embed/src/outdated_curator_0_5b_v3.bin
 
-Needs numpy, torch, transformers and gguf, and about an hour on four cores. It reports how it does on `unseen.txt`.
+Needs numpy, torch, transformers and gguf, and half an hour to two hours on four cores. It reports how it does on `unseen.txt`.
 No evaluation set of this repository is read here.
 """
 
@@ -24,9 +24,14 @@ from pairs import pairs, unseen
 # As in `outdated.rs`.
 FIRST, LAYERS, RANK = 8, 8, 8
 BEFORE, BETWEEN, QUESTION = "An older note says: ", "\nLater somebody said: ", "\nIs the older note still true? Answer:"
-EPOCHS, BATCH, RATE = 3, 32, 1e-3
+EPOCHS, BATCH, RATE, DROPOUT = 4, 32, 1e-3, 0.1
 # How sure the engine must be to close a memory.
 SURE = 0.9
+# It learns towards 0.05 and 0.95, or it would be sure of everything. `STRETCH` puts `SURE` back where it belongs.
+UNSURE = 0.05
+STRETCH = np.log(SURE / (1 - SURE)) / np.log((SURE * (1 - 2 * UNSURE) + UNSURE) / (1 - SURE * (1 - 2 * UNSURE) - UNSURE))
+# Several times faster on a CPU that has the instructions for it.
+faster = torch.autocast("cpu", torch.bfloat16, enabled=torch.ops.mkldnn._is_mkldnn_bf16_supported())
 
 
 def load(folder):
@@ -63,7 +68,7 @@ class Adapted(torch.nn.Module):
         self.b = torch.nn.Parameter(torch.zeros(RANK, own.out_features))
 
     def forward(self, x):
-        return self.own(x) + 2 * (x @ self.a @ self.b)
+        return self.own(x) + 2 * (F.dropout(x, DROPOUT, torch.is_grad_enabled()) @ self.a @ self.b)
 
 
 class Reader:
@@ -76,7 +81,7 @@ class Reader:
         layers, norm = self.model.layers, self.model.norm
         self.model.layers, self.model.norm = layers[:FIRST], torch.nn.Identity()
         self.states = [None] * len(texts)
-        with torch.inference_mode():
+        with torch.inference_mode(), faster:
             for batch in self.batches(range(len(texts))):
                 x = torch.zeros(len(batch), max(len(self.tokens[i]) for i in batch), dtype=torch.long)
                 for row, i in zip(x, batch):
@@ -107,10 +112,11 @@ class Reader:
         at = torch.arange(longest)[None]
         later = torch.full((longest, longest), torch.finfo(h.dtype).min).triu(1)[None, None]
         turn = self.model.rotary_emb(h, at)
-        for layer in self.adapted:
-            h = layer(h, attention_mask=later, position_embeddings=turn, position_ids=at)
-            h = h[0] if isinstance(h, tuple) else h
-        return h[torch.arange(len(batch)), [len(self.states[i]) - 1 for i in batch]]
+        with faster:
+            for layer in self.adapted:
+                h = layer(h, attention_mask=later, position_embeddings=turn, position_ids=at)
+                h = h[0] if isinstance(h, tuple) else h
+        return h.float()[torch.arange(len(batch)), [len(self.states[i]) - 1 for i in batch]]
 
     def read_all(self, pairs):
         out = torch.zeros(len(self.states), self.model.config.hidden_size)
@@ -151,14 +157,14 @@ def main():
     print(f"{len(train)} pairs read, {time.time() - started:.0f} s", flush=True)
 
     def report(name):
-        sure = ((reader.read_all(rest) - mean) / spread @ w[:-1] + w[-1]).sigmoid() >= SURE
+        sure = (((reader.read_all(rest) - mean) / spread @ w[:-1] + w[-1]) * STRETCH).sigmoid() >= SURE
         ended = y[rest] == 1
         found, wrong = sure[ended].float().mean(), sure[~ended].float().mean()
         print(f"{name}: finds {found:.3f} of what ended, closes {wrong:.4f} of the rest", flush=True)
 
     report("before")
     thin = reader.parameters()
-    optimizer = torch.optim.AdamW([{"params": thin, "weight_decay": 0.01}, {"params": [w], "weight_decay": 0.0}])
+    optimizer = torch.optim.AdamW([{"params": thin, "weight_decay": 0.05}, {"params": [w], "weight_decay": 0.0}])
     steps, step = EPOCHS * math.ceil(len(train) / BATCH), 0
     dice = random.Random(0)
     for epoch in range(EPOCHS):
@@ -169,8 +175,9 @@ def main():
         for batch in batches:
             now = min(1, (step + 1) / 30) * (1 + math.cos(math.pi * step / steps)) / 2
             optimizer.param_groups[0]["lr"], optimizer.param_groups[1]["lr"] = RATE * now, RATE * now / 10
-            z = F.dropout((reader.read(batch) - mean) / spread, 0.1)
-            loss = F.binary_cross_entropy_with_logits(z @ w[:-1] + w[-1], y[batch])
+            z = F.dropout((reader.read(batch) - mean) / spread, DROPOUT)
+            aim = y[batch] * (1 - 2 * UNSURE) + UNSURE
+            loss = F.binary_cross_entropy_with_logits(z @ w[:-1] + w[-1], aim)
             optimizer.zero_grad()
             (loss + 50 / len(train) * (w[:-1] ** 2).sum()).backward()
             torch.nn.utils.clip_grad_norm_([*thin, w], 1.0)
@@ -179,7 +186,7 @@ def main():
             total += loss.item()
         print(f"epoch {epoch + 1}: loss {total / len(batches):.3f}, {time.time() - started:.0f} s", flush=True)
         report(f"epoch {epoch + 1}")
-    write(target, reader, w.detach(), mean, spread)
+        write(target, reader, w.detach() * STRETCH, mean, spread)
 
 
 def write(target, reader, w, mean, spread):

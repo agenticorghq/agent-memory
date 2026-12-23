@@ -23,7 +23,7 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, distill, jobs, StageCtx};
+use super::{decay, distill, jobs, listen, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -164,12 +164,14 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
     vec![]
 }
 
-/// Closes those of `near` that no longer hold now that `m` is true, going by the curator.
+/// Closes those of `near` that no longer hold now that `m` is true, going by the curator. A text longer than a
+/// quote says more than one thing, so one piece of news does not end it.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut ConsolidatePlan) {
     let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
     let older: Vec<&Memory> = near
         .iter()
         .filter(|n| comparable(m, n) && may_replace(m, n) && !closed(n))
+        .filter(|n| n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
         .collect();
     let texts: Vec<&str> = older.iter().map(|n| n.text.as_str()).collect();
     if texts.is_empty() {
