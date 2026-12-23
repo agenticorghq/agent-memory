@@ -1,9 +1,13 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 52](#round-52-2026-12-23-an-answer-brings-what-is-related) (with answer checking on, a large recall
+still gives 113 to 115 right answers of 118, but a default one gave 69, because it returned at most 3
+memories; the answer now comes first and the related memories after it, and a default recall gives 111),
+comes first, then
 [round 51](#round-51-2026-12-22-a-large-recall-is-for-reading) (with the verifier on, recall returned at
 most 3 memories however many were asked for, so the evidence was in context for 33.9 % of LongMemEval
-questions; a recall of more than 50 no longer picks, and is back at 99.5 %), comes first, then
+questions; a recall of more than 50 no longer picks, and is back at 99.5 %), then
 [round 48](#round-48-2026-12-12-the-full-longmemeval-qa-with-gpt-readers) (the first paid run over
 all 500 questions: 88.6 % with gpt-5.4-mini and 85.0 % with gpt-4o, graded by the official GPT-4o
 judge), then
@@ -141,6 +145,20 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 52 (2026-12-23): an answer brings what is related
+
+The 118-question sample was answered and graded again on main, with the verifier on
+([results](../crates/agent-memory-testkit/external-results/longmemeval/round52/README.md)). A recall of 200 gives 113 and 115
+right answers in two runs, as in December (114). A default recall (`k` = 20), which had not been measured, gave 69: it
+returned at most 3 memories, and 47 of its 49 misses lacked evidence.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-134 | **The verifier decides whether recall answers, not how much it returns** ([interfaces §8.2](agent-memory-interfaces.md)). When it finds an answer, the memories that answer come first and the other candidates in scope follow in rank order, up to `k` and `max_tokens`. When it finds none, recall returns nothing, as before. An unclear name, background context and a match by label bring nothing extra, and if the answer doesn't fit `max_tokens`, neither does what is related. Amends AM-ADR-133, which left a recall of 50 or fewer at 3 memories. Default recall on the sample: 69 → 111 of 118. Older persona sets: 6 and 10 checks fixed, none broken, and as many absent questions answered as before. |
+
+It costs tokens: a default recall now fills more of its `max_tokens` (1,000 unless the caller says otherwise). Rejected: a
+cutoff on the verifier's scores for the related memories, since it scores an item of a count as low as an unrelated memory.
 
 ## Round 51 (2026-12-22): a large recall is for reading
 

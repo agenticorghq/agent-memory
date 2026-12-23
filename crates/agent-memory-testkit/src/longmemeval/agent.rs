@@ -532,7 +532,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         } else {
             vec![vec![]]
         };
-        let (mut mems, mut m, mut ms) = (Vec::new(), Default::default(), 0.0);
+        let (mut mems, mut m, mut ms, mut status) = (Vec::new(), Default::default(), 0.0, None);
         for (pass, kinds) in passes.into_iter().enumerate() {
             let req = RecallRequest {
                 meta: Some(meta(&agent)),
@@ -555,7 +555,11 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
             if pass == 0 {
                 m = resp.meta.unwrap_or_default();
             }
-            for mem in resp.data.map(|d| d.memories).unwrap_or_default() {
+            let data = resp.data.unwrap_or_default();
+            if pass == 0 {
+                status = data.answer_status;
+            }
+            for mem in data.memories {
                 if !mems.iter().any(|x: &agent_memory_core::proto::v1::Memory| x.r#ref == mem.r#ref) {
                     mems.push(mem);
                 }
@@ -616,7 +620,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         }
         let rec = json!({
             "memories": mems.len(), "turns": ranked.len(), "facts": facts.len(), "truncated": m.truncated, "dropped": m.dropped,
-            "degraded": m.degraded, "warnings": m.warnings, "tokens": m.tokens,
+            "degraded": m.degraded, "warnings": m.warnings, "tokens": m.tokens, "status": status,
         });
         Ok((ranked, facts, rec, ms))
     };

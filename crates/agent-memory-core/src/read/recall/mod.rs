@@ -614,6 +614,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ambiguous,
         historical,
         reading,
+        k as usize,
         t,
         &mut proof,
         &ranked,
@@ -632,8 +633,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     tr.evidence.review = proof.review;
     tr.evidence.eligible_memories = ranked.len();
     tr.evidence.eligible_snippets = snippets.len();
-    let abstained = choice.abstain_reason();
-    let (decision, mut comparison) = choice.apply(&mut ranked, &mut snippets, &mut notes);
+    let abstained = choice.decision.abstain_reason();
+    let (decision, mut comparison, related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
         snippets.clear();
@@ -662,6 +663,10 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             }
         }
     }
+    let answers: Vec<MemRid> = ranked.iter().map(|(m, _)| m.rid).collect();
+    // Without its answer, what is merely related isn't worth showing.
+    let required = comparison.as_ref().map(|c| c.required()).or((!related.is_empty()).then_some(1));
+    ranked.extend(related);
     let mut packed = pack::pack(
         &delivered,
         &conflicts,
@@ -676,11 +681,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &notes,
     );
     let mut withheld_reports = false;
-    if let Some(required) = comparison
-        .as_ref()
-        .map(|c| c.required())
-        .filter(|&n| n != packed.memories.len() + packed.evidence.len())
-    {
+    let shown = packed.memories.iter().filter(|(m, _)| answers.contains(&m.rid)).count() + packed.evidence.len();
+    if let Some(required) = required.filter(|&n| if comparison.is_some() { n != shown } else { shown < n }) {
         // Never show only one side of a comparison or selected disagreement.
         // Repack before recording exposure and keep mandatory content.
         withheld_reports = matches!(decision, "conflict" | "ambiguous");
