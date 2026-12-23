@@ -350,6 +350,9 @@ fn news_ends_only_what_it_is_about() {
     for (said, older) in ends {
         assert!(odds(said, &[older])[0] >= 0.9, "{said} should end: {older}");
     }
-    let odds = odds("Nadine sold her flute and has no lessons any more.", &["Nadine lives in Ulm.", "Nadine's son plays the flute."]);
+    let odds = odds(
+        "Nadine sold her flute and has no lessons any more.",
+        &["Nadine lives in Ulm.", "Nadine's son plays the flute."],
+    );
     assert!(odds.iter().all(|&o| o < 0.5), "{odds:?}");
 }

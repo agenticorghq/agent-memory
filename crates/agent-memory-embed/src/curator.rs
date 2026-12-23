@@ -376,7 +376,11 @@ impl MemoryCurator for LocalSlmCurator {
     }
 
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
-        older.iter().map(|o| self.odds_outdated(said, o)).collect::<Result<_, _>>().map_err(|e| e.to_string())
+        older
+            .iter()
+            .map(|o| self.odds_outdated(said, o))
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {

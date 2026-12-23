@@ -190,7 +190,14 @@ mod tests {
         );
         assert_eq!(
             split("Ivo wrote: \"I moved it. Don't tell Tilda.\" The file is called \"Plan B\". Mira: “no”"),
-            ["Ivo wrote:", "\"I moved it.", "Don't tell Tilda.\"", "The file is called \"Plan B\".", "Mira:", "“no”"],
+            [
+                "Ivo wrote:",
+                "\"I moved it.",
+                "Don't tell Tilda.\"",
+                "The file is called \"Plan B\".",
+                "Mira:",
+                "“no”"
+            ],
             "somebody else begins to speak"
         );
         assert!(split(" ... \n!! ").is_empty());

@@ -21,6 +21,7 @@
 . Hedda has a new desk at the airport now, right by gate 12.
 . Hedda has applied for a job at the harbour
 . Hedda had the day off and slept till noon
+. Suppose Hedda quit at the airport, where would she find work around here?
 
 @ en
 = Benno drives a taxi.
@@ -37,6 +38,7 @@
 . Benno only drives his taxi at night from now on.
 . Benno wants to sell the taxi in autumn
 . Benno's taxi broke down, so he stayed at home today
+. What if Benno sold the taxi and drove a bus instead?
 
 @ en
 = Rosalind lives in Dundee.
@@ -54,6 +56,7 @@
 . Rosalind has a new flat, still in Dundee, but closer to the river.
 . Rosalind spent the weekend in Glasgow
 . one day Rosalind will move back to the coast, she says
+. If Rosalind ever left Dundee, I'd visit her far less.
 
 @ en
 = Theodor is married to Wilma.
@@ -70,6 +73,7 @@
 . Theodor no longer works on Saturdays, so he and Wilma go hiking.
 . Theodor went to the ball without Wilma, she had a migraine
 . if they fight like that much longer, Theodor and Wilma will get divorced
+. People say Theodor and Wilma got divorced, but that's just gossip, they are fine.
 
 @ en
 = Imke smokes.
@@ -86,6 +90,7 @@
 . Imke smokes on the balcony now, not in the kitchen any more.
 . Imke wants to give up cigarettes for her fortieth birthday
 . Imke managed a whole day without a cigarette, then she had two
+. Did Imke really quit smoking?
 
 @ en
 = Clement drinks a beer every evening.
@@ -102,6 +107,7 @@
 . Clement has switched to another brand of beer.
 . Clement had a glass of water with dinner today because of the antibiotics
 . Clement wants to do without beer in January
+. Imagine Clement without his beer.
 
 @ en
 = Saskia is a vegan.
@@ -134,6 +140,7 @@
 . Arvid's football team has a new pitch since May.
 . Arvid missed football this Thursday, his car wouldn't start
 . Arvid is thinking of giving up football when his son is born
+. Say Arvid gave up football, what would he do with his Sundays?
 
 @ en
 = Petronella is learning to drive.
@@ -166,6 +173,7 @@
 . Bertil was moved to another ward yesterday.
 . they say Bertil can leave the hospital next week
 . Bertil sat in the hospital garden for an hour today
+. Has Bertil been let out of hospital yet?
 
 @ en
 = Yvonne is pregnant.
@@ -198,6 +206,7 @@
 . Lorenz had another interview yesterday, no answer yet.
 . Lorenz helped out at his uncle's shop for two days
 . Lorenz got another rejection this morning
+. Once Lorenz has a job he'll pay you back.
 
 @ en
 = Philippa is studying law.
@@ -231,6 +240,7 @@
 . Jonah has the bigger room now, Rufus took the small one.
 . Rufus is alone in the flat this week, Jonah is with his parents
 . Jonah wants a place of his own in spring
+. Suppose Rufus and Jonah stopped sharing the flat, who would get the piano?
 
 @ en
 = Marguerite owns two horses.
@@ -247,6 +257,7 @@
 . Marguerite's horses are in a new stable since Sunday.
 . somebody offered Marguerite a lot of money for one of the horses
 . Marguerite rode a friend's horse yesterday
+. If Marguerite had sold the horses last year she'd be rich now.
 
 @ en
 = Fergus can't swim.
@@ -294,6 +305,7 @@
 . The kids cycle to Hill Street now, they don't take the bus any more.
 . the kids had a day off school today
 . we'd like the kids to change schools after the holidays
+. What would happen to the kids' friends if they changed schools?
 
 @ en
 = I have a dog.
@@ -326,6 +338,7 @@
 . I take my blood pressure pills in the evening now.
 . I forgot my blood pressure pills this morning
 . the doctor says I might do without the pills if I lose ten kilos
+. If I stopped taking the pills my blood pressure would go through the roof.
 
 @ en
 = I'm training for a triathlon.
@@ -358,6 +371,7 @@
 . I go to bed at nine now, otherwise five o'clock is too hard.
 . I slept until nine today, what a treat
 . from next month I'd like to get up a bit later
+. Imagine I stayed in bed until eight, the whole house would be late.
 
 @ en
 = My car is at the garage.
@@ -437,6 +451,7 @@
 . The sign above the empty shop on the corner is gone now.
 . somebody looked at the shop on the corner, but the rent was too high
 . wouldn't a tea house be nice in the shop on the corner?
+. Wouldn't it be great if somebody opened a shop on the corner?
 
 @ en
 = The cinema shows films on Friday nights only.
@@ -500,6 +515,7 @@
 . Mr. Abernathy has shaved off his moustache, the pupils hardly recognised their head.
 . Mr. Abernathy was off sick and the deputy gave the speech
 . Mr. Abernathy retires in two years
+. When Mr. Abernathy retires one day, we'll all cry.
 
 @ en
 = Ludmila is the captain of the volleyball team.
@@ -516,6 +532,7 @@
 . Ludmila's volleyball team has a new coach now, she stays captain.
 . Ludmila sat out the match with a cold and Ines wore the captain's armband
 . Ludmila says this will be her last season as captain
+. What if somebody else were captain instead of Ludmila?
 
 @ en
 = Dr. Farrow treats my back.
@@ -548,6 +565,7 @@
 . The neighbour got his building permit today, ours is still at the council.
 . the city promised the building permit for next week
 . the city wants yet another drawing before we get the permit
+. If we already had the building permit, the cranes would be here.
 
 @ en
 = The contract with Voltaris is being negotiated.
@@ -595,6 +613,7 @@
 . The mail server has more memory now.
 . we'll move the mail server to Linux in the summer
 . the mail server had to be restarted twice today
+. Suppose the mail server ran on Linux, would you still be able to look after it?
 
 @ en
 = The reports are written in Word.
@@ -640,6 +659,7 @@
 . The mobile app got new icons in yesterday's update.
 . The mobile app has a new icon now.
 . the dark theme for the mobile app is planned for spring
+. Has the app got a dark theme yet?
 
 @ en
 = Passwords are reset by calling the help desk.
@@ -684,6 +704,7 @@
 . A member asked why he can't invite guests.
 . We have two new admins since Tuesday.
 . normal users will be able to invite guests in version 5
+. If everybody could invite guests, the place would be full.
 
 @ en
 = Meetings must have an agenda.
@@ -743,6 +764,7 @@
 . Freya isn't afraid of cats any more.
 . Freya wants to do a course to get over her fear of dogs
 . Freya looked at the neighbour's dog through the window
+. Freya over her fear of dogs? No, somebody made that up.
 
 @ en
 = Ambrose doesn't talk to his brother.
@@ -788,6 +810,7 @@
 . The hotel was full last July too.
 . The hotel has rooms again in August.
 . somebody might still cancel at the hotel in July
+. If a room comes free in July, call me.
 
 @ en
 = Oona is saving for a camper.
@@ -850,6 +873,7 @@
 . Our band has a new drummer now.
 . Greta couldn't make the rehearsal, so we played without her
 . Greta might leave our band when she goes to college
+. No, Greta has not left our band, that was a misunderstanding.
 
 @ en
 = The Hendersons live next door.
@@ -865,6 +889,7 @@
 . The Hendersons have a new car since last week.
 . the Hendersons are away for two weeks and we water their plants
 . the Hendersons are thinking about selling
+. What if the Hendersons moved away, who would feed the cat?
 
 @ en
 = Milk is delivered on Wednesdays.
@@ -895,6 +920,7 @@
 . Rosario ya no trabaja los lunes, la peluquería cierra ese día.
 . Rosario quiere abrir su propia peluquería algún día
 . Rosario hoy no trabajó, tenía médico
+. Imagínate que Rosario dejara la peluquería, ¿quién me cortaría el pelo?
 
 @ es
 = Anselmo vive en Murcia.
@@ -911,6 +937,7 @@
 . Anselmo ha cambiado de piso, pero sigue en Murcia.
 . Anselmo pasa la semana en Madrid por un curso
 . a Anselmo le gustaría mudarse a Valencia cuando se jubile
+. ¿Es verdad que Anselmo se ha mudado de Murcia?
 
 @ es
 = Mi abuela conduce.
@@ -927,6 +954,7 @@
 . Mi abuela tiene un coche nuevo desde ayer.
 . hoy a mi abuela la llevé yo, tenía el coche en el taller
 . mi abuela dice que a los noventa dejará de conducir
+. Si mi abuela dejara de conducir, tendríamos que llevarla nosotros.
 
 @ es
 = Fermín fuma.
@@ -943,6 +971,7 @@
 . Fermín ya no fuma dentro de casa, ahora sale al balcón.
 . Fermín quiere dejar de fumar en enero
 . Fermín no fumó en toda la cena porque estaba su madre
+. Si Fermín hubiera dejado de fumar, no estaría siempre en el balcón.
 
 @ es
 = La tienda acepta solo efectivo.
@@ -1020,6 +1049,7 @@
 . Basilio y Nerea se han apuntado juntos a clases de baile.
 . Basilio y Nerea discutieron, pero ya hicieron las paces
 . Basilio quiere pedirle matrimonio a Nerea en verano
+. Dicen que Basilio y Nerea lo han dejado, pero es mentira.
 
 @ es
 = La página web la mantiene una agencia.
@@ -1097,6 +1127,7 @@
 . Eulogio entrena al equipo los jueves ahora, ya no los martes.
 . Eulogio estaba enfermo y el partido lo dirigió su ayudante
 . Eulogio se irá al final de la temporada
+. ¿Y si Eulogio dejara de ser el entrenador?
 
 @ pt
 = A Celeste trabalha nos correios.
@@ -1113,6 +1144,7 @@
 . A Celeste agora entra às sete nos correios.
 . a Celeste quer mudar de trabalho no próximo ano
 . a Celeste hoje ficou em casa com febre
+. Imagina que a Celeste saía dos correios, quem nos trazia as cartas?
 
 @ pt
 = O Anselmo mora em Faro.
@@ -1129,6 +1161,7 @@
 . O Anselmo mudou de rua, mas não saiu de Faro.
 . o Anselmo está uma semana em Lisboa em trabalho
 . o Anselmo gostava de voltar para o Norte um dia
+. Se o Anselmo um dia deixar Faro, fico com a casa dele.
 
 @ pt
 = O meu pai fuma cachimbo.
@@ -1145,6 +1178,7 @@
 . O meu pai mudou de tabaco para o cachimbo.
 . o meu pai promete largar o cachimbo no Ano Novo
 . o meu pai não fumou no hospital
+. O meu pai deixou de fumar? Quem me dera.
 
 @ pt
 = A Leonilde e o Abílio namoram.
@@ -1161,6 +1195,7 @@
 . A Leonilde já não trabalha aos sábados, assim passa mais tempo com o Abílio.
 . a Leonilde e o Abílio querem casar em setembro
 . a Leonilde foi ao cinema sem o Abílio
+. Dizem que a Leonilde e o Abílio se separaram, mas não é verdade.
 
 @ pt
 = A impressora do escritório está avariada.
@@ -1284,6 +1319,7 @@
 . A Hermínia tem um novo secretário na junta.
 . a Hermínia vai deixar a junta nas próximas eleições
 . a Hermínia estava doente e o vice assinou os papéis
+. E se a Hermínia deixasse de ser presidente da junta?
 
 @ pt
 = O Zeferino não pode levantar pesos.
@@ -1314,6 +1350,7 @@
 . Ignatius starts at ten now instead of nine, the night is long enough.
 . Ignatius swapped shifts and worked a day for once
 . Ignatius wants a job with normal hours
+. Suppose Ignatius switched to days, would he see his kids more?
 
 @ en
 = Dorothea rents a room from Mr. Pym.
@@ -1345,6 +1382,7 @@
 . Cosmo has a new trumpet now.
 . Cosmo didn't touch his trumpet all week, he had a split lip
 . Cosmo would like to learn the piano instead
+. If Cosmo ever gave up the trumpet, the neighbours would throw a party.
 
 @ en
 = Isolde has long hair.
@@ -1361,6 +1399,7 @@
 . Isolde wears her long hair in a plait now.
 . Isolde wants to have her hair cut short for the summer
 . Isolde wore her hair up for the wedding
+. Imagine Isolde with short hair!
 
 @ en
 = Balthasar is allergic to cats.
@@ -1420,6 +1459,7 @@
 . Our company has moved to another floor, in the same house in Bristol.
 . the company is thinking about moving to Cardiff
 . the whole company was in Bath today for the outing
+. What if our company left Bristol?
 
 @ en
 = I'm single.
@@ -1476,6 +1516,7 @@
 . I lent my sister 200 dollars.
 . I paid Kenji's brother back today, Kenji himself has to wait.
 . I'll pay Kenji back on payday
+. If I'd paid Kenji back already, he wouldn't be calling me.
 
 @ en
 = I use a wheelchair.
@@ -1551,6 +1592,7 @@
 . The ferry takes bikes for two euros.
 . The ferry runs every hour now, for people on foot and bicycles.
 . a new ferry that takes cars is planned for 2030
+. Does the ferry take cars by now?
 
 @ en
 = The lake is too dirty to swim in.
@@ -1608,6 +1650,7 @@
 . The report on noise is out.
 . The report on air quality is out now, the one on water takes longer.
 . the report on water quality should be done by Friday
+. As soon as the report on water quality is finished, I'll send it to you.
 
 @ en
 = Feature flags are kept in a text file.
@@ -1637,6 +1680,7 @@
 . The payment job runs every five minutes now.
 . Ravi thinks he knows how to fix the payment job
 . I ran the payment job by hand today
+. If the payment job stopped crashing I could finally sleep.
 
 @ en
 = New versions are tested by hand.
@@ -1694,6 +1738,7 @@
 . Our site has a new start page now, the testers like it.
 . our site goes public in two weeks
 . we showed our site to a journalist for five minutes
+. Suppose we opened the site to everybody, could the servers take it?
 
 @ en
 = Customers can call us at the weekend.
@@ -1763,6 +1808,7 @@
 . Alma has a favourite cartoon.
 . Alma may stay up until eight now.
 . Alma was allowed to watch the final on Wednesday, as an exception
+. What if Alma were allowed to watch TV every day?
 
 @ en
 = Linus goes to judo on Tuesdays.
@@ -1793,6 +1839,7 @@
 . Meriel had a cold and only moved her lips.
 . The Larks sing in the parish hall in new dresses now, Meriel has hers already.
 . Meriel lost her voice and only listened this time
+. Meriel hasn't left the Larks, whoever told you that is wrong.
 
 @ en
 = The data team uses Tableau.
@@ -1807,6 +1854,7 @@
 . One chart in Tableau was wrong.
 . The data team has two new members since May.
 . the data team is trying out another tool
+. Suppose the data team dropped Tableau, what would they use?
 
 @ es
 = Ramiro toca en una orquesta.
@@ -1823,6 +1871,7 @@
 . Ramiro ya no da clases, solo toca en la orquesta.
 . Ramiro hoy no tocó, se cortó un dedo
 . Ramiro piensa dejar la orquesta cuando nazca la niña
+. Si Ramiro dejara la orquesta, tendría las noches libres.
 
 @ es
 = Mi vecina Pura está de baja.
@@ -1882,6 +1931,7 @@
 . Mandé la factura al cliente a mediodía.
 . El otro informe ya está entregado, este no.
 . el informe lo termino mañana
+. En cuanto esté terminado el informe te lo mando.
 
 @ es
 = La oficina cierra en agosto.
@@ -1925,6 +1975,7 @@
 . O Baltasar tem uma bateria nova.
 . o Baltasar partiu uma baqueta a meio do concerto
 . o Baltasar quer sair da banda no fim do ano
+. E se o Baltasar saísse da banda, quem cantava?
 
 @ pt
 = A minha irmã está de licença de maternidade.
@@ -2011,6 +2062,7 @@
 . O Adérito trocou uma noite com o colega.
 . O Adérito tem uma lanterna nova para as noites na fábrica.
 . o Adérito trocou o turno e foi ao casamento da filha
+. O Adérito já não é o guarda-noturno? Não, isso é boato.
 
 # From here on, the way it is told in a conversation: the name comes first, the news in the next sentence.
 @ en
@@ -2027,6 +2079,7 @@
 . Quentin phoned. He can't make it tonight, he has to work late.
 . Quentin is in another department of the council now.
 . Quentin would like to leave the council and open a bar
+. Would Quentin be happier if he left the city council?
 
 @ en
 = Harriet lives with her parents.
@@ -2059,6 +2112,7 @@
 . My uncle Desmond doesn't keep chickens any more, only the sheep.
 . Desmond says he'll sell the sheep when he turns seventy
 . a neighbour looked after Desmond's sheep for the weekend
+. If Uncle Desmond sold the sheep, the meadow would grow wild.
 
 @ en
 = Orla is on a diet.
@@ -2091,6 +2145,7 @@
 . Milan has paid the rent for our flat until June.
 . Milan goes home to his parents for Christmas
 . Milan will probably move out when he has his degree
+. Suppose Milan moved out, could we get more rent for the flat?
 
 @ en
 = Zadie doesn't eat gluten.
@@ -2120,6 +2175,7 @@
 . Jarvis has hired two new people for the shop.
 . Jarvis was on a course, so his deputy ran the shop today
 . will Jarvis stay manager of the shop?
+. What if Jarvis stopped being the manager tomorrow?
 
 @ en
 = I play chess online every night.
@@ -2150,6 +2206,7 @@
 . Oakline comes twice a day now.
 . we sent this one parcel by courier because it was urgent
 . we're comparing prices, maybe we'll drop Oakline
+. If we stopped working with Oakline, we'd need another supplier within a week.
 
 @ en
 = The meeting room has no screen.
@@ -2178,6 +2235,7 @@
 . The nightly import started late. Somebody had locked the table.
 . The nightly import starts at one now instead of midnight.
 . the import was done in one hour last night because the file was half empty
+. Imagine the nightly import only took ten minutes.
 
 @ en
 = The test server is down.
@@ -2222,6 +2280,7 @@
 . Rory has a new job, Felicity told me.
 . Felicity went on holiday without Rory
 . Felicity is not sure whether she wants to stay with Rory
+. Felicity and Rory have not broken up, she only went to see her mother.
 
 @ en
 = Barnaby has not met his grandson.
@@ -2250,6 +2309,7 @@
 . The neighbours have a second car. They park it in the street.
 . The parking space in front of our house has a sign now.
 . somebody parked in our space again
+. Suppose we gave up the parking space, where would the car go?
 
 @ en
 = Maximilian is in the army.
@@ -2266,6 +2326,7 @@
 . Maximilian's unit has moved to another barracks.
 . Maximilian has leave until Sunday
 . Maximilian wants to go to college after the army
+. If Maximilian left the army, what would he live on?
 
 @ en
 = Our son doesn't sleep through the night.
@@ -2324,6 +2385,7 @@
 . Candela ahora sirve las mesas de la terraza.
 . Candela libra hoy
 . Candela busca otra cosa, está harta de la barra
+. ¿Y si Candela dejara de ser camarera y montara su propio bar?
 
 @ es
 = Mis padres tienen una casa en el pueblo.
@@ -2340,6 +2402,7 @@
 . Mis padres han pintado la casa del pueblo de azul.
 . mis padres alquilaron la casa del pueblo dos semanas en agosto
 . mis padres quieren vender la casa del pueblo cuando se jubilen
+. Si mis padres vendieran la casa del pueblo, yo la compraría.
 
 @ es
 = Ulises lleva muletas.
@@ -2398,6 +2461,7 @@
 . O Hilário tem um cão agora, diz que lhe basta como companhia.
 . o Hilário tem uma amiga nova
 . o Hilário diz que há de casar aos quarenta
+. O Hilário casou-se? Não acredites em tudo o que ouves.
 
 @ pt
 = A Piedade tem uma mercearia.
@@ -2414,6 +2478,7 @@
 . A Piedade agora vende também fruta na mercearia.
 . a mercearia da Piedade fechou hoje por causa do funeral
 . a Piedade pensa vender a mercearia
+. Se a Piedade fechasse a mercearia, tínhamos de ir ao supermercado da vila.
 
 @ pt
 = Precisamos de um eletricista.
@@ -2470,6 +2535,7 @@
 . Tamsin has moved to counter three, she likes the post office much better now.
 . Tamsin has a job interview at the bakery on Thursday
 . Tamsin was off today, so the queue was endless
+. Imagine Tamsin leaving the post office, nobody would find anything there.
 @ en
 = Ruben is a waiter at the Golden Hart.
 & Ruben comes from Seville.
@@ -2482,6 +2548,7 @@
 . Ruben gets better tips at the Golden Hart since the summer.
 . Ruben would love to have his own restaurant
 . Ruben helped out in the kitchen of the Golden Hart today
+. If Ruben quit the Golden Hart, the regulars would go with him.
 @ en
 = Marit lives with her boyfriend in Oslo.
 & Marit is a marine biologist.
@@ -2506,6 +2573,7 @@
 . Hugo and Clara have moved the wedding from May to September.
 . the wedding of Hugo and Clara had to be postponed
 . Hugo forgot his engagement ring at the gym
+. Hugo and Clara called it off? That's nonsense, I had dinner with both of them.
 @ en
 = My neighbour Bram is a widower.
 & Bram keeps pigeons.
@@ -2549,6 +2617,7 @@
 . Piet forgot his insulin at the hotel.
 . Piet has a new pen for his insulin.
 . Piet forgot his insulin at home
+. If Piet didn't need insulin he'd eat cake all day.
 @ en
 = Dad is waiting for a new hip.
 & Dad was a sailor.
@@ -2625,6 +2694,7 @@
 . Aunt Philomena has a new car, she took it to church for the first time.
 . Aunt Philomena took a taxi to church this Sunday
 . the family wants Aunt Philomena to give up driving
+. What if Aunt Philomena had to stop driving?
 @ en
 = Viggo is afraid of flying.
 & Viggo is a lawyer.
@@ -2664,6 +2734,7 @@
 . My mother asked me why my sister and I don't talk.
 . My sister has moved, I heard it from an aunt.
 . I nearly called my sister yesterday
+. If my sister and I were talking, I'd ask her myself.
 @ en
 = I'm in debt with the bank.
 & My bank is in Market Street.
@@ -2682,6 +2753,7 @@
 . The brass band played in the rain on Sunday.
 . Our brass band has red jackets now.
 . I missed band practice because of the flu
+. Suppose I left the brass band, would you take over my tuba?
 @ en
 = I work nights.
 & My husband works in a bank.
@@ -2692,6 +2764,7 @@
 . I start at eleven now instead of ten in the evening.
 . I swapped with a colleague and worked today during the day
 . I've asked for day shifts from summer on
+. If I didn't work nights I could come to your parties.
 @ en
 = I'm on a waiting list for a flat.
 & My flat has no balcony.
@@ -2712,6 +2785,7 @@
 . Tibor has the room at the back now.
 . Tibor is away for three weeks
 . Tibor will leave when his course is over
+. What would Tibor do if he had to move out?
 @ en
 = I don't have a TV.
 & I have a radio in every room.
@@ -2730,6 +2804,7 @@
 . The cleaner found my ring behind the sofa.
 . The cleaner brings her own vacuum on Mondays now.
 . the cleaner came on Tuesday this week
+. Could we manage if we had no cleaner?
 @ en
 = Our cat Pudding is missing.
 & Pudding is black and white.
@@ -2851,6 +2926,7 @@
 . The gym has a new yoga teacher.
 . the yoga class was cancelled today, the teacher had a cold
 . the gym wants to drop yoga if nobody comes
+. If the gym stopped offering yoga, half the members would leave.
 @ en
 = The village school has two classes.
 & The village school has a garden.
@@ -2859,6 +2935,7 @@
 . One of the two classes of the village school went to the zoo.
 . The village school has a new playground.
 . the council is debating whether to add a third class
+. Suppose the village school closed, how far would the kids have to travel?
 @ en
 = The mayor is Mrs. Oduya.
 & Mrs. Oduya studied medicine.
@@ -2871,6 +2948,7 @@
 . Mrs. Oduya has a new deputy at the town hall.
 . Mrs. Oduya was away and her deputy cut the ribbon
 . Mrs. Oduya isn't going to run again
+. If Mrs. Oduya weren't mayor, the new road would never have been built.
 @ en
 = Mr. Tran is our maths teacher.
 & Mr. Tran rides a racing bike.
@@ -2927,6 +3005,7 @@
 . Paloma spoke for the works council at the meeting.
 . The works council meets on Mondays now, Paloma told me.
 . Paloma isn't going to stand for the works council again
+. Paloma has not left the works council, that was a typo in the newsletter.
 @ en
 = Idris is suspended.
 & Idris is a striker.
@@ -2971,6 +3050,7 @@
 . The billing service has its own server now.
 . we'll upgrade the billing service to Java 21 next quarter
 . the test version of the billing service runs on Java 21
+. What would break if the billing service moved off Java 11?
 @ en
 = The deploy pipeline is broken.
 & Our code is in one repository.
@@ -2991,6 +3071,7 @@
 . I restarted Jenkins twice today
 . Jenkins was updated yesterday, the builds are a bit faster now.
 . we're trying out another build tool on one project
+. Suppose we stopped using Jenkins, how long would the switch take?
 @ en
 = The customer database is hosted in our own basement.
 & We have three thousand customers.
@@ -3001,6 +3082,7 @@
 . The basement with the customer database gets too hot in summer.
 . The customer database in our basement has bigger disks now.
 . the customer database moves to the cloud in autumn
+. What if the customer database weren't in the basement when the next flood comes?
 @ en
 = The admin panel is slow.
 & The admin panel has a map.
@@ -3038,6 +3120,7 @@
 . Somebody opened a ticket about the legacy API.
 . The legacy API is on a smaller server now, its users didn't notice.
 . we want to switch off the legacy API at the end of the year
+. If nobody used the legacy API, we could delete half of the code.
 @ en
 = The staging server is shared with the design team.
 & The design team sits on the third floor.
@@ -3074,6 +3157,7 @@
 . The feature freeze started on Monday, until then I got two in.
 . we let one tiny feature through in spite of the freeze
 . the freeze ends on Monday
+. After the feature freeze is over, I'll merge your branch.
 @ en
 = Only Mateus knows the root password.
 & Mateus is on the infrastructure team.
@@ -3118,6 +3202,7 @@
 . I asked HR which gym the company pays for.
 . The gym has become more expensive, luckily that's not our problem at this company.
 . the company may stop paying for the gym
+. If the company stopped paying for the gym, I'd still go.
 @ en
 = We work from home on Fridays.
 & We have lunch together on Thursdays.
@@ -3127,6 +3212,7 @@
 . On Mondays we all come to the office from now on.
 . I went to the office this Friday because of the noise at home
 . the boss would like us to be in the office on Fridays again
+. What if we stopped working from home on Fridays?
 @ en
 = The company has a hiring freeze.
 & The company has 300 employees.
@@ -3222,6 +3308,7 @@
 . Gwen found a mistake in the newsletter.
 . Gwen sends the newsletter on Thursdays from now on.
 . Gwen was away, so I sent this one newsletter
+. Suppose Gwen no longer sent the newsletter, who would do it?
 @ en
 = The warehouse is guarded at night.
 & The warehouse has six gates.
@@ -3230,6 +3317,7 @@
 . The guard at the warehouse caught a fox.
 . The warehouse has a new guard at night since the first.
 . the guard fell asleep last night
+. Imagine nobody guarded the warehouse for one night.
 @ en
 = Helmets are voluntary on the site.
 & Lunch on the site is at noon.
@@ -3340,6 +3428,7 @@
 . I bought sun cream for Crete
 . We have changed the hotel in Crete, the flights are the same.
 . we may have to cancel Crete if grandma gets worse
+. If we cancelled Crete now, we'd lose the deposit.
 @ en
 = We don't know who will look after the dog in May.
 & The dog is afraid of cats.
@@ -3413,6 +3502,7 @@
 . Archie has new glasses, with a red frame.
 . Archie forgot his glasses at home
 . Archie would like contact lenses
+. If Archie didn't need glasses he could become a pilot.
 @ en
 = Dagny has never been abroad.
 & Dagny keeps a diary.
@@ -3435,6 +3525,7 @@
 . Paco tiene turno de noche en la gasolinera desde el lunes.
 . Paco quiere dejar la gasolinera
 . Paco hoy tiene libre
+. ¿Y si Paco dejara la gasolinera?
 @ es
 = Milagros vive en un quinto sin ascensor.
 & Milagros es costurera.
@@ -3468,6 +3559,7 @@
 . Olalla y Bruno han cambiado de coche.
 . Olalla se fue de viaje sin Bruno
 . Olalla está pensando en divorciarse
+. Olalla y Bruno no se han divorciado, eso se lo inventó la vecina.
 @ es
 = Mi hijo lleva pañales.
 & Mi hijo tiene dos años.
@@ -3537,6 +3629,7 @@
 . Manolo ahora pone tapas gratis en el bar.
 . Manolo está de vacaciones y el bar lo abre su hija esta semana
 . Manolo quiere traspasar el bar
+. Si Manolo dejara el bar, el pueblo se quedaría sin vida.
 @ es
 = Doña Úrsula es la directora del instituto.
 & Doña Úrsula es profesora de latín.
@@ -3546,6 +3639,7 @@
 . Doña Úrsula castigó a tres alumnos.
 . Doña Úrsula ha cambiado el horario del instituto.
 . Doña Úrsula se jubila en dos años
+. ¿Ya no es directora doña Úrsula? No, eso no es cierto.
 @ es
 = Trini cuida a los niños por la tarde.
 & Trini estudia enfermería.
@@ -3574,6 +3668,7 @@
 . Se ha roto una de las cintas de la copia.
 . Las cintas de la copia de seguridad se guardan ahora en otro edificio.
 . pensamos dejar las cintas y hacer la copia en la nube
+. Imagina que la copia de seguridad ya no se hiciera en cintas.
 @ es
 = La aplicación solo está en inglés.
 & La aplicación pesa 80 megas.
@@ -3601,6 +3696,7 @@
 . Correos Luna recoge los paquetes a las seis desde ahora.
 . un pedido urgente lo llevé yo en coche
 . estamos mirando otra empresa para los envíos
+. Si Correos Luna no hiciera los envíos, saldría más caro.
 @ es
 = Hay que fichar al entrar en la oficina.
 & La oficina abre a las siete.
@@ -3656,6 +3752,7 @@
 . Mis abuelos me han dejado la habitación grande.
 . dormí en casa de un amigo
 . quiero irme de casa de mis abuelos cuando acabe la carrera
+. Si ya no viviera con mis abuelos, los echaría de menos.
 @ es
 = Genoveva y Lucio no se hablan.
 & Lucio es carpintero.
@@ -3678,6 +3775,7 @@
 . O Hélder agora faz o turno da noite na bomba.
 . o Hélder quer sair da bomba de gasolina
 . o Hélder trocou o turno de hoje
+. Imagina que o Hélder deixava a bomba de gasolina.
 @ pt
 = A Graça vive em Coimbra.
 & A Graça é enfermeira.
@@ -3689,6 +3787,7 @@
 . A Graça mudou de casa em Coimbra, agora vive ao pé do rio.
 . a Graça vai mudar-se para Aveiro no verão
 . a Graça passou a semana no Algarve
+. Se a Graça deixasse Coimbra, vendia a casa.
 @ pt
 = O Nelson está preso.
 & O Nelson tem um irmão gémeo.
@@ -3754,6 +3853,7 @@
 . O meu turno esta semana é de noite.
 . Este mês os turnos começam uma hora mais cedo.
 . pedi para sair dos turnos, ainda não responderam
+. Se eu não trabalhasse por turnos, jantava sempre em casa.
 @ pt
 = O elevador do prédio está parado.
 & O prédio tem oito andares.
@@ -3800,6 +3900,7 @@
 . A Dra. Salomé vacinou o mais novo.
 . A Dra. Salomé mudou o consultório para a rua de cima.
 . a Dra. Salomé estava de férias e atendeu-nos um colega
+. E se a Dra. Salomé deixasse de ser a nossa pediatra?
 @ pt
 = A creche do bairro não tem vagas.
 & A creche do bairro fecha às seis.
@@ -3826,6 +3927,7 @@
 . Falta uma tarefa no Trello.
 . O quadro no Trello tem agora cores novas.
 . queríamos experimentar outra coisa em vez do Trello
+. Se a equipa deixasse o Trello, usava o quê?
 @ pt
 = O site não funciona no telemóvel.
 & O site tem uma loja.
@@ -3916,6 +4018,7 @@
 . Kees missed the bus to school.
 . Kees' bus leaves ten minutes earlier now.
 . Kees's father drove him to school today
+. If Kees didn't take the bus, he'd have to get up at six.
 @ en
 = The build agents run Ubuntu 20.
 & The build agents have eight cores.
@@ -3924,6 +4027,7 @@
 . one of the build agents ran out of disk
 . We have two more build agents now, set up like the others.
 . we'll rebuild the agents with a newer Ubuntu soon
+. What if the build agents ran a newer Ubuntu?
 @ en
 = The web shop is on version 3.
 & The web shop takes orders from Norway.
@@ -3943,6 +4047,7 @@
 . The support team had 90 calls today, the phone never stopped.
 . The support team works until eight now, so the phone rings longer.
 . the phones of the support team were dead for an hour
+. Suppose the support team stopped answering the phone, would customers write instead?
 @ en
 = We buy our coffee beans from Hartwig.
 & We buy our tea from Hartwig.
@@ -3971,6 +4076,7 @@
 . Nordstar wants a photo of the car.
 . Nordstar has raised the price for the car this year.
 . I asked two other insurers for a price for the car
+. Would it be cheaper if the car weren't insured with Nordstar?
 @ en
 = My phone is a Fairline 4.
 & I have two email addresses.
@@ -3989,6 +4095,7 @@
 . Teleso raised the price of our internet.
 . Teleso made our internet twice as fast last week.
 . I'm so fed up with Teleso that I'll switch when the contract ends
+. If we left Teleso, we'd lose the old number.
 @ en
 = The stand-up is held in the kitchen.
 & The stand-up takes ten minutes.
@@ -4014,6 +4121,7 @@
 . The band blew a fuse in Tom's garage.
 . Tom's garage has a carpet now, so the band sounds better.
 . we rehearsed at the school this time, Tom's garage was flooded
+. What if the band couldn't rehearse in Tom's garage any more?
 @ en
 = The spare key is under the flowerpot.
 & The flowerpot is next to the door.
@@ -4039,6 +4147,7 @@
 . The castle wants the guest list for the wedding.
 . The wedding is in June now, the castle was happy to change it.
 . if the castle gets too expensive, the wedding will be at the farm
+. Suppose the wedding weren't in the castle, would the guests mind?
 @ en
 = Grandpa's dog is called Bismarck.
 & Grandpa's goat is called Olga.
@@ -4063,6 +4172,7 @@
 . Marlon let in five goals.
 . Marlon has new gloves for Saturday's match.
 . Marlon had flu and somebody else was in goal
+. If Marlon weren't the goalkeeper we'd have lost every match.
 @ en
 = Yara earns 14 euros an hour.
 & Yara studies in the evenings.
@@ -4139,6 +4249,7 @@
 . Joris took photos of his boat for the advert.
 . Joris has washed the boat and put new pictures of it online.
 . somebody looked at Joris's boat, but he didn't buy it
+. If Joris sold the boat he could pay for the roof.
 @ en
 = The company wants to go public.
 & The company makes hearing aids.
@@ -4185,6 +4296,7 @@
 . The guesthouse of my aunt is full this weekend.
 . My aunt takes dogs in her guesthouse now.
 . my aunt closed the guesthouse for two weeks to paint it
+. Imagine my aunt closed her guesthouse, she'd be bored within a week.
 @ en
 = Stellan coaches the youth team.
 & Stellan is a policeman.
@@ -4194,6 +4306,7 @@
 . Stellan took the youth team to a tournament.
 . Stellan's youth team trains on Fridays from now on.
 . Stellan wants to stop coaching when his son leaves the team
+. Stellan stopped coaching the youth team? No, you mean his brother.
 @ en
 = Tova has a crush on Emil.
 & Emil has a crush on Tova's sister.
@@ -4281,6 +4394,7 @@
 . An estate agent showed people round the village pub.
 . The price of the village pub has dropped, still nobody wants it.
 . a couple from the city looked at the village pub
+. If somebody bought the village pub, would it still be a pub?
 @ en
 = Our street is being dug up.
 & Our street has 40 houses.
@@ -4306,6 +4420,7 @@
 . Remedios compró medio kilo de manteca.
 . Remedios compra la manteca en otra tienda ahora.
 . Remedios frió hoy con aceite porque no quedaba manteca
+. Si Remedios no cocinara con manteca, no sabría igual.
 @ es
 = Los niños comen en el comedor del colegio.
 & Los niños salen del colegio a las cinco.
@@ -4331,6 +4446,7 @@
 . MySQL se quedó sin espacio en el proyecto.
 . La base MySQL del proyecto está ahora en otro servidor.
 . en primavera queremos pasar el proyecto a otra base de datos
+. ¿Qué pasaría si el proyecto dejara de usar MySQL?
 @ es
 = Las clases de cerámica son en el sótano.
 & Las clases de cerámica cuestan 30 euros.
@@ -4410,6 +4526,7 @@
 . A Celpa agora entrega o papel às terças.
 . a Celpa atrasou-se e comprámos papel na loja
 . andamos a pedir preços a outros fornecedores de papel
+. Se a Celpa deixasse de ser a nossa fornecedora, a luz ficava mais cara?
 @ pt
 = A base de dados corre em Oracle.
 & A base de dados tem dois terabytes.
@@ -4427,6 +4544,7 @@
 . Na garagem do Quim faltou a luz durante o ensaio.
 . O Quim pôs um aquecedor na garagem para os ensaios.
 . desta vez o grupo ensaiou na escola
+. E se o grupo deixasse de ensaiar na garagem do Quim?
 @ pt
 = A Lina quer ser astronauta.
 & A Lina tem um telescópio.
@@ -4483,6 +4601,7 @@
 > Matteo tried it pink once and never looked back.
 . Matteo sent his steak back because it was bloody.
 . Matteo buys his steak at another butcher now.
+. If Matteo stopped eating steak, his butcher would go broke.
 @ en
 = Agatha listens to nothing but jazz.
 & Agatha has a record player.
@@ -4499,6 +4618,7 @@
 . Otis met a deer on his run before breakfast.
 . Otis runs through the park now, no longer along the road.
 . Otis stayed in bed this morning instead of running, it was pouring
+. What if Otis stopped running in the morning and slept in?
 @ en
 = Selene reads the news on paper.
 & Selene reads novels on her tablet.
@@ -4535,6 +4655,7 @@
 . Mirela was woken up twice, being on call is no fun.
 . Mirela got a second phone for her week on call.
 . Mirela swapped tonight's call with Jon, just for tonight
+. If Mirela weren't on call this week, she'd be at the lake.
 @ en
 = Dorian is our contact at the city council.
 & Dorian is a keen gardener.
@@ -4553,6 +4674,7 @@
 . Fatima praised Gregor in front of everyone.
 . Fatima has a bigger office now, Gregor sits right in front of it.
 . Fatima is thinking about leaving, then Gregor would get another boss
+. Suppose Fatima weren't Gregor's boss, would they be friends?
 @ en
 = The deadline for the brochure is Wednesday.
 & The brochure has twelve pages.
@@ -4590,6 +4712,7 @@
 . I can't find anything in Confluence.
 . Our Confluence has a new start page now.
 . I'd like to move our docs out of Confluence one day
+. What if our docs weren't in Confluence but next to the code?
 @ en
 = The robot has three wheels.
 & The robot vacuums and mops.
@@ -4653,6 +4776,7 @@
 . Bo and I had the car repaired, we split the bill.
 . Bo needed the car all day, so I took the train
 . I'd like to have a car of my own
+. If Bo and I didn't share a car, we'd both take the train.
 @ en
 = My therapist is Dr. Quist.
 & I see my therapist on Tuesdays.
@@ -4678,6 +4802,7 @@
 . Oldenburg Savings sent me a new card.
 . Oldenburg Savings has a new app, it works well.
 . I'm thinking of changing banks
+. If I changed banks, I'd get a better rate.
 @ en
 = I have a season ticket for the opera.
 & I have a season ticket for the train.
@@ -4686,6 +4811,7 @@
 . I gave my opera seat to a friend for one evening.
 . My seat at the opera is in row five now, with the same season ticket.
 . I couldn't go to the opera, so I gave my seat to a friend for the evening
+. Imagine I gave up my season ticket, my mother would never forgive me.
 @ en
 = I'm learning the ukulele.
 & I'm a dental technician.
@@ -4695,6 +4821,7 @@
 . I practised the ukulele until my fingers hurt.
 . I have a new teacher for the ukulele.
 . I haven't touched my ukulele this week
+. If I stopped learning the ukulele, nobody would notice.
 @ en
 = I have a beard.
 & My father has a moustache.
@@ -4704,6 +4831,7 @@
 . My daughter pulled my beard.
 . I trim my beard every week now.
 . my wife wants me to shave
+. What would I look like without the beard?
 @ en
 = I am the oldest in my running group.
 & My running group meets in the park.
@@ -4835,6 +4963,7 @@
 . Rubí vio amanecer mientras corría.
 . Rubí corre ahora por la playa, no por el parque.
 . Rubí hoy no corrió, le dolía la rodilla
+. Si Rubí dejara de correr, no dormiría.
 @ es
 = Nicanor está en Berlín esta semana.
 & Nicanor es periodista.
@@ -4895,6 +5024,7 @@
 . Bea dejó el coche sin gasolina.
 . Bea y yo salimos ahora a las siete.
 . Bea necesitaba el coche y yo fui en metro
+. Si ya no compartiera coche con Bea, iría en tren.
 @ es
 = Llevo barba.
 & Mi hermano es barbero.
@@ -5007,6 +5137,7 @@
 . A Judite deixou o carro sem gasolina.
 . A Judite e eu mandámos pintar o carro.
 . a Judite precisou do carro, fui a pé
+. Se eu deixasse de partilhar o carro com a Judite, ia de comboio.
 @ pt
 = Uso barba.
 & O meu irmão é barbeiro.
@@ -5015,6 +5146,7 @@
 . A minha filha puxou-me a barba.
 . Comprei uma máquina nova para aparar a barba.
 . talvez corte a barba no verão
+. Como é que eu ficava sem barba?
 @ pt
 = Há greve nos comboios.
 & Os comboios são verdes.
@@ -5085,6 +5217,7 @@
 . Corin had two hundred parcels today, he fell asleep on the sofa
 . Corin has a new route, more hills but fewer dogs
 . Corin's cousin quit the parcel job after three days
+. If Corin stopped delivering parcels, he'd miss the dogs on his round.
 
 @ en
 = Maeve is seven months pregnant.
@@ -5127,6 +5260,7 @@
 . we ordered four more cubic metres of wood for the winter
 . the stove needs a new seal, it smokes a bit
 . our neighbours had a heat pump put in
+. What if we stopped heating with wood?
 
 @ en
 = Anselma is married to Curt.
@@ -5191,6 +5325,7 @@
 . Joss painted the houseboat green
 . Joss moved the houseboat to the other side of the canal
 . Joss's neighbour sold his houseboat
+. If Joss sold the houseboat, where would he live?
 
 @ en
 = The report is missing two chapters.
@@ -5212,6 +5347,7 @@
 . Hattie's internet was down on Wednesday, she had to go to the library
 . Hattie has a proper desk at home now for her Wednesdays
 . Hattie's boss works from home on Mondays
+. Suppose Hattie came to the office on Wednesdays too, is there a desk for her?
 
 @ en
 = Uncle Lars has a sailing boat.
@@ -5254,6 +5390,7 @@
 . we had to wait forty minutes at Rosa's today
 . Rosa's has a new cook, the soup was great today
 . I couldn't come to Rosa's today because of a call
+. If the team stopped eating at Rosa's, she'd have to close.
 
 @ en
 = Ambra is on antibiotics.
@@ -5317,6 +5454,7 @@
 . Pavel left his crumbs all over the desk again, Nell was furious
 . Nell and Pavel got a bigger desk
 . Pavel's brother works here too now
+. Would Nell and Pavel get more done if they didn't share a desk?
 
 @ en
 = The dog isn't house-trained yet.
@@ -5370,6 +5508,7 @@
 . Vikram's train was forty minutes late again
 . Vikram has a new season ticket for the train
 . Vikram's wife drives to work
+. If Vikram didn't commute by train he'd never read a book.
 
 @ en
 = The heating is off until October.
@@ -5391,6 +5530,7 @@
 . Joanie lost her voice, so the Rust Buckets cancelled two shows
 . the Rust Buckets have a new drummer
 . Joanie wrote three new songs for the Rust Buckets
+. Joanie has not left the Rust Buckets, she just missed two concerts.
 
 @ en
 = The kitchen tap drips.
@@ -5443,6 +5583,7 @@
 . Fergal's band played until two at the Anchor on Saturday
 . the Anchor got a new stage, Fergal is over the moon
 . the Crown stopped having live music
+. What if the Anchor didn't let Fergal's band play any more?
 
 @ en
 = My laptop is being repaired.
@@ -5506,6 +5647,7 @@
 . Isla watched a whole film in Norwegian
 . Isla has a new Norwegian teacher
 . Isla's friend is learning English
+. If Isla gave up Norwegian now, two years would be wasted.
 
 @ en
 = The front door code is 4812.
@@ -5537,6 +5679,7 @@
 . Janek packed ninety orders yesterday
 . Janek has a new packing table
 . the returns are done by Lotta now
+. Suppose Janek didn't pack the orders, who would?
 
 @ en
 = Gudrun doesn't drink alcohol.
@@ -5639,6 +5782,7 @@
 . Lena found two bugs in my database change
 . Lena is away until Monday, so database changes have to wait
 . Arno reviews the frontend changes now
+. What if Lena were too busy to review the database changes?
 
 @ en
 = The sensor in the greenhouse sends a value every minute.
@@ -5720,6 +5864,7 @@
 . a Quique le robaron una pizza anoche
 . Quique reparte ahora también en el barrio de al lado
 . el primo de Quique dejó de repartir
+. Si Quique dejara de repartir pizzas, podría estudiar más.
 
 @ es
 = Marisa está embarazada.
@@ -5835,6 +5980,7 @@
 . Montse nos ha reunido a todos por el proyecto
 . Montse tiene un asistente nuevo en el proyecto
 . la página web la dirige ahora Iker
+. ¿Quién llevaría el proyecto si Montse lo dejara?
 
 @ es
 = No nos dejan tener perro en el piso.
@@ -5886,6 +6032,7 @@
 . o Tiago tem três exames em Braga esta semana
 . o Tiago mudou de quarto em Braga
 . a namorada do Tiago acabou o curso
+. Se o Tiago não estudasse em Braga, via-o mais vezes.
 
 @ pt
 = A máquina de lavar loiça está avariada.
@@ -5918,6 +6065,7 @@
 . o restaurante do Rogério esteve cheio no sábado
 . o Rogério mudou a ementa do restaurante
 . o irmão do Rogério vendeu o café
+. Se o Rogério vendesse o restaurante, ia viver para a praia.
 
 @ pt
 = A Íris tem medo de andar de avião.
@@ -6023,6 +6171,7 @@
 . Rowena got the mayor out of a tricky interview yesterday
 . Rowena says the mayor will run again
 . the mayor has a second assistant now
+. If Rowena weren't the mayor's assistant, nothing would get done there.
 
 @ en
 = Our cat only eats fish.
@@ -6095,6 +6244,7 @@
 . Beatrix sold two watercolours at the fair
 . Beatrix has bought better paper for her watercolours
 . Beatrix's teacher has stopped painting
+. If Beatrix ever stopped painting I'd be worried.
 
 @ en
 = The village shop is run by the Pattersons.
@@ -6105,6 +6255,7 @@
 . the Pattersons have started to sell fresh bread in the village shop
 . Mr. Patterson was grumpy again in the shop
 . the Pattersons' daughter opened a shop in town
+. Suppose the Pattersons gave up the village shop, would anybody take it over?
 
 @ en
 = I drink my coffee with milk.
@@ -6166,6 +6317,7 @@
 . Dev is still learning where everything is
 . Dev had lunch with the team on his second day
 . Jules is new in the team as well
+. Dev has not left the team, he is only on another floor this week.
 
 @ en
 = My grandparents are looking for a gardener.
@@ -6395,6 +6547,7 @@
 . eleven people came to look at our house on Saturday
 . we lowered the price of the house a little
 . the estate agent took new photos of our house
+. If our house were sold already, I'd sleep better.
 
 @ en
 = Ines is in her last year of school.
@@ -6406,6 +6559,7 @@
 . Ines has her last exams in May
 . Ines skipped school again on Friday
 . Ines's brother got his diploma yesterday
+. If Ines left school now, she'd have no diploma.
 
 @ en
 = The new app is in beta.
@@ -6478,6 +6632,7 @@
 . I spent all day on the search bug, no idea where it comes from
 . two more customers reported the search bug
 . the bug in the calendar is gone
+. Is the bug in the search fixed yet?
 
 @ en
 = Alfie is teething.
@@ -6706,6 +6861,7 @@
 . Sergio tuvo otra entrevista y no lo llamaron
 . Sergio ha cambiado la foto del currículum
 . la mujer de Sergio empieza el lunes en un banco
+. Si Sergio tuviera trabajo, no estaría aquí un martes por la mañana.
 
 @ es
 = Las entradas para la obra están a la venta.
@@ -7050,6 +7206,7 @@
 . Mercy was ill today, so there was no piano at the community centre
 . Mercy's piano class at the community centre is full now, she has a waiting list
 . Lionel asked if he could take over from Mercy one day
+. What if Mercy didn't have time to teach piano any more?
 
 @ en
 = Ike has a motorbike.
@@ -7060,6 +7217,7 @@
 . Ike let a guy from Leeds have a look at his motorbike yesterday
 . Ike put the bike in the garage for the winter
 . Ike's brother sold his motorbike last week
+. If Ike sold the motorbike, his wife would be relieved.
 
 @ en
 = Yasmin lives with two flatmates.
@@ -7118,6 +7276,7 @@
 . Aksel lost his first game for Riverside this season
 . Aksel had a fight with the chairman of Riverside, they made up over a beer
 . Riverside have moved their chess evenings to the library
+. Suppose Aksel left the Riverside club, who would take him?
 
 @ en
 = The booking site is offline.
@@ -7175,6 +7334,7 @@
 . Mrs. Adler is on holiday, a student does the bins this week
 . Mrs. Adler painted the railing last week
 . the building next door has got a new caretaker
+. If Mrs. Adler weren't our caretaker, the stairs would never be clean.
 
 @ en
 = Finn can't ride a bike.
@@ -7336,6 +7496,7 @@
 . Gema entra a las cinco en la panadería desde esta semana
 . Gema se llevó pan de la panadería para todos
 . el hermano de Gema ha dejado la panadería
+. Imagínate que Gema dejara la panadería, adiós a los bollos gratis.
 
 @ es
 = Rodrigo está lesionado.
@@ -7355,6 +7516,7 @@
 . anoche no pudimos dormir por la música del bar
 . el bar de abajo cierra ahora a las doce
 . mis suegros se han ido a una casita en las afueras
+. Si no viviéramos encima del bar, dormiríamos mejor.
 
 @ es
 = El taller de Ramón está cerrado por reformas.
@@ -7411,6 +7573,7 @@
 . a Rute agora faz as noites na farmácia
 . a Rute trouxe-me os comprimidos da farmácia
 . a colega da Rute foi despedida
+. Se a Rute deixasse a farmácia, quem me explicava os remédios?
 
 @ pt
 = O meu irmão mora connosco.
@@ -7479,6 +7642,7 @@
 . Hamish carried a piano up five floors today
 . Hamish got a bigger van at work
 . Hamish would leave the removal firm tomorrow if he found something easier
+. If Hamish left the removal firm, his back would thank him.
 = Lupita sings in a church choir.
 & Lupita is from Veracruz.
 & Lupita works at the airport kiosk.
@@ -7488,6 +7652,7 @@
 . the choir sang without Lupita on Sunday because she had a sore throat
 . Lupita has a solo in the choir at Easter
 . Lupita's cousin joined the choir
+. Suppose Lupita left the church choir, who would sing the high part?
 = Our boss is called Reinhild.
 & Our office is on the fourth floor.
 & Reinhild rides a motorbike.
@@ -7497,6 +7662,7 @@
 . Reinhild was in a foul mood today
 . our boss Reinhild is on a course until Friday, Milos is standing in for her
 . the marketing people got a new boss
+. What if Reinhild weren't our boss any more?
 = The office is on Tanner Street.
 & The office has a table football table.
 & Our office is closed on public holidays.
@@ -7506,6 +7672,7 @@
 . somebody broke a window at the office on Tanner Street
 . we had a meeting at a hotel instead of the office today
 . the boss is looking at other offices because Tanner Street is so loud
+. If the office weren't on Tanner Street, I'd have to drive to work.
 = Jolanda plays the cello.
 & Jolanda's cello is two hundred years old.
 & Jolanda teaches at a primary school.
@@ -7515,6 +7682,7 @@
 . Jolanda broke a string in the middle of the concert
 . Jolanda played the piano for once at the party
 . Jolanda wants to buy a second cello
+. Imagine Jolanda stopped playing the cello, how quiet it would be.
 = Einar has a dog called Bosse.
 & Einar lives alone.
 & Einar goes skiing every winter.
@@ -7569,6 +7737,7 @@
 . the Beetle didn't start this morning
 . I had a rental while the Beetle was being repaired
 . I washed the Beetle
+. If I didn't drive a Beetle, nobody in town would recognise me.
 = The choir meets in the old fire station.
 & The choir has forty members.
 & The old fire station has a tower.
@@ -7605,6 +7774,7 @@
 . Oskar closed the café early today because of the heat
 . Oskar hired a student for the museum café
 . the shop next to the café has a new owner
+. Suppose Oskar no longer ran the museum café, would the cake still be good?
 = Philomena has never been on a plane.
 & Philomena is seventy-three.
 & Philomena collects teapots.
@@ -7632,6 +7802,7 @@
 . Barnabas paid Greta his rent three days late
 . Barnabas is spending the week at his parents'
 . Greta and her lodger Barnabas cooked together
+. What if Barnabas moved out and Greta had the house to herself?
 = The bookshop opens on Sundays.
 & The bookshop has a reading corner.
 & The bookshop sells records as well.
@@ -7641,6 +7812,7 @@
 . the bookshop was full last Sunday
 . the bookshop was shut this Sunday because of the marathon
 . should the bookshop open on Mondays as well?
+. Would anybody notice if the bookshop didn't open on Sundays?
 = Anton is under house arrest.
 & Anton is an accountant.
 & Anton has a son in Riga.
@@ -7686,6 +7858,7 @@
 . the committee sat until midnight
 . I missed the committee meeting because of a cold
 . my wife was asked to join the committee
+. If I left the committee of the tennis club I'd have my Tuesdays back.
 = The bus stops running at ten in the evening.
 & The bus is number 14.
 & A ticket for the bus costs three euros.
@@ -7785,6 +7958,7 @@
 . Ephraim sent off two players
 . Ephraim had a cold, so somebody else refereed on Saturday
 . Ephraim says it's his last season but one
+. Ephraim quit as referee? No, that was the other league.
 = The well in the garden is dry.
 & The garden has twelve fruit trees.
 & The well is nine metres deep.
@@ -7821,6 +7995,7 @@
 . the ice hockey team lost four nil
 . the company also gave money to the handball team
 . the company is thinking about whether the ice hockey team is worth the money
+. If the company stopped sponsoring the ice hockey team, they'd have no jerseys.
 = Farouk is waiting for his asylum hearing.
 & Farouk was a chemist at home.
 & Farouk shares a room with two others.
@@ -7866,6 +8041,7 @@
 . there was a cauliflower in the vegetable box again
 . the vegetable box came a day late
 . we'll skip the vegetable box during our holiday
+. What if I cancelled the vegetable box and went to the market instead?
 = The bridge club needs a fourth player.
 & The bridge club meets in Edna's kitchen.
 & Edna makes sherry trifle.
@@ -7911,6 +8087,7 @@
 . Rasmus sold nothing at the flea market today
 . Rasmus had a different corner at the flea market this time
 . Rasmus's stall got wet
+. If Rasmus gave up his stall, where would I buy my records?
 = The contract has a mistake on page four.
 & The contract is twelve pages long.
 & The contract is with a firm in Bern.
@@ -7974,6 +8151,7 @@
 . Jorinde, our team lead, was stuck on a train
 . Pavlos ran the meeting because Jorinde had a dentist's appointment
 . Jorinde has doubts about being a team lead
+. Suppose Jorinde weren't the team lead, who would you pick?
 @ es
 = Nuria trabaja de cajera.
 & Nuria tiene un hijo de seis años.
@@ -7984,6 +8162,7 @@
 . Nuria trabajó hoy hasta las diez
 . Nuria sueña con dejar la caja
 . a la hermana de Nuria la despidieron
+. Si Nuria dejara de trabajar de cajera, tendría los sábados libres.
 = Mi tío Braulio tiene una huerta.
 & Mi tío Braulio es viudo.
 & Mi tío Braulio cocina muy bien.
@@ -8002,6 +8181,7 @@
 . hoy el equipo no entrenó por la lluvia
 . el ayuntamiento promete un campo nuevo
 . el equipo femenino entrena en otro sitio
+. ¿Y si el equipo no pudiera entrenar en el campo viejo?
 = Carmela no sabe nadar.
 & Carmela es de Soria.
 & Carmela tiene cuatro nietos.
@@ -8074,6 +8254,7 @@
 . Dalmiro olvidó anoche la pastilla y no pegó ojo
 . Dalmiro quiere dejar las pastillas
 . la mujer de Dalmiro también duerme mal
+. Si Dalmiro dejara las pastillas de golpe, no pegaría ojo.
 = El servidor está en Fráncfort.
 & El servidor cuesta 90 euros al mes.
 & El servidor tiene 64 gigas de memoria.
@@ -8119,6 +8300,7 @@
 . a Severino no le tocó nada otra vez
 . Severino olvidó comprar el boleto esta semana
 . la mujer de Severino le pide que deje la lotería
+. Dicen que Severino ha dejado la lotería, pero ayer lo vi con un billete.
 = Las reuniones son en inglés.
 & Las reuniones duran una hora.
 & El cliente es sueco.
@@ -8147,6 +8329,7 @@
 . o Celestino entrou às quatro da manhã no matadouro
 . o Celestino procura outra coisa, longe do matadouro
 . o Celestino magoou-se na mão no matadouro
+. E se o Celestino saísse do matadouro?
 = A Filipa e o Rui são vizinhos.
 & A Filipa tem um piano.
 & O Rui é polícia.
@@ -8201,6 +8384,7 @@
 . levei a renda ao senhorio num envelope
 . este mês paguei a renda três dias mais tarde
 . gostava de pagar a renda por transferência
+. Se deixássemos de pagar a renda em dinheiro, o senhorio ficava aborrecido.
 = O Simão é o capitão da equipa.
 & O Simão joga a defesa.
 & A equipa treina às quartas.
@@ -8210,6 +8394,7 @@
 . o Simão esteve lesionado e o Nuno foi capitão no domingo
 . o capitão Simão marcou de cabeça
 . o Simão quer ser capitão da seleção
+. O Simão já não é o capitão? Quem te disse isso enganou-se.
 = A Zulmira cozinha para o lar de idosos.
 & A Zulmira é minhota.
 & O lar de idosos tem trinta quartos.
@@ -8293,6 +8478,7 @@
 . yarn printed forty warnings again
 . somebody suggested moving the repo to pnpm
 . the other repo went over to npm
+. What if the repo didn't use yarn, would the install be faster?
 = CI runs on Node 18.
 & CI takes nine minutes.
 & CI runs on every pull request.
@@ -8320,6 +8506,7 @@
 . Priyanka was woken up at four by an alert
 . Kwame took Priyanka's on-call night because she had a wedding
 . Priyanka asked for fewer on-call weeks
+. If Priyanka weren't on the on-call rota, I'd be up every second night.
 = The login page is written in jQuery.
 & The login page has a dark background.
 & The login page is translated into six languages.
@@ -8338,6 +8525,7 @@
 . the deploy on Thursday took three hours
 . we skipped this Thursday's deploy because of the holiday
 . we should automate the deploys
+. Suppose we stopped deploying by hand, what would we do on Thursdays?
 = The logs are stored in Elastic.
 & The logs contain no names.
 & The logs grow by 20 gigabytes a day.
@@ -8347,6 +8535,7 @@
 . Elastic was slow today
 . we're comparing Elastic with Loki
 . the metrics were moved to another system
+. What if the logs weren't in Elastic, could we still search them?
 = The feature is behind a flag.
 & The feature lets you merge two accounts.
 & The feature was built in three weeks.
@@ -8428,6 +8617,7 @@
 . a tape was broken, so last night's backup failed
 . the tapes are kept in a bank vault
 . somebody wants to get rid of the tapes
+. If the backups didn't go to tape, where would you keep them?
 = The meeting with the investors is on Tuesday.
 & There are four investors.
 & The investors come from Singapore.
@@ -8545,6 +8735,7 @@
 . I saw Bertha when I opened the hive
 . the bees stung me while I was looking for Bertha
 . the other hive has a new queen
+. If Bertha died, the hive would raise a new queen.
 = The bank wants us to pay back the loan by May.
 & The loan was for the new roof.
 & Our bank is a small savings bank.
@@ -8599,6 +8790,7 @@
 . Thilo drove the mayor to the airport
 . Thilo was ill, so the mayor took a taxi
 . Thilo thinks about doing something else
+. Suppose Thilo weren't the mayor's driver, he'd drive a truck.
 = The baby has a cold.
 & The baby is five months old.
 & The baby has blue eyes.
@@ -8653,6 +8845,7 @@
 . some colleagues want to found a works council
 . the boss doesn't want a works council
 . the firm next door elected a works council
+. If the company had a works council, this wouldn't have happened.
 = Rafaela is in the running for the lead role.
 & Rafaela can tap dance.
 & Rafaela is from Naples.
@@ -8671,6 +8864,7 @@
 . this Sunday my parents were away, so we ate at home
 . my mother made too much food on Sunday
 . we'd like to have a Sunday to ourselves now and then
+. What if we didn't go to my parents' on Sunday for once?
 = The dam is under construction.
 & The dam will be ninety metres high.
 & The dam is in the north of the country.
@@ -8707,6 +8901,7 @@
 . Mireille celebrated her star
 . Mireille dreams of a second star
 . a tester ate at Mireille's restaurant yesterday
+. If Mireille lost her star, she'd close the restaurant.
 = I'm the only one in the family who can cook.
 & My family is from Crete.
 & I make my own pasta.
@@ -8753,6 +8948,7 @@
 . alguien rompió la rama develop
 . ¿para qué queremos la rama develop?
 . en el otro repositorio quitaron develop
+. ¿Qué pasaría si ya no usáramos la rama develop?
 = Celedonio está en paro.
 & Celedonio es soldador.
 & Celedonio vive con su madre.
@@ -8771,6 +8967,7 @@
 . la abuela pasó la Navidad con nosotros
 . la abuela no quiere salir del pueblo
 . fuimos a ver a la abuela al pueblo
+. Si la abuela ya no viviera en el pueblo, no iríamos nunca.
 = Tengo turno de noche.
 & Trabajo en un hospital.
 & Voy al trabajo en moto.
@@ -8789,6 +8986,7 @@
 . Úrsula no pudo venir, su padre tuvo una mala noche
 . Úrsula piensa buscar una residencia para su padre
 . una vecina se quedó con el padre de Úrsula para que ella saliera
+. Si Úrsula no cuidara a su padre, tendría que ir a una residencia.
 = El puente está cortado.
 & El puente es de hierro.
 & El puente cruza el Miño.
@@ -8835,6 +9033,7 @@
 . o serviço em Java ficou sem memória
 . há quem queira reescrever o serviço
 . outro serviço já corre em Go
+. E se o serviço deixasse de correr em Java?
 = Só o Fausto tem a palavra-passe do servidor.
 & O Fausto trabalha a partir de Braga.
 & O servidor fica na sala 3.
