@@ -122,3 +122,367 @@ en | {N} teaches chemistry at the grammar school. | What does {N} do for a livin
 en | {N} ordered the vegetarian menu for table four. | What does table four get to eat?; Who ordered for table four? | {N} is sitting at table four.
 
 en | {N} is stuck in Vienna because of the snow. | Why isn't {N} here yet?; Which city is {N} in right now? | {N} is looking forward to the snow.
+
+en | {N} does the bookkeeping for the riding stable. | Who looks after the stable's accounts?; What is {N}'s job at the riding stable? | {N} asked the riding stable for the accounts.
+
+en | {N} is allergic to penicillin. | Which medicine must the nurse not give {N}?; What belongs in the allergy field of {N}'s form? | {N} got a new form from the nurse.
+
+en | {N} rents the flat from {M}. | Who is {N}'s landlord?; To whom does {N} pay the rent? | {N} complained about the rent to {M}.
+
+en | The plumber can only come to {N} on Friday. | When will {N}'s tap be fixed at the earliest?; Which day does {N} have to stay in for the plumber? | {N} found a plumber in the next street.
+
+en | {N} speaks Dutch with the grandparents. | In which language do {N}'s grandparents talk to {N}?; Which language would make {N}'s grandparents feel at home? | {N} is visiting the grandparents in July.
+
+en | {N} sold the piano to pay for the roof. | Where did {N} get the money for the roof?; Does {N} still own a piano? | {N} plays the piano under the roof.
+
+en | The dentist told {N} to come back in six months. | When is {N}'s next check-up due?; Who wants to see {N} again in half a year? | {N} changed dentists six months ago.
+
+en | {N} named the new trawler after the grandmother, Ottilie. | What is painted on the bow of {N}'s trawler?; What is {N}'s grandmother called? | {N} bought the new trawler from {M}.
+
+en | {N} runs the marathon for the children's hospice. | Who gets the money that {N} raises?; Why is {N} running the marathon? | {N} finished the marathon in under four hours.
+
+en | {N} left the bank to open a bakery. | What does {N} do now?; Where was {N} employed before the bakery? | {N} went to the bank before the bakery opened.
+
+en | {N} pulled out of the relay because of a torn muscle. | Will {N} run in the relay?; What is wrong with {N}? | {N} trained for the relay with {M}.
+
+en | {N} signed the petition against the bypass. | Is {N} for or against the bypass?; Which side is {N} on in the road dispute? | {N} drives past the building site of the bypass.
+
+en | {N}'s twins start school in September. | How many children does {N} have to buy school bags for?; When will {N}'s children be first graders? | {N} works at a school since September.
+
+en | {N} fixed the leak with tape until the part arrives. | Is {N}'s leak repaired for good?; What is holding {N}'s pipe together at the moment? | {N} ordered a part for the car.
+
+en | {N} calls the cat Professor. | What is {N}'s cat called?; Who or what is Professor? | {N} took the cat to the vet.
+
+en | {N} gets the pension paid out in Croatia. | In which country does {N} draw the pension?; Is {N} retired? | {N} is going to Croatia next year.
+
+en | {N} has to be home by ten because of the babysitter. | How late can {N} stay at the party?; Why does {N} leave early? | {N} was the last guest at the party.
+
+en | {N} drew the illustrations and {M} wrote the text. | Who is the author of the words in the book?; Which part of the book is {N}'s work? | {N} gave the book to {M}.
+
+en | {N} beat {M} in the final. | Who won the tournament?; Which place did {M} finish in? | {N} and {M} watched the final together.
+
+en | {N} was transferred to the Porto office on 1 June. | At which site does {N} work these days?; Since when has {N} been in Porto? | {N} phoned the Porto office on 1 June.
+
+en | {N} pays child support for a son in Lyon. | Does {N} have children?; In which city does {N}'s son live? | {N} paid for the trip to Lyon.
+
+en | {N} is colouring the maps for the hiking guide. | What is {N} contributing to the hiking guide?; Who does the maps? | {N} got lost on a hike without a map.
+
+en | {N} has been the godparent of {M}'s daughter since May. | What is {N} to {M}'s daughter?; Who is the godparent of {M}'s child? | {N} babysat {M}'s daughter in May.
+
+en | {N} is short-sighted and left the glasses at home. | Can {N} read the sign from here?; Why is {N} squinting? | {N} bought a pair of glasses for {M}.
+
+en | {N} switched from the violin to the viola. | Which instrument does {N} play today?; What did {N} play before the viola? | {N} repairs violins and violas.
+
+en | {N} is the youngest of five. | Does {N} have brothers and sisters?; How many siblings does {N} have? | {N} has booked a table for five.
+
+en | {N} has booked the hall for the 14th and paid the deposit. | Is the hall reserved for sure?; Which date is the hall ours? | {N} asked what the hall costs.
+
+en | {N} reads the gas meter for the whole building. | Who knows how much gas we used?; Whom do I tell that the meter is stuck? | {N} moved into the building last year.
+
+en | {N} lost the wedding ring in the lake. | Why isn't {N} wearing a ring any more?; Where is {N}'s ring? | {N} got married by the lake.
+
+en | {N} wants no speeches at the funeral. | Should I prepare a few words for the funeral?; What did {N} decide about speeches? | {N} gave a speech at the funeral.
+
+en | {N} can lift the heaviest crates since the rehab. | Who should carry the heavy crates?; Has {N}'s back recovered? | {N} packed the crates before the rehab.
+
+en | {N} is on the ferry until noon and has no signal. | Why doesn't {N} answer the phone?; From when can I reach {N} again? | {N} bought two tickets for the ferry.
+
+en | {N} sleeps with earplugs because of the trams. | What keeps {N} awake at night?; Does {N} live on a quiet street? | {N} takes the tram home at night.
+
+en | {N} donated a kidney to {M}. | Who gave {M} a kidney?; How many kidneys does {N} have left? | {N} visited {M} after the kidney operation.
+
+en | {N} is no longer in charge of the newsletter, {M} is. | To whom do I send articles for the newsletter?; Who used to run the newsletter? | {N} and {M} both read the newsletter.
+
+en | {N} has a doctorate in geology. | Which title goes before {N}'s name?; Who could tell us what kind of rock this is? | {N} collects books about doctors.
+
+en | {N}'s car failed the inspection because of the brakes. | May {N} still drive the car?; What does {N}'s garage have to repair? | {N} braked too late at the crossing.
+
+en | {N} grew up on Malta. | Where did {N} spend childhood?; Which island does {N} know best? | {N} has booked a flight to Malta.
+
+en | {N} reported the wallet as stolen on Monday. | What was taken from {N}?; Has {N} been to the police? | {N} found a wallet on Monday.
+
+en | {N} trained as a carpenter and now teaches yoga. | Which trade did {N} learn?; How does {N} earn a living today? | {N} built a shelf for the yoga studio.
+
+en | {N}'s knitting group meets every second Tuesday. | Will there be knitting this week and next week too?; On which weekday does {N} knit with the others? | {N} knitted a scarf for {M}.
+
+en | {N} caught the last bus at 23:52. | How did {N} get home?; When does the last bus go? | {N} waited for the bus with {M}.
+
+en | {N}'s mother was the first woman on the town council. | What did {N}'s mother do in politics?; Who was the first woman on the council? | {N}'s mother wrote a letter to the town council.
+
+en | {N} vouches for {M}. | Who is {M}'s guarantor?; Does {N} trust {M}? | {N} met {M} through a friend.
+
+en | {N} brews the beer for the village fair. | Where does the beer at the fair come from?; What is {N}'s contribution to the fair? | {N} drank two beers at the village fair.
+
+en | {N} has the 4 o'clock appointment, not the 3 o'clock one. | When is it {N}'s turn?; Is the 3 o'clock slot taken by {N}? | {N} called at 3 o'clock.
+
+en | {N} is out of the office until the 19th. | When can I talk to {N} in person again?; Is {N} in on the 17th? | {N} moved into a new office on the 19th floor.
+
+en | {N} keeps kosher. | What do I have to watch out for when cooking for {N}?; Can I serve {N} pork? | {N} cooked dinner for the guests.
+
+en | {N} left the umbrella on the 14 tram. | Where did {N} last have the umbrella?; What should I ask for at the lost property office for {N}? | {N} got wet on the way to the tram.
+
+en | {N} promised {M} the old camera. | Who gets {N}'s old camera?; What can {M} expect from {N}? | {N} took a photo of {M} with the old camera.
+
+en | {N} had the kitchen done by a firm from Bergen. | Who installed {N}'s kitchen?; Did {N} build the kitchen alone? | {N} had dinner in the kitchen.
+
+en | {N} won't touch anything with coriander in it. | Which herb should I leave out for {N}?; Would {N} eat the salsa with coriander? | {N} grows herbs on the balcony.
+
+en | {N} set the server to restart every night at two. | Why is the server briefly down at two?; When does the server reboot? | {N} worked on the server until two.
+
+en | {N} rolled the release back to version 3.8. | Which version is running now?; Did the new release stay online? | {N} wrote the release notes.
+
+en | {N} wrote the parser in Rust. | What does {N} program in?; Which language do I need to read the parser? | {N} found a bug in the parser.
+
+en | {N} renamed the branch to stable. | What is the branch called now?; Which branch do I check out, according to {N}? | {N} merged the branch on Friday.
+
+en | {N} moved the stand-up to a quarter past nine. | When do we meet in the morning?; At what time does the stand-up start now? | {N} missed the stand-up.
+
+en | {N} approved the budget yesterday. | Can we spend the money now?; Who gave the green light for the budget? | {N} asked for a copy of the budget.
+
+en | The client wants to go live before Easter, says {N}. | What is the deadline for the launch?; By when does the client need us to be done? | {N} is meeting the client after Easter.
+
+en | {N} decided against the cheaper supplier. | Did we take the cheaper supplier?; Who had the last word on the supplier? | {N} got two offers from suppliers.
+
+en | {N} tests on an old Android phone. | Which device does {N} use for testing?; Does {N} check the app on an iPhone? | {N} dropped the phone during the test.
+
+en | {N} is the contact for the press. | A journalist is calling. Whom do I put on the line?; Who answers questions from the newspaper? | {N} read about it in the newspaper.
+
+en | {N} gets motion sickness in the back of the car. | Where should {N} sit in the car?; Why does {N} want to sit in front? | {N} left a jacket in the back of the car.
+
+en | {N} has the window repaired at the insurer's expense. | Who pays for {N}'s window?; Does {N} have to pay for the new pane? | {N} broke the neighbour's window.
+
+en | {N} has worked at the ferry company since 2019. | Who is {N}'s employer?; How long has {N} been with the ferry company? | {N} missed the ferry in 2019.
+
+en | {N} was given the green room for the weekend. | Where does {N} sleep this weekend?; Which room is taken until Sunday? | {N} painted the room at the weekend.
+
+en | {N}'s number has changed: it now ends in 77. | Is the old number of {N} still right?; How do I recognise {N}'s new number? | {N} changed the phone contract.
+
+en | {N} speaks no Spanish at all. | Does {N} need an interpreter in Madrid?; Can I write to {N} in Spanish? | {N} knows a restaurant in Madrid.
+
+en | {N} will bring the salad and {M} the bread. | What does {M} have to buy for the picnic?; Do we still need somebody for the salad? | {N} and {M} ate bread and salad.
+
+en | {N} had the wisdom teeth out on Thursday. | Why is {N} only eating soup?; What did {N} have done on Thursday? | {N} went to the dentist with {M}.
+
+en | {N} rides in the front carriage because of the exit. | Which carriage should I get into to meet {N}?; Why does {N} always get on at the front? | {N} got off at the wrong station.
+
+en | {N} put the deadline off by two weeks. | Do we have more time now?; By how much was the deadline moved? | {N} asked about the deadline.
+
+en | {N} is only allowed to drive automatic cars. | Which kind of car do I rent for {N}?; Could {N} take a car with a gear stick? | {N} rented a car for the weekend.
+
+en | {N} hates surprises. | Is a surprise party a good idea for {N}?; Should I tell {N} about the party beforehand? | {N} is planning a party for {M}.
+
+en | {N} adopted {M} in 2012. | How is {N} related to {M}?; Is {N} {M}'s biological parent? | {N} met {M} at the hospital in 2012.
+
+en | {N} drives the hearse on weekdays. | Which vehicle is {N} at the wheel of?; What does {N} do for the funeral home? | {N} followed the hearse in a taxi.
+
+en | {N}'s oven only gets to 180 degrees. | Can {N} bake a pizza at 250?; What is the hottest setting on {N}'s oven? | {N} burnt the pizza in the oven.
+
+en | {N} was named after a storm. | Where does {N}'s name come from?; What does a storm have to do with {N}? | {N} was at sea during the storm.
+
+en | {N} is waiting for a donor heart. | Which organ does {N} need?; Why is {N} on the transplant list? | {N} had the heart checked last week.
+
+en | {N} teaches the beginners and {M} the advanced class. | Who is the right teacher for somebody who has never danced?; Which group does {M} teach? | {N} and {M} met in a dance class.
+
+en | {N} handed the chair of the club to {M} in January. | Who chairs the club?; Who led the club until January? | {N} joined the club with {M} in January.
+
+en | {N} is left with 40 euros until payday. | How much money does {N} still have this month?; Can {N} afford the concert for 90 euros? | {N} lent {M} 40 euros.
+
+en | {N} lives above the fish shop. | Where do I ring to visit {N}?; What is on the ground floor of {N}'s building? | {N} buys mussels at the fish shop.
+
+en | {N}'s surname used to be Brandt. | Under which name was {N} registered before?; Why do I find {N} under Brandt in the old files? | {N} works for a firm called Brandt.
+
+en | {N} paid the fine on the spot. | Does {N} still owe the fine?; When did {N} pay the fine? | {N} was fined for parking.
+
+en | {N} gave up smoking when {M} was born. | Does {N} still smoke?; Since when has {N} been a non-smoker? | {N} asked {M} not to smoke indoors.
+
+en | {N} is an only child. | Does {N} have a sister?; How many children did {N}'s parents have? | {N} has a child in nursery school.
+
+en | {N} walks with a stick since the accident. | What does {N} need for walking?; Did {N} recover fully from the accident? | {N} saw the accident from the window.
+
+en | {N} has the dog only every other week. | Is the dog always at {N}'s place?; How do {N} and the ex share the dog? | {N} walked the dog last week.
+
+en | {N} has the blue folder with the contracts. | Who can look up what the contract says?; Where are the contracts? | {N} put a contract into the letter box.
+
+en | {N} is standing in for the caretaker this week. | Whom do I ring about the broken lift?; Who does the caretaker's work at the moment? | {N} complained to the caretaker this week.
+
+en | {N} wants to be buried at sea. | What kind of funeral does {N} wish for?; Should there be a grave for {N}? | {N} spent the holidays at the sea.
+
+en | {N} has a season ticket for the opera. | Does {N} like opera?; Does {N} have to buy a ticket for each performance? | {N} walked past the opera.
+
+en | {N} spent the prize money on a kiln. | What did {N} do with the prize money?; How could {N} afford the kiln? | {N} gave the prize to the winner.
+
+en | {N} is a night owl. | Is eight in the morning a good time for a call with {N}?; When is {N} most awake? | {N} heard an owl last night.
+
+en | {N} fills in the tax return for {M}. | Who does {M}'s taxes?; Whom do I ask about {M}'s tax return? | {N} got a letter from the tax office.
+
+en | {N}'s visa runs out on 8 August. | How long may {N} stay in the country?; When does {N} have to leave at the latest? | {N} is flying to Canada on 8 August.
+
+en | {N} runs the shop alone on Mondays. | Who serves the customers on Mondays?; Does {N} have help in the shop on Mondays? | {N} buys vegetables in the shop on Mondays.
+
+en | {N} bought the house next door to {M}. | Who is {M}'s new neighbour?; Do {N} and {M} live near each other? | {N} helped {M} to paint the house.
+
+en | {N} was voted out as mayor. | Is {N} still the mayor?; How did {N} lose the office? | {N} had a meeting with the mayor.
+
+en | {N} gets up to feed the calves at five. | When does {N}'s day begin?; Who feeds the calves? | {N} sold five calves.
+
+en | {N} has lived in the caravan since the fire. | Where does {N} live at the moment?; Why did {N} leave the house? | {N} put out a fire in the caravan.
+
+en | {N} plays in goal. | What position does {N} play?; Who is our goalkeeper? | {N} scored two goals.
+
+en | {N} is a widow. | Is {N}'s husband still alive?; What do I enter as {N}'s marital status? | {N} went to a widow's birthday.
+
+en | {N} has frozen the credit card. | Can {N} pay by credit card right now?; What did {N} do about the card? | {N} has applied for a credit card.
+
+en | {N} grew the business from two to sixty people. | How many staff does {N}'s company have now?; Did {N}'s company start big? | {N} invited sixty people to the company party.
+
+en | {N} sat next to {M} at school for nine years. | How do {N} and {M} know each other?; Are {N} and {M} old friends? | {N} sat next to {M} on the plane.
+
+en | {N} asked everyone to take their shoes off at the door. | May I keep my boots on at {N}'s place?; What is the rule in {N}'s hall? | {N} bought new shoes.
+
+en | {N} switched the heating to a heat pump. | Does {N} still heat with oil?; What keeps {N}'s house warm? | {N} turned the heating down.
+
+en | {N} skipped a year at school. | Why is {N} younger than the rest of the class?; Did {N} do every school year? | {N} worked at a school for a year.
+
+en | {N} is on parental leave until May. | Why is {N} not at work?; When is {N} coming back to work? | {N}'s parents are visiting in May.
+
+en | {N}'s hearing aid needs the small orange batteries. | Which batteries do I buy for {N}?; Is {N} hard of hearing? | {N} heard a noise in the hall.
+
+en | {N} signs for deliveries when {M} is away. | Who accepts the parcels when {M} isn't there?; Is {N} allowed to take in {M}'s post? | {N} is away when {M} delivers.
+
+en | {N} rewrote the ending after the test audience booed. | Did people like the first ending?; Why does {N}'s film have a new ending? | {N} left the cinema before the ending.
+
+en | {N} took the minutes at the last meeting. | Who knows what was decided last time?; Whose notes should I ask for? | {N} came ten minutes late to the meeting.
+
+en | {N} missed the connection in Basel and is staying the night there. | Where is {N} sleeping tonight?; Why isn't {N} arriving today? | {N} changed trains in Basel.
+
+en | {N} has two left at 15 each and none in blue. | Can I still get a blue one from {N}?; What does {N} charge for one? | {N} bought two blue ones.
+
+en | {N}'s place on the course went to {M}. | Is {N} taking part in the course?; How did {M} get onto the course? | {N} told {M} about the course.
+
+en | {N} prays five times a day. | Does {N} need a quiet corner now and then?; Is {N} religious? | {N} called five times today.
+
+en | {N} wound the clock too tightly and it stopped. | Why is the clock standing still?; Who broke the clock? | {N} looked at the clock.
+
+en | {N} filled in for the sick drummer. | Who played the drums last night?; Why was the usual drummer not there? | {N} sold the drums to a friend.
+
+en | {N} gets a discount as a member of staff. | Does {N} pay the full price?; Why is it cheaper for {N}? | {N} asked the staff for the price.
+
+en | {N} threw the old sofa out on Saturday. | Can I still have {N}'s old sofa?; What did {N} get rid of? | {N} slept on the sofa on Saturday.
+
+en | {N} dropped the charges against {M}. | Will {M} have to go to court because of {N}?; Does {N} still want {M} to be punished? | {N} saw {M} in court.
+
+en | {N} has {M}'s power of attorney. | Who may sign for {M}?; Can {N} decide on {M}'s behalf? | {N} asked {M} for a signature.
+
+en | {N} learned to swim at sixty. | Could {N} swim as a child?; How old was {N} when learning to swim? | {N} swam sixty lengths.
+
+en | {N} is the reserve in case {M} drops out. | Who plays if {M} can't?; Is {N} in the starting line-up? | {N} dropped out before {M}.
+
+en | {N} has moved the savings to another bank. | Does {N} still have the savings at the old bank?; What did {N} do with the savings? | {N} works at a savings bank.
+
+en | {N} keeps the recipe for the sauce secret. | Will {N} tell me what is in the sauce?; Why does nobody else make the sauce? | {N} asked {M} for a recipe.
+
+en | {N} has retired from the fire brigade. | Does {N} still go out to fires?; Where did {N} work before retirement? | {N} called the fire brigade.
+
+en | {N} gave the dog to the shelter when the baby came. | Does {N} still have a dog?; Why did {N} part with the dog? | {N} got a dog from the shelter.
+
+en | {N} has the final say on colours. | Who decides whether the wall turns blue?; Whom do I ask to approve the colours? | {N} mixed the colours for the wall.
+
+en | {N} is a quarter Finnish. | Where does one of {N}'s grandparents come from?; Does {N} have roots in the north? | {N} spent a quarter of a year in Finland.
+
+en | {N} was the only survivor of the crash. | Did anyone besides {N} live through the crash?; What did {N} survive? | {N} read about the crash.
+
+en | {N} proposed on the ferris wheel and {M} said yes. | Are {N} and {M} engaged?; Where did {N} ask {M}? | {N} and {M} rode the ferris wheel.
+
+en | {N} has been banned from the pub since the fight. | Can we meet {N} at the pub?; Why does {N} not go to the pub any more? | {N} works at the pub next to the gym.
+
+en | {N} has a lifting ban until the end of August. | We're moving the piano on Saturday. Can {N} help carry it?; I'm planning the shifts in the warehouse. What may {N} not do in July? | {N} is planning the shifts in the warehouse for August.
+
+en | {N} is left with 14 gigabytes on the laptop. | The new release needs 20 gigabytes. Will it fit on {N}'s laptop?; Before I send {N} the video files: how much room is there? | {N} sent the video files from the laptop.
+
+en | {N} teaches on Tuesdays and Thursdays from eight to one. | I want to ring {N} on Thursday morning. Is that a good idea?; For the timetable: on which mornings is {N} in class? | {N} wants a new timetable for the class.
+
+en | The caretaker, {N}, has the only key to the roof. | The aerial fitter is at the door and needs to get up there. Whom do I call?; According to the house rules, who opens the roof? | {N} asked the aerial fitter to look at the roof.
+
+en | {N}'s mother reads no English. | We're printing the invitations. Can {N}'s mother have the English one?; I'm writing to {N}'s mother about the visit. What should I keep in mind? | {N}'s mother is printing the invitations.
+
+en | {N} booked the hall under the name of the rowing club. | I'm at the reception and they can't find our booking. What name should I give?; For the invoice: who is down as the customer for the hall? | {N} is standing at the reception of the hall.
+
+en | {N}'s tent sleeps three. | Five of us are going to the lake. Is {N}'s tent enough?; Packing list for the lake: how many places does {N}'s tent have? | {N} is making the packing list for the lake.
+
+en | {N} is trained on the old lathe but not on the new one. | Somebody has to run the new lathe tomorrow. Would {N} do?; Safety file: for which machine has {N} been instructed? | {N} is ordering parts for the new lathe tomorrow.
+
+en | {N}'s cat hides from children. | We'd like to visit {N} with the twins. Will they get to see the cat?; I'm looking after {N}'s cat and my nephew is here. What do I have to expect? | {N} took a photo of the cat with the twins.
+
+en | {N}'s bus back leaves at 17:20 and there is no later one. | The meeting may run until six. Is that a problem for {N}?; I'm setting the agenda. By when does {N} have to be out of the door? | {N} set the agenda for the meeting at six.
+
+en | {N} signed the lease together with {M}. | The landlord needs a signature under the extension. Whose besides {N}'s?; According to the papers, who rents the flat? | {N} got a letter from the landlord about {M}.
+
+en | {N} is deaf in the right ear. | Seating for the dinner: on which side should {N}'s neighbour sit?; I spoke to {N} from the right and got no answer. Why? | {N} sat to the right of {M} at the dinner.
+
+en | {N} charges 45 euros an hour, travel included. | I'm preparing the quote for the garden job. What do I put down for {N}'s time?; Does {N}'s bill get anything on top for the drive? | {N} drove two hours to the garden job.
+
+en | {N} is on the blue team. | Handing out the shirts for the sports day: which one is {N}'s?; Whom does {N} play for on sports day? | {N} is washing the shirts for the sports day.
+
+en | The code word for picking up {N}'s children is "heron". | I'm fetching {N}'s children from nursery today. What will they ask me for?; The nursery wants to be sure who I am. What do I say about {N}'s children? | {N} is fetching the children from nursery today.
+
+en | {N}'s oven runs twenty degrees too hot. | I'm baking at {N}'s tonight. The recipe says 200 degrees. What do I set?; Why did the cake burn at {N}'s? | {N} is baking a cake for tonight.
+
+en | {N}'s laptop has a Portuguese keyboard. | {M} wants to borrow a laptop to type German letters. Is {N}'s a good choice?; I'm ordering stickers for the keys. Which layout does {N} have? | {N} is ordering a laptop for {M}.
+
+en | {N} is third on the waiting list for an allotment. | Two allotments have come free. Is it {N}'s turn?; From the association's list: how many are ahead of {N}? | {N} is a member of the allotment association.
+
+en | {N} wants no flowers at the funeral, only donations to the hospice. | The florist is on the phone about a wreath for {N}'s father. What do I say?; We'd like to send something to the funeral. What would {N} be glad of? | {N} thanked everybody who came to the funeral.
+
+en | {N} hands over the shop to {M} on the first of the month. | A supplier wants to talk to the owner next year. Who is that?; I'm renewing the shop's entry in the town guide. Whose name goes in from next month? | {N} talked to a supplier of the shop with {M}.
+
+en | {N} gave the spare key to the neighbour on the second floor. | {N} is away and there is water coming through the ceiling. How do we get in?; The plumber is here and {N} isn't. Who can open? | {N} told the neighbour on the second floor about the water.
+
+en | {N}'s doctor said no screens for two weeks. | We'd planned a video call with {N} tomorrow. Is that all right?; I'm sending round the online quiz. Should I leave {N} out this week? | {N} sent round the online quiz this week.
+
+en | {N} has read everything by Tove Jansson. | Birthday present: would another book by Tove Jansson be new to {N}?; I'm looking for an expert for the evening about Tove Jansson. Is {N} one? | {N} has been given a book for the birthday.
+
+en | The dentist can see {N} on the 17th at a quarter past nine. | I need {N} for the photo shoot on the morning of the 17th. Is that possible?; I'm filling in the wall calendar. When is {N}'s appointment? | {N} has been to the dentist for the third time.
+
+en | {N}'s street is closed to lorries. | The sofa comes in a big lorry. Can they drive up to {N}'s door?; I'm on the phone to the haulier about {N}'s delivery. What do they have to know? | {N} is waiting for the haulier to bring the sofa.
+
+en | {N} gets the company newsletter by post. | I'm deleting old addresses from the mailing list for emails. Is {N} affected?; How does {N} hear about the company's news? | {N} is writing an article for the company newsletter.
+
+en | {N} grew too tall for the costume. | We're handing out the roles again. Can {N} wear the page's costume like last year?; What needs altering before the performance, going by {N}? | {N} is sewing the costumes for the performance.
+
+en | {N} has blood group O negative. | The clinic is looking for donors that anybody can take blood from. Is {N} one?; For the medical card: what do I enter for {N}? | {N} filled in the medical card at the clinic.
+
+en | {N} donated the old piano to the retirement home. | Is there still a piano at {N}'s that the children could practise on?; The tuner asks where {N}'s piano is now. What do I tell him? | {N} played the piano at the retirement home.
+
+en | {N}'s Wi-Fi password is on the back of the router. | We're staying at {N}'s and need the internet. Where do I look?; Setting up the printer at {N}'s: where is the password? | {N} is setting up a new printer.
+
+en | The council only allows {N} to build one storey. | The architect has drawn a house with two floors for {N}. Will that go through?; What limit do we have to stick to in the plans for {N}'s house? | {N} got the plans for the house from the architect.
+
+en | {N}'s lens cap has a diameter of 58 millimetres. | I found a filter for 62 millimetres in the sale. Does it fit {N}'s camera?; I'm in the photo shop. Which size do I need for {N}'s lens? | {N} lost a lens cap in the photo shop.
+
+en | {N} buys the bread for the café from {M}'s bakery. | The café has run out of rolls. Where do I get more for {N}?; Allergen list for the café: whom do I ask about the flour in {N}'s bread? | {N} is making the allergen list for the café.
+
+en | {N} is only insured to drive within the country. | We're taking {N}'s van to Denmark. Is there anything to sort out first?; Can {N} drive the last stretch across the border? | {N} drove the van to the border last year.
+
+en | {N}'s poster came second in the competition. | I'm writing the press release about the competition. Did {N} win?; Which place do I engrave on {N}'s cup? | {N} is writing the press release about the competition.
+
+en | {N} asked for the minutes in large print. | I'm printing the minutes for everybody. What do I do differently for {N}'s copy?; Is a normal printout of the minutes all right for {N}? | {N} is printing the minutes for {M}.
+
+en | {N}'s warranty on the dryer ran out in May. | The dryer is broken and it's June. Does {N} have to pay for the repair?; I have the manufacturer on the line about {N}'s dryer. Is it still covered? | {N} is on the line to the manufacturer about the dryer.
+
+en | {N} owes {M} two bottles of wine. | We're settling up after the trip. Is there anything between {N} and {M}?; What does {M} still have coming from {N}? | {N} and {M} drank two bottles of wine on the trip.
+
+en | {N} grew up on a farm and can milk. | The goats have to be milked while we're away. Could {N} take over?; We need somebody with experience for the stables. What does {N} bring along? | {N} is away while the goats are being milked.
+
+en | {N} stores the skis in {M}'s garage. | We're off to the mountains tomorrow and {N}'s skis aren't in the flat. Where are they?; I'm clearing out {M}'s garage. Whose skis are these? | {N} is clearing out the garage with {M}.
+
+en | {N}'s train card is valid only after nine. | We want to take the 8:10. Does {N}'s ticket count for it?; I'm looking for a connection for {N}. What do I have to watch out for? | {N} looked up a connection at 8:10 for {M}.
+
+en | {N} is the godparent of {M}'s eldest. | We're drawing up the guest list for {M}'s eldest's confirmation. Why does {N} have to be on it?; Who, besides the parents, carries the candle for {M}'s eldest? | {N} is drawing up the guest list for the confirmation.
+
+en | {N} had the piercing removed. | The security check at the airport: will {N}'s piercing set it off?; For the description in the file: does {N} wear a piercing? | {N} works at the security check at the airport.
+
+en | {N}'s sister is a notary. | We need a certified copy by tomorrow. Does {N} know anybody who could do it?; What does {N}'s sister do for a living? | {N} needs a certified copy for the sister.
+
+en | {N}'s garden borders on the railway line. | The railway wants to talk to the people beside the tracks. Is {N} one of them?; Why does it get noisy in {N}'s garden every ten minutes? | {N} is travelling by railway to a garden show.
+
+en | {N}'s recipe makes twelve portions. | There will be 24 of us. How many times do I have to cook {N}'s recipe?; I'm shopping for {N}'s stew. How many people will it feed? | {N} is shopping for the stew with {M}.

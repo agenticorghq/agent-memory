@@ -101,7 +101,7 @@ def examples(langs, copies: float, rng: random.Random):
     n = lambda share: max(1, round(copies * share))
     out = contrasted(list(memories(english_memories(langs))), n(1), rng)
     out += mentions(task.HERE / "mentions.txt", langs, n(3), rng)
-    for name, share in (("reworded.txt", 3), ("reworded-auto.txt", 1)):  # A machine translated the second one.
+    for name, share in (("reworded.txt", 3), ("reworded-auto.txt", 2)):  # A machine translated the second one.
         out += reworded(task.HERE / name, langs, n(share), rng)
     if langs != ["en"]:
         for name, within, apart in (("memories-across.txt", 1, 0.6), ("memories-auto.txt", 0.4, 0.2)):

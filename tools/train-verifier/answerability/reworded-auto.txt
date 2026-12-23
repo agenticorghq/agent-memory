@@ -1,1 +1,730 @@
-# As reworded.txt. The Spanish and Portuguese lines were translated by a machine (`translate.py`).
+# Examples like those of reworded.txt, written in English and put into Spanish and Portuguese by the translation models of `translate.py`.
+# language | memory | questions that it answers | memory that answers none of them
+
+en | {N} does the bookkeeping for the riding stable. | Who looks after the stable's accounts?; What is {N}'s job at the riding stable? | {N} asked the riding stable for the accounts.
+es | {N} hace la contabilidad de la caballeriza. | ¿Quién se ocupa de las cuentas del establo?; ¿Cuál es el trabajo de {N} en la caballeriza? | {N} le pidió al caballeriza las cuentas.
+pt | {N} faz a contabilidade para a cavalgada. | Quem cuida das contas do estábulo?; Qual é o trabalho de {N} na cavalgada? | {N} pediu contas ao estábulo de equitação.
+
+en | {N} is allergic to penicillin. | Which medicine must the nurse not give {N}?; What belongs in the allergy field of {N}'s form? | {N} got a new form from the nurse.
+es | {N} es alérgico a la penicilina. | ¿Qué medicina no debe darle la enfermera a {N}?; ¿Qué pertenece al campo de alergia de la forma de {N}? | {N} recibió un nuevo formulario de la enfermera.
+pt | {N} é alérgico à penicilina. | Qual remédio a enfermeira não deve dar a {N}?; O que pertence ao campo de alergia da forma de {N}? | {N} recebeu um novo formulário da enfermeira.
+
+en | {N} rents the flat from {M}. | Who is {N}'s landlord?; To whom does {N} pay the rent? | {N} complained about the rent to {M}.
+es | {N} le alquila el piso a {M}. | ¿Quién es el casero de {N}?; ¿A quién le paga {N} el alquiler? | {N} se quejó del alquiler de {M}.
+pt | {N} aluga o apartamento de {M}. | Quem é o senhorio da {N}?; A quem {N} paga o aluguel? | {N} reclamou do aluguel para {M}.
+
+en | The plumber can only come to {N} on Friday. | When will {N}'s tap be fixed at the earliest?; Which day does {N} have to stay in for the plumber? | {N} found a plumber in the next street.
+es | El fontanero sólo puede venir a {N} el viernes. | ¿Cuándo se arreglará el grifo de {N} lo antes posible?; ¿Qué día tiene {N} que quedarse para el fontanero? | {N} encontró un fontanero en la calle de al lado.
+pt | O encanador só pode vir a {N} na sexta. | Quando o toque de {N} será consertado o mais cedo possível?; Em que dia {N} tem que ficar para o encanador? | {N} encontrou um encanador na rua ao lado.
+
+en | {N} speaks Dutch with the grandparents. | In which language do {N}'s grandparents talk to {N}?; Which language would make {N}'s grandparents feel at home? | {N} is visiting the grandparents in July.
+es | {N} habla holandés con los abuelos. | ¿En qué idioma hablan los abuelos de {N} con {N}?; ¿Qué idioma haría que los abuelos de {N} se sintieran como en casa? | {N} está visitando a los abuelos en julio.
+pt | {N} fala holandês com os avós. | Em que língua os avós de {N} falam com {N}?; Que linguagem faria os avós de {N} se sentirem em casa? | {N} está visitando os avós em julho.
+
+en | {N} sold the piano to pay for the roof. | Where did {N} get the money for the roof?; Does {N} still own a piano? | {N} plays the piano under the roof.
+es | {N} vendió el piano para pagar el techo. | ¿De dónde sacó {N} el dinero para el techo?; ¿{N} todavía tiene un piano? | {N} toca el piano bajo el techo.
+pt | {N} vendeu o piano para pagar o telhado. | Onde {N} conseguiu o dinheiro para o telhado?; {N} ainda tem um piano? | {N} toca piano debaixo do telhado.
+
+en | The dentist told {N} to come back in six months. | When is {N}'s next check-up due?; Who wants to see {N} again in half a year? | {N} changed dentists six months ago.
+es | El dentista le dijo a {N} que volviera en seis meses. | ¿Cuándo llega el próximo chequeo de {N}?; ¿Quién quiere ver a {N} de nuevo en medio año? | {N} cambió de dentista hace seis meses.
+pt | O dentista disse a {N} para voltar em seis meses. | Quando será o próximo check-up do {N}?; Quem quer ver {N} novamente em meio ano? | {N} mudou de dentista há seis meses.
+
+en | {N} named the new trawler after the grandmother, Ottilie. | What is painted on the bow of {N}'s trawler?; What is {N}'s grandmother called? | {N} bought the new trawler from {M}.
+es | {N} nombró al nuevo arrastrero por la abuela, Ottilie. | ¿Qué se pinta en la proa del arrastrero de {N}?; ¿Cómo se llama la abuela de {N}? | {N} le compró el nuevo arrastrero a {M}.
+pt | {N} nomeou o novo arrastão em homenagem à avó, Ottilie. | O que está pintado no arco do arrastão de {N}?; Como se chama a avó de {N}? | {N} comprou o novo arrastão de {M}.
+
+en | {N} runs the marathon for the children's hospice. | Who gets the money that {N} raises?; Why is {N} running the marathon? | {N} finished the marathon in under four hours.
+es | {N} corre la maratón para el hospicio de los niños. | ¿Quién recibe el dinero que {N} recauda?; ¿Por qué {N} está corriendo el maratón? | {N} terminó el maratón en menos de cuatro horas.
+pt | {N} corre a maratona para o hospício das crianças. | Quem ganha o dinheiro que {N} arrecada?; Por que {N} está correndo a maratona? | {N} terminou a maratona em menos de quatro horas.
+
+en | {N} left the bank to open a bakery. | What does {N} do now?; Where was {N} employed before the bakery? | {N} went to the bank before the bakery opened.
+es | {N} dejó el banco para abrir una panadería. | ¿Qué hace {N} ahora?; ¿Dónde trabajaba {N} antes de la panadería? | {N} fue al banco antes de que la panadería abriera.
+pt | {N} saiu do banco para abrir uma padaria. | O que {N} faz agora?; Onde {N} trabalhava antes da padaria? | {N} foi ao banco antes da padaria abrir.
+
+en | {N} pulled out of the relay because of a torn muscle. | Will {N} run in the relay?; What is wrong with {N}? | {N} trained for the relay with {M}.
+es | {N} salió del relé por un músculo desgarrado. | ¿{N} correrá en el relevo?; ¿Qué le pasa a {N}? | {N} entrenó para el relevo con {M}.
+pt | {N} saiu do revezamento por causa de um músculo rasgado. | {N} vai correr no revezamento?; O que há de errado com {N}? | {N} treinou para o revezamento com {M}.
+
+en | {N} signed the petition against the bypass. | Is {N} for or against the bypass?; Which side is {N} on in the road dispute? | {N} drives past the building site of the bypass.
+es | {N} firmó la petición contra el bypass. | ¿{N} está a favor o en contra del bypass?; ¿De qué lado está {N} en la disputa? | {N} pasa por el sitio de construcción del bypass.
+pt | {N} assinou a petição contra o bypass. | {N} é a favor ou contra o desvio?; De que lado está {N} na disputa de estrada? | {N} passa pelo local de construção do desvio.
+
+en | {N}'s twins start school in September. | How many children does {N} have to buy school bags for?; When will {N}'s children be first graders? | {N} works at a school since September.
+es | Los gemelos de {N} empiezan la escuela en septiembre. | ¿Para cuántos niños tiene que comprar {N} bolsas escolares?; ¿Cuándo serán los niños de {N} de primer grado? | {N} trabaja en una escuela desde septiembre.
+pt | Os gêmeos de {N} começam a escola em setembro. | Quantas crianças {N} tem que comprar sacolas escolares?; Quando os filhos de {N} serão alunos da primeira série? | {N} trabalha em uma escola desde setembro.
+
+en | {N} fixed the leak with tape until the part arrives. | Is {N}'s leak repaired for good?; What is holding {N}'s pipe together at the moment? | {N} ordered a part for the car.
+es | {N} arregló la fuga con cinta adhesiva hasta que llegó la parte. | ¿La fuga de {N} está reparada para siempre?; ¿Qué es lo que mantiene la tubería de {N} unida en este momento? | {N} pidió una parte para el coche.
+pt | {N} consertou o vazamento com fita até a peça chegar. | O vazamento de {N} foi reparado para sempre?; O que está segurando o cachimbo de {N} juntos no momento? | {N} pediu uma peça para o carro.
+
+en | {N} calls the cat Professor. | What is {N}'s cat called?; Who or what is Professor? | {N} took the cat to the vet.
+es | {N} llama al gato Profesor. | ¿Cómo se llama el gato de {N}?; ¿Quién o qué es el profesor? | {N} llevó al gato al veterinario.
+pt | {N} chama o gato de Professor. | Como se chama o gato de {N}?; Quem ou o que é Professor? | {N} levou o gato ao veterinário.
+
+en | {N} gets the pension paid out in Croatia. | In which country does {N} draw the pension?; Is {N} retired? | {N} is going to Croatia next year.
+es | {N} recibe la pensión pagada en Croacia. | ¿En qué país {N} cobra la pensión?; ¿{N} está retirado? | {N} se va a Croacia el próximo año.
+pt | {N} recebe a pensão paga na Croácia. | Em que país {N} tira a pensão?; {N} está aposentado? | {N} vai para a Croácia no ano que vem.
+
+en | {N} has to be home by ten because of the babysitter. | How late can {N} stay at the party?; Why does {N} leave early? | {N} was the last guest at the party.
+es | {N} tiene que estar en casa a las diez por culpa de la niñera. | ¿Qué tan tarde puede quedarse {N} en la fiesta?; ¿Por qué {N} se va temprano? | {N} fue el último invitado en la fiesta.
+pt | {N} tem que estar em casa às dez por causa da babá. | Até quando {N} pode ficar na festa?; Por que {N} sai mais cedo? | {N} foi o último convidado na festa.
+
+en | {N} drew the illustrations and {M} wrote the text. | Who is the author of the words in the book?; Which part of the book is {N}'s work? | {N} gave the book to {M}.
+es | {N} dibujó las ilustraciones y {M} escribió el texto. | ¿Quién es el autor de las palabras del libro?; ¿Qué parte del libro es obra de {N}? | {N} le dio el libro a {M}.
+pt | {N} desenhou as ilustrações e {M} escreveu o texto. | Quem é o autor das palavras do livro?; Qual parte do livro é o trabalho de {N}? | {N} deu o livro para {M}.
+
+en | {N} beat {M} in the final. | Who won the tournament?; Which place did {M} finish in? | {N} and {M} watched the final together.
+es | {N} venció a {M} en la final. | ¿Quién ganó el torneo?; ¿En qué lugar terminó {M}? | {N} y {M} vieron la final juntos.
+pt | {N} venceu {M} na final. | Quem ganhou o torneio?; Em que lugar {M} terminou? | {N} e {M} assistiram a final juntos.
+
+en | {N} was transferred to the Porto office on 1 June. | At which site does {N} work these days?; Since when has {N} been in Porto? | {N} phoned the Porto office on 1 June.
+es | {N} fue trasladado a la oficina de Oporto el 1 de junio. | ¿En qué sitio trabaja {N} estos días?; ¿Desde cuándo {N} está en Oporto? | {N} llamó a la oficina de Oporto el 1 de junio.
+pt | {N} foi transferido para o escritório do Porto em 1 de junho. | Em que local {N} trabalha hoje em dia?; Desde quando {N} esteve no Porto? | {N} ligou para o escritório do Porto em 1o de junho.
+
+en | {N} pays child support for a son in Lyon. | Does {N} have children?; In which city does {N}'s son live? | {N} paid for the trip to Lyon.
+es | {N} paga la manutención de un hijo en Lyon. | ¿{N} tiene hijos?; ¿En qué ciudad vive el hijo de {N}? | {N} pagó el viaje a Lyon.
+pt | {N} paga pensão por um filho em Lyon. | {N} tem filhos?; Em que cidade vive o filho de {N}? | {N} pagou a viagem para Lyon.
+
+en | {N} is colouring the maps for the hiking guide. | What is {N} contributing to the hiking guide?; Who does the maps? | {N} got lost on a hike without a map.
+es | {N} está coloreando los mapas de la guía de senderismo. | ¿Qué contribuye {N} a la guía de senderismo?; ¿Quién hace los mapas? | {N} se perdió en una caminata sin mapa.
+pt | {N} está colorindo os mapas para o guia de caminhada. | O que {N} está contribuindo para o guia de caminhada?; Quem faz os mapas? | {N} se perdeu em uma caminhada sem um mapa.
+
+en | {N} has been the godparent of {M}'s daughter since May. | What is {N} to {M}'s daughter?; Who is the godparent of {M}'s child? | {N} babysat {M}'s daughter in May.
+es | {N} ha sido el padrino de la hija de {M} desde mayo. | ¿Qué es {N} para la hija de {M}?; ¿Quién es el padrino del hijo de {M}? | {N} cuida a la hija de {M} en mayo.
+pt | {N} é padrinho da filha de {M} desde maio. | O que é {N} para a filha de {M}?; Quem é o padrinho do filho de {M}? | {N} Babysat filha de {M} em maio.
+
+en | {N} is short-sighted and left the glasses at home. | Can {N} read the sign from here?; Why is {N} squinting? | {N} bought a pair of glasses for {M}.
+es | {N} es miope y dejó las gafas en casa. | ¿{N} puede leer el letrero desde aquí?; ¿Por qué está entrecerrando los ojos {N}? | {N} compró un par de vasos para {M}.
+pt | {N} é míope e deixou os óculos em casa. | {N} pode ler o sinal daqui?; Por que {N} está esguichando? | {N} comprou um par de óculos para {M}.
+
+en | {N} switched from the violin to the viola. | Which instrument does {N} play today?; What did {N} play before the viola? | {N} repairs violins and violas.
+es | {N} cambió del violín a la viola. | ¿Qué instrumento toca {N} hoy?; ¿Qué tocaba {N} antes de la viola? | {N} repara violines y violas.
+pt | {N} mudou do violino para a viola. | Qual instrumento {N} toca hoje?; O que {N} jogou antes da viola? | {N} conserta violinos e violas.
+
+en | {N} is the youngest of five. | Does {N} have brothers and sisters?; How many siblings does {N} have? | {N} has booked a table for five.
+es | {N} es el menor de cinco años. | ¿{N} tiene hermanos y hermanas?; ¿Cuántos hermanos tiene {N}? | {N} ha reservado una mesa para cinco.
+pt | {N} é o mais novo de cinco. | {N} tem irmãos e irmãs?; Quantos irmãos {N} tem? | {N} reservou uma mesa para cinco.
+
+en | {N} has booked the hall for the 14th and paid the deposit. | Is the hall reserved for sure?; Which date is the hall ours? | {N} asked what the hall costs.
+es | {N} ha reservado la sala para el 14 y ha pagado el depósito. | ¿Está la sala reservada con seguridad?; ¿Qué fecha es la nuestra? | {N} preguntó cuánto costaba la sala.
+pt | {N} reservou o salão para o dia 14 e pagou o depósito. | O salão está reservado com certeza?; Qual é a nossa data? | {N} perguntou quanto custa o salão.
+
+en | {N} reads the gas meter for the whole building. | Who knows how much gas we used?; Whom do I tell that the meter is stuck? | {N} moved into the building last year.
+es | {N} lee el medidor de gas de todo el edificio. | ¿Quién sabe cuánto gas usamos?; ¿A quién le digo que el medidor está atascado? | {N} se mudó al edificio el año pasado.
+pt | {N} lê o medidor de gás para todo o prédio. | Quem sabe quanto gás usamos?; A quem eu digo que o medidor está preso? | {N} se mudou para o prédio no ano passado.
+
+en | {N} lost the wedding ring in the lake. | Why isn't {N} wearing a ring any more?; Where is {N}'s ring? | {N} got married by the lake.
+es | {N} perdió el anillo de bodas en el lago. | ¿Por qué {N} ya no lleva un anillo?; ¿Dónde está el anillo de {N}? | {N} se casó junto al lago.
+pt | {N} perdeu o anel de casamento no lago. | Por que {N} não está mais usando um anel?; Onde está o anel de {N}? | {N} se casou perto do lago.
+
+en | {N} wants no speeches at the funeral. | Should I prepare a few words for the funeral?; What did {N} decide about speeches? | {N} gave a speech at the funeral.
+es | {N} no quiere discursos en el funeral. | ¿Debo preparar unas palabras para el funeral?; ¿Qué decidió {N} sobre los discursos? | {N} dio un discurso en el funeral.
+pt | {N} não quer discursos no funeral. | Devo preparar algumas palavras para o funeral?; O que {N} decidiu sobre discursos? | {N} fez um discurso no funeral.
+
+en | {N} can lift the heaviest crates since the rehab. | Who should carry the heavy crates?; Has {N}'s back recovered? | {N} packed the crates before the rehab.
+es | {N} puede levantar las cajas más pesadas desde la rehabilitación. | ¿Quién debería llevar las cajas pesadas?; ¿Ha recuperado la espalda de {N}? | {N} empaquetó las cajas antes de la rehabilitación.
+pt | {N} pode levantar as caixas mais pesadas desde a reabilitação. | Quem deve carregar as caixas pesadas?; As costas de {N} se recuperaram? | {N} empacotou as caixas antes da reabilitação.
+
+en | {N} is on the ferry until noon and has no signal. | Why doesn't {N} answer the phone?; From when can I reach {N} again? | {N} bought two tickets for the ferry.
+es | {N} está en el ferry hasta el mediodía y no tiene señal. | ¿Por qué {N} no contesta el teléfono?; ¿Desde cuándo puedo volver a hablar con {N}? | {N} compró dos billetes para el ferry.
+pt | {N} está na balsa até o meio-dia e não tem sinal. | Por que {N} não atende o telefone?; De quando posso falar com {N} de novo? | {N} comprou dois ingressos para a balsa.
+
+en | {N} sleeps with earplugs because of the trams. | What keeps {N} awake at night?; Does {N} live on a quiet street? | {N} takes the tram home at night.
+es | {N} duerme con tapones para los oídos debido a los tranvías. | ¿Qué mantiene a {N} despierto por la noche?; ¿{N} vive en una calle tranquila? | {N} toma el tranvía a casa por la noche.
+pt | {N} dorme com tampões por causa dos bondes. | O que mantém {N} acordado à noite?; {N} mora em uma rua tranquila? | {N} leva o bonde para casa à noite.
+
+en | {N} donated a kidney to {M}. | Who gave {M} a kidney?; How many kidneys does {N} have left? | {N} visited {M} after the kidney operation.
+es | {N} donó un riñón a {M}. | ¿Quién le dio un riñón a {M}?; ¿Cuántos riñones le quedan a {N}? | {N} visitó a {M} después de la operación de riñón.
+pt | {N} doou um rim para {M}. | Quem deu a {M} um rim?; Quantos rins {N} ainda tem? | {N} visitou {M} após a operação renal.
+
+en | {N} is no longer in charge of the newsletter, {M} is. | To whom do I send articles for the newsletter?; Who used to run the newsletter? | {N} and {M} both read the newsletter.
+es | {N} ya no está a cargo del boletín, {M} lo está. | ¿A quién envío artículos para el boletín?; ¿Quién solía publicar el boletín? | {N} y {M} leyeron el boletín.
+pt | {N} não está mais no comando da newsletter, {M} está. | Para quem eu envio artigos para a newsletter?; Quem costumava publicar o boletim? | {N} e {M} leram o boletim.
+
+en | {N} has a doctorate in geology. | Which title goes before {N}'s name?; Who could tell us what kind of rock this is? | {N} collects books about doctors.
+es | {N} tiene un doctorado en geología. | ¿Qué título va antes del nombre de {N}?; ¿Quién podría decirnos qué tipo de roca es esta? | {N} colecciona libros sobre médicos.
+pt | {N} tem doutorado em geologia. | Qual título vai antes do nome do {N}?; Quem poderia nos dizer que tipo de pedra é essa? | {N} coleciona livros sobre médicos.
+
+en | {N}'s car failed the inspection because of the brakes. | May {N} still drive the car?; What does {N}'s garage have to repair? | {N} braked too late at the crossing.
+es | El coche de {N} falló la inspección debido a los frenos. | ¿Puede {N} seguir conduciendo el coche?; ¿Qué tiene que reparar el garaje de {N}? | {N} paró demasiado tarde en el cruce.
+pt | O carro de {N} falhou na inspeção por causa dos freios. | {N} ainda pode dirigir o carro?; O que a garagem do {N} tem que consertar? | {N} travou tarde demais na travessia.
+
+en | {N} grew up on Malta. | Where did {N} spend childhood?; Which island does {N} know best? | {N} has booked a flight to Malta.
+es | {N} creció en Malta. | ¿Dónde pasó {N} la infancia?; ¿Qué isla conoce {N} mejor? | {N} ha reservado un vuelo a Malta.
+pt | {N} cresceu em Malta. | Onde {N} passou a infância?; Qual ilha {N} sabe melhor? | {N} reservou um voo para Malta.
+
+en | {N} reported the wallet as stolen on Monday. | What was taken from {N}?; Has {N} been to the police? | {N} found a wallet on Monday.
+es | {N} denunció la cartera como robada el lunes. | ¿Qué le quitaron a {N}?; ¿{N} ha estado en la policía? | {N} encontró una cartera el lunes.
+pt | {N} informou que a carteira foi roubada na segunda-feira. | O que foi tirado de {N}?; {N} foi à polícia? | {N} achou uma carteira na segunda.
+
+en | {N} trained as a carpenter and now teaches yoga. | Which trade did {N} learn?; How does {N} earn a living today? | {N} built a shelf for the yoga studio.
+es | {N} se formó como carpintero y ahora enseña yoga. | ¿Qué oficio aprendió {N}?; ¿Cómo se gana la vida {N} hoy? | {N} construyó un estante para el estudio de yoga.
+pt | {N} treinou como carpinteiro e agora ensina yoga. | Que comércio {N} aprendeu?; Como {N} ganha a vida hoje? | {N} construiu uma prateleira para o estúdio de ioga.
+
+en | {N}'s knitting group meets every second Tuesday. | Will there be knitting this week and next week too?; On which weekday does {N} knit with the others? | {N} knitted a scarf for {M}.
+es | El grupo de tejido de {N} se reúne cada dos martes. | ¿Habrá tejido esta semana y la próxima también?; ¿En qué día de semana teje {N} con los demás? | {N} tejió una bufanda para {M}.
+pt | O grupo de tricô de {N} se reúne toda segunda terça. | Haverá tricô esta semana e na próxima semana também?; Em que dia da semana {N} se junta com os outros? | {N} tricotou um lenço para {M}.
+
+en | {N} caught the last bus at 23:52. | How did {N} get home?; When does the last bus go? | {N} waited for the bus with {M}.
+es | {N} tomó el último autobús a las 23:52. | ¿Cómo llegó {N} a casa?; ¿Cuándo sale el último autobús? | {N} esperó el autobús con {M}.
+pt | {N} pegou o último ônibus às 23h52. | Como {N} chegou em casa?; Quando sai o último ônibus? | {N} esperou pelo ônibus com {M}.
+
+en | {N}'s mother was the first woman on the town council. | What did {N}'s mother do in politics?; Who was the first woman on the council? | {N}'s mother wrote a letter to the town council.
+es | La madre de {N} fue la primera mujer en el ayuntamiento. | ¿Qué hizo la madre de {N} en política?; ¿Quién fue la primera mujer en el consejo? | La madre de {N} escribió una carta al ayuntamiento.
+pt | A mãe de {N} foi a primeira mulher no conselho da cidade. | O que a mãe de {N} fez na política?; Quem foi a primeira mulher no conselho? | A mãe de {N} escreveu uma carta ao conselho municipal.
+
+en | {N} vouches for {M}. | Who is {M}'s guarantor?; Does {N} trust {M}? | {N} met {M} through a friend.
+es | {N} responde por {M}. | ¿Quién es el garante de {M}?; ¿{N} confía en {M}? | {N} conoció a {M} a través de un amigo.
+pt | {N} confirma por {M}. | Quem é o fiador do {M}?; {N} confia em {M}? | {N} conheceu {M} através de um amigo.
+
+en | {N} brews the beer for the village fair. | Where does the beer at the fair come from?; What is {N}'s contribution to the fair? | {N} drank two beers at the village fair.
+es | {N} prepara la cerveza para la feria del pueblo. | ¿De dónde viene la cerveza de la feria?; ¿Cuál es la contribución de {N} a la feria? | {N} bebió dos cervezas en la feria del pueblo.
+pt | {N} prepara a cerveja para a feira da aldeia. | De onde vem a cerveja na feira?; Qual é a contribuição de {N} para a feira? | {N} bebeu duas cervejas na feira da aldeia.
+
+en | {N} has the 4 o'clock appointment, not the 3 o'clock one. | When is it {N}'s turn?; Is the 3 o'clock slot taken by {N}? | {N} called at 3 o'clock.
+es | {N} tiene la cita de las cuatro, no la de las tres. | ¿Cuándo es el turno de {N}?; ¿{N} toma el turno de las 3 en punto? | {N} llamó a las 3 en punto.
+pt | {N} tem a consulta às 4 horas, não às 3 horas. | Quando é a vez de {N}?; A vaga das 3 horas foi tirada por {N}? | {N} ligou às 3 horas.
+
+en | {N} is out of the office until the 19th. | When can I talk to {N} in person again?; Is {N} in on the 17th? | {N} moved into a new office on the 19th floor.
+es | {N} está fuera de la oficina hasta el 19. | ¿Cuándo puedo hablar con {N} en persona otra vez?; ¿{N} está el 17? | {N} se mudó a una nueva oficina en el piso 19.
+pt | {N} está fora do escritório até o dia 19. | Quando posso falar com {N} pessoalmente de novo?; {N} está no dia 17? | {N} se mudou para um novo escritório no 19o andar.
+
+en | {N} keeps kosher. | What do I have to watch out for when cooking for {N}?; Can I serve {N} pork? | {N} cooked dinner for the guests.
+es | {N} se queda con Kosher. | ¿Qué tengo que tener cuidado cuando cocine para {N}?; ¿Puedo servir a {N} cerdo? | {N} hizo la cena para los invitados.
+pt | {N} fica com Kosher. | Por que eu tenho que tomar cuidado ao cozinhar para {N}?; Posso servir carne de porco à {N}? | {N} preparou o jantar para os convidados.
+
+en | {N} left the umbrella on the 14 tram. | Where did {N} last have the umbrella?; What should I ask for at the lost property office for {N}? | {N} got wet on the way to the tram.
+es | {N} dejó el paraguas en el tranvía 14. | ¿Dónde tenía {N} el paraguas por última vez?; ¿Qué debo pedir en la oficina de propiedades perdidas para {N}? | {N} se mojó de camino al tranvía.
+pt | {N} deixou o guarda-chuva no bonde 14. | Onde {N} tinha o guarda-chuva?; O que devo pedir no escritório de propriedade perdida para {N}? | {N} ficou molhado no caminho para o bonde.
+
+en | {N} promised {M} the old camera. | Who gets {N}'s old camera?; What can {M} expect from {N}? | {N} took a photo of {M} with the old camera.
+es | {N} le prometió a {M} la vieja cámara. | ¿Quién tiene la vieja cámara de {N}?; ¿Qué puede esperar {M} de {N}? | {N} tomó una foto de {M} con la vieja cámara.
+pt | {N} prometeu a {M} a velha câmera. | Quem tem a câmera velha da {N}?; O que {M} pode esperar de {N}? | {N} tirou uma foto de {M} com a velha câmera.
+
+en | {N} had the kitchen done by a firm from Bergen. | Who installed {N}'s kitchen?; Did {N} build the kitchen alone? | {N} had dinner in the kitchen.
+es | {N} tenía la cocina hecha por una firma de Bergen. | ¿Quién instaló la cocina de {N}?; ¿{N} construyó la cocina sola? | {N} cenó en la cocina.
+pt | {N} tinha a cozinha feita por uma firma de Bergen. | Quem instalou a cozinha da {N}?; {N} construiu a cozinha sozinho? | {N} jantava na cozinha.
+
+en | {N} won't touch anything with coriander in it. | Which herb should I leave out for {N}?; Would {N} eat the salsa with coriander? | {N} grows herbs on the balcony.
+es | {N} no tocará nada con cilantro. | ¿Qué hierba debería dejar fuera para {N}?; ¿{N} se comería la salsa con cilantro? | {N} cultiva hierbas en el balcón.
+pt | {N} não vai tocar em nada com coentro. | Que erva devo deixar para {N}?; {N} comeria a salsa com coentro? | {N} cultiva ervas na varanda.
+
+en | {N} set the server to restart every night at two. | Why is the server briefly down at two?; When does the server reboot? | {N} worked on the server until two.
+es | {N} estableció el servidor para reiniciar todas las noches a las dos. | ¿Por qué el servidor está brevemente abajo a las dos?; ¿Cuándo se reinicia el servidor? | {N} trabajó en el servidor hasta las dos.
+pt | {N} colocou o servidor para reiniciar todas as noites às duas. | Por que o servidor caiu brevemente às duas?; Quando o servidor reinicia? | {N} trabalhou no servidor até as duas.
+
+en | {N} rolled the release back to version 3.8. | Which version is running now?; Did the new release stay online? | {N} wrote the release notes.
+es | {N} rodó el lanzamiento de nuevo a la versión 3.8. | ¿Qué versión se está ejecutando ahora?; ¿La nueva versión se mantuvo en línea? | {N} escribió las notas de lanzamiento.
+pt | {N} voltou para a versão 3.8. | Qual versão está em execução agora?; A nova versão ficou online? | {N} escreveu as notas de lançamento.
+
+en | {N} wrote the parser in Rust. | What does {N} program in?; Which language do I need to read the parser? | {N} found a bug in the parser.
+es | {N} escribió el analizador en Rust. | ¿En qué programa {N}?; ¿Qué idioma necesito para leer el analizador? | {N} encontró un bicho en el analizador.
+pt | {N} escreveu o analisador em Rust. | O que {N} programa?; Que língua preciso para ler o analisador? | {N} encontrou um bug no analisador.
+
+en | {N} renamed the branch to stable. | What is the branch called now?; Which branch do I check out, according to {N}? | {N} merged the branch on Friday.
+es | {N} cambió el nombre de la sucursal a estable. | ¿Cómo se llama la sucursal ahora?; ¿Qué rama debo revisar, según {N}? | {N} fusionó la sucursal el viernes.
+pt | {N} renomeou o ramo para estável. | Como se chama o ramo agora?; Qual ramo eu verifico, de acordo com {N}? | {N} fundiu o ramo na sexta.
+
+en | {N} moved the stand-up to a quarter past nine. | When do we meet in the morning?; At what time does the stand-up start now? | {N} missed the stand-up.
+es | {N} trasladó el stand-up a las nueve y cuarto. | ¿Cuándo nos vemos por la mañana?; ¿A qué hora empieza el stand-up ahora? | {N} perdió el stand-up.
+pt | {N} moveu o stand-up para um quarto das nove e meia. | Quando nos encontramos de manhã?; A que horas começa o stand-up agora? | {N} perdeu o apoio.
+
+en | {N} approved the budget yesterday. | Can we spend the money now?; Who gave the green light for the budget? | {N} asked for a copy of the budget.
+es | {N} aprobó el presupuesto ayer. | ¿Podemos gastar el dinero ahora?; ¿Quién dio luz verde al presupuesto? | {N} pidió una copia del presupuesto.
+pt | {N} aprovou o orçamento ontem. | Podemos gastar o dinheiro agora?; Quem deu a luz verde para o orçamento? | {N} pediu uma cópia do orçamento.
+
+en | The client wants to go live before Easter, says {N}. | What is the deadline for the launch?; By when does the client need us to be done? | {N} is meeting the client after Easter.
+es | El cliente quiere ir a vivir antes de Pascua, dice {N}. | ¿Cuál es el plazo para el lanzamiento?; ¿Para cuándo el cliente necesita que terminemos? | {N} se reunirá con el cliente después de Pascua.
+pt | O cliente quer ir ao vivo antes da Páscoa, diz {N}. | Qual é o prazo para o lançamento?; Até quando o cliente precisa que terminemos? | {N} vai se encontrar com o cliente depois da Páscoa.
+
+en | {N} decided against the cheaper supplier. | Did we take the cheaper supplier?; Who had the last word on the supplier? | {N} got two offers from suppliers.
+es | {N} decidió en contra del proveedor más barato. | ¿Nos llevamos al proveedor más barato?; ¿Quién tuvo la última palabra sobre el proveedor? | {N} recibió dos ofertas de proveedores.
+pt | {N} decidiu contra o fornecedor mais barato. | Pegamos o fornecedor mais barato?; Quem tinha a última palavra sobre o fornecedor? | {N} recebeu duas ofertas de fornecedores.
+
+en | {N} tests on an old Android phone. | Which device does {N} use for testing?; Does {N} check the app on an iPhone? | {N} dropped the phone during the test.
+es | {N} pruebas en un viejo teléfono Android. | ¿Qué dispositivo utiliza {N} para las pruebas?; ¿{N} comprueba la aplicación en un iPhone? | {N} dejó caer el teléfono durante el examen.
+pt | {N} testa em um telefone Android antigo. | Qual dispositivo {N} usa para testes?; {N} verifica o aplicativo em um iPhone? | {N} deixou cair o telefone durante o teste.
+
+en | {N} is the contact for the press. | A journalist is calling. Whom do I put on the line?; Who answers questions from the newspaper? | {N} read about it in the newspaper.
+es | {N} es el contacto de la prensa. | Llama un periodista. ¿A quién pongo en la línea?; ¿Quién responde a las preguntas del periódico? | {N} lo leyó en el periódico.
+pt | {N} é o contato da imprensa. | Um jornalista está ligando. Quem eu coloco na linha?; Quem responde às perguntas do jornal? | {N} leu sobre isso no jornal.
+
+en | {N} gets motion sickness in the back of the car. | Where should {N} sit in the car?; Why does {N} want to sit in front? | {N} left a jacket in the back of the car.
+es | {N} tiene mareos en la parte trasera del coche. | ¿Dónde debe sentarse {N} en el coche?; ¿Por qué {N} quiere sentarse delante? | {N} dejó una chaqueta en la parte trasera del coche.
+pt | {N} fica enjoado na parte de trás do carro. | Onde {N} deveria sentar no carro?; Por que {N} quer sentar na frente? | {N} deixou um casaco na traseira do carro.
+
+en | {N} has the window repaired at the insurer's expense. | Who pays for {N}'s window?; Does {N} have to pay for the new pane? | {N} broke the neighbour's window.
+es | {N} tiene la ventana reparada a expensas de la aseguradora. | ¿Quién paga la ventana de {N}?; ¿{N} tiene que pagar por el nuevo panel? | {N} rompió la ventana del vecino.
+pt | {N} consertou a janela às custas da seguradora. | Quem paga pela janela do {N}?; {N} tem que pagar pelo novo painel? | {N} quebrou a janela do vizinho.
+
+en | {N} has worked at the ferry company since 2019. | Who is {N}'s employer?; How long has {N} been with the ferry company? | {N} missed the ferry in 2019.
+es | {N} ha trabajado en la compañía de transbordadores desde 2019. | ¿Quién es el empleador de {N}?; ¿Cuánto tiempo lleva {N} con la compañía de transbordadores? | {N} perdió el ferry en 2019.
+pt | {N} trabalha na companhia de balsas desde 2019. | Quem é o empregador da {N}?; Há quanto tempo {N} está na companhia de balsas? | {N} perdeu a balsa em 2019.
+
+en | {N} was given the green room for the weekend. | Where does {N} sleep this weekend?; Which room is taken until Sunday? | {N} painted the room at the weekend.
+es | {N} recibió la habitación verde para el fin de semana. | ¿Dónde duerme {N} este fin de semana?; ¿Qué habitación se toma hasta el domingo? | {N} pintó la habitación el fin de semana.
+pt | {N} foi dado o quarto verde para o fim de semana. | Onde {N} dorme este fim de semana?; Que quarto fica até domingo? | {N} pintou o quarto no fim de semana.
+
+en | {N}'s number has changed: it now ends in 77. | Is the old number of {N} still right?; How do I recognise {N}'s new number? | {N} changed the phone contract.
+es | El número de {N} ha cambiado: ahora termina en 77. | ¿El viejo número de {N} todavía está bien?; ¿Cómo reconozco el nuevo número de {N}? | {N} cambió el contrato telefónico.
+pt | O número de {N} mudou: agora termina em 77. | O velho número de {N} ainda está certo?; Como eu reconheço o novo número da {N}? | {N} mudou o contrato de telefone.
+
+en | {N} speaks no Spanish at all. | Does {N} need an interpreter in Madrid?; Can I write to {N} in Spanish? | {N} knows a restaurant in Madrid.
+es | {N} no habla español en absoluto. | ¿{N} necesita un intérprete en Madrid?; ¿Puedo escribirle a {N} en español? | {N} conoce un restaurante en Madrid.
+pt | {N} não fala espanhol. | {N} precisa de um intérprete em Madrid?; Posso escrever para {N} em espanhol? | {N} conhece um restaurante em Madri.
+
+en | {N} will bring the salad and {M} the bread. | What does {M} have to buy for the picnic?; Do we still need somebody for the salad? | {N} and {M} ate bread and salad.
+es | {N} traerá la ensalada y {M} el pan. | ¿Qué tiene que comprar {M} para el picnic?; ¿Todavía necesitamos a alguien para la ensalada? | {N} y {M} comieron pan y ensalada.
+pt | {N} vai trazer a salada e {M} o pão. | O que {M} tem que comprar para o piquenique?; Ainda precisamos de alguém para a salada? | {N} e {M} comeram pão e salada.
+
+en | {N} had the wisdom teeth out on Thursday. | Why is {N} only eating soup?; What did {N} have done on Thursday? | {N} went to the dentist with {M}.
+es | {N} tenía las muelas del juicio el jueves. | ¿Por qué {N} sólo está comiendo sopa?; ¿Qué hizo {N} el jueves? | {N} fue al dentista con {M}.
+pt | {N} tinha os dentes do siso na quinta-feira. | Por que {N} só come sopa?; O que {N} fez na quinta-feira? | {N} foi ao dentista com {M}.
+
+en | {N} rides in the front carriage because of the exit. | Which carriage should I get into to meet {N}?; Why does {N} always get on at the front? | {N} got off at the wrong station.
+es | {N} viaja en el carruaje delantero por la salida. | ¿En qué carruaje debo encontrarme con {N}?; ¿Por qué {N} siempre se pone en el frente? | {N} bajó en la estación equivocada.
+pt | {N} cavalga na carruagem por causa da saída. | Qual carruagem devo entrar para conhecer {N}?; Por que {N} sempre entra na frente? | {N} saiu na estação errada.
+
+en | {N} put the deadline off by two weeks. | Do we have more time now?; By how much was the deadline moved? | {N} asked about the deadline.
+es | {N} aplazó el plazo dos semanas. | ¿Tenemos más tiempo ahora?; ¿Por cuánto tiempo se movió el plazo? | {N} preguntó por la fecha límite.
+pt | {N} adia o prazo em duas semanas. | Temos mais tempo agora?; Por quanto o prazo foi movido? | {N} perguntou sobre o prazo.
+
+en | {N} is only allowed to drive automatic cars. | Which kind of car do I rent for {N}?; Could {N} take a car with a gear stick? | {N} rented a car for the weekend.
+es | {N} sólo puede conducir autos automáticos. | ¿Qué tipo de coche alquilo para {N}?; ¿Podría {N} tomar un coche con un palo de engranajes? | {N} alquiló un coche para el fin de semana.
+pt | {N} só pode dirigir carros automáticos. | Que tipo de carro eu alugo para {N}?; {N} poderia pegar um carro com uma vara de engrenagem? | {N} alugou um carro para o fim de semana.
+
+en | {N} hates surprises. | Is a surprise party a good idea for {N}?; Should I tell {N} about the party beforehand? | {N} is planning a party for {M}.
+es | {N} odia las sorpresas. | ¿Una fiesta sorpresa es buena idea para {N}?; ¿Debería contarle a {N} lo de la fiesta de antemano? | {N} está planeando una fiesta para {M}.
+pt | {N} odeia surpresas. | Uma festa surpresa é uma boa ideia para {N}?; Devo contar a {N} sobre a festa de antemão? | {N} está planejando uma festa para {M}.
+
+en | {N} adopted {M} in 2012. | How is {N} related to {M}?; Is {N} {M}'s biological parent? | {N} met {M} at the hospital in 2012.
+es | {N} adoptó a {M} en 2012. | ¿Cómo está relacionado {N} con {M}?; ¿Es el padre biológico de {N} {M}? | {N} conoció a {M} en el hospital en 2012.
+pt | {N} adotou {M} em 2012. | Como {N} está relacionado com {M}?; O pai biológico de {N} {M} é? | {N} conheceu {M} no hospital em 2012.
+
+en | {N} drives the hearse on weekdays. | Which vehicle is {N} at the wheel of?; What does {N} do for the funeral home? | {N} followed the hearse in a taxi.
+es | {N} conduce el coche fúnebre los días laborables. | ¿De qué vehículo está {N} al volante?; ¿Qué hace {N} para la funeraria? | {N} siguió el coche fúnebre en un taxi.
+pt | {N} dirige o carro nos dias de semana. | Qual veículo é o {N} ao volante?; O que {N} faz pela funerária? | {N} seguiu o carro em um táxi.
+
+en | {N}'s oven only gets to 180 degrees. | Can {N} bake a pizza at 250?; What is the hottest setting on {N}'s oven? | {N} burnt the pizza in the oven.
+es | El horno de {N} sólo llega a 180 grados. | ¿Puede {N} hornear una pizza a 250?; ¿Cuál es el escenario más caliente en el horno de {N}? | {N} quemó la pizza en el horno.
+pt | O forno de {N} só chega a 180 graus. | {N} pode assar uma pizza a 250?; Qual é o cenário mais quente no forno do {N}? | {N} queimou a pizza no forno.
+
+en | {N} was named after a storm. | Where does {N}'s name come from?; What does a storm have to do with {N}? | {N} was at sea during the storm.
+es | {N} recibió el nombre de una tormenta. | ¿De dónde viene el nombre de {N}?; ¿Qué tiene que ver una tormenta con {N}? | {N} estaba en el mar durante la tormenta.
+pt | {N} recebeu o nome de uma tempestade. | De onde vem o nome de {N}?; O que uma tempestade tem a ver com {N}? | {N} estava no mar durante a tempestade.
+
+en | {N} is waiting for a donor heart. | Which organ does {N} need?; Why is {N} on the transplant list? | {N} had the heart checked last week.
+es | {N} está esperando un corazón de donante. | ¿Qué órgano necesita {N}?; ¿Por qué está {N} en la lista de trasplantes? | {N} hizo que revisaran el corazón la semana pasada.
+pt | {N} está esperando por um coração de doador. | Qual órgão {N} precisa?; Por que {N} está na lista de transplantes? | {N} teve o coração verificado na semana passada.
+
+en | {N} teaches the beginners and {M} the advanced class. | Who is the right teacher for somebody who has never danced?; Which group does {M} teach? | {N} and {M} met in a dance class.
+es | {N} enseña a los principiantes y {M} la clase avanzada. | ¿Quién es el maestro adecuado para alguien que nunca ha bailado?; ¿Qué grupo enseña {M}? | {N} y {M} se conocieron en una clase de baile.
+pt | {N} ensina os iniciantes e {M} a classe avançada. | Quem é o professor certo para alguém que nunca dançou?; Qual grupo {M} ensina? | {N} e {M} se conheceram em uma aula de dança.
+
+en | {N} handed the chair of the club to {M} in January. | Who chairs the club?; Who led the club until January? | {N} joined the club with {M} in January.
+es | {N} entregó la silla del club a {M} en enero. | ¿Quién preside el club?; ¿Quién dirigió el club hasta enero? | {N} se unió al club con {M} en enero.
+pt | {N} entregou a cadeira do clube para {M} em janeiro. | Quem preside o clube?; Quem liderou o clube até janeiro? | {N} se juntou ao clube com {M} em janeiro.
+
+en | {N} is left with 40 euros until payday. | How much money does {N} still have this month?; Can {N} afford the concert for 90 euros? | {N} lent {M} 40 euros.
+es | {N} se queda con 40 euros hasta el día de pago. | ¿Cuánto dinero tiene {N} este mes?; ¿Puede {N} pagar el concierto por 90 euros? | {N} prestó a {M} 40 euros.
+pt | {N} fica com 40 euros até o dia do pagamento. | Quanto dinheiro {N} ainda tem este mês?; {N} pode pagar o concerto por 90 euros? | {N} emprestou a {M} 40 euros.
+
+en | {N} lives above the fish shop. | Where do I ring to visit {N}?; What is on the ground floor of {N}'s building? | {N} buys mussels at the fish shop.
+es | {N} vive por encima de la tienda de pescado. | ¿Dónde llamo para visitar a {N}?; ¿Qué hay en la planta baja del edificio de {N}? | {N} compra mejillones en la tienda de pescado.
+pt | {N} mora acima da loja de peixe. | Onde eu ligo para visitar {N}?; O que há no piso térreo do prédio da {N}? | {N} compra mexilhões na loja de peixe.
+
+en | {N}'s surname used to be Brandt. | Under which name was {N} registered before?; Why do I find {N} under Brandt in the old files? | {N} works for a firm called Brandt.
+es | El apellido de {N} era Brandt. | ¿Bajo qué nombre se registró {N} antes?; ¿Por qué encuentro a {N} bajo Brandt en los viejos archivos? | {N} trabaja para una firma llamada Brandt.
+pt | O sobrenome de {N} era Brandt. | Com qual nome {N} foi registrado antes?; Por que eu acho {N} sob Brandt nos arquivos antigos? | {N} trabalha para uma firma chamada Brandt.
+
+en | {N} paid the fine on the spot. | Does {N} still owe the fine?; When did {N} pay the fine? | {N} was fined for parking.
+es | {N} pagó la multa en el acto. | ¿{N} todavía debe la multa?; ¿Cuándo pagó {N} la multa? | {N} fue multado por estacionar.
+pt | {N} pagou a multa na hora. | {N} ainda deve a multa?; Quando {N} pagou a multa? | {N} foi multado por estacionar.
+
+en | {N} gave up smoking when {M} was born. | Does {N} still smoke?; Since when has {N} been a non-smoker? | {N} asked {M} not to smoke indoors.
+es | {N} dejó de fumar cuando {M} nació. | ¿{N} todavía fuma?; ¿Desde cuándo {N} no fuma? | {N} le pidió a {M} que no fumara dentro.
+pt | {N} parou de fumar quando {M} nasceu. | {N} ainda fuma?; Desde quando {N} não fuma? | {N} pediu para {M} não fumar dentro de casa.
+
+en | {N} is an only child. | Does {N} have a sister?; How many children did {N}'s parents have? | {N} has a child in nursery school.
+es | {N} es hijo único. | ¿{N} tiene una hermana?; ¿Cuántos hijos tuvieron los padres de {N}? | {N} tiene un hijo en la guardería.
+pt | {N} é um filho único. | {N} tem uma irmã?; Quantos filhos os pais de {N} tiveram? | {N} tem um filho na creche.
+
+en | {N} walks with a stick since the accident. | What does {N} need for walking?; Did {N} recover fully from the accident? | {N} saw the accident from the window.
+es | {N} camina con un palo desde el accidente. | ¿Qué necesita {N} para caminar?; ¿{N} se recuperó completamente del accidente? | {N} vio el accidente desde la ventana.
+pt | {N} anda com um pau desde o acidente. | O que {N} precisa para andar?; {N} se recuperou totalmente do acidente? | {N} viu o acidente pela janela.
+
+en | {N} has the dog only every other week. | Is the dog always at {N}'s place?; How do {N} and the ex share the dog? | {N} walked the dog last week.
+es | {N} sólo tiene el perro cada dos semanas. | ¿Siempre está el perro en casa de {N}?; ¿Cómo es que {N} y su ex comparten el perro? | {N} caminó al perro la semana pasada.
+pt | {N} só tem o cachorro a cada duas semanas. | O cachorro está sempre na casa do {N}?; Como {N} e o ex compartilham o cachorro? | {N} andou com o cachorro semana passada.
+
+en | {N} has the blue folder with the contracts. | Who can look up what the contract says?; Where are the contracts? | {N} put a contract into the letter box.
+es | {N} tiene la carpeta azul con los contratos. | ¿Quién puede buscar lo que dice el contrato?; ¿Dónde están los contratos? | {N} puso un contrato en el buzón.
+pt | {N} tem a pasta azul com os contratos. | Quem pode procurar o que o contrato diz?; Onde estão os contratos? | {N} colocou um contrato na caixa de cartas.
+
+en | {N} is standing in for the caretaker this week. | Whom do I ring about the broken lift?; Who does the caretaker's work at the moment? | {N} complained to the caretaker this week.
+es | {N} está de pie para el cuidador esta semana. | ¿A quién llamo por el ascensor roto?; ¿Quién hace el trabajo del cuidador en este momento? | {N} se quejó con el cuidador esta semana.
+pt | {N} está de pé para o cuidador esta semana. | A quem eu ligo sobre o elevador quebrado?; Quem faz o trabalho do cuidador no momento? | {N} reclamou com o zelador esta semana.
+
+en | {N} wants to be buried at sea. | What kind of funeral does {N} wish for?; Should there be a grave for {N}? | {N} spent the holidays at the sea.
+es | {N} quiere ser enterrado en el mar. | ¿Qué tipo de funeral desea {N}?; ¿Debería haber una tumba para {N}? | {N} pasó las vacaciones en el mar.
+pt | {N} quer ser enterrado no mar. | Que tipo de funeral {N} deseja?; Deve haver um túmulo para {N}? | {N} passou as férias no mar.
+
+en | {N} has a season ticket for the opera. | Does {N} like opera?; Does {N} have to buy a ticket for each performance? | {N} walked past the opera.
+es | {N} tiene un boleto de temporada para la ópera. | ¿A {N} le gusta la ópera?; ¿{N} tiene que comprar un boleto para cada actuación? | {N} pasó por la ópera.
+pt | {N} tem um ingresso para a ópera. | {N} gosta de ópera?; {N} tem que comprar um ingresso para cada apresentação? | {N} passou pela ópera.
+
+en | {N} spent the prize money on a kiln. | What did {N} do with the prize money?; How could {N} afford the kiln? | {N} gave the prize to the winner.
+es | {N} gastó el dinero del premio en un horno. | ¿Qué hizo {N} con el dinero del premio?; ¿Cómo pudo {N} pagar el horno? | {N} le dio el premio al ganador.
+pt | {N} gastou o prêmio em um forno. | O que {N} fez com o dinheiro do prêmio?; Como {N} poderia pagar o forno? | {N} deu o prêmio ao vencedor.
+
+en | {N} is a night owl. | Is eight in the morning a good time for a call with {N}?; When is {N} most awake? | {N} heard an owl last night.
+es | {N} es un búho nocturno. | ¿Son las ocho de la mañana un buen momento para una llamada con {N}?; ¿Cuándo está {N} más despierto? | {N} escuchó un búho anoche.
+pt | {N} é uma coruja da noite. | Oito da manhã é uma boa hora para uma ligação com {N}?; Quando {N} está mais acordado? | {N} ouviu uma coruja ontem à noite.
+
+en | {N} fills in the tax return for {M}. | Who does {M}'s taxes?; Whom do I ask about {M}'s tax return? | {N} got a letter from the tax office.
+es | {N} llena la declaración de impuestos de {M}. | ¿Quién paga los impuestos de {M}?; ¿A quién le pregunto sobre la declaración de impuestos de {M}? | {N} recibió una carta de la oficina de impuestos.
+pt | {N} preenche a declaração de imposto para {M}. | Quem paga os impostos do {M}?; A quem eu pergunto sobre a declaração de impostos do {M}? | {N} recebeu uma carta do escritório de impostos.
+
+en | {N}'s visa runs out on 8 August. | How long may {N} stay in the country?; When does {N} have to leave at the latest? | {N} is flying to Canada on 8 August.
+es | La visa de {N} se agota el 8 de agosto. | ¿Cuánto tiempo puede quedarse {N} en el país?; ¿Cuándo tiene que irse {N} a más tardar? | {N} volará a Canadá el 8 de agosto.
+pt | O visto de {N} acaba em 8 de agosto. | Quanto tempo {N} pode ficar no país?; Quando {N} tem que sair o mais tardar? | {N} está voando para o Canadá em 8 de agosto.
+
+en | {N} runs the shop alone on Mondays. | Who serves the customers on Mondays?; Does {N} have help in the shop on Mondays? | {N} buys vegetables in the shop on Mondays.
+es | {N} dirige la tienda solo los lunes. | ¿Quién atiende a los clientes los lunes?; ¿{N} tiene ayuda en la tienda los lunes? | {N} compra verduras en la tienda los lunes.
+pt | {N} dirige a loja sozinho às segundas. | Quem atende os clientes às segundas?; {N} tem ajuda na loja às segundas? | {N} compra legumes na loja às segundas.
+
+en | {N} bought the house next door to {M}. | Who is {M}'s new neighbour?; Do {N} and {M} live near each other? | {N} helped {M} to paint the house.
+es | {N} compró la casa de al lado de {M}. | ¿Quién es el nuevo vecino de {M}?; ¿{N} y {M} viven cerca el uno del otro? | {N} ayudó a {M} a pintar la casa.
+pt | {N} comprou a casa ao lado de {M}. | Quem é o novo vizinho de {M}?; {N} e {M} moram perto um do outro? | {N} ajudou {M} a pintar a casa.
+
+en | {N} was voted out as mayor. | Is {N} still the mayor?; How did {N} lose the office? | {N} had a meeting with the mayor.
+es | {N} fue expulsado como alcalde. | ¿{N} sigue siendo el alcalde?; ¿Cómo perdió {N} la oficina? | {N} tuvo una reunión con el alcalde.
+pt | {N} foi eliminado como prefeito. | {N} ainda é o prefeito?; Como {N} perdeu o escritório? | {N} teve uma reunião com o prefeito.
+
+en | {N} gets up to feed the calves at five. | When does {N}'s day begin?; Who feeds the calves? | {N} sold five calves.
+es | {N} se levanta para alimentar a los terneros a las cinco. | ¿Cuándo empieza el día de {N}?; ¿Quién alimenta a los terneros? | {N} vendió cinco terneros.
+pt | {N} se levanta para alimentar os bezerros às cinco. | Quando começa o dia de {N}?; Quem alimenta os bezerros? | {N} vendeu cinco bezerros.
+
+en | {N} has lived in the caravan since the fire. | Where does {N} live at the moment?; Why did {N} leave the house? | {N} put out a fire in the caravan.
+es | {N} ha vivido en la caravana desde el incendio. | ¿Dónde vive {N} en este momento?; ¿Por qué {N} se fue de la casa? | {N} prendió fuego en la caravana.
+pt | {N} vive na caravana desde o incêndio. | Onde {N} mora no momento?; Por que {N} saiu de casa? | {N} apagou um incêndio na caravana.
+
+en | {N} plays in goal. | What position does {N} play?; Who is our goalkeeper? | {N} scored two goals.
+es | {N} juega al gol. | ¿Qué posición juega {N}?; ¿Quién es nuestro portero? | {N} anotó dos goles.
+pt | {N} joga no gol. | Qual é a posição de {N}?; Quem é o nosso goleiro? | {N} marcou dois gols.
+
+en | {N} is a widow. | Is {N}'s husband still alive?; What do I enter as {N}'s marital status? | {N} went to a widow's birthday.
+es | {N} es viuda. | ¿El marido de {N} sigue vivo?; ¿En qué entro como el estado civil de {N}? | {N} fue al cumpleaños de una viuda.
+pt | {N} é uma viúva. | O marido de {N} ainda está vivo?; O que eu entro como o estado civil de {N}? | {N} foi ao aniversário de uma viúva.
+
+en | {N} has frozen the credit card. | Can {N} pay by credit card right now?; What did {N} do about the card? | {N} has applied for a credit card.
+es | {N} ha congelado la tarjeta de crédito. | ¿Puede {N} pagar con tarjeta de crédito ahora mismo?; ¿Qué hizo {N} con la tarjeta? | {N} ha solicitado una tarjeta de crédito.
+pt | {N} congelou o cartão de crédito. | {N} pode pagar com cartão de crédito agora?; O que {N} fez com o cartão? | {N} pediu um cartão de crédito.
+
+en | {N} grew the business from two to sixty people. | How many staff does {N}'s company have now?; Did {N}'s company start big? | {N} invited sixty people to the company party.
+es | {N} creció el negocio de dos a sesenta personas. | ¿Cuántos empleados tiene la compañía de {N} ahora?; ¿La compañía de {N} empezó en grande? | {N} invitó a sesenta personas a la fiesta de la compañía.
+pt | {N} cresceu o negócio de duas para sessenta pessoas. | Quantos funcionários a companhia de {N} tem agora?; A companhia de {N} começou grande? | {N} convidou sessenta pessoas para a festa da empresa.
+
+en | {N} sat next to {M} at school for nine years. | How do {N} and {M} know each other?; Are {N} and {M} old friends? | {N} sat next to {M} on the plane.
+es | {N} se sentó junto a {M} en la escuela durante nueve años. | ¿Cómo se conocen {N} y {M}?; ¿Son viejos amigos {N} y {M}? | {N} se sentó al lado de {M} en el avión.
+pt | {N} sentou ao lado de {M} na escola por nove anos. | Como {N} e {M} se conhecem?; {N} e {M} são velhos amigos? | {N} sentou-se ao lado de {M} no avião.
+
+en | {N} asked everyone to take their shoes off at the door. | May I keep my boots on at {N}'s place?; What is the rule in {N}'s hall? | {N} bought new shoes.
+es | {N} pidió a todos que se quitaran los zapatos en la puerta. | ¿Puedo ponerme las botas en casa de {N}?; ¿Cuál es la regla en el salón de {N}? | {N} compró zapatos nuevos.
+pt | {N} pediu a todos que tirassem os sapatos na porta. | Posso manter minhas botas na casa do {N}?; Qual é a regra no salão do {N}? | {N} comprou sapatos novos.
+
+en | {N} switched the heating to a heat pump. | Does {N} still heat with oil?; What keeps {N}'s house warm? | {N} turned the heating down.
+es | {N} cambió la calefacción a una bomba de calor. | ¿{N} todavía calienta con aceite?; ¿Qué mantiene caliente la casa de {N}? | {N} apagó la calefacción.
+pt | {N} mudou o aquecimento para uma bomba de calor. | {N} ainda aquece com óleo?; O que mantém a casa de {N} quente? | {N} desligou o aquecimento.
+
+en | {N} skipped a year at school. | Why is {N} younger than the rest of the class?; Did {N} do every school year? | {N} worked at a school for a year.
+es | {N} se saltó un año en la escuela. | ¿Por qué {N} es más joven que el resto de la clase?; ¿{N} hacía cada año escolar? | {N} trabajó en una escuela durante un año.
+pt | {N} pulou um ano na escola. | Por que {N} é mais jovem que o resto da turma?; {N} fazia todos os anos escolares? | {N} trabalhou em uma escola por um ano.
+
+en | {N} is on parental leave until May. | Why is {N} not at work?; When is {N} coming back to work? | {N}'s parents are visiting in May.
+es | {N} está de permiso parental hasta mayo. | ¿Por qué {N} no está en el trabajo?; ¿Cuándo vuelve {N} al trabajo? | Los padres de {N} están de visita en mayo.
+pt | {N} está de licença parental até maio. | Por que {N} não está no trabalho?; Quando {N} voltará ao trabalho? | Os pais de {N} vão visitar em maio.
+
+en | {N}'s hearing aid needs the small orange batteries. | Which batteries do I buy for {N}?; Is {N} hard of hearing? | {N} heard a noise in the hall.
+es | El audífono de {N} necesita las baterías de naranja pequeñas. | ¿Qué baterías compro para {N}?; ¿{N} tiene problemas de audición? | {N} oyó un ruido en el pasillo.
+pt | O aparelho auditivo da {N} precisa das pequenas baterias laranja. | Que baterias eu compro para {N}?; {N} é difícil de ouvir? | {N} ouviu um barulho no corredor.
+
+en | {N} signs for deliveries when {M} is away. | Who accepts the parcels when {M} isn't there?; Is {N} allowed to take in {M}'s post? | {N} is away when {M} delivers.
+es | {N} firma para las entregas cuando {M} no está. | ¿Quién acepta los paquetes cuando {M} no está?; ¿Se le permite a {N} tomar el puesto de {M}? | {N} está fuera cuando {M} entrega.
+pt | {N} assina para entregas quando {M} está fora. | Quem aceita as parcelas quando {M} não está lá?; {N} está autorizado a aceitar o posto de {M}? | {N} está fora quando {M} entrega.
+
+en | {N} rewrote the ending after the test audience booed. | Did people like the first ending?; Why does {N}'s film have a new ending? | {N} left the cinema before the ending.
+es | {N} reescribió el final después de que el público de la prueba se abucheó. | ¿A la gente le gustó el primer final?; ¿Por qué la película de {N} tiene un nuevo final? | {N} dejó el cine antes del final.
+pt | {N} reescreveu o final depois que o público do teste foi vaiado. | As pessoas gostaram do primeiro final?; Por que o filme de {N} tem um novo final? | {N} saiu do cinema antes do final.
+
+en | {N} took the minutes at the last meeting. | Who knows what was decided last time?; Whose notes should I ask for? | {N} came ten minutes late to the meeting.
+es | {N} tomó el acta en la última reunión. | ¿Quién sabe lo que se decidió la última vez?; ¿De quién debería pedir notas? | {N} llegó diez minutos tarde a la reunión.
+pt | {N} tirou a ata na última reunião. | Quem sabe o que foi decidido da última vez?; De quem devo pedir? | {N} chegou dez minutos atrasado para a reunião.
+
+en | {N} missed the connection in Basel and is staying the night there. | Where is {N} sleeping tonight?; Why isn't {N} arriving today? | {N} changed trains in Basel.
+es | {N} perdió la conexión en Basilea y se queda la noche allí. | ¿Dónde está {N} durmiendo esta noche?; ¿Por qué no llega {N} hoy? | {N} cambió de tren en Basilea.
+pt | {N} perdeu a conexão em Basel e vai passar a noite lá. | Onde {N} está dormindo esta noite?; Por que {N} não está chegando hoje? | {N} mudou de trem em Basel.
+
+en | {N} has two left at 15 each and none in blue. | Can I still get a blue one from {N}?; What does {N} charge for one? | {N} bought two blue ones.
+es | {N} tiene dos a 15 cada uno y ninguno en azul. | ¿Todavía puedo conseguir uno azul de {N}?; ¿Qué cobra {N} por uno? | {N} compró dos azules.
+pt | {N} tem duas sobrando às 15 cada e nenhuma em azul. | Ainda posso pegar um azul do {N}?; O que {N} cobra por um? | {N} comprou dois azuis.
+
+en | {N}'s place on the course went to {M}. | Is {N} taking part in the course?; How did {M} get onto the course? | {N} told {M} about the course.
+es | La casa de {N} en el campo fue para {M}. | ¿{N} está participando en el curso?; ¿Cómo llegó {M} al curso? | {N} le dijo a {M} sobre el curso.
+pt | O lugar de {N} no curso foi para {M}. | {N} está participando do curso?; Como {M} entrou no curso? | {N} contou a {M} sobre o curso.
+
+en | {N} prays five times a day. | Does {N} need a quiet corner now and then?; Is {N} religious? | {N} called five times today.
+es | {N} reza cinco veces al día. | ¿{N} necesita un rincón tranquilo de vez en cuando?; ¿{N} es religioso? | {N} llamó cinco veces hoy.
+pt | {N} reza cinco vezes por dia. | {N} precisa de um canto quieto de vez em quando?; {N} é religioso? | {N} ligou cinco vezes hoje.
+
+en | {N} wound the clock too tightly and it stopped. | Why is the clock standing still?; Who broke the clock? | {N} looked at the clock.
+es | {N} hirió el reloj demasiado fuerte y se detuvo. | ¿Por qué el reloj está parado?; ¿Quién rompió el reloj? | {N} miró el reloj.
+pt | {N} feriu o relógio com muita força e ele parou. | Por que o relógio está parado?; Quem quebrou o relógio? | {N} olhou para o relógio.
+
+en | {N} filled in for the sick drummer. | Who played the drums last night?; Why was the usual drummer not there? | {N} sold the drums to a friend.
+es | {N} se encargó del batería enfermo. | ¿Quién tocó la batería anoche?; ¿Por qué el batería de siempre no estaba allí? | {N} vendió la batería a un amigo.
+pt | {N} preencheu para o baterista doente. | Quem tocou bateria ontem à noite?; Por que o baterista habitual não estava lá? | {N} vendeu a bateria para um amigo.
+
+en | {N} gets a discount as a member of staff. | Does {N} pay the full price?; Why is it cheaper for {N}? | {N} asked the staff for the price.
+es | {N} recibe un descuento como miembro del personal. | ¿{N} paga el precio completo?; ¿Por qué es más barato para {N}? | {N} le pidió al personal el precio.
+pt | {N} ganha um desconto como membro da equipe. | {N} paga o preço total?; Por que é mais barato para {N}? | {N} pediu o preço ao pessoal.
+
+en | {N} threw the old sofa out on Saturday. | Can I still have {N}'s old sofa?; What did {N} get rid of? | {N} slept on the sofa on Saturday.
+es | {N} tiró el viejo sofá el sábado. | ¿Todavía puedo tener el viejo sofá de {N}?; ¿De qué se deshizo {N}? | {N} durmió en el sofá el sábado.
+pt | {N} jogou o sofá no sábado. | Ainda posso ter o sofá velho da {N}?; Do que {N} se livrou? | {N} dormiu no sofá no sábado.
+
+en | {N} dropped the charges against {M}. | Will {M} have to go to court because of {N}?; Does {N} still want {M} to be punished? | {N} saw {M} in court.
+es | {N} retiró los cargos contra {M}. | ¿{M} tendrá que ir a la corte por {N}?; ¿{N} todavía quiere que {M} sea castigado? | {N} vio a {M} en la corte.
+pt | {N} retirou as acusações contra {M}. | {M} terá que ir ao tribunal por causa de {N}?; {N} ainda quer que {M} seja punido? | {N} viu {M} no tribunal.
+
+en | {N} has {M}'s power of attorney. | Who may sign for {M}?; Can {N} decide on {M}'s behalf? | {N} asked {M} for a signature.
+es | {N} tiene el poder de {M}. | ¿Quién puede firmar por {M}?; ¿Puede {N} decidir en nombre de {M}? | {N} le pidió a {M} una firma.
+pt | {N} tem a procuração de {M}. | Quem pode assinar para {M}?; {N} pode decidir em nome de {M}? | {N} pediu a {M} uma assinatura.
+
+en | {N} learned to swim at sixty. | Could {N} swim as a child?; How old was {N} when learning to swim? | {N} swam sixty lengths.
+es | {N} aprendió a nadar a los sesenta. | ¿Podría {N} nadar de niño?; ¿Cuántos años tenía {N} cuando aprendió a nadar? | {N} nadó sesenta largos.
+pt | {N} aprendeu a nadar aos sessenta. | {N} poderia nadar quando criança?; Que idade tinha {N} quando aprendeu a nadar? | {N} nadou sessenta comprimentos.
+
+en | {N} is the reserve in case {M} drops out. | Who plays if {M} can't?; Is {N} in the starting line-up? | {N} dropped out before {M}.
+es | {N} es la reserva en caso de que {M} se retire. | ¿Quién juega si {M} no puede?; ¿{N} está en la alineación inicial? | {N} lo dejó antes que {M}.
+pt | {N} é a reserva, caso {M} saia. | Quem joga se {M} não pode?; {N} está no alinhamento? | {N} desistiu antes de {M}.
+
+en | {N} has moved the savings to another bank. | Does {N} still have the savings at the old bank?; What did {N} do with the savings? | {N} works at a savings bank.
+es | {N} ha trasladado los ahorros a otro banco. | ¿{N} todavía tiene los ahorros en el viejo banco?; ¿Qué hizo {N} con los ahorros? | {N} trabaja en una caja de ahorros.
+pt | {N} transferiu as economias para outro banco. | {N} ainda tem as economias no banco antigo?; O que {N} fez com as economias? | {N} trabalha em um banco de poupança.
+
+en | {N} keeps the recipe for the sauce secret. | Will {N} tell me what is in the sauce?; Why does nobody else make the sauce? | {N} asked {M} for a recipe.
+es | {N} guarda la receta para la salsa en secreto. | ¿{N} me dirá qué hay en la salsa?; ¿Por qué nadie más hace la salsa? | {N} le pidió a {M} una receta.
+pt | {N} mantém a receita para o molho em segredo. | {N} vai me dizer o que está no molho?; Por que ninguém mais faz o molho? | {N} pediu a {M} uma receita.
+
+en | {N} has retired from the fire brigade. | Does {N} still go out to fires?; Where did {N} work before retirement? | {N} called the fire brigade.
+es | {N} se ha retirado del cuerpo de bomberos. | ¿{N} todavía sale a los fuegos?; ¿Dónde trabajaba {N} antes de jubilarse? | {N} llamó al cuerpo de bomberos.
+pt | {N} se aposentou da brigada de incêndio. | {N} ainda vai a fogueiras?; Onde {N} trabalhou antes da aposentadoria? | {N} ligou para a brigada de incêndio.
+
+en | {N} gave the dog to the shelter when the baby came. | Does {N} still have a dog?; Why did {N} part with the dog? | {N} got a dog from the shelter.
+es | {N} le dio el perro al refugio cuando llegó el bebé. | ¿{N} todavía tiene un perro?; ¿Por qué {N} se separó del perro? | {N} consiguió un perro del refugio.
+pt | {N} deu o cão para o abrigo quando o bebê chegou. | {N} ainda tem um cachorro?; Por que {N} se separou do cachorro? | {N} pegou um cachorro do abrigo.
+
+en | {N} has the final say on colours. | Who decides whether the wall turns blue?; Whom do I ask to approve the colours? | {N} mixed the colours for the wall.
+es | {N} tiene la última palabra sobre los colores. | ¿Quién decide si la pared se vuelve azul?; ¿A quién pido que apruebe los colores? | {N} mezcló los colores para la pared.
+pt | {N} tem a palavra final sobre cores. | Quem decide se a parede fica azul?; A quem peço para aprovar as cores? | {N} misturou as cores para a parede.
+
+en | {N} is a quarter Finnish. | Where does one of {N}'s grandparents come from?; Does {N} have roots in the north? | {N} spent a quarter of a year in Finland.
+es | {N} es un cuarto de finés. | ¿De dónde viene uno de los abuelos de {N}?; ¿{N} tiene raíces en el norte? | {N} pasó un cuarto de año en Finlandia.
+pt | {N} é um quarto finlandês. | De onde vem um dos avós de {N}?; {N} tem raízes no norte? | {N} passou um quarto de ano na Finlândia.
+
+en | {N} was the only survivor of the crash. | Did anyone besides {N} live through the crash?; What did {N} survive? | {N} read about the crash.
+es | {N} fue el único sobreviviente del accidente. | ¿Alguien además de {N} vivió el accidente?; ¿Qué sobrevivió {N}? | {N} leyó sobre el accidente.
+pt | {N} foi o único sobrevivente do acidente. | Alguém além de {N} sobreviveu ao acidente?; O que {N} sobreviveu? | {N} leu sobre o acidente.
+
+en | {N} proposed on the ferris wheel and {M} said yes. | Are {N} and {M} engaged?; Where did {N} ask {M}? | {N} and {M} rode the ferris wheel.
+es | {N} le propuso matrimonio en la rueda de Ferris y {M} dijo que sí. | ¿{N} y {M} están comprometidos?; ¿Dónde le preguntó {N} a {M}? | {N} y {M} cabalgaron en la noria.
+pt | {N} pediu na roda de ferro e {M} disse que sim. | {N} e {M} estão noivos?; Onde {N} perguntou a {M}? | {N} e {M} montaram a roda de ferro.
+
+en | {N} has been banned from the pub since the fight. | Can we meet {N} at the pub?; Why does {N} not go to the pub any more? | {N} works at the pub next to the gym.
+es | {N} ha sido prohibido en el pub desde la pelea. | ¿Podemos reunirnos con {N} en el pub?; ¿Por qué {N} ya no va al pub? | {N} trabaja en el pub junto al gimnasio.
+pt | {N} foi banido do pub desde a briga. | Podemos encontrar {N} no pub?; Por que {N} não vai mais ao pub? | {N} trabalha no pub ao lado da academia.
+
+en | {N} has a lifting ban until the end of August. | We're moving the piano on Saturday. Can {N} help carry it?; I'm planning the shifts in the warehouse. What may {N} not do in July? | {N} is planning the shifts in the warehouse for August.
+es | {N} tiene una prohibición de levantamiento hasta finales de agosto. | Vamos a mover el piano el sábado. ¿{N} puede ayudar a llevarlo?; Estoy planeando los turnos en el almacén. ¿Qué puede {N} no hacer en julio? | {N} está planeando los turnos en el almacén para agosto.
+pt | {N} tem uma proibição de levantamento até o final de agosto. | Vamos mover o piano no sábado. {N} pode ajudá-lo?; Estou planejando os turnos no armazém. O que {N} não pode fazer em julho? | {N} está planejando os turnos no armazém para agosto.
+
+en | {N} is left with 14 gigabytes on the laptop. | The new release needs 20 gigabytes. Will it fit on {N}'s laptop?; Before I send {N} the video files: how much room is there? | {N} sent the video files from the laptop.
+es | {N} se queda con 14 gigabytes en el portátil. | La nueva versión necesita 20 gigabytes. ¿Quedará en el portátil de {N}?; Antes de enviar a {N} los archivos de vídeo: ¿cuánto espacio hay? | {N} envió los archivos de vídeo desde el portátil.
+pt | {N} fica com 14 gigabytes no laptop. | A nova versão precisa de 20 gigabytes. Vai caber no laptop da {N}?; Antes de enviar os arquivos de vídeo para {N}, quanto espaço tem? | {N} enviou os arquivos de vídeo do laptop.
+
+en | {N} teaches on Tuesdays and Thursdays from eight to one. | I want to ring {N} on Thursday morning. Is that a good idea?; For the timetable: on which mornings is {N} in class? | {N} wants a new timetable for the class.
+es | {N} enseña los martes y jueves de ocho a uno. | Quiero llamar a {N} el jueves por la mañana. ¿Es una buena idea?; Para el horario: ¿en qué mañanas está {N} en clase? | {N} quiere un nuevo horario para la clase.
+pt | {N} ensina às terças e quintas de oito a uma. | Quero ligar para {N} na quinta de manhã. É uma boa ideia?; Para o horário: em quais manhãs {N} está na aula? | {N} quer um novo horário para a classe.
+
+en | The caretaker, {N}, has the only key to the roof. | The aerial fitter is at the door and needs to get up there. Whom do I call?; According to the house rules, who opens the roof? | {N} asked the aerial fitter to look at the roof.
+es | El cuidador, {N}, tiene la única llave del techo. | El instalador aéreo está en la puerta y necesita subir allí. ¿A quién llamo?; Según las reglas de la casa, ¿quién abre el techo? | {N} le pidió al instalador aéreo que mirara el techo.
+pt | O cuidador, {N}, tem a única chave para o telhado. | O instalador aéreo está na porta e precisa chegar lá. A quem eu ligo?; De acordo com as regras da casa, quem abre o telhado? | {N} pediu ao instalador aéreo para olhar para o telhado.
+
+en | {N}'s mother reads no English. | We're printing the invitations. Can {N}'s mother have the English one?; I'm writing to {N}'s mother about the visit. What should I keep in mind? | {N}'s mother is printing the invitations.
+es | La madre de {N} no lee inglés. | Estamos imprimiendo las invitaciones. ¿Puede la madre de {N} tener la inglesa?; Le escribo a la madre de {N} sobre la visita. ¿Qué debo tener en cuenta? | La madre de {N} está imprimiendo las invitaciones.
+pt | A mãe de {N} não lê inglês. | Estamos imprimindo os convites. A mãe de {N} pode ter o inglês?; Estou escrevendo para a mãe de {N} sobre a visita. O que devo ter em mente? | A mãe de {N} está imprimindo os convites.
+
+en | {N} booked the hall under the name of the rowing club. | I'm at the reception and they can't find our booking. What name should I give?; For the invoice: who is down as the customer for the hall? | {N} is standing at the reception of the hall.
+es | {N} reservó la sala bajo el nombre del club de remo. | Estoy en la recepción y no pueden encontrar nuestra reserva. ¿Qué nombre debo dar?; Para la factura: ¿quién está abajo como el cliente de la sala? | {N} está de pie en la recepción de la sala.
+pt | {N} reservou o salão sob o nome do clube de remo. | Estou na recepção e eles não encontram nossa reserva. Que nome devo dar?; Para a fatura: quem é o cliente do salão? | {N} está na recepção do salão.
+
+en | {N}'s tent sleeps three. | Five of us are going to the lake. Is {N}'s tent enough?; Packing list for the lake: how many places does {N}'s tent have? | {N} is making the packing list for the lake.
+es | La tienda de {N} duerme tres. | Cinco de nosotros vamos al lago. ¿Es suficiente la tienda de {N}?; Lista de embalajes para el lago: ¿cuántos lugares tiene la tienda de {N}? | {N} está haciendo la lista de embalajes para el lago.
+pt | A tenda de {N} dorme três. | Cinco de nós vamos para o lago. A tenda de {N} é suficiente?; Lista de embalagem para o lago: quantos lugares a tenda de {N} tem? | {N} está fazendo a lista de embalagem para o lago.
+
+en | {N} is trained on the old lathe but not on the new one. | Somebody has to run the new lathe tomorrow. Would {N} do?; Safety file: for which machine has {N} been instructed? | {N} is ordering parts for the new lathe tomorrow.
+es | {N} está entrenado en el viejo torno pero no en el nuevo. | Alguien tiene que manejar el nuevo torno mañana. ¿Lo haría {N}?; Fichero de seguridad: ¿para qué máquina se ha instruido a {N}? | {N} va a pedir partes para el nuevo torno mañana.
+pt | {N} é treinado no torno antigo, mas não no novo. | Alguém tem que executar o novo torno amanhã. {N} faria?; Arquivo de segurança: para qual máquina {N} foi instruído? | {N} está encomendando peças para o novo torno amanhã.
+
+en | {N}'s cat hides from children. | We'd like to visit {N} with the twins. Will they get to see the cat?; I'm looking after {N}'s cat and my nephew is here. What do I have to expect? | {N} took a photo of the cat with the twins.
+es | El gato de {N} se esconde de los niños. | Nos gustaría visitar a {N} con los gemelos. ¿Podrán ver al gato?; Estoy cuidando al gato de {N} y mi sobrino está aquí. ¿Qué tengo que esperar? | {N} tomó una foto del gato con los gemelos.
+pt | O gato de {N} se esconde das crianças. | Gostaríamos de visitar {N} com os gêmeos. Eles vão ver o gato?; Estou cuidando do gato do {N} e meu sobrinho está aqui. O que eu tenho que esperar? | {N} tirou uma foto do gato com os gêmeos.
+
+en | {N}'s bus back leaves at 17:20 and there is no later one. | The meeting may run until six. Is that a problem for {N}?; I'm setting the agenda. By when does {N} have to be out of the door? | {N} set the agenda for the meeting at six.
+es | El autobús de {N} sale a las 17:20 y no hay más. | La reunión puede durar hasta las seis. ¿Es eso un problema para {N}?; Estoy estableciendo la agenda. ¿Para cuándo tiene que salir {N}? | {N} estableció el orden del día de la reunión a las seis.
+pt | O ônibus de {N} sai às 17h20 e não há mais ninguém. | A reunião pode durar até às seis. Isso é um problema para {N}?; Estou definindo a agenda. Até quando {N} tem que estar fora da porta? | {N} definiu a agenda para a reunião em seis.
+
+en | {N} signed the lease together with {M}. | The landlord needs a signature under the extension. Whose besides {N}'s?; According to the papers, who rents the flat? | {N} got a letter from the landlord about {M}.
+es | {N} firmó el contrato junto con {M}. | El propietario necesita una firma bajo la extensión. ¿De quién, además de {N}?; Según los periódicos, ¿quién alquila el piso? | {N} recibió una carta del casero sobre {M}.
+pt | {N} assinou o contrato com {M}. | O senhorio precisa de uma assinatura sob a extensão. De quem além do {N}?; De acordo com os jornais, quem aluga o apartamento? | {N} recebeu uma carta do senhorio sobre {M}.
+
+en | {N} is deaf in the right ear. | Seating for the dinner: on which side should {N}'s neighbour sit?; I spoke to {N} from the right and got no answer. Why? | {N} sat to the right of {M} at the dinner.
+es | {N} es sordo del oído derecho. | Sentado para la cena: ¿de qué lado debería sentarse el vecino de {N}?; Hablé con {N} desde la derecha y no recibí respuesta. ¿Por qué? | {N} se sentó a la derecha de {M} en la cena.
+pt | {N} é surdo no ouvido direito. | De que lado o vizinho de {N} deveria se sentar?; Falei com {N} da direita e não obtive resposta. Por que? | {N} sentou-se à direita de {M} no jantar.
+
+en | {N} charges 45 euros an hour, travel included. | I'm preparing the quote for the garden job. What do I put down for {N}'s time?; Does {N}'s bill get anything on top for the drive? | {N} drove two hours to the garden job.
+es | {N} cobra 45 euros por hora, incluido el viaje. | Estoy preparando la cita para el trabajo de jardinería. ¿Qué pongo para el tiempo de {N}?; ¿La factura de {N} tiene algo encima para el viaje? | {N} condujo dos horas al trabajo del jardín.
+pt | {N} cobra 45 euros por hora, incluindo viagens. | Estou preparando a citação para o trabalho no jardim. O que eu ponho para o tempo de {N}?; O projeto de lei da {N} tem algo em cima para a unidade? | {N} dirigiu duas horas para o trabalho no jardim.
+
+en | {N} is on the blue team. | Handing out the shirts for the sports day: which one is {N}'s?; Whom does {N} play for on sports day? | {N} is washing the shirts for the sports day.
+es | {N} está en el equipo azul. | Entregar las camisas para el día de los deportes: ¿cuál es de {N}?; ¿Para quién juega {N} el día de los deportes? | {N} está lavando las camisas para el día de los deportes.
+pt | {N} está no time azul. | Entregando as camisas para o dia dos esportes: Qual delas é da {N}?; Para quem {N} joga no dia do esporte? | {N} está lavando as camisas para o dia dos esportes.
+
+en | The code word for picking up {N}'s children is "heron". | I'm fetching {N}'s children from nursery today. What will they ask me for?; The nursery wants to be sure who I am. What do I say about {N}'s children? | {N} is fetching the children from nursery today.
+es | La palabra clave para recoger a los hijos de {N} es "herón". | Voy a traer a los niños de {N} de la guardería hoy. ¿Qué me van a pedir?; La guardería quiere estar segura de quién soy. ¿Qué digo de los hijos de {N}? | {N} va a traer a los niños de la guardería hoy.
+pt | O código para pegar os filhos de {N} é "heron". | Vou buscar os filhos de {N} hoje. O que eles vão me pedir?; O berçário quer ter certeza de quem sou. O que eu digo sobre os filhos de {N}? | {N} vai buscar as crianças da creche hoje.
+
+en | {N}'s oven runs twenty degrees too hot. | I'm baking at {N}'s tonight. The recipe says 200 degrees. What do I set?; Why did the cake burn at {N}'s? | {N} is baking a cake for tonight.
+es | El horno de {N} hace veinte grados demasiado caliente. | Voy a hornear en {N}'s esta noche. La receta dice 200 grados. ¿Qué pongo?; ¿Por qué se quemó el pastel en casa de {N}? | {N} está cocinando un pastel para esta noche.
+pt | O forno de {N} está muito quente. | Vou cozinhar no {N}'s hoje à noite. A receita diz 200 graus. O que eu faço?; Por que o bolo queimou no {N}'s? | {N} está fazendo um bolo para esta noite.
+
+en | {N}'s laptop has a Portuguese keyboard. | {M} wants to borrow a laptop to type German letters. Is {N}'s a good choice?; I'm ordering stickers for the keys. Which layout does {N} have? | {N} is ordering a laptop for {M}.
+es | El portátil de {N} tiene un teclado portugués. | {M} quiere pedir prestada una laptop para escribir cartas alemanas. ¿{N} es una buena opción?; Estoy pidiendo calcomanías para las llaves. ¿Qué diseño tiene {N}? | {N} está pidiendo un portátil para {M}.
+pt | O laptop do {N} tem um teclado português. | {M} quer pegar um laptop emprestado para digitar letras alemãs. {N} é uma boa escolha?; Estou pedindo adesivos para as chaves. Qual layout {N} tem? | {N} está pedindo um laptop para {M}.
+
+en | {N} is third on the waiting list for an allotment. | Two allotments have come free. Is it {N}'s turn?; From the association's list: how many are ahead of {N}? | {N} is a member of the allotment association.
+es | {N} es tercero en la lista de espera para una asignación. | Dos asignaciones han salido libres. ¿Es el turno de {N}?; De la lista de la asociación: ¿cuántos están por delante de {N}? | {N} es miembro de la asociación de asignación.
+pt | {N} está em terceiro lugar na lista de espera por um lote. | Dois lotes foram liberados. É a vez de {N}?; Da lista da associação: quantos estão à frente de {N}? | {N} é membro da associação de distribuição.
+
+en | {N} wants no flowers at the funeral, only donations to the hospice. | The florist is on the phone about a wreath for {N}'s father. What do I say?; We'd like to send something to the funeral. What would {N} be glad of? | {N} thanked everybody who came to the funeral.
+es | {N} no quiere flores en el funeral, sólo donaciones al hospicio. | La florista está al teléfono por una corona para el padre de {N}. ¿Qué digo?; Nos gustaría enviar algo al funeral. ¿De qué se alegraría {N}? | {N} agradeció a todos los que vinieron al funeral.
+pt | {N} não quer flores no funeral, só doações para o hospital. | A florista está no telefone sobre uma coroa de flores para o pai de {N}. O que eu digo?; Gostaríamos de enviar algo para o funeral. Do que {N} ficaria feliz? | {N} agradeceu a todos que vieram ao funeral.
+
+en | {N} hands over the shop to {M} on the first of the month. | A supplier wants to talk to the owner next year. Who is that?; I'm renewing the shop's entry in the town guide. Whose name goes in from next month? | {N} talked to a supplier of the shop with {M}.
+es | {N} entregó la tienda a {M} el primer día del mes. | Un proveedor quiere hablar con el dueño el año que viene. ¿Quién es?; Estoy renovando la entrada de la tienda en el guía de la ciudad. ¿De quién es el nombre del mes que viene? | {N} habló con un proveedor de la tienda con {M}.
+pt | {N} entrega a loja para {M} no primeiro mês. | Um fornecedor quer falar com o dono no ano que vem. Quem é esse?; Estou renovando a entrada da loja no guia da cidade. De quem é o nome do próximo mês? | {N} conversou com um fornecedor da loja com {M}.
+
+en | {N} gave the spare key to the neighbour on the second floor. | {N} is away and there is water coming through the ceiling. How do we get in?; The plumber is here and {N} isn't. Who can open? | {N} told the neighbour on the second floor about the water.
+es | {N} le dio la llave de repuesto al vecino del segundo piso. | {N} está lejos y hay agua entrando por el techo. ¿Cómo entramos?; El fontanero está aquí y {N} no. ¿Quién puede abrir? | {N} le dijo al vecino en el segundo piso sobre el agua.
+pt | {N} deu a chave para o vizinho no segundo andar. | {N} está fora e há água vindo através do teto. Como entramos?; O encanador está aqui e {N} não. Quem pode abrir? | {N} disse ao vizinho no segundo andar sobre a água.
+
+en | {N}'s doctor said no screens for two weeks. | We'd planned a video call with {N} tomorrow. Is that all right?; I'm sending round the online quiz. Should I leave {N} out this week? | {N} sent round the online quiz this week.
+es | El médico de {N} dijo que no había pantallas durante dos semanas. | Habíamos planeado una videollamada con {N} mañana. ¿Está bien?; Voy a enviar el cuestionario en línea. ¿Debería dejar a {N} fuera esta semana? | {N} envió el cuestionario en línea esta semana.
+pt | O médico da {N} disse que não há telas por duas semanas. | Tínhamos planejado uma chamada de vídeo com {N} amanhã. Está tudo bem?; Estou mandando o questionário online. Devo deixar {N} fora esta semana? | {N} enviou o questionário online esta semana.
+
+en | {N} has read everything by Tove Jansson. | Birthday present: would another book by Tove Jansson be new to {N}?; I'm looking for an expert for the evening about Tove Jansson. Is {N} one? | {N} has been given a book for the birthday.
+es | {N} lo ha leído todo de Tove Jansson. | Regalo de cumpleaños: ¿Otro libro de Tove Jansson sería nuevo para {N}?; Estoy buscando a un experto para esta noche sobre Tove Jansson. ¿{N} es uno? | A {N} le han dado un libro para el cumpleaños.
+pt | {N} leu tudo de Tove Jansson. | Presente de aniversário: outro livro de Tove Jansson seria novo para {N}?; Estou procurando um especialista para a noite sobre Tove Jansson. {N} é um? | {N} recebeu um livro para o aniversário.
+
+en | The dentist can see {N} on the 17th at a quarter past nine. | I need {N} for the photo shoot on the morning of the 17th. Is that possible?; I'm filling in the wall calendar. When is {N}'s appointment? | {N} has been to the dentist for the third time.
+es | El dentista puede ver a {N} el día 17 a las nueve y cuarto. | Necesito a {N} para la sesión de fotos de la mañana del 17. ¿Es eso posible?; Estoy llenando el calendario de la pared. ¿Cuándo es la cita de {N}? | {N} ha ido al dentista por tercera vez.
+pt | O dentista pode ver {N} no dia 17 às 14h. | Preciso da {N} para a sessão de fotos na manhã do dia 17. Isso é possível?; Estou preenchendo o calendário da parede. Quando é a nomeação de {N}? | {N} foi ao dentista pela terceira vez.
+
+en | {N}'s street is closed to lorries. | The sofa comes in a big lorry. Can they drive up to {N}'s door?; I'm on the phone to the haulier about {N}'s delivery. What do they have to know? | {N} is waiting for the haulier to bring the sofa.
+es | La calle de {N} está cerrada a camiones. | El sofá viene en un camión grande. ¿Pueden llegar hasta la puerta de {N}?; Estoy al teléfono con el transportista sobre la entrega de {N}. ¿Qué tienen que saber? | {N} espera que el transportista traiga el sofá.
+pt | A rua de {N} está fechada para caminhões. | O sofá vem em um caminhão grande. Eles podem dirigir até a porta de {N}?; Estou no telefone para o transportador sobre a entrega de {N}. O que eles têm que saber? | {N} está esperando o transportador trazer o sofá.
+
+en | {N} gets the company newsletter by post. | I'm deleting old addresses from the mailing list for emails. Is {N} affected?; How does {N} hear about the company's news? | {N} is writing an article for the company newsletter.
+es | {N} recibe el boletín de la compañía por correo. | Estoy borrando direcciones antiguas de la lista de correo para correos electrónicos. ¿{N} está afectado?; ¿Cómo se entera {N} de las noticias de la compañía? | {N} está escribiendo un artículo para el boletín de la compañía.
+pt | {N} recebe a newsletter da empresa por correio. | Estou excluindo endereços antigos da lista de e-mails. {N} está afetado?; Como {N} soube das notícias da empresa? | {N} está escrevendo um artigo para o boletim da empresa.
+
+en | {N} grew too tall for the costume. | We're handing out the roles again. Can {N} wear the page's costume like last year?; What needs altering before the performance, going by {N}? | {N} is sewing the costumes for the performance.
+es | {N} creció demasiado alto para el disfraz. | Estamos repartiendo los papeles de nuevo. ¿Puede {N} llevar el disfraz de la página como el año pasado?; ¿Qué necesita alterarse antes de la actuación, por {N}? | {N} está cosiendo los trajes para la actuación.
+pt | {N} cresceu muito alto para o traje. | Estamos distribuindo os papéis de novo. {N} pode usar o traje da página como no ano passado?; O que precisa ser alterado antes da apresentação, passando por {N}? | {N} está costurando os figurinos para a apresentação.
+
+en | {N} has blood group O negative. | The clinic is looking for donors that anybody can take blood from. Is {N} one?; For the medical card: what do I enter for {N}? | {N} filled in the medical card at the clinic.
+es | {N} tiene el grupo sanguíneo O negativo. | La clínica está buscando donantes de los que cualquiera pueda extraer sangre. ¿{N} es uno?; Para la tarjeta médica: ¿qué entro a {N}? | {N} llenó la tarjeta médica de la clínica.
+pt | {N} tem grupo sanguíneo O negativo. | A clínica está procurando doadores que qualquer um possa tirar sangue. {N} é um?; Para o cartão médico: o que eu entro para {N}? | {N} encheu o cartão médico na clínica.
+
+en | {N} donated the old piano to the retirement home. | Is there still a piano at {N}'s that the children could practise on?; The tuner asks where {N}'s piano is now. What do I tell him? | {N} played the piano at the retirement home.
+es | {N} donó el viejo piano a la casa de retiro. | ¿Todavía hay un piano en {N}'s en el que los niños puedan practicar?; El afinador pregunta dónde está el piano de {N} ahora. ¿Qué le digo? | {N} tocó el piano en la casa de retiro.
+pt | {N} doou o velho piano para a casa de repouso. | Ainda há um piano no {N}'s que as crianças possam praticar?; O afinador pergunta onde o piano de {N} está agora. O que eu digo a ele? | {N} tocava piano na casa de repouso.
+
+en | {N}'s Wi-Fi password is on the back of the router. | We're staying at {N}'s and need the internet. Where do I look?; Setting up the printer at {N}'s: where is the password? | {N} is setting up a new printer.
+es | La contraseña Wi-Fi de {N} está en la parte trasera del router. | Nos quedamos en {N}'s y necesitamos internet. ¿Dónde miro?; Configuración de la impresora en {N}'s: ¿dónde está la contraseña? | {N} está preparando una nueva impresora.
+pt | A senha Wi-Fi do {N} está na parte de trás do roteador. | Ficaremos no {N}'s e precisaremos da internet. Onde eu olho?; Configurando a impressora no {N}'s: onde está a senha? | {N} está montando uma nova impressora.
+
+en | The council only allows {N} to build one storey. | The architect has drawn a house with two floors for {N}. Will that go through?; What limit do we have to stick to in the plans for {N}'s house? | {N} got the plans for the house from the architect.
+es | El consejo sólo le permite a {N} construir un piso. | El arquitecto ha dibujado una casa con dos plantas para {N}. ¿Pasará eso?; ¿Qué límite tenemos que mantener en los planes para la casa de {N}? | {N} consiguió los planos de la casa del arquitecto.
+pt | O conselho só permite que {N} construa um andar. | O arquiteto desenhou uma casa com dois andares para {N}. Isso vai passar?; Que limite temos que manter nos planos para a casa de {N}? | {N} conseguiu os planos para a casa do arquiteto.
+
+en | {N}'s lens cap has a diameter of 58 millimetres. | I found a filter for 62 millimetres in the sale. Does it fit {N}'s camera?; I'm in the photo shop. Which size do I need for {N}'s lens? | {N} lost a lens cap in the photo shop.
+es | La tapa del lente de {N} tiene un diámetro de 58 milímetros. | Encontré un filtro de 62 milímetros en la venta. ¿Se ajusta a la cámara de {N}?; Estoy en la tienda de fotos. ¿Qué tamaño necesito para la lente de {N}? | {N} perdió una gorra de lentes en la tienda de fotos.
+pt | A tampa da lente de {N} tem um diâmetro de 58 milímetros. | Achei um filtro de 62 milímetros na venda. Se encaixa na câmera de {N}?; Estou na loja de fotos. Qual o tamanho que eu preciso para a lente de {N}? | {N} perdeu uma tampa de lente na loja de fotos.
+
+en | {N} buys the bread for the café from {M}'s bakery. | The café has run out of rolls. Where do I get more for {N}?; Allergen list for the café: whom do I ask about the flour in {N}'s bread? | {N} is making the allergen list for the café.
+es | {N} compra el pan para el café de la panadería de {M}. | El café se ha quedado sin rollos. ¿De dónde saco más para {N}?; Lista de alérgenos para el café: ¿a quién pregunto por la harina del pan de {N}? | {N} está haciendo la lista de alérgenos para el café.
+pt | {N} compra o pão para o café da padaria do {M}. | O café ficou sem rolinhos. Onde posso conseguir mais para {N}?; Lista de alérgenos para o café: a quem eu pergunto sobre a farinha no pão de {N}? | {N} está fazendo a lista de alérgenos para o café.
+
+en | {N} is only insured to drive within the country. | We're taking {N}'s van to Denmark. Is there anything to sort out first?; Can {N} drive the last stretch across the border? | {N} drove the van to the border last year.
+es | {N} sólo está asegurado para conducir dentro del país. | Vamos a llevar la furgoneta de {N} a Dinamarca. ¿Hay algo que resolver primero?; ¿Puede {N} conducir el último tramo a través de la frontera? | {N} condujo la camioneta a la frontera el año pasado.
+pt | {N} só está segurado para dirigir dentro do país. | Vamos levar a van de {N} para a Dinamarca. Tem algo para resolver primeiro?; {N} pode atravessar a fronteira? | {N} dirigiu a van até a fronteira no ano passado.
+
+en | {N}'s poster came second in the competition. | I'm writing the press release about the competition. Did {N} win?; Which place do I engrave on {N}'s cup? | {N} is writing the press release about the competition.
+es | El póster de {N} fue el segundo en la competencia. | Estoy escribiendo el comunicado de prensa sobre la competencia. ¿{N} ganó?; ¿Qué lugar grabo en la taza de {N}? | {N} está escribiendo el comunicado de prensa sobre la competencia.
+pt | O pôster de {N} ficou em segundo lugar na competição. | Estou escrevendo o comunicado de imprensa sobre a competição. {N} ganhou?; Que lugar eu gravei na taça do {N}? | {N} está escrevendo o comunicado de imprensa sobre a competição.
+
+en | {N} asked for the minutes in large print. | I'm printing the minutes for everybody. What do I do differently for {N}'s copy?; Is a normal printout of the minutes all right for {N}? | {N} is printing the minutes for {M}.
+es | {N} pidió los minutos en letra grande. | Estoy imprimiendo los minutos para todos. ¿Qué hago diferente para la copia de {N}?; ¿Está bien una impresión normal de los minutos para {N}? | {N} está imprimiendo los minutos para {M}.
+pt | {N} pediu os minutos em letras grandes. | Estou imprimindo os minutos para todos. O que eu faço diferente pela cópia do {N}?; Uma impressão normal dos minutos está bem para {N}? | {N} está imprimindo os minutos para {M}.
+
+en | {N}'s warranty on the dryer ran out in May. | The dryer is broken and it's June. Does {N} have to pay for the repair?; I have the manufacturer on the line about {N}'s dryer. Is it still covered? | {N} is on the line to the manufacturer about the dryer.
+es | La garantía de {N} en la secadora se agotó en mayo. | La secadora está rota y es junio. ¿{N} tiene que pagar la reparación?; Tengo al fabricante en la línea sobre la secadora de {N}. ¿Todavía está cubierto? | {N} está en la línea al fabricante sobre la secadora.
+pt | A garantia de {N} na secadora acabou em maio. | A secadora está quebrada e é junho. {N} tem que pagar pelo conserto?; Tenho o fabricante na linha sobre a secadora da {N}. Ainda está coberto? | {N} está na linha para o fabricante sobre o secador.
+
+en | {N} owes {M} two bottles of wine. | We're settling up after the trip. Is there anything between {N} and {M}?; What does {M} still have coming from {N}? | {N} and {M} drank two bottles of wine on the trip.
+es | {N} le debe a {M} dos botellas de vino. | Nos vamos a arreglar después del viaje. ¿Hay algo entre {N} y {M}?; ¿Qué tiene {M} todavía viniendo de {N}? | {N} y {M} bebieron dos botellas de vino en el viaje.
+pt | {N} deve a {M} duas garrafas de vinho. | Estamos nos acertando depois da viagem. Tem algo entre {N} e {M}?; O que {M} ainda tem vindo de {N}? | {N} e {M} beberam duas garrafas de vinho na viagem.
+
+en | {N} grew up on a farm and can milk. | The goats have to be milked while we're away. Could {N} take over?; We need somebody with experience for the stables. What does {N} bring along? | {N} is away while the goats are being milked.
+es | {N} creció en una granja y puede lecher. | Las cabras tienen que ser ordeñadas mientras estamos fuera. ¿Podría {N} hacerse cargo?; Necesitamos a alguien con experiencia para los establos. ¿Qué trae {N}? | {N} está fuera mientras las cabras están siendo ordeñadas.
+pt | {N} cresceu em uma fazenda e pode leite. | As cabras devem ser ordenhadas enquanto estamos fora. {N} poderia assumir?; Precisamos de alguém com experiência para os estábulos. O que {N} traz? | {N} está fora enquanto as cabras estão sendo ordenhadas.
+
+en | {N} stores the skis in {M}'s garage. | We're off to the mountains tomorrow and {N}'s skis aren't in the flat. Where are they?; I'm clearing out {M}'s garage. Whose skis are these? | {N} is clearing out the garage with {M}.
+es | {N} almacena los esquís en el garaje de {M}. | Mañana nos vamos a las montañas y los esquís de {N} no están en el piso. ¿Dónde están?; Estoy limpiando el garaje de {M}. ¿De quién son estos esquís? | {N} está limpiando el garaje con {M}.
+pt | {N} guarda os esquis na garagem do {M}. | Vamos para as montanhas amanhã e os esquis do {N} não estão no apartamento. Onde eles estão?; Estou limpando a garagem do {M}. De quem são esses esquis? | {N} está limpando a garagem com {M}.
+
+en | {N}'s train card is valid only after nine. | We want to take the 8:10. Does {N}'s ticket count for it?; I'm looking for a connection for {N}. What do I have to watch out for? | {N} looked up a connection at 8:10 for {M}.
+es | La tarjeta de tren de {N} es válida sólo después de las nueve. | Queremos tomar la 8:10. ¿El boleto de {N} cuenta para ello?; Estoy buscando una conexión para {N}. ¿Por qué tengo que cuidarme? | {N} buscó una conexión a las 8:10 para {M}.
+pt | O cartão de trem de {N} só é válido depois das nove. | Queremos pegar o 8:10. O bilhete da {N} conta para isso?; Estou procurando uma conexão para {N}. O que eu tenho que tomar cuidado? | {N} procurou uma conexão às 8h10 para {M}.
+
+en | {N} is the godparent of {M}'s eldest. | We're drawing up the guest list for {M}'s eldest's confirmation. Why does {N} have to be on it?; Who, besides the parents, carries the candle for {M}'s eldest? | {N} is drawing up the guest list for the confirmation.
+es | {N} es el padrino del mayor de {M}. | Estamos preparando la lista de invitados para la confirmación de {M}. ¿Por qué {N} tiene que estar en ella?; ¿Quién, además de los padres, lleva la vela para el mayor de {M}? | {N} está preparando la lista de invitados para la confirmación.
+pt | {N} é o padrinho do mais velho de {M}. | Estamos preparando a lista de convidados para a confirmação do mais velho de {M}. Por que {N} tem que estar nele?; Quem, além dos pais, carrega a vela para o mais velho de {M}? | {N} está preparando a lista de convidados para a confirmação.
+
+en | {N} had the piercing removed. | The security check at the airport: will {N}'s piercing set it off?; For the description in the file: does {N} wear a piercing? | {N} works at the security check at the airport.
+es | {N} le quitó el piercing. | El control de seguridad en el aeropuerto: ¿el piercing de {N} lo pondrá en marcha?; Para la descripción en el archivo: ¿{N} lleva un piercing? | {N} trabaja en el control de seguridad en el aeropuerto.
+pt | {N} teve o piercing removido. | A verificação de segurança no aeroporto: o piercing de {N} vai detoná-lo?; Para a descrição no arquivo: {N} usa um piercing? | {N} trabalha na verificação de segurança no aeroporto.
+
+en | {N}'s sister is a notary. | We need a certified copy by tomorrow. Does {N} know anybody who could do it?; What does {N}'s sister do for a living? | {N} needs a certified copy for the sister.
+es | La hermana de {N} es notaria. | Necesitamos una copia certificada para mañana. ¿Conoce {N} a alguien que pudiera hacerlo?; ¿A qué se dedica la hermana de {N}? | {N} necesita una copia certificada para la hermana.
+pt | A irmã de {N} é notária. | Precisamos de uma cópia certificada até amanhã. {N} conhece alguém que possa fazer isso?; O que a irmã de {N} faz para ganhar a vida? | {N} precisa de uma cópia certificada para a irmã.
+
+en | {N}'s garden borders on the railway line. | The railway wants to talk to the people beside the tracks. Is {N} one of them?; Why does it get noisy in {N}'s garden every ten minutes? | {N} is travelling by railway to a garden show.
+es | El jardín de {N} bordea la línea del ferrocarril. | El ferrocarril quiere hablar con la gente al lado de las vías. ¿{N} es uno de ellos?; ¿Por qué hace ruido en el jardín de {N} cada diez minutos? | {N} está viajando en tren a un espectáculo de jardín.
+pt | O jardim de {N} faz fronteira com a linha ferroviária. | A ferrovia quer falar com as pessoas ao lado dos trilhos. {N} é um deles?; Por que fica barulhento no jardim do {N} a cada dez minutos? | {N} está viajando de trem para um show no jardim.
+
+en | {N}'s recipe makes twelve portions. | There will be 24 of us. How many times do I have to cook {N}'s recipe?; I'm shopping for {N}'s stew. How many people will it feed? | {N} is shopping for the stew with {M}.
+es | La receta de {N} hace doce porciones. | Habrá 24 de nosotros. ¿Cuántas veces tengo que cocinar la receta de {N}?; Estoy comprando el guiso de {N}. ¿A cuánta gente se alimentará? | {N} está de compras para el guiso con {M}.
+pt | A receita de {N} faz doze porções. | Teremos 24 pessoas. Quantas vezes tenho que cozinhar a receita da {N}?; Vou comprar o guisado da {N}. Quantas pessoas vão alimentar? | {N} está comprando o guisado com {M}.
