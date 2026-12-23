@@ -23,19 +23,26 @@ differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multili
 
 `contrast.py` continues from `verifier-v4.3` and gives `verifier-v4.4` (English). It uses pairs that differ in one thing
 only, whether the answer is there. `answerability/memories.txt` holds statements with questions that they answer and
-questions that they only seem to answer, each of these with a sentence that does. A memory in training is a statement
-with up to three of those sentences:
+questions that they only seem to answer, each of these with its answer: a sentence to add, or the statement again with
+the answer in it. A memory in training is a statement with up to three of those answers:
 
 | Question | Memory | Label |
 | --- | --- | --- |
 | How big is the discount? | Ana promised Halvorsen a discount without asking. | absent |
 | How big is the discount? | Ana promised Halvorsen a discount without asking. It is five percent. | supports |
+| When did the pump stop? | The log shows that the pump stopped. | absent |
+| When did the pump stop? | The log shows that the pump stopped at 03:40. | supports |
+
+Both forms are needed. With added sentences only, a verifier learns to look for a second sentence and declines answers
+that stand inside the first. Each open question must also come about as often with its answer as without it, or the kind
+of question alone says "absent". Single sentences from SQuAD, each with a question that it answers and one that the next
+sentence answers, add more of the same.
 
 ```sh
 python contrast.py --base <verifier-v4.3> --out <dir>
 ```
 
-About 45 minutes on 4 CPU cores. `answerability/banks-dev.txt` measures it the way Recall asks: every question with every
+About 20 minutes on 4 CPU cores. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the way Recall asks: every question with every
 memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
 
 ## The data of `answerability.py` and `contrast.py`
@@ -66,7 +73,8 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
 - In `memories.txt`, a block of lines is about the same people. A statement must not answer the questions of another one in
-  its block. The sentence after `=>` answers its question together with the statement, and no other open question.
+  its block. The sentence after `=>` answers its question together with the statement, and no other open question. After
+  `=>>` stands the whole statement with the answer in it, which still answers the questions of the second field.
 - In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
   them and plain questions had one, every question with two names was read as a comparison.
 

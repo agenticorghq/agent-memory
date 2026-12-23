@@ -43,6 +43,7 @@ package_model() {
 
 package_model granite-embedding-97m-multilingual-r2 granite-r2 config.json model.safetensors tokenizer.json
 package_model verifier-v4.3-multilingual verifier-v4.3-multilingual config.json model.safetensors tokenizer.json
+package_model verifier-v4.4 verifier-v4.4 config.json model.safetensors tokenizer.json
 package_model verifier-v4.3 verifier-v4.3 config.json model.safetensors tokenizer.json
 package_model verifier-v4.2-multilingual verifier-v4.2-multilingual config.json model.safetensors tokenizer.json
 package_model verifier-v4.2 verifier-v4.2 config.json model.safetensors tokenizer.json

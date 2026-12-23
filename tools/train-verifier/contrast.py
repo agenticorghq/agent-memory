@@ -4,9 +4,9 @@
     contrast.py --base <verifier> --out <dir>
 
 `answerability/memories.txt` holds statements with questions that they answer and questions that they only seem to
-answer. Each of the latter comes with a sentence that does answer it. A memory made here is a statement with a few of
-those sentences, so the same question meets a memory that answers it and almost the same memory that doesn't. Neither
-the subject nor the wording of the question tells the two apart, only whether the answer is there.
+answer. Each of the latter comes with its answer, either as a sentence to add or as the same statement with the answer
+in it. So the same question meets a memory that answers it and almost the same memory that doesn't. Neither the subject
+nor the wording of the question tells the two apart, only whether the answer is there.
 
 SQuAD v2 gives more of the same from encyclopedia text. Everything else that the verifier does (kinds of query, two
 memories with each other, comparisons of events) is kept: there the answers of the verifier that training starts from
@@ -44,30 +44,49 @@ OWN = -1
 NEXT = re.compile(r"^when (is|are|will|does|do|can|must|may|should|would)\b", re.I)
 
 
+# An added sentence that begins with one of these can also follow a semicolon.
+JOINS = set("It They The There This That On In At For From Since Before After Last Two Three".split())
+
+
 def memories(path: Path):
-    """Groups of statements about the same people: `statement | answered; … | open => sentence that answers it; …`"""
+    """Groups of statements about the same people: `statement | answered; … | open => sentence to add; …`, or
+    `open =>> statement with the answer in it`. Gives `(statement, answered, [(open, answer, whether it replaces the statement)])`."""
     for block in path.read_text().split("\n\n"):
         group = []
         for line in block.splitlines():
             if line and not line.startswith("#"):
                 text, yes, no = line.split(" | ")
-                group.append((text, yes.split("; "), [tuple(q.split(" => ")) for q in no.split("; ")]))
+                parts = [re.split(r" =>(>?) ", q) for q in re.split(r"(?<=[^\w\s]); (?=[^a-z])", no)]
+                group.append((text, yes.split("; "), [(q, answer, bool(whole)) for q, whole, answer in parts]))
         if group:
             yield group
 
 
 def contrasted(groups, copies: int, rng: random.Random):
-    """Questions with memories that have the answers to some of them, and with other memories about the same people."""
+    """Questions with memories that have the answers to some of them, and with other memories about the same people.
+
+    Each open question should come about as often with a memory that answers it as with its near miss. Otherwise the
+    verifier learns the answer from the kind of question."""
     out = []
+    # Only one answer at a time can replace a statement, so those statements are used twice as often.
+    groups = [g for g in groups for _ in range(2 if any(whole for _, _, no in g for *_, whole in no) else 1)]
     for group in groups * copies:
         n, m = (name if rng.random() < 0.5 else name.split()[0] for name in rng.sample(task.NAMES, 2))
         fill = lambda s: s.replace("{N}", n).replace("{M}", m)
         texts, known = [], []
         for text, _, no in group:
-            known.append(rng.sample(range(len(no)), min(rng.choice([0, 0, 1, 1, 2, 3]), len(no))))
-            if known[-1] and text[-1] not in ".!?":
-                text += "."
-            texts.append(fill(" ".join([text] + [no[k][1] for k in known[-1]])))
+            has = rng.sample(range(len(no)), min(rng.choice([0, 1, 1, 2, 2, 3]), len(no)))
+            whole = [k for k in has if no[k][2]][:1]
+            has = whole + [k for k in has if not no[k][2]]
+            text = no[whole[0]][1] if whole else text
+            for k in has[len(whole) :]:
+                more = no[k][1]
+                if text[-1] == "." and more.split()[0] in JOINS and rng.random() < 0.35:
+                    text = f"{text[:-1]}; {more[0].lower()}{more[1:]}"
+                else:
+                    text = f"{text}{'' if text[-1] in '.!?' else '.'} {more}"
+            known.append(has)
+            texts.append(fill(text))
         if rng.random() < 0.4:  # Questions often use only the first name.
             n, m = n.split()[0], m.split()[0]
         for i, (_, yes, no) in enumerate(group):
@@ -75,9 +94,9 @@ def contrasted(groups, copies: int, rng: random.Random):
             text = texts[i]
             if others and rng.random() < 0.2:
                 text = " ".join(rng.sample([text, rng.choice(others)], 2))
-            still_open = [q for k, (q, _) in enumerate(no) if k not in known[i]]
-            asked = [(q, SUPPORTS) for q in rng.sample(yes, min(3, len(yes))) + [no[k][0] for k in known[i]]]
-            asked += [(q, ABSENT) for q in rng.sample(still_open, min(3, len(still_open)))]
+            still_open = [q for k, (q, _, _) in enumerate(no) if k not in known[i]]
+            asked = [(q, SUPPORTS) for q in rng.sample(yes, min(2, len(yes))) + [no[k][0] for k in known[i]]]
+            asked += [(q, ABSENT) for q in rng.sample(still_open, min(max(1, len(known[i])), len(still_open)))]
             if rng.random() < 0.3:  # Two questions in one. A memory that answers either is worth returning.
                 two = rng.sample(asked, 2)
                 asked.append((task.joined("en", *(q for q, _ in two)), max(label for _, label in two)))
@@ -130,6 +149,29 @@ def passages(rows, count: int, rng: random.Random):
             text = around(sentences, closest(without))
             if answer.lower() not in text.lower():
                 out.append((q, text, ABSENT))
+    return out
+
+
+def sentences(rows, count: int, rng: random.Random):
+    """Single sentences of SQuAD with the questions that they answer and those that another sentence of the paragraph answers."""
+    paragraphs, out = {}, []
+    for r in rows:
+        if r["answers"]["text"]:
+            paragraphs.setdefault(r["context"], []).append((r["question"].strip(), r["answers"]["text"][0], r["answers"]["answer_start"][0]))
+    for context, asked in rng.sample(sorted(paragraphs.items()), len(paragraphs)):
+        inside = {}
+        for q, answer, start in asked:
+            found = task.sentence_at(context, start)
+            if found and 25 <= len(found[1]) <= 250:
+                inside.setdefault(found[1], []).append((q, answer))
+        if len(inside) < 2:
+            continue
+        for text, own in inside.items():
+            others = [q for t, qs in inside.items() if t != text for q, answer in qs if answer.lower() not in text.lower()]
+            n = min(len(own), len(others), 2)
+            out += [(q, text, SUPPORTS) for q, _ in rng.sample(own, n)] + [(q, text, ABSENT) for q in rng.sample(others, n)]
+        if len(out) >= count:
+            break
     return out
 
 
@@ -219,7 +261,7 @@ def main():
     items, squad = list(task.read_items(task.HERE / "en.txt")), parquet("rajpurkar/squad_v2", None, "train")
     parts = {
         "memories": contrasted(list(memories(task.HERE / "memories.txt")), args.copies, rng),
-        "SQuAD": passages(squad, args.squad, rng),
+        "SQuAD": passages(squad, args.squad, rng) + sentences(squad, args.squad, rng),
         "statements": task.handwritten(items, task.NAMES, 2, rng),
         "of a kind": task.siblings(["en"], task.NAMES, {"en": [q for i in items for q in i[3]]}, 4, rng),
         "kept": kept(items, squad, args.kept, rng),
