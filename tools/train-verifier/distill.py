@@ -121,6 +121,9 @@ def gather(langs, scale: float, rng: random.Random):
         rows = [r for group in groups.values() for r in task.handwritten(group, task.NAMES, n(6), rng)]
         parts["across languages"] = asked(rows + task.siblings_across(task.NAMES, n(24), rng), rng)
         parts["one person"] += [r for group in groups.values() for r in banks(group, n(40000) // len(groups), rng)]
+    import contrast  # it takes some things from here
+
+    parts["memories"] = [r[:2] for r in contrast.examples(langs, (2 if multi else 4) * scale, rng)]
     events, kinds = task.comparisons(langs, task.NAMES, n(40), rng)
     parts["two events"] = [r[:2] for r in events]
     public = open_data.sources(langs)

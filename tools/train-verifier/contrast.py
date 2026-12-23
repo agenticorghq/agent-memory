@@ -96,6 +96,18 @@ def across(path: Path, langs):
     return by
 
 
+def examples(langs, copies: float, rng: random.Random):
+    """The pairs of all statements in `langs`. Fewer copies of those across languages, and fewest of what a machine translated."""
+    n = lambda share: max(1, round(copies * share))
+    out = contrasted(list(memories(english_memories(langs))), n(1), rng)
+    if langs != ["en"]:
+        for name, within, apart in (("memories-across.txt", 1, 0.6), ("memories-auto.txt", 0.4, 0.2)):
+            for (asked, stored), groups in across(task.HERE / name, langs).items():
+                if (asked, stored) != ("en", "en"):  # These are among those above.
+                    out += contrasted(groups, n(within if asked == stored else apart), rng, asked)
+    return out
+
+
 def told(text: str, no, rng: random.Random):
     """A statement with some of its answers, and which ones these are."""
     if PART.search(text):

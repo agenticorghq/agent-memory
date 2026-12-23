@@ -50,7 +50,7 @@ def gather(langs, scale: float, rng: random.Random):
     queries = task.intents(langs, items, public, kinds, rng)
     english = public[0]
     rows = {
-        "memories": contrast.contrasted(list(contrast.memories(contrast.english_memories(langs))), n(5), rng),
+        "memories": contrast.examples(langs, 5 * scale, rng),
         "statements": task.handwritten(items, task.NAMES, n(6), rng),
         "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, n(6), rng),
         "two events": events,
@@ -66,11 +66,6 @@ def gather(langs, scale: float, rng: random.Random):
             r for l in ["es", "pt", *open_data.others()] for r in task.nli(open_data.entailment(l), n(12000 if l in langs else 3000), rng)
         ]
         rows["made memories"] += base.generate_multilingual_memory_pairs(rng, n(16000))
-        # Fewer copies of what a machine translated. Those in English alone are among the others.
-        for name, within, apart in (("memories-across.txt", 5, 3), ("memories-auto.txt", 2, 1)):
-            for (a, b), groups in contrast.across(task.HERE / name, langs).items():
-                if (a, b) != ("en", "en"):
-                    rows["memories"] += contrast.contrasted(groups, max(1, n(within if a == b else apart)), rng, a)
         rows["across languages"] = [r for group in task.translated(items).values() for r in task.handwritten(group, task.NAMES, n(3), rng)]
         rows["across languages"] += task.siblings_across(task.NAMES, n(6), rng)
         for a, b in [(a, b) for a in langs for b in langs if a != b]:
