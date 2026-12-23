@@ -35,10 +35,10 @@ persona sets. Compare means of runs, and look at wrong answers and declined ones
 
 ## Memories that lack the answer: `contrast.py`
 
-`contrast.py` continues from `verifier-v4.3` and gives `verifier-v4.6` (English). It uses pairs that differ in one thing
-only, whether the answer is there. `answerability/memories.txt` holds statements with questions that they answer and
-questions that they only seem to answer, each of these with its answer: a sentence to add, the statement again with the
-answer in it, or an optional part of the statement. A memory in training is a statement with some of those answers:
+`contrast.py` continues from a finished English verifier. It uses pairs that differ in one thing only, whether the answer
+is there. `answerability/memories.txt` holds statements with questions that they answer and questions that they only seem to
+answer, each of these with its answer: a sentence to add, the statement again with the answer in it, or an optional part of
+the statement. A memory in training is a statement with some of those answers:
 
 | Question | Memory | Label |
 | --- | --- | --- |
@@ -53,16 +53,16 @@ of question alone says "absent". Single sentences from SQuAD, each with a questi
 sentence answers, add more of the same.
 
 ```sh
-python contrast.py --base <verifier-v4.3> --out <a>
-python contrast.py --base <verifier-v4.3> --out <b> --seed 12
-python average.py <out dir> <verifier-v4.3> <a> <b>
+python contrast.py --base <start> --out <a>
+python contrast.py --base <start> --out <b> --seed 12
+python average.py <out dir> <start> <a> <b>
 ```
 
 One run answers fewer questions without knowing but also declines a few more of the known ones. The mean with the verifier
-that it started from keeps most of the gain and loses nothing.
+that it started from keeps about half of the gain and declines no more than the start.
 
-About 20 minutes on 4 CPU cores. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the way Recall asks: every question with every
-memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
+About 20 minutes on 4 CPU cores. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
+way Recall asks: every question with every memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
 
 ## The data of `answerability.py` and `contrast.py`
 
