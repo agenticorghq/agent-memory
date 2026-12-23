@@ -1,19 +1,23 @@
 # Do two facts answer the same question?
 
-Fits the linear read-out with which a verifier tells how two memories are related: unrelated, the same again,
-replaced, or in conflict (`crates/agent-memory-embed/src/relation.rs`). The verifier itself does not change.
+Trains what a verifier compares two memories with: are they unrelated, the same again, replaced, or in conflict
+(`crates/agent-memory-embed/src/relation.rs`)? The verifier's own weights do not change, so Recall is not affected.
+For this one task each of its matrices gets the product of two thin ones added (a LoRA of rank 16), and four sums
+over its last inner states give the answer. That is 845 KB per verifier, in the binary.
 
-- `slots.txt`: 301 subjects with invented statements in English, Spanish and Portuguese, grouped by the question they
-  answer. None comes from an evaluation set of this repository. Its header explains the format. Statements that differ
-  only in the day, place or group answer different questions, so the later subjects have many of those.
-- `slots-auto.txt`: the English ones of these in Spanish and Portuguese, translated by a machine. Only for a multilingual verifier.
-  Its header says how the subjects are matched. After a change of `slots.txt`, add new subjects at the end, so that the places stay.
-- `fit.py`: makes the pairs, some of them the way people talk and some with another amount in the same sentence ("costs 90 euros", "costs 140 euros"), fits the read-out and prints how well it does on
-  subjects it has not seen. How to run it is at the top. About ten minutes on 4 cores, twenty with `slots-auto.txt`.
+- `slots.txt`: 391 subjects with invented statements in English, Spanish and Portuguese, grouped by the question they
+  answer. None comes from an evaluation set of this repository. Its header explains the format. Statements of
+  different lines answer different questions, so many subjects are about things that are easily confused: the same
+  on another day, place or group, and in the last 90 subjects when something opens and when it closes, a price and
+  a fee, or the same number twice.
+- `fit.py`: makes the pairs, some of them the way people talk and some with another amount in the same sentence
+  ("costs 90 euros", "costs 140 euros"), and trains. How to run it is at the top. About 15 minutes on 4 cores.
 
-Each read-out belongs to one weights file. **A verifier without one links and closes nothing by meaning in the
-background**, so a new verifier needs a new fit and a line in `FITTED`.
+An addition belongs to one weights file. **A verifier without one links and closes nothing by meaning in the
+background**, so a new verifier needs its own and a line in `TRAINED`. Put the numbers that `fit.py` prints at the end
+into `crates/agent-memory-embed/tests/relation.rs`.
 
 Check the result with `crates/agent-memory-testkit/tests/consolidation_quality.rs` and
 `conversation_learning.rs`, and with all persona sets under `docs/plans/persona/m*-independent`: four of them did not
 show that facts about different days were called a conflict, fourteen did. Never add their sentences here.
+[Results, and what did not help](../../docs/plans/v2.2-wrong-links.md).
