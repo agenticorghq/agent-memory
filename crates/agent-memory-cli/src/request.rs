@@ -307,7 +307,7 @@ pub fn parse(op: Option<&'static Op>, words: usize, args: &[String]) -> Result<P
             Long("json") => g.json = true,
             Long("dry-run") => g.dry_run = true,
             Long("no-wait") => g.no_wait = true,
-            Long("all") => g.all = true,
+            Long("all") if !op.is_some_and(|o| find_field(o.input, "all").is_some()) => g.all = true,
             Long("strict-host-token") => g.strict_host_token = true,
             Long(name) if GLOBAL_WITH_VALUE.contains(&name) && !op.is_some_and(|o| find_field(o.input, name).is_some()) => {
                 let name = name.to_string();
@@ -583,6 +583,13 @@ mod tests {
             assert!(request("2026-03-01T10:00:00.123000Z").is_ok());
             assert!(request("1772359200123").is_ok());
         }
+    }
+
+    #[test]
+    fn all_belongs_to_the_operation_that_has_it() {
+        let p = parse(by_cli("maintain"), 1, &args(&["maintain", "requeue", "--all"])).unwrap();
+        assert!(input::<v1::MaintainInput>(&p).all);
+        assert!(parse(None, 1, &args(&["logout", "--all"])).unwrap().globals.all);
     }
 
     #[test]
