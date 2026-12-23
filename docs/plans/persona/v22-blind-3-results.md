@@ -1,0 +1,49 @@
+# Results on the third blind set
+
+[The set and its rules](v22-blind-3/README.md) were committed as `1b530d9` and `74bffec` before the first run. One block per scored
+build; each candidate is scored once. Add a finished candidate below the baseline, also when it is worse. Totals can't be compared
+with the older sets: this one has far more questions without an answer.
+
+**Baseline:** `74bffec`, whose engine is `main` at `2ae32c9`. Only `verifier-v4` and `verifier-v4.1-multilingual` can be installed today.
+"No answer" counts questions answered although memory has no answer. "Found" counts known facts for which Recall returned the right memory.
+
+| Verifier, verify on read | Passed of 352 | No answer, all 128 | Declined of 208 known | Ordinary, no answer (80) | Same language: found of 32, no answer of 16 | Another language: found of 64, declined, no answer of 32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `verifier-v4` | 201 | 61 | 24 | 31 | 24, 12 | 12, 12, 18 |
+| `verifier-v4.2` | 199 | 69 | 24 | 34 | 21, 11 | 17, 13, 24 |
+| `verifier-v4.3` | 201 | 69 | 18 | 33 | 22, 12 | 17, 11, 24 |
+| `verifier-v4.1-multilingual` | 184 | 94 | 26 | 58 | 25, 14 | 24, 18, 22 |
+| `verifier-v4.2-multilingual` | **216** | 75 | 24 | 49 | 31, 9 | 28, 18, 17 |
+| `verifier-v4.3-multilingual` | 212 | 74 | 29 | 51 | 31, 9 | 23, 21, 14 |
+| none (verify on read off), any of the six | 192 to 195 | 128 | 0 | 80 | 31 or 32, 16 | 51 to 53, 0, 32 |
+
+- **Ordinary questions without an answer are still answered often**: 31 to 34 of 80 with the English verifiers, 49 to 58 with the
+  multilingual ones. The second set had only 24 such questions, of which v4.3 answered 7 and 14.
+- **Multilingual v4.2 is better than v4.1 by the rule of this set**: 75 instead of 94 questions without an answer are answered and 32 more checks
+  pass (49 won, 17 lost, which is not luck). For the ordinary ones alone 12 were won and 3 lost (luck gives that in 4 of 100 cases).
+- **English v4.2 and v4.3 are not better than v4** here: they answer 8 more questions without an answer and pass as many checks. Most of that is
+  questions across languages, which these verifiers were not made for; on the ordinary ones the gap of 2 to 3 is what luck gives. The second set also showed no fewer wrong
+  answers for them. What they gain is fewer lost preferences.
+- **The thinner v4.3 is as good as the v4.2 it copies**, for both kinds: every gap is one that luck gives.
+- **Across languages Recall finds the right memory for 23 to 28 of 64 known facts** with the multilingual verifiers. Asked in the memory's own language,
+  they find 25 to 31 of 32 of the same facts, so it is the language and not the question. About half of the loss is declined, the
+  rest answered with other memories only.
+- **The verifier is most of that loss, not all of it**: without it, 11 to 13 of the 64 are not found either, against at most 1 of 32 in the same language.
+- **Limits:** gaps of a few checks can be luck, more so for single directions (16 checks each; `table.py` prints them).
+  The texts are by language models, and no native speaker has read them.
+
+The reports without texts are in the project's shared folder, `blind-set-3/base-74bffec`; `table.py` reads them, so a candidate can be compared
+check by check. They can be made again: a build gives the same counts on every run.
+
+## Related memories after the answer (AM-ADR-134)
+
+`716245c`: the same verifiers, but a Recall that answers now returns the other candidates too, after the answer. Scored once, after the change was final.
+
+| Verifier, verify on read | Passed of 352 | No answer, all 128 | Declined of 208 known | Ordinary, no answer (80) | Same language: found of 32, no answer of 16 | Another language: found of 64, declined, no answer of 32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `verifier-v4.3` | 213 | 69 | 18 | 33 | 22, 12 | 24, 11, 24 |
+| `verifier-v4.3-multilingual` | 229 | 74 | 29 | 51 | 31, 9 | 36, 21, 14 |
+
+12 and 17 more checks pass and none is lost. Which questions are answered and which are declined did not change, only what comes with an
+answer: 7 and 13 of the checks won are facts in another language, where the right memory was a candidate but not the one picked. More memories
+make "found" easier to reach, so compare later candidates with these rows and not with the baseline. Verify on read off is unchanged.

@@ -1,0 +1,1530 @@
+[
+ {
+  "name": "Kwabena Osei-Darko",
+  "bridge": "Femke Hoogland",
+  "sessions": [
+   "roster-swaps",
+   "moving-over",
+   "crew-room-chat",
+   "training-and-checks"
+  ],
+  "towns": [
+   "Stockport",
+   "Almada"
+  ],
+  "address": [
+   "Kwabena Osei-Darko has a rented room in Stockport, in a terraced house he shares with two ground handlers.",
+   "As of {date} Kwabena Osei-Darko is no longer at his old place: he has moved to Almada, into a one-bedroom flat near the ferry."
+  ],
+  "ask_address": "Where is Kwabena Osei-Darko living?",
+  "choices": [
+   "When he bids for his roster, Kwabena Osei-Darko goes for early starts so that he is home by the evening.",
+   "Kwabena Osei-Darko has stopped bidding for early starts; what he puts in for these days is late departures, because getting up at three wore him out.",
+   "On layovers Kwabena Osei-Darko always asks the hotel for a room on a low floor, well away from the lifts."
+  ],
+  "ask_choice": "What sort of duty times does Kwabena Osei-Darko ask for when the bidding opens?",
+  "ask_compatible": "We're booking the crew hotel for a night stop. Does Kwabena have any wishes about his room?",
+  "routine": "Reverse in Kwabena Osei-Darko's old hatchback only goes in if you press the clutch twice.",
+  "ask_routine": "Kwabena is lending me his car this afternoon. Is there a trick to getting it into reverse?",
+  "hop": [
+   "At the new base, the person who mentors Kwabena Osei-Darko is Femke Hoogland.",
+   "Femke Hoogland never works on a Wednesday, because she gives a first aid course then."
+  ],
+  "ask_hop": "On which day of the week is the colleague who is showing Kwabena Osei-Darko the ropes not around?",
+  "timeline_days": [
+   7,
+   12
+  ],
+  "timeline": [
+   "It was {date} when Kwabena Osei-Darko was let into the hangar to look round an A330 with half its cabin stripped out.",
+   "Kwabena Osei-Darko sat the written exam for the A330 on {date} and got through."
+  ],
+  "ask_timeline": [
+   "The A330 written exam and the visit to the hangar: in what order did Kwabena do those?",
+   "How many days lay between Kwabena Osei-Darko's look round the A330 in the hangar and his written exam?",
+   "What happened in Kwabena's A330 training yesterday?"
+  ],
+  "ambiguity": [
+   "Kwabena Osei-Darko's winter uniform coat is with the tailor, who is shortening the sleeves.",
+   "Kwabena Osei-Darko left the tweed coat he wears off duty in a locker in the crew room."
+  ],
+  "ask_ambiguity": "Where is Kwabena's coat?",
+  "conflict": [
+   "Somebody in personnel said that Kwabena Osei-Darko is on probation for three months at the new base.",
+   "The base manager told the team that Kwabena Osei-Darko is on probation there for six months."
+  ],
+  "ask_conflict": "How long is Kwabena Osei-Darko's probation at the new base?",
+  "missing": [
+   {
+    "text": "Kwabena Osei-Darko has put in for leave in the week his sister gets married.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "leave for the wedding"
+    ],
+    "query": "Did Kwabena get his leave approved for the wedding?"
+   },
+   {
+    "text": "Kwabena Osei-Darko rents a space in the staff car park at the airport.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "parking space"
+    ],
+    "query": "What does Kwabena pay a month for parking at the airport?"
+   },
+   {
+    "text": "Kwabena Osei-Darko is picking up the local language in a class for airline staff.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "language class"
+    ],
+    "query": "Who is the teacher of Kwabena Osei-Darko's language class?"
+   },
+   {
+    "text": "After a flight into Geneva, Kwabena Osei-Darko went to have his ears looked at.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "ears"
+    ],
+    "query": "What did the doctor say about Kwabena's ears?"
+   },
+   {
+    "text": "A parcel with Kwabena Osei-Darko's kitchen things got lost on the way, and he has filed a claim with the courier.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "lost parcel"
+    ],
+    "query": "I have the courier on the line about Kwabena's lost parcel. What's the claim number?"
+   },
+   {
+    "text": "Kwabena Osei-Darko has given away his long-haul trip in the first week of the month and taken a colleague's trip instead.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "trip swap"
+    ],
+    "query": "Where does the trip go that Kwabena got in the swap?"
+   },
+   {
+    "text": "Kwabena Osei-Darko bought a decommissioned meal cart at an aviation sale and is turning it into a drinks cabinet.",
+    "about": [
+     "Kwabena Osei-Darko",
+     "old meal cart"
+    ],
+    "query": "Which airline did Kwabena's old meal cart fly with?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "I'm handing out positions for the crew. Would Kwabena rather have the front galley or the back one?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Has Kwabena joined the cabin crew union?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Why did Kwabena want to change base in the first place?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Kwabena Osei-Darko's niece collects sugar sachets, so he pockets one for her in every city he lands in.",
+    "ask": {
+     "en": "What does Kwabena bring back from his trips for his niece?",
+     "es": "¿Qué le trae Kwabena a su sobrina cuando vuelve de viaje?",
+     "pt": "O que é que o Kwabena traz das viagens para a sobrinha?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Kwabena Osei-Darko has been picked to appear in the airline's new safety video.",
+    "ask": {
+     "en": "Does Kwabena have any lines to say in the safety video?",
+     "es": "¿Kwabena tiene que decir algo en el vídeo de seguridad?",
+     "pt": "O Kwabena tem alguma fala no vídeo de segurança?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Kwabena Osei-Darko no prueba el café cuando trabaja; a bordo solo bebe infusión de jengibre.",
+    "ask": {
+     "en": "What does Kwabena drink while he's working a flight?",
+     "es": "¿Qué bebe Kwabena durante los vuelos en los que trabaja?",
+     "pt": "O que é que o Kwabena bebe quando está de serviço num voo?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Kwabena Osei-Darko le ha dejado su cámara de fotos a un compañero de tripulación para las vacaciones.",
+    "ask": {
+     "en": "Which colleague did Kwabena lend his camera to?",
+     "es": "¿A qué compañero le ha dejado Kwabena la cámara?",
+     "pt": "A que colega é que o Kwabena emprestou a máquina fotográfica?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Esteja onde estiver, o Kwabena Osei-Darko traz sempre o relógio de pulso acertado pela hora de Acra.",
+    "ask": {
+     "en": "Which city's time does Kwabena Osei-Darko keep his watch on?",
+     "es": "¿Con la hora de qué ciudad lleva puesto el reloj Kwabena Osei-Darko?",
+     "pt": "O relógio do Kwabena Osei-Darko anda acertado pela hora de que cidade?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Sempre que tem um dia de folga, o Kwabena Osei-Darko vai para o jardim jogar às damas com os reformados.",
+    "ask": {
+     "en": "What game does Kwabena play on his days off?",
+     "es": "¿A qué juega Kwabena en sus días libres?",
+     "pt": "A que é que o Kwabena joga nas folgas?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Nasrin Farahani",
+  "bridge": "Teodor Vlaicu",
+  "sessions": [
+   "shop-floor-notes",
+   "supplier-calls",
+   "weekly-planning",
+   "after-closing"
+  ],
+  "towns": [
+   "Santos",
+   "São Vicente"
+  ],
+  "address": [
+   "Home for Nasrin Farahani is a third-floor apartment in Santos, two blocks from the beach.",
+   "Nasrin Farahani moved to São Vicente on {date}; the new house has a garage for the bikes."
+  ],
+  "ask_address": "Which town does Nasrin Farahani live in?",
+  "choices": [
+   "Eye tests are to be booked in half-hour slots, says Nasrin Farahani.",
+   "Half-hour slots are over: Nasrin Farahani now has every eye test booked for forty-five minutes, since people were being rushed.",
+   "No customer is to settle on a frame under the ceiling lights: Nasrin Farahani has them taken to the door first, to see themselves in daylight."
+  ],
+  "ask_choice": "How much time do I block in the diary for an eye test with Nasrin?",
+  "ask_compatible": "This gentleman likes the frame he's trying on. Can I write up the order, or does Nasrin want something done first?",
+  "routine": "Nasrin Farahani's shop closes for lunch from one until half past two.",
+  "ask_routine": "Between what times is Nasrin Farahani's shop shut in the middle of the day?",
+  "hop": [
+   "Nasrin Farahani has all her lenses ground by Teodor Vlaicu.",
+   "The workshop of Teodor Vlaicu can only be reached by the goods lift at the back of the old textile mill."
+  ],
+  "ask_hop": "I'm dropping something off at the workshop that grinds the lenses for Nasrin Farahani. How do I get in there?",
+  "timeline_days": [
+   6,
+   11
+  ],
+  "timeline": [
+   "Nasrin Farahani was at the eyewear fair on {date} and went round the stands of the small frame makers.",
+   "On {date} a contract with a small frame maker was signed by Nasrin Farahani."
+  ],
+  "ask_timeline": [
+   "Had Nasrin Farahani already been to the eyewear fair when she signed with the frame maker?",
+   "How long after the fair did Nasrin sign the contract?",
+   "What business did Nasrin get done yesterday?"
+  ],
+  "ambiguity": [
+   "Nasrin Farahani has a meeting with the landlord on Tuesday at ten, about the lease.",
+   "On Thursday at three, Nasrin Farahani is meeting the accountant to go over the year."
+  ],
+  "ask_ambiguity": "What time is Nasrin's meeting?",
+  "conflict": [
+   "On the website of the shopping street it says that Nasrin Farahani opened the shop in 2009.",
+   "A piece in the local paper has Nasrin Farahani opening the shop in 2012."
+  ],
+  "ask_conflict": "What year did Nasrin start her shop?",
+  "missing": [
+   {
+    "text": "Nasrin Farahani is looking for a part-time assistant for Saturdays.",
+    "about": [
+     "Nasrin Farahani",
+     "Saturday assistant"
+    ],
+    "query": "How many people have applied for the Saturday job at Nasrin's?"
+   },
+   {
+    "text": "The old lettering on Nasrin Farahani's shop window has been scraped off and is going to be redone.",
+    "about": [
+     "Nasrin Farahani",
+     "window lettering"
+    ],
+    "query": "What colour is the new lettering on Nasrin's shop window going to be?"
+   },
+   {
+    "text": "A crate of sunglasses for Nasrin Farahani is being held at customs.",
+    "about": [
+     "Nasrin Farahani",
+     "crate of sunglasses"
+    ],
+    "query": "Why won't customs release Nasrin's sunglasses?"
+   },
+   {
+    "text": "Nasrin Farahani has the shop insured against burglary and water damage.",
+    "about": [
+     "Nasrin Farahani",
+     "shop insurance"
+    ],
+    "query": "Which company is Nasrin's shop insured with?"
+   },
+   {
+    "text": "Schoolchildren get a discount from Nasrin Farahani on their first pair of glasses.",
+    "about": [
+     "Nasrin Farahani",
+     "discount for schoolchildren"
+    ],
+    "query": "My son is in second grade. How much would Nasrin take off his first glasses?"
+   },
+   {
+    "text": "The lens scanner in Nasrin Farahani's shop is broken, and a technician has promised to fix it.",
+    "about": [
+     "Nasrin Farahani",
+     "lens scanner"
+    ],
+    "query": "When is the technician coming to look at Nasrin Farahani's lens scanner?"
+   },
+   {
+    "text": "Nasrin Farahani bought a second-hand display cabinet for the children's frames.",
+    "about": [
+     "Nasrin Farahani",
+     "display cabinet"
+    ],
+    "query": "How wide is the cabinet Nasrin bought for the children's frames?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What's the Wi-Fi password at Nasrin's shop?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What was in the premises before Nasrin Farahani opened her shop there?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Where did Nasrin do her training as an optician?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Three mornings a week, before opening up, Nasrin Farahani swims at the municipal pool.",
+    "ask": {
+     "en": "How often does Nasrin go swimming?",
+     "es": "¿Cuántas veces por semana va Nasrin a nadar?",
+     "pt": "Quantas vezes por semana a Nasrin nada?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Nasrin Farahani is making a pair of round wire spectacles for a play that the local amateur theatre is putting on.",
+    "ask": {
+     "en": "Which character in the play is going to wear the spectacles Nasrin is making?",
+     "es": "¿Qué personaje de la obra va a usar los lentes que está haciendo Nasrin?",
+     "pt": "Qual personagem da peça vai usar os óculos que a Nasrin está fazendo?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Nasrin Farahani guarda las recetas viejas de los clientes en el archivero gris de la bodega.",
+    "ask": {
+     "en": "Where are the customers' old prescriptions kept at Nasrin's?",
+     "es": "¿En dónde tiene Nasrin las recetas anteriores de los clientes?",
+     "pt": "Onde a Nasrin guarda as receitas antigas dos clientes?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "El proveedor de estuches solo le cobra el envío a Nasrin Farahani si pide menos de cien piezas.",
+    "ask": {
+     "en": "How many glasses cases does Nasrin Farahani have to order to get free delivery?",
+     "es": "¿Cuántos estuches tiene que pedir Nasrin Farahani para que el envío le salga gratis?",
+     "pt": "A partir de quantos estojos a Nasrin Farahani não paga frete?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Toda sexta a Nasrin Farahani leva o cachorro, o Biscoito, para a loja.",
+    "ask": {
+     "en": "What day does Nasrin's dog come to the shop?",
+     "es": "¿Qué día lleva Nasrin a su perro a la tienda?",
+     "pt": "Em que dia da semana o cachorro da Nasrin fica na loja?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "Depois do temporal, a Nasrin Farahani mandou consertar o toldo da loja.",
+    "ask": {
+     "en": "What did it cost Nasrin to get the awning repaired?",
+     "es": "¿Cuánto le costó a Nasrin el arreglo del toldo?",
+     "pt": "Quanto a Nasrin pagou pelo conserto do toldo?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Eamon Gilhooly",
+  "bridge": "Halina Wrona",
+  "sessions": [
+   "parish-registers",
+   "letters-from-overseas",
+   "tree-cleanup",
+   "library-days"
+  ],
+  "towns": [
+   "Sligo",
+   "Ennis"
+  ],
+  "address": [
+   "Eamon Gilhooly, who has been on his own since he retired, lives in a cottage on the edge of Sligo.",
+   "The cottage has been sold, and since {date} Eamon Gilhooly has been living in Ennis, in a flat next door to his daughter."
+  ],
+  "ask_address": "Could you tell me what town Eamon Gilhooly has his home in?",
+  "choices": [
+   "Eamon Gilhooly would like the family tree to be drawn from the oldest known ancestor downwards.",
+   "Having seen it on paper, Eamon Gilhooly has given up the idea of a tree that runs from the top down; it is to be drawn as a fan instead, with himself in the middle.",
+   "It is a firm wish of Eamon Gilhooly that names be copied exactly as they stand in the source, even where the clerk plainly got them wrong."
+  ],
+  "ask_choice": "How should the family tree be laid out for Mr Gilhooly?",
+  "ask_compatible": "There's a surname in this register that is obviously misspelt. Should I correct it for Eamon or leave it?",
+  "routine": "In Eamon Gilhooly's filing, folders about his mother's side carry a green sticker and those about his father's side a brown one.",
+  "ask_routine": "What colour sticker goes on a folder about Eamon's paternal relatives?",
+  "hop": [
+   "The Latin entries in the old registers are translated for Eamon Gilhooly by Halina Wrona, whom he once had in his class.",
+   "Halina Wrona gave up e-mail and the telephone years ago and can only be contacted by letter."
+  ],
+  "ask_hop": "I have a question for the person who does the Latin translations for Eamon Gilhooly. How do I get in touch?",
+  "timeline_days": [
+   8,
+   13
+  ],
+  "timeline": [
+   "Eamon Gilhooly spent the morning of {date} in the county archive, where he found the entry for his great-grandparents' marriage.",
+   "On {date} Eamon Gilhooly stood at his great-grandparents' grave for the first time and photographed the headstone."
+  ],
+  "ask_timeline": [
+   "Did Eamon visit the grave before or after he came across the marriage entry?",
+   "How much time went by between Eamon's find in the archive and his visit to the grave?",
+   "What did Eamon Gilhooly do for his family research yesterday?"
+  ],
+  "ambiguity": [
+   "Eamon Gilhooly's cousin Declan, over in Boston, has the family Bible.",
+   "A box of wartime photographs is in the hands of Maeve, a cousin of Eamon Gilhooly's in Leeds."
+  ],
+  "ask_ambiguity": "What was it again that Eamon Gilhooly's cousin has?",
+  "conflict": [
+   "According to the school's jubilee book, Eamon Gilhooly taught there for thirty-one years.",
+   "The pension office has Eamon Gilhooly down for twenty-eight years of teaching at the school."
+  ],
+  "ask_conflict": "For how many years was Eamon a teacher at the school?",
+  "missing": [
+   {
+    "text": "Eamon Gilhooly has sent a saliva sample to a laboratory that looks into people's origins.",
+    "about": [
+     "Eamon Gilhooly",
+     "DNA test"
+    ],
+    "query": "What came out of Eamon's DNA test?"
+   },
+   {
+    "text": "Eamon Gilhooly is trying to find out on which ship his great-uncle Patrick sailed to Buenos Aires.",
+    "about": [
+     "Eamon Gilhooly",
+     "great-uncle Patrick's ship"
+    ],
+    "query": "What was the name of the ship that took Eamon Gilhooly's great-uncle to Argentina?"
+   },
+   {
+    "text": "Eamon Gilhooly has a paid subscription to an online archive of old newspapers.",
+    "about": [
+     "Eamon Gilhooly",
+     "newspaper archive subscription"
+    ],
+    "query": "When does Eamon's subscription to the newspaper archive run out?"
+   },
+   {
+    "text": "Eamon Gilhooly has promised the historical society a talk on local surnames.",
+    "about": [
+     "Eamon Gilhooly",
+     "talk on surnames"
+    ],
+    "query": "How many listeners is the society expecting for Eamon's talk?"
+   },
+   {
+    "text": "Eamon Gilhooly inherited a silver pocket watch and has taken it to a watchmaker to be cleaned.",
+    "about": [
+     "Eamon Gilhooly",
+     "pocket watch"
+    ],
+    "query": "How old is the pocket watch that Eamon inherited?"
+   },
+   {
+    "text": "Eamon Gilhooly wishes to have his notes bound as a book for the grandchildren.",
+    "about": [
+     "Eamon Gilhooly",
+     "bound book"
+    ],
+    "query": "Roughly what would it cost Eamon to have his book bound?"
+   },
+   {
+    "text": "Eamon Gilhooly still plays the melodeon that used to be his grandfather's.",
+    "about": [
+     "Eamon Gilhooly",
+     "melodeon"
+    ],
+    "query": "What make is Eamon Gilhooly's melodeon?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What was Eamon's wife's maiden name?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How does Eamon usually get to the library?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Where is the next Gilhooly family reunion going to be held?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Whatever Eamon Gilhooly scans, he scans at 600 dpi and saves as a TIFF.",
+    "ask": {
+     "en": "What file format does Eamon use for his scans?",
+     "es": "¿En qué formato guarda Eamon los documentos que escanea?",
+     "pt": "Em que formato de arquivo o Eamon salva o que digitaliza?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Each spring Eamon Gilhooly and the postman bet on which of them will hear the first cuckoo, and the loser buys breakfast.",
+    "ask": {
+     "en": "What does the loser have to pay for in the bet Eamon Gilhooly has with the postman every spring?",
+     "es": "En la apuesta que hacen todas las primaveras Eamon Gilhooly y el cartero, ¿qué tiene que pagar el que pierde?",
+     "pt": "Na aposta que o Eamon Gilhooly faz com o carteiro toda primavera, o que o perdedor tem que pagar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Eamon Gilhooly está aprendiendo castellano con una aplicación: le dedica veinte minutos por día, después del desayuno.",
+    "ask": {
+     "en": "How long does Eamon spend on his Spanish every day?",
+     "es": "¿Cuánto tiempo por día practica castellano Eamon?",
+     "pt": "Quanto tempo por dia o Eamon estuda espanhol?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Eamon Gilhooly le encargó a una investigadora de Rosario que busque en los archivos de allá.",
+    "ask": {
+     "en": "Has the researcher in Rosario found anything for Eamon yet?",
+     "es": "¿La investigadora de Rosario ya le encontró algo a Eamon?",
+     "pt": "A pesquisadora de Rosário já achou alguma coisa para o Eamon?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Na sala de leitura o Eamon Gilhooly só escreve a lápis, porque lá não deixam usar caneta.",
+    "ask": {
+     "en": "What does Eamon write with in the reading room?",
+     "es": "¿Con qué toma notas Eamon en la sala de lectura?",
+     "pt": "O que o Eamon usa para escrever na sala de leitura?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Eamon Gilhooly se inscreveu num curso de paleografia pela internet.",
+    "ask": {
+     "en": "When does Eamon's palaeography course start?",
+     "es": "¿Cuándo empieza el curso de paleografía de Eamon?",
+     "pt": "Quando começa o curso de paleografia do Eamon?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Dang Thuy Linh",
+  "bridge": "Baptiste Kervella",
+  "sessions": [
+   "viewings-week",
+   "seller-updates",
+   "office-handover",
+   "evening-recap"
+  ],
+  "towns": [
+   "Mississauga",
+   "Oshawa"
+  ],
+  "address": [
+   "Dang Thuy Linh lives in Mississauga, in the basement flat of her aunt's house.",
+   "New address for Dang Thuy Linh: moved to Oshawa on {date}, renting there by herself."
+  ],
+  "ask_address": "Where does Dang Thuy Linh go home to after work?",
+  "choices": [
+   "Dang Thuy Linh shows a flat to one buyer at a time, never to a group.",
+   "No more one-to-one viewings: Dang Thuy Linh has switched to open afternoons, where everybody interested sees the flat together.",
+   "Floor plans from Dang Thuy Linh must give square metres and square feet side by side."
+  ],
+  "ask_choice": "I've got people wanting to see one of Linh's flats. How does she do her viewings?",
+  "ask_compatible": "What units do I put on the floor plan for Dang Thuy Linh?",
+  "routine": "The key box at Dang Thuy Linh's show flat opens with 4417.",
+  "ask_routine": "I'm outside Linh's show flat and can't get at the key. What's the code?",
+  "hop": [
+   "Buyers of Dang Thuy Linh's who need a mortgage all get sent to Baptiste Kervella.",
+   "Baptiste Kervella won't sit down with anyone until he has seen their last three months of bank statements."
+  ],
+  "ask_hop": "What do I need to have ready for the mortgage adviser Dang Thuy Linh works with?",
+  "timeline_days": [
+   9,
+   12
+  ],
+  "timeline": [
+   "Signed on {date}: the owners of the Harbour Row penthouse are letting Dang Thuy Linh sell it.",
+   "Dang Thuy Linh got a full-price offer for the Harbour Row penthouse on {date}, and the owners took it."
+  ],
+  "ask_timeline": [
+   "What came first, the offer for the penthouse or the owners signing with Linh?",
+   "How many days did Linh need to find a buyer for the penthouse once the owners had signed?",
+   "What happened with Linh's penthouse yesterday?"
+  ],
+  "ambiguity": [
+   "Dang Thuy Linh is asking 640,000 for the two-bedroom flat with the balcony on Quince Street.",
+   "The two-bedroom flat over the bakery in Mercer Lane is on Dang Thuy Linh's books at 715,000."
+  ],
+  "ask_ambiguity": "How much is Linh asking for the two-bedroom flat?",
+  "conflict": [
+   "The payroll clerk says Dang Thuy Linh gets a commission of two per cent.",
+   "In the branch manager's overview, Dang Thuy Linh's commission is down as two and a half per cent."
+  ],
+  "ask_conflict": "What commission is Dang Thuy Linh on?",
+  "missing": [
+   {
+    "text": "The buyer for the loft Dang Thuy Linh has on Foundry Street has pulled out.",
+    "about": [
+     "Dang Thuy Linh",
+     "Foundry Street loft"
+    ],
+    "query": "Why did Linh's buyer back out of the Foundry Street loft?"
+   },
+   {
+    "text": "Dang Thuy Linh is having new photos taken of the studio by the canal.",
+    "about": [
+     "Dang Thuy Linh",
+     "photos of the canal studio"
+    ],
+    "query": "Who's taking the pictures of the canal studio for Linh?"
+   },
+   {
+    "text": "One of Dang Thuy Linh's clients will only look at flats with a lift and a south-facing terrace.",
+    "about": [
+     "Dang Thuy Linh",
+     "client who wants a terrace"
+    ],
+    "query": "What's the budget of that client of Linh's who wants a terrace?"
+   },
+   {
+    "text": "Dang Thuy Linh had a key cut for the cleaner who does the empty flats.",
+    "about": [
+     "Dang Thuy Linh",
+     "cleaner"
+    ],
+    "query": "On which days does the cleaner do Linh's empty flats?"
+   },
+   {
+    "text": "The previous owners left a billiard table behind in the Barrow Street flat, and Dang Thuy Linh has to have it taken out before the handover.",
+    "about": [
+     "Dang Thuy Linh",
+     "billiard table in Barrow Street"
+    ],
+    "query": "What floor is Linh's Barrow Street flat on? The men coming for the billiard table need to know."
+   },
+   {
+    "text": "Dang Thuy Linh has ordered new business cards.",
+    "about": [
+     "Dang Thuy Linh",
+     "business cards"
+    ],
+    "query": "How many business cards did Dang Thuy Linh order?"
+   },
+   {
+    "text": "The roof over the flat Dang Thuy Linh is selling in Tanner Street is being repaired.",
+    "about": [
+     "Dang Thuy Linh",
+     "Tanner Street flat"
+    ],
+    "query": "If I buy the Tanner Street flat from Linh, will I have to pay towards the roof?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What number can a seller reach Linh on at the weekend?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "We're ordering safety boots for the visit to the building site. What shoe size does Dang Thuy Linh take?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What did Linh study before she went into property?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Dang Thuy Linh volunteers at a repair café, where broken umbrellas are her department.",
+    "ask": {
+     "en": "What does Dang Thuy Linh mend at the repair café?",
+     "es": "¿Qué arregla Dang Thuy Linh en el café de reparaciones?",
+     "pt": "O que é que a Dang Thuy Linh conserta no café de reparações?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "The trophy on Dang Thuy Linh's desk is from the time she won the branch's sales award.",
+    "ask": {
+     "en": "What year did Linh win the branch's sales award?",
+     "es": "¿En qué año se ganó Linh el premio de ventas de la sucursal?",
+     "pt": "Em que ano é que a Linh ganhou o prémio de vendas da agência?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Dang Thuy Linh almuerza siempre en el puesto de sopas de doña Hanh, a la vuelta de la oficina.",
+    "ask": {
+     "en": "Where does Linh have her lunch?",
+     "es": "¿Dónde almuerza Linh?",
+     "pt": "Onde é que a Linh costuma almoçar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "A Dang Thuy Linh se le dañó el celular y lo llevó a arreglar.",
+    "ask": {
+     "en": "Did Linh lose the photos on her phone when it broke?",
+     "es": "¿A Linh se le borraron las fotos cuando se le dañó el celular?",
+     "pt": "A Linh perdeu as fotografias quando o telemóvel se avariou?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A Dang Thuy Linh oferece um vaso de manjericão a cada cliente que lhe compra casa.",
+    "ask": {
+     "en": "What present does Linh give people who buy from her?",
+     "es": "¿Qué les regala Linh a los clientes que le compran apartamento?",
+     "pt": "O que é que a Linh dá de presente a quem lhe compra um apartamento?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Aos domingos de manhã, a Dang Thuy Linh joga badminton com a irmã.",
+    "ask": {
+     "en": "Who does Linh play badminton with?",
+     "es": "¿Con quién juega Linh al bádminton?",
+     "pt": "Com quem é que a Linh joga badminton?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Ilse Vandermolen",
+  "bridge": "Rafael Quintero",
+  "sessions": [
+   "chair-setup",
+   "booking-chat",
+   "late-sketching",
+   "supply-run"
+  ],
+  "towns": [
+   "Brackenford",
+   "Oostwijk"
+  ],
+  "address": [
+   "quick one for the file: Ilse Vandermolen lives in Brackenford, top floor, no lift.",
+   "the cat sulked all day on {date}, because that's when Ilse Vandermolen moved to Oostwijk."
+  ],
+  "ask_address": "what town is home for Ilse Vandermolen?",
+  "choices": [
+   "Ilse Vandermolen does every stencil by hand on tracing paper. her way, don't argue.",
+   "tracing paper's out. Ilse Vandermolen now builds all her stencils on the tablet and prints them, no more hand tracing.",
+   "first hour of a long sitting, Ilse Vandermolen wants quiet. no music, no chit-chat."
+  ],
+  "ask_choice": "How does Ilse Vandermolen go about making a stencil?",
+  "ask_compatible": "ok to stick a playlist on while Ilse Vandermolen is getting going on a big session?",
+  "routine": "Ilse Vandermolen's machines travel in a dented green toolbox with a moth sticker on the lid.",
+  "ask_routine": "what does Ilse Vandermolen carry her tattoo machines around in?",
+  "hop": [
+   "the chair Ilse Vandermolen works from belongs to Rafael Quintero, she pays him monthly.",
+   "fun fact, Rafael Quintero collects old enamel shop signs, his walls at home are covered in them."
+  ],
+  "ask_hop": "want to get a little present for the owner of Ilse Vandermolen's chair. is there anything he collects?",
+  "timeline_days": [
+   7,
+   12
+  ],
+  "timeline": [
+   "{date}: Ilse Vandermolen got the linework down on Marek's back piece, four and a half hours.",
+   "{date}, Marek back in. Ilse Vandermolen started shading the back piece."
+  ],
+  "ask_timeline": [
+   "on that back job, did Ilse Vandermolen start shading before or after the outlines went in?",
+   "how many days did Ilse Vandermolen leave between outlining Marek's back and starting to shade it?",
+   "what did Ilse Vandermolen get done on Marek's back yesterday?"
+  ],
+  "ambiguity": [
+   "Ilse Vandermolen is drawing up a swallow for a client's collarbone.",
+   "also on the go: a heron for somebody's forearm, Ilse Vandermolen's design."
+  ],
+  "ask_ambiguity": "which bird is it that Ilse Vandermolen is drawing?",
+  "conflict": [
+   "booking app has Ilse Vandermolen down for the Lindqvist consultation Saturday at 11:00.",
+   "sticky note on the desk: Ilse Vandermolen, Lindqvist consult, Saturday 2:30pm."
+  ],
+  "ask_conflict": "what time is Ilse Vandermolen seeing Lindqvist on Saturday?",
+  "missing": [
+   {
+    "text": "chair rent leaves Ilse Vandermolen's account by standing order.",
+    "about": [
+     "Ilse Vandermolen",
+     "chair rent"
+    ],
+    "query": "how much is the chair setting Ilse Vandermolen back each month?"
+   },
+   {
+    "text": "Ilse Vandermolen put in an order for a fresh batch of needle cartridges.",
+    "about": [
+     "Ilse Vandermolen",
+     "needle cartridges"
+    ],
+    "query": "which brand of cartridges did Ilse Vandermolen order?"
+   },
+   {
+    "text": "Ilse Vandermolen is booked to guest at a convention in the spring.",
+    "about": [
+     "Ilse Vandermolen",
+     "spring convention"
+    ],
+    "query": "what city is Ilse Vandermolen's spring convention in?"
+   },
+   {
+    "text": "Ilse Vandermolen said yes to having an apprentice shadow her.",
+    "about": [
+     "Ilse Vandermolen",
+     "apprentice"
+    ],
+    "query": "what's the name of the apprentice who'll be shadowing Ilse Vandermolen?"
+   },
+   {
+    "text": "Ilse Vandermolen's hep B booster is coming due.",
+    "about": [
+     "Ilse Vandermolen",
+     "hep B booster"
+    ],
+    "query": "exactly when is Ilse Vandermolen's booster due?"
+   },
+   {
+    "text": "for soft shading Ilse Vandermolen mixes her own grey wash.",
+    "about": [
+     "Ilse Vandermolen",
+     "grey wash"
+    ],
+    "query": "what ratio of ink to water does Ilse Vandermolen use in her grey wash?"
+   },
+   {
+    "text": "Ilse Vandermolen's right wrist has been aching.",
+    "about": [
+     "Ilse Vandermolen",
+     "sore wrist"
+    ],
+    "query": "how long has that wrist been bothering Ilse Vandermolen?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "what colour is the chair Ilse Vandermolen tattoos from?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "what time does Ilse Vandermolen usually break for lunch on studio days?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "what was the very first thing Ilse Vandermolen ever tattooed on somebody?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Ilse Vandermolen never puts her name on a flash sheet, there's just a tiny snail drawn in the bottom corner.",
+    "ask": {
+     "en": "What does Ilse Vandermolen draw on her flash sheets instead of signing them?",
+     "es": "¿Qué dibuja Ilse Vandermolen en sus hojas de flash en vez de firmarlas?",
+     "pt": "O que a Ilse Vandermolen desenha nas folhas de flash no lugar da assinatura?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Cuando quiere ensayar un trazo nuevo, Ilse Vandermolen lo practica primero en cáscaras de toronja.",
+    "ask": {
+     "en": "What does Ilse Vandermolen practise a new kind of line on?",
+     "es": "¿Sobre qué ensaya Ilse Vandermolen los trazos nuevos?",
+     "pt": "Em que a Ilse Vandermolen treina um traço novo?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Ojo: si no hay nadie cuando llegan las tintas de Ilse Vandermolen, el repartidor deja la caja en la barbería de al lado.",
+    "ask": {
+     "en": "If nobody is in when Ilse Vandermolen's inks arrive, where does the box end up?",
+     "es": "Si no hay quien reciba las tintas de Ilse Vandermolen, ¿dónde dejan el paquete?",
+     "pt": "Se não tiver ninguém para receber as tintas da Ilse Vandermolen, onde a caixa fica?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A Ilse Vandermolen só marca retoque depois de quarenta dias, com a pele já toda cicatrizada.",
+    "ask": {
+     "en": "How long does Ilse Vandermolen make people wait before a touch-up?",
+     "es": "¿Cuánto tiempo tiene que pasar para que Ilse Vandermolen haga un retoque?",
+     "pt": "Quanto tempo a Ilse Vandermolen pede pra esperar antes de retocar uma tatuagem?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "A Ilse Vandermolen combinou de trocar um desenho por um conserto na bicicleta dela.",
+    "ask": {
+     "en": "Who is going to fix Ilse Vandermolen's bike in exchange for a design?",
+     "es": "¿Quién le va a arreglar la bici a Ilse Vandermolen a cambio de un diseño?",
+     "pt": "Quem vai consertar a bicicleta da Ilse Vandermolen em troca de um desenho?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Ilse Vandermolen finally sent her portfolio off to a magazine that covers blackwork.",
+    "ask": {
+     "en": "Which magazine got Ilse Vandermolen's portfolio?",
+     "es": "¿A qué revista mandó Ilse Vandermolen su portafolio?",
+     "pt": "Para qual revista a Ilse Vandermolen mandou o portfólio?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Adaeze Okonkwo",
+  "bridge": "Benedita Sarmento",
+  "sessions": [
+   "wedding-season",
+   "market-mornings",
+   "venue-visits",
+   "shop-admin"
+  ],
+  "towns": [
+   "Pellham",
+   "Crosswater"
+  ],
+  "address": [
+   "At the time of writing, Adaeze Okonkwo is living in a narrow terraced house in Pellham, and that is where her personal post should be sent.",
+   "A house with a garden had at last come free, and so it was to Crosswater that Adaeze Okonkwo moved on {date}."
+  ],
+  "ask_address": "Could you remind me where Adaeze Okonkwo lives?",
+  "choices": [
+   "Whenever a bridal bouquet is being finished, Adaeze Okonkwo likes to have the stems wrapped and tied with satin ribbon.",
+   "Satin has been given up for good: from this point on, Adaeze Okonkwo wants every bridal bouquet tied with raw linen twine instead.",
+   "However large the order and however tight the day, Adaeze Okonkwo insists that stems are left to drink overnight before anything is arranged with them."
+  ],
+  "ask_choice": "What does Adaeze Okonkwo use to tie off a bride's bouquet?",
+  "ask_compatible": "If flowers only arrived this morning, would Adaeze Okonkwo be happy to start arranging them straight away?",
+  "routine": "The only pair of snips that Adaeze Okonkwo really trusts, the orange-handled ones, is kept hanging on a nail beside the cold room door.",
+  "ask_routine": "Where would I find Adaeze Okonkwo's favourite snips?",
+  "hop": [
+   "Whenever a ceremony arch is wanted, it is Benedita Sarmento whom Adaeze Okonkwo asks to weld the frame.",
+   "Without any exception, Benedita Sarmento's workshop stays shut on Mondays."
+  ],
+  "ask_hop": "On which day of the week is there no point going round to the workshop that welds Adaeze Okonkwo's arch frames?",
+  "timeline_days": [
+   6,
+   11
+  ],
+  "timeline": [
+   "On {date}, Adaeze Okonkwo was shown round the Ashgrove barn by the couple so that a spot could be chosen for each arrangement.",
+   "On {date}, a sample centrepiece was set up at the Ashgrove barn by Adaeze Okonkwo for the couple to approve."
+  ],
+  "ask_timeline": [
+   "Had Adaeze Okonkwo already been round the barn when the trial table piece went up, or did the mock-up come first?",
+   "How much time passed between Adaeze Okonkwo's tour of the Ashgrove barn and her showing the couple a sample?",
+   "What was Adaeze Okonkwo up to yesterday?"
+  ],
+  "ambiguity": [
+   "The flowers for the Ferreira wedding, which is being held in June, are in the hands of Adaeze Okonkwo.",
+   "Another June date has gone into the book: Adaeze Okonkwo is also doing the flowers when the Whitlocks get married."
+  ],
+  "ask_ambiguity": "That June wedding Adaeze Okonkwo is doing the flowers for, whose is it?",
+  "conflict": [
+   "According to the venue's booking sheet, Adaeze Okonkwo is to deliver 14 table arrangements for the Hartley anniversary dinner.",
+   "An email from the Hartleys' daughter puts the number of table arrangements Adaeze Okonkwo is to deliver for the anniversary dinner at 18."
+  ],
+  "ask_conflict": "How many table arrangements does Adaeze Okonkwo have to make up for the Hartleys' dinner?",
+  "missing": [
+   {
+    "text": "A quote for the wedding flowers has now been sent to the Ferreiras by Adaeze Okonkwo.",
+    "about": [
+     "Adaeze Okonkwo",
+     "Ferreira quote"
+    ],
+    "query": "What figure did Adaeze Okonkwo quote the Ferreiras?"
+   },
+   {
+    "text": "With the forester's permission, moss for the wreaths is gathered in the woods by Adaeze Okonkwo herself.",
+    "about": [
+     "Adaeze Okonkwo",
+     "moss gathering"
+    ],
+    "query": "How many sacks of moss is Adaeze Okonkwo allowed to take out of the woods at a time?"
+   },
+   {
+    "text": "The van in which Adaeze Okonkwo does her deliveries has just come back from being resprayed.",
+    "about": [
+     "Adaeze Okonkwo",
+     "delivery van"
+    ],
+    "query": "What colour is Adaeze Okonkwo's van now?"
+   },
+   {
+    "text": "For her mother's birthday, something special from the market is going to be set aside by Adaeze Okonkwo.",
+    "about": [
+     "Adaeze Okonkwo",
+     "mother's birthday flowers"
+    ],
+    "query": "Which flower is Adaeze Okonkwo saving for her mum?"
+   },
+   {
+    "text": "On market days, Adaeze Okonkwo drives over to the flower wholesaler.",
+    "about": [
+     "Adaeze Okonkwo",
+     "market run"
+    ],
+    "query": "What time does Adaeze Okonkwo set off for the wholesaler?"
+   },
+   {
+    "text": "The cold room has been playing up lately, and Adaeze Okonkwo has had to get it looked at.",
+    "about": [
+     "Adaeze Okonkwo",
+     "cold room"
+    ],
+    "query": "What temperature does Adaeze Okonkwo keep the cold room at?"
+   },
+   {
+    "text": "An offer of Christmas work from a firm of accountants was turned down by Adaeze Okonkwo.",
+    "about": [
+     "Adaeze Okonkwo",
+     "Christmas contract"
+    ],
+    "query": "Why did Adaeze Okonkwo say no to the accountants' Christmas job?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Which program does Adaeze Okonkwo do her invoicing in?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "When a party is over, is it Adaeze Okonkwo who clears the flowers away, or is that left to the venue?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "When does Adaeze Okonkwo's public liability insurance run out?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Because Mrs Delacroix keeps cats, lilies are left out of anything that Adaeze Okonkwo sends to her house.",
+    "ask": {
+     "en": "Which flower does Adaeze Okonkwo leave out of Mrs Delacroix's arrangements?",
+     "es": "¿Qué flor no pone nunca Adaeze Okonkwo en los arreglos para la señora Delacroix?",
+     "pt": "Que flor é que a Adaeze Okonkwo não mete nos arranjos da senhora Delacroix?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Nothing green is thrown away at Adaeze Okonkwo's shop: the stalks and trimmings are fed to a neighbour's goats.",
+    "ask": {
+     "en": "What becomes of the stalks and trimmings from Adaeze Okonkwo's shop?",
+     "es": "¿Qué se hace con los tallos y recortes que sobran en la tienda de Adaeze Okonkwo?",
+     "pt": "O que é feito dos caules e aparas que sobram na loja da Adaeze Okonkwo?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "A Adaeze Okonkwo el eucalipto se lo sirve una finca pequeñita que solo hace reparto los jueves.",
+    "ask": {
+     "en": "On what day does Adaeze Okonkwo get her eucalyptus delivered?",
+     "es": "¿Qué día de la semana le llega el eucalipto a Adaeze Okonkwo?",
+     "pt": "Em que dia da semana é que a Adaeze Okonkwo recebe o eucalipto?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "As jarras que a Adaeze Okonkwo aluga para festas ficam arrumadas na garagem da irmã dela.",
+    "ask": {
+     "en": "Where are the vases that Adaeze Okonkwo hires out stored?",
+     "es": "¿Dónde tiene guardados Adaeze Okonkwo los jarrones que alquila?",
+     "pt": "Onde é que a Adaeze Okonkwo arruma as jarras que aluga?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Adaeze Okonkwo le presta el escaparate de la tienda a una ceramista del barrio para que exponga sus piezas.",
+    "ask": {
+     "en": "How long is the potter going to have Adaeze Okonkwo's shop window?",
+     "es": "¿Durante cuánto tiempo va a tener la ceramista el escaparate de Adaeze Okonkwo?",
+     "pt": "Durante quanto tempo é que a ceramista vai ficar com a montra da Adaeze Okonkwo?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "A Adaeze Okonkwo encomendou peónias para uma festa de noivado e está à espera que o fornecedor confirme.",
+    "ask": {
+     "en": "What colour are the peonies Adaeze Okonkwo has ordered?",
+     "es": "¿De qué color son las peonías que ha encargado Adaeze Okonkwo?",
+     "pt": "De que cor são as peónias que a Adaeze Okonkwo encomendou?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Nikolaos Theodorakis",
+  "bridge": "Amira Benali",
+  "sessions": [
+   "route-planning",
+   "booking-desk",
+   "after-tour-log",
+   "weekly-admin"
+  ],
+  "towns": [
+   "Lithari",
+   "Petrovouni"
+  ],
+  "address": [
+   "Contact sheet. Name: Nikolaos Theodorakis. Town of residence: Lithari.",
+   "Change of address, effective {date}: Nikolaos Theodorakis now resides in Petrovouni."
+  ],
+  "ask_address": "For the accountant's form, in which town does Nikolaos Theodorakis reside?",
+  "choices": [
+   "Payment policy: for private tours Nikolaos Theodorakis takes cash, handed over on the day.",
+   "Policy revised: Nikolaos Theodorakis accepts only bank transfer in advance for private tours. Cash on the day is no longer taken.",
+   "Standing rule: Nikolaos Theodorakis caps every group at twelve people, friends of friends included."
+  ],
+  "ask_choice": "How does Nikolaos Theodorakis expect a private tour to be paid for?",
+  "ask_compatible": "There are fifteen of us. Would Nikolaos Theodorakis take us all round together?",
+  "routine": "At meeting points, Nikolaos Theodorakis holds up a furled yellow umbrella so that guests can spot him.",
+  "ask_routine": "When we arrive, how will we pick out Nikolaos Theodorakis?",
+  "hop": [
+   "Tastings on the food walk: Nikolaos Theodorakis takes his guests to the shop run by Amira Benali.",
+   "Opening hours note: Amira Benali shuts for an hour and a half from two o'clock every afternoon."
+  ],
+  "ask_hop": "Between what times is the shop where Nikolaos Theodorakis holds his tastings closed in the afternoon?",
+  "timeline_days": [
+   8,
+   13
+  ],
+  "timeline": [
+   "Log, {date}. Nikolaos Theodorakis walked the new harbour route on his own, stopwatch running.",
+   "Log, {date}. Nikolaos Theodorakis led paying guests along the new harbour route for the first time."
+  ],
+  "ask_timeline": [
+   "Did Nikolaos Theodorakis's solo trial of the waterfront walk take place before or after he first took customers on it?",
+   "What was the interval between Nikolaos Theodorakis timing the harbour route and guiding his first group along it?",
+   "What did Nikolaos Theodorakis do yesterday?"
+  ],
+  "ambiguity": [
+   "Diary: Nikolaos Theodorakis has a school party booked for Friday.",
+   "Diary: Nikolaos Theodorakis has a booking on Friday from some cruise passengers."
+  ],
+  "ask_ambiguity": "Who are the people in Nikolaos Theodorakis's Friday booking?",
+  "conflict": [
+   "The tourist office's website gives 6:30 pm as the start of the evening lantern walk led by Nikolaos Theodorakis.",
+   "The town's events calendar shows Nikolaos Theodorakis's evening lantern walk as starting at 7:00 pm."
+  ],
+  "ask_conflict": "What time does Nikolaos Theodorakis's lantern walk set off?",
+  "missing": [
+   {
+    "text": "Story bank: at the old well, Nikolaos Theodorakis tells every group the legend of the drowned bell.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "legend of the drowned bell"
+    ],
+    "query": "How does the legend end that Nikolaos Theodorakis tells at the well?"
+   },
+   {
+    "text": "Reminder logged: the guiding licence held by Nikolaos Theodorakis is due for renewal.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "guiding licence"
+    ],
+    "query": "By what date does Nikolaos Theodorakis have to renew his licence?"
+   },
+   {
+    "text": "Nikolaos Theodorakis has enrolled in evening classes to pick up another language for his visitors.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "language classes"
+    ],
+    "query": "Which language is Nikolaos Theodorakis studying?"
+   },
+   {
+    "text": "The old-town tour given by Nikolaos Theodorakis includes a steep climb to the fortress.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "old-town tour"
+    ],
+    "query": "At what point in the old-town tour does Nikolaos Theodorakis take people up to the fortress, right at the start or towards the end?"
+   },
+   {
+    "text": "A relief guide has agreed to cover for Nikolaos Theodorakis in case of illness.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "relief guide"
+    ],
+    "query": "What is the name of the guide who covers for Nikolaos Theodorakis when he is off sick?"
+   },
+   {
+    "text": "Guests on the morning walk have been sent a new meeting point by Nikolaos Theodorakis.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "morning meeting point"
+    ],
+    "query": "Where do we meet Nikolaos Theodorakis for the morning walk?"
+   },
+   {
+    "text": "Itinerary change: Nikolaos Theodorakis has removed the old cemetery from the Sunday walk.",
+    "about": [
+     "Nikolaos Theodorakis",
+     "Sunday itinerary"
+    ],
+    "query": "What made Nikolaos Theodorakis drop the cemetery?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Where does Nikolaos Theodorakis store the lanterns for the evening walk?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Our ferry may get in late. Would Nikolaos Theodorakis hold the group for us, or would we have to catch up on the way?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How many tours did Nikolaos Theodorakis run last month?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Kit check: Nikolaos Theodorakis carries the first-aid pouch in the outside pocket of his rucksack, never in the main compartment.",
+    "ask": {
+     "en": "Whereabouts in his rucksack does Nikolaos Theodorakis keep the first-aid pouch?",
+     "es": "¿En qué parte de la mochila lleva Nikolaos Theodorakis el botiquín?",
+     "pt": "Em que parte da mochila o Nikolaos Theodorakis leva o kit de primeiros socorros?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Si se larga a llover fuerte, Nikolaos Theodorakis reemplaza la subida al mirador por una visita al museo textil.",
+    "ask": {
+     "en": "In heavy rain, what does Nikolaos Theodorakis do instead of going up to the viewpoint?",
+     "es": "Cuando diluvia, ¿qué hace Nikolaos Theodorakis en lugar de subir al mirador?",
+     "pt": "Se chover forte, o que o Nikolaos Theodorakis faz no lugar da subida ao mirante?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Nas horas vagas, o Nikolaos Theodorakis monta miniaturas de faróis com palitos de fósforo.",
+    "ask": {
+     "en": "What does Nikolaos Theodorakis build models of in his spare time?",
+     "es": "¿Qué representan las maquetas que arma Nikolaos Theodorakis en sus ratos libres?",
+     "pt": "O que representam as miniaturas que o Nikolaos Theodorakis monta nas horas vagas?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Quem imprime os folhetos do Nikolaos Theodorakis é a gráfica de um primo dele.",
+    "ask": {
+     "en": "Who does the printing of Nikolaos Theodorakis's leaflets?",
+     "es": "¿Quién le imprime los folletos a Nikolaos Theodorakis?",
+     "pt": "Quem faz a impressão dos folhetos do Nikolaos Theodorakis?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Nikolaos Theodorakis has ordered wireless headsets so that people at the back can hear him.",
+    "ask": {
+     "en": "When are Nikolaos Theodorakis's headsets due to arrive?",
+     "es": "¿Cuándo le llegan a Nikolaos Theodorakis los auriculares inalámbricos?",
+     "pt": "Quando chegam os fones sem fio que o Nikolaos Theodorakis encomendou?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Nikolaos Theodorakis le regaló a la biblioteca del pueblo una carta náutica antigua de la bahía.",
+    "ask": {
+     "en": "Where had Nikolaos Theodorakis got hold of the old sea chart he gave the library?",
+     "es": "¿De dónde había sacado Nikolaos Theodorakis la carta náutica antigua que le regaló a la biblioteca?",
+     "pt": "Onde o Nikolaos Theodorakis tinha arranjado a carta náutica antiga que deu à biblioteca?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Tevita Fonua",
+  "bridge": "Priya Raghunathan",
+  "sessions": [
+   "rehab-plan",
+   "lifts-and-errands",
+   "clinic-admin",
+   "evening-check-in"
+  ],
+  "towns": [
+   "Wrenfield",
+   "Oakhollow"
+  ],
+  "address": [
+   "So the deliveries go to the right place, I've got it down that Tevita Fonua lives in Wrenfield.",
+   "His cousins carried everything, down to the last teaspoon, when Tevita Fonua moved to Oakhollow on {date}."
+  ],
+  "ask_address": "Whereabouts is Tevita Fonua living?",
+  "choices": [
+   "Tevita Fonua likes to get the knee exercises over with first thing, before he's even had breakfast.",
+   "Change of plan from Tevita Fonua: he's stopped doing the exercises before breakfast and does them in the evening from here on.",
+   "If something Tevita Fonua has asked for is sold out, he'd sooner go without than be given a substitute."
+  ],
+  "ask_choice": "What time of day does Tevita Fonua like to do his knee exercises?",
+  "ask_compatible": "They've run out of the oat bread on Tevita Fonua's list. Should I pick up a different kind?",
+  "routine": "You can tell Tevita Fonua's crutches by the blue tape wound round the handgrips.",
+  "ask_routine": "There are several pairs by the clinic door. Which crutches are Tevita Fonua's?",
+  "hop": [
+   "Getting Tevita Fonua to physio is sorted: his friend Priya Raghunathan does the driving.",
+   "Just a note that Priya Raghunathan works a night shift every Wednesday and then sleeps till midday."
+  ],
+  "ask_hop": "Is there a morning in the week when whoever drives Tevita Fonua to physio is bound to be asleep?",
+  "timeline_days": [
+   9,
+   12
+  ],
+  "timeline": [
+   "The physio filmed Tevita Fonua walking down the clinic corridor on {date}, to study how he puts his weight on the leg.",
+   "Tevita Fonua got into the hydrotherapy pool for the very first time on {date}, as part of the knee rehab."
+  ],
+  "ask_timeline": [
+   "When Tevita Fonua first went in the rehab pool, had they filmed his walk yet, or was that still to come?",
+   "From the day they filmed Tevita Fonua's walk to his first time in the pool, how many days was that?",
+   "What did Tevita Fonua get done yesterday?"
+  ],
+  "ambiguity": [
+   "Tevita Fonua has an appointment next week with someone from the surgeon's team.",
+   "Also for next week: Tevita Fonua is booked in to see the occupational therapist."
+  ],
+  "ask_ambiguity": "Who's Tevita Fonua's appointment next week with?",
+  "conflict": [
+   "Going by the discharge letter, Tevita Fonua is to take 400 mg of ibuprofen three times a day.",
+   "The label from the pharmacy tells Tevita Fonua to take 400 mg of ibuprofen twice a day."
+  ],
+  "ask_conflict": "How many times a day is Tevita Fonua supposed to take the ibuprofen?",
+  "missing": [
+   {
+    "text": "The physio has set Tevita Fonua a target for how far the knee should bend.",
+    "about": [
+     "Tevita Fonua",
+     "knee bend target"
+    ],
+    "query": "How many degrees of bend is Tevita Fonua aiming for?"
+   },
+   {
+    "text": "Tevita Fonua still has to get a sick note over to his employer.",
+    "about": [
+     "Tevita Fonua",
+     "sick note"
+    ],
+    "query": "Up to what date does Tevita Fonua's sick note sign him off?"
+   },
+   {
+    "text": "Tevita Fonua asked me to get a grocery order in for him.",
+    "about": [
+     "Tevita Fonua",
+     "grocery order"
+    ],
+    "query": "Which supermarket does Tevita Fonua like his shopping from?"
+   },
+   {
+    "text": "Tevita Fonua has been putting ice on the knee once the exercises are done.",
+    "about": [
+     "Tevita Fonua",
+     "icing"
+    ],
+    "query": "How many minutes does Tevita Fonua leave the ice on?"
+   },
+   {
+    "text": "Because of the knee, Tevita Fonua is sitting out the brass band's parades this season.",
+    "about": [
+     "Tevita Fonua",
+     "brass band"
+    ],
+    "query": "With the parades off, is Tevita Fonua at least going along to the brass band's rehearsals?"
+   },
+   {
+    "text": "A raised toilet seat that Tevita Fonua paid for has been delivered.",
+    "about": [
+     "Tevita Fonua",
+     "raised toilet seat"
+    ],
+    "query": "What did the raised seat cost Tevita Fonua?"
+   },
+   {
+    "text": "There's one exercise on the sheet that Tevita Fonua finds really painful.",
+    "about": [
+     "Tevita Fonua",
+     "painful exercise"
+    ],
+    "query": "Which of the exercises is it that hurts Tevita Fonua?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "When will Tevita Fonua be allowed to drive again?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Is Tevita Fonua meant to keep the compression stocking on overnight?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Was it Tevita Fonua's left knee or his right that was operated on?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Physio's orders: in bed, Tevita Fonua puts the pillow under his ankle and not under the knee.",
+    "ask": {
+     "en": "Where is Tevita Fonua supposed to put the pillow in bed?",
+     "es": "¿Dónde tiene que ponerse la almohada Tevita Fonua cuando está acostado?",
+     "pt": "Onde o Tevita Fonua deve colocar o travesseiro quando está deitado?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Los domingos es la hermana quien le lleva el almuerzo a Tevita Fonua, casi siempre un sancocho.",
+    "ask": {
+     "en": "Who brings Tevita Fonua his lunch on Sundays?",
+     "es": "¿Quién le lleva el almuerzo a Tevita Fonua los domingos?",
+     "pt": "Quem leva o almoço para o Tevita Fonua aos domingos?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Mientras Tevita Fonua no pueda agacharse, el muchacho de enfrente es el que le da de comer al gato.",
+    "ask": {
+     "en": "Who is feeding Tevita Fonua's cat at the moment?",
+     "es": "¿Quién se está encargando de darle comida al gato de Tevita Fonua?",
+     "pt": "Quem está dando comida para o gato do Tevita Fonua?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Tevita Fonua guarda os exames numa pasta vermelha, na gaveta da cozinha.",
+    "ask": {
+     "en": "Where does Tevita Fonua keep his medical test results?",
+     "es": "¿Dónde guarda Tevita Fonua los resultados de sus exámenes médicos?",
+     "pt": "Onde o Tevita Fonua deixa guardados os exames?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "Para passar o tempo em casa, o Tevita Fonua está montando um quebra-cabeça de um mapa-múndi antigo.",
+    "ask": {
+     "en": "How many pieces are there in the jigsaw Tevita Fonua is doing?",
+     "es": "¿De cuántas piezas es el rompecabezas que está armando Tevita Fonua?",
+     "pt": "Quantas peças tem o quebra-cabeça que o Tevita Fonua está montando?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Tevita Fonua has started a new audiobook to get through the long afternoons with his leg up.",
+    "ask": {
+     "en": "What's the audiobook Tevita Fonua is listening to?",
+     "es": "¿Qué audiolibro está oyendo Tevita Fonua?",
+     "pt": "Qual audiolivro o Tevita Fonua está escutando?"
+    }
+   }
+  ]
+ }
+]

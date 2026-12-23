@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use super::plan::{Intent, Plan};
-use super::projection::Decision;
+use super::projection::{Choice, Decision};
 use super::scope::Scoped;
 use super::{AbstainReason, Proof};
 use crate::model::{
@@ -133,9 +133,9 @@ pub(super) fn run(
     degraded: &mut Vec<String>,
     operator: &mut Operator,
     proof: &mut Proof,
-) -> Decision {
+) -> Choice {
     if scoped.eligible.is_empty() && snippets.is_empty() {
-        return Decision::Abstain(AbstainReason::EntityScopedEmpty);
+        return Decision::Abstain(AbstainReason::EntityScopedEmpty).into();
     }
 
     // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
@@ -145,7 +145,7 @@ pub(super) fn run(
     let label = plan.intent == Intent::Label;
     if label {
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
-            return decision;
+            return decision.into();
         }
     }
 
@@ -175,7 +175,7 @@ pub(super) fn run(
         }
     };
     let Some(v) = ready_verifier else {
-        return fallback(operator);
+        return fallback(operator).into();
     };
 
     match neural_verify(
@@ -190,10 +190,10 @@ pub(super) fn run(
         operator,
         proof,
     ) {
-        Ok(decision) => decision,
+        Ok(choice) => choice,
         Err(why) => {
             degraded.push(why.to_string());
-            fallback(operator)
+            fallback(operator).into()
         }
     }
 }
@@ -371,7 +371,8 @@ fn neural_verify(
     max_wait: Duration,
     operator: &mut Operator,
     proof: &mut Proof,
-) -> Result<Decision, &'static str> {
+) -> Result<Choice, &'static str> {
+    let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
     let max_mems = verifier_top.clamp(2, 16);
     let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
     let snip_cands: Vec<(usize, &Snippet)> = snippets
@@ -382,7 +383,7 @@ fn neural_verify(
         .collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
-        return Ok(Decision::Abstain(AbstainReason::NoCandidates));
+        return found(Decision::Abstain(AbstainReason::NoCandidates));
     }
 
     // Multi-hop bridge pairs sharing a graph bridge node (direct + bridged concatenated into one
@@ -429,7 +430,7 @@ fn neural_verify(
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
-            return Ok(decision);
+            return Ok(decision.into());
         }
     }
     let best_cmp = match intent {
@@ -473,7 +474,7 @@ fn neural_verify(
     if let Some((first, last)) = best_cmp {
         *operator = Operator::Time;
         proof.review.result = ReviewResult::Assertion;
-        return Ok(Decision::Pair([first.rid, last.rid]));
+        return found(Decision::Pair([first.rid, last.rid]));
     }
 
     // Verified 2-hop graph bridge chain: preferred when the joint chain answers what neither hop
@@ -483,7 +484,7 @@ fn neural_verify(
         if supported_mems.is_empty() || hop_sc.support >= top_single - 0.05 {
             *operator = Operator::Linked;
             proof.review.result = ReviewResult::Assertion;
-            return Ok(Decision::Linked([a.rid, b.rid]));
+            return found(Decision::Linked([a.rid, b.rid]));
         }
     }
 
@@ -494,10 +495,10 @@ fn neural_verify(
             context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
             *operator = Operator::Context;
             proof.review.result = ReviewResult::Context;
-            return Ok(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
+            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
         }
         proof.review.result = ReviewResult::NoWitness;
-        return Ok(Decision::Abstain(AbstainReason::VerifierAbstain));
+        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
     }
 
     // Corroborated first-person authored snippet + matching memory fact packed atomically.
@@ -512,7 +513,7 @@ fn neural_verify(
             }) {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Corroborated;
-                return Ok(Decision::Corroborated(fact.rid, ep_idx));
+                return found(Decision::Corroborated(fact.rid, ep_idx));
             }
         }
     }
@@ -524,7 +525,7 @@ fn neural_verify(
         if let (Some((a, _)), Some((b, _))) = (hop1, hop2) {
             *operator = Operator::Linked;
             proof.review.result = ReviewResult::Assertion;
-            return Ok(Decision::Linked([a.rid, b.rid]));
+            return found(Decision::Linked([a.rid, b.rid]));
         }
     }
 
@@ -544,7 +545,7 @@ fn neural_verify(
             };
             *operator = Operator::Time;
             proof.review.result = ReviewResult::Assertion;
-            return Ok(Decision::Pair([first, last]));
+            return found(Decision::Pair([first, last]));
         }
     }
 
@@ -575,7 +576,7 @@ fn neural_verify(
         }) {
             *operator = Operator::Conflict;
             proof.review.result = ReviewResult::Competing;
-            return Ok(Decision::Supported {
+            return found(Decision::Supported {
                 memories: vec![a, b],
                 snippets: vec![],
                 conflict: true,
@@ -602,7 +603,7 @@ fn neural_verify(
             if max_contra >= CONTRADICT_PEAK_FLOOR && min_contra >= CONTRADICT_BOTH_FLOOR {
                 *operator = Operator::Conflict;
                 proof.review.result = ReviewResult::Competing;
-                return Ok(Decision::Supported {
+                return found(Decision::Supported {
                     memories: vec![a.rid, b.rid],
                     snippets: vec![],
                     conflict: true,
@@ -616,7 +617,7 @@ fn neural_verify(
             {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Competing;
-                return Ok(Decision::Alternatives([a.rid, b.rid]));
+                return found(Decision::Alternatives([a.rid, b.rid]));
             }
         }
     }
@@ -634,7 +635,7 @@ fn neural_verify(
     } else {
         vec![]
     };
-    Ok(Decision::selected(mems, snips))
+    found(Decision::selected(mems, snips))
 }
 
 #[cfg(test)]

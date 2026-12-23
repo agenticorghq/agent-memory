@@ -306,7 +306,12 @@ pub fn generate(seed: u64, split: Split, persona: usize, size: usize) -> (Histor
         Split::Fit => (&COAST, 0),
         Split::Confirm => (&STAGE, 1_000),
         Split::Heldout => (&MARKET, 2_000),
-        Split::Audit => return super::audit::generate(seed, persona, size),
+        Split::Audit => {
+            return match std::env::var(super::authored::PATH) {
+                Ok(path) => super::authored::load(&path, persona, size),
+                Err(_) => super::audit::generate(seed, persona, size),
+            }
+        }
     };
     let seed_hash = mix(seed);
     let profile = &profiles[(persona % profiles.len() + seed_hash as usize % profiles.len()) % profiles.len()];

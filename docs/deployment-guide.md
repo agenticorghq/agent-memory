@@ -115,8 +115,9 @@ already held. Rules, external and pinned memories, events and forgotten people a
   set with `verifier-v4.3` and 17 with `verifier-v4.3-multilingual`, 27 without `verify_on_read`. It also declines 10 or 11
   of 144 that memory can answer. [Results](plans/v2.2-thinner-verifier.md).
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
-  Such a call skips the verifier and returns every candidate in rank order. A question that counts, adds up or orders
-  events needs that: below it, Recall returns at most 3 memories.
+  Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
+  order events. A smaller call returns the memories that answer first and related ones after them, up to `k` (default 20)
+  and `max_tokens` (default 1,000), or nothing when no memory answers.
 
 ```toml
 [recall]

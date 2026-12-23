@@ -32,10 +32,10 @@ impl Embedder for OneVector {
     }
 }
 
-/// Answers nothing, and knows two words that open a question.
-struct NoSupport;
+/// Only a text that says so answers, and two words are known to open a question.
+struct SaysSo;
 
-impl Verifier for NoSupport {
+impl Verifier for SaysSo {
     fn ready(&self) -> bool {
         true
     }
@@ -46,6 +46,7 @@ impl Verifier for NoSupport {
             scores
         };
         let score = |&(query, text): &(&str, &str)| match query.split(' ').next() {
+            _ if text.contains("the answer") => only(|s| &mut s.support),
             _ if text != QueryIntent::PAIR => only(|s| &mut s.absent),
             Some("dónde" | "¿Dónde" | "where" | "Where") => only(|s| &mut s.contradict),
             _ => only(|s| &mut s.support),
@@ -93,7 +94,7 @@ impl Bank {
             max_tokens: 128,
             code_center: vec![0.0; 4],
         })))
-        .with_verifier(Arc::new(NoSupport));
+        .with_verifier(Arc::new(SaysSo));
         let create = AgentCreateInput {
             agent_id: Some(AGENT.into()),
             display_name: "Abstain".into(),
@@ -239,4 +240,39 @@ fn a_large_recall_gets_every_candidate() {
     assert_eq!(found(51, &[]), 31);
     assert_eq!(found(51, &["Ana"]), 30);
     assert_eq!(found(51, &["Bo"]), 1);
+}
+
+#[test]
+fn an_answer_comes_first_and_related_memories_follow() {
+    let teas: Vec<String> = (1..=30).map(|n| format!("Ana bought tea number {n} at the market.")).collect();
+    let answer = format!(
+        "Ana bought each tea at the market, the answer{}.",
+        " and a long story about it".repeat(12)
+    );
+    let mut memories: Vec<(&str, &[&str])> = teas.iter().map(|t| (t.as_str(), &["Ana"][..])).collect();
+    memories.insert(3, (&answer, &["Ana"]));
+    memories.push(("Bo bought coffee at the market.", &["Bo"]));
+    let bank = Bank::new(&memories);
+    let texts = |k: Option<u32>, max_tokens: Option<u32>| -> Vec<String> {
+        let input = RecallInput {
+            query: Some("Where did Ana buy each tea at the market?".into()),
+            about: vec!["Ana".into()],
+            k,
+            max_tokens,
+            ..Default::default()
+        };
+        let reply = call(&bank.engine, &bank.agent, "Recall", input);
+        let out = RecallOutput::decode(reply.raw().data.unwrap_or_default().as_slice()).unwrap();
+        out.memories.into_iter().map(|m| m.text).collect()
+    };
+    // By rank alone, which a large recall shows, the answer isn't first.
+    let rank = texts(Some(51), Some(8_000)).iter().position(|t| *t == answer);
+    assert!(rank.is_some_and(|r| (1..6).contains(&r)), "the verifier reads the top 6: {rank:?}");
+    for (k, count) in [(None, 20), (Some(5), 5), (Some(40), 31)] {
+        let got = texts(k, Some(8_000));
+        assert_eq!((got.len(), got[0].as_str()), (count, answer.as_str()), "k = {k:?}");
+        assert!(got.iter().all(|t| t.starts_with("Ana")), "someone else's memory: {got:?}");
+    }
+    // Room for a short memory but not for the answer: nothing is shown.
+    assert_eq!(texts(None, Some(80)), Vec::<String>::new());
 }
