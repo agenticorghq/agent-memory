@@ -341,6 +341,8 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     }
     cfg.model_dir = model;
     #[cfg(feature = "embed")]
+    crate::runtime::limit_curator_threads(&file);
+    #[cfg(feature = "embed")]
     let models_file = file.clone();
     cfg.file = file;
     #[cfg(feature = "embed")]

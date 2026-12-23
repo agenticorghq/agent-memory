@@ -1,11 +1,11 @@
 //! Local pure-Rust CPU [`MemoryCurator`] powered by a fine-tuned quantized Qwen2.5 GGUF SLM.
 //!
-//! Runs strictly off-path in background consolidation or explicit `reconcile_observation`, using
-//! a dedicated bounded rayon thread pool (`am-curator-*`) and a pre-computed system-prompt KV
-//! prefix cache so live `Remember`, `Capture`, and `Recall` experience `0.0 ms` overhead.
+//! It never runs inside `Remember`, `Capture` or `Recall`. In the background it reads what was said, on threads
+//! that let the rest of the machine go first (`am-listener-*`). It writes only for a `Reconcile` call, whose
+//! caller waits (`am-curator-*`).
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, TryLockError};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
@@ -28,6 +28,15 @@ pub const CURATOR_UNLOAD_MINUTES_ENV: &str = "AGENT_MEMORY_CURATOR_UNLOAD_MINUTE
 /// Default idle duration before [`ManagedCurator`] releases its GGUF weights back to the OS
 /// (matches `ManagedEmbedder`'s 15-minute idle policy).
 pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
+
+/// How many threads work on the curator's answers. It has all the time in the world, and more threads need more
+/// processor time for the same work: they wait for each other after every layer.
+pub const DEFAULT_THREADS: usize = 1;
+
+/// How many threads candle's own pool gets, read once by candle when it first multiplies quantized matrices. That
+/// pool belongs to the process and not to us: left alone it takes every core, whatever `[curator] threads` says,
+/// and its threads spin while they wait, also for one that has lost its core to another program.
+pub const CANDLE_THREADS_ENV: &str = "CANDLE_NUM_THREADS";
 
 /// Default maximum new JSON tokens generated per curation call.
 pub const DEFAULT_MAX_NEW_TOKENS: usize = 192;
@@ -77,10 +86,14 @@ struct Run {
 pub struct LocalSlmCurator {
     model: QwenGguf,
     tokenizer: Tokenizer,
-    system_kv: KvCache,
+    /// The state after the instructions for [`Self::generate_json`], made by the first call that writes.
+    system_kv: OnceLock<KvCache>,
     stop_ids: Vec<u32>,
     max_new_tokens: usize,
+    /// Writes, for a caller who waits.
     pool: rayon::ThreadPool,
+    /// Reads, in the background.
+    quiet: rayon::ThreadPool,
     /// How every answer starts, whatever it says.
     opening: Vec<u32>,
     /// One call at a time. Holds the choice that ran out of time.
@@ -94,17 +107,28 @@ pub struct LocalSlmCurator {
 }
 
 impl LocalSlmCurator {
-    /// Loads a quantized Qwen2.5 Curator directory (`model.gguf` + `tokenizer.json`) onto CPU and
-    /// pre-computes the shared system-prompt KV cache once.
+    /// Loads a quantized Qwen2.5 Curator directory (`model.gguf` + `tokenizer.json`) onto CPU.
     pub fn load(dir: &Path, max_new_tokens: usize, threads: usize) -> Result<Self, EmbedError> {
+        Self::load_with(dir, max_new_tokens, threads, || ())
+    }
+
+    /// As [`Self::load`]. The threads that work in the background call `yields` first.
+    fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn()) -> Result<Self, EmbedError> {
         let gguf = find_gguf(dir)?;
         let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| ce("tokenizer.json", e))?;
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads.clamp(1, 8))
-            .thread_name(|i| format!("am-curator-{i}"))
-            .build()
-            .map_err(|e| ce("thread pool", e))?;
-        let model = QwenGguf::load(&gguf, DEFAULT_MAX_SEQ).map_err(|e| ce("gguf load", e))?;
+        let threads = |name: &'static str, on_start: fn()| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads.clamp(1, 8))
+                .thread_name(move |i| format!("{name}-{i}"))
+                .start_handler(move |_| on_start())
+                .build()
+                .map_err(|e| ce("thread pool", e))
+        };
+        let pool = threads("am-curator", || ())?;
+        let quiet = threads("am-listener", yields)?;
+        let model = pool
+            .install(|| QwenGguf::load(&gguf, DEFAULT_MAX_SEQ))
+            .map_err(|e| ce("gguf load", e))?;
 
         let mut stop_ids = model.config().eos_token_ids.clone();
         for tok in ["<|im_end|>", "<|endoftext|>"] {
@@ -115,19 +139,8 @@ impl LocalSlmCurator {
             }
         }
 
-        // Pre-compute the constant ChatML system prefix KV cache once so every curation call
-        // skips prefilling the system instructions (~40-50% prefill speedup for ~4 MB RAM).
-        let sys_prompt = format!("<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\n");
-        let prefix = |text: &str, layers: usize| -> Result<KvCache, EmbedError> {
-            let ids = tokenizer.encode(text, false).map_err(|e| ce("system tokenize", e))?;
-            let mut kv = model.new_cache();
-            pool.install(|| model.read(ids.get_ids(), &mut kv, layers))
-                .map_err(|e| ce("system prefill", e))?;
-            Ok(kv)
-        };
-        let system_kv = prefix(&sys_prompt, model.config().num_hidden_layers)?;
-        let reader_kv = prefix(readout::SYSTEM, readout::LAYERS)?;
-        let hash = hash_file(&gguf).map_err(|e| ce("hash", e))?;
+        let reader_kv = prefix(&model, &tokenizer, &pool, readout::SYSTEM, readout::LAYERS)?;
+        let hash = pool.install(|| hash_file(&gguf)).map_err(|e| ce("hash", e))?;
         let readout = ReadOut::of(&hash, model.config().hidden_size);
         let outdated = Outdated::of(&hash, model.config());
 
@@ -144,16 +157,28 @@ impl LocalSlmCurator {
         Ok(Self {
             model,
             tokenizer,
-            system_kv,
+            system_kv: OnceLock::new(),
             stop_ids,
             max_new_tokens: max_new_tokens.clamp(16, 512),
             pool,
+            quiet,
             opening,
             gate: Mutex::new(None),
             reader_kv,
             readout,
             outdated,
         })
+    }
+
+    /// The state after the instructions for writing. Most conversations are only read, and never need it.
+    fn system_kv(&self) -> Result<&KvCache, EmbedError> {
+        if let Some(kv) = self.system_kv.get() {
+            return Ok(kv);
+        }
+        let system = format!("<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\n");
+        let layers = self.model.config().num_hidden_layers;
+        let kv = prefix(&self.model, &self.tokenizer, &self.pool, &system, layers)?;
+        Ok(self.system_kv.get_or_init(|| kv))
     }
 
     /// The tokens after the system prompt, cut to leave room for the answer.
@@ -164,7 +189,7 @@ impl LocalSlmCurator {
         let mut user_ids = ids.get_ids().to_vec();
 
         // Truncate long user inputs while preserving the EOS/turn tail.
-        let sys_len = self.system_kv.seq_len();
+        let sys_len = self.system_kv()?.seq_len();
         let max_user = DEFAULT_MAX_SEQ.saturating_sub(sys_len + self.max_new_tokens + 8);
         if user_ids.len() > max_user && max_user > 32 {
             let tail_keep = 24;
@@ -179,9 +204,10 @@ impl LocalSlmCurator {
         let user_ids = self.prompt(observation, existing)?;
         let prompt_tokens = user_ids.len();
 
+        let system_kv = self.system_kv()?;
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
         let generated = self.pool.install(|| -> Result<Vec<u32>, EmbedError> {
-            let mut kv = self.system_kv.clone();
+            let mut kv = system_kv.clone();
             let logits = self.model.forward(&user_ids, &mut kv).map_err(|e| ce("prefill", e))?;
             let mut next = QwenGguf::argmax(&logits).map_err(|e| ce("argmax", e))?;
             let mut out = Vec::with_capacity(self.max_new_tokens);
@@ -232,7 +258,7 @@ impl LocalSlmCurator {
         let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("stretch tokenize", e));
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
         let read = |ids: &[u32], kv: &mut KvCache| -> Result<Vec<f32>, EmbedError> {
-            self.pool
+            self.quiet
                 .install(|| self.model.read(ids, kv, readout::LAYERS))
                 .and_then(|s| {
                     let s = s.squeeze(0)?;
@@ -263,7 +289,7 @@ impl LocalSlmCurator {
         let text = outdated::question(said, older);
         let ids = self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e))?;
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
-        self.pool
+        self.quiet
             .install(|| self.model.adapted_states(ids.get_ids(), outdated.adapter()))
             .and_then(|s| outdated.odds(&s.squeeze(0)?.get(ids.len() - 1)?))
             .map(Some)
@@ -274,6 +300,7 @@ impl LocalSlmCurator {
     fn first_choice(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, EmbedError> {
         let mut tokens = self.prompt(observation, existing)?;
         let prompt = tokens.len();
+        let system_kv = self.system_kv()?;
         // Another call is running; it will not be over in time.
         let mut gate = match self.gate.try_lock() {
             Ok(g) => g,
@@ -288,7 +315,7 @@ impl LocalSlmCurator {
                     tokens,
                     prompt,
                     read: 0,
-                    kv: self.system_kv.clone(),
+                    kv: system_kv.clone(),
                 }
             }
         };
@@ -302,12 +329,12 @@ impl LocalSlmCurator {
             let next = (run.read + STEP_TOKENS).min(run.tokens.len());
             let part = &run.tokens[run.read..next];
             if next < run.tokens.len() {
-                self.pool
+                self.quiet
                     .install(|| self.model.state(part, &mut run.kv))
                     .map_err(|e| ce("prefill", e))?;
             } else {
                 let logits = self
-                    .pool
+                    .quiet
                     .install(|| self.model.forward(part, &mut run.kv))
                     .map_err(|e| ce("decode", e))?;
                 run.tokens.push(QwenGguf::argmax(&logits).map_err(|e| ce("argmax", e))?);
@@ -325,6 +352,15 @@ impl LocalSlmCurator {
             step = step.max(started.elapsed());
         }
     }
+}
+
+/// The state of the first `layers` layers after `text`, for prompts that always start the same.
+fn prefix(model: &QwenGguf, tokenizer: &Tokenizer, pool: &rayon::ThreadPool, text: &str, layers: usize) -> Result<KvCache, EmbedError> {
+    let ids = tokenizer.encode(text, false).map_err(|e| ce("system tokenize", e))?;
+    let mut kv = model.new_cache();
+    pool.install(|| model.read(ids.get_ids(), &mut kv, layers))
+        .map_err(|e| ce("system prefill", e))?;
+    Ok(kv)
 }
 
 /// The choice that the beginning of an answer already settles.
@@ -402,14 +438,15 @@ pub struct ManagedCurator {
 impl ManagedCurator {
     /// Validates the GGUF curator directory on disk and configures lazy/idle-unload lifecycle.
     /// When `unload_after` is zero, loads the model eagerly at startup and never auto-unloads.
-    pub fn open(dir: PathBuf, max_new_tokens: usize, threads: usize, unload_after: Duration) -> Result<Self, EmbedError> {
+    /// The threads that work in the background call `yields` first: a server lowers their priority there.
+    pub fn open(dir: PathBuf, max_new_tokens: usize, threads: usize, yields: fn(), unload_after: Duration) -> Result<Self, EmbedError> {
         let _ = find_gguf(&dir)?;
         let tok = dir.join("tokenizer.json");
         if !tok.is_file() {
             return Err(ce("tokenizer.json", format!("missing {}", tok.display())));
         }
         Self::open_with_loader(unload_after, move || {
-            let loaded = LocalSlmCurator::load(&dir, max_new_tokens, threads)?;
+            let loaded = LocalSlmCurator::load_with(&dir, max_new_tokens, threads, yields)?;
             Ok(Arc::new(loaded) as Arc<dyn MemoryCurator>)
         })
     }
@@ -690,7 +727,7 @@ mod tests {
 
     #[test]
     fn managed_curator_open_validates_missing_files_before_lazy_start() {
-        let err = ManagedCurator::open(PathBuf::from("/nonexistent-curator-dir"), 128, 2, DEFAULT_UNLOAD_AFTER)
+        let err = ManagedCurator::open(PathBuf::from("/nonexistent-curator-dir"), 128, 2, || (), DEFAULT_UNLOAD_AFTER)
             .err()
             .expect("missing directory must fail fast");
         assert!(err.0.contains("no GGUF model file"), "{err}");

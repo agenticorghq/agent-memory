@@ -18,7 +18,7 @@ use std::os::fd::AsRawFd;
 
 pub use sys::{
     effective_uid, fadvise_dontneed, fadvise_willneed, install_termination_handlers, keyring_add, keyring_read, keyring_remove,
-    malloc_trim, nofile_limits, open_anonymous_temp, raise_nofile_to_hard, syncfs, termination_requests,
+    malloc_trim, nofile_limits, open_anonymous_temp, raise_nofile_to_hard, syncfs, termination_requests, yield_to_others,
 };
 
 /// The process on the other end of a Unix-domain socket.

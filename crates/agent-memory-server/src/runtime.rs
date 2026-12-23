@@ -205,6 +205,22 @@ fn unload_after(file: &crate::config_file::FileConfig, env: &str, key: &str) -> 
     Ok(minutes.map(|m| std::time::Duration::from_secs(m.saturating_mul(60))))
 }
 
+#[cfg(feature = "embed")]
+fn curator_threads(file: &crate::config_file::FileConfig) -> usize {
+    file.int("curator.threads")
+        .map_or(agent_memory_embed::curator::DEFAULT_THREADS, |n| n as usize)
+}
+
+/// Holds the curator to `[curator] threads`. Call it before the first other thread starts: it sets a variable of
+/// this process, unless the operator did.
+#[cfg(feature = "embed")]
+pub(crate) fn limit_curator_threads(file: &crate::config_file::FileConfig) {
+    let var = agent_memory_embed::curator::CANDLE_THREADS_ENV;
+    if std::env::var_os(var).is_none() {
+        std::env::set_var(var, curator_threads(file).to_string());
+    }
+}
+
 fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
     let _ = models_dir;
     let mode = file.str("curator.mode");
@@ -231,17 +247,20 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                         .int("curator.max_tokens")
                         .map(|n| n as usize)
                         .unwrap_or(agent_memory_embed::curator::DEFAULT_MAX_NEW_TOKENS);
-                    let threads = file
-                        .int("curator.threads")
-                        .map(|n| n as usize)
-                        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
+                    let threads = curator_threads(file);
                     let unload_after = unload_after(
                         file,
                         agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV,
                         "curator.unload_after_minutes",
                     )?
                     .unwrap_or(agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER);
-                    let curator = agent_memory_embed::curator::ManagedCurator::open(dir.clone(), max_tokens, threads, unload_after)
+                    let curator = agent_memory_embed::curator::ManagedCurator::open(
+                        dir.clone(),
+                        max_tokens,
+                        threads,
+                        agent_memory_platform::yield_to_others,
+                        unload_after,
+                    )
                         .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
                 } else if mode == Some("local") {
