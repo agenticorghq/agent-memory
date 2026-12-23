@@ -51,6 +51,9 @@ MONTHS = re.compile(
     re.IGNORECASE,
 )
 
+# What makes a change of the same sentence with another value.
+NOW = re.compile(r"\s*\b(now|ahora|agora)\b", re.IGNORECASE)
+
 
 def subjects(path):
     """`(language, thing, questions)` of each subject, each question `[first, change, other, reworded]`."""
@@ -94,6 +97,20 @@ def other_amount(text, firsts, dice):
     return text[: amounts[-1].start()] + new + text[amounts[-1].end() :]
 
 
+def without_now(change, first):
+    """`change` without its "now", if it then is `first` with another value: "The key is with Ida now." Nothing says any more
+    which of the two is newer. None if more differs than two words in a row."""
+    plain = NOW.sub("", change or "", count=1).strip()
+    if plain == (change or "").strip():
+        return None
+    a, b = plain.lower().split(), first.lower().split()
+    while a and b and a[0] == b[0]:
+        a, b = a[1:], b[1:]
+    while a and b and a[-1] == b[-1]:
+        a, b = a[:-1], b[:-1]
+    return plain[0].upper() + plain[1:] if 0 < max(len(a), len(b)) <= 2 else None
+
+
 def pairs(subjects):
     """`(later, earlier, kind, subject, weight)` for every two statements about one subject. One in four
     times the later one comes with a statement that answers a third question, before or after it.
@@ -123,8 +140,8 @@ def pairs(subjects):
                     add(other, old, 3, i, i)
             if reworded:
                 add(reworded, first, 1, i, i)
-            if amount := other_amount(first, firsts, dice):
-                add(amount, first, 3, i, i)
+            for value in filter(None, (other_amount(first, firsts, dice), without_now(change, first))):
+                add(value, first, 3, i, i)
             for j in range(i):
                 for a in filter(None, questions[i]):
                     for b in filter(None, questions[j]):
@@ -165,8 +182,8 @@ def other_things(subjects):
             # The mark itself says nothing: about one and the same thing it is as before.
             if thing[0].islower() and question[0] in said:
                 one = two_things(thing, things, dice)[0]
-                for text, kind in zip(question[1:], (2, 3, 1)):
-                    if text in said:
+                for text, kind in zip([*question[1:], without_now(question[1], question[0])], (2, 3, 1, 3)):
+                    if text and named.search(text):
                         add(text, question[0], one, one, kind, 1 / WAYS)
     return out
 

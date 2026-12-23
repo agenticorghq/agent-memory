@@ -4123,3 +4123,196 @@ A folha assinada pela Rosalina diz que ninguém dormiu no corredor do abrigo. | 
 A bibliotecária anotou que o Amílcar devolveu o atlas em bom estado na terça. | - | O estagiário anotou que o Amílcar devolveu o atlas com páginas rasgadas nessa terça. | Na terça o atlas voltou do Amílcar em bom estado, anotou a bibliotecária.
 A bibliotecária anotou que o Amílcar pagou uma multa de 3 euros. | - | O caderno da caixa tem uma multa de 7 euros do Amílcar. | -
 A bibliotecária anotou que o Amílcar pediu mais dois livros. | - | - | -
+
+@ en Ottilie
+Ottilie likes long explanations. | - | Ottilie likes brief explanations. | -
+Ottilie wants code examples in TypeScript. | Ottilie wants code examples in Swift from this week. | Ottilie wants code examples in Elixir. | Examples for Ottilie should be written in TypeScript.
+Ottilie reads the weekly summary on her phone. | - | Ottilie reads the weekly summary on paper. | -
+Ottilie uses the dark theme. | - | Ottilie uses the light theme. | The theme Ottilie has set is the dark one.
+Ottilie wants to be asked before a file is deleted. | You can delete files without asking Ottilie from today. | Ottilie does not want to be asked before a file is deleted. | -
+Ottilie writes dates as day, month, year. | - | Ottilie writes dates as year, month, day. | -
+Ottilie calls the agent Pip. | - | Ottilie calls the agent Moss. | -
+
+@ en Ferdinand
+Ferdinand prefers trains. | - | Ferdinand prefers planes. | If he can choose, Ferdinand takes the train.
+Ferdinand wants an aisle seat. | - | Ferdinand wants a window seat. | -
+Ferdinand is an early riser. | - | Ferdinand is a night owl. | Ferdinand gets up early.
+Ferdinand drinks oat milk. | - | Ferdinand drinks soy milk. | -
+Ferdinand keeps his notes in Obsidian. | Ferdinand has moved his notes from Obsidian to Logseq. | Ferdinand keeps his notes in Evernote. | -
+Ferdinand does not eat pork. | Ferdinand has started to eat pork again. | Ferdinand eats pork. | Pork is off the menu for Ferdinand.
+Ferdinand sees his boss every second Friday. | - | Ferdinand sees his boss every Monday. | -
+
+@ en the user
+The user prefers metric units. | - | The user prefers imperial units. | -
+The user speaks Dutch with the agent. | Speak French with the user from here on. | The user speaks German with the agent. | -
+The user wants one question at a time. | - | The user wants all questions at once. | Ask the user only one thing at a time.
+The user works on a Mac. | The user got a Linux laptop and gave the Mac back. | The user works on a Windows PC. | -
+The user likes tables. | - | The user dislikes tables. | -
+The user wants commit messages in the past tense. | - | The user wants commit messages in the imperative. | -
+The user pays by invoice. | - | The user pays by card. | -
+
+@ en the crawler
+The crawler obeys robots.txt. | - | The crawler ignores robots.txt. | -
+The crawler writes its results to /var/crawl. | The results of the crawler were moved to /mnt/pages. | The crawler writes its results to /tmp/pages. | You find what the crawler collects in /var/crawl.
+The crawler is written in Scala. | We rewrote the crawler in Go. | The crawler is written in Perl. | -
+The crawler is switched on. | - | The crawler is switched off. | -
+The crawler starts at midnight. | - | The crawler starts at noon. | At midnight the crawler begins.
+The crawler sends its errors to Slack. | - | The crawler sends its errors to Sentry. | -
+Annelies maintains the crawler. | - | Giacomo maintains the crawler. | The crawler is maintained by Annelies.
+
+@ en Halyard
+Halyard is in the rack by the window. | - | Halyard is in the rack by the door. | -
+Halyard has an AMD processor. | - | Halyard has an Intel processor. | The processor in Halyard is from AMD.
+Halyard is reached as halyard.example.org. | - | Halyard is reached as box7.example.org. | -
+Halyard may be restarted at any time. | Do not restart Halyard without asking any more. | Halyard may not be restarted. | -
+Rosalba pays for Halyard. | - | Dietmar pays for Halyard. | -
+
+@ en the newsletter
+The newsletter is written by Imke. | - | The newsletter is written by Cosmo. | Imke is the author of the newsletter.
+The newsletter is sent as plain text. | - | The newsletter is sent as HTML. | -
+The newsletter is free. | The newsletter costs two euros a month as of May. | The newsletter costs money. | -
+The newsletter is in Danish. | - | The newsletter is in Finnish. | -
+The newsletter has a crossword. | The crossword was dropped from the newsletter. | The newsletter has no crossword. | -
+
+@ en the holiday flat
+The holiday flat is above the bakery. | - | The holiday flat is above the pharmacy. | -
+The holiday flat has a bathtub. | They took the bathtub out of the holiday flat. | The holiday flat has no bathtub. | There is a bathtub in the holiday flat.
+The holiday flat belongs to Severin. | Severin sold the holiday flat to Magda. | The holiday flat belongs to Ulrike. | Severin is the owner of the holiday flat.
+The holiday flat looks onto the lake. | - | The holiday flat looks onto the road. | -
+The holiday flat is let by the week. | - | The holiday flat is let by the month. | -
+The key to the holiday flat is under the flowerpot. | - | The key to the holiday flat is in the letterbox. | -
+Smoking is allowed in the holiday flat. | - | Smoking is forbidden in the holiday flat. | -
+
+@ en
+Priya leads the search team. | Lorcan took over the search team from Priya. | Lorcan leads the search team. | The search team is led by Priya.
+Priya sits by the window. | - | Priya sits by the door. | -
+Lorcan sits by the plants. | - | Lorcan sits by the printer. | -
+Priya knows Haskell. | - | - | -
+Lorcan knows Haskell. | - | - | -
+Priya signs the timesheets. | - | Lorcan signs the timesheets. | -
+Priya has a parking space. | - | Priya has no parking space. | -
+Lorcan has a parking space. | - | Lorcan has no parking space. | -
+
+@ en
+The beta is ready. | - | The beta is not ready. | -
+The final is ready. | - | The final is not ready. | -
+The beta is tested by Esme. | - | The beta is tested by Harun. | Esme tests the beta.
+The final is tested by Roland. | - | The final is tested by Esme. | Roland tests the final.
+The beta ships as a zip file. | - | The beta ships as an installer. | -
+The final ships as a package. | - | The final ships as an image. | -
+The beta has a watermark. | We removed the watermark from the beta. | The beta has no watermark. | -
+
+@ en the choir room
+The choir room has a piano. | - | The choir room has an organ. | -
+The choir room is locked with a code. | - | The choir room is locked with a key. | -
+The choir room is heated by gas. | - | The choir room is heated by electricity. | -
+The choir room is booked through Wilma. | Bookings for the choir room go through Yannick instead of Wilma. | The choir room is booked through Oskar. | -
+
+@ en ticket 588
+Ticket 588 is blocked. | Nothing blocks ticket 588 any more, it is in progress. | Ticket 588 is done. | -
+Ticket 588 is assigned to Bogdan. | - | Ticket 588 is assigned to Marlies. | Bogdan has ticket 588.
+Ticket 588 has high priority. | - | Ticket 588 has low priority. | -
+Ticket 588 is about the login page. | - | - | -
+Ticket 588 is due on Friday. | - | Ticket 588 is due on Tuesday. | -
+Ticket 588 belongs to the milestone Heather. | - | Ticket 588 belongs to the milestone Clover. | -
+
+@ en Zelda
+Zelda is a tabby cat. | - | Zelda is a black cat. | -
+Zelda eats dry food. | The vet put Zelda on wet food. | Zelda eats wet food. | -
+Zelda is afraid of the vacuum cleaner. | - | Zelda is not afraid of the vacuum cleaner. | The vacuum cleaner scares Zelda.
+Zelda stays indoors. | - | Zelda goes outdoors. | -
+Zelda came from a shelter. | - | Zelda came from a breeder. | -
+
+@ en the invoice template
+The invoice template is a Word file. | - | The invoice template is a LaTeX file. | -
+The invoice template shows the net price. | - | The invoice template shows the gross price. | -
+The invoice template uses a serif font. | - | The invoice template uses a sans serif font. | -
+The invoice template is kept by Leopold. | - | The invoice template is kept by Beate. | -
+The invoice template has the logo at the top left. | - | The invoice template has the logo at the top right. | On the invoice template the logo is at the top left.
+The invoice template is in English. | - | The invoice template is in Italian. | -
+
+@ en Corin
+Corin is a plumber. | - | Corin is an electrician. | Corin's trade is plumbing.
+Corin is single. | Corin got married last month. | Corin is married. | -
+Corin comes from Wales. | - | Corin comes from Cornwall. | Corin is Welsh.
+Corin plays in goal. | - | Corin plays in midfield. | -
+Corin supports the red team. | - | Corin supports the blue team. | -
+Corin's sister is called Bryony. | - | Corin's sister is called Elowen. | -
+Corin is taller than his brother. | - | Corin is shorter than his brother. | -
+
+@ en
+Every change needs one approval. | Every change needs two approvals as of Monday. | Every change needs no approval. | -
+Draft pull requests are ignored. | - | Draft pull requests are reviewed. | -
+Commits are squashed. | - | Commits are rebased. | -
+Branches are deleted after the merge. | - | Branches are kept after the merge. | -
+Reviews are done in the morning. | - | Reviews are done in the evening. | -
+The style guide is the one from Google. | - | The style guide is the one from Airbnb. | -
+
+@ es el usuario
+El usuario prefiere mensajes cortos. | - | El usuario prefiere mensajes largos. | -
+El usuario quiere los precios con IVA. | - | El usuario quiere los precios sin IVA. | -
+El usuario trata al agente de tú. | - | El usuario trata al agente de usted. | -
+El usuario quiere recibir avisos. | - | El usuario no quiere recibir avisos. | -
+El usuario lee los informes por la mañana. | - | El usuario lee los informes por la noche. | -
+
+@ es Casilda
+Casilda es zurda. | - | Casilda es diestra. | Casilda escribe con la izquierda.
+Casilda va al trabajo en metro. | Casilda se ha comprado una moto y ya no va en metro. | Casilda va al trabajo en bici. | -
+Casilda no come marisco. | - | Casilda come marisco. | -
+Casilda vive con su hermana. | - | Casilda vive con su madre. | -
+La jefa de Casilda es Remedios. | - | La jefa de Casilda es Purificación. | Casilda depende de Remedios.
+Casilda nació en Lugo. | - | Casilda nació en Huelva. | -
+
+@ es la impresora del pasillo
+La impresora del pasillo es de Canon. | - | La impresora del pasillo es de Brother. | -
+La impresora del pasillo está estropeada. | Han arreglado la impresora del pasillo. | La impresora del pasillo funciona. | -
+La impresora del pasillo imprime en color. | - | La impresora del pasillo imprime en blanco y negro. | -
+El papel de la impresora del pasillo lo pide Evaristo. | - | El papel de la impresora del pasillo lo pide Milagros. | -
+La impresora del pasillo está conectada por cable. | - | La impresora del pasillo está conectada por wifi. | -
+La impresora del pasillo es alquilada. | - | La impresora del pasillo es comprada. | -
+
+@ es el servicio de avisos
+El servicio de avisos usa Redis. | El servicio de avisos dejó Redis y usa Kafka. | El servicio de avisos usa RabbitMQ. | -
+El servicio de avisos está activo. | - | El servicio de avisos está parado. | -
+El servicio de avisos lo mantiene Fulgencio. | - | El servicio de avisos lo mantiene Amparo. | Fulgencio mantiene el servicio de avisos.
+El servicio de avisos responde en XML. | - | El servicio de avisos responde en CSV. | -
+El servicio de avisos se ejecuta en Oporto. | - | El servicio de avisos se ejecuta en Milán. | -
+El servicio de avisos guarda los datos cifrados. | - | El servicio de avisos guarda los datos sin cifrar. | -
+
+@ es
+Jacinto abre la panadería. | Leonor abre la panadería en lugar de Jacinto desde el lunes. | Leonor abre la panadería. | -
+Jacinto tiene carné de conducir. | - | Jacinto no tiene carné de conducir. | -
+Leonor tiene carné de conducir. | - | Leonor no tiene carné de conducir. | -
+Jacinto libra los lunes. | - | Jacinto libra los miércoles. | El día libre de Jacinto es el lunes.
+Leonor libra los jueves. | - | Leonor libra los domingos. | -
+Jacinto hace el pan de centeno. | - | Leonor hace el pan de centeno. | -
+
+@ pt a utilizadora
+A utilizadora prefere respostas em lista. | - | A utilizadora prefere respostas em texto corrido. | -
+A utilizadora quer os valores em dólares. | - | A utilizadora quer os valores em libras. | -
+A utilizadora trabalha à noite. | - | A utilizadora trabalha de manhã. | -
+A utilizadora usa o Firefox. | A utilizadora trocou o Firefox pelo Safari. | A utilizadora usa o Chrome. | -
+A utilizadora aceita chamadas. | - | A utilizadora não aceita chamadas. | -
+A utilizadora assina como Dra. Brito. | - | A utilizadora assina como Lurdes. | -
+
+@ pt o Venâncio
+O Venâncio é padeiro. | - | O Venâncio é carteiro. | O Venâncio trabalha como padeiro.
+O Venâncio torce pelo Porto. | - | O Venâncio torce pelo Benfica. | -
+O Venâncio é casado. | O Venâncio divorciou-se no verão. | O Venâncio é solteiro. | -
+O Venâncio bebe café com açúcar. | - | O Venâncio bebe café sem açúcar. | -
+O Venâncio mora com a filha. | - | O Venâncio mora com o irmão. | -
+O cão do Venâncio chama-se Farrapo. | - | O cão do Venâncio chama-se Trovão. | -
+
+@ pt o site da junta
+O site da junta está em manutenção. | A manutenção do site da junta acabou. | O site da junta está disponível. | -
+O site da junta é gerido pela Filomena. | - | O site da junta é gerido pelo Abílio. | A Filomena gere o site da junta.
+O site da junta está alojado em Aveiro. | - | O site da junta está alojado em Dublin. | -
+O site da junta tem versão em inglês. | - | O site da junta não tem versão em inglês. | -
+O fundo do site da junta é azul. | - | O fundo do site da junta é cinzento. | -
+
+@ pt a sala de ensaio
+A sala de ensaio abre com cartão. | - | A sala de ensaio abre com chave. | -
+A sala de ensaio é paga pela banda. | - | A sala de ensaio é paga pela câmara. | -
+A bateria da sala de ensaio é do Zeferino. | - | A bateria da sala de ensaio é da Olinda. | -
+A sala de ensaio está livre à quinta. | - | A sala de ensaio está ocupada à quinta. | -
+A sala de ensaio tem janelas. | Taparam as janelas da sala de ensaio. | A sala de ensaio não tem janelas. | -
