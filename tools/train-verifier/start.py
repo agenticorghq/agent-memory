@@ -66,9 +66,11 @@ def gather(langs, scale: float, rng: random.Random):
             r for l in ["es", "pt", *open_data.others()] for r in task.nli(open_data.entailment(l), n(12000 if l in langs else 3000), rng)
         ]
         rows["made memories"] += base.generate_multilingual_memory_pairs(rng, n(16000))
-        for (a, b), groups in contrast.across(task.HERE / "memories-across.txt", langs).items():
-            if (a, b) != ("en", "en"):  # those are among the others
-                rows["memories"] += contrast.contrasted(groups, n(5) if a == b else n(3), rng, a)
+        # Fewer copies of what a machine translated. Those in English alone are among the others.
+        for name, within, apart in (("memories-across.txt", 5, 3), ("memories-auto.txt", 2, 1)):
+            for (a, b), groups in contrast.across(task.HERE / name, langs).items():
+                if (a, b) != ("en", "en"):
+                    rows["memories"] += contrast.contrasted(groups, max(1, n(within if a == b else apart)), rng, a)
         rows["across languages"] = [r for group in task.translated(items).values() for r in task.handwritten(group, task.NAMES, n(3), rng)]
         rows["across languages"] += task.siblings_across(task.NAMES, n(6), rng)
         for a, b in [(a, b) for a in langs for b in langs if a != b]:
