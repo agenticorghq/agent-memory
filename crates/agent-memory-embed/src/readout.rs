@@ -9,22 +9,18 @@ use agent_memory_core::ports::Reading;
 
 use crate::manifest::{CURATOR_0_5B_V3_Q8, GGUF_WEIGHTS};
 
-/// `[keep, leans, quoted]`, each its weights and a bias, as little-endian f32: `hidden` weights for the
-/// first two, six times as many for "quoted".
+/// `[keep, leans, quoted]`, each its weights and a bias, as little-endian f32: twice `hidden` weights for the
+/// first two, three times as many for "quoted".
 const CURATOR_0_5B_V3: &[u8] = include_bytes!("readout_curator_0_5b_v3.bin");
 
-/// What the model reads before the first sentence.
+/// How many of the model's layers read. Halfway through, its states show more of what a sentence says than at the
+/// end, where they are about the next word.
+pub(crate) const LAYERS: usize = 12;
+
+/// What the model reads first.
 pub(crate) const SYSTEM: &str = "<|im_start|>system\nYou decide what an assistant should remember for later.<|im_end|>\n<|im_start|>user\n";
 
-/// What it reads for one sentence. The state after the last token is what "keep" and "leans" look at.
-pub(crate) fn question(speaker: &str, text: &str) -> String {
-    format!(
-        "The {speaker} said: {text}\n\nDoes this state a lasting fact, decision, preference, instruction or plan worth \
-         remembering?<|im_end|>\n<|im_start|>assistant\n"
-    )
-}
-
-/// What it reads before the sentences that one speaker says in a row, each on its own line.
+/// Then this, and the sentences that one speaker says in a row, each on its own line.
 pub(crate) fn said_by(speaker: &str) -> String {
     format!("The {speaker} said:")
 }
@@ -49,11 +45,11 @@ impl ReadOut {
             .chunks_exact(4)
             .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
             .collect();
-        if weights.to_hex().as_str() != pinned.blake3 || values.len() != 2 * (hidden + 1) + 6 * hidden + 1 {
+        if weights.to_hex().as_str() != pinned.blake3 || values.len() != 2 * (2 * hidden + 1) + 6 * hidden + 1 {
             return None;
         }
-        let (keep, rest) = values.split_at(hidden + 1);
-        let (leans, quoted) = rest.split_at(hidden + 1);
+        let (keep, rest) = values.split_at(2 * hidden + 1);
+        let (leans, quoted) = rest.split_at(2 * hidden + 1);
         Some(Self {
             keep: keep.to_vec(),
             leans: leans.to_vec(),
@@ -61,7 +57,7 @@ impl ReadOut {
         })
     }
 
-    /// Reads the state after [`question`].
+    /// Reads what `LocalSlmCurator::sentence_state` gives.
     pub(crate) fn sentence(&self, state: &[f32]) -> Reading {
         Reading {
             keep: yes(&self.keep, state),

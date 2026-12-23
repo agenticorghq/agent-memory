@@ -211,7 +211,7 @@ agent-memoryd setup --harness claude-code
 # OpenAI Codex (writes ~/.codex/config.toml notify hook)
 agent-memoryd setup --harness codex
 ```
-Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. Other curators write facts, procedures and relationships themselves.
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. It also closes older facts that a conversation ends without repeating them ("he left the bakery"). Other curators write facts, procedures and relationships themselves.
 
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:

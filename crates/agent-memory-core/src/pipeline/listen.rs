@@ -15,7 +15,9 @@ const REACH: usize = 3;
 /// Longer than this is pasted text, not a sentence somebody said.
 const MAX_SENTENCE_CHARS: usize = 400;
 /// A quote stops growing here.
-const MAX_QUOTE_CHARS: usize = 600;
+pub(super) const MAX_QUOTE_CHARS: usize = 600;
+
+const OPENING_QUOTES: [char; 5] = ['"', '“', '«', '„', '\''];
 
 /// Something a speaker said, and the turn they said it in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +38,8 @@ pub struct Quote {
 }
 
 /// Splits a turn after `.`, `!`, `?` or `…` and a space, and at line ends. A full stop does not split
-/// after an initial, a short title (`Dr.`) or the number of a list item.
+/// after an initial, a short title (`Dr.`) or the number of a list item. A colon splits before a quote:
+/// from there on somebody else may be speaking.
 pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -68,6 +71,7 @@ pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
                     };
                     !short && line[start..i].contains(char::is_alphabetic)
                 }
+                Some(':') => line[i + space.len()..].starts_with(OPENING_QUOTES),
                 _ => false,
             };
             if ends {
@@ -183,6 +187,18 @@ mod tests {
         assert_eq!(
             split("1. Stop it.\n2. Start it at 9. Then wait for us. Ok"),
             ["1. Stop it.", "2. Start it at 9.", "Then wait for us.", "Ok"]
+        );
+        assert_eq!(
+            split("Ivo wrote: \"I moved it. Don't tell Tilda.\" The file is called \"Plan B\". Mira: “no”"),
+            [
+                "Ivo wrote:",
+                "\"I moved it.",
+                "Don't tell Tilda.\"",
+                "The file is called \"Plan B\".",
+                "Mira:",
+                "“no”"
+            ],
+            "somebody else begins to speak"
         );
         assert!(split(" ... \n!! ").is_empty());
         assert!(split(&"x".repeat(500)).is_empty(), "pasted text");

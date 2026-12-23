@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use agent_memory_core::model::enums::Kind;
-use agent_memory_core::ports::{CuratorAction, ExistingMemoryView};
+use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator};
 use agent_memory_embed::curator::{LocalSlmCurator, CURATOR_DIR_ENV};
 use agent_memory_embed::qwen_gguf::quantize_hf_dir_to_gguf;
 use candle_core::quantized::GgmlDType;
@@ -333,5 +333,33 @@ fn write_the_states_of_turns() {
         for ((mark, _), state) in said.iter().zip(states).filter(|((mark, _), _)| *mark != "~") {
             writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
         }
+    }
+}
+
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn news_ends_only_what_it_is_about() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect(CURATOR_DIR_ENV));
+    let curator = LocalSlmCurator::load(&dir, 192, 4).expect("load");
+    let odds = |said: &str, older: &[&str]| curator.outdated(said, older).expect("read").expect("an adapter for this model");
+    let ends = [
+        ("Nadine sold her flute and has no lessons any more.", "Nadine plays the flute."),
+        ("Osman ha dejado de fumar.", "Osman fuma."),
+        ("o João já não trabalha no banco", "O João trabalha no banco."),
+    ];
+    for (said, older) in ends {
+        assert!(odds(said, &[older])[0] >= 0.9, "{said} should end: {older}");
+    }
+    let leaves = [
+        ("Nadine sold her flute and has no lessons any more.", "Nadine lives in Ulm."),
+        (
+            "Nadine sold her flute and has no lessons any more.",
+            "Nadine's son plays the flute.",
+        ),
+        ("Osman quiere dejar de fumar.", "Osman fuma."),
+        ("What if Osman quit smoking?", "Osman smokes."),
+    ];
+    for (said, older) in leaves {
+        assert!(odds(said, &[older])[0] < 0.5, "{said} should not end: {older}");
     }
 }

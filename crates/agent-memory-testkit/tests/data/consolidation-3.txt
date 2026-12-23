@@ -1,0 +1,116 @@
+# A third set of labelled memories for `consolidation_quality.rs`, in the format of `consolidation.txt`, about
+# changes that are told around the fact: the new memory does not repeat the question that the old one answers.
+# Every subject has facts that touch the same things and stay true. Written on 2026-12-22 before anything was
+# changed or trained for it.
+
+@ dev3 Leopold Strand
+> Leopold Strand works at the shipyard. | Leopold Strand was laid off when the shipyard closed its welding hall.
+> Leopold Strand is single. | Leopold Strand and Mireille got married on the beach in June.
+> Leopold Strand lives in a rented flat. | Leopold Strand picked up the keys to his own house on Friday.
+- Leopold Strand learned welding from his father.
+- Leopold Strand's brother lives in a rented flat.
+- Leopold Strand was late for work on Tuesday.
+- Leopold Strand spent his holiday on the beach in Tarifa.
+- Leopold Strand painted his neighbour's house.
+
+@ dev3 Quillfeather app
+> The Quillfeather app is in closed beta. | Anybody can download the Quillfeather app from the store since Monday.
+> The Quillfeather app needs an internet connection. | You can edit drafts in the Quillfeather app on a plane, it syncs when you land.
+> The Quillfeather app is free. | Quillfeather app users pay 3 euros a month after the first two weeks.
+- The beta testers of the Quillfeather app were teachers.
+- The Quillfeather app checks for updates once a day.
+- The Quillfeather app sends its newsletter every two weeks.
+- The Quillfeather app was shown at a fair in Lisbon.
+- The Quillfeather app keeps drafts for 90 days.
+
+@ dev3 Noemi Castellan
+> Noemi Castellan is afraid of water. | Noemi Castellan swam across the lake last Sunday and wants to do it again.
+> Noemi Castellan goes to primary school. | It was the first day at grammar school for Noemi Castellan yesterday.
+> Noemi Castellan shares a room with her brother. | Noemi Castellan's brother has moved into the attic, so she has the room to herself.
+- Noemi Castellan drinks only tap water.
+- Noemi Castellan's mother teaches at a primary school.
+- Noemi Castellan's brother collects stamps.
+- Noemi Castellan drew the lake at school.
+- Noemi Castellan's room has a round window.
+
+@ dev3 Hartwell bakery
+> The Hartwell bakery is closed for renovation. | There was a queue outside the Hartwell bakery this morning, the new oven smells wonderful.
+> The Hartwell bakery belongs to the Hartwell family. | A coffee chain bought the Hartwell bakery, the family kept only the recipes.
+> The Hartwell bakery takes only cash. | I paid by card in the Hartwell bakery for the first time today.
+- The Hartwell bakery is next to the post office.
+- The Hartwell family lives above the bakery.
+- The Hartwell bakery makes rye bread on Fridays.
+- The Hartwell bakery gives old bread to the zoo.
+- The post office takes only cash.
+
+@ dev3 Sven Aldermann
+> Sven Aldermann es alumno de la escuela de cocina. | Sven Aldermann recogió su diploma de cocinero el viernes.
+> Sven Aldermann va al trabajo en coche. | Sven Aldermann vendió el coche y ahora va caminando a todas partes.
+- Sven Aldermann cocina para sus padres los domingos.
+- Sven Aldermann aparca detrás del mercado.
+- Sven Aldermann es alérgico a las fresas.
+- Sven Aldermann llegó tarde al trabajo el martes.
+
+@ dev3 Loja Miramar
+> A Loja Miramar tem três empregados. | O último empregado da Loja Miramar saiu em março, a dona atende sozinha.
+> A Loja Miramar vende só na loja. | A Loja Miramar já envia encomendas para todo o país pelo site.
+- A Loja Miramar fica ao lado da farmácia.
+- A dona da Loja Miramar chama-se Graça.
+- A Loja Miramar vende velas e postais.
+- A Loja Miramar recebeu duas encomendas na segunda.
+
+@ held3 Ottoline Reyes
+> Ottoline Reyes is unemployed. | Ottoline Reyes started at the city archive on Monday.
+> Ottoline Reyes is on crutches. | Ottoline Reyes danced all evening at the wedding of her cousin.
+> Ottoline Reyes is learning for her sailing licence. | Ottoline Reyes got her sailing licence and took us out on the bay.
+- Ottoline Reyes knows the city archive from her studies.
+- Ottoline Reyes's cousin is a dance teacher.
+- Ottoline Reyes sailed on a ferry to Bastia as a child.
+- Ottoline Reyes has two brothers.
+- Ottoline Reyes left the party at midnight.
+
+@ held3 Bramble server
+> The Bramble server has no backup. | The Bramble server was restored from last night's copy within ten minutes.
+> The Bramble server stands in the basement. | Two people carried the Bramble server up to the new server room on the third floor.
+> The Bramble server is only reachable from the office. | I logged in to the Bramble server from the train today, the VPN works.
+- The Bramble server was named after a cat.
+- The basement was flooded in 2019.
+- The Bramble server is restarted on the first Sunday of the month.
+- The Bramble server sends its logs to the office in Oslo.
+- The third floor has a coffee machine.
+
+@ held3 Casper Lindholm
+> Casper Lindholm is the goalkeeper of the team. | Casper Lindholm hung up his gloves, seventeen-year-old Ismail stands in goal.
+> Casper Lindholm has a beard. | Nobody recognised Casper Lindholm at first, his face is completely smooth.
+> Casper Lindholm is waiting for a new kidney. | Casper Lindholm's transplant went well, he is recovering at home with the new kidney.
+- Casper Lindholm buys his gloves in Sweden.
+- Casper Lindholm's father has a beard.
+- Casper Lindholm waited two hours for the bus.
+- Casper Lindholm cooks for the team after every match.
+- Casper Lindholm was born at home.
+
+@ held3 Tamarind restaurant
+> The Tamarind restaurant has one Michelin star. | The Tamarind restaurant lost its star in this year's guide.
+> The Tamarind restaurant is looking for a cook. | The new cook of the Tamarind restaurant made his first curry on Tuesday.
+> You can sit outside at the Tamarind restaurant. | The city took away the terrace of the Tamarind restaurant to build a bike lane.
+- The Tamarind restaurant is on the old market square.
+- The Tamarind restaurant buys its rice in Pakistan.
+- The Tamarind restaurant is full on Fridays.
+- The owner of the Tamarind restaurant comes by bike.
+- The Tamarind restaurant has a guest book.
+
+@ held3 Remedios Ibarra
+> Remedios Ibarra tiene gripe. | Remedios Ibarra volvió ayer al trabajo, ya se encuentra bien.
+> Remedios Ibarra vive con sus padres. | Remedios Ibarra estrena su propio piso esta semana.
+- Remedios Ibarra trabaja en una farmacia.
+- Los padres de Remedios Ibarra tienen un huerto.
+- Remedios Ibarra colecciona sellos.
+- Remedios Ibarra se vacuna cada otoño.
+
+@ held3 Clube Atlântico
+> O Clube Atlântico joga na segunda divisão. | O Clube Atlântico festejou a subida de divisão com vinte mil adeptos.
+> O Clube Atlântico procura um treinador. | O novo treinador do Clube Atlântico dirigiu o primeiro treino hoje.
+- O Clube Atlântico foi fundado em 1911.
+- O Clube Atlântico treina às terças.
+- O treinador dos juniores do Clube Atlântico chama-se Rui.
+- O Clube Atlântico joga de verde.

@@ -1,9 +1,9 @@
-//! What the background curator learns from whole conversations (`data/conversations.txt` and
-//! `data/conversations-2.txt`), with the real models: each conversation is captured in its own bank and
+//! What the background curator learns from whole conversations (`data/conversations.txt`
+//! and its two successors), with the real models: each conversation is captured in its own bank and
 //! distilled as a live daemon would.
 //!
 //! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. AGENT_MEMORY_CURATOR_DIR=..
-//! [SPLIT=dev|held|dev2|held2] [SHOW=1] cargo test --release -p agent-memory-testkit --test conversation_learning
+//! [SPLIT=dev|held|dev2|held2|dev3|held3] [SHOW=1] cargo test --release -p agent-memory-testkit --test conversation_learning
 //! -- --ignored --nocapture`
 #![forbid(unsafe_code)]
 
@@ -20,7 +20,11 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
 
-const DATA: &str = concat!(include_str!("data/conversations.txt"), include_str!("data/conversations-2.txt"));
+const DATA: &str = concat!(
+    include_str!("data/conversations.txt"),
+    include_str!("data/conversations-2.txt"),
+    include_str!("data/conversations-3.txt")
+);
 const AGENT: &str = "agt_listener";
 const T0: i64 = 1_760_000_000_000;
 
