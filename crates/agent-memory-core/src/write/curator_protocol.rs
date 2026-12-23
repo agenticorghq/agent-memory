@@ -115,7 +115,8 @@ pub fn response_schema() -> Value {
     })
 }
 
-/// Parses model output text (raw JSON or fenced JSON block) into typed [`CuratorAction`]s.
+/// Parses model output text (raw JSON or fenced JSON block) into typed [`CuratorAction`]s. An entry that makes no
+/// sense is left out; it is an error when nothing else is left.
 pub fn parse_actions(raw: &str) -> Result<Vec<CuratorAction>, String> {
     let json_slice = extract_json_slice(raw).ok_or_else(|| "no JSON object or array in curator output".to_string())?;
     let val: Value = serde_json::from_str(json_slice).map_err(|e| format!("invalid curator JSON: {e}"))?;
@@ -128,96 +129,108 @@ pub fn parse_actions(raw: &str) -> Result<Vec<CuratorAction>, String> {
         _ => return Err("curator output must be a JSON object or array".into()),
     };
 
-    let mut out = Vec::with_capacity(arr.len());
+    let (mut out, mut wrong) = (Vec::with_capacity(arr.len()), None);
     for (idx, item) in arr.iter().enumerate() {
-        let obj = item.as_object().ok_or_else(|| format!("actions[{idx}] is not a JSON object"))?;
-        let action = obj
-            .get("action")
-            .or_else(|| obj.get("type"))
-            .and_then(Value::as_str)
-            .ok_or_else(|| format!("actions[{idx}] missing string 'action'"))?
-            .trim()
-            .to_ascii_lowercase();
-        match action.as_str() {
-            "noop" | "none" | "ignore" => {}
-            "add" => {
-                let kind = parse_kind(obj.get("kind").and_then(Value::as_str).unwrap_or("fact"))
-                    .ok_or_else(|| format!("actions[{idx}]: unknown kind"))?;
-                let text = req_str(obj, "text", idx)?;
-                let about = str_list(obj.get("about"));
-                let triple = parse_triple(obj.get("triple"));
-                let valid_from_ms = obj.get("valid_from_ms").and_then(Value::as_i64);
-                let salience = obj.get("salience").and_then(Value::as_f64).map(|f| f as f32);
-                out.push(CuratorAction::Add {
-                    kind,
-                    text,
-                    about,
-                    triple,
-                    valid_from_ms,
-                    salience,
-                });
-            }
-            "supersede" => {
-                let target_ref = req_str(obj, "target_ref", idx)?;
-                let new_text = req_str(obj, "new_text", idx)?;
-                let reason = obj.get("reason").and_then(Value::as_str).unwrap_or_default().trim().to_string();
-                let triple = parse_triple(obj.get("triple"));
-                out.push(CuratorAction::Supersede {
-                    target_ref,
-                    new_text,
-                    triple,
-                    reason,
-                });
-            }
-            "flag_conflict" | "conflict" => {
-                let ref_a = req_str(obj, "ref_a", idx)?;
-                let ref_b = req_str(obj, "ref_b", idx)?;
-                let slot = obj.get("slot").and_then(Value::as_str).unwrap_or("claim").trim().to_string();
-                out.push(CuratorAction::FlagConflict { ref_a, ref_b, slot });
-            }
-            "upsert_procedure" | "procedure" => {
-                let title = req_str(obj, "title", idx)?;
-                let trigger = obj.get("trigger").and_then(Value::as_str).unwrap_or_default().trim().to_string();
-                let steps = str_list(obj.get("steps"));
-                if steps.is_empty() {
-                    return Err(format!("actions[{idx}]: upsert_procedure requires non-empty 'steps'"));
-                }
-                let about = str_list(obj.get("about"));
-                let supersedes_ref = obj
-                    .get("supersedes_ref")
-                    .and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string);
-                out.push(CuratorAction::UpsertProcedure {
-                    title,
-                    trigger,
-                    steps,
-                    about,
-                    supersedes_ref,
-                });
-            }
-            "update_relationship" | "relationship" => {
-                let counterpart = req_str(obj, "counterpart", idx)?;
-                let summary = req_str(obj, "summary", idx)?;
-                let lineage_refs = str_list(obj.get("lineage_refs"));
-                out.push(CuratorAction::UpdateRelationship {
-                    counterpart,
-                    summary,
-                    lineage_refs,
-                });
-            }
-            "propose_identity" | "identity" => {
-                let facet_raw = req_str(obj, "facet", idx)?;
-                let facet = parse_facet(&facet_raw).ok_or_else(|| format!("actions[{idx}]: unknown facet {facet_raw:?}"))?;
-                let text = req_str(obj, "text", idx)?;
-                let lineage_refs = str_list(obj.get("lineage_refs"));
-                out.push(CuratorAction::ProposeIdentity { facet, text, lineage_refs });
-            }
-            other => return Err(format!("actions[{idx}]: unknown action {other:?}")),
+        match parse_action(item, idx) {
+            Ok(action) => out.extend(action),
+            Err(e) => wrong = wrong.or(Some(e)),
         }
     }
-    Ok(out)
+    match wrong {
+        Some(e) if out.is_empty() => Err(e),
+        _ => Ok(out),
+    }
+}
+
+/// One entry of the answer; `None` for one that asks for nothing.
+fn parse_action(item: &Value, idx: usize) -> Result<Option<CuratorAction>, String> {
+    let obj = item.as_object().ok_or_else(|| format!("actions[{idx}] is not a JSON object"))?;
+    let action = obj
+        .get("action")
+        .or_else(|| obj.get("type"))
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("actions[{idx}] missing string 'action'"))?
+        .trim()
+        .to_ascii_lowercase();
+    let action = match action.as_str() {
+        "noop" | "none" | "ignore" => return Ok(None),
+        "add" => {
+            let kind = parse_kind(obj.get("kind").and_then(Value::as_str).unwrap_or("fact"))
+                .ok_or_else(|| format!("actions[{idx}]: unknown kind"))?;
+            let text = req_str(obj, "text", idx)?;
+            let about = str_list(obj.get("about"));
+            let triple = parse_triple(obj.get("triple"));
+            let valid_from_ms = obj.get("valid_from_ms").and_then(Value::as_i64);
+            let salience = obj.get("salience").and_then(Value::as_f64).map(|f| f as f32);
+            CuratorAction::Add {
+                kind,
+                text,
+                about,
+                triple,
+                valid_from_ms,
+                salience,
+            }
+        }
+        "supersede" => {
+            let target_ref = req_str(obj, "target_ref", idx)?;
+            let new_text = req_str(obj, "new_text", idx)?;
+            let reason = obj.get("reason").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+            let triple = parse_triple(obj.get("triple"));
+            CuratorAction::Supersede {
+                target_ref,
+                new_text,
+                triple,
+                reason,
+            }
+        }
+        "flag_conflict" | "conflict" => {
+            let ref_a = req_str(obj, "ref_a", idx)?;
+            let ref_b = req_str(obj, "ref_b", idx)?;
+            let slot = obj.get("slot").and_then(Value::as_str).unwrap_or("claim").trim().to_string();
+            CuratorAction::FlagConflict { ref_a, ref_b, slot }
+        }
+        "upsert_procedure" | "procedure" => {
+            let title = req_str(obj, "title", idx)?;
+            let trigger = obj.get("trigger").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+            let steps = str_list(obj.get("steps"));
+            if steps.is_empty() {
+                return Err(format!("actions[{idx}]: upsert_procedure requires non-empty 'steps'"));
+            }
+            let about = str_list(obj.get("about"));
+            let supersedes_ref = obj
+                .get("supersedes_ref")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            CuratorAction::UpsertProcedure {
+                title,
+                trigger,
+                steps,
+                about,
+                supersedes_ref,
+            }
+        }
+        "update_relationship" | "relationship" => {
+            let counterpart = req_str(obj, "counterpart", idx)?;
+            let summary = req_str(obj, "summary", idx)?;
+            let lineage_refs = str_list(obj.get("lineage_refs"));
+            CuratorAction::UpdateRelationship {
+                counterpart,
+                summary,
+                lineage_refs,
+            }
+        }
+        "propose_identity" | "identity" => {
+            let facet_raw = req_str(obj, "facet", idx)?;
+            let facet = parse_facet(&facet_raw).ok_or_else(|| format!("actions[{idx}]: unknown facet {facet_raw:?}"))?;
+            let text = req_str(obj, "text", idx)?;
+            let lineage_refs = str_list(obj.get("lineage_refs"));
+            CuratorAction::ProposeIdentity { facet, text, lineage_refs }
+        }
+        other => return Err(format!("actions[{idx}]: unknown action {other:?}")),
+    };
+    Ok(Some(action))
 }
 
 fn req_str(obj: &serde_json::Map<String, Value>, key: &str, idx: usize) -> Result<String, String> {
@@ -350,5 +363,7 @@ mod tests {
         assert!(parse_actions(r#"{"actions":[]}"#).unwrap().is_empty());
         assert!(parse_actions("not json at all").is_err());
         assert!(parse_actions(r#"{"actions":[{"action":"bogus"}]}"#).is_err());
+        let one_wrong = r#"[{"action":"identity","facet":"types","text":"x"},{"action":"add","text":"Ports are open."}]"#;
+        assert_eq!(parse_actions(one_wrong).unwrap().len(), 1);
     }
 }

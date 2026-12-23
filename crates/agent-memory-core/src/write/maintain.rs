@@ -35,7 +35,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         (Some(_), true) => return Err(ApiError::invalid("all", "give an agent or all, not both")),
         (Some(a), false) => vec![a.clone()],
         (None, true) => all_agents(ctx.engine)?,
-        (None, false) => return Err(ApiError::invalid("agent_id", "name an agent with --agent or use --all")),
+        (None, false) => return Err(ApiError::invalid("agent_id", "name an agent with --agent-id or use --all")),
     };
     let mut report = String::new();
     for a in &agents {

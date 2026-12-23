@@ -41,6 +41,12 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 "agent {} ({}), {} pending, {} ready jobs, {} running, {} dead\n",
                 rec.agent, out.store_state, out.pending, depth.ready_jobs, depth.leased_jobs, depth.dead_jobs
             ));
+            if depth.dead_jobs > 0 {
+                text.push_str(&format!(
+                    "warning: {} jobs failed and are not tried again. After an update or a repair: agentmemoryd maintain requeue --agent-id {}\n",
+                    depth.dead_jobs, rec.agent
+                ));
+            }
         }
         None => text.push_str(&format!("server {}\n", out.server)),
     }

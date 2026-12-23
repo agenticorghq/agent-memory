@@ -74,18 +74,21 @@ pub fn failure(lease: &Lease, now: Millis, error: &str) -> JobOutcome {
     }
 }
 
-/// As [`failure`], for a result that could not be saved. One that the store refuses as it is, it refuses every
-/// time, so the work is not done again: `maintain requeue` gives it another try after an update.
+/// A failure that would only repeat itself, so the work is not done again: `maintain requeue` gives it another
+/// try after an update.
+pub fn refusal(error: &str) -> JobOutcome {
+    JobOutcome::Failed {
+        error: crate::redact::redact(error).text,
+        retry_at: None,
+    }
+}
+
+/// The failure of a result that could not be saved. What the store refuses as it is, it refuses every time.
 pub fn unsaved(lease: &Lease, now: Millis, error: &ApiError) -> JobOutcome {
     use agent_memory_proto::v1::ErrorCode;
-    match failure(lease, now, &error.message) {
-        JobOutcome::Failed { error: text, .. } if matches!(error.code, ErrorCode::Conflict | ErrorCode::InvalidInput) => {
-            JobOutcome::Failed {
-                error: text,
-                retry_at: None,
-            }
-        }
-        other => other,
+    match error.code {
+        ErrorCode::Conflict | ErrorCode::InvalidInput => refusal(&error.message),
+        _ => failure(lease, now, &error.message),
     }
 }
 

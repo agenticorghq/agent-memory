@@ -83,13 +83,17 @@ verifier_unload_after_minutes = 15  # Load on the first background check, unload
 
 [curator]
 mode = "local"
-threads = 2                  # Keep background Curator from starving live Recall threads
+threads = 1                  # The default. More threads need more processor time for the same work
 auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
 unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle; 0 = always warm
 
 [worker]
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
+
+What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): 2 to 4 s of processor
+time for a short one and 8 to 21 s for a long agent turn, on one thread that lets other programs go first (Linux).
+Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 
 With the verifier and the curator idle, the daemon holds about **110 MiB** (`granite-r2` stays loaded).
 `verifier_unload_after_minutes` defaults to 15 here and to 0 (always loaded) with `verify_on_read = true`.
@@ -170,6 +174,23 @@ CPUWeight=1000
 In a container, raise its CPU shares. In our test this took Recall from 26 to 16 ms (p95) while every core was busy.
 Leave `[embedding] query_threads` at its default, one per core up to 4: fewer threads are slower, with or without the
 extra weight. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-recall-on-a-busy-cpu).
+
+Don't lower the priority of the whole daemon with `nice`: on four cores with twelve busy programs that took Recall from
+about 150 to 1,140 ms. The thread that learns from conversations lowers its own. Linux compares priorities only inside one
+control group, so with `CPUWeight` that thread steps back for Recall, but not for programs outside the service.
+
+### After an update: conversations that could not be learned from
+
+`agent-memoryd status --agent <id>` counts jobs that failed for good as `dead` and warns with `dead_jobs`. Up to
+`v2.1.0-alpha.8` most long agent turns ended there ([why](plans/v2.2-capture-cost.md#why-an-office-server-paid-minutes)). They stay
+untouched until you ask for another try, for one agent or with `--all`:
+
+```sh
+agent-memoryd maintain requeue --agent-id <id>
+```
+
+They are read one after the other in the background, on the same single thread. What they teach counts from the day it was said, so it does not close
+anything that was saved since. Dead jobs are deleted after 30 days.
 
 ### Many clients on one agent
 

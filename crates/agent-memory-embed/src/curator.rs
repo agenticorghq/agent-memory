@@ -386,6 +386,10 @@ impl MemoryCurator for LocalSlmCurator {
         "ready"
     }
 
+    fn repeats_itself(&self) -> bool {
+        true
+    }
+
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         let (raw, _, _) = self.generate_json(observation, existing).map_err(|e| e.to_string())?;
         parse_actions(&raw)
@@ -500,6 +504,11 @@ impl MemoryCurator for ManagedCurator {
 
     fn unload_if_idle(&self) -> bool {
         self.model.unload_if_idle()
+    }
+
+    /// The model does. Loading it can fail for a while.
+    fn repeats_itself(&self) -> bool {
+        self.model.residency() == "ready"
     }
 
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {

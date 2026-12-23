@@ -535,3 +535,26 @@ pub fn quantize_hf_dir_to_gguf(hf_dir: &Path, out_gguf: &Path, layer_dtype: Ggml
         bytes,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 896 is the width of Qwen2.5 0.5B. 24 fits no kernel of ours, so candle multiplies there.
+    #[test]
+    fn every_product_is_close_to_the_exact_one() {
+        for (outputs, depth) in [(896, 128), (128, 896), (24, 64)] {
+            let values = |n: usize, step: f32| (0..n).map(|i| (i as f32 * step).sin()).collect::<Vec<f32>>();
+            let weights = Tensor::from_vec(values(outputs * depth, 0.7), (outputs, depth), &Device::Cpu).unwrap();
+            let x = Tensor::from_vec(values(3 * depth, 1.3), (1, 3, depth), &Device::Cpu).unwrap();
+            let exact = x.broadcast_matmul(&weights.t().unwrap()).unwrap();
+            let linear = Linear::new(QTensor::quantize(&weights, GgmlDType::Q8_0).unwrap()).unwrap();
+            let got = linear.forward(&x).unwrap();
+            assert_eq!(got.dims(), exact.dims());
+            let off = (got - exact).unwrap().abs().unwrap().max_all().unwrap().to_scalar::<f32>().unwrap();
+            // The most a product of two such vectors can be.
+            let most = depth as f32 / 2.0;
+            assert!(off < 0.005 * most, "{outputs} x {depth}: off by {off} of {most}");
+        }
+    }
+}

@@ -188,6 +188,8 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             Err(e) => Err(e),
         };
 
+        let repeats = curator.repeats_itself();
+
         // 3. Apply validated actions + finish lease in one short ACID transaction.
         let ids = engine.ids().clone();
         let finish_now = engine.now();
@@ -235,7 +237,11 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
                     stats = Some((0, 0, 0));
                 }
                 Err(ref err) => {
-                    let fail = jobs::failure(&lease, finish_now, err);
+                    let fail = if repeats {
+                        jobs::refusal(err)
+                    } else {
+                        jobs::failure(&lease, finish_now, err)
+                    };
                     txn.finish(lease.job, &lease.token, &fail)?;
                 }
             }

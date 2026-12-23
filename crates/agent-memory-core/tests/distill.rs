@@ -1,6 +1,7 @@
 //! What a distilled memory cites, and what forgetting a person in the same conversation does to it.
 #![forbid(unsafe_code)]
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -83,11 +84,14 @@ fn drain(engine: &Engine) {
 
 /// An engine that has distilled one conversation into `facts`.
 fn engine(curator: Arc<dyn MemoryCurator>) -> Arc<Engine> {
+    engine_at(Arc::new(VirtualClock::new(1_760_000_000_000)), curator)
+}
+
+fn engine_at(clock: Arc<VirtualClock>, curator: Arc<dyn MemoryCurator>) -> Arc<Engine> {
     let cfg = EngineConfig {
         extract_jobs: true,
         ..Default::default()
     };
-    let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
     let engine = Arc::new(Engine::open(cfg, Arc::new(MemoryBackend::new()), clock, Arc::new(SeqIds::new(1))).with_curator(curator));
     let create = AgentCreateInput {
         agent_id: Some(A.into()),
@@ -176,6 +180,40 @@ impl MemoryCurator for OfTheConversation {
             summary: "Runs the warehouse.".into(),
             lineage_refs: vec!["NEW".into()],
         }])
+    }
+}
+
+/// Counts how often it is asked, and never gives an answer that makes sense.
+struct Useless {
+    asked: AtomicUsize,
+    repeats: bool,
+}
+
+impl MemoryCurator for Useless {
+    fn repeats_itself(&self) -> bool {
+        self.repeats
+    }
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        Err("no JSON object or array in curator output".into())
+    }
+}
+
+#[test]
+fn a_curator_that_repeats_itself_is_asked_once() {
+    for (repeats, asked) in [(true, 1), (false, 6)] {
+        let curator = Arc::new(Useless {
+            asked: AtomicUsize::new(0),
+            repeats,
+        });
+        let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
+        let engine = engine_at(clock.clone(), curator.clone());
+        capture(&engine, vec![said("user", "The warehouse deploys run every Friday.")]);
+        for _ in 0..10 {
+            agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+            clock.advance(2 * 3_600_000).unwrap();
+        }
+        assert_eq!(curator.asked.load(Ordering::Relaxed), asked);
     }
 }
 
