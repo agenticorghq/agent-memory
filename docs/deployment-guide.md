@@ -34,30 +34,31 @@ Install the pinned local CPU models into the server's content-addressed cache (`
 # Embedder (auto-downloads by default when embedding.download = "auto")
 agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
 
-# System-1 5-class decision encoder:
-# - `verifier-v4.5-multilingual` (229 MB tar) and `verifier-v4.3` (English, 68 MB): thinner copies of the next two, as
-#   accurate and nearly twice as fast. Not published (see below). Results: docs/plans/v2.2-thinner-verifier.md
-# - `verifier-v4.4-multilingual` (253 MB tar) and `verifier-v4.2` (English, 92 MB): answer fewer questions that memory
-#   cannot answer, and tell questions from labels and tasks in any language. The multilingual one also answers
-#   questions in another language than the memory. Same size and speed as v4.1 and v4. Not published (see below).
-#   Results: docs/plans/v2.2-answerability-results.md and docs/plans/v2.2-across-languages.md
-# - `verifier-v4.1-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; calibrated from `verifier-v4`, 166/176 blind m19-independent + 100% ES/PT Pool B; native EN/ES/PT/FR/DE + 100 languages)
-# - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
-# - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
-agent-memoryd model install --name verifier-v4.1-multilingual --from ~/.cache/agent-memory/models/verifier-v4.1-multilingual
-# or: agent-memoryd model install --name verifier-v4 --from ~/.cache/agent-memory/models/verifier-v4
+# The verifier, which tells which memories answer a question. Take one of these:
+# - `verifier-v5-multilingual` (229 MB tar): English, Spanish, Portuguese and, less well tested, other languages, also a question in another language than the memory
+# - `verifier-v5` (68 MB tar): English only
+# Both may be used commercially (Apache 2.0). The older ones could not. Not published yet.
+# What they are made of, and how well they do: docs/plans/v2.2-open-checkers.md
+agent-memoryd model install --name verifier-v5-multilingual --from ~/.cache/agent-memory/models/verifier-v5-multilingual
 
 # Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-**Where the files come from.** The daemon downloads the embedder by itself, from Hugging Face. There is no public download of the
-verifiers and the curator at the moment: the release `models-v2.1-alpha` is being withdrawn, because every verifier so far descends from data that
-allows non-commercial use only ([details](plans/v2.2-answerability-results.md#licences-of-the-training-data)). Verifiers under
-Apache 2.0 are being trained and will be released together with the curator. A server keeps the models that it has installed. One without a
-verifier still answers, but it doesn't check whether a memory answers the question, and finds no outdated facts or conflicts by meaning.
+**Where the files come from.** The daemon downloads the embedder by itself, from Hugging Face. The verifiers and the curator are files of a release of this
+repository, or you build the tarballs with `tools/package-models.sh`.
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.5-multilingual` (falling back to `verifier-v4.4-multilingual`, `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.3`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+**Coming from an older version?** The verifiers up to `v4.5` are no longer in the code: they descend from data that allows non-commercial use only
+([details](plans/v2.2-open-checkers.md)). The daemon does not use one that is still installed. Until `verifier-v5` or `verifier-v5-multilingual` is
+installed, Recall answers without checking, and outdated facts and conflicts are not found by meaning. So:
+
+1. Install one right after the update.
+2. If `recall.verifier_model_dir` or `AGENT_MEMORY_VERIFIER_DIR` names the folder of an older one, remove that setting. Such a verifier still checks answers, but it no longer compares memories by meaning.
+3. Restart the daemon. `agent-memoryd model gc` then removes the older one.
+
+A correction that was saved in between leaves both facts current, and Recall calls them ambiguous. The [background review](#background-review-of-older-memories-off-by-default) finds them, if it is on, as soon as a verifier is there.
+
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v5-multilingual` (falling back to `verifier-v5`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -67,7 +68,7 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 
 ### Profile A · Fast Async-Only + Subconscious Distillation *(Recommended for Frontier-LLM Agents)*
 - **Live `Recall`:** `~3.7 ms` p50 (`0.0 ms` synchronous ML, `100%` recall@10).
-- **Background CPU:** `verifier-v3` (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
+- **Background CPU:** the verifier (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
 
 ```toml
 [embedding]
@@ -117,12 +118,10 @@ already held. Rules, external and pinned memories, events and forgotten people a
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
 ### Profile B · Recall That Checks Every Answer
-- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with `verifier-v4.5-multilingual` or `verifier-v4.3`, `35 ms` with
-  the full ones. The verifier reads each candidate before Recall answers, so fewer questions that memory cannot answer get an
-  answer: 8 of 96 on a blind set with `verifier-v4.3` and 17 with `verifier-v4.5-multilingual`, 27 without `verify_on_read`.
-  They also decline 11 and 9 of 144 that memory can answer. [Results](plans/v2.2-thinner-verifier.md).
-- **Agents that ask in several languages** need a multilingual verifier. When a question comes in another language than the memory,
-  v4.5 declines about one in six known facts, v4.1 more than one in four. [Results](plans/v2.2-across-languages.md).
+- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with either verifier. The verifier reads each candidate before Recall answers, so fewer questions that
+  memory cannot answer get an answer: on a blind set GB1 of 128 with `verifier-v5-multilingual` and 65 with `verifier-v5`, all 128 without `verify_on_read`.
+  They also decline GB2 and 25 of 208 that memory can answer. [Results](plans/v2.2-open-checkers.md).
+- **Take the multilingual one unless the size counts.** On English it is as good as the English one, and only it can answer a question in another language than the memory.
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
   order events. A smaller call returns the memories that answer first and related ones after them, up to `k` (default 20)
@@ -140,12 +139,12 @@ auto_curate_writes = false
 extractor = "curator"
 ```
 
-### Profile C · Ultra-Light Edge CPU (`17.5 MB` Verifier, No Generative Curator)
-- **Live `Recall`:** `~3.5 ms` p50 (`0.35 ms` background System-1 inference).
+### Profile C · Small Edge CPU (English Verifier, No Generative Curator)
+- **Live `Recall`:** `~3.5 ms` p50. The verifier only works in the background.
 
 ```toml
 [recall]
-verifier_model_dir = "/path/to/verifier-tiny-v3"
+verifier_model_dir = "/path/to/verifier-v5"
 verify_on_read = false
 
 [curator]

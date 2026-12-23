@@ -26,7 +26,7 @@ use crate::relation::RelationReadOut;
 use crate::rerank::BertConfig;
 use crate::stfile::StFile;
 use crate::word_emb::err;
-use crate::{hash_file, manifest::WEIGHTS};
+use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS};
 
 mod bert;
 use bert::{Encoded, FastBert};
@@ -260,7 +260,11 @@ impl Verifier for BertVerifier {
         let read_out = || {
             let found = RelationReadOut::of(&hash_file(&self.weights).ok()?, self.model.hidden);
             if found.is_none() {
-                eprintln!("agent-memoryd: this verifier cannot relate memories, so none are compared by meaning in the background");
+                eprintln!(
+                    "agent-memoryd: the verifier in {} cannot relate memories, so none are compared by meaning in the background ({} can)",
+                    self.weights.parent().unwrap_or(&self.weights).display(),
+                    VERIFIER_V5_MULTILINGUAL.model
+                );
             }
             found
         };
