@@ -5,6 +5,25 @@ use pulp::{Arch, NullaryFnOnce, Simd};
 
 use super::Matmul;
 
+pulp::simd_type! {
+    /// [`V4`] and the instructions for neural networks. There the compiler makes one instruction of `mul_pairs` and the
+    /// addition that follows it, with the same result.
+    struct Vnni {
+        avx512f: "avx512f",
+        avx512bw: "avx512bw",
+        avx512cd: "avx512cd",
+        avx512dq: "avx512dq",
+        avx512vl: "avx512vl",
+        avx512vnni: "avx512vnni",
+        avx2: "avx2",
+        fma: "fma",
+        bmi1: "bmi1",
+        bmi2: "bmi2",
+        lzcnt: "lzcnt",
+        popcnt: "popcnt",
+    }
+}
+
 /// What the kernel needs beyond [`Simd`].
 trait Pairs: Simd {
     /// The even and the odd bytes of each word, as 16-bit pairs.
@@ -64,7 +83,10 @@ pub(in crate::granite) fn supports(tile_n: usize) -> bool {
 /// hold for the tile width.
 pub(in crate::granite) fn run<const BYTES: bool>(m: Matmul<'_>) {
     match (Arch::new(), m.tile_n) {
-        (Arch::V4(simd), 32) => simd.vectorize(Tiles::<BYTES, _> { simd, m }),
+        (Arch::V4(simd), 32) => match Vnni::try_new() {
+            Some(vnni) => vnni.vectorize(Tiles::<BYTES, _> { simd, m }),
+            _ => simd.vectorize(Tiles::<BYTES, _> { simd, m }),
+        },
         (Arch::V4(simd), 16) => simd.vectorize(Tiles::<BYTES, _> { simd: *simd, m }),
         (Arch::V3(simd), 16) => simd.vectorize(Tiles::<BYTES, _> { simd, m }),
         _ => unreachable!("integer kernel without CPU support"),

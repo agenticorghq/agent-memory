@@ -4,6 +4,7 @@
 //! that let the rest of the machine go first (`am-listener-*`). It writes only for a `Reconcile` call, whose
 //! caller waits (`am-curator-*`).
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
@@ -16,7 +17,7 @@ use tokenizers::Tokenizer;
 use crate::hash_file;
 use crate::idle::IdleModel;
 use crate::outdated::{self, Outdated};
-use crate::qwen_gguf::{KvCache, QwenGguf};
+use crate::qwen_gguf::{KvCache, Part, QwenGguf};
 use crate::readout::{self, ReadOut};
 
 /// Environment variable pointing at a local quantized Curator GGUF model directory.
@@ -46,6 +47,9 @@ pub const DEFAULT_MAX_SEQ: usize = 1536;
 
 /// Prompt tokens read at a time by [`LocalSlmCurator::choose`]: how often it looks at the clock.
 const STEP_TOKENS: usize = 16;
+
+/// The most tokens the model reads at once. Fewer cost more each, because every pass fetches all weights.
+const PASS_TOKENS: usize = 256;
 
 /// The words that name each choice in the curator's JSON.
 const CHOICES: [(&str, Choice); 6] = [
@@ -238,62 +242,122 @@ impl LocalSlmCurator {
     /// What "keep" and "leans" are fitted on: the state after the sentence, read on its own, and the mean
     /// over it.
     pub fn sentence_state(&self, speaker: &str, text: &str) -> Result<Vec<f32>, EmbedError> {
-        self.states(speaker, &[text])
+        Ok(self.sentence_states(&[Said { speaker, text }])?.remove(0))
+    }
+
+    /// [`Self::sentence_state`] of each.
+    pub fn sentence_states(&self, said: &[Said<'_>]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let mut starts: Vec<(&str, KvCache)> = vec![];
+        let mut ids = Vec::with_capacity(said.len());
+        for s in said {
+            if !starts.iter().any(|(speaker, _)| *speaker == s.speaker) {
+                starts.push((s.speaker, self.heard(s.speaker)?));
+            }
+            ids.push(self.line(s.text)?);
+        }
+        let start = |s: &Said<'_>| starts.iter().find(|(speaker, _)| *speaker == s.speaker).map(|(_, kv)| kv.clone());
+        let mut rows = Vec::with_capacity(said.len());
+        for pass in passes(&ids) {
+            let mut caches: Vec<KvCache> = said[pass.clone()].iter().filter_map(start).collect();
+            let mut parts: Vec<Part<'_>> = ids[pass.clone()]
+                .iter()
+                .zip(&mut caches)
+                .map(|(tokens, cache)| Part { tokens, cache })
+                .collect();
+            rows.extend(self.states(&mut parts, &ids[pass])?);
+        }
+        Ok(rows)
     }
 
     /// What "quoted" is fitted on, for each sentence that a speaker says in a row: the state after the
     /// sentence and the mean over it, then both for the sentence before and the one after, or zeros.
     pub fn stretch_states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
-        let width = 2 * self.model.config().hidden_size;
-        let nothing = vec![0.0; width];
+        let nothing = vec![0.0; 2 * self.model.config().hidden_size];
+        let ids = sentences.iter().map(|text| self.line(text)).collect::<Result<Vec<_>, _>>()?;
         // One row of zeros before the first and after the last.
-        let rows = [&nothing, &self.states(speaker, sentences)?, &nothing].map(Vec::as_slice).concat();
-        let row = |i: usize| &rows[i * width..(i + 1) * width];
-        Ok((1..=sentences.len()).map(|i| [row(i), row(i - 1), row(i + 1)].concat()).collect())
-    }
-
-    /// The state after each of `sentences` and the mean over it, one behind the other. The model reads all
-    /// of them once, each after the ones before.
-    fn states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<f32>, EmbedError> {
-        let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("stretch tokenize", e));
-        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
-        let read = |ids: &[u32], kv: &mut KvCache| -> Result<Vec<f32>, EmbedError> {
-            self.quiet
-                .install(|| self.model.read(ids, kv, readout::LAYERS))
-                .and_then(|s| {
-                    let s = s.squeeze(0)?;
-                    Tensor::cat(&[s.get(ids.len() - 1)?, s.mean(0)?], 0)?.to_vec1()
-                })
-                .map_err(|e| ce("read", e))
-        };
-        let start = || -> Result<KvCache, EmbedError> {
-            let mut kv = self.reader_kv.clone();
-            read(ids(readout::said_by(speaker))?.get_ids(), &mut kv)?;
-            Ok(kv)
-        };
-        let mut kv = start()?;
-        let mut rows = Vec::with_capacity(2 * self.model.config().hidden_size * sentences.len());
-        for text in sentences {
-            let ids = ids(format!("\n{text}"))?;
-            if kv.seq_len() + ids.len() > DEFAULT_MAX_SEQ {
-                kv = start()?;
+        let mut rows = vec![nothing.clone()];
+        let start = self.heard(speaker)?;
+        let mut kv = start.clone();
+        for pass in passes(&ids) {
+            let tokens = ids[pass.clone()].concat();
+            if kv.seq_len() + tokens.len() > DEFAULT_MAX_SEQ {
+                kv = start.clone();
             }
-            rows.extend(read(ids.get_ids(), &mut kv)?);
+            let mut part = [Part {
+                tokens: &tokens,
+                cache: &mut kv,
+            }];
+            rows.extend(self.states(&mut part, &ids[pass])?);
         }
-        Ok(rows)
+        rows.push(nothing);
+        Ok(rows.windows(3).map(|r| [&r[1][..], &r[0], &r[2]].concat()).collect())
     }
 
-    /// How likely it is that `older` no longer holds, now that `said` was said. `None` without an adapter.
-    fn odds_outdated(&self, said: &str, older: &str) -> Result<Option<f32>, EmbedError> {
-        let Some(outdated) = &self.outdated else { return Ok(None) };
-        let text = outdated::question(said, older);
-        let ids = self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e))?;
+    fn line(&self, text: &str) -> Result<Vec<u32>, EmbedError> {
+        let ids = self
+            .tokenizer
+            .encode(format!("\n{text}"), false)
+            .map_err(|e| ce("line tokenize", e))?;
+        Ok(ids.get_ids().to_vec())
+    }
+
+    /// The state in which the model hears the first sentence of `speaker`.
+    fn heard(&self, speaker: &str) -> Result<KvCache, EmbedError> {
+        let ids = self
+            .tokenizer
+            .encode(readout::said_by(speaker), false)
+            .map_err(|e| ce("speaker tokenize", e))?;
+        let mut kv = self.reader_kv.clone();
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
         self.quiet
-            .install(|| self.model.adapted_states(ids.get_ids(), outdated.adapter()))
-            .and_then(|s| outdated.odds(&s.squeeze(0)?.get(ids.len() - 1)?))
-            .map(Some)
-            .map_err(|e| ce("read", e))
+            .install(|| {
+                let tokens = ids.get_ids();
+                self.model.read(&mut [Part { tokens, cache: &mut kv }], readout::LAYERS)
+            })
+            .map_err(|e| ce("read", e))?;
+        Ok(kv)
+    }
+
+    /// Reads `parts`, which hold `sentences` one behind the other: the state after each and the mean over it.
+    fn states(&self, parts: &mut [Part<'_>], sentences: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        let read = || {
+            let states = self.model.read(parts, readout::LAYERS)?.squeeze(0)?;
+            let mut at = 0;
+            let row = |ids: &Vec<u32>| {
+                let own = states.narrow(0, at, ids.len())?;
+                at += ids.len();
+                Tensor::cat(&[own.get(ids.len() - 1)?, own.mean(0)?], 0)?.to_vec1()
+            };
+            sentences.iter().map(row).collect::<candle_core::Result<Vec<_>>>()
+        };
+        self.quiet.install(read).map_err(|e| ce("read", e))
+    }
+
+    /// How likely it is that each of `older` no longer holds, now that `said` was said. `None` without an adapter.
+    fn odds_outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, EmbedError> {
+        let Some(outdated) = &self.outdated else { return Ok(None) };
+        let question = |older: &&str| {
+            let ids = self.tokenizer.encode(outdated::question(said, older), false);
+            ids.map(|ids| ids.get_ids().to_vec()).map_err(|e| ce("pair tokenize", e))
+        };
+        let ids = older.iter().map(question).collect::<Result<Vec<_>, _>>()?;
+        let mut odds = Vec::with_capacity(older.len());
+        for pass in passes(&ids) {
+            let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+            let parts: Vec<&[u32]> = ids[pass].iter().map(Vec::as_slice).collect();
+            let read = || {
+                let states = self.model.adapted_states(&parts, outdated.adapter())?.squeeze(0)?;
+                let mut end = 0;
+                let answer = |ids: &&[u32]| {
+                    end += ids.len();
+                    outdated.odds(&states.get(end - 1)?)
+                };
+                parts.iter().map(answer).collect::<candle_core::Result<Vec<_>>>()
+            };
+            odds.extend(self.quiet.install(read).map_err(|e| ce("read", e))?);
+        }
+        Ok(Some(odds))
     }
 
     /// The first action word [`Self::generate_json`] would write, and nothing after it.
@@ -354,11 +418,29 @@ impl LocalSlmCurator {
     }
 }
 
+/// How to read `texts` in passes of at most [`PASS_TOKENS`], or of one longer text.
+fn passes(texts: &[Vec<u32>]) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = vec![];
+    let mut tokens = 0;
+    for (i, ids) in texts.iter().enumerate() {
+        tokens += ids.len();
+        match out.last_mut().filter(|_| tokens <= PASS_TOKENS) {
+            Some(pass) => pass.end = i + 1,
+            None => {
+                out.push(i..i + 1);
+                tokens = ids.len();
+            }
+        }
+    }
+    out
+}
+
 /// The state of the first `layers` layers after `text`, for prompts that always start the same.
 fn prefix(model: &QwenGguf, tokenizer: &Tokenizer, pool: &rayon::ThreadPool, text: &str, layers: usize) -> Result<KvCache, EmbedError> {
     let ids = tokenizer.encode(text, false).map_err(|e| ce("system tokenize", e))?;
     let mut kv = model.new_cache();
-    pool.install(|| model.read(ids.get_ids(), &mut kv, layers))
+    let tokens = ids.get_ids();
+    pool.install(|| model.read(&mut [Part { tokens, cache: &mut kv }], layers))
         .map_err(|e| ce("system prefill", e))?;
     Ok(kv)
 }
@@ -398,16 +480,19 @@ impl MemoryCurator for LocalSlmCurator {
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         let Some(readout) = &self.readout else { return Ok(None) };
         let read = || -> Result<Vec<Reading>, EmbedError> {
-            let one = |s: &Said<'_>| Ok(readout.sentence(&self.sentence_state(s.speaker, s.text)?));
-            let mut readings = said.iter().map(one).collect::<Result<Vec<_>, EmbedError>>()?;
-            // Whose words they are only matters for what may end up in a memory.
-            if readings.iter().any(|r| r.keep) {
-                let mut rest = readings.iter_mut();
-                for stretch in said.chunk_by(|a, b| a.speaker == b.speaker) {
-                    let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
-                    for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
-                        reading.quoted = readout.quoted(state);
-                    }
+            let states = self.sentence_states(said)?;
+            let mut readings: Vec<Reading> = states.iter().map(|s| readout.sentence(s)).collect();
+            // Whose words they are only matters for what may end up in a memory: up to the last sentence that is
+            // kept, which the one after it helps to judge.
+            let Some(last) = readings.iter().rposition(|r| r.keep) else {
+                return Ok(readings);
+            };
+            let heard = &said[..said.len().min(last + 2)];
+            let mut rest = readings.iter_mut();
+            for stretch in heard.chunk_by(|a, b| a.speaker == b.speaker) {
+                let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
+                for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
+                    reading.quoted = readout.quoted(state);
                 }
             }
             Ok(readings)
@@ -416,11 +501,7 @@ impl MemoryCurator for LocalSlmCurator {
     }
 
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
-        older
-            .iter()
-            .map(|o| self.odds_outdated(said, o))
-            .collect::<Result<_, _>>()
-            .map_err(|e| e.to_string())
+        self.odds_outdated(said, older).map_err(|e| e.to_string())
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
