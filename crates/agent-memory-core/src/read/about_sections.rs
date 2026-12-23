@@ -1,5 +1,5 @@
 //! The relationship and appraisal sections of `about` (recall §5.1 steps 6 and 10, P1b B6) and the
-//! self-knowledge lines of `about self` (§5.2).
+//! self-knowledge lines of `about self` (§5.2), and the memories that name an entity in their text.
 
 use std::collections::BTreeMap;
 
@@ -9,9 +9,58 @@ use agent_memory_proto::v1::{self as wire, AboutAppraisal, AboutItem, AboutRelat
 use crate::identity::stats;
 use crate::identity::wire::core_to_wire;
 use crate::model::emotion_word;
+use crate::model::enums::Trust;
 use crate::model::identity::{CoreStatus, EntityStats, Facet};
+use crate::model::parse_ref;
+use crate::ports::Uuid;
+use crate::read::entities::unique_names;
+use crate::read::lexical::{self, LexConfig};
 use crate::sanitize::for_render;
 use crate::storage::*;
+use crate::text::{find_spans, is_identity, name_key};
+
+/// Memories read per name that is only in their text.
+const NAMED: u32 = 200;
+
+/// Whether this can stand in a text as someone's or something's name: not a ref, not an identity.
+pub(super) fn is_name(s: &str) -> bool {
+    parse_ref(s.trim()).is_none() && !is_identity(s.trim()) && s.chars().any(char::is_alphanumeric)
+}
+
+/// Stands for a name that no entity bears, so that `about` can still show what memory says of it.
+pub(super) fn unlinked(name: &str) -> Node {
+    Node {
+        rid: NodeRid(0),
+        id: Uuid([0; 16]),
+        r#ref: String::new(),
+        name: name.trim().to_string(),
+        name_key: name_key(name),
+        disambig: String::new(),
+        kind: String::new(),
+        is_self: false,
+        aliases: vec![],
+        identities: vec![],
+        summary: None,
+        trust: Trust::Agent,
+        created_at: 0,
+        updated_at: 0,
+    }
+}
+
+/// The memories that name this entity in their text, linked to it or not.
+pub(super) fn naming(txn: &dyn ReadTxn, node: &Node, filter: &MemoryFilter, lex: &LexConfig) -> Result<Vec<MemRid>, StoreError> {
+    let names = unique_names(txn, std::slice::from_ref(node))?;
+    let mut found = Vec::new();
+    for name in &names {
+        let hits = lexical::search(txn, filter, name, NAMED, lex)?.hits;
+        found.extend(
+            hits.iter()
+                .filter(|(m, _)| !find_spans(&m.text, &names).is_empty())
+                .map(|(m, _)| m.rid),
+        );
+    }
+    Ok(found)
+}
 
 /// The kinds of entity that have a relationship with the agent (people, agents, teams, projects).
 pub fn has_relationship(kind: &str) -> bool {

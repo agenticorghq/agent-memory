@@ -174,8 +174,8 @@ extra weight. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-reca
 ### Many clients on one agent
 
 An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
-same time, Recall may skip the answer check to keep to its deadline, and then says `verifier_late` in
-`meta.degraded`. To get checked answers later instead of unchecked ones sooner, give it more time:
+same time, Recall may skip the answer check to keep to its deadline, and then says `answer_unchecked` in `meta.warnings` and
+`verifier_late` in `meta.degraded`. To get checked answers later instead of unchecked ones sooner, give it more time:
 
 ```toml
 [recall]
@@ -270,7 +270,7 @@ Or issue a short-lived (up to 24h) AMP token via `agent-memoryd token issue <age
 ### Privacy-Safe Runtime Metrics (`StatusOutput.metrics`)
 `agent-memory status --format json` (and AMP `Status`) exposes structured `metrics` with **zero raw memory text or secrets**:
 - `verbs`: per-verb call counts, p50/p95 latency (ms), and error-code counts (`Recall`, `Context`, `Remember`, `Capture`, `Reconcile`, `AgentDelete`, `AgentExport`, `AgentImport`, etc.).
-- `recall`: hit vs empty count, `answer_status` breakdown (`answerable`, `conflict`, `abstain`, `ambiguous`), `Reflect` `helped` vs `misled` counts, and background conflict/supersession totals.
+- `recall`: hit vs empty count, `answer_status` breakdown (`answerable`, `conflict`, `abstain`, `ambiguous`; recalls without one count in the total only), `Reflect` `helped` vs `misled` counts, and background conflict/supersession totals.
 - `curator`: background queue depth, pending/dead jobs, distillation duration p50/p95, episodes distilled, lessons distilled, background review rounds and what they closed, process RSS (`rss_bytes`), and loaded model states.
 - **Tenant isolation:** Agent-scoped callers see only their own bank's counters; admin callers with empty `meta.agent` receive server-wide aggregates.
 

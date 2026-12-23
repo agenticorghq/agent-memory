@@ -149,6 +149,7 @@ version and is documented here first):
 | `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `rerank_late`, `rerank_unavailable` | Only from servers before round 54, whose recall reordered its candidates with a cross-encoder: it did not run, and the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)) |
+| `verifier_unavailable`, `verifier_late` | The answer check is switched on but did not run: no model is ready, or the deadline or another call left it no time. `answer_status` is left out ([§8.2](#82-recall)) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
 | `warnings` | Meaning |
@@ -158,6 +159,7 @@ version and is documented here first):
 | `rule_contradiction` | Two delivered rules contradict each other |
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
+| `answer_unchecked` | Recall found memories, but nothing judged whether they answer the question, and `answer_status` is left out ([§8.2](#82-recall)) |
 | `event_span_unverified` | Since protocol 1.3, Recall packed two relevant observations but cannot verify the requested comparison. Do not infer the order or duration from these timestamps. |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
@@ -482,12 +484,16 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   is available. The rendered evidence marks the limitation as well.
   If either observation fails to fit, Recall returns neither and omits the
   warning. A missing span alone never establishes that either event was absent.
-- `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
+- `answer_status` describes the evidence pack. `answerable` means that a verifier read the memories and found support for an answer, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
   Up to `k` = 50, the verifier decides whether memory answers the question. When it does, the
   memories that answer (at most 3) come first and the other candidates follow in rank order, up
   to `k` and `max_tokens`: they are related, not verified. When it does not, Recall returns
-  nothing. A call with `k` above 50 fills a reader's context, so nothing is picked or verified: `answerable` then only says that candidates were found, and the reader judges
-  whether they answer. `about` still narrows it to memories about the named entities.
+  nothing. A call with `k` above 50 fills a reader's context, so nothing is picked or verified.
+  When memories were found and nothing judged whether they answer, `answer_status` is left out (`null` in JSON) and `meta.warnings` has
+  `answer_unchecked` (since round 55, AM-ADR-139; `answerable` before). A server with `verify_on_read = false` does that for
+  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why), for `k` above 50, and for
+  a query that asks nothing (none, a path, code). Memory always finds something close, so read the memories before you use
+  them, and say that you don't know when none of them has the answer. `about` still narrows it to memories about the named entities.
   An explicit request for advice, a previous discussion or the
   attributes of a favorite item may produce
   `ambiguous` with the warning `conversation_context_only`. In this case
@@ -539,13 +545,15 @@ How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-exam
 | `include_cold?` | bool | |
 
 Resolution: ref or external identity → exact name or alias → fuzzy (trigram Jaccard ≥ 0.82, from
-P2). One exact or identity match resolves; several matches, or any fuzzy-only match for a person or
+P2). One exact or identity match resolves. A name that nothing matches answers with the memories whose text has it, without
+`entity` and `resolved_by` (round 55), and with `not_found` when there are none; several matches, or any fuzzy-only match for a person or
 agent, answer `ambiguous` with candidates. `resolved_by` says how: `ref`, `identity`, `name`,
 `alias`, `fuzzy`, `self` or `workspace` (`.`). Each rule carries `via`: `target` or `applies_to`
 (the entity is the rule's target or `applies_to`) or `path` (reached by the conflict walk, with the
 path). Claim memories in the `social` and `work` families are listed under `relations` only, each
 with its canonical predicate and `direction`; `facts` holds the `attribute`, `structural`,
-`lineage` and `custom` families and the other semantic memories that mention the entity (a memory
+`lineage` and `custom` families and the other semantic memories that mention the entity, linked to it or by its
+name in their text (a memory
 appears in one section only). `about self` keeps every ordinary section and adds the self-model to
 the profile. `max_tokens` and `per_section` select what the typed sections return; `text` renders
 the same selection. Sections are defined in

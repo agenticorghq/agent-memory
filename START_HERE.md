@@ -44,6 +44,9 @@
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
   ([numbers](crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)). With that, no model known to have such an origin is left in the code.
+- **Small memories** ([results](docs/plans/v2.2-small-banks.md)): with 5 to 30 memories, tags and age decided what came first. On held-out questions the right
+  memory now comes first for 31 of 33, from 17, without the answer check. **`answerable` is only said when the verifier checked**. Otherwise there is no `answer_status`, and `meta.warnings` has `answer_unchecked`.
+  `about` also finds memories that name the subject in their text. Servers should run with the check on: it costs 13 ms per recall idle and 27 ms busy (p50).
 - **At 1M memories with 1M captured messages** Recall with the answer check takes 62 to 65 ms p50 and 81 to 85 ms p95, from about
   860 and 1,090 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
   (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.

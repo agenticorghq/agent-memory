@@ -100,7 +100,6 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.deadline_ms", Kind::Int(20, 10_000), true),
     ("recall.fusion_reserve_ms", Kind::Int(0, 10_000), true),
     ("recall.query_embed_max_tokens", Kind::Int(1, 512), true),
-    ("recall.graph_waits_for_vector", Kind::Bool, true),
     ("recall.embed_first", Kind::Bool, true),
     ("recall.salience_factor", Kind::Bool, true),
     ("recall.source_tag", Kind::Bool, true),
@@ -429,6 +428,8 @@ impl FileConfig {
                     " (removed: recall degrades at once until the model is ready, AM-ADR-81)"
                 } else if key.starts_with("recall.rerank") {
                     " (removed: recall has no cross-encoder any more, AM-ADR-137)"
+                } else if key == "recall.graph_waits_for_vector" {
+                    " (removed: the graph no longer depends on the vector search, AM-ADR-138)"
                 } else {
                     ""
                 };
@@ -591,9 +592,6 @@ impl FileConfig {
         }
         if let Some(n) = self.int("recall.query_embed_max_tokens") {
             r.query_embed_max_tokens = n as usize;
-        }
-        if let Some(b) = self.bool("recall.graph_waits_for_vector") {
-            r.graph_waits_for_vector = b;
         }
         if let Some(b) = self.bool("recall.embed_first") {
             r.embed_first = b;

@@ -1,0 +1,81 @@
+# theatre
+25d | preference | props, Nadia | Nadia wants every borrowed prop labelled with the name of its owner before the first rehearsal.
+24d | preference | props | The director wants changes to the set agreed on in the Monday meeting and noted in the grey book, not decided backstage.
+5h | fact | - | The fog machine trips the fuse of the left wing when the coffee maker is on as well.
+4h | fact | - | The premiere is on 21 November, and the hall seats 340 people.
+2h | event | - | The understudy for Falstaff, Ruben Aalto, sprained an ankle this morning.
+? Who is the understudy for Falstaff? => 5
+? Why does the fuse in the left wing blow? => 3
+? How many people fit in the hall? => 4
+? Where are changes to the set noted? => 2
+? What has to be written on borrowed props? => 1
+? Quando é a estreia? => 4
+? How much does a ticket for the premiere cost? => -
+? Who plays Falstaff? => -
+? Where was the fog machine bought? => -
+# data team
+33d | lesson | warehouse, etl | Loading the sales table before the currency table gives wrong totals, so the currency job has to finish first.
+32d | preference | warehouse | Lena prefers reports in euros with no decimals.
+9d | fact | warehouse, etl | The nightly load starts at 01:15 and normally ends before three.
+6h | fact | - | The licence of the dashboard tool runs out on 30 June, for 25 users.
+3h | fact | - | The export for the auditors is a CSV file with semicolons, sent to Priya Nair every quarter.
+2h | observation | - | Since the last update the dashboard shows yesterday's numbers until the page is reloaded twice.
+? Which job must run before the sales table is loaded? => 1
+? In which currency does Lena want the reports? => 2
+? When does the nightly load begin? => 3
+? How many users does the dashboard licence cover? => 4
+? Who gets the export for the auditors? => 5
+? Why does the dashboard show old numbers? => 6
+? ¿Cuándo caduca la licencia de la herramienta? => 4
+? What does the dashboard licence cost? => -
+? Who wrote the currency job? => -
+? What is Priya's email address? => -
+# garden club
+50d | fact | greenhouse | The key of the greenhouse hangs behind the notice board in the shed.
+48d | preference | greenhouse, Olga | Olga wants the tomatoes watered only in the morning and never on the leaves.
+11d | lesson | compost | Citrus peel kept the worms away from the compost, so it goes into the bin.
+1d | fact | - | The plant sale is on the second Saturday in May, from ten to two, in the school yard.
+3h | fact | - | The hose in the back garden leaks at the coupling, and a new one costs about 18 euros.
+? Where do I find the key to the greenhouse? => 1
+? When should the tomatoes be watered? => 2
+? Can orange peel go on the compost? => 3
+? Where does the plant sale take place? => 4
+? What would a new hose cost? => 5
+? ¿A qué hora termina la venta de plantas? => 4
+? How much money did the last plant sale bring in? => -
+? How big is the greenhouse? => -
+? What is Olga's last name? => -
+# support shift
+7d | preference | tickets, on-call | The team lead wants tickets from hospitals answered within thirty minutes, also at night.
+7d | preference | tickets | We close a ticket only after the customer has confirmed the fix, and we write the cause into the last comment.
+6d | fact | on-call | Joonas is on call until Sunday, then Farida takes over for two weeks.
+5h | lesson | - | Restarting the mail gateway loses the messages in its queue, so drain the queue before a restart.
+4h | fact | - | The customer Brandt & Sohn still runs version 7 and gets no updates because their server has no internet access.
+1h | event | - | At 09:40 the payment provider reported a fault that made about one in ten card payments fail.
+? Who is on call after Sunday? => 3
+? What do I have to do before restarting the mail gateway? => 4
+? Which version does Brandt use? => 5
+? What happened to card payments this morning? => 6
+? When may a ticket be closed? => 2
+? How fast must a hospital get an answer? => 1
+? Por que a Brandt não recebe atualizações? => 5
+? What is the phone number of Farida? => -
+? How many tickets are open? => -
+? When was the mail gateway installed? => -
+# study group
+19d | fact | statistics | The statistics exam is on 12 July in room B204, and a hand-written sheet of notes is allowed.
+18d | preference | statistics, Kofi | Kofi learns better from worked examples than from proofs.
+17d | preference | statistics | The group meets on Wednesdays at six in the library, second floor.
+7h | fact | - | Professor Weiss answers questions by email only until two days before an exam.
+5h | fact | - | The solutions for sheet 7 have a mistake in exercise 3: the variance is 2.4, not 4.2.
+2h | lesson | - | Going through old exams under time pressure helped more than reading the script again.
+? What may I bring to the exam? => 1
+? How does Kofi learn best? => 2
+? Where does the group meet? => 3
+? Until when does Professor Weiss reply to emails? => 4
+? What is the right variance in exercise 3 of sheet 7? => 5
+? What helped more than rereading the script? => 6
+? ¿En qué sala es el examen de estadística? => 1
+? How many points does one need to pass the exam? => -
+? What did Kofi get in the last exam? => -
+? Which book does Professor Weiss recommend? => -

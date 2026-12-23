@@ -346,7 +346,6 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         commit_threads: 2,
         max_open_stores: 4,
         recall: agent_memory_core::config::RecallConfig {
-            graph_waits_for_vector: true,
             deadline_ms: 10_000,
             verify_on_read: s.verifier.is_some(),
             ..Default::default()

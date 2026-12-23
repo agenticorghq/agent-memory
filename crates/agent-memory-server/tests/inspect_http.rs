@@ -393,7 +393,7 @@ fn a_bank_is_inspected_end_to_end() {
     let recall = |body: Value| f.post(key, &format!("agents/{A}/recall"), body);
     let r = expect(recall(json!({"query": "What does Checkout run on?", "k": 5})), 200);
     assert!(refs(&r["memories"]).contains(&new.as_str()) && !refs(&r["memories"]).contains(&old.as_str()));
-    assert!(r["elapsed_ms"].as_f64().unwrap() > 0.0 && r["answer_status"].is_string());
+    assert!(r["elapsed_ms"].as_f64().unwrap() > 0.0 && r["answer_status"].is_null());
     assert!(r["memories"][0]["score"].is_number() && r["degraded"].is_array());
     let r = expect(
         recall(json!({"query": "What does Checkout run on?", "as_of": "2020-01-01T00:00:00Z"})),

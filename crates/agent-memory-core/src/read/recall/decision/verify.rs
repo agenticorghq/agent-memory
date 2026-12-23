@@ -145,7 +145,9 @@ pub(super) fn run(
     let label = plan.intent == Intent::Label;
     if label {
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
-            return decision.into();
+            // Without a verifier even that it is a label is a guess from its length.
+            let checked = verifier.is_some_and(|v| v.ready());
+            return if checked { decision.into() } else { Choice::unchecked(decision) };
         }
     }
 
@@ -175,7 +177,7 @@ pub(super) fn run(
         }
     };
     let Some(v) = ready_verifier else {
-        return fallback(operator).into();
+        return Choice::unchecked(fallback(operator));
     };
 
     match neural_verify(
@@ -193,7 +195,7 @@ pub(super) fn run(
         Ok(choice) => choice,
         Err(why) => {
             degraded.push(why.to_string());
-            fallback(operator).into()
+            Choice::unchecked(fallback(operator))
         }
     }
 }
@@ -285,14 +287,15 @@ fn offline_fallback(plan: Plan<'_>, scoped: &Scoped<'_>, snippets: &[Snippet], l
     if scoped.eligible.is_empty() && snippets.is_empty() {
         return Decision::Abstain(AbstainReason::EntityScopedEmpty);
     }
-    // Surface pre-computed write-time / async-background conflicts in O(1) ONLY when both
-    // conflicting memories are in the top query-matched candidates for this query.
-    if !scoped.explicit_conflicts.is_empty() {
+    // A conflict found earlier, in the background, is the answer only if the memory that fits the
+    // question best is one of its sides. Otherwise it would hide that memory.
+    if let Some(best) = scoped.eligible.first().filter(|_| !scoped.explicit_conflicts.is_empty()) {
         let top_ids: HashSet<MemRid> = scoped.eligible.iter().take(6).map(|m| m.rid).collect();
         let lex_ids: HashSet<MemRid> = lex.hits.iter().map(|(m, _)| m.rid).collect();
         if let Some(&(a, b)) = scoped
             .explicit_conflicts
             .iter()
+            .filter(|&&(a, b)| a == best.rid || b == best.rid)
             .find(|&&(a, b)| top_ids.contains(&a) && top_ids.contains(&b) && (lex_ids.contains(&a) || lex_ids.contains(&b)))
         {
             *operator = Operator::Conflict;

@@ -123,6 +123,22 @@ pub fn summary(txn: &dyn ReadTxn, n: &Node, now: Millis) -> Result<String, Store
     Ok(String::new())
 }
 
+/// The names and aliases of these nodes that no other node bears: a text with one of them speaks of
+/// the node, also when nobody linked it. A name that two people share tells nothing, and neither does
+/// the agent's own node name, the word "self".
+pub(super) fn unique_names<'a>(txn: &dyn ReadTxn, nodes: &'a [Node]) -> Result<Vec<&'a str>, StoreError> {
+    let mut out: Vec<&str> = Vec::new();
+    for n in nodes {
+        for name in std::iter::once(&n.name).filter(|_| !n.is_self).chain(&n.aliases) {
+            let bearers = txn.nodes_by_key(&[name_key(name)])?;
+            if bearers.iter().all(|b| b.rid == n.rid) {
+                out.push(name);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// A spotted seed: the node, its weight, and the query span it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spotted {

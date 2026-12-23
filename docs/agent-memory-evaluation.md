@@ -39,10 +39,8 @@ vendors (embedding retrieval scores) are inputs to choose candidates, never gate
 - Several agents per trace: each step names its agent; suites assert that no step affects another
   agent's store.
 - **Deterministic recall** (round 19): the trace runner and the retrieval suites run recall with
-  `recall.graph_waits_for_vector = true` and `recall.deadline_ms = 10000`, so the graph's second wave always
-  sees the vector list and no ranking depends on the machine's load
-  ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)); the server's default stays
-  `false`, and A1a-9 measures the default.
+  `recall.deadline_ms = 10000`, so the vector list is always there and no ranking depends on the machine's load
+  ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
 - **Model-dependent tests never pass silently.** Tests and suite steps that need the embedding model
   (the reference vectors, token parity, vector generators, the binary-code gates) skip with a
   printed reason when the model is not cached, except with `AGENT_MEMORY_REQUIRE_MODEL=1`, where a

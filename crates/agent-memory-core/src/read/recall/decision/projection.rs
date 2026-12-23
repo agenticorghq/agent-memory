@@ -57,15 +57,30 @@ impl Comparison {
 pub(in crate::read::recall) struct Choice {
     pub decision: Decision,
     pub related: Vec<MemRid>,
+    /// Whether anything judged that the memories answer the question. Finding them says only that
+    /// they are the closest ones, and a small memory always has some.
+    pub checked: bool,
 }
 
 impl From<Decision> for Choice {
     fn from(decision: Decision) -> Self {
-        Self { decision, related: vec![] }
+        Self {
+            decision,
+            related: vec![],
+            checked: true,
+        }
     }
 }
 
 impl Choice {
+    /// Memories that were found, not judged.
+    pub(super) fn unchecked(decision: Decision) -> Self {
+        Self {
+            checked: false,
+            ..decision.into()
+        }
+    }
+
     /// Applies the decision and returns the related memories next to it.
     #[allow(clippy::type_complexity)]
     pub(in crate::read::recall) fn apply(
@@ -77,6 +92,11 @@ impl Choice {
         let related: Vec<_> = ranked.iter().filter(|(m, _)| self.related.contains(&m.rid)).cloned().collect();
         let (status, comparison) = self.decision.apply(ranked, snippets, notes);
         let related = if status == "abstain" { vec![] } else { related };
+        let status = if status == "answerable" && !self.checked {
+            "unchecked"
+        } else {
+            status
+        };
         (status, comparison, related)
     }
 }
@@ -91,7 +111,11 @@ impl Decision {
             Self::Answerable | Self::Abstain(_) | Self::Ambiguous | Self::Context(_) => return self.into(),
         };
         let related = candidates.iter().map(|m| m.rid).filter(|r| !chosen.contains(r)).collect();
-        Choice { decision: self, related }
+        Choice {
+            decision: self,
+            related,
+            checked: true,
+        }
     }
 
     pub(in crate::read::recall) fn abstain_reason(&self) -> Option<AbstainReason> {

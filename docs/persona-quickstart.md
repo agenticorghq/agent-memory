@@ -83,7 +83,8 @@ agent-memory recall 'project formatting unit tests' --agent copilot --session pr
 ```
 
 Read `data.answer_status`, supporting references, conflicts and
-`meta.degraded`. Keep citations with the answer. Ask for clarification when
+`meta.degraded`. No status and `answer_unchecked` in `meta.warnings` mean that nothing judged whether
+the memories answer, so read them first. Keep citations with the answer. Ask for clarification when
 evidence is incomplete. An unavailable service or permission error says nothing
 about whether the event happened. For a point-in-time read, retain the returned
 `data.knowledge_revision` for that store and pass it with `--known-at-revision`.

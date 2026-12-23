@@ -244,7 +244,8 @@ fn a_large_recall_gets_every_candidate() {
 
 #[test]
 fn an_answer_comes_first_and_related_memories_follow() {
-    let teas: Vec<String> = (1..=30).map(|n| format!("Ana bought tea number {n} at the market.")).collect();
+    let mut teas: Vec<String> = (1..=30).map(|n| format!("Ana bought tea number {n} at the market.")).collect();
+    teas[0] = "Ana bought each tea at the market.".into();
     let answer = format!(
         "Ana bought each tea at the market, the answer{}.",
         " and a long story about it".repeat(12)

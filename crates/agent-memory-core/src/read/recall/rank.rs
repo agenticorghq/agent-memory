@@ -113,6 +113,9 @@ pub fn importance(s: f64, v: f64) -> f64 {
     1.0 + e * (IMPORTANCE_GAIN + AROUSAL_GAIN * v.abs().min(1.0))
 }
 
+/// `R` of a memory that has not been used for a very long time.
+const R_MIN: f64 = 0.75;
+
 /// `R`: `0.75 + 0.5 · σ(B + 1.0)` of the memory's base-level activation at `t` (recall §3.2); 1.0
 /// for a memory with no recorded use (nothing is known).
 pub fn activation_factor(m: &Memory, act: Option<&crate::model::activation::Activation>, t: Millis) -> f64 {
@@ -129,7 +132,9 @@ pub fn factors_act(m: &Memory, t: Millis, act: Option<&crate::model::activation:
     factors_gated(m, t, act, sw, 1.0)
 }
 
-/// `T · C · S · B · I · R` where `I` lifts by `gate` (0 to 1) of its boost: `1 + gate · (I − 1)`.
+/// `T · C · S · B · I · R` where `I` and `R` lift by `gate` (0 to 1) of their boost: `1 + gate · (I − 1)`,
+/// and `R` from its lowest value, so that a fresh memory never passes an older one that fits the question
+/// clearly better.
 pub fn factors_gated(
     m: &Memory,
     t: Millis,
@@ -142,7 +147,12 @@ pub fn factors_gated(
     } else {
         1.0 + gate.clamp(0.0, 1.0) * (salience_factor(m) - 1.0)
     };
-    factors(m, t) * i * if sw.no_activation { 1.0 } else { activation_factor(m, act, t) }
+    let r = if sw.no_activation {
+        1.0
+    } else {
+        R_MIN + gate.clamp(0.0, 1.0) * (activation_factor(m, act, t) - R_MIN)
+    };
+    factors(m, t) * i * r
 }
 
 /// The multiplier `T · C · S · B` of a memory at time `t` (`I` and `R` are applied by
@@ -156,7 +166,7 @@ pub fn factors(m: &Memory, t: Millis) -> f64 {
     trust_factor(m.trust) * c * row_factor(m) * b
 }
 
-/// Closeness at or below which importance does not lift a memory, and at or above which it lifts
+/// Closeness at or below which importance and use do not lift a memory, and at or above which they lift
 /// fully (linear between).
 pub const GATE_LOW: f64 = 0.6;
 pub const GATE_HIGH: f64 = 0.9;
@@ -186,10 +196,10 @@ pub fn closeness(lexical: &[(MemRid, f64)], vector: &[(MemRid, f64)]) -> HashMap
     out
 }
 
-/// How much of `I`'s boost a memory of closeness `q` gets: none below [`GATE_LOW`], all from
-/// [`GATE_HIGH`]. Importance breaks near-ties; it never lifts a memory past a clearly more
-/// relevant one (recall §3.2: relevance decides).
-pub fn importance_gate(q: f64) -> f64 {
+/// How much of the boost of `I` and `R` a memory of closeness `q` gets: none below [`GATE_LOW`], all
+/// from [`GATE_HIGH`]. Importance and use break near-ties; they never lift a memory past a clearly
+/// more relevant one (recall §3.2: relevance decides).
+pub fn near_tie_gate(q: f64) -> f64 {
     ((q - GATE_LOW) / (GATE_HIGH - GATE_LOW)).clamp(0.0, 1.0)
 }
 
@@ -207,10 +217,14 @@ pub fn rrf(lists: &[(&[MemRid], f64)], cfg: &FusionConfig) -> HashMap<MemRid, f6
 /// The fusion of a recall (round 47, AM-ADR-131): L, the vector list's first `size` hits and G as
 /// [`rrf`] always fused them; the vector hits past `size` (a deep call) join as a tail with their
 /// own share, only when no list of the head found them; and `extra` (0: off) fuses the whole vector
-/// list a second time at `extra` times its weight.
-pub fn rrf_deep(l: &[MemRid], v: &[MemRid], g: &[MemRid], size: usize, extra: f64, cfg: &FusionConfig) -> HashMap<MemRid, f64> {
+/// list a second time at `extra` times its weight. A memory's share from G is as strong as the entity
+/// that led to it: what the question names counts in full, the session's focus a little.
+pub fn rrf_deep(l: &[MemRid], v: &[MemRid], g: &[(MemRid, f64)], size: usize, extra: f64, cfg: &FusionConfig) -> HashMap<MemRid, f64> {
     let head = v.len().min(size);
-    let mut fused = rrf(&[(l, cfg.w_lexical), (&v[..head], cfg.w_vector), (g, cfg.w_graph)], cfg);
+    let mut fused = rrf(&[(l, cfg.w_lexical), (&v[..head], cfg.w_vector)], cfg);
+    for (i, (rid, strength)) in g.iter().enumerate() {
+        *fused.entry(*rid).or_default() += strength * cfg.w_graph / (cfg.k + (i + 1) as f64);
+    }
     for (i, rid) in v.iter().enumerate() {
         let share = cfg.w_vector / (cfg.k + (i + 1) as f64);
         if i >= head {
@@ -320,9 +334,12 @@ mod tests {
     #[test]
     fn the_vector_tail_adds_without_reordering() {
         let cfg = FusionConfig::default();
-        let (l, g) = ([MemRid(1), MemRid(2)], [MemRid(5)]);
+        let (l, g) = ([MemRid(1), MemRid(2)], [(MemRid(5), 1.0)]);
         let deep = [MemRid(2), MemRid(3), MemRid(1), MemRid(4)];
-        let head = rrf(&[(&l, cfg.w_lexical), (&deep[..2], cfg.w_vector), (&g, cfg.w_graph)], &cfg);
+        let head = rrf(
+            &[(&l, cfg.w_lexical), (&deep[..2], cfg.w_vector), (&[MemRid(5)], cfg.w_graph)],
+            &cfg,
+        );
         assert_eq!(
             rrf_deep(&l, &deep[..2], &g, 50, 0.0, &cfg),
             head,
