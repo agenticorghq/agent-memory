@@ -60,8 +60,10 @@ answers, recall still returns nothing. No threshold and no kind of question is i
 | 14 older persona sets, `verifier-v4.3-multilingual`, passed of 1,936 | 1,777 | 1,783 (6 fixed, 0 broken) |
 | 14 older persona sets, `verifier-v4.3`, passed of 1,936 | 1,820 | 1,830 (10 fixed, 0 broken) |
 | absent questions answered there, multilingual / English | 51 / 24 | 51 / 24 |
-| tokens of a recall there, median / mean | 81 / 116 | 120 / 205 |
-| time of a recall there, median | 16.5 ms | 16.0 ms |
+| [third blind set](../../../../../docs/plans/persona/v22-blind-3-results.md), scored once, multilingual / English, passed of 352 | 212 / 201 | 229 / 213 (none broken) |
+| questions without an answer that were answered there, of 128 | 74 / 69 | 74 / 69 |
+| tokens of a recall on the older persona sets, median / mean | 81 / 116 | 120 / 205 |
+| time of a recall on them, median | 16.5 ms | 16.0 ms |
 | complete evidence of LongMemEval at the default 1,000 tokens, of 99 | not run | 86 |
 
 The persona sets pass a check when the right memories are among those returned, so returning more can only help there; the number to

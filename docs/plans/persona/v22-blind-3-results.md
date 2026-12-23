@@ -34,3 +34,16 @@ with the older sets: this one has far more questions without an answer.
 
 The reports without texts are in the project's shared folder, `blind-set-3/base-74bffec`; `table.py` reads them, so a candidate can be compared
 check by check. They can be made again: a build gives the same counts on every run.
+
+## Related memories after the answer (AM-ADR-134)
+
+`716245c`: the same verifiers, but a Recall that answers now returns the other candidates too, after the answer. Scored once, after the change was final.
+
+| Verifier, verify on read | Passed of 352 | No answer, all 128 | Declined of 208 known | Ordinary, no answer (80) | Same language: found of 32, no answer of 16 | Another language: found of 64, declined, no answer of 32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `verifier-v4.3` | 213 | 69 | 18 | 33 | 22, 12 | 24, 11, 24 |
+| `verifier-v4.3-multilingual` | 229 | 74 | 29 | 51 | 31, 9 | 36, 21, 14 |
+
+12 and 17 more checks pass and none is lost. Which questions are answered and which are declined did not change, only what comes with an
+answer: 7 and 13 of the checks won are facts in another language, where the right memory was a candidate but not the one picked. More memories
+make "found" easier to reach, so compare later candidates with these rows and not with the baseline. Verify on read off is unchanged.
