@@ -35,8 +35,8 @@
 - **Thinner verifiers, same accuracy:** `verifier-v4.3-multilingual` and `verifier-v4.3` are copies of v4.2 with the same six layers and
   a third of the inner units. Recall with `verify_on_read = true` takes 23 ms p50 on AVX2 (35 before), so the goal of 25 is met on an
   idle machine. On the second blind set they pass 311 and 319 of 352 (311 and 318), answer 17 and 8 of 96 absent questions (15 and 9) and
-  decline 10 and 11 of 144 known ones (11 and 8) ([results](docs/plans/v2.2-thinner-verifier.md)). They go first when installed, and
-  their files are **not published yet** either.
+  decline 10 and 11 of 144 known ones (11 and 8) ([results](docs/plans/v2.2-thinner-verifier.md)). They go first when installed, but
+  their files are **not published** either.
 - **At 1M memories with 1M captured messages** Recall with the answer check takes 62 to 65 ms p50 and 81 to 85 ms p95, from about
   860 and 1,090 ([numbers](crates/agent-memory-testkit/external-results/v22-1m-messages/README.md)). The store ranks words itself
   (`store-sqlite/src/ranked.rs`, FTS5's scores to the last bit), and message search has its own rule for common words.
@@ -45,8 +45,8 @@
   On the [second blind set](docs/plans/persona/v22-blind-2-results.md) the multilingual one answers 15 (was 19) of 96 questions without an
   answer and declines 11 (was 9) of 144 known ones; the English one 9 (was 8) and 8 (was 13). The goal of 0 wrong answers is still missed.
   They also tell questions from tasks and labels in any language; the English word lists for that are gone, which costs the published
-  `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not published
-  yet**: without them the daemon uses the published verifiers.
+  `verifier-v4` some comparisons of dates. With `verify_on_read = false` nothing improves. **The model files are not
+  published**: without them the daemon uses an older verifier, or none.
 - **A large recall is for reading:** with the verifier on, Recall returned at most 3 memories even when 200 were asked for,
   and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
@@ -66,7 +66,10 @@
 - **How to answer less without knowing:** training on the same question with a memory that answers it and with nearly the same one that does not
   ([method and numbers](docs/plans/v2.2-contrast.md)). On development sets English v4.3 goes from 48 to 39 of 220 wrong answers and from 24 to 17 of 512
   in the older sets, and declines no more. No verifier of this kind is installed yet: the one to install starts from commercially usable data.
-- **Next:** publish `verifier-v4.4-multilingual`, `verifier-v4.5-multilingual`, `verifier-v4.2` and `verifier-v4.3`. Then fewer answers that
+- **Verifiers v4.2 to v4.5 will not be published.** Everything here is to be released under Apache 2.0, and MS MARCO is behind every verifier up to
+  now, XNLI also behind the multilingual ones: both allow non-commercial use only. The model release `models-v2.1-alpha` is being withdrawn for the same
+  reason. The embedder still comes from Hugging Face by itself.
+- **Next:** train the verifiers again, from data that anyone may use commercially, and publish them together with the curator. Then fewer answers that
   memory does not have: on the third blind set the checkers still answer 31 to 41 of 80 ordinary questions without an answer, and only a better teacher can
   change that. Score each finished candidate on the third blind set once, and don't read its texts.
 
@@ -83,7 +86,7 @@
   5. **Production Wiring & 3-Layer Integration Stack (v2.1):**
      - **Conscious `Reconcile` RPC + Subconscious Episode Distillation:** Backward-compatible `rpc Reconcile` across `docs/agent-memory-interfaces.md`, `proto/`, `agent-memory-codegen`, `core`, `cli`, and `sdk`, plus `pipeline::distill` + `[worker] extractor = "curator"` so captured episodes and Claude Code / Codex hook transcripts distill asynchronously on CPU (`0 ms` live write ML).
      - **Zero-Dep `agent-memory mcp` (Stdio) + Standalone HTTPS Streamable HTTP MCP (`POST /mcp`) + Portable Skill:** Stdio MCP JSON-RPC 2.0 server (`crates/agent-memory-cli/src/mcp.rs`, 8 tools + MCP-native `MCP_PRIMER` in `initialize.result.instructions` and `agent-memory://primer` + `--print-config`, I-13 fencing, `0` new crates, Linux ARM64 stripped CLI stays **`1,446,720 B`**!) + opt-in dedicated Streamable HTTP / HTTPS MCP listener directly in `agent-memoryd` (`crates/agent-memory-server/src/mcp_http/`, `[mcp_http]` / `--mcp-http-listen`, `rustls` HTTPS or fail-closed loopback HTTP behind reverse proxies like `cloudflared`, per-agent Bearer isolation supporting both short-lived AMP `amt_` tokens and revocable long-lived `amk_` MCP API keys managed live via `agent-memoryd mcp-key create|list|revoke` with zero restart, per-principal `mcp-session-id`, RFC 9728 discovery, `2024-11-05`..`2026-07-28`) + [skills/agent-memory/SKILL.md](skills/agent-memory/SKILL.md) + [docs/deployment-guide.md](docs/deployment-guide.md).
-     - **Pinned Model Packaging & Auto-Discovery:** `blake3`-pinned manifests for `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4`, `verifier-v3`, `verifier-tiny-v3`, `curator-0.5b-v3-q8`, and `curator-0.5b-v2-q8` in `agent-memory-embed/src/{manifest.rs,cache.rs}`, wired into `agent-memoryd model list|install|gc`, `<data_root>/models/` auto-discovery (`preferred_verifier_dir` & `preferred_curator_dir`), and [tools/package-models.sh](tools/package-models.sh). Pre-built stripped Linux `x86_64`/`aarch64` tarballs ship via `.github/workflows/release-binaries.yml` (`v2.1.0-alpha.8` on `main`; model packs on `models-v2.1-alpha`).
+     - **Pinned Model Packaging & Auto-Discovery:** `blake3`-pinned manifests for `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4`, `verifier-v3`, `verifier-tiny-v3`, `curator-0.5b-v3-q8`, and `curator-0.5b-v2-q8` in `agent-memory-embed/src/{manifest.rs,cache.rs}`, wired into `agent-memoryd model list|install|gc`, `<data_root>/models/` auto-discovery (`preferred_verifier_dir` & `preferred_curator_dir`), and [tools/package-models.sh](tools/package-models.sh). Pre-built stripped Linux `x86_64`/`aarch64` tarballs ship via `.github/workflows/release-binaries.yml` (`v2.1.0-alpha.8` on `main`; model packs were on `models-v2.1-alpha`, which is being withdrawn).
      - **2-vCPU Linux ARM64 Docker Load Trials:** CLI budget **PASS** (`1,446,720 B`, `0.35 ms` Unix / `0.61 ms` TLS p50, `2.4 MiB` RSS); `v3-async` short **beat M19** (`20.49 / 38.65 ms` vs `20.50 / 43.80 ms`, `0` fail, `0` late, `324.0 MiB` peak RSS); `v3-sync` short cleared `< 25 / < 75 ms` (`20.67 / 62.93 ms`, `0` fail, `0` late); single-flight load shedding cut `v3-sync` long p50 `3.7×` (`110.2 → 29.3 ms`).
   6. **Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Verification:**
      - **Strict Host-Token Isolation:** Added `--strict-host-token` & `--token-file <path>` (fail-closed, zero `.agents/` or `.git` scan, live token rotation in CLI & MCP), dropped `agt_` prefix filter for arbitrary `[A-Za-z0-9_-]{1,128}` bank IDs, validated & audited `TokenIssueInput.session`, and fixed admin `Status` + `Call.json_request` error envelopes.
