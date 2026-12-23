@@ -1542,3 +1542,50 @@ The launch was moved from May to September. | When is the launch?; Is the launch
 {N} asked for a window seat. | Where does {N} want to sit?; Which seat did {N} ask for? | Did {N} get a window seat? => {N} got one.; What is {N}'s seat number? => It is 14A.; Where is {N} travelling? => {N} is going to Naples.
 There were no window seats left, so {N} sits on the aisle. | Did {N} get a window seat?; Where will {N} sit? | What is {N}'s seat number? => It is 14C.; When does {N} travel? => {N} travels on the 6th.
 {N} drinks oat milk because dairy upsets the stomach. | Why does {N} drink oat milk?; Should I put cow's milk in {N}'s coffee? | Which brand of oat milk does {N} buy? => It is always Oatly.; Does {N} take sugar? => {N} doesn't take any.; Is {N} allergic to nuts? => Nuts are no problem for {N}.
+
+# What a record says about somebody, often after a change. The question what the record should say has its answer here.
+{N} sent the choir office a correction. Since 4 March {N} has lived in Ystad. | Which town should the choir's list have for {N}?; What does the choir have down as {N}'s place of residence? | Which phone number should the choir's list have for {N}? => The number to use is 555 0171.; In which street does {N} live now? => The new street is Rosengatan.
+{N} updated the profile at the car-sharing service today. The licence is now registered in Gdynia. | Where is {N}'s licence registered, according to the car-sharing service?; Which town should {N}'s car-sharing profile show for the licence? | Which card does the car-sharing service charge for {N}? => They charge the card ending in 1180.
+
+The dive school has received a new form from {N}, who moved to Split on 12 May. | What town do I enter for {N} at the dive school?; Where does {N} live according to the dive school? | What emergency contact do I enter for {N}? => In an emergency they should call {M}.; Which certificate does {N} have, according to the form? => The form says open water.
+A new declaration from {N} reached the lottery club: from now on the winnings go to the account ending in 3306. | Which account should the lottery club use for {N}?; What account does the lottery club have on file for {N}? | Which numbers does {N} play in the lottery club? => {N} always plays the birthdays.
+
+On the registration for the pottery course {N} gave Kaunas as home town. | What home town does the pottery course have for {N}?; Which town is on {N}'s registration for the pottery course? | Has {N} paid for the pottery course? => The fee has been paid.
+{N} corrected the entry for the marathon this morning: the shirt size is now L. | What size is in {N}'s marathon entry? | What time does {N} expect to run in the marathon? => {N} wrote four hours and ten.; Which start number does {N} have in the marathon? => {N} runs with number 2204.
+
+{N} has written to the sailing club: "From 1 June you can reach me in Piran, I have moved." | Which place should the sailing club enter for {N}?; What is {N}'s town in the sailing club's records now? | Which boat does {N} have at the sailing club? => {N} has berth 9, a small yawl.; Does {N} want to stay in the sailing club? => {N} is staying a member.
+{N} asked the landlord to change the name on the doorbell to Moreau. | Which name should be on {N}'s doorbell?; What did {N} ask the landlord to put on the doorbell? | When will the landlord change {N}'s doorbell? => He will do it on Friday.
+
+The school's file on {N} says: lives in Oulu. | Which town goes on the envelope to {N} from the school?; What does the school have as {N}'s home? | Which class is {N}'s child in, according to the school's file? => The child is in class 3a.; When was the school's file on {N} last changed? => The last change was in September.
+HR has changed {N}'s record: head of the paint shop since 1 October. | What job title does HR have for {N}?; What should {N}'s business card say as the position? | What does {N} earn as head of the paint shop? => The pay is 4,300 a month.
+
+The old members' book puts {N} in Bruges. | Where did {N} live according to the old members' book?; Which town does the old members' book give for {N}? | What job does the old members' book give for {N}? => It gives lace maker.; When did {N} join, according to the old members' book? => The entry is from 1987.
+The emergency card at the climbing hall names {M} as the person to call for {N}. | Whom should the climbing hall call if something happens to {N}?; Who is on {N}'s emergency card at the climbing hall? | Which blood group is on {N}'s emergency card? => It says O positive.; What is {M}'s number on {N}'s emergency card? => The number is 555 0126.
+
+The hiking group logged {N}'s notice today: home is Aosta from 15 April onward. | Where does {N} live according to the hiking group? | Which tour did {N} sign up for? => {N} signed up for the lake tour.; Does {N} bring a tent on the hiking trip? => {N} sleeps in {M}'s tent.
+{N} said yes to the newsletter, but in Finnish. | In which language should {N} get the newsletter?; Does {N} want the newsletter? | How often does {N} get the newsletter? => It comes once a month.; To which address does {N}'s newsletter go? => It goes to {N}'s work address.
+
+{N} first registered with the museum friends as living in Delft. | Which town did {N} first give the museum friends?; What was {N}'s first address in the museum friends' records, which town? | How much does {N} give the museum friends each year? => It is 80 a year.; Who brought {N} to the museum friends? => {M} brought {N} along.
+The tenant list was corrected on Tuesday: {N} is in flat 12, not in flat 21. | Which flat is {N} in, according to the tenant list?; Which flat number was wrong for {N}? | Who corrected the tenant list? => {M} noticed the mistake.; How many people live in {N}'s flat? => There are three of them.
+
+On the consent form for the trip {N} listed Tromsø as the town of residence. | Which town did {N} give on the consent form?; What do I copy from the consent form as {N}'s town? | Who signed the consent form for {N}? => {M} signed it.
+{N} would like the certificate sent to the parents' place in Évora. | To which town should {N}'s certificate go?; Where do {N}'s parents live? | What is the certificate that {N} wants sent? => It is the one from the first-aid course.; When will {N}'s certificate be sent? => It goes out on Monday.
+
+{N} is no longer at Mill Lane; the post office forwards everything to Hythe. | To which town does the post office forward {N}'s mail?; Where does {N}'s post go now? | Until when does the post office forward {N}'s mail? => The order runs until Christmas.; What does the forwarding cost {N}? => It costs 26.
+{N} has just resigned as treasurer; {M} keeps the club's books from July. | Who is the club's treasurer from July?; Is {N} still the treasurer? | Why did {N} resign as treasurer? => {N} no longer had the time.; How much money is in the club's account? => It is a little over 6,000.
+
+The riding club got {N}'s amended membership form; it says that {N} has been living in Viborg since August. | What town does {N}'s membership at the riding club show?; Which residence should the riding club record for {N}? | Which horse does {N} ride at the riding club? => {N} rides the grey mare.; Since when has {N} been in the riding club? => {N} joined in 2027.
+
+{N} handed in a change of address at the bank: Schwerin instead of Lübeck. | Which city does the bank have for {N} now?; Which city should no longer be in {N}'s bank details? | At which branch did {N} hand in the change? => It was the branch by the station.; Has the bank confirmed {N}'s change of address? => The bank confirmed it the same day.
+
+{N}, who used to live in Zug, now lives in Chur; the ski club knows. | What does the ski club have as {N}'s town?; Where did {N} live before Chur? | Which bus does {N} take to the ski club? => {N} takes the 7:10.; Did {N} pay the ski club's fee? => The fee is still open.
+
+{N}'s relocation notice is dated 20 November and gives Bari as the new home. | What is {N}'s new home according to the notice?; Which town do I put on {N}'s records after the notice? | Why did {N} move to Bari? => {N} took over a bakery there.
+
+When {N} joined the orchestra, the form said Turku; a note from May says Pori. | Which town is in the orchestra's newest note about {N}?; Which town did {N} give when joining the orchestra? | Which instrument does {N} play in the orchestra? => {N} plays the oboe.; Who wrote the note from May about {N}? => {M} wrote it.
+
+{N} hasn't been in Cork for a while and now signs letters from Galway. | Where does {N} live now?; Is {N} still in Cork? | What does {N} do in Galway? => {N} repairs boats there.
+
+The garden centre's customer card for {N} was reissued with Lucerne as the city. | Which city is on {N}'s customer card?; What does the garden centre list as {N}'s city? | How many points are on {N}'s customer card? => There are 340 points on it.; When was {N}'s first customer card issued? => The first one was from 2025.
+
+According to the library, {N} moved from Tervuren to Leuven in spring. | Which town does the library have for {N}?; Where did {N} live before spring? | How many books does {N} have out at the library? => {N} has five at home.; Does {N} owe the library a fine? => {N} owes 3.20.
