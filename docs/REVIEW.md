@@ -1,10 +1,12 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 53](#round-53-2026-12-23-recall-on-a-busy-server) (Recall on a busy CPU: the threads of a model pass no
+longer wait for a paused one, and a Recall waits for its turn, where it was refused after 100 ms), comes
+first, then
 [round 52](#round-52-2026-12-23-an-answer-brings-what-is-related) (with answer checking on, a large recall
 still gives 113 to 115 right answers of 118, but a default one gave 69, because it returned at most 3
-memories; the answer now comes first and the related memories after it, and a default recall gives 111),
-comes first, then
+memories; the answer now comes first and the related memories after it, and a default recall gives 111), then
 [round 51](#round-51-2026-12-22-a-large-recall-is-for-reading) (with the verifier on, recall returned at
 most 3 memories however many were asked for, so the evidence was in context for 33.9 % of LongMemEval
 questions; a recall of more than 50 no longer picks, and is back at 99.5 %), then
@@ -145,6 +147,21 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 53 (2026-12-23): Recall on a busy server
+
+When other programs keep every core busy, 95 % of Recalls without the answer check should take at most 50 ms. They took
+57 ([numbers](plans/v2.2-results.md#after-v22-recall-on-a-busy-cpu)). A model pass was cut into pieces for several threads,
+which met again after each piece, dozens of times a pass. When Linux paused one of them, the others waited until it
+ran again, which is several milliseconds each time.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-135 | **No thread of a model pass waits for a paused one** (`agent-memory-embed/src/crew.rs`). A pass is a row of steps, and each step has parts that depend only on the step before. Threads take parts. One that finds no part left does an unfinished part again, and the first result counts, which is safe because both are the same to the last bit. So more threads never slow a pass down, and the query model gets one per core up to 4 by default, from 2 (`[embedding] query_threads`). Replaces the rayon pools of the embedder and the verifier. |
+| AM-ADR-136 | **A Recall waits for its turn up to 1 s, or up to the call's own `deadline_ms`.** An agent's store runs three Recalls at once. With 8 clients on 1M memories the others were refused as `busy` after 100 ms, 5 or 6 of 95. Now none is ([results](../crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)). Other reads still wait 100 ms. |
+
+Rejected: waiting a little before doing a part again (no faster), longer time slices from the Linux scheduler (no
+effect), and more than three Recalls at once for an agent, which only share the same cores.
 
 ## Round 52 (2026-12-23): an answer brings what is related
 

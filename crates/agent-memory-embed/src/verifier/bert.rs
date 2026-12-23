@@ -3,11 +3,12 @@
 //! (`tools/train-verifier/distill.py`), so their sizes need not follow from the hidden width.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use agent_memory_core::ports::{EmbedError, VerifierScores};
-use rayon::prelude::*;
 
 use super::LabelMap;
+use crate::crew::{Crew, Pass};
 use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
 use crate::granite::short::{PackedInput, PackedWeight};
 use crate::quant::WeightQuant;
@@ -21,16 +22,6 @@ const PANEL: usize = 6;
 
 /// The rows of a pair, and those of its rows that something is computed for.
 type Queries = (Range<usize>, Range<usize>);
-
-/// What one thread needs, kept between layers.
-#[derive(Default)]
-struct Scratch {
-    xp: PackedInput,
-    ctx: Vec<f32>,
-    proj: Vec<f32>,
-    ffn: Vec<f32>,
-    scores: Vec<f32>,
-}
 
 struct LayerNormWeights {
     gamma: Vec<f32>,
@@ -180,36 +171,14 @@ impl FastBert {
         })
     }
 
-    /// Scores pairs of token and type ids on all threads of the current pool.
+    /// Scores pairs of token and type ids. The rows of all pairs go through each projection together, so
+    /// its weights are read from memory once instead of once per pair, and the threads share these rows
+    /// evenly, wherever a pair ends. Attention stays inside each pair, without padding.
     ///
-    /// With `states`, also adds [`relation::STATES`] rows per pair: the first token after the last
-    /// layer, and the mean of what goes into the last layer and into the one before it.
-    pub(super) fn forward(&self, pairs: &[Encoded], states: Option<&mut Vec<f32>>) -> Vec<VerifierScores> {
-        let threads = rayon::current_num_threads();
-        // One or two pairs would leave threads idle, so these share every layer. With more pairs, waiting for
-        // each other after each layer costs more than it gives.
-        if (1..=threads / 2).contains(&pairs.len()) {
-            return self.pass(pairs, threads, states);
-        }
-        let parts: Vec<(Vec<VerifierScores>, Vec<f32>)> = split(pairs, threads)
-            .into_par_iter()
-            .map(|part| {
-                let mut own = Vec::new();
-                let scores = self.pass(part, 1, states.is_some().then_some(&mut own));
-                (scores, own)
-            })
-            .collect();
-        if let Some(states) = states {
-            parts.iter().for_each(|(_, own)| states.extend_from_slice(own));
-        }
-        parts.into_iter().flat_map(|(scores, _)| scores).collect()
-    }
-
-    /// One pass over `threads` threads. The rows of all pairs go through each projection together, so its
-    /// weights are read from memory once instead of once per pair, and every thread gets as many rows as the
-    /// others, wherever a pair ends. Attention stays inside each pair, without padding.
-    fn pass(&self, pairs: &[Encoded], threads: usize, mut states: Option<&mut Vec<f32>>) -> Vec<VerifierScores> {
-        let (h, a) = (self.hidden, self.heads * self.head_dim);
+    /// Also gives [`relation::STATES`] rows per pair when `states` asks for them: the first token after the
+    /// last layer, and the mean of what goes into the last layer and into the one before it.
+    pub(super) fn forward(self: &Arc<Self>, pairs: &[Encoded], states: bool, crew: &Crew) -> (Vec<VerifierScores>, Vec<f32>) {
+        let h = self.hidden;
         let cap = self.max_pos.saturating_sub(self.pos_offset);
         let mut spans = Vec::with_capacity(pairs.len());
         let mut total = 0usize;
@@ -218,65 +187,35 @@ impl FastBert {
             spans.push(total..total + len);
             total += len;
         }
-        if spans.iter().any(|span| span.is_empty()) {
-            if let Some(states) = &mut states {
-                states.resize(pairs.len() * relation::STATES * h, 0.0);
-            }
-            return vec![VerifierScores::default(); pairs.len()];
+        if pairs.is_empty() || spans.iter().any(|span| span.is_empty()) {
+            let states = if states { pairs.len() * relation::STATES * h } else { 0 };
+            return (vec![VerifierScores::default(); pairs.len()], vec![0.0; states]);
         }
-        let mut x = self.embed(pairs, &spans, total);
-
-        let shares = shares(total, threads);
-        let mut scratch: Vec<Scratch> = shares.iter().map(|_| Scratch::default()).collect();
-        let mut qkv = vec![0.0f32; total * 3 * a];
-        let mut means = [vec![], vec![]];
-        for (li, layer) in self.layers.iter().enumerate() {
-            let left = self.layers.len() - 1 - li;
-            if states.is_some() && left < means.len() {
-                means[left] = spans.iter().flat_map(|s| mean(&x[s.start * h..s.end * h], h)).collect();
-            }
-            let project = |(s, (share, out)): (&mut Scratch, (&Range<usize>, &mut [f32]))| {
-                let own = &x[share.start * h..share.end * h];
-                layer.qkv_w.matmul_single(own, share.len(), out, false, &mut s.xp);
-                for row in out.chunks_exact_mut(3 * a) {
-                    for (v, &b) in row.iter_mut().zip(&layer.qkv_b) {
-                        *v += b;
+        let first = Rows {
+            x: Arc::new(self.embed(pairs, &spans, total)),
+            qkv: Vec::new(),
+            means: Vec::new(),
+        };
+        let score = Score {
+            model: self.clone(),
+            spans,
+            total,
+            states,
+        };
+        crew.run(score, first, |last| {
+            let n = pairs.len();
+            let mut states = Vec::new();
+            if let [before, input] = last.means.as_slice() {
+                for i in 0..n {
+                    for rows in [last.x.as_slice(), input.as_slice(), before.as_slice()] {
+                        states.extend_from_slice(&rows[i * h..(i + 1) * h]);
                     }
                 }
-            };
-            let parts: Vec<_> = shares.iter().zip(cut(&mut qkv, &shares, 3 * a)).collect();
-            scratch.par_iter_mut().zip(parts).for_each(project);
-
-            if left == 0 {
-                // Only the first token of each pair is read after the last layer.
-                let first: Vec<Queries> = spans.iter().map(|s| (s.clone(), s.start..s.start + 1)).collect();
-                x = spans.iter().flat_map(|s| &x[s.start * h..(s.start + 1) * h]).copied().collect();
-                self.mix(layer, &qkv, &first, &mut x, &mut scratch[0]);
-            } else {
-                let parts: Vec<_> = shares.iter().zip(cut(&mut x, &shares, h)).collect();
-                scratch.par_iter_mut().zip(parts).for_each(|(s, (share, x))| {
-                    let own = |span: &Range<usize>| span.start.max(share.start)..span.end.min(share.end);
-                    let queries: Vec<Queries> = spans
-                        .iter()
-                        .map(|span| (span.clone(), own(span)))
-                        .filter(|q| !q.1.is_empty())
-                        .collect();
-                    self.mix(layer, &qkv, &queries, x, s);
-                });
             }
-        }
-
-        let n = spans.len();
-        if let Some(states) = &mut states {
-            for i in 0..n {
-                for rows in [&x, &means[0], &means[1]] {
-                    states.extend_from_slice(&rows[i * h..(i + 1) * h]);
-                }
-            }
-        }
-        let mut pooled = vec![0.0f32; n * h];
-        self.pool_w.matmul_single(&x, n, &mut pooled, false, &mut scratch[0].xp);
-        pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect()
+            let mut pooled = vec![0.0f32; n * h];
+            self.pool_w.matmul_single(&last.x, n, &mut pooled, false, &mut PackedInput::new());
+            (pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect(), states)
+        })
     }
 
     /// The rows that go into the first layer.
@@ -304,17 +243,15 @@ impl FastBert {
 
     /// What follows the projections in `layer`, for the rows `x` of `queries`: attention over the whole of each
     /// one's pair, then the feed-forward block.
-    fn mix(&self, layer: &BertLayer, qkv: &[f32], queries: &[Queries], x: &mut [f32], s: &mut Scratch) {
+    fn mix(&self, layer: &BertLayer, qkv: &[f32], queries: &[Queries], x: &mut [f32]) {
         let (h, a) = (self.hidden, self.heads * self.head_dim);
         let n = x.len() / h;
-        s.ctx.clear();
-        s.ctx.resize(n * a, 0.0);
-        s.proj.resize(n * h, 0.0);
-        s.ffn.resize(n * self.inter, 0.0);
+        let mut xp = PackedInput::new();
+        let mut ctx = vec![0.0f32; n * a];
+        let mut scores = vec![0.0f32; queries.iter().map(|q| q.0.len()).max().unwrap_or(0)];
         let mut at = 0;
         for (span, rows) in queries {
             let own = &qkv[span.start * 3 * a..span.end * 3 * a];
-            s.scores.resize(s.scores.len().max(span.len()), 0.0);
             math::run(Attention {
                 q: own,
                 q_stride: 3 * a,
@@ -329,24 +266,24 @@ impl FastBert {
                 head_dim: self.head_dim,
                 scale: (self.head_dim as f32).powf(-0.5),
                 half_window: None,
-                out: &mut s.ctx[at * a..(at + rows.len()) * a],
-                scores: &mut s.scores,
+                out: &mut ctx[at * a..(at + rows.len()) * a],
+                scores: &mut scores,
             });
             at += rows.len();
         }
-        let (proj, ffn) = (&mut s.proj[..n * h], &mut s.ffn[..n * self.inter]);
-        layer.out_w.matmul_single(&s.ctx, n, proj, false, &mut s.xp);
-        add_residual(x, proj, &layer.out_b);
+        let (mut proj, mut ffn) = (vec![0.0f32; n * h], vec![0.0f32; n * self.inter]);
+        layer.out_w.matmul_single(&ctx, n, &mut proj, false, &mut xp);
+        add_residual(x, &proj, &layer.out_b);
         layer.attn_ln.apply_in_place(x);
 
-        layer.inter_w.matmul_single(x, n, ffn, false, &mut s.xp);
+        layer.inter_w.matmul_single(x, n, &mut ffn, false, &mut xp);
         math::run(Activate {
             act: Act::GeluErf,
-            rows: ffn,
+            rows: &mut ffn,
             bias: Some(&layer.inter_b),
         });
-        layer.down_w.matmul_single(ffn, n, proj, false, &mut s.xp);
-        add_residual(x, proj, &layer.down_b);
+        layer.down_w.matmul_single(&ffn, n, &mut proj, false, &mut xp);
+        add_residual(x, &proj, &layer.down_b);
         layer.out_ln.apply_in_place(x);
     }
 
@@ -373,6 +310,97 @@ impl FastBert {
     }
 }
 
+/// One pass over a batch of pairs, two steps per layer: the projections of all rows, then the rest.
+struct Score {
+    model: Arc<FastBert>,
+    /// The rows of each pair.
+    spans: Vec<Range<usize>>,
+    total: usize,
+    /// Whether to keep the means that [`FastBert::forward`] describes.
+    states: bool,
+}
+
+struct Rows {
+    x: Arc<Vec<f32>>,
+    /// The projections of `x`, after the first step of a layer.
+    qkv: Vec<f32>,
+    means: Vec<Arc<Vec<f32>>>,
+}
+
+impl Pass for Score {
+    type State = Rows;
+
+    fn parts(&self, step: usize, _: &Rows, most: usize) -> usize {
+        let steps = 2 * self.model.layers.len();
+        match step {
+            // Only the first token of each pair is read after the last layer.
+            _ if step + 1 == steps => 1,
+            _ if step < steps => shares(self.total, most).len(),
+            _ => 0,
+        }
+    }
+
+    fn part(&self, step: usize, s: &Rows, part: usize, of: usize) -> Vec<f32> {
+        let (m, layer) = (&self.model, &self.model.layers[step / 2]);
+        let (h, stride) = (m.hidden, 3 * m.heads * m.head_dim);
+        if step + 1 == 2 * m.layers.len() {
+            let first: Vec<Queries> = self.spans.iter().map(|s| (s.clone(), s.start..s.start + 1)).collect();
+            let mut x: Vec<f32> = first
+                .iter()
+                .flat_map(|(_, row)| &s.x[row.start * h..row.end * h])
+                .copied()
+                .collect();
+            m.mix(layer, &s.qkv, &first, &mut x);
+            return x;
+        }
+        let share = shares(self.total, of).swap_remove(part);
+        let rows = &s.x[share.start * h..share.end * h];
+        if step % 2 == 0 {
+            let mut out = vec![0.0f32; share.len() * stride];
+            layer
+                .qkv_w
+                .matmul_single(rows, share.len(), &mut out, false, &mut PackedInput::new());
+            for row in out.chunks_exact_mut(stride) {
+                for (v, &b) in row.iter_mut().zip(&layer.qkv_b) {
+                    *v += b;
+                }
+            }
+            return out;
+        }
+        let own = |span: &Range<usize>| span.start.max(share.start)..span.end.min(share.end);
+        let queries: Vec<Queries> = self
+            .spans
+            .iter()
+            .map(|span| (span.clone(), own(span)))
+            .filter(|q| !q.1.is_empty())
+            .collect();
+        let mut x = rows.to_vec();
+        m.mix(layer, &s.qkv, &queries, &mut x);
+        x
+    }
+
+    fn next(&self, step: usize, s: &Rows, parts: Vec<Vec<f32>>) -> Rows {
+        let (rows, mut means) = (parts.concat(), s.means.clone());
+        if step % 2 == 1 {
+            return Rows {
+                x: Arc::new(rows),
+                qkv: Vec::new(),
+                means,
+            };
+        }
+        if self.states && step / 2 + 2 >= self.model.layers.len() {
+            let h = self.model.hidden;
+            let mean = |span: &Range<usize>| mean(&s.x[span.start * h..span.end * h], h);
+            means.push(Arc::new(self.spans.iter().flat_map(mean).collect()));
+        }
+        Rows {
+            x: s.x.clone(),
+            qkv: rows,
+            means,
+        }
+    }
+}
+
 /// `x += rows + bias` for every row of `bias.len()`.
 fn add_residual(x: &mut [f32], rows: &[f32], bias: &[f32]) {
     for (dst, row) in x.chunks_exact_mut(bias.len()).zip(rows.chunks_exact(bias.len())) {
@@ -396,39 +424,13 @@ fn mean(rows: &[f32], h: usize) -> Vec<f32> {
 /// Token ids and type ids of one pair.
 pub(super) type Encoded = (Vec<u32>, Vec<u32>);
 
-/// Cuts `pairs` into runs of about `total / parts` tokens each.
-fn split(pairs: &[Encoded], parts: usize) -> Vec<&[Encoded]> {
-    let total: usize = pairs.iter().map(|p| p.0.len()).sum();
-    let mut out = Vec::with_capacity(parts);
-    let (mut start, mut seen) = (0, 0);
-    for (i, pair) in pairs.iter().enumerate() {
-        seen += pair.0.len();
-        if seen * parts >= total * (out.len() + 1) {
-            out.push(&pairs[start..=i]);
-            start = i + 1;
-        }
-    }
-    out
-}
-
-/// Cuts `rows` rows into as even shares as whole panels allow, at most one for each thread.
-fn shares(rows: usize, threads: usize) -> Vec<Range<usize>> {
+/// Cuts `rows` rows into at most `most` shares, as even as whole panels allow.
+fn shares(rows: usize, most: usize) -> Vec<Range<usize>> {
     let panels = rows.div_ceil(PANEL);
-    let n = threads.clamp(1, panels.max(1));
+    let n = most.clamp(1, panels.max(1));
     (0..n)
         .map(|i| (panels * i / n * PANEL).min(rows)..(panels * (i + 1) / n * PANEL).min(rows))
         .collect()
-}
-
-/// The rows of width `width` that belong to each share.
-fn cut<'a>(mut rows: &'a mut [f32], shares: &[Range<usize>], width: usize) -> Vec<&'a mut [f32]> {
-    let mut out = Vec::with_capacity(shares.len());
-    for share in shares {
-        let (own, rest) = std::mem::take(&mut rows).split_at_mut(share.len() * width);
-        out.push(own);
-        rows = rest;
-    }
-    out
 }
 
 #[cfg(test)]
@@ -448,19 +450,6 @@ mod tests {
                 assert_eq!(all, (0..rows).collect::<Vec<_>>());
                 let sizes: Vec<usize> = shares.iter().map(|s| s.len().div_ceil(PANEL)).collect();
                 assert!(sizes.iter().max().unwrap() - sizes.iter().min().unwrap() <= 1, "{sizes:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_split_keeps_every_pair_in_order_and_makes_no_more_runs_than_asked() {
-        let pair = |len: usize| (vec![len as u32; len], vec![0; len]);
-        for lens in [vec![9], vec![9, 9], vec![100, 3, 3, 3], vec![3, 3, 3, 100], vec![20; 7]] {
-            let pairs: Vec<Encoded> = lens.iter().map(|&n| pair(n)).collect();
-            for parts in 1..6 {
-                let runs = split(&pairs, parts);
-                assert!(runs.len() <= parts && runs.iter().all(|r| !r.is_empty()), "{lens:?} in {parts}");
-                assert_eq!(runs.concat(), pairs, "{lens:?} in {parts}");
             }
         }
     }

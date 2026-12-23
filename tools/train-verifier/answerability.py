@@ -14,6 +14,9 @@ answer. This script adds such pairs and keeps the rest of the model where it was
     of the paragraph that is closest to the question and does not answer it.
   * The same statement about something else: `answerability/siblings.txt`, another person in the
     handwritten items, and another name in the public ones.
+  * All of this again with the question in another language than the statement: translated statements
+    (`answerability/across.txt`, `siblings-across.txt`) and the question of another translation of SQuAD.
+    Without pairs that do answer, a change of language becomes a sign of "no answer".
 
 A third part teaches the verifier to tell what kind of request a query is, in any language: a bare
 label, a question, a comparison of dates or a request to browse (which a plain statement also is). Recall
@@ -44,7 +47,7 @@ from safetensors.torch import load_file, save_file
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_cosine_schedule_with_warmup
 
 import train as base
-from public_data import SENTENCES, parquet
+from public_data import SENTENCES, parquet, squad_es
 
 HERE = Path(__file__).parent / "answerability"
 ABSENT, SUPPORTS = 0, 1
@@ -87,9 +90,11 @@ WHEN = re.compile(r"^(when|what (day|date|year)|which day|since when|how long ag
 
 
 def handwritten(items, names, copies: int, rng: random.Random):
-    rows = []
-    texts = [t for _, t, _, _ in items]
+    rows, by = [], defaultdict(list)
+    for lang, text, _, _ in items:
+        by[lang].append(text)
     for lang, text, yes, no in items:
+        texts = by[lang]  # Of one language: a statement in another one must not be a sign of "no answer".
         for _ in range(copies):
             n, m = rng.sample(names, 2)
             fill = lambda s: s.replace("{N}", n).replace("{M}", m)
@@ -141,6 +146,53 @@ def siblings(langs, names, others, copies: int, rng: random.Random):
     return rows
 
 
+def translated(items):
+    """The handwritten items with the statement in another language than its questions, by the two languages."""
+    of, by = defaultdict(list), defaultdict(list)
+    for item in items:
+        of[item[0]].append(item)
+    for line in (HERE / "across.txt").read_text().splitlines():
+        if not line.startswith("#"):
+            source, to, text = line.split(" | ")
+            lang, n = source.split()
+            by[lang, to].append((lang, text, *of[lang][int(n) - 1][2:]))
+    return by
+
+
+def siblings_across(names, copies: int, rng: random.Random):
+    """As `siblings`, with a question in one language and the statement in another."""
+    rows, order = [], ["en", "es", "pt"]
+    text = "\n".join(l for l in (HERE / "siblings-across.txt").read_text().splitlines() if not l.startswith("#"))
+    for block in text.strip().split("\n\n"):
+        parts = {k: v for k, v in (line.split(" | ", 1) for line in block.splitlines())}
+        things, values = ([t.split(" = ") for t in parts[k].split("; ")] for k in "XV")
+        said, asked = ({l: parts[l].split(" | ")[i].split("; ") for l in order} for i in (0, 1))
+        for _ in range(copies * 8):
+            (x, y), (v, w), (a, b) = rng.sample(things, 2), rng.sample(values, 2), rng.sample(range(3), 2)
+            n, m = rng.sample(names, 2)
+
+            def fill(s, lang, thing, value=None):
+                s = s.replace("{X}", thing[lang]).replace("{V}", value[lang] if value else "").replace("{N}", n).replace("{M}", m)
+                return re.sub(r"\w", lambda c: c[0].upper(), s, count=1)
+
+            s = rng.choice(said[order[b]])
+            q = fill(rng.choice(asked[order[a]]), a, x)[: -1 if rng.random() < 0.15 else None]
+            rows += [(q, fill(s, b, x, v), SUPPORTS), (q, fill(s, b, y, w), ABSENT)]
+    return rows
+
+
+def asked_in(rows, others):
+    """The rows that `others`, a translation with the same ids, has too, with the question from there."""
+    question = {r["id"]: r["question"] for r in others}
+    return [r | {"question": question[r["id"]], "own": r["question"]} for r in rows if r["id"] in question]
+
+
+def across_languages(text: str, question: str):
+    """SQuAD with the text in one language and the question in another."""
+    of = {"en": lambda: parquet("rajpurkar/squad_v2"), "es": squad_es, "pt": lambda: parquet("nunorc/squad_v1_pt")}
+    return asked_in(of[text](), of[question]())
+
+
 def comparisons(langs, names, copies: int, rng: random.Random):
     """Which of two events came first: each event says its part, both together say it all (`compare` in
     `decision/verify.rs`). With one of the two and another event, the question stays open.
@@ -181,8 +233,9 @@ def cut(sentence: str, at: int, answer: str) -> str:
     return re.sub(r"\s+([,.;:)])", r"\1", re.sub(r"\s{2,}", " ", re.sub(r"\(\s*\)", "", out))).strip()
 
 
-def cut_answers(rows, limit: int, rng: random.Random):
-    """Pairs of a question with its sentence, with and without the answer in it."""
+def cut_answers(rows, limit: int, rng: random.Random, more: float = 0.5):
+    """Pairs of a question with its sentence, with and without the answer in it. `more` is the share that also
+    has the sentence before it: a memory can have more than one, with "she" or "it" in the second."""
     by_sentence = defaultdict(list)
     for r in rows:
         if not r["answers"]["text"]:
@@ -193,18 +246,21 @@ def cut_answers(rows, limit: int, rng: random.Random):
             continue
         at, s = found
         if 30 <= len(s) <= 300 and s.count(answer) == 1 and s[start - at :].startswith(answer) and len(answer) < 0.5 * len(s):
-            by_sentence[s].append((r["question"].strip(), start - at, answer))
+            before = SENTENCES.split(r["context"][:at].strip())[-1]
+            by_sentence[s].append((r["question"].strip(), start - at, answer, before))
     out = []
     keys = list(by_sentence)
     rng.shuffle(keys)
     for s in keys:
         qs = by_sentence[s]
-        q, at, answer = rng.choice(qs)
+        q, at, answer, before = rng.choice(qs)
         short = cut(s, at, answer)
-        out += [(q, s, SUPPORTS), (q, short, ABSENT)]
+        lead = more and rng.random() < more and 0 < len(before) <= 200 and answer.lower() not in before.lower()
+        lead = before + " " if lead else ""
+        out += [(q, lead + s, SUPPORTS), (q, lead + short, ABSENT)]
         others = [o for o in qs if o[2] in short and o[2] != answer and o[2] not in answer and answer not in o[2]]
         if others:
-            out.append((rng.choice(others)[0], short, SUPPORTS))
+            out.append((rng.choice(others)[0], lead + short, SUPPORTS))
         if len(out) >= limit:
             break
     return out
@@ -250,7 +306,7 @@ def near_misses(rows, limit: int, rng: random.Random):
         q, texts = r["question"].strip(), r["answers"]["text"]
         if not texts:
             if len(no) < limit // 4:
-                no.append((q, closest(q, SENTENCES.split(r["context"])), ABSENT))
+                no.append((q, closest(r.get("own", q), SENTENCES.split(r["context"])), ABSENT))
             continue
         found = sentence_at(r["context"], r["answers"]["answer_start"][0])
         if not found or not 30 <= len(found[1]) <= 300:
@@ -260,7 +316,7 @@ def near_misses(rows, limit: int, rng: random.Random):
         elif len(no) < limit // 2:
             rest = [s for s in SENTENCES.split(r["context"]) if len(s) >= 30 and s != found[1] and texts[0].lower() not in s.lower()]
             if rest:
-                no.append((q, closest(q, rest), ABSENT))
+                no.append((q, closest(r.get("own", q), rest), ABSENT))
     return no + yes
 
 
@@ -450,9 +506,11 @@ def main():
     ap.add_argument("--cut", type=int, default=24000, help="cut-answer pairs in all")
     ap.add_argument("--near", type=int, default=6000, help="near misses and answers in all")
     ap.add_argument("--renamed", type=int, default=8000, help="pairs with another name in all")
+    ap.add_argument("--across", type=float, default=0.5, help="pairs across languages, as a share of those within one")
     ap.add_argument("--old", type=int, default=12000, help="pairs of the older training data in all")
     ap.add_argument("--pairs", type=int, default=8000, help="pairs of statements without a label in all")
     ap.add_argument("--keep", type=float, default=3.0, help="weight of the starting checkpoint's answers on the older data")
+    ap.add_argument("--known", action="store_true", help="--base already knows this within a language, so its answers count for all but the pairs across languages")
     ap.add_argument("--copies", type=int, default=6, help="times each handwritten item is used, with other names")
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
@@ -480,6 +538,22 @@ def main():
         print(f"{repo}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
         new += got + near + other
 
+    across = []
+    if multi and args.across:
+        n = lambda k: int(k * args.across)
+        own = [r for group in translated(items).values() for r in handwritten(group, NAMES, n(args.copies), rng)]
+        alike = siblings_across(NAMES, n(2 * args.copies), rng)
+        print(f"across languages: {len(own)} pairs with translated statements, {len(alike)} about things of a kind", flush=True)
+        across += own + alike
+        pairs = [(a, b) for a in langs for b in langs if a != b]
+        for a, b in pairs:
+            rows = across_languages(a, b)
+            got = cut_answers(rows, n(args.cut) // len(pairs), rng)
+            near = near_misses(rows, n(args.near) // len(pairs), rng)
+            other = renamed(rows, n(args.renamed) // len(pairs), rng)
+            print(f"SQuAD, text {a} question {b}: {len(got)} with cut answers, {len(near)} near misses and answers, {len(other)} renamed", flush=True)
+            across += got + near + other
+
     asked = intents(langs, items, public, asked, rng)
     print(f"kinds of request: {len(asked)} queries", flush=True)
     new += asked
@@ -490,22 +564,32 @@ def main():
     if multi:
         # No XNLI here, although `train.py` uses it: its licence is non-commercial (CC BY-NC 4.0).
         old += base.generate_multilingual_memory_pairs(rng, n // 4 + n // 8)
+    if args.known:
+        old, new = new + old, []
+    new += across
     # From here on there is no label, only what the starting checkpoint says.
     unlabelled = [p for rows in public for p in statement_pairs(rows, args.pairs // len(public), rng)]
     print(f"older data {len(old)} pairs, {len(unlabelled)} pairs of statements", flush=True)
+    public.clear()  # 3 GB
 
     dev = [i for i in read_items(HERE / "dev.txt") if i[0] in langs]
     dev_rows = {l: handwritten([i for i in dev if i[0] == l], DEV_NAMES, 1, random.Random(1)) for l in langs}
     if multi:
         for l in ("es", "de"):
-            dev_rows[f"xquad-{l}"] = cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2))
-    dev_rows["squad-dev"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2))
+            dev_rows[f"xquad-{l}"] = cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2), 0)
+        # Text and question in two languages. German is in none of the question sets, so it shows what carries over.
+        for a, b in (("en", "es"), ("es", "en"), ("en", "de")):
+            rows = asked_in(*(parquet("google/xquad", f"xquad.{l}", "validation") for l in (a, b)))
+            dev_rows[f"{b} asks {a}"] = cut_answers(rows, 600, random.Random(2), 0)
+    dev_rows["squad-dev"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 0)
+    dev_rows["two of them"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 1)
     pool = {"pool B en": base.generate_disjoint_supersedes_eval(random.Random(1041))}
     if multi:
         pool["pool B es/pt"] = base.generate_disjoint_multilingual_eval(random.Random(2041))
 
     tok = AutoTokenizer.from_pretrained(args.base)
-    model = AutoModelForSequenceClassification.from_pretrained(args.base).float()
+    # "eager" attention and bf16 make a step on a CPU nearly twice as fast.
+    model = AutoModelForSequenceClassification.from_pretrained(args.base, attn_implementation="eager").float()
     if model.config.num_labels != len(base.LABELS):
         raise SystemExit("the starting checkpoint needs five classes")
 
@@ -524,7 +608,7 @@ def main():
     labels = torch.tensor([r[2] for r in rows])
     is_old = torch.arange(len(rows)) >= len(new)
     labels[len(new) + len(old) :] = -100
-    # The word vectors stay as they are: 435 statements say nothing about most of the vocabulary.
+    # The word vectors stay as they are: a few hundred statements say nothing about most of the vocabulary.
     for p in model.base_model.embeddings.parameters():
         p.requires_grad_(False)
     params = [p for p in model.parameters() if p.requires_grad]
@@ -537,7 +621,8 @@ def main():
         model.train()
         total = 0.0
         for step, idx in enumerate(batches(encoded, args.batch_size, rng), 1):
-            logits = model(**pad(encoded, idx, tok.pad_token_id)).logits
+            with torch.autocast("cpu", torch.bfloat16):
+                logits = model(**pad(encoded, idx, tok.pad_token_id)).logits.float()
             loss = torch.nn.functional.cross_entropy(logits, labels[idx], label_smoothing=0.02, reduction="sum") / len(idx)
             keep = is_old[idx]
             if keep.any():

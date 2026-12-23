@@ -7,6 +7,7 @@ in a rotating order, so a noisy machine slows all of them alike. Models: ~/.cach
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import itertools
 import json
 import os
@@ -39,7 +40,8 @@ class Daemon:
         self.name, rest = spec.split("=", 1)
         self.binary, *options = rest.split(",")
         options = dict(o.split("=", 1) for o in options)
-        threads, verifier = options.get("threads", "2"), options.get("verifier", args.verifier)
+        verifier = options.get("verifier", args.verifier)
+        threads = f"query_threads = {options['threads']}" if "threads" in options else ""
         self.work = tempfile.TemporaryDirectory()
         root = Path(self.work.name)
         for name in ("data", "config", "state", "run"):
@@ -51,7 +53,7 @@ class Daemon:
         )
         config = root / "config.toml"
         config.write_text(
-            f"[embedding]\nquery_threads = {threads}\n[recall]\nverify_on_read = {str(args.sync).lower()}\n"
+            f"[embedding]\n{threads}\n[recall]\nverify_on_read = {str(args.sync).lower()}\n"
             f'verifier_model_dir = "{MODELS / verifier}"\n'
         )
         subprocess.run([self.binary, "init"], env=self.env, capture_output=True, check=True)
@@ -76,8 +78,12 @@ class Daemon:
         for i in range(8):
             self.call("recall", f"warm {i}", "--agent", self.agent)
 
-    def ask(self, question):
-        reply = json.loads(self.call("recall", question, "--agent", self.agent))
+    def ask(self, questions):
+        with ThreadPoolExecutor(len(questions)) as clients:
+            for reply in clients.map(lambda q: self.call("recall", q, "--agent", self.agent), questions):
+                self.note(json.loads(reply))
+
+    def note(self, reply):
         self.ms.append(reply["meta"]["elapsed_ms"])
         self.answers.append([m.get("text") for m in reply["data"].get("memories", [])])
         for reason in reply["meta"].get("degraded", []):
@@ -99,8 +105,9 @@ def main():
     parser.add_argument("--load", type=int, default=0, help="spinning processes beside the daemons")
     parser.add_argument("--nice", type=int, default=0, help="niceness of that load")
     parser.add_argument("--rounds", type=int, default=2, help="times 40 questions")
+    parser.add_argument("--clients", type=int, default=1, help="how many ask a daemon at once")
     parser.add_argument("--unmarked", action="store_true", help="ask without question marks")
-    parser.add_argument("--verifier", default="verifier-v4.1-multilingual")
+    parser.add_argument("--verifier", default="verifier-v4.5-multilingual")
     args = parser.parse_args()
     daemons, load = [Daemon(spec, args) for spec in args.daemons], []
     try:
@@ -113,8 +120,9 @@ def main():
             for i, question in enumerate(QUESTIONS):
                 first = (i + turn) % len(daemons)
                 question = question.rstrip("?") + (f" ({turn})" if turn else "") + ("" if args.unmarked else "?")
+                asked = [question] + [f"[{c}] {question}" for c in range(1, args.clients)]
                 for daemon in daemons[first:] + daemons[:first]:
-                    daemon.ask(question)
+                    daemon.ask(asked)
         for daemon in daemons:
             daemon.report(daemons[0])
     finally:

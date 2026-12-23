@@ -35,11 +35,12 @@ Install the pinned local CPU models into the server's content-addressed cache (`
 agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
 
 # System-1 5-class decision encoder:
-# - `verifier-v4.3-multilingual` (229 MB tar) and `verifier-v4.3` (68 MB): thinner copies of v4.2, as accurate and nearly
-#   twice as fast. Not published yet. Results: docs/plans/v2.2-thinner-verifier.md
-# - `verifier-v4.2-multilingual` (253 MB tar) and `verifier-v4.2` (92 MB): answer fewer questions that memory
-#   cannot answer, and tell questions from labels and tasks in any language. Same size and speed as v4.1 and v4.
-#   Not published yet. Results: docs/plans/v2.2-answerability-results.md
+# - `verifier-v4.5-multilingual` (229 MB tar) and `verifier-v4.3` (English, 68 MB): thinner copies of the next two, as
+#   accurate and nearly twice as fast. Not published yet. Results: docs/plans/v2.2-thinner-verifier.md
+# - `verifier-v4.4-multilingual` (253 MB tar) and `verifier-v4.2` (English, 92 MB): answer fewer questions that memory
+#   cannot answer, and tell questions from labels and tasks in any language. The multilingual one also answers
+#   questions in another language than the memory. Same size and speed as v4.1 and v4. Not published yet.
+#   Results: docs/plans/v2.2-answerability-results.md and docs/plans/v2.2-across-languages.md
 # - `verifier-v4.1-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; calibrated from `verifier-v4`, 166/176 blind m19-independent + 100% ES/PT Pool B; native EN/ES/PT/FR/DE + 100 languages)
 # - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
 # - `verifier-tiny-v3` (17.5 MiB, ultra-light edge CPU)
@@ -50,7 +51,7 @@ agent-memoryd model install --name verifier-v4.1-multilingual --from ~/.cache/ag
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.3-multilingual` (falling back to `verifier-v4.2-multilingual`, `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.3`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
+When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.5-multilingual` (falling back to `verifier-v4.4-multilingual`, `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.3`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -110,10 +111,12 @@ already held. Rules, external and pinned memories, events and forgotten people a
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
 ### Profile B · Recall That Checks Every Answer
-- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with a v4.3 verifier, `35 ms` with v4.1 or v4.2. The verifier
-  reads each candidate before Recall answers, so fewer questions that memory cannot answer get an answer: 8 of 96 on a blind
-  set with `verifier-v4.3` and 17 with `verifier-v4.3-multilingual`, 27 without `verify_on_read`. It also declines 10 or 11
-  of 144 that memory can answer. [Results](plans/v2.2-thinner-verifier.md).
+- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with `verifier-v4.5-multilingual` or `verifier-v4.3`, `35 ms` with
+  the full ones. The verifier reads each candidate before Recall answers, so fewer questions that memory cannot answer get an
+  answer: 8 of 96 on a blind set with `verifier-v4.3` and 17 with `verifier-v4.5-multilingual`, 27 without `verify_on_read`.
+  They also decline 11 and 9 of 144 that memory can answer. [Results](plans/v2.2-thinner-verifier.md).
+- **Agents that ask in several languages** need a multilingual verifier. When a question comes in another language than the memory,
+  v4.5 declines about one in six known facts, v4.1 more than one in four. [Results](plans/v2.2-across-languages.md).
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
   order events. A smaller call returns the memories that answer first and related ones after them, up to `k` (default 20)
@@ -158,9 +161,23 @@ the daemon more weight than the other work. With systemd, in the unit of the ser
 CPUWeight=1000
 ```
 
-In a container, raise its CPU shares. If you do this, `[embedding] query_threads = 1` also helps: in
-our test the loaded p95 was 29 ms, against 57 ms with neither setting. Without the extra weight, keep
-the default of two threads. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-faster-recall).
+In a container, raise its CPU shares. In our test this took Recall from 26 to 16 ms (p95) while every core was busy.
+Leave `[embedding] query_threads` at its default, one per core up to 4: fewer threads are slower, with or without the
+extra weight. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-recall-on-a-busy-cpu).
+
+### Many clients on one agent
+
+An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
+same time, Recall may skip the answer check to keep to its deadline, and then says `verifier_late` in
+`meta.degraded`. To get checked answers later instead of unchecked ones sooner, give it more time:
+
+```toml
+[recall]
+deadline_ms = 250  # the default is 80
+```
+
+With 4 clients on a million memories this cut the skipped checks from 75 to 8 of 95, and p95 rose from 112 to 182 ms
+([numbers](../crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
 
 ---
 

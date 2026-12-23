@@ -175,10 +175,10 @@ pub const VERIFIER_V4_3: Manifest = Manifest {
     ..VERIFIER_V4
 };
 
-/// A thinner copy of [`VERIFIER_V4_2_MULTILINGUAL`], as [`VERIFIER_V4_3`] is of the English one.
-pub const VERIFIER_V4_3_MULTILINGUAL: Manifest = Manifest {
-    model: "verifier-v4.3-multilingual",
-    repo: "agenticorghq/agent-memory-verifier-v4.3-multilingual",
+/// A thinner copy of [`VERIFIER_V4_4_MULTILINGUAL`], as [`VERIFIER_V4_3`] is of the English one.
+pub const VERIFIER_V4_5_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4.5-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4.5-multilingual",
     revision: "v2.2",
     files: &[
         ModelFile {
@@ -189,7 +189,7 @@ pub const VERIFIER_V4_3_MULTILINGUAL: Manifest = Manifest {
         ModelFile {
             name: WEIGHTS,
             size: 212_367_284,
-            blake3: "59464d19a491083469abf52de668110858caed6cee1e88cabe783e975af773d4",
+            blake3: "4fdd9599300731a0c909ef0f4427650ba474f15aa7edbb7bb8088790401ff3b8",
         },
         VERIFIER_V4_1_MULTILINGUAL.files[2],
     ],
@@ -218,11 +218,12 @@ pub const VERIFIER_V4_2: Manifest = Manifest {
     ..VERIFIER_V4
 };
 
-/// `verifier-v4.1-multilingual` with the training of [`VERIFIER_V4_2`], in English, Spanish and
-/// Portuguese.
-pub const VERIFIER_V4_2_MULTILINGUAL: Manifest = Manifest {
-    model: "verifier-v4.2-multilingual",
-    repo: "agenticorghq/agent-memory-verifier-v4.2-multilingual",
+/// `verifier-v4.1-multilingual` with the training of [`VERIFIER_V4_2`] in English, Spanish and
+/// Portuguese, also for a question in another language than the memory
+/// (`docs/plans/v2.2-across-languages.md`).
+pub const VERIFIER_V4_4_MULTILINGUAL: Manifest = Manifest {
+    model: "verifier-v4.4-multilingual",
+    repo: "agenticorghq/agent-memory-verifier-v4.4-multilingual",
     revision: "v2.2",
     files: &[
         ModelFile {
@@ -233,7 +234,7 @@ pub const VERIFIER_V4_2_MULTILINGUAL: Manifest = Manifest {
         ModelFile {
             name: WEIGHTS,
             size: 235_994_092,
-            blake3: "4da77da1f8ec91b2f99083843a9c729df30638da83a2ede8b8aa8e498cfc4d58",
+            blake3: "960526490aa0e0c0c2aa587a1620755b2d49caecc77568fdf1a60434b8df4fc1",
         },
         VERIFIER_V4_1_MULTILINGUAL.files[2],
     ],
