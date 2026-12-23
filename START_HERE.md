@@ -54,10 +54,15 @@
 - **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
   than the memory. The English verifiers answer 31 to 34 of the 80, the multilingual ones 49 to 58. Across English, Spanish and Portuguese the multilingual ones
   find 23 to 28 of 64 known facts, against 25 to 31 of 32 in the same language. Multilingual v4.2 beats v4.1; English v4.2 does not beat v4.
-- **Next:** publish the v4.2 and v4.3 verifiers. Then fewer answers that memory does not have: v4.3 still answers 7 (English) and 14
-  (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. It should also
-  learn questions in another language than the memory: v4.2 and v4.3 answer 12 and 11 of 20 such, v4.1 17
-  ([limits](docs/plans/v2.2-thinner-verifier.md#limits)). Score each finished candidate on the third blind set once, and don't read its texts.
+- **Questions in another language than the memory:** the multilingual v4.2 and v4.3 declined a third to half of the known ones, because no
+  verifier had ever been trained on a matching question and memory in two languages. `verifier-v4.4-multilingual` and its thinner copy
+  `verifier-v4.5-multilingual` replace them ([results](docs/plans/v2.2-across-languages.md)). On sealed questions of our own the thinner one declines 10 of 120, from
+  47, and on the third blind set 11 of 64, from 21. It answers more open questions across languages (23 of 32, from 14) and
+  fewer ordinary ones (41 of 80, from 51). Both blind totals and the older sets are a little better than before. The numbers of the multilingual
+  v4.2 and v4.3 above are those of the older weights, which are no longer in the code.
+- **Next:** publish `verifier-v4.4-multilingual`, `verifier-v4.5-multilingual`, `verifier-v4.2` and `verifier-v4.3`. Then fewer answers that
+  memory does not have: on the third blind set the checkers still answer 31 to 41 of 80 ordinary questions without an answer, and only a better teacher can
+  change that. Score each finished candidate on the third blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

@@ -19,6 +19,9 @@ build; each build is scored once. Add a finished candidate below the baseline, a
 | | `verifier-v4.2` | yes | 318/352 | 9/96 | 8/144 |
 | | `verifier-v4.2-multilingual` | yes | 311/352 | 15/96 | 11/144 |
 | | either v4.3 | no | 309/352 | 27/96 | 0/144 |
+| `76c334c` ([across languages](../v2.2-across-languages.md), with `main` after #48), no longer blind: the results above led to these two | `verifier-v4.4-multilingual` | yes | 316/352 | 14/96 | 9/144 |
+| | `verifier-v4.5-multilingual` | yes | 315/352 | 17/96 | 9/144 |
+| | either | no | 307 and 308/352 | 27/96 | 0/144 |
 
 - **Baseline:** `851af42` is the last `main` before #37, which has a known small loss in Recall from false conflicts.
 - **About as hard as the first set.** The same build passes 308, 303, 301 and 305 there, in the order of the rows, which are also

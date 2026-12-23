@@ -8,7 +8,7 @@
     about another thing of the same kind;
   - the pair `(query, "[intent]")` asks what kind of request the query is.
 
-  In the multilingual run, a third of the pairs have the question in another language than the statement. Without right
+  In the multilingual run, about a third of the questions are in another language than the statement. Without right
   answers among those, the verifier declines about half of what memory knows when someone asks in another language.
   About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
   and goes on with "she" or "it".
@@ -76,6 +76,10 @@ python distill.py --teacher <verifier-v4.4-multilingual> --out <dir>
 python distill.py --teacher <verifier-v4.4-multilingual> --start <dir> --seed 8 --out <second dir>
 python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
 ```
+
+The first two make a multilingual copy from nothing. `verifier-v4.5-multilingual` took one step from the older thin copy instead,
+`--start <verifier-v4.3-multilingual> --seed 9 --epochs 1`, 50 minutes and 12 GB of memory. The first 4,000 of its 8,879 steps copied
+an earlier mean of runs, the rest v4.4.
 
 `--checkpoint <file>` writes the state of the run every 1,000 steps and after each epoch. The same command goes on from there
 after a restart.
