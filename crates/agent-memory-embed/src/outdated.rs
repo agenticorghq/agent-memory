@@ -17,8 +17,8 @@ const LAYERS: usize = 8;
 const RANK: usize = 8;
 
 /// Little-endian f16. Per layer `[hidden, RANK]` and `[RANK, hidden]` for `q`, the same for `v` with the
-/// width of the values in place of the last `hidden`. Then one weight for each value of [`Outdated::odds`]'
-/// mean and last state, and a bias.
+/// width of the values in place of the last `hidden`. Then `hidden` weights for the state after
+/// [`question`], and a bias.
 const CURATOR_0_5B_V3: &[u8] = include_bytes!("outdated_curator_0_5b_v3.bin");
 
 pub(crate) struct Outdated {
@@ -27,9 +27,9 @@ pub(crate) struct Outdated {
     bias: f32,
 }
 
-/// What the model reads before the words that are held against `older`. They follow after a space.
-pub(crate) fn noted(older: &str) -> String {
-    format!("An older note says: {older}\nLater somebody said:")
+/// What the model reads. The state after the last token holds the answer.
+pub(crate) fn question(said: &str, older: &str) -> String {
+    format!("An older note says: {older}\nLater somebody said: {said}\nIs the older note still true? Answer:")
 }
 
 impl Outdated {
@@ -55,7 +55,7 @@ impl Outdated {
             let of_q = (next(hidden, RANK)?, next(RANK, hidden)?);
             layers.push([of_q, (next(hidden, RANK)?, next(RANK, value)?)]);
         }
-        let weights = next(1, 2 * hidden)?.squeeze(0)?;
+        let weights = next(1, hidden)?.squeeze(0)?;
         let bias = next(1, 1)?.to_vec2::<f32>()?[0][0];
         if at != all.elem_count() {
             candle_core::bail!("{} values left over", all.elem_count() - at);
@@ -68,10 +68,8 @@ impl Outdated {
         &self.adapter
     }
 
-    /// How likely it is that the older memory no longer holds, from the states `[tokens, hidden]` of the
-    /// words that came later: their mean and the last of them.
-    pub(crate) fn odds(&self, said: &Tensor) -> Result<f32> {
-        let state = Tensor::cat(&[&said.mean(0)?, &said.get(said.dim(0)? - 1)?], 0)?;
+    /// How likely it is that the older memory no longer holds, from the state after [`question`].
+    pub(crate) fn odds(&self, state: &Tensor) -> Result<f32> {
         let log_odds = (state * &self.weights)?.sum_all()?.to_scalar::<f32>()? + self.bias;
         Ok(1.0 / (1.0 + (-log_odds).exp()))
     }

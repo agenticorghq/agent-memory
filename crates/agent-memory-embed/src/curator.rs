@@ -260,13 +260,12 @@ impl LocalSlmCurator {
     /// How likely it is that `older` no longer holds, now that `said` was said. `None` without an adapter.
     fn odds_outdated(&self, said: &str, older: &str) -> Result<Option<f32>, EmbedError> {
         let Some(outdated) = &self.outdated else { return Ok(None) };
-        let ids = |text: String| self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e));
-        let (older, said) = (ids(outdated::noted(older))?, ids(format!(" {said}"))?);
-        let tokens = [older.get_ids(), said.get_ids()].concat();
+        let text = outdated::question(said, older);
+        let ids = self.tokenizer.encode(text, false).map_err(|e| ce("pair tokenize", e))?;
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
         self.pool
-            .install(|| self.model.adapted_states(&tokens, outdated.adapter()))
-            .and_then(|s| outdated.odds(&s.squeeze(0)?.narrow(0, older.len(), said.len())?))
+            .install(|| self.model.adapted_states(ids.get_ids(), outdated.adapter()))
+            .and_then(|s| outdated.odds(&s.squeeze(0)?.get(ids.len() - 1)?))
             .map(Some)
             .map_err(|e| ce("read", e))
     }

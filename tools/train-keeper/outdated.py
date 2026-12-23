@@ -2,9 +2,8 @@
 
     python outdated.py <curator directory> ../../crates/agent-memory-embed/src/outdated_curator_0_5b_v3.bin
 
-Needs numpy, torch, transformers and gguf, and about an hour on four cores. With `check` as a third argument it
-leaves out one subject in five and reports on those instead of writing a file. No evaluation set of this
-repository is read here.
+Needs numpy, torch, transformers and gguf, and about an hour on four cores. It reports how it does on `unseen.txt`.
+No evaluation set of this repository is read here.
 """
 
 import math
@@ -20,13 +19,12 @@ from gguf import GGUFReader
 from gguf.quants import dequantize
 from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
 
-from pairs import pairs
+from pairs import pairs, unseen
 
 # As in `outdated.rs`.
 FIRST, LAYERS, RANK = 8, 8, 8
-# The mean of several runs from the same start is surer of what is right, and less sure of what is wrong.
-RUNS, EPOCHS, BATCH, RATE = 3, 2, 32, 1e-3
-FOLDS = 5
+BEFORE, BETWEEN, QUESTION = "An older note says: ", "\nLater somebody said: ", "\nIs the older note still true? Answer:"
+EPOCHS, BATCH, RATE = 3, 32, 1e-3
 # How sure the engine must be to close a memory.
 SURE = 0.9
 
@@ -74,8 +72,7 @@ class Reader:
     def __init__(self, folder, texts):
         self.model, tokenizer = load(folder)
         ids = lambda text: tokenizer(text, add_special_tokens=False)["input_ids"]
-        self.older = [ids(f"An older note says: {older}\nLater somebody said:") for _, older in texts]
-        self.tokens = [o + ids(f" {said}") for o, (said, _) in zip(self.older, texts)]
+        self.tokens = [ids(BEFORE + older + BETWEEN + said + QUESTION) for said, older in texts]
         layers, norm = self.model.layers, self.model.norm
         self.model.layers, self.model.norm = layers[:FIRST], torch.nn.Identity()
         self.states = [None] * len(texts)
@@ -102,7 +99,7 @@ class Reader:
         return [p for layer in self.adapted for p in layer.parameters() if p.requires_grad]
 
     def read(self, batch):
-        """Per pair: the mean over the words that were said later, and the last of them."""
+        """The state after the question, for each pair."""
         longest = max(len(self.states[i]) for i in batch)
         h = torch.zeros(len(batch), longest, self.model.config.hidden_size)
         for row, i in zip(h, batch):
@@ -113,11 +110,10 @@ class Reader:
         for layer in self.adapted:
             h = layer(h, attention_mask=later, position_embeddings=turn, position_ids=at)
             h = h[0] if isinstance(h, tuple) else h
-        said = [row[len(self.older[i]) : len(self.states[i])] for row, i in zip(h, batch)]
-        return torch.stack([torch.cat([s.mean(0), s[-1]]) for s in said])
+        return h[torch.arange(len(batch)), [len(self.states[i]) - 1 for i in batch]]
 
     def read_all(self, pairs):
-        out = torch.zeros(len(self.states), 2 * self.model.config.hidden_size)
+        out = torch.zeros(len(self.states), self.model.config.hidden_size)
         with torch.no_grad():
             for batch in self.batches(pairs):
                 out[batch] = self.read(batch)
@@ -143,60 +139,47 @@ def main():
     folder, target = pathlib.Path(sys.argv[1]), sys.argv[2]
     torch.manual_seed(0)
     started = time.time()
-    rows = pairs()
+    rows = [(ended, said, older) for ended, _, said, older in pairs()]
+    train, rest = list(range(len(rows))), unseen()
+    rows += rest
+    rest = list(range(len(train), len(rows)))
     y = torch.tensor([float(r[0]) for r in rows])
-    subjects = sorted({r[1] for r in rows})
-    left_out = set(random.Random(0).sample(subjects, len(subjects) // FOLDS)) if "check" in sys.argv[3:] else set()
-    train = [i for i, r in enumerate(rows) if r[1] not in left_out]
-    rest = [i for i, r in enumerate(rows) if r[1] in left_out]
-    reader = Reader(folder, [r[2:] for r in rows])
+    reader = Reader(folder, [r[1:] for r in rows])
     x = reader.read_all(train)
     mean, spread = x.mean(0), x.std(0) + 1e-6
     w = torch.nn.Parameter(weigh((x - mean) / spread, y[train]))
     print(f"{len(train)} pairs read, {time.time() - started:.0f} s", flush=True)
 
     def report(name):
-        if rest:
-            sure = ((reader.read_all(rest) - mean) / spread @ w[:-1] + w[-1]).sigmoid() >= SURE
-            true = y[rest] == 1
-            print(f"{name}: finds {sure[true].float().mean():.3f} of what ended, closes {sure[~true].float().mean():.4f} of the rest")
-
-    def put(values):
-        with torch.no_grad():
-            for p, value in zip(trained, values):
-                p.copy_(value)
+        sure = ((reader.read_all(rest) - mean) / spread @ w[:-1] + w[-1]).sigmoid() >= SURE
+        ended = y[rest] == 1
+        found, wrong = sure[ended].float().mean(), sure[~ended].float().mean()
+        print(f"{name}: finds {found:.3f} of what ended, closes {wrong:.4f} of the rest", flush=True)
 
     report("before")
-    trained = [*reader.parameters(), w]
-    start, runs = [p.detach().clone() for p in trained], []
-    for run in range(RUNS):
-        put(start)
-        order = train[:]
-        dice = random.Random(run)
-        optimizer = torch.optim.AdamW([{"params": trained[:-1], "weight_decay": 0.01}, {"params": [w], "weight_decay": 0.0}])
-        steps, step = EPOCHS * math.ceil(len(train) / BATCH), 0
-        for epoch in range(EPOCHS):
-            dice.shuffle(order)
-            batches = [b for k in range(0, len(order), 16 * BATCH) for b in reader.batches(order[k : k + 16 * BATCH])]
-            dice.shuffle(batches)
-            total = 0.0
-            for batch in batches:
-                now = min(1, (step + 1) / 30) * (1 + math.cos(math.pi * step / steps)) / 2
-                optimizer.param_groups[0]["lr"], optimizer.param_groups[1]["lr"] = RATE * now, RATE * now / 10
-                z = F.dropout((reader.read(batch) - mean) / spread, 0.1)
-                loss = F.binary_cross_entropy_with_logits(z @ w[:-1] + w[-1], y[batch])
-                optimizer.zero_grad()
-                (loss + 50 / len(train) * (w[:-1] ** 2).sum()).backward()
-                torch.nn.utils.clip_grad_norm_(trained, 1.0)
-                optimizer.step()
-                step += 1
-                total += loss.item()
-            print(f"run {run + 1}, epoch {epoch + 1}: loss {total / len(batches):.3f}, {time.time() - started:.0f} s", flush=True)
-        runs.append([p.detach().clone() for p in trained])
-        put([torch.stack(values).mean(0) for values in zip(*runs)])
-        report(f"the mean of {run + 1}")
-        if not left_out:
-            write(target, reader, w.detach(), mean, spread)
+    thin = reader.parameters()
+    optimizer = torch.optim.AdamW([{"params": thin, "weight_decay": 0.01}, {"params": [w], "weight_decay": 0.0}])
+    steps, step = EPOCHS * math.ceil(len(train) / BATCH), 0
+    dice = random.Random(0)
+    for epoch in range(EPOCHS):
+        dice.shuffle(train)
+        batches = [b for k in range(0, len(train), 16 * BATCH) for b in reader.batches(train[k : k + 16 * BATCH])]
+        dice.shuffle(batches)
+        total = 0.0
+        for batch in batches:
+            now = min(1, (step + 1) / 30) * (1 + math.cos(math.pi * step / steps)) / 2
+            optimizer.param_groups[0]["lr"], optimizer.param_groups[1]["lr"] = RATE * now, RATE * now / 10
+            z = F.dropout((reader.read(batch) - mean) / spread, 0.1)
+            loss = F.binary_cross_entropy_with_logits(z @ w[:-1] + w[-1], y[batch])
+            optimizer.zero_grad()
+            (loss + 50 / len(train) * (w[:-1] ** 2).sum()).backward()
+            torch.nn.utils.clip_grad_norm_([*thin, w], 1.0)
+            optimizer.step()
+            step += 1
+            total += loss.item()
+        print(f"epoch {epoch + 1}: loss {total / len(batches):.3f}, {time.time() - started:.0f} s", flush=True)
+        report(f"epoch {epoch + 1}")
+    write(target, reader, w.detach(), mean, spread)
 
 
 def write(target, reader, w, mean, spread):

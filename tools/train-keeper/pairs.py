@@ -16,7 +16,7 @@ slots = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(slots)
 
 # `slots.txt` has far more pairs than `around.txt`, so only this share of its changes and of the rest is used.
-CHANGES, REST = 0.45, 0.2
+CHANGES, REST = 0.3, 0.15
 # How often a statement comes together with another one, as in a talk.
 TOGETHER = 0.25
 
@@ -27,10 +27,10 @@ RELATIVES = {
 }
 
 
-def facts():
-    """`(language, fact, what ends it, what only touches it, other facts)` of each fact in `around.txt`."""
+def facts(file):
+    """`(language, fact, what ends it, what only touches it, other facts)` of each fact in `file`."""
     out, language = [], None
-    for line in open(HERE / "around.txt", encoding="utf-8"):
+    for line in open(HERE / file, encoding="utf-8"):
         mark, _, text = line.strip().partition(" ")
         if mark == "@":
             language = text
@@ -58,7 +58,7 @@ def pairs():
     """`(does the older one no longer hold, subject, what was said, the older one)`."""
     dice = random.Random(0)
     out = []
-    around = facts()
+    around = facts("around.txt")
     rare = collections.Counter(w for _, fact, *_ in around for w in set(words(fact.lower())))
     subjects = slots.subjects(SLOTS / "slots.txt")
     names = [name_in(fact, ends + remarks) for _, fact, ends, remarks, _ in around]
@@ -129,4 +129,13 @@ def pairs():
                 o = dice.choice(others)
                 rest.append((say(first, q, o), o[0]))
             out += [(0, s, said, older) for said, older in rest if dice.random() < REST]
+    return out
+
+
+def unseen():
+    """`(does the older one no longer hold, what was said, the older one)`, about facts that nothing trains on."""
+    out = []
+    for _, fact, ends, remarks, stay in facts("unseen.txt"):
+        out += [(1, said, fact) for said in ends] + [(0, said, fact) for said in remarks]
+        out += [(0, said, other) for said in ends for other in stay]
     return out
