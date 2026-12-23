@@ -8,7 +8,7 @@ the teacher's answers. (Leaving out whole layers was tried first and lost much m
 texts only has to look like what the verifier is asked: a query with a memory, a query with its kind (`[intent]`), and
 two memories with each other. They come from the sources of `answerability.py` and `train.py` and from the statements of
 `tools/train-slots`, more of each, because the teacher labels as many as we like. Its inner states are learned too: they
-are what `tools/train-slots` starts from.
+are what the relation read-out reads.
 
 The word vectors stay as they are. `answerability/dev.txt` and `intent-dev.txt` are only used to measure, and no persona
 or benchmark file is read.

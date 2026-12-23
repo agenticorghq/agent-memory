@@ -1,89 +1,56 @@
-//! Do two memories answer the same question, and if so, does the later one say the same, say that it
-//! changed, or disagree?
+//! A linear read-out of what a verifier holds about two memories: do they answer the same question,
+//! and if so, does the later one say the same, say that it changed, or disagree?
 //!
-//! The verifier's own five scores do not tell: they were trained on questions with memories, and call many
-//! unrelated facts about one person a replacement. So its weights get a small [`Addition`] for this one
-//! task, trained on labelled statements (`tools/train-slots`), and what comes out of the last layers is
-//! weighed in one step. There are no word lists or cutoffs here. Recall uses the verifier as it is.
-//! An addition only fits the weights that it was trained on, so it carries their hash.
+//! The verifier's own five scores do not tell: they were trained mostly on questions with passages, and
+//! call many unrelated facts about one person a replacement. Its inner states do. The read-out was
+//! fitted on labelled statements (`tools/train-slots`), so there are no word lists or cutoffs here.
+//! It only fits the weights whose states it was fitted on, so it carries their hash.
 
-use agent_memory_core::ports::{EmbedError, Relation};
+use agent_memory_core::ports::Relation;
 
 use crate::manifest::{Manifest, VERIFIER_V5, VERIFIER_V5_MULTILINGUAL, WEIGHTS};
-use crate::word_emb::err;
 
 /// How many states [`crate::verifier`] gives for one text pair.
 pub(crate) const STATES: usize = 3;
-/// The thin side of the matrices of an [`Addition`].
-const RANK: usize = 16;
 
-/// Little-endian BF16. For every matrix of every layer, in the order in which the layers read them,
-/// `[inputs, RANK]` and `[RANK, outputs]`. Then `[unrelated, same, replaces, conflicts]`, each with a weight for
-/// every value of the states of `(later, earlier)`, and a bias.
-const TRAINED: [(&Manifest, &[u8]); 2] = [
+/// `[unrelated, same, replaces, conflicts]`, each with a weight for every value of the states of
+/// `(later, earlier)` and then `(earlier, later)`, and a bias, as little-endian f32.
+const FITTED: [(&Manifest, &[u8]); 2] = [
     (&VERIFIER_V5_MULTILINGUAL, include_bytes!("relation_verifier_v5_multilingual.bin")),
     (&VERIFIER_V5, include_bytes!("relation_verifier_v5.bin")),
 ];
 
-/// The values that are still to be used.
-pub(crate) struct Addition(&'static [u8]);
-
-impl Addition {
-    /// The one for the verifier with this hash, if there is one.
-    pub(crate) fn of(weights: &blake3::Hash) -> Option<Self> {
-        let hash = weights.to_hex();
-        let pinned = |m: &Manifest| m.files.iter().any(|f| f.name == WEIGHTS && f.blake3 == hash.as_str());
-        TRAINED.iter().find(|(m, _)| pinned(m)).map(|&(_, bytes)| Self(bytes))
-    }
-
-    fn next(&mut self, values: usize) -> Result<Vec<f32>, EmbedError> {
-        let (own, rest) = self
-            .0
-            .split_at_checked(2 * values)
-            .ok_or_else(|| err("relation", "too few values"))?;
-        self.0 = rest;
-        let value = |b: &[u8]| f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16);
-        Ok(own.chunks_exact(2).map(value).collect())
-    }
-
-    /// Adds the product of the next two thin matrices to `weight`, which has a row of `inputs` per output.
-    pub(crate) fn add_to(&mut self, weight: &mut [f32], inputs: usize) -> Result<(), EmbedError> {
-        let outputs = weight.len() / inputs;
-        let (a, b) = (self.next(inputs * RANK)?, self.next(RANK * outputs)?);
-        for (o, row) in weight.chunks_exact_mut(inputs).enumerate() {
-            for (w, a) in row.iter_mut().zip(a.chunks_exact(RANK)) {
-                *w += a.iter().zip(b[o..].iter().step_by(outputs)).map(|(a, b)| a * b).sum::<f32>();
-            }
-        }
-        Ok(())
-    }
-
-    /// What is left once all layers have theirs.
-    pub(crate) fn read_out(mut self, hidden: usize) -> Result<ReadOut, EmbedError> {
-        let width = STATES * hidden;
-        let weights = self.next(4 * (width + 1))?;
-        if !self.0.is_empty() {
-            return Err(err("relation", "values left over"));
-        }
-        Ok(ReadOut { hidden, weights })
-    }
-}
-
-pub(crate) struct ReadOut {
-    hidden: usize,
+pub(crate) struct RelationReadOut {
+    /// Values in the states of one memory pair, read both ways round.
+    width: usize,
     weights: Vec<f32>,
 }
 
-impl ReadOut {
-    /// One relation per memory pair, from the states of each.
-    pub(crate) fn read(&self, mut states: Vec<f32>) -> Vec<Relation> {
-        states.chunks_exact_mut(self.hidden).for_each(normalize);
-        states.chunks_exact(STATES * self.hidden).map(|s| self.one(s)).collect()
+impl RelationReadOut {
+    /// The read-out for the verifier with this hash and hidden width, if there is one.
+    pub(crate) fn of(weights: &blake3::Hash, hidden: usize) -> Option<Self> {
+        let hash = weights.to_hex();
+        let pinned = |m: &Manifest| m.files.iter().any(|f| f.name == WEIGHTS && f.blake3 == hash.as_str());
+        let (_, bytes) = FITTED.iter().find(|(m, _)| pinned(m))?;
+        let width = 2 * STATES * hidden;
+        let weights: Vec<f32> = bytes
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect();
+        (weights.len() == 4 * (width + 1)).then_some(Self { width, weights })
+    }
+
+    /// One relation per memory pair. `states` holds each pair both ways round.
+    pub(crate) fn read(&self, states: &[f32]) -> Vec<Relation> {
+        states.chunks_exact(self.width).map(|s| self.one(s)).collect()
     }
 
     fn one(&self, states: &[f32]) -> Relation {
-        let score = |w: &[f32]| w.iter().zip(states).map(|(w, s)| w * s).sum::<f32>() + w[states.len()];
-        let scores: Vec<f32> = self.weights.chunks_exact(states.len() + 1).map(score).collect();
+        let scores: Vec<f32> = self
+            .weights
+            .chunks_exact(self.width + 1)
+            .map(|w| w.iter().zip(states).map(|(w, s)| w * s).sum::<f32>() + w[self.width])
+            .collect();
         let max = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         let odds: Vec<f32> = scores.iter().map(|s| (s - max).exp()).collect();
         let all: f32 = odds.iter().sum();
@@ -95,49 +62,20 @@ impl ReadOut {
     }
 }
 
-/// Mean 0 and variance 1, as PyTorch's `layer_norm`.
-fn normalize(state: &mut [f32]) {
-    let n = state.len() as f32;
-    let mean = state.iter().sum::<f32>() / n;
-    let spread = (state.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / n + 1e-5).sqrt();
-    state.iter_mut().for_each(|v| *v = (*v - mean) / spread);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn every_value_of_an_addition_has_its_place() {
-        // Both verifiers: 6 layers, 8 heads of 32, a third of the feed-forward neurons.
-        let (hidden, heads, inner) = (384, 256, 512);
-        for (m, _) in TRAINED {
+    fn every_fitted_verifier_has_a_read_out_of_its_width() {
+        for (m, _) in FITTED {
             let pinned = m.files.iter().find(|f| f.name == WEIGHTS).unwrap();
-            let mut addition = Addition::of(&blake3::Hash::from_hex(pinned.blake3).unwrap()).unwrap_or_else(|| panic!("{}", m.model));
-            for _ in 0..6 {
-                let qkv = [(hidden, heads); 3];
-                for (inputs, outputs) in qkv.into_iter().chain([(heads, hidden), (hidden, inner), (inner, hidden)]) {
-                    addition.add_to(&mut vec![0.0; inputs * outputs], inputs).unwrap();
-                }
-            }
-            let read_out = addition.read_out(hidden).unwrap_or_else(|e| panic!("{}: {e}", m.model));
-            let odds = read_out.read(vec![0.0; 2 * STATES * hidden]);
+            let hash = blake3::Hash::from_hex(pinned.blake3).unwrap();
+            let read_out = RelationReadOut::of(&hash, 384).unwrap_or_else(|| panic!("{}", m.model));
+            let odds = read_out.read(&vec![0.0; 2 * read_out.width]);
             assert_eq!(odds.len(), 2);
             assert!(odds.iter().all(|r| (0.0..=1.0).contains(&r.related())), "{odds:?}");
         }
-        assert!(Addition::of(&blake3::hash(b"another model")).is_none());
-    }
-
-    #[test]
-    fn an_addition_is_the_product_of_its_two_matrices() {
-        // One input whose thin row is 1, 2, .. and two outputs whose thin columns are all 1 and all 2.
-        let bf16 = |v: f32| ((v.to_bits() >> 16) as u16).to_le_bytes();
-        let a = (1..=RANK).map(|v| v as f32);
-        let b = (0..RANK).flat_map(|_| [1.0, 2.0]);
-        let bytes: Vec<u8> = a.chain(b).flat_map(bf16).collect();
-        let mut weight = [10.0, 20.0];
-        Addition(bytes.leak()).add_to(&mut weight, 1).unwrap();
-        let sum = (RANK * (RANK + 1) / 2) as f32;
-        assert_eq!(weight, [10.0 + sum, 20.0 + 2.0 * sum]);
+        assert!(RelationReadOut::of(&blake3::hash(b"other weights"), 384).is_none());
     }
 }
