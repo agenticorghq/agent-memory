@@ -13,9 +13,39 @@ use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
 use crate::granite::short::{PackedInput, PackedWeight};
 use crate::quant::WeightQuant;
 use crate::relation;
-use crate::rerank::BertConfig;
 use crate::stfile::StFile;
 use crate::word_emb::{err, tensor_f32, WordEmb};
+
+/// The fields of `config.json` the network needs.
+#[derive(Debug, Clone)]
+pub struct BertConfig {
+    pub hidden_size: usize,
+    pub num_hidden_layers: usize,
+    pub num_attention_heads: usize,
+    pub intermediate_size: usize,
+    pub layer_norm_eps: f64,
+    pub max_position_embeddings: usize,
+    pub pad_token_id: u32,
+}
+
+impl BertConfig {
+    pub fn parse(json: &[u8]) -> Result<BertConfig, String> {
+        let v: serde_json::Value = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+        let u = |k: &str| v[k].as_u64().map(|x| x as usize).ok_or_else(|| format!("no number {k}"));
+        if v["hidden_act"].as_str() != Some("gelu") {
+            return Err("only gelu BERT models are supported".into());
+        }
+        Ok(BertConfig {
+            hidden_size: u("hidden_size")?,
+            num_hidden_layers: u("num_hidden_layers")?,
+            num_attention_heads: u("num_attention_heads")?,
+            intermediate_size: u("intermediate_size")?,
+            layer_norm_eps: v["layer_norm_eps"].as_f64().unwrap_or(1e-12),
+            max_position_embeddings: u("max_position_embeddings")?,
+            pad_token_id: v["pad_token_id"].as_u64().unwrap_or(0) as u32,
+        })
+    }
+}
 
 /// Rows that the matrix kernels take at a time on AVX2, and half of what they take on AVX-512.
 const PANEL: usize = 6;

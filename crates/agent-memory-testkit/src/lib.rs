@@ -82,12 +82,6 @@ pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
     }
 }
 
-/// Loads a cross-encoder from `dir` as the server does (pairs cut at 256 tokens, 2 threads).
-pub fn load_reranker(dir: &std::path::Path) -> Result<std::sync::Arc<dyn agent_memory_core::ports::Reranker>, String> {
-    let r = agent_memory_embed::rerank::BertReranker::load(dir, 256, 2).map_err(|e| e.to_string())?;
-    Ok(std::sync::Arc::new(r))
-}
-
 /// Loads the local neural semantic verifier when `AGENT_MEMORY_VERIFIER_DIR` is set.
 pub fn load_verifier() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::Verifier>>, String> {
     let Some(dir) = std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV) else {

@@ -20,7 +20,6 @@ mod history;
 pub mod pack;
 pub mod rank;
 pub mod rated;
-pub mod rerank;
 mod seeds;
 pub mod sources;
 pub mod temporal;
@@ -54,7 +53,7 @@ pub const DEFAULT_K: u32 = 20;
 pub const MAX_K: u32 = 200;
 pub const MAX_QUERY: usize = 2_000;
 pub const MAX_ABOUT: usize = 32;
-/// The end-to-end recall target (round 18): a recall without its own deadline may rerank until then.
+/// The end-to-end recall target (round 18): a recall without its own deadline may check its answer until then.
 pub const RECALL_TARGET_MS: u64 = 99;
 
 /// Which generators run (bench only: the S3 suite runs every query lexical-only, vector-only and
@@ -501,51 +500,17 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             }
         }
     }
-    // The factors the cross-encoder must not undo (recall §3.7): `U` (C2), the feedback demotion
-    // (F1) and `S` (a suspect lesson, C3), kept by memory and applied again to the reordered scores.
-    let mut rescaled: HashMap<MemRid, f64> = HashMap::new();
     if !historical {
-        rated::utility(txn, &mut scored, &mut rescaled)?;
+        rated::utility(txn, &mut scored)?;
     }
-    rated::status(&scored, &mut rescaled);
     let marked = if historical {
         HashMap::new()
     } else {
-        rated::feedback(txn, &mut scored, &query, t, &mut rescaled)?
+        rated::feedback(txn, &mut scored, &query, t)?
     };
     let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
     let mut ranked = tuning::diversify(rank::collapse_with_support(scored, &support), &tuning.diversity);
-    // The cross-encoder (recall §3.7): the top `rerank_top` reordered by the best model whose
-    // budget fits before the call's deadline (without one, the server's deadline but at least the
-    // 99 ms end-to-end target), else by the fast one.
-    let (fast_top, best_top) = match tuning.rerank_top {
-        Some(n) => (n, n),
-        None => (rc.rerank_top, rc.rerank_best_top),
-    };
-    if fast_top.max(best_top) > 0 {
-        let deadline = hard.unwrap_or(ctx.started + Duration::from_millis(d_ms.max(RECALL_TARGET_MS)));
-        let choices = rerank::choices(
-            ctx.engine.reranker_best.as_deref(),
-            ctx.engine.reranker.as_deref(),
-            &rc,
-            best_top,
-            fast_top,
-        );
-        let rr_started = Instant::now();
-        let outcome = rerank::apply(&choices, &query, &mut ranked, |m: &Memory| m.text.as_str(), Some(deadline));
-        tr.rerank_us = trace::us(rr_started.elapsed());
-        if let rerank::Outcome::Done { n, .. } = outcome {
-            // A rated lesson keeps its `U` and a memory marked not relevant stays demoted (F1): the
-            // new score is scaled again.
-            rerank::demote(&mut ranked[..n], |m: &Memory| rescaled.get(&m.rid).copied());
-        }
-        match outcome {
-            rerank::Outcome::Late => degraded.push("rerank_late".to_string()),
-            rerank::Outcome::Unavailable => degraded.push("rerank_unavailable".to_string()),
-            rerank::Outcome::Done { .. } | rerank::Outcome::Skipped => {}
-        }
-    }
-    // T1-A6: a memory learned in another thread names it (after the cross-encoder, so the top `k` is final).
+    // T1-A6: a memory learned in another thread names it.
     support.prioritize(&mut ranked, k as usize, &marked);
     if rc.source_tag && !historical {
         sources::tag(txn, &ranked, k as usize, ctx.session_id().as_deref(), &mut notes)?;

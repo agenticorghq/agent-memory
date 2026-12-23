@@ -41,22 +41,11 @@ fn the_documented_file_parses_into_typed_values() {
 }
 
 #[test]
-fn the_rerank_keys_apply() {
-    let c = FileConfig::from_text(
-        "[recall]\nrerank = \"auto\"\nrerank_model_dir = \"/m/fast\"\nrerank_best_model_dir = \"/m/best\"\nrerank_top = 10\nrerank_best_top = 40\nrerank_budget_ms = 40\nrerank_best_budget_ms = 500\n",
-        "c",
-    )
-    .unwrap();
-    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
-    assert_eq!(c.path("recall.rerank_best_model_dir"), Some(PathBuf::from("/m/best")));
-    let mut e = agent_memory_core::EngineConfig::default();
-    c.apply_engine(&mut e);
-    assert_eq!(
-        (e.recall.rerank_top, e.recall.rerank_budget_ms, e.recall.rerank_best_budget_ms),
-        (10, 40, 500)
-    );
-    assert_eq!(e.recall.rerank_best_top, 40);
-    assert!(FileConfig::from_text("[recall]\nrerank = \"always\"\n", "c").is_err());
+fn a_file_with_the_removed_rerank_keys_still_loads() {
+    let c = FileConfig::from_text("[recall]\nrerank = \"auto\"\nrerank_top = 10\nverifier_top = 4\n", "c").unwrap();
+    assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
+    assert!(c.warnings.iter().all(|w| w.contains("AM-ADR-137")), "{:?}", c.warnings);
+    assert_eq!(c.int("recall.verifier_top"), Some(4));
 }
 
 #[test]

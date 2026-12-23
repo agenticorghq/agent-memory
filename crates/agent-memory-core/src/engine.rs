@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, Reranker, Verifier};
+use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, Verifier};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -152,10 +152,6 @@ pub struct Engine {
     recall_delay: Mutex<Option<std::time::Duration>>,
     scheduler: Arc<crate::runtime::scheduler::Scheduler>,
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
-    /// The fast cross-encoder recall reorders its top candidates with (`recall.rerank_top`).
-    pub(crate) reranker: Option<Arc<dyn Reranker>>,
-    /// The best cross-encoder, used when the call's deadline leaves its budget.
-    pub(crate) reranker_best: Option<Arc<dyn Reranker>>,
     /// Local neural semantic verifier (read path, replaces rule-based English verifiers).
     pub(crate) verifier: Option<Arc<dyn Verifier>>,
     /// Background self-maintaining memory curator (write/sleep reconciliation).
@@ -213,8 +209,6 @@ impl Engine {
             recall_delay: Mutex::new(None),
             scheduler,
             embedder: None,
-            reranker: None,
-            reranker_best: None,
             verifier: None,
             curator: None,
             workspace: None,
@@ -240,13 +234,6 @@ impl Engine {
         self
     }
 
-    /// Sets the best cross-encoder (recall §3.7): it runs instead of the fast one when the call's
-    /// deadline leaves `recall.rerank_best_budget_ms`.
-    pub fn with_reranker_best(mut self, reranker: Arc<dyn Reranker>) -> Engine {
-        self.reranker_best = Some(reranker);
-        self
-    }
-
     /// Sets the workspace (C4c): `source read` of a `file:` or `repo:` URI without a manifest reads
     /// the document through it and registers the sections itself.
     pub fn with_workspace(mut self, workspace: Arc<dyn crate::workspace::Workspace>) -> Engine {
@@ -257,12 +244,6 @@ impl Engine {
     /// The workspace, if one is configured.
     pub fn workspace(&self) -> Option<&Arc<dyn crate::workspace::Workspace>> {
         self.workspace.as_ref()
-    }
-
-    /// Sets the fast cross-encoder; recall uses it when `recall.rerank_top` is above 0.
-    pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Engine {
-        self.reranker = Some(reranker);
-        self
     }
 
     /// Sets the local neural semantic verifier for Recall support/conflict/abstention decisions.

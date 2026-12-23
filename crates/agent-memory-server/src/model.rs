@@ -425,11 +425,9 @@ mod imp {
                 // SPEC: "no store references" needs the stores' embedding spaces (P1b); until then
                 // the active model and the loaded one are kept and everything else goes.
                 let mut keep = vec![cache::cache_id(svc.manifest()).to_string()];
-                // The cross-encoders of recall §3.7 and v2 System-1/System-2 models stay too.
+                // The verifiers and the curators stay too.
                 keep.extend(
                     [
-                        &agent_memory_embed::RERANK_FAST,
-                        &agent_memory_embed::RERANK_BEST,
                         &agent_memory_embed::VERIFIER_V5_MULTILINGUAL,
                         &agent_memory_embed::VERIFIER_V5,
                         &agent_memory_embed::CURATOR_0_5B_V3_Q8,

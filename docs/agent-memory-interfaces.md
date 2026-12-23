@@ -148,7 +148,7 @@ version and is documented here first):
 | `historical_assertions` | Historical Recall reads assertion versions and direct claim endpoints. Current graph expansion, feedback and relationship projections are disabled |
 | `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
-| `rerank_late`, `rerank_unavailable` | The cross-encoder did not run: too little time was left before the call's deadline, or no model is loaded; the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28), round 28) |
+| `rerank_late`, `rerank_unavailable` | Only from servers before round 54, whose recall reordered its candidates with a cross-encoder: it did not run, and the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)) |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
 | `warnings` | Meaning |

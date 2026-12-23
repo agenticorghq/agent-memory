@@ -54,7 +54,8 @@ installed, Recall answers without checking, and outdated facts and conflicts are
 
 1. Install one right after the update.
 2. If `recall.verifier_model_dir` or `AGENT_MEMORY_VERIFIER_DIR` names the folder of an older one, remove that setting. Such a verifier still checks answers, but it no longer compares memories by meaning.
-3. Restart the daemon. `agent-memoryd model gc` then removes the older one.
+3. Restart the daemon. `agent-memoryd model gc` then removes the older one, and the two cross-encoders (`ms-marco-*`) that earlier versions downloaded for
+   recall. They are no longer used either, and settings that begin with `recall.rerank` can go from the configuration file.
 
 A correction that was saved in between leaves both facts current, and Recall calls them ambiguous. The [background review](#background-review-of-older-memories-off-by-default) finds them, if it is on, as soon as a verifier is there.
 

@@ -54,8 +54,6 @@ pub(crate) struct Options {
     out: Option<PathBuf>,
     /// Extra full-recall rows at these (max_tokens, k) budgets, rendered as text.
     budgets: Vec<(usize, usize)>,
-    /// The fast cross-encoder's model directory for the budget rows (as the server runs it).
-    rerank: Option<PathBuf>,
     /// Captured messages added after the memory-only rows; then recall, saving, startup and memory
     /// use are measured on the full store (0: leave that part out).
     pub messages: usize,
@@ -77,7 +75,6 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
         reuse: false,
         out: None,
         budgets: Vec::new(),
-        rerank: None,
         messages: 0,
         latency_only: false,
         answers: None,
@@ -98,7 +95,6 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
             "--messages" => o.messages = num(val()?)?,
             "--answers" => o.answers = Some(val()?.into()),
             "--clients" => o.clients = val()?.split(',').map(|n| num(n.into())).collect::<Result<_, _>>()?,
-            "--rerank" => o.rerank = Some(val()?.into()),
             "--budgets" => o.budgets = budgets(&val()?).ok_or_else(|| usage.to_string())?,
             _ => return Err(usage.to_string()),
         }
@@ -688,34 +684,20 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
     }
     if !o.budgets.is_empty() {
         // Larger reader budgets (no gate): full recall rendered as text, with the context's size.
-        // One engine at a time on the store: without a cross-encoder, then with the fast one.
-        let mut modes = vec![("none", None)];
-        if let Some(d) = &o.rerank {
-            modes.push(("fast", Some(agent_memory_testkit::load_reranker(d)?)));
-            out.push_str(&format!("\n- fast cross-encoder: {}\n", d.display()));
-        }
         out.push_str(
-            "\n| full recall, render text | cross-encoder | calls | p50 ms | p95 ms | p99 ms | mean reply bytes |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n",
+            "\n| full recall, render text | calls | p50 ms | p95 ms | p99 ms | mean reply bytes |\n| --- | ---: | ---: | ---: | ---: | ---: |\n",
         );
-        for (ce, r) in modes {
-            for &(max_tokens, k) in &o.budgets {
-                // A fresh engine per row, so no row finds the questions' vectors in the query
-                // cache. With a cross-encoder, the server's default: it reorders the top 20.
-                let mut config = unchecked();
-                config.recall.rerank_top = if r.is_some() { 20 } else { 0 };
-                let mut eng = engine_with(&o.root, Some(embedder.clone()), config)?;
-                if let Some(r) = &r {
-                    eng = eng.with_reranker(r.clone());
-                }
-                let extra = serde_json::json!({"render": "text", "max_tokens": max_tokens, "k": k});
-                let ds = recalls(&eng, &nq, &extra)?.ms;
-                let bytes = reply_bytes(&eng, &nq, &extra)?;
-                let n = ds.len();
-                let (p50, p95, p99) = stats(ds);
-                out.push_str(&format!(
-                    "| {max_tokens} tokens, k {k} | {ce} | {n} | {p50:.1} | {p95:.1} | {p99:.1} | {bytes:.0} |\n"
-                ));
-            }
+        for &(max_tokens, k) in &o.budgets {
+            // A fresh engine per row, so no row finds the questions' vectors in the query cache.
+            let eng = engine_with(&o.root, Some(embedder.clone()), unchecked())?;
+            let extra = serde_json::json!({"render": "text", "max_tokens": max_tokens, "k": k});
+            let ds = recalls(&eng, &nq, &extra)?.ms;
+            let bytes = reply_bytes(&eng, &nq, &extra)?;
+            let n = ds.len();
+            let (p50, p95, p99) = stats(ds);
+            out.push_str(&format!(
+                "| {max_tokens} tokens, k {k} | {n} | {p50:.1} | {p95:.1} | {p99:.1} | {bytes:.0} |\n"
+            ));
         }
     }
     out.push_str("\n| gate | measured | verdict |\n| --- | --- | --- |\n");

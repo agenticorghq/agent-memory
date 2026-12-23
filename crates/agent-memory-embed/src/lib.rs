@@ -29,7 +29,6 @@ pub mod quant;
 pub mod qwen_gguf;
 mod readout;
 mod relation;
-pub mod rerank;
 pub mod stfile;
 pub mod verifier;
 mod word_emb;
@@ -43,9 +42,7 @@ use tokenizers::{Tokenizer, TruncationParams};
 use crew::Crew;
 
 pub use granite::short::simd_f32_lanes;
-pub use manifest::{
-    Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_V5, VERIFIER_V5_MULTILINGUAL,
-};
+pub use manifest::{Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, VERIFIER_V5, VERIFIER_V5_MULTILINGUAL};
 pub use quant::WeightQuant;
 
 /// The blake3 hash of a file, read in pieces.
