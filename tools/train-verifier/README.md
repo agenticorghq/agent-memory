@@ -46,11 +46,10 @@ learned from. Public data are in `open_data.py`.
 | Short phrases | `answerability/phrases.txt`, written for this | this repository's |
 | Made-up memories, their corrections and conflicts | templates in `train.py`, written for this | this repository's |
 | Questions about news, with the paragraph | [QAMR](https://github.com/uwnlp/qamr), only its Wikinews half | MIT, © 2017 Julian Michael |
-| The paragraphs, and more sentences | Wikinews, copy `malteos/wikinews` | CC BY 2.5; public domain before 25 September 2005 |
-| Questions about those sentences | `ask.py`, written by Qwen2.5-1.5B-Instruct | Apache 2.0 (the model) |
+| The paragraphs | Wikinews, copy `malteos/wikinews` | CC BY 2.5; public domain before 25 September 2005 |
 | Questions about old children's stories | FairytaleQA, copy `WorkInTheDark/FairytaleQA` | Apache 2.0; the stories are in the public domain |
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
-| News questions and MultiNLI in 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
+| News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
 `answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
@@ -58,6 +57,9 @@ trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a
 copy has a freer label. The Spanish and Portuguese SQuADs are translations of SQuAD, so its licence comes first, whatever their cards say.
 The questions of TyDi QA are Apache 2.0, but its texts are from Wikipedia. One book of MultiNLI's fiction is share-alike.
+
+**Tried without success:** questions about other Wikinews sentences, written by Qwen2.5-1.5B-Instruct. About one in four was not answered by its
+sentence, which teaches exactly the mistake that a verifier should not make.
 
 ### The older verifiers
 

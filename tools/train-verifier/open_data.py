@@ -4,7 +4,6 @@
 | --- | --- |
 | QAMR, its Wikinews half: 43,900 questions that people wrote about 2,426 sentences | MIT; the sentences CC BY 2.5 |
 | Wikinews (`malteos/wikinews`), for what stands around a sentence | CC BY 2.5, public domain up to September 2005 |
-| `asked/*.jsonl`: questions about other sentences of Wikinews, written by a language model (`ask.py`) | the model Apache 2.0 |
 | FairytaleQA: questions that teachers wrote about old children's stories | Apache 2.0; the stories public domain |
 | MultiNLI without its fiction, some of which is share-alike | OANC, free for any use |
 
@@ -24,7 +23,6 @@ from functools import cache
 from public_data import CACHE, SENTENCES, parquet
 
 TRANSLATED = CACHE / "translated"
-ASKED = CACHE / "asked"
 
 FAIRYTALE = "https://huggingface.co/datasets/WorkInTheDark/FairytaleQA/resolve/main/train.csv"
 QAMR = "https://raw.githubusercontent.com/uwnlp/qamr/master/data/"
@@ -133,12 +131,6 @@ def stories():
 
 
 @cache
-def asked():
-    """What `ask.py` wrote."""
-    return [json.loads(line) for path in sorted(ASKED.glob("*.jsonl")) for line in path.read_text().splitlines()]
-
-
-@cache
 def multi_nli():
     """MultiNLI without its fiction."""
     return [r for r in parquet("nyu-mll/multi_nli", None, "train") if r["genre"] != "fiction"]
@@ -151,7 +143,7 @@ def translated(name: str, lang: str):
 
 @cache
 def questions(lang: str):
-    return qamr() + asked() + stories() if lang == "en" else translated("qamr", lang)
+    return qamr() + stories() if lang == "en" else translated("qamr", lang)
 
 
 @cache
