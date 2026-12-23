@@ -1,0 +1,67 @@
+# The same idea as siblings.txt, in three languages at once, so that the question can be in another language than the statement.
+# A line of things {X}, a line of values {V}, each as en = es = pt, then one line of statements and questions for each language.
+X | the cold room = la cámara fría = a câmara fria; the wine cellar = la bodega = a adega; the greenhouse = el invernadero = a estufa; the reading room = la sala de lectura = a sala de leitura; the incubator = la incubadora = a incubadora; the small oven = el horno pequeño = o forno pequeno; the big oven = el horno grande = o forno grande
+V | 4 degrees = 4 grados = 4 graus; 12 degrees = 12 grados = 12 graus; 19 degrees = 19 grados = 19 graus; 37 degrees = 37 grados = 37 graus; 180 degrees = 180 grados = 180 graus
+en | {X} is kept at {V}.; {V} is the right temperature for {X}. | How warm is {X} kept?; What temperature is right for {X}?
+es | {X} se mantiene a {V}.; {V} es la temperatura correcta para {X}. | ¿A cuántos grados se mantiene {X}?; ¿Qué temperatura es la correcta para {X}?
+pt | {X} fica a {V}.; {V} é a temperatura certa para {X}. | A quantos graus fica {X}?; Qual é a temperatura certa para {X}?
+
+X | the staging server = el servidor de pruebas = o servidor de homologação; the mail server = el servidor de correo = o servidor de e-mail; the backup server = el servidor de copias = o servidor de backup; the print server = el servidor de impresión = o servidor de impressão; the map server = el servidor de mapas = o servidor de mapas
+V | port 2222 = el puerto 2222 = a porta 2222; port 8443 = el puerto 8443 = a porta 8443; port 9100 = el puerto 9100 = a porta 9100; port 5055 = el puerto 5055 = a porta 5055
+en | {X} listens on {V}.; We use {V} for {X}. | Which port does {X} use?; What port do I need for {X}?
+es | {X} usa {V}.; Para {X} usamos {V}. | ¿Qué puerto usa {X}?; ¿Qué puerto necesito para {X}?
+pt | {X} usa {V}.; Para {X} usamos {V}. | Que porta {X} usa?; De que porta preciso para {X}?
+
+X | the canoe = la canoa = a canoa; the red kayak = el kayak rojo = o caiaque vermelho; the green kayak = el kayak verde = o caiaque verde; the big tent = la tienda grande = a barraca grande; the small tent = la tienda pequeña = a barraca pequena; the sewing machine = la máquina de coser = a máquina de costura; the projector = el proyector = o projetor
+V | our neighbour = el vecino = o vizinho; {M} = {M} = {M}; the school = la escuela = a escola; the Ferreira family = la familia Ferreira = a família Ferreira; my cousin = mi prima = minha prima
+en | {V} has borrowed {X}.; We lent {X} to {V}. | Who has {X}?; Who borrowed {X}?; Where did {X} go?
+es | {V} tiene prestado {X}.; {X} lo tiene ahora {V}. | ¿Quién tiene {X}?; ¿A quién le prestamos {X}?
+pt | {V} está com {X}.; Emprestamos {X} para {V}. | Quem está com {X}?; Para quem emprestamos {X}?
+
+X | the lemon tree = el limonero = o limoeiro; the fig tree = la higuera = a figueira; the orchid = la orquídea = a orquídea; the fern = el helecho = a samambaia; the basil = la albahaca = o manjericão; the cactus = el cactus = o cacto
+V | every morning = cada mañana = toda manhã; twice a week = dos veces por semana = duas vezes por semana; once a month = una vez al mes = uma vez por mês; every ten days = cada diez días = a cada dez dias; only in summer = solo en verano = só no verão
+en | We water {X} {V}.; {X} needs water {V}. | How often do we water {X}?; When does {X} need water?
+es | Regamos {X} {V}.; {X} necesita agua {V}. | ¿Cada cuánto regamos {X}?; ¿Cuándo necesita agua {X}?
+pt | Regamos {X} {V}.; {X} precisa de água {V}. | De quanto em quanto tempo regamos {X}?; Quando {X} precisa de água?
+
+X | the grey cat = la gata gris = a gata cinza; the black cat = la gata negra = a gata preta; the old dog = el perro viejo = o cachorro velho; the puppy = el cachorro = o filhote; the parrot = el loro = o papagaio; {N} = {N} = {N}; {M} = {M} = {M}
+V | chicken = pollo = frango; fish = pescado = peixe; wheat = trigo = trigo; eggs = huevos = ovos; cheese = queso = queijo; peanuts = cacahuetes = amendoim
+en | {X} must not eat {V}.; {X} is allergic and gets no {V}.; {V} makes {X} ill. | What must {X} not eat?; Which food makes {X} ill?
+es | {X} no puede comer {V}.; Comer {V} le sienta mal a {X}. | ¿Qué no puede comer {X}?; ¿Qué comida le sienta mal a {X}?
+pt | {X} não pode comer {V}.; Comer {V} faz mal para {X}. | O que {X} não pode comer?; Que comida faz mal para {X}?
+
+X | the plumber = el fontanero = o encanador; the electrician = el electricista = o eletricista; the painter = el pintor = o pintor; the gardener = el jardinero = o jardineiro; the locksmith = el cerrajero = o chaveiro; the tutor = la profesora particular = a professora particular
+V | 45 euros an hour = 45 euros la hora = 45 euros por hora; 80 euros an hour = 80 euros la hora = 80 euros por hora; 300 euros = 300 euros = 300 euros; 1,200 euros = 1.200 euros = 1.200 euros
+en | {X} charges {V}.; We agreed on {V} with {X}. | What does {X} charge?; What did we agree with {X}?
+es | {X} cobra {V}.; Acordamos {V} con {X}. | ¿Cuánto cobra {X}?; ¿Qué acordamos con {X}?
+pt | {X} cobra {V}.; Combinamos {V} com {X}. | Quanto {X} cobra?; O que combinamos com {X}?
+
+X | the Lisbon office = la oficina de Lisboa = o escritório de Lisboa; the Oslo office = la oficina de Oslo = o escritório de Oslo; the bakery = la panadería = a padaria; the warehouse = el almacén = o depósito; the pharmacy = la farmacia = a farmácia; the swimming pool = la piscina = a piscina
+V | at seven = a las siete = às sete; at half past eight = a las ocho y media = às oito e meia; at ten = a las diez = às dez; at noon = al mediodía = ao meio-dia
+en | {X} opens {V}.; You can get into {X} {V} at the earliest. | When does {X} open?; At what time does {X} open?
+es | {X} abre {V}.; {V} ya está abierta la puerta de entrada: {X} no cierra hasta la noche. | ¿A qué hora abre {X}?; ¿Cuándo abre {X}?
+pt | {X} abre {V}.; {V} já dá para entrar: {X} só fecha à noite. | A que horas abre {X}?; Quando {X} abre?
+
+X | the history exam = el examen de historia = a prova de história; the physics exam = el examen de física = a prova de física; the driving test = el examen de conducir = o exame de direção; the first rehearsal = el primer ensayo = o primeiro ensaio; the last rehearsal = el último ensayo = o último ensaio; the review with {M} = la revisión con {M} = a revisão com {M}
+V | on 7 May = el 7 de mayo = no dia 7 de maio; on 12 May = el 12 de mayo = no dia 12 de maio; on 3 June = el 3 de junio = no dia 3 de junho; on Monday = el lunes = na segunda-feira; on Thursday = el jueves = na quinta-feira
+en | {X} is {V}.; They moved {X}, and now it takes place {V}. | When is {X}?; On which day is {X}?
+es | {X} es {V}.; Cambiaron la fecha: {X} será {V}. | ¿Cuándo es {X}?; ¿Qué día es {X}?
+pt | {X} é {V}.; Mudaram a data: {X} vai ser {V}. | Quando é {X}?; Em que dia é {X}?
+
+X | {N}'s sister = la hermana de {N} = a irmã de {N}; {N}'s brother = el hermano de {N} = o irmão de {N}; {N}'s boss = la jefa de {N} = a chefe de {N}; {N} = {N} = {N}; {M} = {M} = {M}; {M}'s uncle = el tío de {M} = o tio de {M}
+V | in a hospital = en un hospital = num hospital; on a ship = en un barco = num navio; in a bakery = en una panadería = numa padaria; at the airport = en el aeropuerto = no aeroporto; at a bank = en un banco = num banco
+en | {X} works {V}.; {X} got a job {V}. | Where does {X} work?; What kind of place does {X} work in?
+es | {X} trabaja {V}.; {X} encontró trabajo {V}. | ¿Dónde trabaja {X}?; ¿En qué tipo de sitio trabaja {X}?
+pt | {X} trabalha {V}.; {X} arranjou emprego {V}. | Onde {X} trabalha?; Em que tipo de lugar {X} trabalha?
+
+X | the travel budget = el presupuesto de viajes = o orçamento de viagens; the training budget = el presupuesto de formación = o orçamento de treinamento; the 2021 budget = el presupuesto de 2021 = o orçamento de 2021; the 2022 budget = el presupuesto de 2022 = o orçamento de 2022; the repair of the roof = el arreglo del tejado = o conserto do telhado
+V | 18,000 euros = 18.000 euros = 18 mil euros; 42,500 euros = 42.500 euros = 42.500 euros; 7,300 euros = 7.300 euros = 7.300 euros; 96,000 euros = 96.000 euros = 96 mil euros
+en | {X} came to {V}.; {V} was approved for {X}. | How much was {X}?; How much was approved for {X}?
+es | {X} fue de {V}.; Se aprobaron {V} para {X}. | ¿De cuánto fue {X}?; ¿Cuánto se aprobó para {X}?
+pt | {X} foi de {V}.; Aprovaram {V} para {X}. | De quanto foi {X}?; Quanto aprovaram para {X}?
+
+X | {N} = {N} = {N}; {M} = {M} = {M}; {N}'s team = el equipo de {N} = a equipe de {N}; {M}'s team = el equipo de {M} = a equipe de {M}; the new client = la clienta nueva = a cliente nova
+V | short written updates = resúmenes breves por escrito = resumos curtos por escrito; a call on Fridays = una llamada los viernes = uma ligação às sextas; dark mode = el modo oscuro = o modo escuro; tables without colours = tablas sin colores = tabelas sem cores; a weekly email = un correo semanal = um e-mail semanal
+en | {X} wants {V}.; {V} is what {X} asked for. | What does {X} want?; What did {X} ask for?
+es | {X} quiere {V}.; Lo que pidió {X}: {V}. | ¿Qué quiere {X}?; ¿Qué pidió {X}?
+pt | {X} quer {V}.; O que {X} pediu: {V}. | O que {X} quer?; O que {X} pediu?

@@ -3,7 +3,7 @@
 //! `unsafe`), the HF tokenizer with `fancy-regex` (pinned exactly; the token-id parity test is
 //! mandatory), and the model manifest: every file verified by size and blake3 when it loads.
 //!
-//! Two rayon pools: queries (2 threads) and background encoding (1 thread), so recall never
+//! Two crews of threads ([`crew`]): queries (one per core, up to 4) and background encoding (1), so recall never
 //! queues behind the pipeline's batches. candle's matrix products split their work by
 //! `RAYON_NUM_THREADS` (or the core count) but run the parts on the pool they are called in.
 //!
@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cache;
+mod crew;
 pub mod curator;
 #[cfg(feature = "download")]
 pub mod download;
@@ -33,15 +34,17 @@ pub mod verifier;
 mod word_emb;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 use tokenizers::{Tokenizer, TruncationParams};
 
+use crew::Crew;
+
 pub use granite::short::simd_f32_lanes;
 pub use manifest::{
     Manifest, CURATOR_0_5B_V2_Q8, CURATOR_0_5B_V3_Q8, GRANITE_R2, RERANK_BEST, RERANK_FAST, VERIFIER_TINY_V3, VERIFIER_V3, VERIFIER_V4,
-    VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_2, VERIFIER_V4_2_MULTILINGUAL, VERIFIER_V4_3, VERIFIER_V4_3_MULTILINGUAL,
+    VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_2, VERIFIER_V4_3, VERIFIER_V4_4_MULTILINGUAL, VERIFIER_V4_5_MULTILINGUAL,
     VERIFIER_V4_MULTILINGUAL,
 };
 pub use quant::WeightQuant;
@@ -105,15 +108,20 @@ pub fn model_or_skip(root: &Path, default: Option<&Path>, what: &str) -> Option<
     }
 }
 
+/// Threads that share the model work of a read: every core, up to 4.
+pub fn read_threads() -> usize {
+    std::thread::available_parallelism().map_or(2, |n| n.get().min(4))
+}
+
 /// How to load the embedder.
 #[derive(Debug, Clone)]
 pub struct EmbedConfig {
     /// The directory holding the manifest's files; `None`: `AGENT_MEMORY_MODEL_DIR`.
     pub model_dir: Option<PathBuf>,
     pub manifest: Manifest,
-    /// Threads of the query pool (server and CLI §9.2: 2).
+    /// Threads that share a query's embedding.
     pub query_threads: usize,
-    /// Threads of the background pool (`embedding.background_threads`: 1).
+    /// Threads that share a background batch (`embedding.background_threads`: 1).
     pub background_threads: usize,
     /// Texts per forward pass (ingestion §6: background batches of 8 to 32).
     pub max_batch: usize,
@@ -126,7 +134,7 @@ impl Default for EmbedConfig {
         Self {
             model_dir: None,
             manifest: GRANITE_R2,
-            query_threads: 2,
+            query_threads: read_threads(),
             background_threads: 1,
             max_batch: 16,
             quant: WeightQuant::from_env(),
@@ -150,12 +158,11 @@ fn e(what: &str, err: impl std::fmt::Display) -> EmbedError {
 /// The loaded model: encoder, tokenizer and pools.
 pub struct GraniteEmbedder {
     spec: EmbeddingSpaceSpec,
-    model: granite::Granite,
+    model: Arc<granite::Granite>,
     tokenizer: Tokenizer,
     max_batch: usize,
-    query_gate: Mutex<()>,
-    query_pool: rayon::ThreadPool,
-    background_pool: rayon::ThreadPool,
+    query_crew: Crew,
+    background_crew: Crew,
 }
 
 /// Loads the tokenizer with truncation at `max_len` tokens (special tokens included), no padding.
@@ -168,14 +175,6 @@ pub fn load_tokenizer(dir: &Path, max_len: usize) -> Result<Tokenizer, EmbedErro
     .map_err(|x| e("tokenizer truncation", x))?;
     t.with_padding(None);
     Ok(t)
-}
-
-fn pool(threads: usize, name: &'static str) -> Result<rayon::ThreadPool, EmbedError> {
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(threads.max(1))
-        .thread_name(move |i| format!("am-embed-{name}-{i}"))
-        .build()
-        .map_err(|x| e("thread pool", x))
 }
 
 impl GraniteEmbedder {
@@ -205,8 +204,8 @@ impl GraniteEmbedder {
         // Tokenizer JSON decoding constructs a large temporary vocabulary.
         // Let it drop before allocating the resident packed projection weights.
         let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
-        let query_pool = pool(cfg.query_threads, "query")?;
-        let background_pool = pool(cfg.background_threads, "bg")?;
+        let query_crew = Crew::new(cfg.query_threads, "am-embed-query").map_err(|x| e("threads", x))?;
+        let background_crew = Crew::new(cfg.background_threads, "am-embed-bg").map_err(|x| e("threads", x))?;
         let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
         // Load sequentially on the calling thread so packed weights stay on one allocator arena.
         let model = granite::Granite::load(file, &config, m.max_tokens as usize, cfg.quant).map_err(|x| e("model", x))?;
@@ -222,12 +221,11 @@ impl GraniteEmbedder {
                 max_tokens: m.max_tokens,
                 code_center: m.centre(),
             },
-            model,
+            model: Arc::new(model),
             tokenizer,
             max_batch: cfg.max_batch.max(1),
-            query_gate: Mutex::new(()),
-            query_pool,
-            background_pool,
+            query_crew,
+            background_crew,
         })
     }
 
@@ -236,15 +234,16 @@ impl GraniteEmbedder {
         Ok(self.tokenizer.encode(text, true).map_err(|x| e("tokenize", x))?.get_ids().to_vec())
     }
 
-    /// Embeds token id sequences in ragged batches of `max_batch`, in the calling pool.
+    /// Embeds token id sequences in ragged batches of `max_batch`, as documents are.
     pub fn embed_ids(&self, batch: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
-        if batch.len() == 1 {
-            return Ok(vec![self.model.embed_sequence(&batch[0]).map_err(|x| e("forward", x))?]);
-        }
+        self.encode(batch, &self.background_crew)
+    }
+
+    fn encode(&self, batch: &[Vec<u32>], crew: &Crew) -> Result<Vec<Vec<f32>>, EmbedError> {
         let mut out = Vec::with_capacity(batch.len());
         for chunk in batch.chunks(self.max_batch) {
             let slices: Vec<&[u32]> = chunk.iter().map(Vec::as_slice).collect();
-            out.extend(self.model.embed_batch(&slices).map_err(|x| e("forward", x))?);
+            out.extend(self.model.embed_batch(&slices, crew).map_err(|x| e("forward", x))?);
         }
         Ok(out)
     }
@@ -279,12 +278,8 @@ impl Embedder for GraniteEmbedder {
             })
             .collect::<Result<Vec<_>, _>>()?;
         match purpose {
-            Purpose::Query => {
-                // Serialize foreground query execution so one query owns the 2-thread pool and L2 cache.
-                let _guard = self.query_gate.lock().unwrap_or_else(|e| e.into_inner());
-                self.query_pool.install(|| self.embed_ids(&ids))
-            }
-            Purpose::Document => self.background_pool.install(|| self.embed_ids(&ids)),
+            Purpose::Query => self.encode(&ids, &self.query_crew),
+            Purpose::Document => self.encode(&ids, &self.background_crew),
         }
     }
 

@@ -10,7 +10,11 @@ use super::{trace, DEFAULT_K, DEFAULT_MAX_TOKENS, MAX_ABOUT, MAX_K, MAX_MAX_TOKE
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
 use crate::model::enums::Kind;
-use crate::storage::{ReadTxn, Store, READER_WAIT};
+use crate::storage::{ReadTxn, Store};
+
+/// How long a Recall waits for its turn when the agent's other Recalls hold all their slots, unless the
+/// call's own deadline comes first. A late answer serves the agent better than a refusal.
+const RECALL_WAIT: Duration = Duration::from_secs(1);
 
 pub(super) fn validate(input: &RecallInput, query: &str) -> Result<(u32, u32, Vec<Kind>), ApiError> {
     if query.len() > MAX_QUERY {
@@ -103,13 +107,9 @@ pub(super) fn acquire<'s>(
     let mut prepared = None;
     let mut admitted_epoch = None;
     let mut split = split_budget.is_some();
-    let mut remaining = split_budget.unwrap_or(READER_WAIT);
+    let mut remaining = split_budget.unwrap_or(RECALL_WAIT);
     let checkout = tracing.then(Instant::now);
-    let (mut snapshot, pressured) = if can_prepare || split {
-        checkout_recall(store, &mut remaining, hard)?
-    } else {
-        (store.read_recall()?, false)
-    };
+    let (mut snapshot, pressured) = checkout_recall(store, &mut remaining, hard)?;
     let mut acquired = tracing.then(Instant::now);
     if let (Some(checkout), Some(acquired)) = (checkout, acquired) {
         tr.reader_wait_us = trace::us(acquired.duration_since(checkout));

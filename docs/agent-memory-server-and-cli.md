@@ -46,7 +46,7 @@ stopped is `agentmemoryd admin key add`, and whoever can open the data root can 
  ├─ connection readers (one thread per connection, blocking) ──▶ auth (tokens, device proofs) ──▶ dispatcher (core, sync)
  ├─ read workers (pool, default = cores)        ── reads on reader connections (snapshot per request)
  ├─ writer pool (min(cores, 8)) running one lane per open agent store ── group commit
- ├─ embedding: 2 threads for query embeddings, 1 for background batches of 8-32 (separate rayon pools, low OS priority for batches)
+ ├─ embedding: up to 4 threads for query embeddings, 1 for background batches of 8-32 (separate crews, low OS priority for batches)
  ├─ pipeline workers: encode, appraise, link, consolidate
  ├─ sleep scheduler · decay sweeps · model fetcher and loader · store manager (LRU)
  └─ extraction worker (optional, `--worker`): a client of the extraction ops
@@ -612,9 +612,9 @@ kernels, as on an AVX2 laptop; `ort` and `tract` used AVX-512), not the referenc
   `rand_distr` and `float8`) are in the closure, pulled by `tokenizers` and by `candle-core` 0.11.1
   itself; they are allowed inside `agent-memory-embed` only
   ([implementation plan §3](agent-memory-implementation-plan.md#3-engineering-rules-adopted-from-the-host-repository)).
-- **Threads**: 2 for query embeddings (4 add nothing below 256 tokens), 1 for background batches of
-  8 to 32 (larger batches add nothing), in separate rayon pools; both configurable. Background
-  batches run at low OS priority; query embeddings never wait behind a batch.
+- **Threads**: one per core up to 4 for query embeddings (AM-ADR-135; the spike used 2), 1 for background
+  batches of 8 to 32 (larger batches add nothing), in separate crews that never wait for a paused thread;
+  both configurable. Background batches run at low OS priority; query embeddings never wait behind a batch.
 - **Queries are embedded from their first 32 tokens** (round 18, `recall.query_embed_max_tokens`):
   the cap keeps the vector branch inside recall's deadline for any query length; lexical search uses
   the whole query ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).

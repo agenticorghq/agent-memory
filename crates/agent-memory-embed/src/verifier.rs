@@ -14,12 +14,13 @@
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
+use crate::crew::Crew;
 use crate::quant::WeightQuant;
 use crate::relation::RelationReadOut;
 use crate::rerank::BertConfig;
@@ -116,9 +117,9 @@ impl Drop for GateGuard<'_> {
 
 /// Pure-Rust CPU SIMD cross-encoder implementing [`Verifier`].
 pub struct BertVerifier {
-    model: FastBert,
+    model: Arc<FastBert>,
     tokenizer: Tokenizer,
-    pool: rayon::ThreadPool,
+    crew: Crew,
     /// Single-flight CPU gate: bounds concurrent neural batches so 2-vCPU servers never thrash.
     gate: (Mutex<bool>, Condvar),
     /// Scores of recent pairs by a keyed hash of their texts, which are not kept. The same two
@@ -165,15 +166,11 @@ impl BertVerifier {
             }))
             .map_err(|e| err("truncation", e))?;
         tokenizer.with_padding(None);
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads.max(1))
-            .thread_name(|i| format!("am-verify-{i}"))
-            .build()
-            .map_err(|e| err("thread pool", e))?;
+        let crew = Crew::new(threads, "am-verify").map_err(|e| err("threads", e))?;
         Ok(Self {
-            model,
+            model: Arc::new(model),
             tokenizer,
-            pool,
+            crew,
             gate: (Mutex::new(false), Condvar::new()),
             recent: Mutex::default(),
             hasher: RandomState::new(),
@@ -228,7 +225,7 @@ impl BertVerifier {
                 return Ok(None);
             };
             let encoded = missing.iter().map(|&i| self.encode(pairs[i])).collect::<Result<Vec<_>, _>>()?;
-            let new = self.pool.install(|| self.model.forward(&encoded, None));
+            let (new, _) = self.model.forward(&encoded, false, &self.crew);
             self.remember(missing.iter().map(|&i| keys[i]).zip(new.iter().copied()));
             for (i, score) in missing.into_iter().zip(new) {
                 scores[i] = Some(score);
@@ -275,10 +272,9 @@ impl Verifier for BertVerifier {
             .flat_map(|&(later, earlier)| [(later, earlier), (earlier, later)])
             .collect();
         let encoded = both.iter().map(|&pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
-        let mut states = Vec::new();
-        let scores = {
+        let (scores, states) = {
             let _guard = self.acquire(None);
-            self.pool.install(|| self.model.forward(&encoded, Some(&mut states)))
+            self.model.forward(&encoded, true, &self.crew)
         };
         // A question that both memories answer compares them again, and then it need not wait.
         self.remember(both.iter().map(|pair| self.hasher.hash_one(pair)).zip(scores));

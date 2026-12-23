@@ -55,7 +55,7 @@ pub enum StoreErrorKind {
     Unsupported,
     Io,
     Integrity,
-    /// No connection within the wait (storage §7.2: a reader within 100 ms); retryable.
+    /// No connection within the wait (storage §7.2); retryable.
     Busy,
     /// The store's schema is newer than this build (storage §13: never written to).
     VersionUnsupported,
@@ -64,8 +64,8 @@ pub enum StoreErrorKind {
 }
 
 /// The message of a [`StoreErrorKind::Busy`] from a reader pool that had no connection in time.
-pub const READER_BUSY_MESSAGE: &str = "no read connection free within 100 ms; retry";
-/// Maximum time waiting for reader capacity (storage §7.2).
+pub const READER_BUSY_MESSAGE: &str = "no read connection came free in time; retry";
+/// How long a read waits for a connection (storage §7.2).
 pub const READER_WAIT: Duration = Duration::from_millis(100);
 
 /// A typed storage failure; its message never carries row content.

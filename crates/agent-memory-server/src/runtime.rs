@@ -413,8 +413,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             .or(cached_verifier)
             .filter(|p| !p.as_os_str().is_empty())
     } {
-        // Pairs are scored side by side, after the query's embedding is done: every core up to 4 helps.
-        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+        let threads = agent_memory_embed::read_threads();
         use agent_memory_embed::managed_verifier::{ManagedVerifier, DEFAULT_UNLOAD_AFTER, VERIFIER_UNLOAD_MINUTES_ENV};
         // Reads that verify need the model at once; background work can wait for it to load.
         let default = if engine.recall_config().verify_on_read {

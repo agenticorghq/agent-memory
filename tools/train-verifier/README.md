@@ -2,26 +2,40 @@
 
 - `train.py` trains the five classes (`absent`, `supports`, `contradicts`, `context_only`, `supersedes`)
   up to `verifier-v4` and `verifier-v4.1-multilingual`.
-- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.2-multilingual`.
+- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.4-multilingual`.
   It teaches one distinction and one extra task:
   - a memory about the right thing that lacks what is asked for is no answer, and neither is one that says it
     about another thing of the same kind;
   - the pair `(query, "[intent]")` asks what kind of request the query is.
 
+  In the multilingual run, about a third of the questions are in another language than the statement. Without right
+  answers among those, the verifier declines about half of what memory knows when someone asks in another language.
+  About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
+  and goes on with "she" or "it".
+
 ```sh
 python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
 python answerability.py --base <verifier-v4> --lang en --out <dir>
 python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
+
+# verifier-v4.4-multilingual is the mean of these three:
+python answerability.py --base <verifier-v4.1-multilingual> --out <a>
+python answerability.py --base <verifier-v4.2-multilingual> --lr 2e-5 --out <b>
+python answerability.py --base <verifier-v4.2-multilingual> --known --out <c>
 ```
 
-They take about 35 and 20 minutes on 4 CPU cores; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
-one English run alone was no better than `verifier-v4`. The three differ in the version of the examples. Runs that
-differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multilingual` is one run. Results:
-[v2.2 answerability](../../docs/plans/v2.2-answerability-results.md).
+They take about 30 minutes on 4 CPU cores and 7 GB of memory; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
+one English run alone was no better than `verifier-v4`. The three differ in the version of the examples.
+`verifier-v4.2-multilingual`, a step on the way that was never published, is one run without pairs across languages.
+Results: [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md) and
+[across languages](../../docs/plans/v2.2-across-languages.md).
+
+**One run says little.** Two runs that differ only in `--seed` passed 1,732 and 1,755 of the 1,936 checks of the older
+persona sets. Compare means of runs, and look at wrong answers and declined ones separately.
 
 ## Memories that lack the answer: `contrast.py`
 
-`contrast.py` continues from `verifier-v4.3` and gives `verifier-v4.4` (English). It uses pairs that differ in one thing
+`contrast.py` continues from `verifier-v4.3` and gives `verifier-v4.6` (English). It uses pairs that differ in one thing
 only, whether the answer is there. `answerability/memories.txt` holds statements with questions that they answer and
 questions that they only seem to answer, each of these with its answer: a sentence to add, or the statement again with
 the answer in it. A memory in training is a statement with up to three of those answers:
@@ -53,18 +67,22 @@ memory about its person. It is never trained on. [Results](../../docs/plans/v2.2
 | Statements with open questions and the sentences that answer them (English) | `answerability/memories.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
+| The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
+| Things of a kind in three languages at once | `answerability/siblings-across.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
 | Paragraphs with the answer cut out, with another name in it, and unanswerable questions | SQuAD v2 (English) | CC BY-SA 4.0 |
 | | `nunorc/squad_v1_pt` (Portuguese) | MIT |
 | | SQAC, copy `avacaondata/sqac_fixed` (Spanish) | CC BY-SA 4.0 |
 | | TyDi QA (9 languages) | Apache 2.0 |
+| The question of one SQuAD with the text of another, matched by id | the English and Portuguese ones above | as above |
+| | `ccasimiro/squad_es` v2 (Spanish, translated by machine) | CC BY 4.0 |
 | Older data, so that nothing already learned is lost | `train.py`: SQuAD v2, MultiNLI, templates | mixed, see their cards |
 
 `answerability/dev.txt`, `banks-dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.
 XQuAD (CC BY-SA 4.0) is only used to measure.
 
 **`train.py` used XNLI for the multilingual verifiers up to v4.1, and XNLI allows non-commercial use only
-(CC BY-NC 4.0).** `answerability.py` adds no more of it, but `verifier-v4.2-multilingual` starts from v4.1.
+(CC BY-NC 4.0).** `answerability.py` adds no more of it, but the later multilingual ones start from v4.1.
 
 ## Rules for new examples
 
@@ -84,10 +102,14 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 others can best make up for, and trains what is left to give the answers of the model it started from.
 
 ```sh
-python distill.py --teacher <verifier-v4.2-multilingual> --out <dir>
-python distill.py --teacher <verifier-v4.2-multilingual> --start <dir> --seed 8 --out <second dir>
+python distill.py --teacher <verifier-v4.4-multilingual> --out <dir>
+python distill.py --teacher <verifier-v4.4-multilingual> --start <dir> --seed 8 --out <second dir>
 python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
 ```
+
+The first two make a multilingual copy from nothing. `verifier-v4.5-multilingual` took one step from the older thin copy instead,
+`--start <verifier-v4.3-multilingual> --seed 9 --epochs 1`, 50 minutes and 12 GB of memory. The first 4,000 of its 8,879 steps copied
+an earlier mean of runs, the rest v4.4.
 
 `--checkpoint <file>` writes the state of the run every 1,000 steps and after each epoch. The same command goes on from there
 after a restart.
