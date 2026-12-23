@@ -18,8 +18,8 @@ use super::math::{self, Act, Activate};
 pub(crate) use super::pack::PackedInput;
 use super::pairs::{self, Int16Weight};
 
-/// Minimum multiply-adds before splitting output tiles across the 2-thread query pool.
-const PARALLEL_THRESHOLD: usize = 1_500_000;
+/// Multiply-adds that are worth a part of their own.
+const PARALLEL_THRESHOLD: usize = 750_000;
 
 struct QueryLanes;
 impl WithSimd for QueryLanes {
@@ -212,8 +212,8 @@ impl PackedWeight {
         }
     }
 
-    /// Single-threaded SIMD matmul (zero nested rayon splitting or scratch allocation), ideal when
-    /// outer callers already parallelize across batch items.
+    /// `y = x * W^T` (or `y += x * W^T` when `add`) for `x: [tokens, depth]` and `y: [tokens, outputs]`, on the
+    /// calling thread. Packs `x` into `xp`.
     pub(crate) fn matmul_single(&self, x: &[f32], tokens: usize, y: &mut [f32], add: bool, xp: &mut PackedInput) {
         let outputs = self.outputs();
         let depth = self.depth();
@@ -223,48 +223,25 @@ impl PackedWeight {
         self.run_block_range_packed(xp, 0..self.blocks(), y, outputs, add);
     }
 
-    /// Computes `y = x * W^T` (or `y += x * W^T` when `add == true`) for `x: [tokens, depth]`
-    /// and `y: [tokens, outputs]`. Packs `x` once into `xp`.
-    pub(crate) fn matmul(&self, x: &[f32], tokens: usize, y: &mut [f32], add: bool, xp: &mut PackedInput, scratch: &mut Vec<f32>) {
-        let outputs = self.outputs();
-        let depth = self.depth();
-        let tile_n = self.tile_n();
-        debug_assert_eq!(x.len(), tokens * depth);
-        debug_assert_eq!(y.len(), tokens * outputs);
-        xp.pack(x, tokens, depth, self.input_limit());
-        let blocks = self.blocks();
-        let work = tokens * outputs * depth;
-        if blocks >= 2 && work >= PARALLEL_THRESHOLD && rayon::current_num_threads() > 1 {
-            let mid_blocks = blocks / 2;
-            let mid_out = mid_blocks * tile_n;
-            let rest_out = outputs - mid_out;
-            scratch.resize(tokens * outputs, 0.0);
-            let (y0, y1) = scratch.split_at_mut(tokens * mid_out);
-            let xp_ref: &PackedInput = xp;
-            rayon::join(
-                || self.run_block_range_packed(xp_ref, 0..mid_blocks, y0, mid_out, false),
-                || self.run_block_range_packed(xp_ref, mid_blocks..blocks, y1, rest_out, false),
-            );
-            if add {
-                for t in 0..tokens {
-                    let dst = &mut y[t * outputs..(t + 1) * outputs];
-                    for (d, &v) in dst[..mid_out].iter_mut().zip(&y0[t * mid_out..(t + 1) * mid_out]) {
-                        *d += v;
-                    }
-                    for (d, &v) in dst[mid_out..].iter_mut().zip(&y1[t * rest_out..(t + 1) * rest_out]) {
-                        *d += v;
-                    }
-                }
-            } else {
-                for t in 0..tokens {
-                    let dst = &mut y[t * outputs..(t + 1) * outputs];
-                    dst[..mid_out].copy_from_slice(&y0[t * mid_out..(t + 1) * mid_out]);
-                    dst[mid_out..].copy_from_slice(&y1[t * rest_out..(t + 1) * rest_out]);
-                }
-            }
-        } else {
-            self.run_block_range_packed(xp, 0..blocks, y, outputs, add);
-        }
+    /// Packs `x: [tokens, depth]` for [`PackedWeight::columns`].
+    pub(super) fn packed(&self, x: &[f32], tokens: usize) -> PackedInput {
+        let mut xp = PackedInput::new();
+        xp.pack(x, tokens, self.depth(), self.input_limit());
+        xp
+    }
+
+    /// Part `part` of `of` of `x * W^T`: some of its columns, for all tokens.
+    pub(super) fn columns(&self, xp: &PackedInput, tokens: usize, part: usize, of: usize) -> Vec<f32> {
+        let blocks = share(self.blocks(), part, of);
+        let width = blocks.len() * self.tile_n();
+        let mut y = vec![0.0f32; tokens * width];
+        self.run_block_range_packed(xp, blocks, &mut y, width, false);
+        y
+    }
+
+    /// How many parts of [`PackedWeight::columns`] are worth computing apart, at most `most`.
+    pub(super) fn parts(&self, tokens: usize, most: usize) -> usize {
+        (tokens * self.outputs() * self.depth() / PARALLEL_THRESHOLD).clamp(1, most.min(self.blocks()))
     }
 
     /// Computes a contiguous subset of output tiles into `y` (`[tokens, y_stride]`) from a
@@ -314,62 +291,49 @@ impl PackedWeight {
     }
 }
 
-/// Computes `mid = act(x * W_act^T) * (x * W_gate^T)` packing `x` ONCE and fusing each tile
-/// (`tile_n` columns) in L1 cache so the gate projection never spills to L2/RAM.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn fused_glu(
-    x: &[f32],
-    tokens: usize,
-    wi_act: &PackedWeight,
-    wi_gate: &PackedWeight,
-    act: Act,
-    mid: &mut [f32],
-    xp: &mut PackedInput,
-    scratch: &mut Vec<f32>,
-) {
-    let inter = wi_act.outputs();
-    let depth = wi_act.depth();
-    let tile_n = wi_act.tile_n();
-    debug_assert_eq!(inter, wi_gate.outputs());
-    debug_assert_eq!(tile_n, wi_gate.tile_n());
-    debug_assert_eq!(mid.len(), tokens * inter);
-    let limit = wi_act.input_limit().zip(wi_gate.input_limit()).map(|(a, b)| a.min(b));
-    xp.pack(x, tokens, depth, limit);
-    let blocks = wi_act.blocks();
-    let work = tokens * inter * depth * 2;
-    if blocks >= 2 && work >= PARALLEL_THRESHOLD && rayon::current_num_threads() > 1 {
-        let mid_blocks = blocks / 2;
-        let mid_out = mid_blocks * tile_n;
-        let rest_out = inter - mid_out;
-        scratch.resize(tokens * inter, 0.0);
-        let (y0, y1) = scratch.split_at_mut(tokens * mid_out);
-        let xp_ref: &PackedInput = xp;
-        rayon::join(
-            || run_fused_glu_range(xp_ref, tokens, wi_act, wi_gate, 0..mid_blocks, act, y0, mid_out),
-            || run_fused_glu_range(xp_ref, tokens, wi_act, wi_gate, mid_blocks..blocks, act, y1, rest_out),
-        );
-        for t in 0..tokens {
-            let dst = &mut mid[t * inter..(t + 1) * inter];
-            dst[..mid_out].copy_from_slice(&y0[t * mid_out..(t + 1) * mid_out]);
-            dst[mid_out..].copy_from_slice(&y1[t * rest_out..(t + 1) * rest_out]);
-        }
-    } else {
-        run_fused_glu_range(xp, tokens, wi_act, wi_gate, 0..blocks, act, mid, inter);
-    }
+/// Part `part` of `of` of `n` things in a row.
+fn share(n: usize, part: usize, of: usize) -> std::ops::Range<usize> {
+    n * part / of..n * (part + 1) / of
 }
 
-#[allow(clippy::too_many_arguments)]
-fn run_fused_glu_range(
+/// Puts the parts of a matrix of `tokens` rows, each some of its columns, side by side.
+pub(super) fn side_by_side(mut parts: Vec<Vec<f32>>, tokens: usize) -> Vec<f32> {
+    if parts.len() == 1 {
+        return parts.swap_remove(0);
+    }
+    let mut out = Vec::with_capacity(parts.iter().map(Vec::len).sum());
+    for t in 0..tokens {
+        for part in &parts {
+            let width = part.len() / tokens;
+            out.extend_from_slice(&part[t * width..(t + 1) * width]);
+        }
+    }
+    out
+}
+
+/// Packs `x: [tokens, depth]` once for both projections of [`glu_columns`].
+pub(super) fn packed_for_glu(x: &[f32], tokens: usize, wi_act: &PackedWeight, wi_gate: &PackedWeight) -> PackedInput {
+    let limit = wi_act.input_limit().zip(wi_gate.input_limit()).map(|(a, b)| a.min(b));
+    let mut xp = PackedInput::new();
+    xp.pack(x, tokens, wi_act.depth(), limit);
+    xp
+}
+
+/// Part `part` of `of` of `act(x * W_act^T) * (x * W_gate^T)`: some of its columns, for all tokens. Goes tile
+/// by tile (`tile_n` columns), so the gate projection never leaves the L1 cache.
+pub(super) fn glu_columns(
     xp: &PackedInput,
     tokens: usize,
-    wi_act: &PackedWeight,
-    wi_gate: &PackedWeight,
-    blocks: std::ops::Range<usize>,
+    (wi_act, wi_gate): (&PackedWeight, &PackedWeight),
     act: Act,
-    out: &mut [f32],
-    out_stride: usize,
-) {
+    part: usize,
+    of: usize,
+) -> Vec<f32> {
     let tile_n = wi_act.tile_n();
+    debug_assert_eq!((wi_act.outputs(), tile_n), (wi_gate.outputs(), wi_gate.tile_n()));
+    let blocks = share(wi_act.blocks(), part, of);
+    let width = blocks.len() * tile_n;
+    let mut out = vec![0.0f32; tokens * width];
     let mut a_buf = vec![0.0f32; tokens * tile_n];
     let mut g_buf = vec![0.0f32; tokens * tile_n];
     for (idx, b) in blocks.enumerate() {
@@ -382,7 +346,7 @@ fn run_fused_glu_range(
         });
         let col = idx * tile_n;
         for t in 0..tokens {
-            let dst = &mut out[t * out_stride + col..t * out_stride + col + tile_n];
+            let dst = &mut out[t * width + col..t * width + col + tile_n];
             let a_row = &a_buf[t * tile_n..(t + 1) * tile_n];
             let g_row = &g_buf[t * tile_n..(t + 1) * tile_n];
             for j in 0..tile_n {
@@ -390,6 +354,7 @@ fn run_fused_glu_range(
             }
         }
     }
+    out
 }
 
 struct Bf16PairsMatmul<'a> {
@@ -679,7 +644,6 @@ mod tests {
             let packed_bf16 = PackedWeight::from_bf16_le_bytes(&w_bf16, outputs, depth);
             let packed_f32 = PackedWeight::from_f32_rows(&w_f32, outputs, depth);
             let mut xp = PackedInput::new();
-            let mut scratch = Vec::new();
             for tokens in [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 17, 24, 25, 31, 32, 33, 34, 35] {
                 let (_, x) = bf16_values(tokens * depth, 19);
                 let mut ref_y = vec![0.0f32; tokens * outputs];
@@ -694,8 +658,13 @@ mod tests {
                 }
                 let mut got_bf16 = vec![0.0f32; tokens * outputs];
                 let mut got_f32 = vec![0.0f32; tokens * outputs];
-                packed_bf16.matmul(&x, tokens, &mut got_bf16, false, &mut xp, &mut scratch);
-                packed_f32.matmul(&x, tokens, &mut got_f32, false, &mut xp, &mut scratch);
+                packed_bf16.matmul_single(&x, tokens, &mut got_bf16, false, &mut xp);
+                packed_f32.matmul_single(&x, tokens, &mut got_f32, false, &mut xp);
+                let xp = packed_f32.packed(&x, tokens);
+                for of in 1..4 {
+                    let parts = (0..of).map(|part| packed_f32.columns(&xp, tokens, part, of)).collect();
+                    assert_eq!(side_by_side(parts, tokens), got_f32, "{of} parts ({tokens},{depth},{outputs})");
+                }
                 for (i, ((&r, &a), &b)) in ref_y.iter().zip(&got_bf16).zip(&got_f32).enumerate() {
                     assert!(
                         (r - a).abs() < 1e-4,
@@ -715,10 +684,11 @@ mod tests {
         let (_, x) = bf16_values(tokens * depth, 29);
         let wa = PackedWeight::from_bf16_le_bytes(&a_raw, inter, depth);
         let wg = PackedWeight::from_bf16_le_bytes(&g_raw, inter, depth);
-        let mut got = vec![0.0f32; tokens * inter];
-        let mut xp = PackedInput::new();
-        let mut scratch = Vec::new();
-        fused_glu(&x, tokens, &wa, &wg, Act::Silu, &mut got, &mut xp, &mut scratch);
+        let xp = packed_for_glu(&x, tokens, &wa, &wg);
+        let parts = (0..2)
+            .map(|part| glu_columns(&xp, tokens, (&wa, &wg), Act::Silu, part, 2))
+            .collect();
+        let got = side_by_side(parts, tokens);
         for t in 0..tokens {
             for o in 0..inter {
                 let mut a = 0.0f32;

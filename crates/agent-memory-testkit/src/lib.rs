@@ -97,7 +97,7 @@ pub fn load_verifier() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
         return Ok(None);
     }
     let path = std::path::PathBuf::from(dir);
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(4));
+    let threads = agent_memory_embed::read_threads();
     let v = agent_memory_embed::verifier::BertVerifier::load(&path, 160, threads, agent_memory_embed::WeightQuant::VERIFIER.or_env())
         .map_err(|e| e.to_string())?;
     Ok(Some(std::sync::Arc::new(v)))
