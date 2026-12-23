@@ -223,6 +223,15 @@ fn a_change_told_around_an_older_memory_closes_it_and_only_it() {
 }
 
 #[test]
+fn one_piece_of_news_does_not_end_a_long_note() {
+    let bank = Bank::new();
+    let note = format!("{BY_HAND} {}", "Then she checks one more machine in the cellar. ".repeat(13));
+    bank.remember(note.trim());
+    bank.hear(&[("user", AUTOMATED)]);
+    assert_eq!(bank.texts(), [note.trim(), AUTOMATED]);
+}
+
+#[test]
 fn the_curator_is_not_woken_for_what_is_saved_one_by_one() {
     let bank = Bank::new();
     bank.remember(BY_HAND);

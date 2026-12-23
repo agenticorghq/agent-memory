@@ -21,7 +21,10 @@
   memory. Facts that hold on different days or in different groups are no longer called a conflict, which had cost recall
   6 to 15 of 1,936 checks ([numbers](docs/plans/v2.2-outdated-facts.md#after-the-merge-facts-of-another-day-are-no-conflict)).
   **A new verifier needs its own read-out** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
-- **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): START_RESULTS
+- **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
+  on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
+  true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). Facts that an agent stores itself with
+  `Remember` are still compared by the verifier alone. **A new curator needs new read-outs and a new adapter** ([how](tools/train-keeper/README.md)).
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56

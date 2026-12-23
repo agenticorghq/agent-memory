@@ -74,3 +74,17 @@ impl Outdated {
         Ok(1.0 / (1.0 + (-log_odds).exp()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_adapter_fits_the_model() {
+        let outdated = Outdated::load(896, 128).expect("every value has its place");
+        let state = Tensor::zeros(896, DType::F32, &Device::Cpu).unwrap();
+        let odds = outdated.odds(&state).unwrap();
+        assert!((0.0..=1.0).contains(&odds), "{odds}");
+        assert!(Outdated::load(1024, 128).is_err(), "another model");
+    }
+}
