@@ -30,6 +30,41 @@ and goes on with "she" or "it".
 **One run says little.** Two runs that differ only in `--seed` passed 1,732 and 1,755 of the 1,936 checks of the older
 persona sets. Compare means of runs, and look at wrong answers and declined ones separately.
 
+## Memories that lack the answer: `contrast.py`
+
+`contrast.py` continues from a finished verifier. It uses pairs that differ in one thing only, whether the answer
+is there. `answerability/memories.txt` holds statements with questions that they answer and questions that they only seem to
+answer, each of these with its answer: a sentence to add, the statement again with the answer in it, or an optional part of
+the statement. A memory in training is a statement with some of those answers:
+
+| Question | Memory | Label |
+| --- | --- | --- |
+| How big is the discount? | Ana promised Halvorsen a discount without asking. | absent |
+| How big is the discount? | Ana promised Halvorsen a discount without asking. It is five percent. | supports |
+| When did the pump stop? | The log shows that the pump stopped. | absent |
+| When did the pump stop? | The log shows that the pump stopped at 03:40. | supports |
+
+Both forms are needed. With added sentences only, a verifier learns to look for a second sentence and declines answers
+that stand inside the first. Each open question must also come about as often with its answer as without it, or the kind
+of question alone says "absent". Single sentences from the news, each with a question that it answers and one that the next
+sentence answers, add more of the same.
+
+```sh
+python contrast.py --base <start> --out <a>
+python contrast.py --base <start> --out <b> --seed 12
+python average.py <out dir> <start> <a> <b>
+```
+
+One run answers fewer questions without knowing but also declines a few more of the known ones. The mean with the verifier
+that it started from keeps about half of the gain and declines no more than the start.
+
+For Spanish and Portuguese there are `memories-across.txt`, 243 of the statements translated for this, and `memories-auto.txt`, the
+others translated by machine; both also ask in one language about the statement in another. `memories-multi.txt` is `memories.txt` without
+what comes too close to a sealed question across languages.
+
+About 20 minutes on 4 CPU cores in English. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
+way Recall asks: every question with every memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
+
 ## The data
 
 **Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it
@@ -40,6 +75,7 @@ learned from. Public data are in `open_data.py`.
 | The language models | `nreimers/MiniLMv2-L6-H384-distilled-from-BERT-Large` (English), `hotchpotch/mMiniLMv2-L6-H384` (multilingual), both by Microsoft | MIT |
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
 | The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
+| Statements with open questions and the sentences that answer them | `answerability/memories.txt`, `memories-multi.txt`, `memories-across.txt`, written for this; `memories-auto.txt`, translated by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
@@ -74,6 +110,12 @@ Both also used SQuAD v2 and SQAC. Versions 4.2 to 4.5 continue from these two. *
   `tools/blind-set/overlap.py` finds the closest pairs, and someone who doesn't write examples reads them.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
+- In `memories.txt`, a block of lines is about the same people. A statement must not answer the questions of another one in
+  its block. The sentence after `=>` answers its question together with the statement, and no other open question. After
+  `=>>` stands the whole statement with the answer in it, which still answers the questions of the second field.
+- `{N} bought a< used> bicycle< for 180>. | … | Is {N}'s bicycle new or used?; What did {N}'s bicycle cost?` is shorter and
+  gives more: the script puts in any of the `<parts>`, and each has its question, in order. The sentence must read well
+  without them.
 - In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
   them and plain questions had one, every question with two names was read as a comparison.
 
