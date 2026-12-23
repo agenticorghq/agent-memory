@@ -23,7 +23,8 @@ python distill.py --teacher <mean> --lang en --start <first> --seed 8 --out <cop
 `answerability.py` holds the examples that all of them share, and how a verifier is measured.
 
 Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. Its mean leaves out the start and
-is a little less ready to answer, both chosen on the older persona sets: `average.py <mean> <a> <b> <c> <d> --supports -0.6`. All of it runs on 4 CPU cores and 8 to 12 GB
+is a little less ready to answer, both chosen on the older persona sets: `average.py <mean> <a> <b> <c> <d> --supports -0.6`
+([all commands](../../docs/plans/v2.2-contrast-multilingual.md#how-it-is-trained)). All of it runs on 4 CPU cores and 8 to 12 GB
 of memory; no GPU is needed.
 
 In the multilingual runs, about a third of the questions are in another language than the statement. Without right
@@ -65,7 +66,7 @@ its own `contrast.py` teaches to decline both. `reworded.txt` and `reworded-auto
 And a fifth of all questions, with an answer or without, get something around them that doesn't change the answer (`frames.txt`): "…, according to the club's list?", "I'm on
 the phone with the dentist."
 
-For Spanish and Portuguese there are `memories-across.txt`, 243 of the statements translated for this, and `memories-auto.txt`, the
+For Spanish and Portuguese there are `memories-across.txt`, 263 of the statements translated for this, and `memories-auto.txt`, the
 others translated by machine; both also ask in one language about the statement in another. `memories-multi.txt` is `memories.txt` without
 what comes too close to a sealed question across languages.
 

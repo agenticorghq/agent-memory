@@ -74,3 +74,31 @@ multilingual v4.2 and v4.3. Scored once, after all choices were made. The older 
   languages should take a multilingual one: v4.5 is level with v4.3 within one language and wins 29 and loses 9 across.
 - The training examples were compared with this set before the last training run. None was too close; three mildly similar ones were
   removed, but one of the three averaged runs had already seen them.
+
+## Verifiers from data that anyone may use
+
+[`verifier-v5` and `verifier-v5-multilingual`](../v2.2-open-checkers.md), trained from the start again without data for non-commercial use. They replace all verifiers above.
+Each was scored once, next to the one whose place it takes, in the same build: English on `0a78b6e`, the full-size multilingual one on `4ebfc50`, its thinner copy on `5c91ba7`.
+
+| Verifier, verify on read | Passed of 352 | No answer, all 128 | Declined of 208 known | Ordinary, no answer (80) | Same language: found of 32, no answer of 16 | Another language: found of 64, declined, no answer of 32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `verifier-v4.5-multilingual` | 235 | 75 | 16 | 41 | 29, 11 | 43, 11, 23 |
+| `verifier-v5-multilingual` before it was made thinner | **252** | 52 | 18 | 29 | 29, 8 | 42, 10, 15 |
+| `verifier-v5-multilingual` | **263** | **50** | 15 | 28 | 29, 8 | 45, 10, 14 |
+| `verifier-v4.3` (English) | 213 | 69 | 18 | 33 | 22, 12 | 24, 11, 24 |
+| `verifier-v5` (English) | 212 | 65 | 25 | 30 | 22, 14 | 21, 16, 21 |
+
+Some training texts turned out to be close to questions of this set after a verifier had learned from them. So the results are counted three times: all checks, without the ones that a close
+text touches, and also without the doubtful ones. Passed, answered without knowing, declined:
+
+| Verifier | All: of 352, 128, 208 | Without close ones: of 336, 122, 199 | Without doubtful ones too: of 253, 95, 145 |
+| --- | --- | --- | --- |
+| `verifier-v4.5-multilingual` | 235, 75, 16 | 223, 73, 15 | 165, 59, 10 |
+| `verifier-v5-multilingual` before it was made thinner | 252, 52, 18 | 240, 51, 16 | 172, 46, 12 |
+| `verifier-v5-multilingual` | **263, 50, 15** | 251, 49, 13 | 183, 44, 11 |
+| `verifier-v4.3` | 213, 69, 18 | 202, 68, 17 | 150, 52, 13 |
+| `verifier-v5` | 212, 65, 25 | 203, 64, 22 | 150, 49, 16 |
+
+- **The multilingual one is clearly better than v4.5** (41 won and 13 lost), with or without the questions that a training text comes close to. Ordinary questions without an answer: 41 to 28 of 80.
+- **English v5 is level with v4.3** (35 won and 36 lost). By the rule set beforehand it misses the first place by one check. It is the English one all the same, because v4.3 can't be published.
+- **The multilingual one is as good as the English one on English.** Leaving out the two groups about languages (208 checks), the multilingual v5 fails 45, the English v5 52 and v4.3 53.

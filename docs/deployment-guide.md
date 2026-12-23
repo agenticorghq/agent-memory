@@ -119,8 +119,8 @@ already held. Rules, external and pinned memories, events and forgotten people a
 
 ### Profile B · Recall That Checks Every Answer
 - **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with either verifier. The verifier reads each candidate before Recall answers, so fewer questions that
-  memory cannot answer get an answer: on a blind set GB1 of 128 with `verifier-v5-multilingual` and 65 with `verifier-v5`, all 128 without `verify_on_read`.
-  They also decline GB2 and 25 of 208 that memory can answer. [Results](plans/v2.2-open-checkers.md).
+  memory cannot answer get an answer: on a blind set 50 of 128 with `verifier-v5-multilingual` and 65 with `verifier-v5`, all 128 without `verify_on_read`.
+  They also decline 15 and 25 of 208 that memory can answer. [Results](plans/v2.2-open-checkers.md).
 - **Take the multilingual one unless the size counts.** On English it is as good as the English one, and only it can answer a question in another language than the memory.
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
