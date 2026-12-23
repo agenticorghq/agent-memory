@@ -1,0 +1,349 @@
+# Facts like those in `around.txt`, with the same marks. Nothing trains on them: `outdated.py` reports how it does here.
+
+@ en
+= Cormac works at the tax office.
+& Cormac has two daughters.
+> Cormac cleared his desk on Friday, thirty years and then a cake and a handshake
+> Cormac is a pensioner as of this week and already bored
+. Cormac wants to hand in his notice after the summer
+. does Cormac like it at the tax office?
+. Cormac took the day off to paint the fence
+. if Cormac gets the offer from the bank he'll leave the tax office
+= The website runs on the old server in Lyon.
+& The website has a page for complaints.
+> we switched the website over to the new machine last night, nobody noticed a thing
+> the box in Lyon was unplugged yesterday, everything is served from Oslo
+. we're moving the website to the new machine in March
+. the old server in Lyon was down for ten minutes this morning
+. should we move the website off the old server at some point?
+. we moved the mailing list to the new server
+= Odalys rides to school by bus.
+& Odalys plays the clarinet.
+> Odalys got a bike for her birthday and takes it to school every morning
+> we cancelled the bus pass, the neighbour picks Odalys up on her way to work
+. I drove Odalys to school today because of the storm
+. Odalys missed the bus and came home soaked
+. Odalys would love to cycle to school next year
+. can Odalys take the bus on her own?
+= Our accountant is Mr. Bellweather.
+& Mr. Bellweather speaks Dutch.
+> the books are done by a young woman called Farida, Mr. Bellweather sold the practice
+> we parted ways with Mr. Bellweather after the mess with the VAT
+. Mr. Bellweather is on holiday, his colleague signed the form this time
+. I'm thinking of looking for another accountant
+. my brother changed his accountant
+. have you met our accountant, Mr. Bellweather?
+= Joachim wears glasses.
+& Joachim is colour-blind.
+> Joachim had his eyes lasered, he reads the clock across the street with bare eyes
+> the operation went well, Joachim gave his glasses to charity
+. Joachim left his glasses in the car and couldn't read the menu
+. Joachim is having his eyes lasered in spring
+. Joachim's wife got contact lenses
+. Joachim got a new frame, a round one
+= The tests run on Jenkins.
+& The tests cover about half of the code.
+> Jenkins was switched off last week, the tests run in GitHub Actions
+> we finished the move to Buildkite, all the pipelines are there
+. we want to get rid of Jenkins this year
+. Jenkins was so slow today that I ran the tests on my laptop
+. who looks after Jenkins?
+. the nightly backup was moved off Jenkins
+= Saoirse shares a room with her sister.
+& Saoirse collects stamps.
+> Saoirse finally has her own room, we turned the study into one
+> her sister moved to college and Saoirse has the whole room to herself
+. Saoirse slept on the sofa last night because her sister was coughing
+. Saoirse keeps asking for a room of her own
+. when we have the new house Saoirse gets her own room
+. Saoirse and her sister painted their room green
+= The lift in our building is out of order.
+& Our building has seven floors.
+> the lift goes up and down like new, the pram is no problem any more
+> they repaired the lift this afternoon
+. the lift man was here again and left without a word
+. the lift in the building next door was repaired
+. they say the lift will be repaired by Friday
+. is the lift still out of order?
+= Benedikt smokes.
+& Benedikt works nights.
+> Benedikt had his last cigarette on New Year's Eve, not one since
+> Benedikt has been a non-smoker for three weeks and is in a terrible mood
+. Benedikt wants to quit after the holidays
+. Benedikt didn't smoke at the party, there were children
+. Benedikt's boss stopped smoking
+. does Benedikt smoke at home as well?
+= We're looking for a drummer.
+& We rehearse on Tuesdays.
+> we have a drummer! Her name is Tove and she's brilliant
+> the band is complete, the ad is off the notice board
+. another drummer came to try out, it was awful
+. my cousin's band found a drummer
+. do you know anybody who plays the drums?
+. a friend filled in on the drums last night, just for the one show
+= Marguerite is in Peru until the end of the month.
+& Marguerite is afraid of heights.
+> Marguerite landed this morning, two weeks early, she had enough of the rain
+> Marguerite is back at her desk, very brown
+. Marguerite sent a postcard from Lima
+. Marguerite is thinking of coming home early
+. Marguerite's flight back was moved by a day
+. her sister is back from Peru
+= The invoices go to Mr. Oduya.
+& Mr. Oduya sits on the third floor.
+> please send the invoices to accounting directly, Mr. Oduya is in another department
+> Petra Lind handles the invoices, she took that over from Mr. Oduya on the first
+. Mr. Oduya is ill this week, so Petra signs the invoices for him
+. Mr. Oduya was angry about the last invoice
+. who gets the invoices, Mr. Oduya?
+. Petra took over the travel expenses
+= Ludo is on a break from football because of his knee.
+& Ludo is left-footed.
+> Ludo played the full ninety minutes on Sunday and his knee held
+> Ludo is back in the squad and scored straight away
+. Ludo watched the match from the bench again
+. Ludo hopes to be back on the pitch in May
+. Ludo kicked a ball around with the kids for five minutes and had to stop
+. the goalkeeper is back after his injury
+= The company pays for our lunch.
+& The company was founded in 1988.
+> free lunch is history, we all bring our own boxes
+> from the first of the month on everybody pays for lunch, that was the end of a good thing
+. the company is talking about cutting the free lunch
+. I paid for my own lunch today because I wanted sushi
+. does the company pay for lunch on Saturdays as well?
+. the company stopped paying for our phones
+= Ottoline lives with her parents.
+& Ottoline is a hairdresser.
+> we carried boxes all day, Ottoline has her own place above the bakery
+> Ottoline moved in with her boyfriend at the weekend
+. Ottoline stayed the night at a friend's
+. Ottoline is looking at flats, but everything is too expensive
+. would Ottoline ever move out?
+. Ottoline's brother has his own flat
+= The village school has two classes.
+& The village school has a garden.
+> the village school was shut in the summer, the children go to town by bus
+> there are so many children that the village school opened a third class
+. one class was at home today, the teacher had the flu
+. the council wants to close the village school in two years
+. the school in the next village was shut
+. how many children are at the village school?
+= Dario drives a taxi.
+& Dario comes from Naples.
+> Dario gave back his taxi licence and opened a kiosk
+> Dario sold the taxi, he drives a school bus these days
+. Dario didn't drive last night, he had a wedding
+. Dario says he'll give up the taxi when he's sixty
+. his cousin sold his taxi
+. the taxi was in the garage for two days
+= I'm on a waiting list for a kidney.
+& I have to take twelve pills a day.
+> I have a new kidney since Tuesday, and it works
+> the transplant went well, I'm on the ward and hungry
+. they called about a kidney last night, but it didn't fit
+. the man in the next bed got his kidney
+. the doctor says it could be my turn within a year
+. how long is the waiting list for a kidney?
+= Freya's exhibition is on at the town gallery.
+& Freya works with clay.
+> Freya's sculptures are packed and back in her studio
+> the last day of the exhibition was sad, Freya cried a little when they took it all down
+. the gallery was closed today because of a burst pipe
+. Freya sold three pieces at the opening
+. Freya plans another exhibition in autumn
+. are you coming to see Freya's exhibition?
+= We use Zoom for the weekly call.
+& The weekly call lasts half an hour.
+> the weekly call is in Teams, the Zoom licence ran out
+> we don't use Zoom any more, somebody set up a Jitsi room for the weekly call
+. Zoom was broken today, so we did the weekly call on the phone
+. the boss would like to replace Zoom next year
+. the sales people dropped Zoom
+. do you have the Zoom link for the weekly call?
+= Cedric has a broken foot.
+& Cedric is a postman.
+> Cedric threw his crutches in the corner and danced at the wedding
+> Cedric's foot has healed, he did his whole round today
+. Cedric's cast comes off on Thursday
+. Cedric hobbled to the shop and back
+. Cedric's son broke his foot as well
+. how did Cedric break his foot?
+= The shop sells its cheese only at the market.
+& The shop has three kinds of goat cheese.
+> you can order the cheese online since Monday, it comes in a cool box
+> two supermarkets have our cheese on the shelf as of this week
+. the stall at the market sold out by ten
+. we skipped the market this Saturday because of the snow
+. we're dreaming of an online shop for the cheese
+. could you sell the cheese online?
+= Zadie is a member of the climbing gym.
+& Zadie is scared of spiders.
+> Zadie cancelled her membership at the climbing gym, she never went anyway
+> Zadie's card for the climbing gym ran out and she isn't renewing it
+. Zadie didn't go climbing this week, she had a cold
+. Zadie might cancel the climbing gym if it gets more expensive
+. Zadie's flatmate left the climbing gym
+. Zadie went climbing outdoors for once
+= The library lends out tools.
+& The library is next to the church.
+> the tools at the library are gone, too many came back broken, so they gave that up
+> the library stopped lending the drills and saws at the end of the year
+. I wanted the drill from the library, but somebody else had it
+. the library may stop lending tools if they keep getting broken
+. does the library lend out ladders as well?
+. the library stopped lending films
+= Thaddeus is our contact at the bank.
+& Thaddeus has a beard and always wears a tie.
+> Thaddeus left the bank, a Mrs. Imai looks after us
+> our new contact at the bank is Mrs. Imai, she called to introduce herself
+. Thaddeus was in a meeting, so I spoke to Mrs. Imai
+. Thaddeus is leaving the bank next year
+. who is our contact at the bank?
+. Thaddeus is our contact for the loan as well
+= The team has a stand-up at nine.
+& The team sits in two cities.
+> no more stand-up, everybody writes three lines in the chat instead
+> the stand-up moved to half past ten for good because of the colleagues in Halifax
+. today's stand-up was at ten because of the fire drill
+. can we move the stand-up to ten some day?
+. I overslept and missed the stand-up
+. the design team dropped its stand-up
+= Rosalind is writing her thesis.
+& Rosalind studies geology.
+> Rosalind handed in her thesis at five to twelve and slept for two days
+> it's Doctor Rosalind now, she defended it yesterday
+. Rosalind wrote four pages of her thesis today
+. Rosalind threw out a whole chapter of her thesis
+. Rosalind wants to hand in her thesis in June
+. what is Rosalind's thesis about?
+= My passport is valid until 2031.
+& My passport was issued in Leeds.
+> my passport was stolen on the train, the police gave me a piece of paper
+> the consulate cancelled my passport because a page was torn out
+. I left my passport at home and travelled with my ID card
+. my husband's passport was stolen
+. how long is my passport valid?
+. they looked at my passport for ages at the border
+= The dog is staying with us while Aunt Ilse is in hospital.
+& The dog is nine years old.
+> Aunt Ilse is home and picked the dog up this morning
+> the dog is back with Aunt Ilse, the flat is so quiet
+. the dog ate my slipper
+. Aunt Ilse called from the hospital and asked about the dog
+. the dog goes back when Aunt Ilse is well again
+. the dog spent the afternoon at the neighbour's
+= We don't have a date for the launch.
+& The launch will be streamed.
+> the launch is on 14 April, the invitations are at the printer's
+> marketing fixed the date for the launch yesterday
+. another two hours of talk about a date for the launch, no result
+. when is the launch?
+. the date for the summer party is fixed
+. we should decide on a date for the launch soon
+@ es
+= Rubén trabaja en Correos.
+& Rubén juega al ajedrez.
+> Rubén se jubiló el viernes, le regalaron una caña de pescar
+> Rubén dejó Correos y ha montado una mensajería con su hermana
+. Rubén quiere dejar Correos el año que viene
+. hoy Rubén no fue a trabajar, tenía fiebre
+. ¿Rubén sigue contento en Correos?
+. la mujer de Rubén dejó su trabajo
+= Usamos el almacén de la calle Sol.
+& El almacén de la calle Sol tiene dos muelles.
+> ya hemos vaciado el almacén de la calle Sol, todo está en el polígono
+> devolvimos las llaves del almacén de la calle Sol al dueño
+. estamos pensando en buscar otro almacén
+. hoy no se podía entrar en el almacén, había obras
+. ¿cabe todo en el almacén de la calle Sol?
+. la competencia dejó su almacén
+= Elvira está de baja.
+& Elvira es enfermera.
+> Elvira volvió al hospital el lunes, le hicieron una fiesta
+> a Elvira le dieron el alta, ya hace turnos otra vez
+. Elvira pasó por el hospital a saludar
+. Elvira espera volver en abril
+. otra compañera de Elvira está de baja
+. ¿cómo está Elvira?
+= El niño duerme con nosotros.
+& El niño tiene tres años.
+> el niño duerme en su cuarto desde hace dos semanas, y nosotros por fin también dormimos
+> estrenamos la cama del niño, en su propia habitación, ni se despertó
+. el niño durmió anoche en casa de los abuelos
+. queremos que el niño duerma en su cuarto después del verano
+. el niño tuvo pesadillas otra vez
+. ¿el niño de tu hermana duerme solo?
+= La versión de producción es la 4.
+& La versión de producción se instala con un script.
+> desplegamos la 5 en producción esta madrugada
+> producción va con la 5 desde ayer, sin sustos
+. probamos la 5 en el entorno de pruebas
+. la semana que viene pasamos producción a la 5
+. producción estuvo caída media hora
+. ¿qué versión hay en producción?
+= Fabián no tiene móvil.
+& Fabián es carpintero.
+> Fabián se compró un móvil, apúntate el número
+> Fabián me mandó su primer mensaje, desde su propio teléfono
+. Fabián llamó desde el teléfono del bar
+. Fabián dice que un día se comprará un móvil
+. el hijo de Fabián estrena móvil
+. ¿por qué Fabián no tiene móvil?
+= Damos la clase de baile en el centro cívico.
+& La clase de baile es para mayores.
+> la clase de baile es en la parroquia, el centro cívico nos quitó la sala
+> ya no hay clase de baile, éramos cuatro gatos
+. hoy la clase de baile fue en el parque porque hacía sol
+. nos gustaría una sala más grande para la clase de baile
+. la clase de yoga se ha ido a otro sitio
+. ¿a qué hora es la clase de baile?
+@ pt
+= O Germano é o presidente do clube.
+& O Germano é dentista.
+> o clube elegeu a Palmira, o Germano perdeu por dois votos
+> o Germano entregou o cargo ontem, a Palmira assumiu
+. o Germano não foi à reunião, a Palmira falou por ele
+. o Germano quer sair do cargo no fim do ano
+. o presidente do outro clube saiu
+. quem é o presidente do clube, o Germano?
+= A Telma anda de muletas.
+& A Telma dá aulas de piano.
+> a Telma já devolveu as muletas ao hospital
+> a Telma subiu as escadas a correr, nem parece que esteve de gesso
+. a Telma deixou as muletas no táxi e teve de voltar atrás
+. a Telma larga as muletas daqui a duas semanas
+. a vizinha da Telma também anda de muletas
+. a Telma caiu com as muletas no corredor
+= Guardamos o código no servidor da empresa.
+& O código tem dez anos.
+> o código está todo no GitHub desde quinta-feira
+> desligámos o servidor do código, a mudança correu bem
+. um dia destes passamos o código para o GitHub
+. o servidor da empresa esteve lento hoje
+. passámos a documentação para o GitHub
+. onde está guardado o código?
+= A Otília vende bolos na feira.
+& A Otília é viúva.
+> a Otília abriu uma pastelaria, já não tem tempo para a feira
+> a Otília deu a banca da feira à sobrinha
+. a Otília não foi à feira este sábado, estava a chover
+. a Otília sonha com uma pastelaria
+. a Otília esgotou os bolos antes do meio-dia
+. a Otília também vende compotas?
+= O carro está na oficina.
+& O carro é de 2009.
+> fui buscar o carro esta tarde, custou-me os olhos da cara
+> o carro já está à porta de casa e não faz barulho nenhum
+. o mecânico diz que o carro fica pronto na sexta
+. o mecânico ligou, falta uma peça para o carro
+. a mota do meu irmão já saiu da oficina
+. vim de autocarro
+= A Benedita está sem trabalho.
+& A Benedita fala alemão.
+> a Benedita começou na segunda-feira numa editora
+> a Benedita assinou contrato, estamos todos aliviados
+. a Benedita teve outra entrevista e não gostou
+. a Benedita ajudou uns dias na loja da tia
+. o marido da Benedita arranjou trabalho
+. achas que a Benedita encontra trabalho?

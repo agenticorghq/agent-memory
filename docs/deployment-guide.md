@@ -36,10 +36,10 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 
 # System-1 5-class decision encoder:
 # - `verifier-v4.5-multilingual` (229 MB tar) and `verifier-v4.3` (English, 68 MB): thinner copies of the next two, as
-#   accurate and nearly twice as fast. Not published yet. Results: docs/plans/v2.2-thinner-verifier.md
+#   accurate and nearly twice as fast. Not published (see below). Results: docs/plans/v2.2-thinner-verifier.md
 # - `verifier-v4.4-multilingual` (253 MB tar) and `verifier-v4.2` (English, 92 MB): answer fewer questions that memory
 #   cannot answer, and tell questions from labels and tasks in any language. The multilingual one also answers
-#   questions in another language than the memory. Same size and speed as v4.1 and v4. Not published yet.
+#   questions in another language than the memory. Same size and speed as v4.1 and v4. Not published (see below).
 #   Results: docs/plans/v2.2-answerability-results.md and docs/plans/v2.2-across-languages.md
 # - `verifier-v4.1-multilingual` (241 MiB tar, 12 MiB hot BF16 prefix RAM + paged 250k XLM-R vocab; calibrated from `verifier-v4`, 166/176 blind m19-independent + 100% ES/PT Pool B; native EN/ES/PT/FR/DE + 100 languages)
 # - `verifier-v4` (87 MiB, calibrated English-optimized; clears standalone release gate at 174/176 = 98.86% blind m19-independent)
@@ -50,6 +50,12 @@ agent-memoryd model install --name verifier-v4.1-multilingual --from ~/.cache/ag
 # Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
+
+**Where the files come from.** The daemon downloads the embedder by itself, from Hugging Face. There is no public download of the
+verifiers and the curator at the moment: the release `models-v2.1-alpha` is being withdrawn, because every verifier so far descends from data that
+allows non-commercial use only ([details](plans/v2.2-answerability-results.md#licences-of-the-training-data)). Verifiers under
+Apache 2.0 are being trained and will be released together with the curator. A server keeps the models that it has installed. One without a
+verifier still answers, but it doesn't check whether a memory answers the question, and finds no outdated facts or conflicts by meaning.
 
 When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v4.5-multilingual` (falling back to `verifier-v4.4-multilingual`, `verifier-v4.1-multilingual`, `verifier-v4-multilingual`, `verifier-v4.3`, `verifier-v4.2`, `verifier-v4`, `verifier-v3`, then `verifier-tiny-v3`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
@@ -211,7 +217,7 @@ agent-memoryd setup --harness claude-code
 # OpenAI Codex (writes ~/.codex/config.toml notify hook)
 agent-memoryd setup --harness codex
 ```
-Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. Other curators write facts, procedures and relationships themselves.
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. It also closes older facts that a conversation ends without repeating them ("he left the bakery"). Other curators write facts, procedures and relationships themselves.
 
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:

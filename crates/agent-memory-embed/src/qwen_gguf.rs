@@ -159,6 +159,22 @@ struct Layer {
     down_proj: QMatMul,
 }
 
+/// A small change to what some layers look for (`q`) and pass on (`v`), trained for one question. Each is
+/// the product of two thin matrices, which is added to the layer's own. The model stays as it is.
+pub struct Adapter {
+    /// The first layer that has one.
+    pub first: usize,
+    /// Per layer, of `q` and of `v`.
+    pub layers: Vec<[(Tensor, Tensor); 2]>,
+}
+
+impl Adapter {
+    /// The number of layers up to the last one that has one.
+    fn end(&self) -> usize {
+        self.first + self.layers.len()
+    }
+}
+
 /// Quantized Qwen2 / Qwen2.5 causal language model running purely on CPU.
 pub struct QwenGguf {
     cfg: QwenConfig,
@@ -275,16 +291,23 @@ impl QwenGguf {
 
     /// As [`Self::forward`], but returns the normed state of the last token, `[1, 1, hidden]`.
     pub fn state(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
-        let h = self.run(tokens, cache)?;
+        let h = self.run(tokens, cache, self.layers.len(), None)?;
         rms_norm(&h.narrow(1, tokens.len() - 1, 1)?, &self.final_norm, self.cfg.rms_norm_eps)
     }
 
-    /// The normed state of every token, `[1, tokens, hidden]`.
-    pub fn states(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
-        rms_norm(&self.run(tokens, cache)?, &self.final_norm, self.cfg.rms_norm_eps)
+    /// What the first `layers` layers make of every token, `[1, tokens, hidden]`. The later ones do not run, so
+    /// only another call with as many can go on with `cache`.
+    pub fn read(&self, tokens: &[u32], cache: &mut KvCache, layers: usize) -> Result<Tensor> {
+        self.run(tokens, cache, layers, None)
     }
 
-    fn run(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
+    /// What the layers up to the last one with an `adapter` make of every token, `[1, tokens, hidden]`. The
+    /// later ones do not run.
+    pub fn adapted_states(&self, tokens: &[u32], adapter: &Adapter) -> Result<Tensor> {
+        self.run(tokens, &mut self.new_cache(), adapter.end(), Some(adapter))
+    }
+
+    fn run(&self, tokens: &[u32], cache: &mut KvCache, layers: usize, adapter: Option<&Adapter>) -> Result<Tensor> {
         let seq_len = tokens.len();
         if seq_len == 0 {
             bail!("forward called with empty token slice");
@@ -320,7 +343,7 @@ impl QwenGguf {
             None
         };
 
-        for (idx, layer) in self.layers.iter().enumerate() {
+        for (idx, layer) in self.layers.iter().take(layers).enumerate() {
             let residual = h.clone();
             let norm = rms_norm(&h, &layer.input_norm, self.cfg.rms_norm_eps)?;
 
@@ -335,6 +358,10 @@ impl QwenGguf {
             }
             if let Some(b) = &layer.v_bias {
                 v = v.broadcast_add(b)?;
+            }
+            if let Some([of_q, of_v]) = adapter.and_then(|a| a.layers.get(idx.checked_sub(a.first)?)) {
+                q = (q + norm.broadcast_matmul(&of_q.0)?.broadcast_matmul(&of_q.1)?)?;
+                v = (v + norm.broadcast_matmul(&of_v.0)?.broadcast_matmul(&of_v.1)?)?;
             }
 
             let q = q.reshape((1, seq_len, n_heads, head_dim))?.transpose(1, 2)?.contiguous()?;

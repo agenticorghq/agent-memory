@@ -8,7 +8,9 @@
 //! even with synchronous read verification disabled (`verify_on_read = false`).
 //!
 //! A memory is compared with the few closest to it. The verifier says how likely each answers the same
-//! question, and if so, whether it says the same, was replaced or disagrees ([`Relation`]).
+//! question, and if so, whether it says the same, was replaced or disagrees ([`Relation`]). People also
+//! tell a change without repeating the question ("he left the bakery"). That takes more knowledge of the
+//! world than the verifier has, so what a conversation taught is also put to the curator that read it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -16,12 +18,12 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::model::activation::{Activation, Use};
 use crate::model::enums::{Kind, Stage, Status, Trust};
-use crate::ports::{CuratorAction, ExistingMemoryView, Relation, Verifier};
+use crate::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Relation, Verifier};
 use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, jobs, StageCtx};
+use super::{decay, distill, jobs, listen, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -162,6 +164,29 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
     vec![]
 }
 
+/// Closes those of `near` that no longer hold now that `m` is true, going by the curator. A text longer than a
+/// quote says more than one thing, so one piece of news does not end it.
+fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut ConsolidatePlan) {
+    let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
+    let older: Vec<&Memory> = near
+        .iter()
+        .filter(|n| comparable(m, n) && may_replace(m, n) && !closed(n))
+        .filter(|n| n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
+        .collect();
+    let texts: Vec<&str> = older.iter().map(|n| n.text.as_str()).collect();
+    if texts.is_empty() {
+        return;
+    }
+    let Ok(Some(odds)) = curator.outdated(&m.text, &texts) else {
+        return;
+    };
+    for (n, odds) in older.into_iter().zip(odds).filter(|(_, odds)| *odds >= SURE) {
+        p.contradicts.retain(|c| c.1 != n.rid);
+        p.supports.retain(|c| c.1 != n.rid);
+        p.record(m, n, Verdict::Replaces(odds));
+    }
+}
+
 /// Computes semantic neighbor comparisons and curator reconciliation **outside** any write
 /// transaction (storage §5 rule 4) for all claimed `Consolidate` jobs in the batch.
 ///
@@ -170,12 +195,9 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
 /// or words with it.
 pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<HashMap<JobRid, ConsolidatePlan>, ApiError> {
     let verifier = engine.verifier().filter(|v| v.ready());
-    let curator = engine
-        .cfg
-        .auto_curate_writes
-        .then(|| engine.curator().filter(|c| c.ready()))
-        .flatten();
-    if verifier.is_none() && curator.is_none() {
+    let listener = engine.curator().filter(|c| c.ready());
+    let curator = listener.filter(|_| engine.cfg.auto_curate_writes);
+    if verifier.is_none() && listener.is_none() {
         return Ok(HashMap::new());
     }
 
@@ -233,6 +255,10 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
+        // It has just read the conversation, so this wakes no model that was idle.
+        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR) {
+            overtake(c.as_ref(), &m, &neighbors, &mut p);
+        }
         if let Some(c) = curator {
             if !is_curator_generated(&m) {
                 // System 1 -> System 2 escalation: when a fast non-autoregressive verifier is
