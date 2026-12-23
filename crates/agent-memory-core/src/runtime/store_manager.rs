@@ -719,6 +719,17 @@ impl StoreManager {
         n
     }
 
+    /// The agents whose store is open: every one with a job in work is among them.
+    pub fn open_agents(&self) -> Vec<AgentId> {
+        self.shared
+            .entries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
+    }
+
     pub fn open_count(&self) -> usize {
         self.shared.entries.read().unwrap_or_else(|e| e.into_inner()).len()
     }

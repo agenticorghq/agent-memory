@@ -304,6 +304,18 @@ pub fn raise_nofile_to_hard() -> io::Result<u64> {
     Ok(nofile_limits()?.0)
 }
 
+/// Lets the other threads of the machine go first, for the rest of this thread's life. On a machine without a free
+/// core it still gets about a tenth of what they get (nice 10): work that never comes to an end only piles up.
+/// Best effort: a no-op off Linux, where the call would lower the whole process.
+pub fn yield_to_others() {
+    #[cfg(target_os = "linux")]
+    // SAFETY: setpriority takes three integers. On Linux, id 0 is the calling thread alone, and a thread may
+    // always lower its own priority.
+    unsafe {
+        libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+    }
+}
+
 /// Gives freed heap back to the OS after store evictions (`malloc_trim(0)`, glibc); a no-op
 /// elsewhere. Returns whether memory was released.
 pub fn malloc_trim() -> bool {

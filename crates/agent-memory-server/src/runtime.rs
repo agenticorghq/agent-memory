@@ -4,6 +4,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Clock, RandomIds, SystemClock};
 use agent_memory_core::storage::Backend;
@@ -17,6 +18,9 @@ use crate::identity::ServerIdentity;
 use crate::layout::{Layout, Settings};
 use crate::listener::{self, Listener};
 use crate::pipeline::Background;
+
+/// How long a stop waits for background work, such as a model that is thinking.
+const WORKERS_GRACE: Duration = Duration::from_secs(2);
 
 /// Which storage backend `serve` opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,6 +209,22 @@ fn unload_after(file: &crate::config_file::FileConfig, env: &str, key: &str) -> 
     Ok(minutes.map(|m| std::time::Duration::from_secs(m.saturating_mul(60))))
 }
 
+#[cfg(feature = "embed")]
+fn curator_threads(file: &crate::config_file::FileConfig) -> usize {
+    file.int("curator.threads")
+        .map_or(agent_memory_embed::curator::DEFAULT_THREADS, |n| n as usize)
+}
+
+/// Holds the curator to `[curator] threads`. Call it before the first other thread starts: it sets a variable of
+/// this process, unless the operator did.
+#[cfg(feature = "embed")]
+pub(crate) fn limit_curator_threads(file: &crate::config_file::FileConfig) {
+    let var = agent_memory_embed::curator::CANDLE_THREADS_ENV;
+    if std::env::var_os(var).is_none() {
+        std::env::set_var(var, curator_threads(file).to_string());
+    }
+}
+
 fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
     let _ = models_dir;
     let mode = file.str("curator.mode");
@@ -231,18 +251,21 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
                         .int("curator.max_tokens")
                         .map(|n| n as usize)
                         .unwrap_or(agent_memory_embed::curator::DEFAULT_MAX_NEW_TOKENS);
-                    let threads = file
-                        .int("curator.threads")
-                        .map(|n| n as usize)
-                        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get().min(4)));
+                    let threads = curator_threads(file);
                     let unload_after = unload_after(
                         file,
                         agent_memory_embed::curator::CURATOR_UNLOAD_MINUTES_ENV,
                         "curator.unload_after_minutes",
                     )?
                     .unwrap_or(agent_memory_embed::curator::DEFAULT_UNLOAD_AFTER);
-                    let curator = agent_memory_embed::curator::ManagedCurator::open(dir.clone(), max_tokens, threads, unload_after)
-                        .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
+                    let curator = agent_memory_embed::curator::ManagedCurator::open(
+                        dir.clone(),
+                        max_tokens,
+                        threads,
+                        agent_memory_platform::yield_to_others,
+                        unload_after,
+                    )
+                    .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
                     return Ok(engine.with_curator(Arc::new(curator)));
                 } else if mode == Some("local") {
                     return Err(
@@ -562,7 +585,8 @@ impl Running {
     }
 
     /// Graceful shutdown: stop accepting, `GoAway{shutdown}` to every connection, let the
-    /// in-flight calls finish (5 s at most), stop the background workers, release the lock.
+    /// in-flight calls finish (5 s at most), stop the background workers ([`WORKERS_GRACE`] at most),
+    /// release the lock.
     pub fn shutdown(mut self) {
         if let Some(mut m) = self.mcp_http.take() {
             m.stop();
@@ -575,22 +599,22 @@ impl Running {
         }
         self.shared.shutdown();
         self.shared.timers.stop();
-        self.shared.pool.shutdown();
+        let until = Instant::now() + WORKERS_GRACE;
+        self.shared.pool.shutdown(until);
         self.housekeeper.stop();
         if let Some(w) = &self.extract_worker {
-            w.stop();
+            w.stop(until);
         }
         if let Some(w) = &self.review_worker {
-            w.stop();
+            w.stop(until);
         }
         #[cfg(feature = "embed")]
         if let Some(m) = &self.models {
             m.stop();
         }
-        self.background.stop();
-        // The workers are stopped: release what they held and checkpoint every open store.
-        let agents = self.background.pool().seen();
-        let r = self.engine.shutdown(&agents);
+        self.background.stop(until);
+        // The workers are stopped, or wait for a model whose answer comes too late: release what they held and checkpoint every open store.
+        let r = self.engine.shutdown();
         if r.leases_released > 0 {
             eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
         }

@@ -513,6 +513,10 @@ pub trait MemoryCurator: Send + Sync {
     fn unload_if_idle(&self) -> bool {
         false
     }
+    /// Whether the same question gets the same answer, so that one which is no use is not asked for again.
+    fn repeats_itself(&self) -> bool {
+        false
+    }
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String>;
 
     /// Reads a conversation sentence by sentence. A curator that writes well says `None` and gets the
