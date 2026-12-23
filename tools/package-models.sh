@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packages local v2.1 neural models into deterministic uncompressed POSIX .tar archives
+# Packages local neural models into deterministic uncompressed POSIX .tar archives
 # ready for `agent-memoryd model install --name <model> --from <archive.tar>` or
 # uploading to GitHub Releases / Hugging Face / internal mirrors.
 set -euo pipefail
@@ -8,6 +8,7 @@ set -euo pipefail
 export COPYFILE_DISABLE=1
 export LC_ALL=C
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
 MODELS_SRC="${1:-$HOME/.cache/agent-memory/models}"
 OUT_DIR="${2:-dist/models}"
 mkdir -p "$OUT_DIR"
@@ -30,6 +31,8 @@ package_model() {
       return 1
     fi
   done
+  # A verifier brings the notices of what it was made from.
+  case "$out_name" in verifier-*) set -- "$@" -C "$HERE/train-verifier" NOTICE ;; esac
   local archive="$OUT_DIR/$out_name.tar"
   # Uncompressed POSIX ustar archive (directly readable by agent-memory-embed ModelCache::install_from).
   # Fixed numeric owner/group when GNU tar is available; clean ustar on BSD tar.
@@ -42,15 +45,8 @@ package_model() {
 }
 
 package_model granite-embedding-97m-multilingual-r2 granite-r2 config.json model.safetensors tokenizer.json
-package_model verifier-v4.5-multilingual verifier-v4.5-multilingual config.json model.safetensors tokenizer.json
-package_model verifier-v4.3 verifier-v4.3 config.json model.safetensors tokenizer.json
-package_model verifier-v4.4-multilingual verifier-v4.4-multilingual config.json model.safetensors tokenizer.json
-package_model verifier-v4.2 verifier-v4.2 config.json model.safetensors tokenizer.json
-package_model verifier-v4.1-multilingual verifier-v4.1-multilingual config.json model.safetensors tokenizer.json
-package_model verifier-v4-multilingual verifier-v4-multilingual config.json model.safetensors tokenizer.json
-package_model verifier-v4 verifier-v4 config.json model.safetensors tokenizer.json
-package_model verifier-v3 verifier-v3 config.json model.safetensors tokenizer.json
-package_model verifier-tiny-v3 verifier-tiny-v3 config.json model.safetensors tokenizer.json
+package_model verifier-v5-multilingual verifier-v5-multilingual config.json model.safetensors tokenizer.json
+package_model verifier-v5 verifier-v5 config.json model.safetensors tokenizer.json
 package_model curator-0.5b-v2-q8 curator-0.5b-v2-q8 model.gguf tokenizer.json
 package_model curator-0.5b-v3-q8 curator-0.5b-v3-q8 model.gguf tokenizer.json
 
@@ -81,7 +77,6 @@ echo "Done. Checksums in $OUT_DIR/:"
 ls -lh "$OUT_DIR"
 echo "Install into a daemon with:"
 echo "  agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from $OUT_DIR/granite-embedding-97m-multilingual-r2.tar"
-echo "  agent-memoryd model install --name verifier-v4.5-multilingual --from $OUT_DIR/verifier-v4.5-multilingual.tar"
-echo "  agent-memoryd model install --name verifier-v4 --from $OUT_DIR/verifier-v4.tar"
-echo "  agent-memoryd model install --name verifier-v3 --from $OUT_DIR/verifier-v3.tar"
+echo "  agent-memoryd model install --name verifier-v5-multilingual --from $OUT_DIR/verifier-v5-multilingual.tar"
+echo "  agent-memoryd model install --name verifier-v5 --from $OUT_DIR/verifier-v5.tar"
 echo "  agent-memoryd model install --name curator-0.5b-v3-q8 --from $OUT_DIR/curator-0.5b-v3-q8.tar"

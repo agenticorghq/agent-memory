@@ -14,15 +14,16 @@ make that claim: see [where they come from](#the-older-verifiers).
 
 ```sh
 python start.py --base <MiniLMv2-L6-H384-distilled-from-BERT-Large> --lang en --out <start>
-python contrast.py --base <start> --lang en --seed 41 --out <a>        # and again with --seed 42
-python average.py <mean> <a> <b>
+python contrast.py --base <start> --lang en --seed 41 --out <a>        # and again with seeds 42, 43 and 44
+python average.py <mean> <start> <a> <b> <c> <d>
 python distill.py --teacher <mean> --lang en --out <first>
 python distill.py --teacher <mean> --lang en --start <first> --seed 8 --out <copy>
 ```
 
 `answerability.py` holds the examples that all of them share, and how a verifier is measured.
 
-Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. All of it runs on 4 CPU cores and 8 to 12 GB
+Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. Its mean leaves out the start and
+is a little less ready to answer, both chosen on the older persona sets: `average.py <mean> <a> <b> <c> <d> --supports -0.6`. All of it runs on 4 CPU cores and 8 to 12 GB
 of memory; no GPU is needed.
 
 In the multilingual runs, about a third of the questions are in another language than the statement. Without right

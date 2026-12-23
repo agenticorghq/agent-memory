@@ -74,7 +74,8 @@ def spoken(text, language, dice):
 def other_amount(text, firsts, dice):
     """`text` with another amount in it, which can't be true at the same time: "costs 90 euros", "costs 140 euros". None without an amount.
     A number that another statement about the subject has too is a name ("Release 9")."""
-    amounts = [n for n in re.finditer(r"(?<![\w.,:])\d+(?:[.,]\d+)*(?![\w:])", text) if sum(n[0] in f for f in firsts) == 1]
+    numbers = re.finditer(r"(?<![\w.,:])\d+(?:[.,]\d+)*(?![\w:])", text)
+    amounts = [n for n in numbers if n[0].strip("0.,") and sum(n[0] in f for f in firsts) == 1]
     if not amounts or MONTHS.search(text):
         return None
     n = new = amounts[-1][0]

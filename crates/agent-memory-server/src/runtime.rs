@@ -426,6 +426,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         let verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         engine = engine.with_verifier(Arc::new(verifier));
+    } else {
+        eprintln!(
+            "agent-memoryd: no verifier is installed: Recall does not check its answers, and outdated facts are not found by meaning (install {})",
+            agent_memory_embed::VERIFIER_V5_MULTILINGUAL.model
+        );
     }
     engine = attach_curator(engine, &cfg.file, &models_dir)?;
     #[cfg(feature = "embed")]

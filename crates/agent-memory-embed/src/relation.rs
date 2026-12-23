@@ -8,36 +8,16 @@
 
 use agent_memory_core::ports::Relation;
 
-use crate::manifest::{
-    Manifest, VERIFIER_TINY_V3, VERIFIER_V3, VERIFIER_V4, VERIFIER_V4_1_MULTILINGUAL, VERIFIER_V4_2, VERIFIER_V4_3,
-    VERIFIER_V4_4_MULTILINGUAL, VERIFIER_V4_5_MULTILINGUAL, VERIFIER_V4_MULTILINGUAL, VERIFIER_V5, WEIGHTS,
-};
+use crate::manifest::{Manifest, VERIFIER_V5, VERIFIER_V5_MULTILINGUAL, WEIGHTS};
 
 /// How many states [`crate::verifier`] gives for one text pair.
 pub(crate) const STATES: usize = 3;
 
 /// `[unrelated, same, replaces, conflicts]`, each with a weight for every value of the states of
 /// `(later, earlier)` and then `(earlier, later)`, and a bias, as little-endian f32.
-const FITTED: [(&Manifest, &[u8]); 10] = [
+const FITTED: [(&Manifest, &[u8]); 2] = [
+    (&VERIFIER_V5_MULTILINGUAL, include_bytes!("relation_verifier_v5_multilingual.bin")),
     (&VERIFIER_V5, include_bytes!("relation_verifier_v5.bin")),
-    (
-        &VERIFIER_V4_5_MULTILINGUAL,
-        include_bytes!("relation_verifier_v4_5_multilingual.bin"),
-    ),
-    (
-        &VERIFIER_V4_4_MULTILINGUAL,
-        include_bytes!("relation_verifier_v4_4_multilingual.bin"),
-    ),
-    (&VERIFIER_V4_3, include_bytes!("relation_verifier_v4_3.bin")),
-    (&VERIFIER_V4_2, include_bytes!("relation_verifier_v4_2.bin")),
-    (
-        &VERIFIER_V4_1_MULTILINGUAL,
-        include_bytes!("relation_verifier_v4_1_multilingual.bin"),
-    ),
-    (&VERIFIER_V4_MULTILINGUAL, include_bytes!("relation_verifier_v4_multilingual.bin")),
-    (&VERIFIER_V4, include_bytes!("relation_verifier_v4.bin")),
-    (&VERIFIER_V3, include_bytes!("relation_verifier_v3.bin")),
-    (&VERIFIER_TINY_V3, include_bytes!("relation_verifier_tiny_v3.bin")),
 ];
 
 pub(crate) struct RelationReadOut {
@@ -89,10 +69,9 @@ mod tests {
     #[test]
     fn every_fitted_verifier_has_a_read_out_of_its_width() {
         for (m, _) in FITTED {
-            let hidden = if m.model == VERIFIER_TINY_V3.model { 128 } else { 384 };
             let pinned = m.files.iter().find(|f| f.name == WEIGHTS).unwrap();
             let hash = blake3::Hash::from_hex(pinned.blake3).unwrap();
-            let read_out = RelationReadOut::of(&hash, hidden).unwrap_or_else(|| panic!("{}", m.model));
+            let read_out = RelationReadOut::of(&hash, 384).unwrap_or_else(|| panic!("{}", m.model));
             let odds = read_out.read(&vec![0.0; 2 * read_out.width]);
             assert_eq!(odds.len(), 2);
             assert!(odds.iter().all(|r| (0.0..=1.0).contains(&r.related())), "{odds:?}");

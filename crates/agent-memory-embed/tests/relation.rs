@@ -21,9 +21,8 @@ const PAIRS: [(&str, &str); 4] = [
     ("The parcel locker is behind the garage.", "The parcel locker code is 8074."),
 ];
 
-/// `[same, replaces, conflicts]` per pair, computed with PyTorch. One verifier of each shape: with a
-/// multilingual vocabulary, with an English one, with only two layers, and with fewer attention heads.
-const EXPECTED: [(&str, [[f32; 3]; 4]); 5] = [
+/// `[same, replaces, conflicts]` per pair, computed with PyTorch.
+const EXPECTED: [(&str, [[f32; 3]; 4]); 2] = [
     (
         "verifier-v5",
         [
@@ -34,39 +33,12 @@ const EXPECTED: [(&str, [[f32; 3]; 4]); 5] = [
         ],
     ),
     (
-        "verifier-v4.1-multilingual",
+        "verifier-v5-multilingual",
         [
-            [0.0, 0.0655, 0.0004],
-            [0.0386, 0.1878, 0.6164],
-            [0.8323, 0.0726, 0.0114],
-            [0.0004, 0.0163, 0.0065],
-        ],
-    ),
-    (
-        "verifier-v4",
-        [
-            [0.0, 0.9643, 0.0001],
-            [0.0031, 0.2173, 0.7434],
-            [0.8119, 0.0857, 0.0164],
-            [0.0005, 0.0018, 0.0014],
-        ],
-    ),
-    (
-        "verifier-v4.5-multilingual",
-        [
-            [0.0001, 0.355, 0.0006],
-            [0.012, 0.2296, 0.3863],
-            [0.9191, 0.0725, 0.0041],
-            [0.0008, 0.0023, 0.0089],
-        ],
-    ),
-    (
-        "verifier-tiny-v3",
-        [
-            [0.117, 0.7022, 0.018],
-            [0.3526, 0.0314, 0.5758],
-            [0.1872, 0.2512, 0.0146],
-            [0.0018, 0.0029, 0.0344],
+            [0.0002, 0.4444, 0.0286],
+            [0.0007, 0.0016, 0.9643],
+            [0.9821, 0.0158, 0.0004],
+            [0.0026, 0.0008, 0.1814],
         ],
     ),
 ];

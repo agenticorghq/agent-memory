@@ -213,7 +213,7 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
 }
 
 #[test]
-#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (5-class Laya-style System-1 verifier-v3 / tiny-v3)"]
+#[ignore = "requires AGENT_MEMORY_VERIFIER_DIR (verifier-v5 or verifier-v5-multilingual)"]
 fn real_system1_five_class_verifier_supersedes_bitemporally_and_flags_conflicts_on_cpu() {
     let verifier = agent_memory_testkit::load_verifier()
         .expect("load_verifier")
@@ -388,7 +388,7 @@ fn real_system1_five_class_verifier_supersedes_bitemporally_and_flags_conflicts_
 }
 
 #[test]
-#[ignore = "requires multilingual AGENT_MEMORY_VERIFIER_DIR (verifier-v4-multilingual)"]
+#[ignore = "requires multilingual AGENT_MEMORY_VERIFIER_DIR (verifier-v5-multilingual)"]
 fn real_system1_multilingual_es_pt_supersedes_and_flags_conflicts_on_cpu() {
     let verifier = agent_memory_testkit::load_verifier()
         .expect("load_verifier")
