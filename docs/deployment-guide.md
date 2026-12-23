@@ -179,6 +179,22 @@ Don't lower the priority of the whole daemon with `nice`: on four cores with twe
 about 150 to 1,140 ms. The thread that learns from conversations lowers its own. Linux compares priorities only inside one
 control group, so with `CPUWeight` that thread steps back for Recall, but not for programs outside the service.
 
+### Update a server
+
+1. Copy the new binaries and models next to the old ones, so that the way back is only a path.
+2. Stop the service. It answers the calls in flight and waits up to 2 s for background work; a conversation that was being
+   read is read again after the start. **`v2.1.0-alpha.8` waits for the model instead, for a minute and more.** Send it a second
+   SIGTERM after six seconds: it then exits at once. What was saved is safe, and the interrupted conversation is read again
+   after at most two minutes. With systemd:
+
+   ```sh
+   systemctl stop --no-block <service>; sleep 6; systemctl kill --signal=TERM <service>
+   ```
+3. Start the new binary on the same data. From `v2.1.0-alpha.8` nothing in the data has to be converted, and that version can open it
+   again if you go back. Its verifiers don't fit any more: install `verifier-v5-multilingual` and point
+   `AGENT_MEMORY_VERIFIER_DIR` or `[recall] verifier_dir` to it, if you use one of them. With an old one memory works, but memories are not compared by
+   meaning in the background, and the start-up log says so.
+
 ### After an update: conversations that could not be learned from
 
 `agent-memoryd status --agent <id>` counts jobs that failed for good as `dead` and warns with `dead_jobs`. Up to
