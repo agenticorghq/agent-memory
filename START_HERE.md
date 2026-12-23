@@ -43,7 +43,10 @@
 - **A large recall is for reading:** with the verifier on, Recall returned at most 3 memories even when 200 were asked for,
   and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
-  Smaller calls are unchanged: at most 3 memories for a question.
+- **A default recall returns what is related too:** it returned at most 3 memories, which gave 69 right answers on 118 LongMemEval
+  questions. The memories that answer now come first and related ones follow, up to `k` and `max_tokens`: 111 of 118. A recall
+  with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
+  ([round 52](crates/agent-memory-testkit/external-results/longmemeval/round52/README.md)).
 - **Next:** publish the v4.2 and v4.3 verifiers. Then fewer answers that memory does not have: v4.3 still answers 7 (English) and 14
   (multilingual) of the 24 blind questions about something that memory lacks, and only a better teacher can change that. It should also
   learn questions in another language than the memory: v4.2 and v4.3 answer 12 and 11 of 20 such, v4.1 17

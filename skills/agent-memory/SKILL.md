@@ -26,7 +26,7 @@ Use `agent-memory` (via shell CLI or the `memory_*` MCP tools when attached via 
 | --- | --- | --- | --- |
 | **Session start** | `agent-memory context --brief --max-tokens 512` | `memory_context` | Load admin rules, identity, notes, brief, and due reminders. |
 | **Before acting / stuck** | `agent-memory recall "<question>"` | `memory_recall` | Retrieve evidence-backed facts, procedures, and historical state (`--as-of <RFC3339>`). |
-| **Count, add up, order events** | `agent-memory recall "<question>" --k 200 --max-tokens 12000` | `memory_recall` with `k` | Above 50, every related memory comes back for you to read. A smaller recall picks at most a few that answer. |
+| **Count, add up, order events** | `agent-memory recall "<question>" --k 200 --max-tokens 12000` | `memory_recall` with `k` | Above 50, every related memory comes back for you to read. A smaller recall puts what answers first, then related memories, or returns nothing when no memory answers. |
 | **Inspect one entity** | `agent-memory about "<person\|agent\|repo\|service>"` | `memory_about` | Get the full dossier (facts, preferences, relations) for one entity. |
 | **Before adopting a tool** | `agent-memory check <library\|service>` | `memory_check` | Check active admin rules for conflicts before adopting a dependency or tool. |
 | **Save atomic memory** | `agent-memory remember "<fact>" [--kind fact\|preference\|lesson] [--about <entity>] [--replaces m-...]` | `memory_remember` | Save one clear, atomic decision, fact, preference, or fix. System-1 asynchronously maintains conflicts and bi-temporal supersession off-path. |
