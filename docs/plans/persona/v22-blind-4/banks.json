@@ -1,0 +1,2549 @@
+[
+ {
+  "agent": "Assistant to Priyanka and Tom, who are opening a small online candle shop",
+  "memories": [
+   {
+    "text": "Priyanka and Tom are opening an online candle shop called Tallow & Tern. Priyanka pours and photographs, Tom does the books and will handle the parcels.",
+    "kind": "fact",
+    "about": [
+     "Priyanka",
+     "Tom",
+     "Tallow & Tern"
+    ],
+    "tags": [
+     "people",
+     "shop"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Tom wants numbers as a plain spreadsheet, no charts. Send him the running totals on Mondays.",
+    "kind": "preference",
+    "about": [
+     "Tom"
+    ],
+    "tags": [
+     "tom",
+     "reports"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Decided: the shop runs on Shopify. Priyanka had liked WooCommerce, but neither of them wants to be the one looking after updates.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "shop",
+     "platform"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Test parcel to Tom's sister arrived with one of the two 300 g jars cracked. They had only tissue round them and shredded paper in the box.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "shipping",
+     "packaging"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Priyanka booked the daylight corner at Mill Lane Studios for 8 January, half a day, £90. Launch pictures of the whole winter range get done then.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "photos",
+     "launch"
+    ],
+    "day": 14
+   }
+  ],
+  "searches": [
+   {
+    "query": "Which of the two is in charge of sending out orders?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Tom weekly figures format",
+    "style": "keywords",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What e-commerce system did they settle on?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why did they pass over WooCommerce?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "cracked jar in post",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How was the glass protected in the trial delivery?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "When are we shooting the product pictures?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What is the half day at the studio costing?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which courier will they ship with?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 3
+   },
+   {
+    "query": "How many pictures will be taken at the studio?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "Shopify monthly subscription price",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 2
+   },
+   {
+    "query": "Have they registered for VAT yet?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Operations agent looking after the servers of a small hosting company",
+  "memories": [
+   {
+    "text": "kestrel-01 and kestrel-02 = shared web nodes, nginx + PHP-FPM 8.2. Customer sites live under /srv/sites/<account>.",
+    "kind": "fact",
+    "about": [
+     "kestrel-01",
+     "kestrel-02"
+    ],
+    "tags": [
+     "web"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Marit wants a line in the ops channel before any reboot, even if the node is already drained.",
+    "kind": "preference",
+    "about": [
+     "Marit"
+    ],
+    "tags": [],
+    "day": 1
+   },
+   {
+    "text": "Customers' outgoing mail leaves through our own relay, siskin (Postfix). Cap of 200 messages an hour per account.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "mail"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Lesson: certbot renewals on kestrel-02 failed for a week because the port 80 redirect swallowed /.well-known. The challenge location has to sit above the redirect.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 4
+   },
+   {
+    "text": "Weekend alert: db-wren disk at 96%. Binlogs had piled up, so I set expiry to 5 days and purged the old ones. No MariaDB restart needed.",
+    "kind": "event",
+    "about": [
+     "db-wren"
+    ],
+    "tags": [
+     "database"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Who owns what: Dashiell takes billing and all abuse reports, Marit the network and the firewall.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 9
+   },
+   {
+    "text": "kestrel-01 load jumps every day around 14:00. It lines up with the Oakfern Bakery WordPress site hammering wp-cron.php.",
+    "kind": "observation",
+    "about": [
+     "kestrel-01"
+    ],
+    "tags": [
+     "web",
+     "performance"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Customers' outgoing mail no longer leaves through siskin, its IP kept landing on blocklists. All nodes now hand it to an outside service, Postvane. Same cap per account. siskin gets switched off in January.",
+    "kind": "fact",
+    "about": [
+     "Postvane"
+    ],
+    "tags": [
+     "mail"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Customers hear about planned maintenance at least 72 hours ahead, by email, with the window given in UTC.",
+    "kind": "preference",
+    "about": [],
+    "tags": [],
+    "day": 18
+   }
+  ],
+  "searches": [
+   {
+    "query": "What do our customers' outgoing messages get sent through now?",
+    "style": "question",
+    "answer": 7,
+    "outdated": 2,
+    "near": null
+   },
+   {
+    "query": "What does Marit expect from me ahead of a reboot?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "TLS certificate renewal failing",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What was filling up the database machine?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "A spam complaint came in about one of our clients. Who deals with it?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why does the first web node slow down in the early afternoon?",
+    "style": "question",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "maintenance notice lead time",
+    "style": "keywords",
+    "answer": 8,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "In which directory do I find a client's website files?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which country are Postvane's servers in?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 7
+   },
+   {
+    "query": "How much RAM does db-wren have?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "firewall SSH allowed addresses",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 5
+   },
+   {
+    "query": "Which registrar do we use for customers' domain names?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Asistente de un pequeño estudio de arquitectura, para sus proyectos y ordenadores",
+  "memories": [
+   {
+    "text": "El estudio son tres: Nerea Olmedo (firma los proyectos), Baltasar Ruiz (obra y presupuestos) y Ximena, en prácticas, que hace las infografías.",
+    "kind": "fact",
+    "about": [
+     "Nerea Olmedo",
+     "Baltasar Ruiz",
+     "Ximena"
+    ],
+    "tags": [
+     "equipo"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Los proyectos van en el NAS «tejado», en /proyectos/año_nombre. Ojo: lo que se queda en el escritorio de cada equipo no entra en la copia de seguridad.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "nas",
+     "archivos"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Nerea quiere que al cliente le lleguen los planos en PDF A3, nunca en DWG, y siempre con el norte arriba.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "planos",
+     "clientes"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Casa Alcor: reforma de una vivienda de 1950 para la familia Ibarrola. Presupuesto de obra aprobado: 186.000 € sin IVA.",
+    "kind": "fact",
+    "about": [
+     "Casa Alcor"
+    ],
+    "tags": [
+     "casa-alcor",
+     "presupuesto"
+    ],
+    "day": 3
+   },
+   {
+    "text": "El plotter del fondo imprime desplazado unos 4 mm cuando lleva el rollo de 914. Con el de 610 sale bien.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "plotter",
+     "oficina"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Aprendido por las malas: antes de abrir el modelo de la Biblioteca de Valdehiguera hay que descargar el vínculo a la nube de puntos; si no, Revit se cierra a los diez minutos.",
+    "kind": "lesson",
+    "about": [
+     "Biblioteca de Valdehiguera",
+     "Revit"
+    ],
+    "tags": [
+     "biblioteca",
+     "revit"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Visita de obra de Casa Alcor: los martes a las 9:00 en la propia casa. Va Baltasar.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "casa-alcor",
+     "obra"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Entregado el proyecto básico de la Biblioteca de Valdehiguera al ayuntamiento, por sede electrónica y con el certificado de Nerea.",
+    "kind": "event",
+    "about": [
+     "Biblioteca de Valdehiguera"
+    ],
+    "tags": [
+     "biblioteca",
+     "entregas"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Carpintería de Casa Alcor encargada a Maderas Cuevas: ventanas y puertas en roble.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "casa-alcor",
+     "proveedores"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Baltasar prefiere las mediciones en una hoja de cálculo ordenada por capítulos, no el volcado directo del programa.",
+    "kind": "preference",
+    "about": [
+     "Baltasar"
+    ],
+    "tags": [
+     "presupuesto",
+     "mediciones"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Cambio en Casa Alcor: Maderas Cuevas no llega al plazo y queda fuera. Las ventanas y puertas las hará Carpintería Lumbreras, en pino laminado en vez de roble.",
+    "kind": "fact",
+    "about": [
+     "Casa Alcor",
+     "Carpintería Lumbreras"
+    ],
+    "tags": [
+     "casa-alcor",
+     "proveedores"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Renovadas dos licencias de Revit. La tercera, la que usa Ximena, es de estudiante y caduca en junio.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "revit",
+     "licencias"
+    ],
+    "day": 17
+   },
+   {
+    "text": "Nave Ribas: el geotécnico da arcillas expansivas a 1,2 m. Hay que replantear la cimentación antes de seguir dibujando.",
+    "kind": "observation",
+    "about": [
+     "Nave Ribas"
+    ],
+    "tags": [
+     "nave-ribas",
+     "estructura"
+    ],
+    "day": 19
+   }
+  ],
+  "searches": [
+   {
+    "query": "¿Quién va a fabricar al final las ventanas de la reforma?",
+    "style": "question",
+    "answer": 10,
+    "outdated": 8,
+    "near": null
+   },
+   {
+    "query": "¿En qué formato hay que mandarle los dibujos al cliente?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "plotter impresión descentrada",
+    "style": "keywords",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Cómo evito que se cuelgue el programa al trabajar en la biblioteca?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Qué día de la semana toca ir a la casa de los Ibarrola a ver cómo va?",
+    "style": "question",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "nave suelo problema cimientos",
+    "style": "keywords",
+    "answer": 12,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Dónde tengo que guardar un archivo para que quede respaldado?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Cuánto dinero hay aprobado para las obras de los Ibarrola?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿De qué material va la cubierta de la biblioteca?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 7
+   },
+   {
+    "query": "honorarios del estudio Nave Ribas",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 12
+   },
+   {
+    "query": "¿Cuándo vencen las dos licencias que se han renovado?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 11
+   },
+   {
+    "query": "¿Con qué aseguradora está el seguro de responsabilidad civil?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Coding agent working on the backend of a payment app",
+  "memories": [
+   {
+    "text": "Backend is a Go monorepo. The parts I work in are api-gateway, ledger-svc and payouts-worker, all on Postgres 16.",
+    "kind": "fact",
+    "about": [
+     "ledger-svc",
+     "payouts-worker"
+    ],
+    "tags": [
+     "repo",
+     "go"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Ife reviews anything that touches the ledger. Keep those PRs under 400 lines or they come straight back.",
+    "kind": "preference",
+    "about": [
+     "Ife"
+    ],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "Money = int64 minor units plus an ISO currency code. No floats anywhere, tests included.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "ledger",
+     "conventions"
+    ],
+    "day": 1
+   },
+   {
+    "text": "go test ./ledger/... needs TZ=UTC. On a machine set to local time the statement cut-off cases go red for no real reason.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 2
+   },
+   {
+    "text": "Card acquiring goes through Corvid. Their sandbox declines any amount ending in .13, handy for exercising the failure path.",
+    "kind": "fact",
+    "about": [
+     "Corvid"
+    ],
+    "tags": [
+     "corvid",
+     "testing"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Profiled /v1/transfers: p95 is 310 ms and about 220 of that is waiting on the fraud-score call.",
+    "kind": "observation",
+    "about": [
+     "/v1/transfers"
+    ],
+    "tags": [],
+    "day": 4
+   },
+   {
+    "text": "Idempotency keys sit in Redis for 24 hours, keyed on merchant id + the client's key.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "idempotency",
+     "redis"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Rolled back release 4.12 after 20 minutes: the migration adding settlement_batch_id locked the transactions table and checkouts timed out.",
+    "kind": "event",
+    "about": [],
+    "tags": [],
+    "day": 6
+   },
+   {
+    "text": "Indexes go in a migration file of their own, marked no-transaction, using CREATE INDEX CONCURRENTLY.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "postgres",
+     "migrations"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Merchant payouts go out once a day at 16:00 UTC as a batch file uploaded to Harbourline.",
+    "kind": "fact",
+    "about": [
+     "Harbourline"
+    ],
+    "tags": [
+     "payouts"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Radoslav: wrap errors with fmt.Errorf and %w. He does not want a third-party errors package.",
+    "kind": "preference",
+    "about": [
+     "Radoslav"
+    ],
+    "tags": [],
+    "day": 9
+   },
+   {
+    "text": "Corvid webhooks: check the HMAC signature, put the event on the queue, return. Anything slower than 5 s and they retry.",
+    "kind": "fact",
+    "about": [
+     "Corvid"
+    ],
+    "tags": [
+     "corvid",
+     "webhooks"
+    ],
+    "day": 10
+   },
+   {
+    "text": "Roughly 0.3% of webhook deliveries show up twice, sometimes minutes apart. The webhook_inbox table dedups on event_id.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 11
+   },
+   {
+    "text": "Mei-Lin handles chargebacks. The evidence has to be in within 9 days, so pass a contested charge on to her the day it arrives.",
+    "kind": "fact",
+    "about": [
+     "Mei-Lin"
+    ],
+    "tags": [],
+    "day": 12
+   },
+   {
+    "text": "Fee splitting had a rounding bug: the leftover cent went to the platform instead of the merchant. Fixed in PR 881; affected merchants get a credit.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "ledger",
+     "bugs"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Idempotency keys no longer live in Redis. They are in the Postgres table request_keys and kept 72 hours, so a cache failover can't lose them.",
+    "kind": "fact",
+    "about": [
+     "request_keys"
+    ],
+    "tags": [
+     "idempotency",
+     "postgres"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Never log a card number, full IBAN or customer email. Run values through the helpers in pkg/logsafe.",
+    "kind": "preference",
+    "about": [
+     "pkg/logsafe"
+    ],
+    "tags": [
+     "logging",
+     "privacy"
+    ],
+    "day": 16
+   },
+   {
+    "text": "Refunds on charges older than 180 days can't go back through Corvid; support sends them by manual bank transfer.",
+    "kind": "fact",
+    "about": [
+     "Corvid"
+    ],
+    "tags": [],
+    "day": 18
+   },
+   {
+    "text": "Don't trust balances on staging: it is reseeded every Sunday night and half the test merchants have no opening entry.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "How long are idempotency keys retained, and where?",
+    "style": "question",
+    "answer": 15,
+    "outdated": 6,
+    "near": null
+   },
+   {
+    "query": "How can I force a card to be declined while testing?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "statement tests fail locally",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What made us back out the 4.12 deploy?",
+    "style": "question",
+    "answer": 7,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "At what time of day is money sent to sellers?",
+    "style": "question",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "A cardholder swears a charge wasn't theirs and the bank is disputing it. Who do I go to?",
+    "style": "question",
+    "answer": 13,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "fee split leftover cent",
+    "style": "keywords",
+    "answer": 14,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How do we refund a payment made eight months ago?",
+    "style": "question",
+    "answer": 17,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Above which fraud score do we block a transfer?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 5
+   },
+   {
+    "query": "Corvid charge per transaction",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "What share of the chargebacks do we win?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 13
+   },
+   {
+    "query": "Which framework is the mobile client built with?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Right hand of Solveig Anand, founder of a young company that makes vineyard soil sensors",
+  "memories": [
+   {
+    "text": "Solveig Anand founded Fernwheel: soil-moisture probes plus a web dashboard for vineyards. Six people including her.",
+    "kind": "fact",
+    "about": [
+     "Solveig Anand",
+     "Fernwheel"
+    ],
+    "tags": [
+     "company"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Calendar rule from Solveig: nothing before 10:00, and Fridays stay free for customer visits.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "calendar"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Team: Kwabena does hardware, Lucía firmware, Anders sales, Noor support and ops.",
+    "kind": "fact",
+    "about": [
+     "Kwabena",
+     "Anders",
+     "Noor"
+    ],
+    "tags": [
+     "team"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Investor update: one page, goes out the first Tuesday of the month, bad news at the top.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "investors",
+     "writing"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Finance snapshot, end of November: burning about 74k euros a month, which leaves 11 months of runway.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "finance"
+    ],
+    "day": 2
+   },
+   {
+    "text": "SIGNED: pilot with Quinta do Salgueiro. 40 probes, free until harvest, paid at list after that.",
+    "kind": "event",
+    "about": [
+     "Quinta do Salgueiro"
+    ],
+    "tags": [
+     "pilot",
+     "customers"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Probe enclosures are molded by Tessaro Plast in Treviso. Minimum order 2,000, lead time seven weeks.",
+    "kind": "fact",
+    "about": [
+     "Tessaro Plast"
+    ],
+    "tags": [
+     "supplier",
+     "hardware"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Solveig loses patience with any deck over ten slides. Cut before showing her.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "writing"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Price list agreed today: probe 149 euros once, dashboard 9 euros per probe per month, 15% off above 100 probes.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "pricing"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Lesson from October: don't book flights to Porto until the winery has confirmed the visit in writing. It was moved twice and we lost the fare.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "travel"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Hiring: Solveig wants a second firmware engineer in post by April, salary band 58–66k.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "hiring"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Call with Halvard from Brackenridge Capital. Keen to lead the seed round, but only once he sees 10 paying vineyards.",
+    "kind": "event",
+    "about": [
+     "Halvard",
+     "Brackenridge Capital"
+    ],
+    "tags": [
+     "investors",
+     "fundraising"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Ms. Petrakis keeps the company accounts and needs all receipts by the 5th of each month.",
+    "kind": "fact",
+    "about": [
+     "Ms. Petrakis"
+    ],
+    "tags": [
+     "finance",
+     "admin"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Three of the Salgueiro probes went quiet after the heavy rain. Kwabena suspects the cable gland.",
+    "kind": "observation",
+    "about": [
+     "Kwabena"
+    ],
+    "tags": [
+     "pilot",
+     "hardware"
+    ],
+    "day": 10
+   },
+   {
+    "text": "When drafting replies as Solveig: short, first names, and never \"I hope this finds you well\".",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "writing",
+     "email"
+    ],
+    "day": 11
+   },
+   {
+    "text": "EU trademark application for Fernwheel filed in classes 9 and 42; the opposition window closes in March.",
+    "kind": "fact",
+    "about": [
+     "Fernwheel"
+    ],
+    "tags": [
+     "legal"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Anders met the Douro growers' cooperative. They want a group offer covering their 12 members by mid-January.",
+    "kind": "event",
+    "about": [
+     "Anders"
+    ],
+    "tags": [
+     "sales",
+     "customers"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Mattias stepped back from day-to-day work in summer but stays on the board. Ask him before anything that touches the shareholder agreement.",
+    "kind": "fact",
+    "about": [
+     "Mattias"
+    ],
+    "tags": [
+     "board",
+     "legal"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Don't give customers a date for the phone app. Anders did in September and two of them still bring it up.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "customers",
+     "product"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Office lease on Karlsgatan runs out 30 June. If we are not staying, notice has to be in by 31 March.",
+    "kind": "fact",
+    "about": [
+     "Karlsgatan"
+    ],
+    "tags": [
+     "office",
+     "admin"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Alentejo trade fair, 3–5 February: Solveig and Anders are going. Kwabena is building them a glass tank of vineyard soil, so visitors can pour water in and watch the reading climb.",
+    "kind": "fact",
+    "about": [
+     "Kwabena"
+    ],
+    "tags": [
+     "events",
+     "sales"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Confirmed on the bench: water got in through the gland and killed those probes. An IP68 gland fixes it and adds 0.40 euros per unit.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "hardware"
+    ],
+    "day": 16
+   },
+   {
+    "text": "Tessaro can't take the new gland before spring, so we have dropped them for the next batch: Ostrowski Tooling in Łódź will mold the enclosures, five weeks lead time.",
+    "kind": "fact",
+    "about": [
+     "Ostrowski Tooling"
+    ],
+    "tags": [
+     "supplier",
+     "hardware"
+    ],
+    "day": 17
+   },
+   {
+    "text": "Solveig wants to hear about every customer complaint the same day, even ones already sorted.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "customers"
+    ],
+    "day": 18
+   },
+   {
+    "text": "Noor says support tickets have doubled since the new dashboard went out, mostly people stuck pairing the gateway.",
+    "kind": "observation",
+    "about": [
+     "Noor"
+    ],
+    "tags": [
+     "support",
+     "product"
+    ],
+    "day": 19
+   },
+   {
+    "text": "Decided against the bank's credit line. The personal guarantee was the sticking point.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "finance"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "Who is making the plastic housings for our next production run?",
+    "style": "question",
+    "answer": 22,
+    "outdated": 6,
+    "near": null
+   },
+   {
+    "query": "How many months can we keep going on what's in the bank?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What traction does Halvard want before he leads?",
+    "style": "question",
+    "answer": 11,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "email tone for Solveig replies",
+    "style": "keywords",
+    "answer": 14,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How much extra per probe does the waterproofing fix cost?",
+    "style": "question",
+    "answer": 21,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What's the latest we can tell the landlord we're moving out?",
+    "style": "question",
+    "answer": 19,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "trade fair stand live demo",
+    "style": "keywords",
+    "answer": 20,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What should be in hand before I buy plane tickets for a vineyard visit?",
+    "style": "question",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What was our revenue last month?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "Will the phone app work without a connection?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 18
+   },
+   {
+    "query": "Douro cooperative total hectares",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 16
+   },
+   {
+    "query": "Is any university using our probes for its research?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "runs the servers and gadgets in the house of Marit Vasko and her family",
+  "memories": [
+   {
+    "text": "pantry = the small NUC in the cupboard under the stairs. Debian 12, everything in Docker: Home Assistant, Pi-hole, Jellyfin. Compose files are in /srv/stacks, one folder per service.",
+    "kind": "fact",
+    "about": [
+     "pantry"
+    ],
+    "tags": [
+     "pantry",
+     "docker"
+    ],
+    "day": 0
+   },
+   {
+    "text": "loft is the NAS: 4 x 8 TB, ZFS raidz1, pool name tank. Photos and films live on it, pantry mounts them over NFS at /mnt/loft.",
+    "kind": "fact",
+    "about": [
+     "loft",
+     "pantry"
+    ],
+    "tags": [
+     "loft",
+     "storage"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Marit wants nothing restarted between 19:00 and 22:30, the kids watch films then. Updates go in on Sunday mornings.",
+    "kind": "preference",
+    "about": [
+     "Marit"
+    ],
+    "tags": [],
+    "day": 2
+   },
+   {
+    "text": "Zigbee sensors were gone for two days because the USB stick sat right next to the SSD enclosure. Moved it away with a 1.5 m extension cable and all 14 came back. Never plug that stick straight into pantry again.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 5
+   },
+   {
+    "text": "Replaced disk 3 in loft after 41 reallocated sectors. Resilver took 19 hours, zero errors. Marit sends the old one back to the shop herself.",
+    "kind": "event",
+    "about": [
+     "loft"
+    ],
+    "tags": [
+     "loft",
+     "storage"
+    ],
+    "day": 9
+   },
+   {
+    "text": "The heat pump reports its power use only every 15 min, so the automation 'laundry when solar is high' reacts late. Jonas (Marit's husband) is fine with that and asked me to leave it alone.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 13
+   },
+   {
+    "text": "Backups: restic from pantry to loft every night at 02:30. Every Saturday the photos are also copied to a drive at the home of Marit's sister Ilse. Tried a restore of one folder, worked.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "backup",
+     "loft"
+    ],
+    "day": 17
+   }
+  ],
+  "searches": [
+   {
+    "query": "Where do I find the compose file for Home Assistant?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How does Jellyfin get at the films?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Can I reboot the NUC at eight this evening?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "sensors dropping off network cause",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which drive of the NAS was swapped, and did the rebuild go well?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Should I make the washing machine automation respond faster?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Is there a copy of the family pictures outside the house?",
+    "style": "question",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "heat pump power reading interval",
+    "style": "keywords",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How much free space is left on tank?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 1
+   },
+   {
+    "query": "What brand is the disk that went into loft as the replacement?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "How many watts of solar does it take for the laundry automation to kick in?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 5
+   },
+   {
+    "query": "guest wifi name",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "trabalha para a equipe de dados da empresa municipal de ônibus de Arraial do Sul",
+  "memories": [
+   {
+    "text": "O armazém de dados é um Postgres 15 no servidor garagem-db, banco `frota`. As tabelas brutas ficam no esquema `cru` e as tratadas no `limpo`. Painel nenhum pode ler do `cru`, só do `limpo`.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "banco",
+     "infra"
+    ],
+    "day": 0
+   },
+   {
+    "text": "As posições de GPS dos 312 ônibus vêm da Rastroom, por API, a cada 20 segundos. O contato técnico lá é o Evandro; ele atende melhor por telefone, de manhã.",
+    "kind": "fact",
+    "about": [
+     "Rastroom",
+     "Evandro"
+    ],
+    "tags": [
+     "gps",
+     "fornecedor"
+    ],
+    "day": 1
+   },
+   {
+    "text": "A Lívia Sarmento, que coordena a equipe, quer a pontualidade medida sempre pela mesma regra: atrasado é o ônibus que passa mais de 5 minutos depois do horário, adiantado é o que passa mais de 1 minuto antes. Nada de arredondar.",
+    "kind": "preference",
+    "about": [
+     "Lívia Sarmento"
+    ],
+    "tags": [
+     "pontualidade"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Lição da bilhetagem: a carga duplicou 48 mil validações no domingo porque o arquivo da tarde repete as linhas do arquivo da manhã. Agora a tarefa do Airflow apaga o dia inteiro antes de gravar. Nunca apenas acrescentar.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "bilhetagem",
+     "airflow"
+    ],
+    "day": 4
+   },
+   {
+    "text": "O relatório mensal para a prefeitura sai no dia 5, em PDF. Quem monta é o Caio, a partir do painel 'Cumprimento de viagens', e quem assina é o diretor Otávio Brandt.",
+    "kind": "fact",
+    "about": [
+     "Caio",
+     "Otávio Brandt"
+    ],
+    "tags": [
+     "relatorio",
+     "prefeitura"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Em 2 de março a linha 27 foi dividida em 27A (Terminal Norte–Hospital) e 27B (Hospital–Vila Esperança). Para comparar com os meses anteriores é preciso somar as duas, porque o código 27 deixou de existir.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "linhas"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Os ônibus da garagem do Lameirão ficam uns 3 minutos sem sinal de GPS no túnel da Avenida Central. Não é defeito da Rastroom. O cálculo de pontualidade ignora as paradas desse trecho.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "gps",
+     "pontualidade"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Modelo de previsão de lotação, repositório `lotacao-previsao`: LightGBM treinado com as validações dos últimos 14 meses, erro médio de 6 passageiros por viagem. Feriado entra como se fosse domingo, senão o modelo erra feio.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "lotacao",
+     "bilhetagem"
+    ],
+    "day": 11
+   },
+   {
+    "text": "O Otávio Brandt não abre painel. Para ele vai um e-mail de três linhas até as 8h, com a pior linha do dia anterior em primeiro lugar.",
+    "kind": "preference",
+    "about": [
+     "Otávio Brandt"
+    ],
+    "tags": [
+     "relatorio",
+     "pontualidade"
+    ],
+    "day": 12
+   },
+   {
+    "text": "O Caio foi para o planejamento da rede e não faz mais o relatório mensal da prefeitura. Desde abril quem monta é a Renata Queirós. Já passei para ela o acesso ao painel e o modelo do PDF.",
+    "kind": "fact",
+    "about": [
+     "Caio",
+     "Renata Queirós"
+    ],
+    "tags": [
+     "relatorio",
+     "prefeitura"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Queda do garagem-db na madrugada de quinta: o disco encheu com o WAL que uma réplica parada estava segurando. Removi o slot de replicação `replica_bi` e liberei 210 GB. Falta criar um alerta para disco acima de 80%.",
+    "kind": "event",
+    "about": [
+     "garagem-db"
+    ],
+    "tags": [
+     "banco",
+     "infra",
+     "incidente"
+    ],
+    "day": 18
+   }
+  ],
+  "searches": [
+   {
+    "query": "De qual esquema os painéis devem puxar os dados?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "A partir de quantos minutos a viagem conta como atraso?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Por que as passagens de domingo apareceram em dobro?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "linha 27 comparação com meses antigos",
+    "style": "keywords",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "feriados na previsão de lotação",
+    "style": "keywords",
+    "answer": 7,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Como o Otávio gosta de receber os resultados do dia anterior?",
+    "style": "question",
+    "answer": 8,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Quem prepara o relatório que vai todo mês para a prefeitura?",
+    "style": "question",
+    "answer": 9,
+    "outdated": 4,
+    "near": null
+   },
+   {
+    "query": "O que derrubou o banco de dados na quinta-feira?",
+    "style": "question",
+    "answer": 10,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Quanto a empresa paga por mês à Rastroom?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 1
+   },
+   {
+    "query": "Quantos ônibus saem da garagem do Lameirão?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 6
+   },
+   {
+    "query": "Por que a réplica que estava segurando o WAL tinha parado?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 10
+   },
+   {
+    "query": "escala de férias dos motoristas",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "assists the biofilm lab of Nkiruka Nwosu with its experiments and its computing cluster",
+  "memories": [
+   {
+    "text": "Cluster is called heron. Slurm, 18 CPU nodes and 2 GPU nodes with 4 x A100 each. Our account is nwosu_lab. Partition `long` allows 7 days, `gpu` only 48 h.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "heron",
+     "slurm"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Nkiruka Nwosu leads the lab. Tomasz Wilk (postdoc) does the microscopy, Priya Raman (PhD student, 3rd year) the sequencing, Lionel looks after the cold room and the orders.",
+    "kind": "fact",
+    "about": [
+     "Nkiruka Nwosu",
+     "Tomasz Wilk",
+     "Priya Raman"
+    ],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "Exp 14: biofilm growth of Pseudomonas strain PW-7 on steel, glass and silicone at 12, 20 and 28 C. Three replicates each, imaged every 6 h for 5 days.",
+    "kind": "fact",
+    "about": [
+     "Exp 14",
+     "PW-7"
+    ],
+    "tags": [
+     "exp14"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Nkiruka wants figures as vector PDF, in a palette that works for colour-blind readers, with 95 % confidence intervals and never SEM. Priya's poster draft came back because of this.",
+    "kind": "preference",
+    "about": [
+     "Nkiruka"
+    ],
+    "tags": [],
+    "day": 2
+   },
+   {
+    "text": "Cellpose on the full image stacks ran out of memory on heron even with 64 GB. Cutting each stack into 1024 px tiles with 64 px overlap keeps a job under 20 GB and gives the same cell counts (compared on 6 stacks).",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "heron",
+     "imaging"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Incubator B drifted to 23 C over the weekend, so the 20 C silicone replicates of Exp 14 are lost. Tomasz starts those three again on Monday. Steel and glass were in incubator A and are fine.",
+    "kind": "event",
+    "about": [
+     "Exp 14",
+     "Tomasz"
+    ],
+    "tags": [],
+    "day": 4
+   },
+   {
+    "text": "Raw microscope images go to /project/nwosu/raw on heron, read-only once uploaded. Anything under /scratch is deleted after 30 days without warning.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "heron",
+     "storage",
+     "imaging"
+    ],
+    "day": 5
+   },
+   {
+    "text": "The gpu queue is almost empty between 05:00 and 09:00, while a job sent in the afternoon waited 11 hours. Better to submit overnight.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 6
+   },
+   {
+    "text": "Sequencing for Exp 15 goes to the company Helixpoint: 24 samples, 2 x 150 bp, quote 2,860 euros, results promised within 4 weeks of arrival. Priya is their contact.",
+    "kind": "fact",
+    "about": [
+     "Exp 15",
+     "Helixpoint",
+     "Priya"
+    ],
+    "tags": [
+     "exp15",
+     "sequencing"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Standard kit got far too little DNA out of the silicone plates. Priya put 10 min of bead beating before the lysis and went from 3 to 41 ng/uL. Do it for steel and glass too, so the samples stay comparable.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 9
+   },
+   {
+    "text": "Methods paper submitted on Thursday to the Annals of Surface Microbiology. Tomasz is first author, Nkiruka last. The preprint goes online only after the first round of review, her decision.",
+    "kind": "event",
+    "about": [
+     "Tomasz",
+     "Nkiruka"
+    ],
+    "tags": [],
+    "day": 10
+   },
+   {
+    "text": "The 20 TB quota on /project is used up. Microscope images now go to the bucket nwosu-raw in the object store and no longer to /project/nwosu/raw, which was emptied on Friday. Upload with rclone, profile labstore.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "storage",
+     "imaging"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Tomasz wants a Slack message when an overnight job fails, not when it finishes. Nkiruka wants neither, she reads the Friday summary.",
+    "kind": "preference",
+    "about": [],
+    "tags": [],
+    "day": 13
+   },
+   {
+    "text": "Exp 14 so far: on steel at 28 C the PW-7 film is thickest after about 60 h and then thins out, on glass it is still growing at 120 h. Tomasz suspects nickel leaching out of the steel.",
+    "kind": "observation",
+    "about": [
+     "Exp 14",
+     "PW-7"
+    ],
+    "tags": [
+     "exp14",
+     "imaging"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Cell counts jumped by 12 % when Cellpose went from 2.2 to 3.0 in the middle of Exp 14. Ran everything again with 2.2 and pinned it in envs/imaging.yml. One version per experiment, no upgrades in between.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 17
+   },
+   {
+    "text": "heron is down for maintenance from 14 to 16 April. Slurm won't start a job that could still be running then, so anything that needs the full 7 days has to go in before 7 April.",
+    "kind": "event",
+    "about": [
+     "heron"
+    ],
+    "tags": [
+     "heron",
+     "slurm"
+    ],
+    "day": 19
+   }
+  ],
+  "searches": [
+   {
+    "query": "How long may a job run on the GPU nodes?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What kind of error bars does Nkiruka accept in a plot?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "The cell segmentation keeps getting killed for using too much RAM. What helps?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which cultures have to be grown again after the incubator trouble?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "low DNA yield fix",
+    "style": "keywords",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Where do new pictures from the microscope have to be uploaded?",
+    "style": "question",
+    "answer": 11,
+    "outdated": 6,
+    "near": null
+   },
+   {
+    "query": "Who wants to hear about it when something breaks during the night?",
+    "style": "question",
+    "answer": 12,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "week-long jobs before heron downtime",
+    "style": "keywords",
+    "answer": 15,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "On which day were the Exp 15 samples sent off to Helixpoint?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 8
+   },
+   {
+    "query": "What did the reviewers criticise in the methods paper?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 10
+   },
+   {
+    "query": "PW-7 film thickness silicone 28 C",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 13
+   },
+   {
+    "query": "How do I book the seminar room?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "answers the customers of the company behind Turnela, a shift-planning program, with offices in Cork, Porto and Valparaíso",
+  "memories": [
+   {
+    "text": "Support runs from three offices: Cork and Porto 08:00-17:00, Valparaíso 09:00-18:00, all local time. Once Valparaíso closes nobody is on duty and urgent mails wait until Cork opens.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "support",
+     "offices"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Rodrigo Aravena atiende desde Valparaíso a los clientes de Chile, Perú y Argentina. Contratos y facturas no los toca él: eso va siempre a Siobhan Keane, en Cork.",
+    "kind": "fact",
+    "about": [
+     "Rodrigo Aravena",
+     "Siobhan Keane"
+    ],
+    "tags": [
+     "people",
+     "billing"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Cliente: Lar Santa Iria, em Braga, 140 funcionários, plano Professional. A diretora, Conceição Matos, gosta de ser tratada por doutora e só responde a e-mails, nunca ao telefone.",
+    "kind": "fact",
+    "about": [
+     "Lar Santa Iria",
+     "Conceição Matos"
+    ],
+    "tags": [
+     "customer",
+     "santa-iria"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Harbour Lane Hotels: 9 hotels, 600 staff, rotas made four weeks ahead. Admin on their side is Declan Moy. Their housekeepers have no work email, so those accounts are created with the staff number in place of an address.",
+    "kind": "fact",
+    "about": [
+     "Harbour Lane Hotels",
+     "Declan Moy"
+    ],
+    "tags": [
+     "customer",
+     "harbour-lane",
+     "login"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Si un cliente dice que los turnos le salen corridos una hora, casi siempre es la zona horaria del local y no un error del programa. Se corrige en Ajustes > Locales > Zona horaria. Le pasó a Supermercados Quillay con el cambio de hora de abril.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "settings",
+     "quillay"
+    ],
+    "day": 2
+   },
+   {
+    "text": "A Beatriz Falcão, do Porto, pede que as respostas aos clientes portugueses sejam em português europeu, sem 'você' e sem emojis. Tudo o que vai para lares de idosos é revisto por ela antes de sair.",
+    "kind": "preference",
+    "about": [
+     "Beatriz Falcão"
+    ],
+    "tags": [
+     "people",
+     "tone"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Refunds: up to 200 euros I can approve on my own, above that Siobhan has to say yes in writing. Never promise money back before checking the account for open invoices.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "billing",
+     "refunds"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Supermercados Quillay amenaza con irse: llevan tres semanas sin poder exportar la planilla de sueldos a Excel. Rodrigo les regaló dos meses y les prometió el arreglo para la versión 8.4.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "quillay",
+     "export"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Os clientes portugueses abrem quase todos os pedidos à segunda-feira, entre as 7h e as 9h, quando dão pelas faltas nas escalas. Convém deixar as respostas-modelo prontas no domingo.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "support"
+    ],
+    "day": 5
+   },
+   {
+    "text": "The mobile app signs people out when the clock of their phone is more than 5 minutes off. Looks like a login bug and isn't one. Ask for a screenshot of the phone's date and time settings before bothering the developers.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "mobile",
+     "login"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Nuno Teles, de desarrollo, confirma que la exportación a Excel falla con más de 5.000 filas. Mientras no haya arreglo, que bajen el archivo en CSV, que no tiene ese límite.",
+    "kind": "fact",
+    "about": [
+     "Nuno Teles"
+    ],
+    "tags": [
+     "export",
+     "bug"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Incidente de 12 de maio: a aplicação esteve em baixo das 10h05 às 10h52 por causa de um certificado TLS caducado no balanceador. O Nuno pôs um lembrete para 30 dias antes da próxima renovação.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "incident"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Siobhan's rule for complaints: open with what went wrong, end with a date by which it's solved, 120 words at most. She can't stand 'we apologise for any inconvenience'.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "people",
+     "tone"
+    ],
+    "day": 9
+   },
+   {
+    "text": "La Panadería Doña Elvira (Mendoza) sigue con la versión 7.9 en un servidor propio, porque se les corta internet casi a diario. No ofrecerles la versión en la nube; la última vez se molestaron.",
+    "kind": "fact",
+    "about": [
+     "Panadería Doña Elvira"
+    ],
+    "tags": [
+     "customer",
+     "on-premise"
+    ],
+    "day": 10
+   },
+   {
+    "text": "O Lar Santa Iria tem um acordo de proteção de dados só dele: os registos de um funcionário são apagados 90 dias depois de ele sair, e não ao fim de 12 meses como nos outros clientes.",
+    "kind": "fact",
+    "about": [
+     "Lar Santa Iria"
+    ],
+    "tags": [
+     "santa-iria",
+     "privacy"
+    ],
+    "day": 11
+   },
+   {
+    "text": "8.4 shipped this morning. The Excel export has no row limit any more, tested with 60,000 rows. Told Quillay within the hour, and Rodrigo says they are staying.",
+    "kind": "event",
+    "about": [
+     "Quillay",
+     "Rodrigo"
+    ],
+    "tags": [
+     "quillay",
+     "export",
+     "release"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Os CSV gravados pelo Excel português usam ponto e vírgula, e a nossa importação mete tudo na mesma coluna. Solução: no segundo passo do assistente, o cliente escolhe 'Separador: ;'.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "import",
+     "settings"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Regla nueva de Siobhan desde hoy: por mi cuenta solo puedo devolver hasta 80 euros, ya no 200. Para todo lo que pase de ahí hace falta su visto bueno por escrito.",
+    "kind": "fact",
+    "about": [
+     "Siobhan"
+    ],
+    "tags": [
+     "billing",
+     "refunds"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Harbour Lane Hotels takes over two more hotels in July, in Galway and Sligo, about 130 staff together. Declan wants them as separate locations in the same account, each with its own manager who can't see the shifts of the other hotels.",
+    "kind": "fact",
+    "about": [
+     "Harbour Lane Hotels",
+     "Declan"
+    ],
+    "tags": [
+     "customer",
+     "harbour-lane"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Formação para as Padarias Moinho Azul marcada para 3 de junho, às 15h, por videochamada, com 12 participantes. Quem dá a formação é a Beatriz; eu preparo o ambiente de teste.",
+    "kind": "event",
+    "about": [
+     "Padarias Moinho Azul",
+     "Beatriz"
+    ],
+    "tags": [
+     "customer",
+     "training"
+    ],
+    "day": 16
+   },
+   {
+    "text": "Casi la mitad de las consultas de Perú sobre la app móvil son por notificaciones que no llegan a teléfonos Xiaomi. Hay que quitarle a la app la restricción de batería. Rodrigo hizo una guía con capturas: ayuda.turnela.example/xiaomi",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "mobile",
+     "notifications"
+    ],
+    "day": 18
+   },
+   {
+    "text": "Price list from 1 June, per employee and month: Basic 2.10, Professional 3.40, Enterprise 4.90 euros. Existing customers keep their old price until they renew.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "billing",
+     "prices"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "Harbour Lane has a new room cleaner without an email address. How do I set up the login?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "schedule shown one hour off",
+    "style": "keywords",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Por qué la app del celular le cierra la sesión a la gente a cada rato?",
+    "style": "question",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "causa caída del 12 de mayo",
+    "style": "keywords",
+    "answer": 11,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How long do we keep the staff records of Lar Santa Iria after somebody leaves?",
+    "style": "question",
+    "answer": 14,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "O que digo a um cliente quando o ficheiro importado aparece todo numa só coluna?",
+    "style": "question",
+    "answer": 16,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Até que valor posso reembolsar um cliente sem pedir autorização?",
+    "style": "question",
+    "answer": 17,
+    "outdated": 6,
+    "near": null
+   },
+   {
+    "query": "A una clienta de Lima no le llegan los avisos a su Xiaomi, ¿qué le digo?",
+    "style": "question",
+    "answer": 20,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "When is version 8.5 due?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 15
+   },
+   {
+    "query": "¿Cómo se llaman los encargados de los hoteles de Galway y Sligo?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 18
+   },
+   {
+    "query": "What are we charging Moinho Azul for the training?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 19
+   },
+   {
+    "query": "programa de parceiros comissão",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "helps the volunteers who maintain Cablerow, an open-source editor for knitting charts",
+  "memories": [
+   {
+    "text": "Cablerow is a desktop editor for knitting charts. C++20 and Qt 6, GPL-3.0-or-later. Code in cablerow/cablerow on GitHub, website in cablerow/site.",
+    "kind": "fact",
+    "about": [
+     "Cablerow"
+    ],
+    "tags": [
+     "project"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Merge rights: Ines Dorrell (releases), Kofi Lund (renderer), Pavel Strnad (macOS builds), Yuki Haraldsen (translations). Everybody else needs a review by one of the four.",
+    "kind": "fact",
+    "about": [
+     "Ines Dorrell",
+     "Kofi Lund",
+     "Pavel Strnad"
+    ],
+    "tags": [
+     "people",
+     "macos"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Ines: one topic per pull request, squash on merge, title in the imperative. She closes mixed PRs without much discussion, so warn newcomers early.",
+    "kind": "preference",
+    "about": [],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "Releases every 8 weeks, on a Tuesday, feature freeze 10 days before. Only Ines pushes the tag, CI does the rest.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "release"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Do NOT run clang-format over src/render/legacy. It reorders the includes and then the Windows build breaks (#2114).",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 1
+   },
+   {
+    "text": "CI is GitHub Actions for Linux and Windows, plus a Mac mini at Pavel's place as self-hosted runner. He switches it off at night, so macOS jobs queued after 23:00 CET sit there until the morning.",
+    "kind": "fact",
+    "about": [
+     "Pavel"
+    ],
+    "tags": [
+     "ci",
+     "macos"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Roughly a third of the new issues are people who want to import charts from a PDF. Cablerow can't do that and never could.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 2
+   },
+   {
+    "text": "3.6.0 is out: 41 PRs from 17 people, first version with right-to-left charts. Two crash reports in the first 24 h, both from Fedora with a broken Mesa.",
+    "kind": "event",
+    "about": [
+     "3.6.0"
+    ],
+    "tags": [
+     "release"
+    ],
+    "day": 3
+   },
+   {
+    "text": "3.6.0 crashed on charts saved with anything older than 2.0, because their colour table has 255 entries and not 256. Fixed in 3.6.1. Samples are now in tests/data/pre2, open them by hand before every release.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "release",
+     "file-format"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Translations are done on Weblate, 23 languages. Yuki merges them every Friday. No string changes after feature freeze.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "translations"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Kofi reads mail and GitHub only at weekends. If something about the renderer can't wait, ping him in the Matrix room #cablerow-dev.",
+    "kind": "preference",
+    "about": [
+     "Kofi"
+    ],
+    "tags": [],
+    "day": 5
+   },
+   {
+    "text": "Money: donations come in through Open Collective, balance 6,420 euros. Anything over 150 needs two maintainers to agree. Running costs about 38 a month, mostly the download server.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "money"
+    ],
+    "day": 5
+   },
+   {
+    "text": "bramblefox opened #2190: undo history gone after an autosave. I can reproduce it on Linux with 3.6.1, not on Windows. Label confirmed set.",
+    "kind": "event",
+    "about": [
+     "bramblefox"
+    ],
+    "tags": [],
+    "day": 6
+   },
+   {
+    "text": "Download server = wren, a small VM at the hoster Nordkai. nginx, 40 GB disk, old versions under /srv/files/archive. Ines and I have shell access.",
+    "kind": "fact",
+    "about": [
+     "wren",
+     "Nordkai"
+    ],
+    "tags": [
+     "infra",
+     "wren"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Theo Vance answers most questions in the forum within the hour, friendly and correct. Worth asking him whether he'd like triage rights.",
+    "kind": "observation",
+    "about": [
+     "Theo Vance"
+    ],
+    "tags": [],
+    "day": 7
+   },
+   {
+    "text": "#2190 was a race: the undo stack got swapped while the file was still being written. Kofi's patch copies the stack first. Merged for 3.6.2.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 8
+   },
+   {
+    "text": "Renske Aalders (handbook) wants screenshots in the light theme, 1280 x 800, with the Shetland sample chart open. She sends back all others.",
+    "kind": "preference",
+    "about": [
+     "Renske Aalders"
+    ],
+    "tags": [],
+    "day": 8
+   },
+   {
+    "text": "No telemetry in Cablerow. Came up again in the April call, four against, one for. When somebody proposes it, link docs/decisions/007-no-telemetry.md and don't start the debate over.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 9
+   },
+   {
+    "text": "Oldest versions we build with: Qt 6.4, CMake 3.22, macOS 12. Windows 10 stays supported until the end of 2027 at least. Kofi wanted to drop it, but 38 % of the downloads come from there.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 10
+   },
+   {
+    "text": "Disk of wren was full on Saturday: three months of nightly builds that nobody ever cleaned up. For about 5 hours people couldn't fetch any file. A cron job now keeps only the last 14 nightlies.",
+    "kind": "event",
+    "about": [
+     "wren"
+    ],
+    "tags": [
+     "infra",
+     "wren"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Chat is on Matrix: #cablerow for users, #cablerow-dev for developers. The old IRC channel is closed, its logs are in the wiki.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 12
+   },
+   {
+    "text": "The Flatpak build has no network. Every new dependency must be listed in packaging/flatpak/sources.json, or it fails, and we only notice on release day. Happened with 3.5.0.",
+    "kind": "lesson",
+    "about": [
+     "Flatpak"
+    ],
+    "tags": [
+     "release",
+     "packaging"
+    ],
+    "day": 12
+   },
+   {
+    "text": "The team agreed: people who contribute for the first time get an answer within 2 days, even if it only says that nobody has time yet, and a thank-you by name in the release notes.",
+    "kind": "preference",
+    "about": [],
+    "tags": [],
+    "day": 13
+   },
+   {
+    "text": "Pavel Strnad has stepped down as maintainer, new job and no time left. Adunni Bakare takes over the macOS builds from him and can merge from today. His Mac mini stays our runner for now.",
+    "kind": "event",
+    "about": [
+     "Pavel Strnad",
+     "Adunni Bakare"
+    ],
+    "tags": [
+     "people",
+     "macos"
+    ],
+    "day": 14
+   },
+   {
+    "text": "File format: .cblr is a zip with chart.json and thumbnails, format version 9 at the moment. A program may ignore keys it doesn't know, but must write them back when it saves.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "file-format"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Security report by mail from a student: a crafted .cblr could write outside the temp folder while being unpacked. Kofi has fixed it in private. Goes public together with 3.7.0, until then not a word in issues or PRs.",
+    "kind": "event",
+    "about": [
+     "Kofi",
+     "3.7.0"
+    ],
+    "tags": [],
+    "day": 16
+   },
+   {
+    "text": "Cablerow takes 4.1 s to start on Windows and 1.3 s on Linux. According to the profiler 2.5 s of that is the scan of the font folder. Adunni wants to try caching the list.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 17
+   },
+   {
+    "text": "3.7.0 is planned for Tuesday 16 June. In: colourwork preview, faster start, German handbook. Out: the rewrite of the PDF export, moved to 3.8.",
+    "kind": "fact",
+    "about": [
+     "3.7.0"
+    ],
+    "tags": [
+     "release"
+    ],
+    "day": 18
+   },
+   {
+    "text": "Two days before 3.6.2 somebody merged 60 new strings, and five languages shipped half translated. CI now refuses string changes during the freeze unless Yuki sets the label strings-ok.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 19
+   },
+   {
+    "text": "The yarn shop chain Wolkenwol offers 1,200 euros a year for its logo on our website. Ines is in favour, Renske against. Vote in the call on 28 May.",
+    "kind": "fact",
+    "about": [
+     "Wolkenwol"
+    ],
+    "tags": [
+     "money"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "auto-format legacy render code",
+    "style": "keywords",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which old charts should I try to open before we ship a new version?",
+    "style": "question",
+    "answer": 8,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What is the quickest way to reach Kofi about a drawing glitch?",
+    "style": "question",
+    "answer": 10,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "A user suggests collecting anonymous usage statistics. How do we reply?",
+    "style": "question",
+    "answer": 17,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why couldn't people download anything on that Saturday?",
+    "style": "question",
+    "answer": 19,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "adding a library Flatpak",
+    "style": "keywords",
+    "answer": 21,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Who is responsible for the Mac version?",
+    "style": "question",
+    "answer": 23,
+    "outdated": 1,
+    "near": null
+   },
+   {
+    "query": "Will the new PDF export be part of the June release?",
+    "style": "question",
+    "answer": 27,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which Linux distribution is installed on wren?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 13
+   },
+   {
+    "query": "startup time macOS",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 26
+   },
+   {
+    "query": "How many shops does Wolkenwol have?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 29
+   },
+   {
+    "query": "Who looks after our Mastodon account?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ }
+]
