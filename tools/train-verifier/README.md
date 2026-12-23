@@ -1,61 +1,69 @@
 # Training the verifiers
 
-- `train.py` trains the five classes (`absent`, `supports`, `contradicts`, `context_only`, `supersedes`)
-  up to `verifier-v4` and `verifier-v4.1-multilingual`.
-- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.4-multilingual`.
-  It teaches one distinction and one extra task:
-  - a memory about the right thing that lacks what is asked for is no answer, and neither is one that says it
-    about another thing of the same kind;
-  - the pair `(query, "[intent]")` asks what kind of request the query is.
+Every verifier starts from a public language model and learns from data that anyone may use commercially, without
+share-alike. So the weights can be released under Apache 2.0. The older ones (`verifier-v2` to `verifier-v4.5-multilingual`) can't
+make that claim: see [where they come from](#the-older-verifiers).
 
-  In the multilingual run, about a third of the questions are in another language than the statement. Without right
-  answers among those, the verifier declines about half of what memory knows when someone asks in another language.
-  About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
-  and goes on with "she" or "it".
+1. `start.py` trains a first verifier from the bare language model. It learns the five classes (`absent`, `supports`,
+   `contradicts`, `context_only`, `supersedes`) and one extra task: the pair `(query, "[intent]")` asks what kind of request
+   the query is. Every pair has a label. There is no teacher.
+2. `answerability.py` goes on from there. It teaches that a memory about the right thing that lacks what is asked for is no
+   answer, and neither is one that says it about another thing of the same kind.
+3. `average.py` takes the mean of several runs, which is better than each of them.
+4. `distill.py` makes a thinner and faster copy.
 
 ```sh
-python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
-python answerability.py --base <verifier-v4> --lang en --out <dir>
-python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
-
-# verifier-v4.4-multilingual is the mean of these three:
-python answerability.py --base <verifier-v4.1-multilingual> --out <a>
-python answerability.py --base <verifier-v4.2-multilingual> --lr 2e-5 --out <b>
-python answerability.py --base <verifier-v4.2-multilingual> --known --out <c>
+python start.py --base <MiniLMv2-L6-H384-distilled-from-BERT-Large> --lang en --out <start>
+python answerability.py --base <start> --lang en --out <a>        # and again with --seed
+python average.py <mean> <a>/epoch-1 <b>/epoch-1 <c>/epoch-1
+python distill.py --teacher <mean> --lang en --out <copy>
 ```
 
-They take about 30 minutes on 4 CPU cores and 7 GB of memory; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
-one English run alone was no better than `verifier-v4`. The three differ in the version of the examples.
-`verifier-v4.2-multilingual`, a step on the way that was never published, is one run without pairs across languages.
-Results: [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md) and
-[across languages](../../docs/plans/v2.2-across-languages.md).
+Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. All of it runs on 4 CPU cores and 8 to 12 GB
+of memory; no GPU is needed.
+
+In the multilingual runs, about a third of the questions are in another language than the statement. Without right
+answers among those, the verifier declines about half of what memory knows when someone asks in another language.
+About a quarter of the texts with a cut answer have two sentences, because a memory often names someone in the first
+and goes on with "she" or "it".
 
 **One run says little.** Two runs that differ only in `--seed` passed 1,732 and 1,755 of the 1,936 checks of the older
 persona sets. Compare means of runs, and look at wrong answers and declined ones separately.
 
-## The data of `answerability.py`
+## The data
+
+**Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it
+learned from. Public data are in `open_data.py`.
 
 | Part | Source | Licence |
 | --- | --- | --- |
+| The language models | `nreimers/MiniLMv2-L6-H384-distilled-from-BERT-Large` (English), `hotchpotch/mMiniLMv2-L6-H384` (multilingual), both by Microsoft | MIT |
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
-| Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, written for this | this repository's |
-| Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
-| Things of a kind in three languages at once | `answerability/siblings-across.txt`, written for this | this repository's |
+| Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
+| Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
-| Paragraphs with the answer cut out, with another name in it, and unanswerable questions | SQuAD v2 (English) | CC BY-SA 4.0 |
-| | `nunorc/squad_v1_pt` (Portuguese) | MIT |
-| | SQAC, copy `avacaondata/sqac_fixed` (Spanish) | CC BY-SA 4.0 |
-| | TyDi QA (9 languages) | Apache 2.0 |
-| The question of one SQuAD with the text of another, matched by id | the English and Portuguese ones above | as above |
-| | `ccasimiro/squad_es` v2 (Spanish, translated by machine) | CC BY 4.0 |
-| Older data, so that nothing already learned is lost | `train.py`: SQuAD v2, MultiNLI, templates | mixed, see their cards |
+| Short phrases | `answerability/phrases.txt`, written for this | this repository's |
+| Made-up memories, their corrections and conflicts | templates in `train.py`, written for this | this repository's |
+| Questions about news, with the paragraph | [QAMR](https://github.com/uwnlp/qamr), only its Wikinews half | MIT, © 2017 Julian Michael |
+| The paragraphs, and more sentences | Wikinews, copy `malteos/wikinews` | CC BY 2.5; public domain before 25 September 2005 |
+| Questions about those sentences | `ask.py`, written by Qwen2.5-1.5B-Instruct | Apache 2.0 (the model) |
+| Questions about old children's stories | FairytaleQA, copy `WorkInTheDark/FairytaleQA` | Apache 2.0; the stories are in the public domain |
+| Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
+| News questions and MultiNLI in 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt` and `intent-dev.txt` are for choosing between versions and are never trained on.
-XQuAD (CC BY-SA 4.0) is only used to measure.
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
+trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
-**`train.py` used XNLI for the multilingual verifiers up to v4.1, and XNLI allows non-commercial use only
-(CC BY-NC 4.0).** `answerability.py` adds no more of it, but the later multilingual ones start from v4.1.
+**Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a
+copy has a freer label. The Spanish and Portuguese SQuADs are translations of SQuAD, so its licence comes first, whatever their cards say.
+The questions of TyDi QA are Apache 2.0, but its texts are from Wikipedia. One book of MultiNLI's fiction is share-alike.
+
+### The older verifiers
+
+Comparing weights shows it: the English `verifier-v4` was fine-tuned from `cross-encoder/ms-marco-MiniLM-L6-v2`, trained on MS MARCO,
+which Microsoft offers for non-commercial research. The multilingual `verifier-v4.1` was trained on XNLI (CC BY-NC 4.0) and learned from `verifier-v4`.
+Both also used SQuAD v2 and SQAC. Versions 4.2 to 4.5 continue from these two. **Don't use any of them as `--base` or `--teacher`.**
 
 ## Rules for new examples
 

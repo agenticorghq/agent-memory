@@ -4,6 +4,8 @@
 | --- | --- |
 | QAMR, its Wikinews half: 43,900 questions that people wrote about 2,426 sentences | MIT; the sentences CC BY 2.5 |
 | Wikinews (`malteos/wikinews`), for what stands around a sentence | CC BY 2.5, public domain up to September 2005 |
+| `asked/*.jsonl`: questions about other sentences of Wikinews, written by a language model (`ask.py`) | the model Apache 2.0 |
+| FairytaleQA: questions that teachers wrote about old children's stories | Apache 2.0; the stories public domain |
 | MultiNLI without its fiction, some of which is share-alike | OANC, free for any use |
 
 The other half of QAMR is about Wikipedia, which is share-alike, so it is left out. Other languages come from `translate.py`,
@@ -22,7 +24,9 @@ from functools import cache
 from public_data import CACHE, SENTENCES, parquet
 
 TRANSLATED = CACHE / "translated"
+ASKED = CACHE / "asked"
 
+FAIRYTALE = "https://huggingface.co/datasets/WorkInTheDark/FairytaleQA/resolve/main/train.csv"
 QAMR = "https://raw.githubusercontent.com/uwnlp/qamr/master/data/"
 WORDS = {"``": "“", "''": "”", "-LRB-": "(", "-RRB-": ")", "-LSB-": "[", "-RSB-": "]", "-LCB-": "{", "-RCB-": "}", "--": "–"}
 
@@ -116,6 +120,25 @@ def qamr():
 
 
 @cache
+def stories():
+    """The questions of FairytaleQA whose answer stands in the story once, word for word."""
+    rows, tidy = [], lambda s: re.sub(r"\s+(?=[.,;:!?])|(?<=\w)\s+(?=['’](s|t|re|ve|ll|d|m)\b)|\s+(?=-\s)|(?<=\s-)\s+", "", " ".join(s.split())).strip()
+    for i, r in enumerate(csv.DictReader(fetched("fairytale--train.csv", FAIRYTALE).splitlines(keepends=True))):
+        text, answer = tidy(r["story_section"]), tidy(r["answer1"]).rstrip(".")
+        if answer and text.count(answer) == 1 and r["question"].strip():
+            question = tidy(r["question"])
+            found = {"text": [answer], "answer_start": [text.find(answer)]}
+            rows.append({"id": f"story:{i}", "context": text, "question": question[0].upper() + question[1:], "answers": found})
+    return rows
+
+
+@cache
+def asked():
+    """What `ask.py` wrote."""
+    return [json.loads(line) for path in sorted(ASKED.glob("*.jsonl")) for line in path.read_text().splitlines()]
+
+
+@cache
 def multi_nli():
     """MultiNLI without its fiction."""
     return [r for r in parquet("nyu-mll/multi_nli", None, "train") if r["genre"] != "fiction"]
@@ -128,7 +151,7 @@ def translated(name: str, lang: str):
 
 @cache
 def questions(lang: str):
-    return qamr() if lang == "en" else translated("qamr", lang)
+    return qamr() + asked() + stories() if lang == "en" else translated("qamr", lang)
 
 
 @cache

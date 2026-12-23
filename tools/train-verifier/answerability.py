@@ -578,10 +578,10 @@ def main():
     dev = [i for i in read_items(HERE / "dev.txt") if i[0] in langs]
     dev_rows = {l: handwritten([i for i in dev if i[0] == l], DEV_NAMES, 1, random.Random(1)) for l in langs}
     if multi:
-        for l in ("es", "de"):
+        for l in ("es", "tr"):
             dev_rows[f"xquad-{l}"] = cut_answers(parquet("google/xquad", f"xquad.{l}", "validation"), 600, random.Random(2), 0)
-        # Text and question in two languages. German is in none of the question sets, so it shows what carries over.
-        for a, b in (("en", "es"), ("es", "en"), ("en", "de")):
+        # Text and question in two languages. Turkish is in none of the question sets, so it shows what carries over.
+        for a, b in (("en", "es"), ("es", "en"), ("en", "tr")):
             rows = asked_in(*(parquet("google/xquad", f"xquad.{l}", "validation") for l in (a, b)))
             dev_rows[f"{b} asks {a}"] = cut_answers(rows, 600, random.Random(2), 0)
     dev_rows["squad-dev"] = cut_answers(parquet("rajpurkar/squad_v2", None, "validation"), 600, random.Random(2), 0)
