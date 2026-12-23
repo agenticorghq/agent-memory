@@ -20,7 +20,8 @@ mod scope;
 mod verify;
 
 pub(super) use plan::Plan;
-pub(super) use projection::Decision;
+pub(super) use projection::Choice;
+use projection::Decision;
 
 /// Auxiliary trace and detail data carried from decision into packing.
 #[derive(Default)]
@@ -55,6 +56,7 @@ pub(super) fn decide(
     ambiguous: bool,
     historical: bool,
     reading: bool,
+    k: usize,
     clock: i64,
     proof: &mut Proof,
     rows: &[(Memory, f64)],
@@ -67,49 +69,49 @@ pub(super) fn decide(
     rc: &RecallConfig,
     deadline: Option<Instant>,
     degraded: &mut Vec<String>,
-) -> Result<Decision, StoreError> {
+) -> Result<Choice, StoreError> {
     if ambiguous {
         *operator = Operator::Identity;
-        return Ok(Decision::Ambiguous);
+        return Ok(Decision::Ambiguous.into());
     }
     if plan.query.trim().is_empty() {
-        return Ok(Decision::Answerable);
+        return Ok(Decision::Answerable.into());
     }
     if rows.is_empty() && snippets.is_empty() {
-        return Ok(Decision::Abstain(AbstainReason::NoCandidates));
+        return Ok(Decision::Abstain(AbstainReason::NoCandidates).into());
     }
 
     // A large recall fills a reader's context: it gets every candidate in rank order, narrowed only
     // to what the caller asked about by name. Picking an answer from it would drop the evidence that
     // a count, a sum or an order of events needs.
     if reading && requested.is_empty() {
-        return Ok(Decision::Answerable);
+        return Ok(Decision::Answerable.into());
     }
 
     let head_cap = match plan.intent {
         _ if reading => rows.len(),
         plan::Intent::Label => 64,
-        _ => 24,
+        _ => k.max(24),
     };
     let head = &rows[..rows.len().min(head_cap)];
     let Some(scoped) = scope::resolve(txn, plan.query, head, named, requested, historical, link_scope)? else {
-        return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty));
+        return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty).into());
     };
 
     if reading {
         if scoped.eligible.is_empty() && snippets.is_empty() {
-            return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty));
+            return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty).into());
         }
         let ids = scoped.eligible.iter().map(|m| m.rid).collect();
-        return Ok(Decision::selected(ids, (0..snippets.len()).collect()));
+        return Ok(Decision::selected(ids, (0..snippets.len()).collect()).into());
     }
 
     if !plan.factual() {
         if !scoped.direct.is_empty() {
             let ids = scoped.eligible.iter().map(|m| m.rid).collect();
-            return Ok(Decision::selected(ids, (0..snippets.len()).collect()));
+            return Ok(Decision::selected(ids, (0..snippets.len()).collect()).into());
         }
-        return Ok(Decision::Answerable);
+        return Ok(Decision::Answerable.into());
     }
 
     Ok(verify::run(

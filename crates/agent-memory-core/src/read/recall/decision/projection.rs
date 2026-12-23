@@ -51,7 +51,49 @@ impl Comparison {
     }
 }
 
+/// A decision and the other candidates in its scope, in rank order. The verifier reads each memory
+/// alone, so it can say that memory answers, but not that one more item of a count, a sum or an
+/// order of events isn't among the rest: an answered question keeps them, after the answer.
+pub(in crate::read::recall) struct Choice {
+    pub decision: Decision,
+    pub related: Vec<MemRid>,
+}
+
+impl From<Decision> for Choice {
+    fn from(decision: Decision) -> Self {
+        Self { decision, related: vec![] }
+    }
+}
+
+impl Choice {
+    /// Applies the decision and returns the related memories next to it.
+    #[allow(clippy::type_complexity)]
+    pub(in crate::read::recall) fn apply(
+        self,
+        ranked: &mut Vec<(Memory, f64)>,
+        snippets: &mut Vec<Snippet>,
+        notes: &mut HashMap<MemRid, String>,
+    ) -> (&'static str, Option<Comparison>, Vec<(Memory, f64)>) {
+        let related: Vec<_> = ranked.iter().filter(|(m, _)| self.related.contains(&m.rid)).cloned().collect();
+        let (status, comparison) = self.decision.apply(ranked, snippets, notes);
+        let related = if status == "abstain" { vec![] } else { related };
+        (status, comparison, related)
+    }
+}
+
 impl Decision {
+    /// Adds the rest of the candidates, unless nothing in memory answers or the name is unclear.
+    pub(super) fn with_related(self, candidates: &[&Memory]) -> Choice {
+        let chosen: &[MemRid] = match &self {
+            Self::Supported { memories, .. } => memories,
+            Self::Linked(ids) | Self::Pair(ids) | Self::Alternatives(ids) => ids,
+            Self::Corroborated(id, _) => std::slice::from_ref(id),
+            Self::Answerable | Self::Abstain(_) | Self::Ambiguous | Self::Context(_) => return self.into(),
+        };
+        let related = candidates.iter().map(|m| m.rid).filter(|r| !chosen.contains(r)).collect();
+        Choice { decision: self, related }
+    }
+
     pub(in crate::read::recall) fn abstain_reason(&self) -> Option<AbstainReason> {
         match self {
             Self::Abstain(reason) => Some(*reason),
@@ -71,7 +113,7 @@ impl Decision {
         }
     }
 
-    pub(in crate::read::recall) fn apply(
+    fn apply(
         self,
         ranked: &mut Vec<(Memory, f64)>,
         snippets: &mut Vec<Snippet>,

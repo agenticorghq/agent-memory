@@ -483,9 +483,10 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   If either observation fails to fit, Recall returns neither and omits the
   warning. A missing span alone never establishes that either event was absent.
 - `answer_status` describes the evidence pack. `answerable` means the pack offers supporting evidence, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
-  Up to `k` = 50, Recall picks the memories that answer the question (at most 3 when the
-  verifier runs). A call with `k` above 50 fills a reader's context, so nothing is picked or
-  verified: `answerable` then only says that candidates were found, and the reader judges
+  Up to `k` = 50, the verifier decides whether memory answers the question. When it does, the
+  memories that answer (at most 3) come first and the other candidates follow in rank order, up
+  to `k` and `max_tokens`: they are related, not verified. When it does not, Recall returns
+  nothing. A call with `k` above 50 fills a reader's context, so nothing is picked or verified: `answerable` then only says that candidates were found, and the reader judges
   whether they answer. `about` still narrows it to memories about the named entities.
   An explicit request for advice, a previous discussion or the
   attributes of a favorite item may produce
