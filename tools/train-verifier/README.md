@@ -70,7 +70,8 @@ Both also used SQuAD v2 and SQAC. Versions 4.2 to 4.5 continue from these two. *
 ## Rules for new examples
 
 - Write what teaches the general distinction. Don't copy a case from the persona histories or from
-  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed.
+  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed. Whoever writes can't look there, so compare new texts afterwards:
+  `tools/blind-set/overlap.py` finds the closest pairs, and someone who doesn't write examples reads them.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.
 - In `intent.txt`, a new kind of wording needs a counterpart among the other kinds. When comparisons had two names in
@@ -82,21 +83,18 @@ Both also used SQuAD v2 and SQAC. Versions 4.2 to 4.5 continue from these two. *
 others can best make up for, and trains what is left to give the answers of the model it started from.
 
 ```sh
-python distill.py --teacher <verifier-v4.4-multilingual> --out <dir>
-python distill.py --teacher <verifier-v4.4-multilingual> --start <dir> --seed 8 --out <second dir>
-python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
+python distill.py --teacher <mean> --out <dir>
+python distill.py --teacher <mean> --start <dir> --seed 8 --out <second dir>
 ```
 
-The first two make a multilingual copy from nothing. `verifier-v4.5-multilingual` took one step from the older thin copy instead,
-`--start <verifier-v4.3-multilingual> --seed 9 --epochs 1`, 50 minutes and 12 GB of memory. The first 4,000 of its 8,879 steps copied
-an earlier mean of runs, the rest v4.4.
+The second step trains the copy again on new pairs. Each takes about 50 minutes and up to 12 GB of memory.
 
 `--checkpoint <file>` writes the state of the run every 1,000 steps and after each epoch. The same command goes on from there
 after a restart.
 
-It uses labels for one thing only. Shown a short phrase that names something ("folding bicycle"), v4.2 often misses the
+It uses labels for one thing only. Shown a short phrase that names something ("folding bicycle"), a verifier often misses the
 statement about it, and sometimes finds support in one about something else. For the pairs made from
-`answerability/phrases.txt`, written for this, the label counts and not the answer of v4.2. `phrases-dev.txt` only measures.
+`answerability/phrases.txt`, written for this, the label counts and not the answer of the teacher. `phrases-dev.txt` only measures.
 
 `transformers` can't load a model with fewer heads by itself; `thinned.py` can. **A thinner copy has its own weights, so it
 needs its own read-out from [`tools/train-slots`](../train-slots/README.md).**

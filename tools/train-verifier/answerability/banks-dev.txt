@@ -1,0 +1,507 @@
+# What memory holds about a person, with questions. Only used to measure, never trained on (`contrast.py`).
+# `= name`, `+ statement`, `? question | the statements that answer it`, `! question that none of them answers`.
+= Marisol
++ Marisol teaches ceramics at the community centre on Tuesday evenings.
++ Marisol's kiln needs a new thermocouple before the spring fair.
++ Marisol borrowed the folding tables from Henrik.
++ Marisol's daughter Inés started nursery in September.
++ Marisol switched her electricity contract to a night tariff.
++ Marisol prefers stoneware to porcelain.
++ Marisol asked the council for a bigger stall at the spring fair.
++ Marisol gets a rash from latex gloves.
++ Marisol's studio is above the bakery on Quay Street.
++ Marisol sold eleven bowls at the winter market.
+? On which evening does Marisol teach? | 1
+? What part has to be replaced in the kiln? | 2
+? Whose folding tables is Marisol using? | 3
+? When did Inés start nursery? | 4
+? Which clay does Marisol like better, stoneware or porcelain? | 6
+? What should Marisol avoid wearing on her hands? | 8
+? Where is Marisol's studio? | 9
+? How many bowls were sold at the winter market? | 10
+? What does Marisol teach at the community centre? | 1
+? What kind of electricity contract does Marisol have now? | 5
+! How many students are in Marisol's ceramics class?
+! What did the new thermocouple cost?
+! When does Henrik want the folding tables back?
+! What is the name of Inés's nursery?
+! Which company supplies Marisol's electricity?
+! Did the council give Marisol the bigger stall?
+! What rent does Marisol pay for the studio?
+! How much did Marisol earn at the winter market?
+! What does Marisol's husband do for work?
+! Which glaze does Marisol use most often?
+! What date is the spring fair?
+! Which bus goes to the community centre?
+! Is Marisol allergic to any food?
+! Who repaired the kiln last time?
+= Tobias
++ Tobias is training for a half marathon in Aarhus.
++ Tobias's knee specialist told him to rest for ten days.
++ Tobias bought trail shoes in size 44.
++ Tobias's brother Anders lends him the car on weekends.
++ Tobias stopped eating gluten in March.
++ Tobias is applying for a job at the harbour authority.
++ Tobias's flat has a leaking radiator in the bedroom.
++ Tobias keeps his passport in the drawer under the printer.
++ Tobias promised to bring dessert to the midsummer party.
++ Tobias listens to history podcasts on the train.
+? What race is Tobias preparing for? | 1
+? How long did the specialist want Tobias to rest? | 2
+? What shoe size does Tobias wear? | 3
+? Who lends Tobias a car? | 4
+? Where can I find Tobias's passport? | 8
+? What is Tobias bringing to the midsummer party? | 9
+? Is it fine to serve Tobias normal bread? | 5
+? Which job is Tobias trying to get? | 6
+? What is wrong in Tobias's bedroom? | 7
+? What does Tobias listen to on the train? | 10
+! What was Tobias's time in his last half marathon?
+! What is the name of Tobias's knee specialist?
+! Which brand are Tobias's trail shoes?
+! What kind of car does Anders drive?
+! Did Tobias get the job at the harbour authority?
+! Has the radiator in the bedroom been fixed?
+! When does Tobias's passport expire?
+! Where is the midsummer party being held?
+! How far does Tobias travel by train every day?
+! Who is Tobias's landlord?
+! Does Tobias have any pets?
+! What salary does the harbour authority offer?
+! Which podcast did Tobias recommend to Anders?
+! What did Tobias study at university?
+= Priyanka
++ Priyanka's team ships the billing service every second Thursday.
++ Priyanka asked Leon to review the retry logic.
++ The billing service writes its logs to the bucket acme-billing-logs.
++ Priyanka wants release notes in plain language, without ticket numbers.
++ The staging database was moved to the Frankfurt region.
++ Priyanka is on parental leave from the first of May.
++ The invoice export failed twice because of a missing font.
++ Leon owns the on-call rota for the payments team.
++ Priyanka's laptop is a loan from the IT desk.
++ The team agreed to drop support for the old CSV format.
+? How often is the billing service released? | 1
+? Who was asked to look at the retry logic? | 2
+? In which bucket are the billing logs? | 3
+? How should release notes be written for Priyanka? | 4
+? Which region hosts the staging database? | 5
+? From when is Priyanka on leave? | 6
+? Why did the invoice export fail? | 7
+? Who is responsible for the on-call rota in payments? | 8
+? Which format will no longer be supported? | 10
+? Does Priyanka own her laptop? | 9
+! What did Leon say about the retry logic?
+! How long are the billing logs kept?
+! Which region hosts the production database?
+! Who covers for Priyanka while she is on leave?
+! Which font was missing in the invoice export?
+! Who is on call this week for payments?
+! When must Priyanka return the laptop?
+! When will CSV support end?
+! What version of the billing service is live?
+! How much does the staging database cost per month?
+! Why was the staging database moved?
+! What language is the billing service written in?
+! Where does the payments team have lunch?
+! When does Priyanka come back from leave?
+= Oduya
++ Oduya grows tomatoes and okra on the balcony.
++ Oduya's mother is visiting from Ibadan in October.
++ Oduya booked the small meeting room for the tenants' meeting.
++ Oduya returned the blender because the lid was cracked.
++ Oduya takes the ferry to work when the bridge is closed.
++ Oduya reads the news in the morning and never at night.
++ Oduya signed up for a beginner's Portuguese course.
++ Oduya's bicycle was stolen outside the library.
++ Oduya wants the hallway painted before the visit.
++ Oduya's favourite dish is jollof rice with fried plantain.
+? What does Oduya grow at home? | 1
+? Who is coming to stay with Oduya in October? | 2
+? Why did Oduya take the blender back? | 4
+? How does Oduya get to work when the bridge is shut? | 5
+? Which language is Oduya learning? | 7
+? Where was Oduya's bicycle stolen? | 8
+? What food does Oduya like most? | 10
+? When does Oduya read the news? | 6
+? Which room is reserved for the tenants' meeting? | 3
+? What does Oduya want done in the hallway? | 9
+! How long will Oduya's mother stay?
+! What time does the tenants' meeting start?
+! Did the shop refund Oduya for the blender?
+! How long does the ferry take?
+! Which newspaper does Oduya read?
+! Who teaches the Portuguese course?
+! Did the police find Oduya's bicycle?
+! What colour should the hallway be?
+! What was the blender's brand?
+! What is Oduya's mother allergic to?
+! What does Oduya do for a living?
+! When is the bridge closed next?
+! How much does the Portuguese course cost?
+! Which gym does Oduya go to?
+= Clémence
++ Clémence is writing her thesis on tidal marshes.
++ Clémence's supervisor wants the second chapter by Friday.
++ Clémence shares an office with two doctoral students.
++ Clémence has a standing order for oat milk with the corner shop.
++ Clémence's cat Pistache takes thyroid pills twice a day.
++ Clémence lent her sleeping bag to Wim.
++ Clémence plays the viola in an amateur orchestra.
++ Clémence is planning a field trip to the Wadden Sea.
++ Clémence's scooter insurance runs out in August.
++ Clémence dislikes phone calls and wants text messages.
+? What is Clémence's thesis about? | 1
+? Which chapter is due on Friday? | 2
+? How often does the cat need pills? | 5
+? Who has Clémence's sleeping bag? | 6
+? What instrument does Clémence play? | 7
+? When does the scooter insurance end? | 9
+? How does Clémence want to be contacted? | 10
+? What does Clémence order from the corner shop? | 4
+? Where will the field trip go? | 8
+? How many people does Clémence share the office with? | 3
+! When will Clémence defend the thesis?
+! What is the name of Clémence's supervisor?
+! Who is the vet of Pistache?
+! How old is Pistache?
+! What is Wim using the sleeping bag for?
+! When is the orchestra's next concert?
+! Who is joining Clémence on the field trip?
+! What does the scooter insurance cost?
+! What is Clémence's phone number?
+! Did Clémence hand in the second chapter?
+! Which university does Clémence attend?
+! What does Clémence's brother do?
+! How many pages does the thesis have so far?
+! What colour is Clémence's scooter?
+= Rasheed
++ Rasheed runs a small bike repair shop with his cousin Salma.
++ The shop closes at two o'clock on Saturdays.
++ Rasheed ordered forty inner tubes from the wholesaler in Ghent.
++ Salma handles the bookkeeping.
++ Rasheed complained to the city about the loading zone.
++ Rasheed's back hurts when he lifts heavy frames.
++ The shop's card reader stopped working on Monday.
++ Rasheed gives students a ten percent discount.
++ Rasheed is learning to weld aluminium.
++ The shop lease mentions a yearly rent increase.
+? Who runs the shop together with Rasheed? | 1
+? What time does the shop close on Saturday? | 2
+? How many inner tubes were ordered? | 3
+? Who does the books for the shop? | 4
+? What did Rasheed complain about to the city? | 5
+? What discount do students get? | 8
+? What new skill is Rasheed picking up? | 9
+? Which device in the shop broke on Monday? | 7
+? Where is the wholesaler located? | 3
+? What makes Rasheed's back hurt? | 6
+! What time does the shop open on Saturday?
+! Have the inner tubes arrived?
+! What did the city answer about the loading zone?
+! When will the card reader be repaired?
+! How much is the yearly rent increase?
+! Do pensioners get a discount?
+! Who teaches Rasheed to weld?
+! Where does Salma live?
+! What is the shop called?
+! Which physiotherapist treats Rasheed's back?
+! How long is the shop lease?
+! What did Rasheed have for breakfast?
+! Does the shop sell electric bikes?
+! How much do the inner tubes cost each?
+= Yelena
++ Yelena is the caretaker of the allotment gardens.
++ Yelena keeps the shed key under the blue flowerpot.
++ The water in the gardens is turned off from November to March.
++ Yelena reported a wasp nest near plot 17.
++ Plot 9 belongs to the Okafor family.
++ Yelena wants the hedges cut twice a year.
++ Yelena promised Mr Dahl the vacant plot.
++ Yelena's hearing aid battery lasts about a week.
++ The compost is delivered by a farmer from Lisse.
++ Yelena is retiring at the end of next year.
+? Where is the key to the shed? | 2
+? In which months is there no water in the gardens? | 3
+? Where is the wasp nest? | 4
+? Who has plot 9? | 5
+? How often should the hedges be trimmed? | 6
+? Who will get the empty plot? | 7
+? Where does the compost come from? | 9
+? When does Yelena retire? | 10
+? What is Yelena's role at the gardens? | 1
+? How long does the battery of the hearing aid last? | 8
+! Who has plot 17?
+! Has the wasp nest been removed?
+! What does a plot cost per year?
+! Who will replace Yelena as caretaker?
+! How much compost was delivered?
+! Who is cutting the hedges this spring?
+! Why is Yelena retiring?
+! What does the Okafor family grow?
+! What is Mr Dahl's telephone number?
+! How many plots are there altogether?
+! When is the gate locked at night?
+! What brand is Yelena's hearing aid?
+! What is the farmer's name?
+! Are dogs allowed in the gardens?
+= Bastien
++ Bastien is getting married to Noor in June.
++ Bastien asked Pavel to be his best man.
++ The wedding venue only accepts bank transfers.
++ Noor is vegetarian and eats no eggs.
++ Bastien's suit is at the tailor on Mill Lane.
++ The band wants a parking space close to the stage.
++ Bastien's grandmother needs a room on the ground floor.
++ Bastien paid the photographer a deposit of 300 euros.
++ Noor would rather have a buffet than a served dinner.
++ Bastien is nervous about giving a speech.
+? In which month is the wedding? | 1
+? Who did Bastien ask to be best man? | 2
+? How can the venue be paid? | 3
+? Can Noor eat an omelette? | 4
+? Where is Bastien's suit? | 5
+? What does the band need near the stage? | 6
+? Who needs a ground-floor room? | 7
+? How much was the photographer's deposit? | 8
+? Does Noor prefer a buffet or a served dinner? | 9
+? What is Bastien nervous about? | 10
+! Did Pavel agree to be best man?
+! How many guests are coming to the wedding?
+! What does the venue cost?
+! When will the suit be ready?
+! What kind of music does the band play?
+! Which hotel is Bastien's grandmother staying at?
+! What is the photographer's name?
+! Where are Bastien and Noor going on honeymoon?
+! Which caterer was chosen?
+! Is Pavel vegetarian?
+! What will Noor wear?
+! Who is making the wedding cake?
+! What is the total price of the photographer?
+! Who bakes the bread for the farmers' market?
+= Hollis
++ Hollis manages the volunteers at the animal shelter.
++ The shelter's van failed its inspection because of the brakes.
++ Hollis fostered a greyhound named Biscuit last winter.
++ Hollis wants the volunteer schedule printed in large type.
++ The shelter receives dry food from a supermarket every Monday.
++ Hollis was bitten by a parrot in 2019.
++ Hollis drives a green pickup truck.
++ The vet visits the shelter on the first Wednesday of the month.
++ Hollis asked the board for a second washing machine.
++ Hollis drinks tea with honey, never coffee.
+? Why did the van fail the inspection? | 2
+? What was the greyhound called? | 3
+? How should the volunteer schedule be printed? | 4
+? On which day does the food delivery come? | 5
+? When does the vet come to the shelter? | 8
+? What did Hollis ask the board for? | 9
+? What does Hollis like to drink? | 10
+? What colour is Hollis's truck? | 7
+? Which animal bit Hollis? | 6
+? What does Hollis do at the shelter? | 1
+! Has the van been repaired?
+! Who adopted Biscuit?
+! How many volunteers does the shelter have?
+! Which supermarket donates the food?
+! What is the vet's name?
+! Did the board approve the washing machine?
+! How many dogs are at the shelter right now?
+! What does Hollis's truck run on, petrol or diesel?
+! Where was Hollis born?
+! Did the parrot bite need stitches?
+! How old is Biscuit?
+! When does the shelter close?
+! What kind of honey does Hollis buy?
+! What is the budget of the shelter?
+= Sunniva
++ Sunniva is renovating a cabin near Voss.
++ The electrician will come back after Easter.
++ Sunniva chose slate tiles for the bathroom floor.
++ Sunniva's neighbour Terje clears the snow for her.
++ The cabin has no mobile coverage.
++ Sunniva hurt her wrist while sawing beams.
++ Sunniva has borrowed 400,000 kroner from the bank.
++ Sunniva sings in the church choir on Sundays.
++ Sunniva wants to rent out the cabin next summer.
++ The old wood stove was made in 1931.
+? Where is the cabin that Sunniva is renovating? | 1
+? When will the electrician return? | 2
+? What tiles go on the bathroom floor? | 3
+? Who clears the snow at the cabin? | 4
+? Can I call Sunniva at the cabin on a mobile phone? | 5
+? How did Sunniva hurt her wrist? | 6
+? How much did Sunniva borrow? | 7
+? How old is the wood stove? | 10
+? What does Sunniva do on Sundays? | 8
+? What are the plans for the cabin next summer? | 9
+! What will the bathroom walls look like?
+! What does Sunniva pay Terje for clearing snow?
+! What interest rate did the bank give Sunniva?
+! What rent will Sunniva ask for the cabin?
+! What still has to be done by the electrician?
+! How many bedrooms does the cabin have?
+! Which wrist did Sunniva hurt?
+! Which hospital treated Sunniva's wrist?
+! What song is the choir practising?
+! When did Sunniva buy the cabin?
+! Is there internet at Terje's house?
+! Who is Sunniva's employer?
+! Does the wood stove still work?
+! What are the names of Sunniva's children?
+= Ottilie
++ Ottilie called the piano tuner on Monday; he can come on the 14th or the 21st, and she is leaning towards the later date because her nephew sleeps in the music room until then.
++ After the flood in the basement Ottilie moved the photo albums to the attic and threw away two rugs. The insurance wants a list of everything that was damaged.
++ Ottilie's book club is reading a Hungarian novel this month. She finds it slow but wants to finish it before the meeting at Regina's place.
++ Ottilie walks the neighbour's dog, a deaf spaniel, on weekday mornings while the neighbour recovers from hip surgery.
++ The heat pump installer quoted 14,200 for the whole job and said the subsidy application has to be sent before any work starts.
++ Ottilie wants her tax papers sorted by month, not by type, and keeps the receipts in a biscuit tin.
+? Which date does Ottilie favour for the piano tuner? | 1
+? Where are the photo albums now? | 2
+? What does Ottilie think of the novel? | 3
+? Why is Ottilie walking the neighbour's dog? | 4
+? How much would the heat pump cost? | 5
+? How should Ottilie's tax papers be arranged? | 6
+? What does the insurance need from Ottilie? | 2
+? Where is the book club meeting? | 3
+! What does the piano tuner charge?
+! When does the nephew move out for good?
+! How much will the insurance pay for the damage?
+! What caused the flood in the basement?
+! Who wrote the Hungarian novel?
+! On which day does the book club meet?
+! What is the neighbour's dog called?
+! When was the neighbour's operation?
+! How large is the subsidy for the heat pump?
+! When will the heat pump be installed?
+! Did Ottilie accept the installer's quote?
+! How much tax does Ottilie have to pay?
+! Did Ottilie send the list to the insurance?
+! Which piano does Ottilie own?
+! When does Ottilie take out the neighbour's bins?
+! Who is Ottilie's tax adviser?
+= Mbali
++ Mbali presented the quarterly numbers to the board on Wednesday. Revenue was up, but the board asked why churn in the small-business segment had doubled since spring.
++ The new pricing page goes live once legal has approved the wording; Mbali expects two rounds of comments and has asked Stefan to draft the FAQ.
++ Mbali interviewed four candidates for the analyst role and liked the second one best, mainly for her questions about data quality.
++ The team offsite is in a farmhouse near Gouda. Mbali booked eleven beds and a cook, and people travel there by train.
++ Mbali found out that the churn dashboard counts paused accounts as cancelled, which makes the number look worse than it is.
++ Stefan works from home on Tuesdays and Fridays and answers messages faster in the afternoon.
+? What did the board want to know? | 1
+? Who is writing the FAQ? | 2
+? Which analyst candidate did Mbali prefer? | 3
+? Where does the offsite take place? | 4
+? What is wrong with the churn dashboard? | 5
+? On which days is Stefan at home? | 6
+? What has to happen before the pricing page can go live? | 2
+? How do people get to the offsite? | 4
+! What did Mbali tell the board about the churn?
+! How much revenue did the company make last quarter?
+! Has legal approved the wording of the pricing page?
+! What will the new prices be?
+! Was the analyst job offered to anyone?
+! What salary did the second candidate ask for?
+! When is the offsite?
+! What does the farmhouse cost?
+! Who is going to fix the churn dashboard?
+! How many customers paused their accounts?
+! What is Stefan's phone number?
+! When is the next board meeting?
+! Where does Stefan live?
+! Which train do people take to the offsite?
+! What is the name of the cook?
+! When did the analyst start?
+= Ignatius
++ Ignatius had his first physiotherapy session for the shoulder yesterday. He has to do three exercises each morning and may not swim until the pain is gone.
++ Ignatius and his sister Perpetua are selling their parents' house. An estate agent called Lindgren valued it at 410,000 but Perpetua thinks that is too low.
++ Ignatius is vegetarian on weekdays and eats fish on Sundays; he cannot stand coriander.
++ The school asked Ignatius to coach the chess team again. He said he would decide after the holidays.
++ Ignatius backs up his photos to an external disk in the hall cupboard and to a cloud account that Perpetua pays for.
++ The dentist found a crack in one of Ignatius's molars and suggested a crown, which the insurance covers for eighty percent.
+? What is Ignatius not allowed to do because of his shoulder? | 1
+? What did Lindgren think the house was worth? | 2
+? Which herb does Ignatius hate? | 3
+? What did Ignatius answer the school about the chess team? | 4
+? Where does Ignatius keep copies of his photos? | 5
+? What did the dentist find? | 6
+? Who does Ignatius own the house with? | 2
+? What share of the crown is paid by the insurance? | 6
+! What is the name of the physiotherapist?
+! When is the next physiotherapy session?
+! How did Ignatius injure the shoulder?
+! At what price was the parents' house sold?
+! What price does Perpetua want for the house?
+! How many rooms does the parents' house have?
+! What does Ignatius eat for breakfast?
+! Will Ignatius coach the chess team this year?
+! How many children are in the chess team?
+! How much storage does the cloud account have?
+! What does Perpetua pay for the cloud account?
+! Has Ignatius had the crown fitted?
+! What will the crown cost?
+! Which side is the cracked tooth on?
+! Is Perpetua vegetarian too?
+! Where did the parents move to?
+= Farrukh
++ Farrukh's van broke down outside Lyon last week. The garage replaced the fuel pump for 640 euros and kept the old part in case the warranty claim is contested.
++ Farrukh is moving his carpentry workshop to a hall on the industrial estate because the old landlord doubled the rent.
++ Farrukh promised the Delacroix family a staircase in ash by the end of November, and they have paid a third of the price in advance.
++ His apprentice Ndeye is quick with the lathe but still needs help reading technical drawings; her exam is in February.
++ Farrukh switched to a sawdust extractor from a Danish maker after the old one caught fire, and the fire inspector praised the change.
++ Farrukh speaks Tajik with his mother, French with customers and English with his supplier in Leeds.
+? What did the garage replace in the van? | 1
+? Why is the workshop moving? | 2
+? What wood is the staircase made of? | 3
+? What does the apprentice find difficult? | 4
+? What happened to the old sawdust extractor? | 5
+? Which language does Farrukh use with customers? | 6
+? When does Ndeye take her exam? | 4
+? How much did the van repair cost? | 1
+! Did the warranty pay for the fuel pump?
+! How old is Farrukh's van?
+! What does the hall on the industrial estate cost per month?
+! When does the workshop move?
+! What is the total price of the staircase?
+! Has the Delacroix staircase been delivered?
+! How long has Ndeye been an apprentice?
+! Did Ndeye pass the exam?
+! What did the new sawdust extractor cost?
+! What is the name of the supplier in Leeds?
+! When is the fire inspector coming back?
+! Where does Farrukh's mother live?
+! Why was Farrukh driving near Lyon?
+! What is the old landlord's name?
+! Which glue does Farrukh use for stairs?
+! How many staircases did Farrukh build this year?
+= Annika
++ Annika moved the staging cluster to the new Kubernetes version on Thursday; two cron jobs stopped working and she rolled back the scheduler only.
++ Annika prefers small pull requests with a test for each bug, and she does not review anything after six in the evening.
++ The customer in Oslo reported slow exports. Annika traced it to a missing index on the orders table and wants to add it during the next maintenance window.
++ Annika's team keeps passwords in a shared vault; the emergency codes are printed and stored in the safe on the third floor.
++ The contract with the monitoring vendor ends in March and Annika would like to replace it with something self-hosted.
++ Annika asked Jorge to write the migration guide, and he sent a first draft that lacks the section on rollbacks.
+? What broke after the staging upgrade? | 1
+? Until what time does Annika do reviews? | 2
+? Why were the exports slow for the Oslo customer? | 3
+? Where are the emergency codes? | 4
+? When does the monitoring contract run out? | 5
+? What is missing in the draft of the migration guide? | 6
+? Who writes the migration guide? | 6
+? What kind of pull requests does Annika like? | 2
+! When is the next maintenance window?
+! Has the index on the orders table been added?
+! When will production be moved to the new Kubernetes version?
+! Which cron jobs stopped working?
+! Who knows the code of the safe?
+! What does the monitoring vendor charge?
+! Which tool will replace the monitoring vendor?
+! When will Jorge finish the migration guide?
+! What is the name of the customer in Oslo?
+! How many orders does the Oslo customer have?
+! Which password manager does Annika use privately?
+! Who approves the production deploys?
+! What did Annika think of Jorge's draft?
+! How long did the staging upgrade take?
+! What is on the second floor?
+! Who reviews pull requests in the evening?

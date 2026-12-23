@@ -171,7 +171,7 @@ def main():
             if seen % 250 == 0:
                 print(f"  step {seen}/{steps} loss {total / 250:.4f} {time.time() - t0:.0f}s", flush=True)
                 total = 0.0
-                if args.checkpoint and seen % 1000 == 0 and seen % each:
+                if args.checkpoint and seen % 500 == 0 and seen % each:
                     keep(args.checkpoint, state(order))
         print(f"after epoch {epoch + 1} ({time.time() - t0:.0f}s):")
         report["after"] = evaluate()
