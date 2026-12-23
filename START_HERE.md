@@ -63,10 +63,13 @@
 - **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
   than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
   English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.
+- **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
+  agents. There the memory that answers comes first for only 44 of 80 searches, 20 of 40 searches without an answer get one, and the new background
+  comparison (#56) takes 5 to 11 of 80 for conflicts that aren't there. On the 352 other checks `verifier-v5-multilingual` passes 244.
 - **Next:** publish the two verifiers together with the curator (`models-v2.2-alpha`). Then fewer answers that memory does not have:
   on the third blind set the checkers still answer 28 to 30 of 80 ordinary questions without an answer, and near misses are weaker
   than before ([numbers](docs/plans/v2.2-contrast-multilingual.md#result)). Both new ones have used up that set, so a later verifier
-  needs a new blind set. Score each finished candidate on a blind set once, and don't read its texts.
+  is scored on the fourth. Score each finished candidate on a blind set once, and don't read its texts.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
