@@ -1,0 +1,1530 @@
+[
+ {
+  "name": "Halina Wierzbicka",
+  "bridge": "Deverell Oakes",
+  "sessions": [
+   "route-planning",
+   "van-and-tools",
+   "customer-callbacks",
+   "evening-wrap-up"
+  ],
+  "towns": [
+   "Fall River",
+   "Pawtucket"
+  ],
+  "address": [
+   "Halina Wierzbicka lives in Fall River, on the second floor of a triple-decker, and starts her rounds from there.",
+   "Halina Wierzbicka moved house on {date}: she lives in Pawtucket now, in the ground-floor apartment her sister found for her."
+  ],
+  "ask_address": "What town is Halina Wierzbicka's home in?",
+  "choices": [
+   "Halina Wierzbicka tunes entirely by ear, working outward from a single A fork, and won't have an electronic tuner in her case.",
+   "Halina Wierzbicka has given up tuning by ear; she sets every piano with the app on her tablet now and uses her ears only for a last check.",
+   "Halina Wierzbicka likes to ring the first doorbell of the day at half past nine and not a minute sooner, so she doesn't land in the middle of anybody's breakfast."
+  ],
+  "ask_choice": "What does Halina go by when she's getting a piano in tune?",
+  "ask_compatible": "What's the earliest Halina would come round in the morning?",
+  "routine": "Halina Wierzbicka's tuning lever has a rosewood handle that her uncle turned for her on his lathe.",
+  "ask_routine": "What kind of wood is the grip on Halina's tuning lever?",
+  "hop": [
+   "Halina Wierzbicka gets all her replacement strings from Deverell Oakes, who winds the bass ones to order.",
+   "Deverell Oakes keeps his shop shut on Wednesdays and doesn't pick up the phone that day either."
+  ],
+  "ask_hop": "Which day of the week is no good for ordering from the person who supplies Halina Wierzbicka's piano strings?",
+  "timeline_days": [
+   7,
+   11
+  ],
+  "timeline": [
+   "Halina Wierzbicka took the action out of the concert grand at the Marlow Street Playhouse on {date} and regulated all eighty-eight keys.",
+   "Halina Wierzbicka went back to the Marlow Street Playhouse on {date} to voice the hammers of the concert grand before the season opened."
+  ],
+  "ask_timeline": [
+   "Did Halina voice the hammers at the Playhouse before she regulated the keys, or after?",
+   "How many days were there between the regulating and the voicing of the Marlow Street Playhouse grand?",
+   "What job was Halina on yesterday?"
+  ],
+  "ambiguity": [
+   "Halina Wierzbicka is restoring an old upright for a church hall in Swansea and has promised to have it back there by Easter.",
+   "Halina Wierzbicka is restoring an old upright for a retired bus driver, who expects it back by the end of June."
+  ],
+  "ask_ambiguity": "By when does the old upright Halina is restoring have to be back with its owner?",
+  "conflict": [
+   "The newsletter of the regional tuners' guild says Halina Wierzbicka passed her guild exam in 2009.",
+   "The program of the tuners' convention says Halina Wierzbicka passed her guild exam in 2011."
+  ],
+  "ask_conflict": "What year did Halina pass the guild exam?",
+  "missing": [
+   {
+    "text": "Halina Wierzbicka came home from an estate sale with a box of old ivory key tops, which she'll use to patch chipped keys.",
+    "about": [
+     "Halina Wierzbicka",
+     "ivory key tops"
+    ],
+    "query": "How many of those ivory key tops did Halina get?"
+   },
+   {
+    "text": "Halina Wierzbicka opened up a spinet at a lake cottage and found that mice had nested in it over the winter and ruined one part of the works.",
+    "about": [
+     "Halina Wierzbicka",
+     "spinet"
+    ],
+    "query": "Which part of the lake cottage spinet did the mice wreck?"
+   },
+   {
+    "text": "Halina Wierzbicka discovered a pencilled message from some long-gone tuner on the bottom key of a parlor grand and took a photo of it.",
+    "about": [
+     "Halina Wierzbicka",
+     "pencilled message"
+    ],
+    "query": "What did the old tuner's message in the parlor grand say?"
+   },
+   {
+    "text": "Halina Wierzbicka carries a humidity gauge and shows every owner what it reads next to their piano.",
+    "about": [
+     "Halina Wierzbicka",
+     "humidity gauge"
+    ],
+    "query": "What humidity level does Halina tell people to aim for in the room with the piano?"
+   },
+   {
+    "text": "Halina Wierzbicka turned down the offer to look after the piano on the harbor ferry.",
+    "about": [
+     "Halina Wierzbicka",
+     "harbor ferry"
+    ],
+    "query": "Why didn't Halina want the ferry job?"
+   },
+   {
+    "text": "Halina Wierzbicka is going to talk about sticking keys at the repair evening in the public library.",
+    "about": [
+     "Halina Wierzbicka",
+     "repair evening"
+    ],
+    "query": "When is the repair evening at the library where Halina is speaking?"
+   },
+   {
+    "text": "Halina Wierzbicka left her good ear defenders at a customer's house and will have to drive back for them.",
+    "about": [
+     "Halina Wierzbicka",
+     "ear defenders"
+    ],
+    "query": "Whose house did Halina leave her ear defenders at?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Would Halina take on a pianola with its paper rolls, or is that not her thing?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How long should I set aside for Halina if my piano needs a full pitch raise?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Can you give me the phone number customers reach Halina on?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "The inside of Halina Wierzbicka's tool case is padded with strips cut from a worn-out fur coat, so nothing rattles on the road.",
+    "ask": {
+     "en": "What has Halina lined her tool case with?",
+     "es": "¿Con qué forró Halina el maletín de las herramientas?",
+     "pt": "A Halina forrou a maleta de ferramentas com o quê?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Halina Wierzbicka does the two practice pianos at the Cordeiro music school every August, while the pupils are away.",
+    "ask": {
+     "en": "What make are the practice pianos at the Cordeiro music school?",
+     "es": "¿De qué marca son los pianos de estudio de la escuela de música Cordeiro?",
+     "pt": "Qual é a marca dos pianos de estudo da escola de música Cordeiro?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Halina Wierzbicka le dejó prestado un deshumidificador a la señora Quintanar mientras le arreglan la gotera de la sala.",
+    "ask": {
+     "en": "What did Halina lend Mrs. Quintanar?",
+     "es": "¿Qué le prestó Halina a la señora Quintanar?",
+     "pt": "O que a Halina emprestou para a dona Quintanar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Halina Wierzbicka tuvo que dejar a medias el piano del restaurante El Tule porque se le reventó una cuerda y no traía de ese calibre.",
+    "ask": {
+     "en": "When is Halina going back to El Tule to finish the piano?",
+     "es": "¿Cuándo regresa Halina a El Tule a terminar el piano?",
+     "pt": "Que dia a Halina volta ao El Tule para terminar o piano?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Enquanto a Halina Wierzbicka está mexendo no piano, o ventilador da sala tem que ficar desligado, senão ela não consegue se concentrar.",
+    "ask": {
+     "en": "What needs to be switched off in the room while Halina is at work?",
+     "es": "¿Qué hay que apagar en la sala mientras Halina trabaja?",
+     "pt": "O que precisa ficar desligado na sala enquanto a Halina trabalha?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Na casa do seu Amadeu, a Halina Wierzbicka entra pelos fundos, porque a porta da frente emperrou e ninguém conserta.",
+    "ask": {
+     "en": "Which door does Halina use when she goes to Mr. Amadeu's?",
+     "es": "¿Por cuál puerta entra Halina a la casa de don Amadeu?",
+     "pt": "Por qual porta a Halina entra na casa do seu Amadeu?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Kwabena Asante-Boadi",
+  "bridge": "Siobhán Kerrane",
+  "sessions": [
+   "morning-round",
+   "boiler-and-building",
+   "staff-requests",
+   "holiday-works"
+  ],
+  "towns": [
+   "Luton",
+   "Hitchin"
+  ],
+  "address": [
+   "Home address on file for Kwabena Asante-Boadi: a flat above a launderette in Luton.",
+   "Change of address: Kwabena Asante-Boadi moved to Hitchin on {date}. Previous flat given up."
+  ],
+  "ask_address": "Where's home for Kwabena Asante-Boadi?",
+  "choices": [
+   "Small repairs: Kwabena Asante-Boadi wants them written in the paper defects book that hangs outside his office.",
+   "Defects book scrapped. At Kwabena Asante-Boadi's own request, small repairs come to him through the online helpdesk form and no other way.",
+   "No floor polishing in term time. Kwabena Asante-Boadi keeps that for the holidays, when the corridors are empty."
+  ],
+  "ask_choice": "If something little needs mending at the school, how do teachers let Kwabena know?",
+  "ask_compatible": "What time of year do the corridors get polished, if Kwabena has his way?",
+  "routine": "The boiler room key on Kwabena Asante-Boadi's ring is the one with green tape round the head.",
+  "ask_routine": "How do I tell which of Kwabena's keys is for the boiler room?",
+  "hop": [
+   "When Kwabena Asante-Boadi is off sick, Siobhán Kerrane stands in for him.",
+   "Siobhán Kerrane has never been trained on the ride-on mower and is not insured to use it."
+  ],
+  "ask_hop": "Which machine has to stay in the shed on a day when Kwabena Asante-Boadi is ill?",
+  "timeline_days": [
+   6,
+   9
+  ],
+  "timeline": [
+   "Fire drill with the whole school on {date}. Kwabena Asante-Boadi stood at the gate with the stopwatch; the alarm panel cut out halfway.",
+   "Faulty alarm panel replaced on {date}. Kwabena Asante-Boadi let the engineer in and tested every bell with him."
+  ],
+  "ask_timeline": [
+   "Which was first, the fire drill or the new alarm panel going in?",
+   "How long after the fire drill did the school get its alarm panel replaced?",
+   "What was Kwabena busy with yesterday?"
+  ],
+  "ambiguity": [
+   "Kwabena Asante-Boadi lent the sports hall key to the badminton club until the end of term.",
+   "Kwabena Asante-Boadi lent the kitchen key to the parents' association until the end of term."
+  ],
+  "ask_ambiguity": "Who's got the key that Kwabena lent out?",
+  "conflict": [
+   "School newsletter: Kwabena Asante-Boadi hung 40 metres of bunting for prize-giving.",
+   "Thank-you note from the music department: Kwabena Asante-Boadi hung 60 metres of bunting for prize-giving."
+  ],
+  "ask_conflict": "How much bunting did Kwabena put up for prize-giving?",
+  "missing": [
+   {
+    "text": "An unlocked bicycle was found behind the gym by Kwabena Asante-Boadi, who has put it in his store for safekeeping.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "bicycle"
+    ],
+    "query": "Who does the bike in Kwabena's store belong to?"
+   },
+   {
+    "text": "Snow shovels ordered by Kwabena Asante-Boadi in good time before the cold sets in.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "snow shovels"
+    ],
+    "query": "How many snow shovels are coming?"
+   },
+   {
+    "text": "Kwabena Asante-Boadi is booked on a training course about legionella and water safety, paid for by the county.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "training course"
+    ],
+    "query": "Where does Kwabena have to go for the legionella course?"
+   },
+   {
+    "text": "Lift taken out of service by Kwabena Asante-Boadi after it stopped between two floors with a teacher inside.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "lift"
+    ],
+    "query": "When will the lift be back in use?"
+   },
+   {
+    "text": "Kwabena Asante-Boadi has complained twice this term to the firm that empties the school's bins.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "bins"
+    ],
+    "query": "What is it that Kwabena is unhappy about with the bin people?"
+   },
+   {
+    "text": "Sealed time capsule found behind the old honours board by Kwabena Asante-Boadi, who carried it straight to the head.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "time capsule"
+    ],
+    "query": "What was inside the time capsule?"
+   },
+   {
+    "text": "Side gate code changed by Kwabena Asante-Boadi after the break-in.",
+    "about": [
+     "Kwabena Asante-Boadi",
+     "side gate"
+    ],
+    "query": "I'm standing at the side gate, what's the new code?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How often do the ropes and wall bars in the gym get inspected?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Is there any asbestos left in the old building?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What temperature are the classrooms kept at in winter?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Last thing on a Friday, Kwabena Asante-Boadi drains the coffee machine in the staff room, because otherwise it leaks over the weekend.",
+    "ask": {
+     "en": "Why does Kwabena empty the staff-room coffee machine on Fridays?",
+     "es": "¿Por qué vacía Kwabena los viernes la cafetera de la sala de profesores?",
+     "pt": "Porque é que o Kwabena esvazia a máquina de café da sala dos professores à sexta-feira?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Kwabena Asante-Boadi has promised the drama club a set for the school play, built from old pallets and leftover plywood.",
+    "ask": {
+     "en": "Which play is Kwabena going to build the set for?",
+     "es": "¿Para qué obra de teatro va a hacer Kwabena el decorado?",
+     "pt": "Para que peça é que o Kwabena vai construir o cenário?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Que nadie aparque delante del cuarto de contadores: Kwabena Asante-Boadi quiere ese hueco libre a todas horas para la compañía de la luz.",
+    "ask": {
+     "en": "Which spot does Kwabena want kept clear of cars?",
+     "es": "¿Dónde no se puede aparcar, según Kwabena?",
+     "pt": "Em que sítio é que o Kwabena não quer carros estacionados?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Para el mercadillo de Navidad, Kwabena Asante-Boadi monta doce puestos en el patio cubierto.",
+    "ask": {
+     "en": "How many stalls does Kwabena put up for the Christmas market?",
+     "es": "¿Cuántos puestos pone Kwabena para el mercadillo navideño?",
+     "pt": "Quantas bancas monta o Kwabena para o mercado de Natal?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Às quintas à noite o Kwabena Asante-Boadi tem ensaio do coro da igreja, por isso nesse dia não fica para as reuniões de pais.",
+    "ask": {
+     "en": "What does Kwabena have on Thursday evenings?",
+     "es": "¿Qué tiene Kwabena los jueves por la noche?",
+     "pt": "O que é que o Kwabena faz à quinta à noite?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Kwabena Asante-Boadi mandou pintar as balizas do campo de trás, que já estavam cheias de ferrugem.",
+    "ask": {
+     "en": "What colour have the goalposts on the back pitch been painted?",
+     "es": "¿De qué color han pintado las porterías del campo de atrás?",
+     "pt": "De que cor ficaram as balizas do campo de trás?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Farhad Daneshvar",
+  "bridge": "Oluwaseun Bright",
+  "sessions": [
+   "family-rota",
+   "doctor-visits",
+   "house-and-paperwork",
+   "sunday-catch-up"
+  ],
+  "towns": [
+   "Guelph",
+   "Hamilton"
+  ],
+  "address": [
+   "At the moment Farhad Daneshvar still lives in Guelph, which means the best part of an hour in the car every time he goes to see his father.",
+   "Because the driving was wearing him out, Farhad Daneshvar packed up and moved to Hamilton on {date}, which is where he lives now."
+  ],
+  "ask_address": "Which city does Farhad Daneshvar live in?",
+  "choices": [
+   "When he has finished a shift with his father, Farhad Daneshvar rings whoever is on next and tells them over the phone how it went.",
+   "No more handover calls, they always came at a bad moment: Farhad Daneshvar now writes how the shift went in the notebook on his father's kitchen table, and the next person reads it there.",
+   "Filling his father's weekly pill box is the one job that Farhad Daneshvar won't hand over to anybody else, family included; he wants to do it himself."
+  ],
+  "ask_choice": "After being with his dad, how does Farhad pass on to the next relative how things went?",
+  "ask_compatible": "Shirin is offering to sort the tablets for next week, would Farhad be fine with that?",
+  "routine": "In case his father's hearing aids go quiet, Farhad Daneshvar keeps spare batteries in an old tea tin on top of the fridge.",
+  "ask_routine": "The hearing aid is dead again, where did Farhad put the extra batteries?",
+  "hop": [
+   "Since the family couldn't manage the nights any longer, Farhad Daneshvar hired Oluwaseun Bright to sleep at his father's house from Monday to Thursday.",
+   "Oluwaseun Bright gets a ride with a brother-in-law who finishes his own shift late, and so never arrives before half past ten."
+  ],
+  "ask_hop": "What's the earliest in the evening that the night carer Farhad Daneshvar took on gets to the house?",
+  "timeline_days": [
+   8,
+   13
+  ],
+  "timeline": [
+   "On {date} Farhad Daneshvar took his father in to have the cataract in his right eye removed, and stayed until he was allowed home.",
+   "On {date}, now that the cataract is out, Farhad Daneshvar sat in on his father's first check-up with the eye doctor, who said the drops can be halved."
+  ],
+  "ask_timeline": [
+   "Which happened first, the check-up with the eye doctor or the cataract being taken out?",
+   "How much time went by between the cataract operation and the eye check-up?",
+   "What did Farhad do with his father yesterday?"
+  ],
+  "ambiguity": [
+   "Farhad Daneshvar is waiting to be called back by the pension office, because one of his father's payments never arrived.",
+   "Farhad Daneshvar is waiting to be called back by the stairlift company, because they wrote down the wrong width for his father's stairs."
+  ],
+  "ask_ambiguity": "Who is supposed to be calling Farhad back?",
+  "conflict": [
+   "As Shirin remembers the family meeting, Farhad Daneshvar promised to take two weekends a month.",
+   "As Aunt Parvaneh remembers the family meeting, Farhad Daneshvar promised to take three weekends a month."
+  ],
+  "ask_conflict": "How many weekends a month did Farhad say he'd take when the family met?",
+  "missing": [
+   {
+    "text": "Now that stepping over the edge of the bath is getting risky, Farhad Daneshvar wants to have a walk-in shower put in at his father's.",
+    "about": [
+     "Farhad Daneshvar",
+     "walk-in shower"
+    ],
+    "query": "What's the walk-in shower going to cost them?"
+   },
+   {
+    "text": "So that somebody close by can get in if something happens, Farhad Daneshvar had a key to his father's house cut for one of his cousins.",
+    "about": [
+     "Farhad Daneshvar",
+     "key"
+    ],
+    "query": "Which cousin has a key to the house?"
+   },
+   {
+    "text": "After the scrape in the parking garage, Farhad Daneshvar talked his father into giving up the car keys.",
+    "about": [
+     "Farhad Daneshvar",
+     "car keys"
+    ],
+    "query": "Are they going to sell the old man's car?"
+   },
+   {
+    "text": "So that his father can get up on his own again, Farhad Daneshvar has put the old armchair on wooden blocks.",
+    "about": [
+     "Farhad Daneshvar",
+     "armchair"
+    ],
+    "query": "How much higher does the armchair sit now?"
+   },
+   {
+    "text": "Farhad Daneshvar has put his father on the waiting list for the day centre, though his father says he won't go.",
+    "about": [
+     "Farhad Daneshvar",
+     "day centre"
+    ],
+    "query": "How long is the wait for a place at the day centre?"
+   },
+   {
+    "text": "If his father's legs allow it, Farhad Daneshvar would like to take him to the old family cabin one more time this summer.",
+    "about": [
+     "Farhad Daneshvar",
+     "family cabin"
+    ],
+    "query": "Where exactly is that cabin the family used to go to?"
+   },
+   {
+    "text": "Farhad Daneshvar and his brother Kamran had a row on New Year's Day and haven't said a word to each other since.",
+    "about": [
+     "Farhad Daneshvar",
+     "Kamran"
+    ],
+    "query": "What did Farhad and Kamran fall out about?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Has Farhad's father signed a living will?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What did Farhad's father do for a living before he retired?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "When is his father's birthday? I'd like to send a card."
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "At lunch Farhad Daneshvar puts a football match on the radio, because without it his father leaves the plate untouched.",
+    "ask": {
+     "en": "What's Farhad's trick for getting his dad to eat at midday?",
+     "es": "¿Cómo hace Farhad para que el papá coma al mediodía?",
+     "pt": "O que o Farhad faz para o pai comer no almoço?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Farhad Daneshvar has agreed with his boss that on Wednesdays he can leave work at three.",
+    "ask": {
+     "en": "Which day does Farhad get off work early?",
+     "es": "¿Qué día sale Farhad más temprano del trabajo?",
+     "pt": "Em que dia da semana o Farhad sai mais cedo do trabalho?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Cada seis semanas Farhad Daneshvar le saca turno al papá con la podóloga, que si no después le duele caminar.",
+    "ask": {
+     "en": "How often does Farhad's father see the podiatrist?",
+     "es": "¿Cada cuánto va a la podóloga el papá de Farhad?",
+     "pt": "De quanto em quanto tempo o pai do Farhad vai à podóloga?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Farhad Daneshvar contrató a una señora para que limpie la casa del papá, porque entre todos ya no daban abasto.",
+    "ask": {
+     "en": "Which days does the cleaning lady come to the father's house?",
+     "es": "¿Qué días viene la señora que limpia en lo del papá?",
+     "pt": "Em que dias a faxineira vai à casa do pai?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Farhad Daneshvar combinou com a vizinha do pai, a dona Iracema: se até as oito da manhã a luz da cozinha não acender, ela liga para ele.",
+    "ask": {
+     "en": "In what case is the neighbour, Iracema, meant to phone Farhad?",
+     "es": "¿En qué caso tiene que llamar a Farhad la vecina, doña Iracema?",
+     "pt": "Quando é que a dona Iracema tem que ligar para o Farhad?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Farhad Daneshvar comprou um andador novo para o pai, mas o velho continua teimando em sair só com a bengala.",
+    "ask": {
+     "en": "Where did Farhad buy the walker?",
+     "es": "¿Dónde compró Farhad el andador?",
+     "pt": "Em que loja o Farhad comprou o andador?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Tamta Gelashvili",
+  "bridge": "Bernat Casamajor",
+  "sessions": [
+   "bakery-orders",
+   "team-roster",
+   "training-log",
+   "gear-check"
+  ],
+  "towns": [
+   "Ordino",
+   "Canillo"
+  ],
+  "address": [
+   "Two rented rooms in Ordino are home to Tamta Gelashvili, close enough for her to walk to the bakery.",
+   "As the members' register shows, Tamta Gelashvili changed her residence to Canillo on {date}."
+  ],
+  "ask_address": "What is Tamta Gelashvili's place of residence?",
+  "choices": [
+   "Whenever a call-out leads through deep snow, touring skis are what Tamta Gelashvili goes up on.",
+   "The touring skis have been sold: for call-outs in deep snow Tamta Gelashvili has switched to snowshoes for good.",
+   "No sourdough of Tamta Gelashvili's goes into the oven without a whole night of rising in the cold room; quick methods are out of the question for her."
+  ],
+  "ask_choice": "How does Tamta get up through deep snow on a rescue?",
+  "ask_compatible": "How long does Tamta give her sourdough to rise?",
+  "routine": "Packed and ready beside the front door, Tamta Gelashvili's rescue rucksack weighs eleven kilos.",
+  "ask_routine": "How heavy is the bag Tamta carries on rescues?",
+  "hop": [
+   "For searches the team pairs Tamta Gelashvili with the dog handler Bernat Casamajor.",
+   "The dog that Bernat Casamajor works with is a Lagotto by the name of Nuca."
+  ],
+  "ask_hop": "What breed is the dog that goes along when Tamta Gelashvili is sent out on a search?",
+  "timeline_days": [
+   9,
+   12
+  ],
+  "timeline": [
+   "An avalanche exercise was held in the Vall del Riu on {date}, in which Tamta Gelashvili was dug out as the practice victim.",
+   "Two exhausted hikers were brought down from the Cabana Sorda hut on {date} by Tamta Gelashvili and three others from the team."
+  ],
+  "ask_timeline": [
+   "The avalanche exercise Tamta took part in: was that before or after they fetched the two hikers from the hut?",
+   "How many days lay between the avalanche exercise and the rescue of the two hikers?",
+   "What was Tamta out doing yesterday?"
+  ],
+  "ambiguity": [
+   "A wedding cake for eighty guests has been ordered from Tamta Gelashvili by a couple from Encamp.",
+   "A wedding cake for thirty guests has been ordered from Tamta Gelashvili by the owner of the ski school."
+  ],
+  "ask_ambiguity": "How many guests does the wedding cake Tamta has been asked to make need to feed?",
+  "conflict": [
+   "According to the logbook in the rescue hut, the missing snowboarder was found by Tamta Gelashvili inside a hollow tree.",
+   "According to the fire service's press release, the missing snowboarder was found by Tamta Gelashvili under a rock ledge."
+  ],
+  "ask_conflict": "What sort of spot was the snowboarder sheltering in when Tamta got to him?",
+  "missing": [
+   {
+    "text": "The application for the winter rescue leader's certificate has been sent off by Tamta Gelashvili.",
+    "about": [
+     "Tamta Gelashvili",
+     "winter rescue leader's certificate"
+    ],
+    "query": "What date is Tamta's exam for the rescue leader's certificate?"
+   },
+   {
+    "text": "Rye flour comes to Tamta Gelashvili straight from a small mill on the French side of the border.",
+    "about": [
+     "Tamta Gelashvili",
+     "rye flour"
+    ],
+    "query": "In which village is the mill that Tamta's rye flour comes from?"
+   },
+   {
+    "text": "From last autumn's rope rescue weekend Tamta Gelashvili withdrew at short notice.",
+    "about": [
+     "Tamta Gelashvili",
+     "rope rescue weekend"
+    ],
+    "query": "What made Tamta pull out of the rope rescue weekend?"
+   },
+   {
+    "text": "The old deck oven in the bakery is being replaced by a larger one, chosen by Tamta Gelashvili herself.",
+    "about": [
+     "Tamta Gelashvili",
+     "deck oven"
+    ],
+    "query": "How much did the bakery pay for the bigger oven?"
+   },
+   {
+    "text": "Burned into the handle of the dough scraper that Tamta Gelashvili found at a flea market are two initials.",
+    "about": [
+     "Tamta Gelashvili",
+     "dough scraper"
+    ],
+    "query": "Which letters are on the handle of Tamta's dough scraper?"
+   },
+   {
+    "text": "A radio interview about volunteering in mountain rescue was given by Tamta Gelashvili, live and without notes.",
+    "about": [
+     "Tamta Gelashvili",
+     "radio interview"
+    ],
+    "query": "Which radio station had Tamta on to talk about volunteering?"
+   },
+   {
+    "text": "Every other day the burn on Tamta Gelashvili's forearm, from a hot baking tray, gets a fresh dressing.",
+    "about": [
+     "Tamta Gelashvili",
+     "burn"
+    ],
+    "query": "Is it Tamta's left arm or her right that she burned?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What's Tamta's call sign on the rescue team's radio?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How many times does Tamta fold her croissant dough?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Has Tamta ever gone up in the rescue helicopter?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Whenever the team trains at night, Tamta Gelashvili swaps her early shift at the bakery with Meritxell.",
+    "ask": {
+     "en": "Who takes over Tamta's early shift when there's night training?",
+     "es": "¿Quién le cambia a Tamta el turno de madrugada cuando hay entrenamiento por la noche?",
+     "pt": "Com quem é que a Tamta troca o turno da madrugada quando há treino à noite?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "One of the loaves in the shop was named by Tamta Gelashvili after the first summit she ever climbed.",
+    "ask": {
+     "en": "What's the name of the loaf that Tamta called after a mountain?",
+     "es": "¿Cómo se llama el pan al que Tamta le puso el nombre de una montaña?",
+     "pt": "Como se chama o pão a que a Tamta deu o nome de um monte?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "El pan que sobra el sábado, Tamta Gelashvili lo sube a los refugios guardados y lo regala allí.",
+    "ask": {
+     "en": "What happens to the bread Tamta has left over on Saturdays?",
+     "es": "¿Qué hace Tamta con el pan que le queda sin vender los sábados?",
+     "pt": "O que é que a Tamta faz ao pão que sobra ao sábado?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Tamta Gelashvili se ha comprado un frontal nuevo, porque el viejo la dejó a oscuras en mitad de una búsqueda.",
+    "ask": {
+     "en": "How many hours does the battery of Tamta's new headlamp last?",
+     "es": "¿Cuántas horas aguanta la batería del frontal nuevo de Tamta?",
+     "pt": "Quantas horas dura a bateria do frontal novo da Tamta?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Quando está a amassar, a Tamta Gelashvili guarda o telemóvel numa lata de bolachas vazia, para não se encher de farinha.",
+    "ask": {
+     "en": "Where does Tamta put her phone while she's kneading?",
+     "es": "¿Dónde mete Tamta el móvil mientras amasa?",
+     "pt": "Onde é que a Tamta deixa o telemóvel enquanto amassa?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Foi a avó quem ensinou a Tamta Gelashvili a fazer pão, ainda ela mal chegava à mesa.",
+    "ask": {
+     "en": "Who did Tamta learn to bake bread from?",
+     "es": "¿De quién aprendió Tamta a hacer pan?",
+     "pt": "Com quem é que a Tamta aprendeu a fazer pão?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Joris Verhaegen",
+  "bridge": "Femke Aerts",
+  "sessions": [
+   "gallery-two-install",
+   "workshop-stock",
+   "loans-and-couriers",
+   "team-catch-up"
+  ],
+  "towns": [
+   "Lindewijk",
+   "Oosterbrug"
+  ],
+  "address": [
+   "Joris Verhaegen lives in Lindewijk, in the flat over the old pharmacy.",
+   "Moved as of {date}: Joris Verhaegen's home address is now in Oosterbrug."
+  ],
+  "ask_address": "What town is Joris Verhaegen's home in?",
+  "choices": [
+   "Case labels: Joris Verhaegen fixes them down with double-sided tape.",
+   "Joris Verhaegen has given up taping case labels altogether. From here on, every label he fits sits on small rare-earth magnets.",
+   "Before drilling any gallery wall, Joris Verhaegen always goes over the spot twice with the cable detector."
+  ],
+  "ask_choice": "How does Joris mount the labels in the display cases?",
+  "ask_compatible": "What's Joris's routine before he puts a hole in a wall?",
+  "routine": "Joris Verhaegen's tool trolley is the one with a green tennis ball jammed on the end of the handle.",
+  "ask_routine": "How can I tell which trolley is Joris's?",
+  "hop": [
+   "Joris Verhaegen needs Femke Aerts to sign off his lighting plans before anything goes up.",
+   "Femke Aerts is only in the building on Tuesdays and Fridays."
+  ],
+  "ask_hop": "On which days can Joris Verhaegen get a lighting plan approved in person?",
+  "timeline_days": [
+   7,
+   11
+  ],
+  "timeline": [
+   "{date}, workshop: Joris Verhaegen knocked together a cardboard mock-up of the plinth for the whale jawbone.",
+   "{date}, workshop: Joris Verhaegen cut the final birch ply for the whale jawbone plinth."
+  ],
+  "ask_timeline": [
+   "Did Joris saw the real plywood before or after he tried the whale plinth out in cardboard?",
+   "How many days were there between the cardboard version of the plinth and cutting the proper wood?",
+   "What was Joris up to yesterday?"
+  ],
+  "ambiguity": [
+   "Joris Verhaegen is repairing the hand crank on the model windmill in the children's room.",
+   "Joris Verhaegen is also sorting out the push-button motor on the model watermill by the main entrance."
+  ],
+  "ask_ambiguity": "Whereabouts in the museum is the mill model that Joris is fixing?",
+  "conflict": [
+   "Loan register entry: the Delft tile panel reached Joris Verhaegen in crate 14.",
+   "Courier's delivery slip: the Delft tile panel was handed to Joris Verhaegen in crate 41."
+  ],
+  "ask_conflict": "Which crate did the tile panel arrive in when Joris took delivery?",
+  "missing": [
+   {
+    "text": "Joris Verhaegen has ordered new LED strips for the amber gallery.",
+    "about": [
+     "Joris Verhaegen",
+     "LED strips"
+    ],
+    "query": "What did the new strip lights for the amber room cost?"
+   },
+   {
+    "text": "Joris Verhaegen has to repaint the long wall in the coin room before it reopens.",
+    "about": [
+     "Joris Verhaegen",
+     "coin room wall"
+    ],
+    "query": "What colour is the coin room wall going to be?"
+   },
+   {
+    "text": "Joris Verhaegen is booked on a refresher course for working at height.",
+    "about": [
+     "Joris Verhaegen",
+     "working at height course"
+    ],
+    "query": "When is Joris away on his height safety course?"
+   },
+   {
+    "text": "Joris Verhaegen has dropped one of the plaster casts for the touch table and is making it again.",
+    "about": [
+     "Joris Verhaegen",
+     "plaster casts"
+    ],
+    "query": "What was the plaster cast that Joris dropped a cast of?"
+   },
+   {
+    "text": "Joris Verhaegen has put the spare acrylic sheets away until spring.",
+    "about": [
+     "Joris Verhaegen",
+     "spare acrylic sheets"
+    ],
+    "query": "Where would I find the leftover perspex?"
+   },
+   {
+    "text": "Joris Verhaegen measured the doorway of the textile gallery to see whether the new case will go through.",
+    "about": [
+     "Joris Verhaegen",
+     "textile gallery doorway"
+    ],
+    "query": "How wide is the door into the textile gallery?"
+   },
+   {
+    "text": "Joris Verhaegen turned down the adhesive that a supplier suggested for the object mounts.",
+    "about": [
+     "Joris Verhaegen",
+     "adhesive for mounts"
+    ],
+    "query": "Why didn't Joris want the glue the supplier was pushing?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What make is the dehumidifier in the print store?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How many people turned up to the last opening night?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What time does the loading bay shut in the afternoon?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Joris Verhaegen saves all the felt offcuts from the display cases for a puppet theatre.",
+    "ask": {
+     "en": "Who gets the scraps of felt that Joris puts aside?",
+     "es": "¿Para quién guarda Joris los retales de fieltro?",
+     "pt": "Para quem é que o Joris guarda os restos de feltro?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Joris Verhaegen has put in a request for a second scissor lift to hang the big banners.",
+    "ask": {
+     "en": "Who did Joris send his request for the extra scissor lift to?",
+     "es": "¿A quién le ha pedido Joris la segunda plataforma de tijera?",
+     "pt": "A quem é que o Joris pediu a segunda plataforma elevatória?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Joris Verhaegen prefiere montar las vitrinas grandes a primera hora, antes de que el museo abra al público.",
+    "ask": {
+     "en": "At what point in the day does Joris like to put the big showcases together?",
+     "es": "¿En qué momento del día le gusta a Joris montar las vitrinas grandes?",
+     "pt": "Em que altura do dia é que o Joris prefere montar as vitrinas grandes?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Joris Verhaegen aprendió a soldar en un astillero, años antes de entrar en el museo.",
+    "ask": {
+     "en": "Where did Joris pick up welding?",
+     "es": "¿Dónde aprendió Joris a soldar?",
+     "pt": "Onde é que o Joris aprendeu a soldar?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Joris Verhaegen deixou combinado que as obras em papel da sala das gravuras são rodadas de três em três meses.",
+    "ask": {
+     "en": "How often do the works on paper in the engravings room get swapped, as Joris arranged it?",
+     "es": "¿Cada cuánto se cambian las obras sobre papel de la sala de grabados?",
+     "pt": "De quanto em quanto tempo se trocam as peças em papel na sala das gravuras?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Joris Verhaegen está a preparar a maqueta do farol para seguir emprestada para outro museu.",
+    "ask": {
+     "en": "Which museum is borrowing the lighthouse model Joris is getting ready?",
+     "es": "¿A qué museo se va prestada la maqueta del faro?",
+     "pt": "Que museu vai receber a maqueta do farol por empréstimo?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Nkiruka Ezeudu",
+  "bridge": "Declan Hurley",
+  "sessions": [
+   "coastal-series-edit",
+   "sponsor-chasing",
+   "studio-logistics",
+   "sunday-night-planning"
+  ],
+  "towns": [
+   "Harbour Cross",
+   "Millbrook Rise"
+  ],
+  "address": [
+   "So just for the record, Nkiruka Ezeudu lives over in Harbour Cross, which is also where most of her late-night editing gets done.",
+   "Big news, everyone: as of {date} Nkiruka Ezeudu has packed up and moved to Millbrook Rise, boxes, cables, spider plant and all."
+  ],
+  "ask_address": "Whereabouts does Nkiruka Ezeudu live?",
+  "choices": [
+   "When a rough cut's ready, the way Nkiruka Ezeudu likes to do it is to send the hosts a full transcript with all her notes typed down the margin.",
+   "Nkiruka Ezeudu says she is completely done with marked-up transcripts, and what hosts get from her now is a short voice memo talking them through the rough cut.",
+   "Doesn't matter which show it is, Nkiruka Ezeudu won't book a guest interview on a Monday, because Monday is her admin day and she guards it with her life."
+  ],
+  "ask_choice": "How does Nkiruka get her feedback on a first edit across to the hosts?",
+  "ask_compatible": "Is there a day of the week I should steer clear of when I set up an interview for Nkiruka?",
+  "routine": "Nkiruka Ezeudu's field recorder lives in an old yellow lunch tin, so if you spot the tin on her desk, please don't go looking in it for biscuits.",
+  "ask_routine": "What does Nkiruka keep her portable recorder in?",
+  "hop": [
+   "Quick one so we all remember: the gardening show that Nkiruka Ezeudu produces is getting a new theme, and Declan Hurley is the one writing it.",
+   "Declan Hurley is a concertina player and, honestly, every single tune he writes ends up built around that concertina."
+  ],
+  "ask_hop": "Which instrument are we likely to hear at the heart of the new theme for the gardening show Nkiruka Ezeudu makes?",
+  "timeline_days": [
+   6,
+   9
+  ],
+  "timeline": [
+   "Nkiruka Ezeudu went out on {date} and recorded the lighthouse keeper's daughter for the coastal history series, nearly two hours of gorgeous stuff.",
+   "Right, on {date} Nkiruka Ezeudu finally sat down and cut the interview with the lighthouse keeper's daughter to a tidy thirty-two minutes."
+  ],
+  "ask_timeline": [
+   "Which came first for Nkiruka, editing the lighthouse keeper's daughter or recording her?",
+   "How long did the recording of the lighthouse keeper's daughter sit around before Nkiruka got it trimmed down?",
+   "So what did Nkiruka get done yesterday?"
+  ],
+  "ambiguity": [
+   "Nkiruka Ezeudu is chasing a late invoice from the mattress company that sponsors the comedy show, and she's on her second polite email.",
+   "Meanwhile Nkiruka Ezeudu is also chasing a late invoice from the coffee roaster that sponsors the book club show."
+  ],
+  "ask_ambiguity": "Which of our shows has the sponsor that Nkiruka is chasing over an unpaid bill?",
+  "conflict": [
+   "The studio booking sheet has Nkiruka Ezeudu down for Studio B for the season finale taping.",
+   "Going by the email that came from the front desk, Nkiruka Ezeudu has been given Studio D for the season finale taping."
+  ],
+  "ask_conflict": "What studio will Nkiruka be in to tape the finale?",
+  "missing": [
+   {
+    "text": "Nkiruka Ezeudu is haggling over a new hosting plan for the comedy show's feed, wish her luck.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "hosting plan"
+    ],
+    "query": "How much a month does it cost us to host the comedy show?"
+   },
+   {
+    "text": "Nkiruka Ezeudu is bringing in a different voice actor to read the cold opens on the mystery series.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "voice actor"
+    ],
+    "query": "Who's going to be reading the cold opens on the mystery show from now on?"
+   },
+   {
+    "text": "Nkiruka Ezeudu promised the book club hosts she'd make them a trailer for the new season.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "book club trailer"
+    ],
+    "query": "When is the book club trailer due?"
+   },
+   {
+    "text": "Nkiruka Ezeudu pulled one whole segment out of the gardening episode after the legal read-through.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "cut segment"
+    ],
+    "query": "What was the bit that got dropped from the gardening episode about?"
+   },
+   {
+    "text": "Nkiruka Ezeudu has ordered replacement foam windshields for the lapel mics, since the old ones were falling to bits.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "foam windshields"
+    ],
+    "query": "Which shop are the new mic foams coming from?"
+   },
+   {
+    "text": "Nkiruka Ezeudu reckons the download numbers for the coastal history series have taken a bit of a dip.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "download numbers"
+    ],
+    "query": "By what percentage are the coastal history downloads down?"
+   },
+   {
+    "text": "Nkiruka Ezeudu has asked one of the comedy hosts to redo his advert read, very gently.",
+    "about": [
+     "Nkiruka Ezeudu",
+     "advert read"
+    ],
+    "query": "What was wrong with the first take of the ad?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What software does Nkiruka mix the shows in?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What town is the mystery series set in?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Have we got permission to use those old newsreel clips in the coastal history series?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Nkiruka Ezeudu exports every final mix at minus sixteen LUFS, no matter how much a host begs her to make it louder.",
+    "ask": {
+     "en": "What loudness level does Nkiruka master the finished episodes to?",
+     "es": "¿A qué nivel de sonoridad deja Nkiruka las mezclas finales?",
+     "pt": "Em quantos LUFS a Nkiruka fecha as mixagens finais?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Please can people stop stocking mint tea for Nkiruka Ezeudu, because she really cannot stand the stuff.",
+    "ask": {
+     "en": "Which kind of tea should we not bother buying for Nkiruka?",
+     "es": "¿Qué infusión no soporta Nkiruka?",
+     "pt": "Que chá a Nkiruka detesta?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "A Nkiruka Ezeudu le gusta que el programa de jardinería salga los sábados por la mañana, porque dice que la gente lo escucha mientras poda.",
+    "ask": {
+     "en": "Which day does Nkiruka like the gardening show to go out?",
+     "es": "¿Qué día prefiere Nkiruka que se publique el programa de jardinería?",
+     "pt": "Em que dia a Nkiruka gosta que o programa de jardinagem vá ao ar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Nkiruka Ezeudu quedó en mandarle al presentador del programa de comedia una lista de posibles invitados.",
+    "ask": {
+     "en": "Who are the possible guests on Nkiruka's list for the comedy show?",
+     "es": "¿A qué invitados ha apuntado Nkiruka en la lista para el programa de comedia?",
+     "pt": "Quais convidados a Nkiruka colocou na lista para o programa de comédia?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Antes de ir embora de uma locação, a Nkiruka Ezeudu sempre grava quarenta segundos de silêncio, que depois ela usa para disfarçar os cortes.",
+    "ask": {
+     "en": "How much silence does Nkiruka record when she's out on location?",
+     "es": "¿Cuánto silencio graba Nkiruka en cada sitio donde hace una entrevista?",
+     "pt": "Quanto tempo de silêncio a Nkiruka grava em cada locação?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "A Nkiruka Ezeudu está pensando em inscrever a série de história do litoral num prêmio de áudio.",
+    "ask": {
+     "en": "Which award is Nkiruka thinking of entering the coastal history series for?",
+     "es": "¿A qué premio quiere presentar Nkiruka la serie sobre la historia de la costa?",
+     "pt": "Em qual prêmio a Nkiruka quer inscrever a série sobre o litoral?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Tariq Mahmood",
+  "bridge": "Siobhan Kerrigan",
+  "sessions": [
+   "saturday-debrief",
+   "parents-messages",
+   "kit-and-pitches",
+   "lunch-break-jottings"
+  ],
+  "towns": [
+   "Elmsford",
+   "Carrow Vale"
+  ],
+  "address": [
+   "Home for Tariq Mahmood is a terraced house in Elmsford.",
+   "Tariq Mahmood moved house on {date}, so it's Carrow Vale now."
+  ],
+  "ask_address": "Where does Tariq Mahmood live?",
+  "choices": [
+   "Tariq Mahmood names one captain at the start and that kid keeps the armband all season.",
+   "Tariq Mahmood has binned the season-long captain idea. Armband goes to a different player every match now.",
+   "Tariq Mahmood keeps completely quiet on the touchline while one of the children is taking a penalty."
+  ],
+  "ask_choice": "How does Tariq handle the captaincy of the side?",
+  "ask_compatible": "When a kid steps up to take a spot kick, does Tariq call out advice?",
+  "routine": "Tariq Mahmood's whistle hangs on an orange bootlace.",
+  "ask_routine": "What's Tariq's whistle strung on?",
+  "hop": [
+   "Tariq Mahmood gets his lift to away games from Siobhan Kerrigan.",
+   "Siobhan Kerrigan drives a seven-seater van with a big dent in the sliding door."
+  ],
+  "ask_hop": "What sort of vehicle does Tariq Mahmood usually turn up in at away matches?",
+  "timeline_days": [
+   8,
+   13
+  ],
+  "timeline": [
+   "Tariq Mahmood ran the trial session for the new under-11s on {date}.",
+   "Tariq Mahmood messaged the families with offers of a squad place on {date}."
+  ],
+  "ask_timeline": [
+   "Did the squad offers go out before the under-11 trial or after it?",
+   "How many days did families have to wait between the trial and hearing from Tariq about a place?",
+   "What did Tariq do yesterday?"
+  ],
+  "ambiguity": [
+   "Tariq Mahmood has a meeting coming up with the league secretary about a player's registration.",
+   "Tariq Mahmood has a meeting coming up with the school site manager about hiring the sports hall."
+  ],
+  "ask_ambiguity": "What's that meeting of Tariq's about?",
+  "conflict": [
+   "League website has Tariq Mahmood's team kicking off the cup tie at 10:30.",
+   "Text from the other side's coach tells Tariq Mahmood the cup tie kicks off at 11:15."
+  ],
+  "ask_conflict": "What time is kick-off for Tariq's cup game?",
+  "missing": [
+   {
+    "text": "Tariq Mahmood has started collecting money from the parents for the new match shirts.",
+    "about": [
+     "Tariq Mahmood",
+     "match shirts"
+    ],
+    "query": "How much is each family paying for a shirt?"
+   },
+   {
+    "text": "Tariq Mahmood has booked a minibus for the end-of-season tournament.",
+    "about": [
+     "Tariq Mahmood",
+     "minibus"
+    ],
+    "query": "Which hire firm is the minibus coming from?"
+   },
+   {
+    "text": "Tariq Mahmood had a quiet word with one boy's mum and dad about turning up late.",
+    "about": [
+     "Tariq Mahmood",
+     "lateness talk"
+    ],
+    "query": "Whose parents did Tariq speak to about timekeeping?"
+   },
+   {
+    "text": "Tariq Mahmood has signed up for a first aid refresher.",
+    "about": [
+     "Tariq Mahmood",
+     "first aid refresher"
+    ],
+    "query": "What date is Tariq doing his first aid top-up?"
+   },
+   {
+    "text": "Tariq Mahmood packed away the spare balls and cones after training.",
+    "about": [
+     "Tariq Mahmood",
+     "spare balls and cones"
+    ],
+    "query": "Where are the extra footballs stored?"
+   },
+   {
+    "text": "Tariq Mahmood wants to try a new formation after half-term.",
+    "about": [
+     "Tariq Mahmood",
+     "formation"
+    ],
+    "query": "What shape is Tariq going to line the team up in?"
+   },
+   {
+    "text": "Tariq Mahmood has asked his manager at the office to let him leave early one afternoon a week for training.",
+    "about": [
+     "Tariq Mahmood",
+     "early finish"
+    ],
+    "query": "Which weekday does Tariq knock off early?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What size shirt does our goalkeeper take?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What's the chant the kids do in the huddle before kick-off?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Why did the ref call off last weekend's match at half-time?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Tariq Mahmood does all the club paperwork on Sunday evenings.",
+    "ask": {
+     "en": "When does Tariq get the team admin done?",
+     "es": "¿Cuándo se ocupa Tariq del papeleo del club?",
+     "pt": "Quando é que o Tariq trata da papelada do clube?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Tariq Mahmood has had an offer from a local business to sponsor next season's training tops.",
+    "ask": {
+     "en": "Which business wants to sponsor the training tops?",
+     "es": "¿Qué negocio se ha ofrecido a patrocinar las camisetas de entrenamiento?",
+     "pt": "Que empresa se ofereceu para patrocinar as camisolas de treino?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Tariq Mahmood lleva siempre naranjas cortadas para el descanso, nada de chuches.",
+    "ask": {
+     "en": "What snack does Tariq bring the kids at half-time?",
+     "es": "¿Qué les da de comer Tariq a los niños en el descanso?",
+     "pt": "O que é que o Tariq leva para os miúdos comerem ao intervalo?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Tariq Mahmood ha cerrado un amistoso contra otro club antes de las vacaciones de Navidad.",
+    "ask": {
+     "en": "Who are the opponents in the friendly Tariq arranged?",
+     "es": "¿Contra qué club es el amistoso que ha apalabrado Tariq?",
+     "pt": "Contra que clube é o jogo amigável que o Tariq combinou?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Tariq Mahmood quer que o guarda-redes suplente faça sempre a segunda parte, para não perder o ritmo.",
+    "ask": {
+     "en": "Which half does Tariq give the back-up keeper?",
+     "es": "¿En qué parte del partido quiere Tariq que juegue el portero suplente?",
+     "pt": "Em que parte do jogo é que o Tariq põe o guarda-redes suplente?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Durante a semana, o Tariq Mahmood trabalha no departamento de contabilidade de uma seguradora.",
+    "ask": {
+     "en": "What does Tariq do for his day job?",
+     "es": "¿En qué trabaja Tariq cuando no está entrenando?",
+     "pt": "Qual é o emprego do Tariq fora do futebol?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Ragnhild Tveit",
+  "bridge": "Kwame Boateng",
+  "sessions": [
+   "home-visit-notes",
+   "clinic-admin",
+   "on-call-planning",
+   "supervision-discussion"
+  ],
+  "towns": [
+   "Fernside",
+   "Aldermoor"
+  ],
+  "address": [
+   "The home address held on file for Ragnhild Tveit is in Fernside.",
+   "A change of residence has been recorded: Ragnhild Tveit has been living in Aldermoor since {date}."
+  ],
+  "ask_address": "In which town is Ragnhild Tveit resident?",
+  "choices": [
+   "It is Ragnhild Tveit's practice to write up each visit by hand, sitting in the car before she drives off.",
+   "Handwritten notes in the car have been abandoned by Ragnhild Tveit; each visit is now dictated into the tablet on the family's doorstep before she leaves.",
+   "At every visit, the mother's partner is also asked by Ragnhild Tveit how he or she is coping, and is given time to answer."
+  ],
+  "ask_choice": "How does Ragnhild go about recording what happened at a visit?",
+  "ask_compatible": "Does anybody check how the dad is getting on when Ragnhild calls at a family's home?",
+  "routine": "The infant scales used by Ragnhild Tveit are carried in a blue quilted bag.",
+  "ask_routine": "What do Ragnhild's baby weighing scales travel in?",
+  "hop": [
+   "Cover for Ragnhild Tveit's annual leave is provided by Kwame Boateng.",
+   "Between midnight and six in the morning, Kwame Boateng can be reached only by pager."
+  ],
+  "ask_hop": "If a family needs whoever stands in for Ragnhild Tveit during her holiday, and it is the small hours, how are they to get hold of that person?",
+  "timeline_days": [
+   6,
+   12
+  ],
+  "timeline": [
+   "A first antenatal home visit to the Rahimi family was carried out by Ragnhild Tveit on {date}.",
+   "The Rahimi family's birth plan was agreed and countersigned by Ragnhild Tveit on {date}."
+  ],
+  "ask_timeline": [
+   "Was the Rahimis' birth plan signed off ahead of Ragnhild's first visit to their home, or afterwards?",
+   "How much time passed between Ragnhild first calling on the Rahimi family and their birth plan being finalised?",
+   "What did Ragnhild get done at work yesterday?"
+  ],
+  "ambiguity": [
+   "A mother on Larch Road with a sore caesarean wound is being followed up by Ragnhild Tveit.",
+   "A mother on Quarry Lane with sore, cracked nipples is being followed up by Ragnhild Tveit."
+  ],
+  "ask_ambiguity": "Which street does the sore mum that Ragnhild is keeping an eye on live in?",
+  "conflict": [
+   "The hospital discharge summary read by Ragnhild Tveit states that the Moreau baby weighed 3.4 kg at birth.",
+   "The parent-held maternity record read by Ragnhild Tveit states that the Moreau baby weighed 3.9 kg at birth."
+  ],
+  "ask_conflict": "What did the Moreau baby weigh when born?",
+  "missing": [
+   {
+    "text": "A replacement Doppler has been requested from the equipment store by Ragnhild Tveit.",
+    "about": [
+     "Ragnhild Tveit",
+     "replacement Doppler"
+    ],
+    "query": "When is Ragnhild's new Doppler due to arrive?"
+   },
+   {
+    "text": "One of the mothers on the caseload has been referred by Ragnhild Tveit to a specialist service.",
+    "about": [
+     "Ragnhild Tveit",
+     "specialist referral"
+    ],
+    "query": "Which service did Ragnhild send that referral to?"
+   },
+   {
+    "text": "An inflatable birthing pool is lent by Ragnhild Tveit to families who are planning a home birth.",
+    "about": [
+     "Ragnhild Tveit",
+     "birthing pool"
+    ],
+    "query": "How many litres does Ragnhild's birthing pool take?"
+   },
+   {
+    "text": "A hand-knitted hat is given by Ragnhild Tveit to every newborn on the caseload.",
+    "about": [
+     "Ragnhild Tveit",
+     "knitted hats"
+    ],
+    "query": "Who knits the little hats that Ragnhild hands out?"
+   },
+   {
+    "text": "A spare uniform is kept by Ragnhild Tveit for long days.",
+    "about": [
+     "Ragnhild Tveit",
+     "spare uniform"
+    ],
+    "query": "Where can Ragnhild's other set of work clothes be found?"
+   },
+   {
+    "text": "Mileage for her rounds is claimed monthly by Ragnhild Tveit.",
+    "about": [
+     "Ragnhild Tveit",
+     "mileage claim"
+    ],
+    "query": "What rate per mile is Ragnhild paid back at?"
+   },
+   {
+    "text": "Several visits had to be rearranged by Ragnhild Tveit after she was held up at a long labour.",
+    "about": [
+     "Ragnhild Tveit",
+     "rearranged visits"
+    ],
+    "query": "How many appointments did Ragnhild have to move because of that birth?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Which pharmacy does the team usually send prescriptions to?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What time does the weekly team handover start?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What size of glove does Ragnhild wear?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Oxytocin ampoules are stored by Ragnhild Tveit in the small fridge in the clinic treatment room, never in her car.",
+    "ask": {
+     "en": "Where does Ragnhild store the oxytocin?",
+     "es": "¿Dónde guarda Ragnhild las ampollas de oxitocina?",
+     "pt": "Onde a Ragnhild armazena as ampolas de ocitocina?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "An old casebook kept by a village midwife was bought by Ragnhild Tveit at an auction.",
+    "ask": {
+     "en": "What year does the earliest entry in the old midwife's casebook date from?",
+     "es": "¿De qué año es la anotación más antigua del cuaderno de partera que compró Ragnhild?",
+     "pt": "De que ano é o registro mais antigo do caderno de parteira que a Ragnhild comprou?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Los jueves por la mañana, Ragnhild Tveit lleva un grupo de apoyo a la lactancia en el parque de bomberos.",
+    "ask": {
+     "en": "Where does Ragnhild hold her breastfeeding group?",
+     "es": "¿En qué sitio se reúne el grupo de lactancia de Ragnhild?",
+     "pt": "Onde a Ragnhild faz o grupo de amamentação?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Con las familias que solo hablan árabe, Ragnhild Tveit siempre pide un intérprete por teléfono.",
+    "ask": {
+     "en": "How does Ragnhild manage with families who speak nothing but Arabic?",
+     "es": "¿Cómo se las arregla Ragnhild cuando una familia solo habla árabe?",
+     "pt": "Como a Ragnhild se comunica com famílias que só falam árabe?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A Ragnhild Tveit sempre leva uma lanterna de cabeça na mochila, para o caso de faltar luz na casa da família.",
+    "ask": {
+     "en": "What has Ragnhild got in her rucksack in case of a power cut?",
+     "es": "¿Qué lleva siempre Ragnhild en la mochila por si se va la luz?",
+     "pt": "O que a Ragnhild carrega na mochila caso acabe a energia?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "A Ragnhild Tveit combinou de trocar um plantão de fim de semana com uma colega da equipe.",
+    "ask": {
+     "en": "Which colleague is Ragnhild swapping a weekend shift with?",
+     "es": "¿Con qué compañera va a cambiar Ragnhild el turno del fin de semana?",
+     "pt": "Com qual colega a Ragnhild vai trocar o plantão do fim de semana?"
+    }
+   }
+  ]
+ }
+]
