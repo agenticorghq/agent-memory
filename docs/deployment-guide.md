@@ -192,7 +192,7 @@ control group, so with `CPUWeight` that thread steps back for Recall, but not fo
    ```
 3. Start the new binary on the same data. From `v2.1.0-alpha.8` nothing in the data has to be converted, and that version can open it
    again if you go back. Its verifiers don't fit any more: install `verifier-v5-multilingual` and point
-   `AGENT_MEMORY_VERIFIER_DIR` or `[recall] verifier_dir` to it, if you use one of them. With an old one memory works, but memories are not compared by
+   `AGENT_MEMORY_VERIFIER_DIR` or `[recall] verifier_model_dir` to it, if you use one of them. With an old one memory works, but memories are not compared by
    meaning in the background, and the start-up log says so.
 
 ### After an update: conversations that could not be learned from
