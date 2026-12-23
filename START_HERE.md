@@ -63,6 +63,9 @@
   47, and on the third blind set 11 of 64, from 21. It answers more open questions across languages (23 of 32, from 14) and
   fewer ordinary ones (41 of 80, from 51). Both blind totals and the older sets are a little better than before. The numbers of the multilingual
   v4.2 and v4.3 above are those of the older weights, which are no longer in the code.
+- **How to answer less without knowing:** training on the same question with a memory that answers it and with nearly the same one that does not
+  ([method and numbers](docs/plans/v2.2-contrast.md)). On development sets English v4.3 goes from 48 to 39 of 220 wrong answers and from 24 to 17 of 512
+  in the older sets, and declines no more. No verifier of this kind is installed yet: the one to install starts from commercially usable data.
 - **Next:** publish `verifier-v4.4-multilingual`, `verifier-v4.5-multilingual`, `verifier-v4.2` and `verifier-v4.3`. Then fewer answers that
   memory does not have: on the third blind set the checkers still answer 31 to 41 of 80 ordinary questions without an answer, and only a better teacher can
   change that. Score each finished candidate on the third blind set once, and don't read its texts.
