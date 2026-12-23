@@ -5,7 +5,7 @@ the default verifier in the same build. The seal also lists the code that lays t
 the files in `v22-blind-4/` may not. Add a finished candidate below the baseline, also when it is worse. Totals can't be compared with other sets.
 
 **Baseline:** `3e9dd72`, whose engine is `main` at `f6c441e`. **`main` after #56:** `77da0c9`, whose engine is `main` at `57f60f0`; it compares memories
-in the background in a new way. Compare later candidates with that one. All rows use `verifier-v5-multilingual`.
+in the background in a new way, and was taken back on `main` for the false conflicts below. Compare later candidates with the baseline. All rows use `verifier-v5-multilingual`.
 
 | Build, verify on read | Passed of 352 | No answer, all 128 | Declined of 208 known | Ordinary, no answer (80) | Same language: found of 32, no answer of 16 | Another language: found of 64, declined, no answer of 32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
