@@ -15,12 +15,11 @@
   had no answer are counted as `injected`: 12 to 26 of 96 on the blind set.
 - **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
   2 s: [results](docs/plans/v2.2-background-learning.md).
-- **Outdated facts and conflicts:** a linear read-out of the verifier's inner states says whether two memories answer
-  the same question, in place of ten cutoffs ([results](docs/plans/v2.2-outdated-facts.md)). On sealed data it closes 8 of
-  12 corrected facts (3 before) and flags 27 of 32 conflicts (16 before). Text that a user quotes or forwards makes no
-  memory. Facts that hold on different days or in different groups are no longer called a conflict, which had cost recall
-  6 to 15 of 1,936 checks ([numbers](docs/plans/v2.2-outdated-facts.md#after-the-merge-facts-of-another-day-are-no-conflict)).
-  **A new verifier needs its own read-out** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
+- **Outdated facts and conflicts:** the verifier, with a small addition to its weights for this task alone, says whether two memories are unrelated, the same again,
+  replaced or in conflict ([results](docs/plans/v2.2-wrong-links.md); before, a [linear read-out](docs/plans/v2.2-outdated-facts.md)). On all our labelled memories and
+  small sets of notes the multilingual one makes 46 wrong links (80 before) and closes 97 of 134 outdated facts (71). Text that a user quotes or forwards makes no memory.
+  A first version (#56) had learned only from statements about one thing and took close notes about two servers or tasks of one project for conflicts, so it was
+  taken back (#60) and trained again. **A new verifier needs its own addition** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
   on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
   true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). Facts that an agent stores itself with
@@ -38,8 +37,7 @@
   models with data that allow commercial use and ask for credit only, and from our own examples. On the [third blind
   set](docs/plans/persona/v22-blind-3-results.md#verifiers-from-data-that-anyone-may-use) the multilingual one passes 263 of 352
   (v4.5: 235), answers 50 of 128 questions without knowing (75) and declines 15 of 208 known ones (16). The English one is level
-  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. In the background both link more pairs
-  wrongly than before. The older ones are gone from the code: a server that has one installed runs without a verifier until the new
+  with v4.3: 212 (213), 65 (69), 25 (18). So take the multilingual one, also for English. The older ones are gone from the code: a server that has one installed runs without a verifier until the new
   one is installed, and says so when it starts.
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
@@ -66,9 +64,8 @@
   than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
   English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.
 - **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
-  agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (35), and 20 of 40 searches
-  without an answer get one. On the 352 other checks `verifier-v5-multilingual` passes 259 (244). It also showed that a new background comparison (#56) took 5 to 11
-  of the 80 for conflicts that aren't there (0 to 2 before), so #56 was taken back until that is fixed. These scores of #59 are from a build that still had #56.
+  agents. There the memory that answers comes first for 53 of 80 searches with the answer check (44 before #59) and 59 without (38), and 20 of 40 searches
+  without an answer get one. None is called a conflict without one any more. On the 352 other checks `verifier-v5-multilingual` passes 260 (245).
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
   agent turn, from 60 to 129, and about 1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
