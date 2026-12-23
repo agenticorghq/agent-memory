@@ -17,7 +17,8 @@
 //!   ≤ 80 ms p95) and full with the real query embedding (≤ 100 ms p95); these rows leave captured
 //!   messages out, so they compare with runs from before `--messages`;
 //! - with **`--messages <n>`**, that many captured messages added: recall with and without the answer
-//!   check, saving, a fresh process's start and memory use ([`crate::scale_use`]).
+//!   check, by one client and by several at once (`--clients 4,8`), saving, a fresh process's start and memory
+//!   use ([`crate::scale_use`]).
 //!
 //! **Numbers from the shared VM are provisional** (owner decision D2).
 
@@ -62,6 +63,8 @@ pub(crate) struct Options {
     pub latency_only: bool,
     /// Where each row's answers go, to compare two builds on one store.
     pub answers: Option<PathBuf>,
+    /// With `messages`: how many clients ask at once, a row for each.
+    pub clients: Vec<usize>,
 }
 
 fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options, String> {
@@ -78,6 +81,7 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
         messages: 0,
         latency_only: false,
         answers: None,
+        clients: Vec::new(),
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or_else(|| usage.to_string());
@@ -93,6 +97,7 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
             "--latency-only" => o.latency_only = true,
             "--messages" => o.messages = num(val()?)?,
             "--answers" => o.answers = Some(val()?.into()),
+            "--clients" => o.clients = val()?.split(',').map(|n| num(n.into())).collect::<Result<_, _>>()?,
             "--rerank" => o.rerank = Some(val()?.into()),
             "--budgets" => o.budgets = budgets(&val()?).ok_or_else(|| usage.to_string())?,
             _ => return Err(usage.to_string()),
@@ -376,28 +381,29 @@ pub(crate) fn recalls(eng: &Engine, qs: &[String], extra: &serde_json::Value) ->
     r
 }
 
-/// `extra` holds `render` and recall input fields beside the query, such as `max_tokens` and `k`.
-fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Timed, String> {
-    let caller = Caller::agent(AGENT, "dev_scale");
+/// One `recall` as [`Timed`] counts it: milliseconds, vector late, check skipped, the answer. `extra` holds
+/// `render` and recall input fields beside the query, such as `max_tokens` and `k`.
+pub(crate) fn ask(eng: &Engine, q: &str, extra: &Value) -> Result<(f64, bool, bool, String), String> {
     let render = extra.get("render").cloned().unwrap_or_else(|| "none".into());
-    let one = |q: &str| {
-        let t = Instant::now();
-        let mut input = serde_json::json!({"query": q});
-        if let (Some(i), Some(e)) = (input.as_object_mut(), extra.as_object()) {
-            i.extend(e.iter().filter(|(k, _)| *k != "render").map(|(k, v)| (k.clone(), v.clone())));
-        }
-        let body = serde_json::json!({"meta": {"agent": AGENT, "render": render}, "input": input}).to_string();
-        let r = eng.handle_json(&caller, "Recall", &body);
-        let took = ms(t.elapsed());
-        if !r.ok() {
-            return Err(format!("recall: {:?}", r.raw().error));
-        }
-        let degraded = r.raw().meta.unwrap_or_default().degraded;
-        let has = |word: &str| degraded.iter().any(|d| d == word);
-        Ok((took, has("vector_late"), has("verifier_late"), answer(&r)))
-    };
+    let t = Instant::now();
+    let mut input = serde_json::json!({"query": q});
+    if let (Some(i), Some(e)) = (input.as_object_mut(), extra.as_object()) {
+        i.extend(e.iter().filter(|(k, _)| *k != "render").map(|(k, v)| (k.clone(), v.clone())));
+    }
+    let body = serde_json::json!({"meta": {"agent": AGENT, "render": render}, "input": input}).to_string();
+    let r = eng.handle_json(&Caller::agent(AGENT, "dev_scale"), "Recall", &body);
+    let took = ms(t.elapsed());
+    if !r.ok() {
+        return Err(format!("recall: {:?}", r.raw().error));
+    }
+    let degraded = r.raw().meta.unwrap_or_default().degraded;
+    let has = |word: &str| degraded.iter().any(|d| d == word);
+    Ok((took, has("vector_late"), has("verifier_late"), answer(&r)))
+}
+
+fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Timed, String> {
     for q in qs.iter().take(5) {
-        one(q)?;
+        ask(eng, q, extra)?;
     }
     let _ = eng.take_recall_trace();
     let mut out = Timed {
@@ -423,7 +429,7 @@ fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Time
     .map(|n| (n, Vec::with_capacity(qs.len())))
     .collect();
     for q in qs {
-        let (d, late, unchecked, said) = one(q)?;
+        let (d, late, unchecked, said) = ask(eng, q, extra)?;
         out.ms.push(d);
         out.late += usize::from(late);
         out.unchecked += usize::from(unchecked);

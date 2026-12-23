@@ -23,8 +23,12 @@
   Still missed: changes told around the fact ("he left the bakery"). **A new verifier needs its own read-out**
   ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
-  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU without CPU priority is
-  still missed.
+  ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
+- **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
+  before, goal 50) and 49 to 55 with it (64 to 80), with identical answers ([numbers](docs/plans/v2.2-results.md#after-v22-recall-on-a-busy-cpu)).
+  Threads that share a model pass no longer wait for one that Linux has paused (`agent-memory-embed/src/crew.rs`). At 1M memories 8 clients at
+  once are no longer refused, but 4 clients fill 4 cores and most answers then go out unchecked, unless `recall.deadline_ms` is
+  raised ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
 - **Thinner verifiers, same accuracy:** `verifier-v4.3-multilingual` and `verifier-v4.3` are copies of v4.2 with the same six layers and
   a third of the inner units. Recall with `verify_on_read = true` takes 23 ms p50 on AVX2 (35 before), so the goal of 25 is met on an
   idle machine. On the second blind set they pass 311 and 319 of 352 (311 and 318), answer 17 and 8 of 96 absent questions (15 and 9) and

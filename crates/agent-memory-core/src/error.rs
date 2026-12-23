@@ -162,7 +162,7 @@ mod tests {
         use crate::storage::{StoreError, StoreErrorKind, READER_BUSY_MESSAGE};
         let e: ApiError = StoreError::new(StoreErrorKind::Busy, READER_BUSY_MESSAGE).into();
         assert_eq!(e.code, ErrorCode::Busy);
-        assert_eq!(e.message, "no read connection free within 100 ms; retry");
+        assert_eq!(e.message, "no read connection came free in time; retry");
         assert_eq!(e.retry_after_ms, Some(100));
         let e: ApiError = StoreError::new(StoreErrorKind::Busy, "commit: DatabaseBusy").into();
         assert!(!e.message.contains("writer lane"), "{}", e.message);

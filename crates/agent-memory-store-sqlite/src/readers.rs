@@ -2,7 +2,7 @@
 //! connections per open store, **pooled globally**: the process keeps at most `reader_pool`
 //! (default `max_open / 2`) reader connections, kept with the most recently used stores. A store
 //! that needs a reader when the global budget is spent takes the idle connection of the least
-//! recently used other store; with every reader in use it waits up to 100 ms, then answers `Busy`.
+//! recently used other store; with every reader in use it waits up to 100 ms (a Recall up to 1 s), then answers `Busy`.
 //! Recall snapshots have a lower per-store cap so they leave room for ordinary readers.
 //!
 //! Lock order: the budget's lock, then pool locks. Checkout waits on the budget's condition
@@ -320,7 +320,7 @@ impl ReaderPool {
         wait: Duration,
         open: impl FnOnce() -> Result<Connection, StoreError>,
     ) -> Result<ReaderLease<'_>, StoreError> {
-        let deadline = Instant::now() + wait.min(READER_WAIT);
+        let deadline = Instant::now() + wait;
         let p = &self.shared;
         self.touch();
         // An idle connection at this store needs only its local lock.

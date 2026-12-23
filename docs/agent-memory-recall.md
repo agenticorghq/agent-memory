@@ -283,7 +283,7 @@ instead of waiting for its slowest branch, which is the query embedding.
 - **Everything starts at once.** On receipt, spotting, the lexical (L) and episode (E) generators,
   the graph generator's first wave (explicit, spotted, touched, session-focus and workspace seeds)
   and the rules start on the store's readers, and the query embedding is queued on the query pool
-  (2 threads, [server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
+  ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
   which no background batch blocks. The vector generator (V) follows the embedding. The graph's
   second wave (entities of the top 5 of L ∪ V) starts when L is done, with whatever V has by then,
   so an answer can depend on timing. `recall.graph_waits_for_vector` (default `false`) makes the

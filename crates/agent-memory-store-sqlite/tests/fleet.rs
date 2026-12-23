@@ -432,7 +432,7 @@ fn a_store_has_at_most_four_readers() {
     let held: Vec<_> = (0..4).map(|_| s.read().unwrap()).collect();
     let busy = s.read().err().unwrap();
     assert_eq!(busy.kind, StoreErrorKind::Busy);
-    assert_eq!(busy.message, "no read connection free within 100 ms; retry");
+    assert_eq!(busy.message, "no read connection came free in time; retry");
     let mut held = held;
     drop(held.pop());
     drop(s.read().unwrap());

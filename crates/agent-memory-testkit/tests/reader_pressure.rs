@@ -9,7 +9,7 @@ use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpa
 use agent_memory_core::proto::v1::{
     forget_input, AgentCreateInput, ErrorCode, ForgetInput, RecallInput, RecallOutput, RememberInput, RequestMeta,
 };
-use agent_memory_core::storage::Store;
+use agent_memory_core::storage::{Store, READER_WAIT};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::{backends::Instance, BackendKind};
 use prost::Message;
@@ -274,4 +274,22 @@ fn a_saturated_initial_checkout_obeys_the_call_deadline() {
     let reply = f.engine.handle(&Caller::agent(AGENT, "device"), "Recall", &request);
     assert_eq!(reply.code, Some(ErrorCode::DeadlineExceeded), "{:?}", reply.raw().error);
     assert_eq!(f.embedder.calls.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn a_recall_waits_for_the_agents_other_recalls_instead_of_failing() {
+    let f = Fixture::new();
+    f.remember();
+    f.release.send(()).unwrap();
+    let store = f.engine.store(AGENT).unwrap().unwrap();
+    let held: Vec<_> = (0..3).map(|_| store.read_recall().unwrap()).collect();
+    let reply = std::thread::scope(|s| {
+        let waiting = s.spawn(|| recall(&f.engine));
+        // Longer than any other read would wait.
+        std::thread::sleep(READER_WAIT * 5 / 2);
+        assert!(!waiting.is_finished(), "all of the agent's Recall slots are taken");
+        drop(held);
+        waiting.join().unwrap()
+    });
+    assert_eq!(reply.memories[0].text, MEMORY);
 }

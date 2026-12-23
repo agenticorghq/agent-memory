@@ -158,9 +158,23 @@ the daemon more weight than the other work. With systemd, in the unit of the ser
 CPUWeight=1000
 ```
 
-In a container, raise its CPU shares. If you do this, `[embedding] query_threads = 1` also helps: in
-our test the loaded p95 was 29 ms, against 57 ms with neither setting. Without the extra weight, keep
-the default of two threads. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-faster-recall).
+In a container, raise its CPU shares. In our test this took Recall from 26 to 16 ms (p95) while every core was busy.
+Leave `[embedding] query_threads` at its default, one per core up to 4: fewer threads are slower, with or without the
+extra weight. Numbers are in [v2.2 results](plans/v2.2-results.md#after-v22-recall-on-a-busy-cpu).
+
+### Many clients on one agent
+
+An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
+same time, Recall may skip the answer check to keep to its deadline, and then says `verifier_late` in
+`meta.degraded`. To get checked answers later instead of unchecked ones sooner, give it more time:
+
+```toml
+[recall]
+deadline_ms = 250  # the default is 80
+```
+
+With 4 clients on a million memories this cut the skipped checks from 75 to 8 of 95, and p95 rose from 112 to 182 ms
+([numbers](../crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
 
 ---
 
