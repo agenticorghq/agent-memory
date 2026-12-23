@@ -14,7 +14,7 @@ make that claim: see [where they come from](#the-older-verifiers).
 
 ```sh
 python start.py --base <MiniLMv2-L6-H384-distilled-from-BERT-Large> --lang en --out <start>
-python contrast.py --base <start> --lang en --kept 0.4 --out <a>        # and again with --seed
+python contrast.py --base <start> --lang en --seed 41 --out <a>        # and again with --seed 42
 python average.py <mean> <a> <b>
 python distill.py --teacher <mean> --lang en --out <first>
 python distill.py --teacher <mean> --lang en --start <first> --seed 8 --out <copy>
@@ -52,24 +52,24 @@ that stand inside the first. Each open question must also come about as often wi
 of question alone says "absent". Single sentences from the news, each with a question that it answers and one that the next
 sentence answers, add more of the same.
 
-```sh
-python contrast.py --base <start> --out <a>
-python contrast.py --base <start> --out <b> --seed 12
-python average.py <out dir> <start> <a> <b>
-```
-
-One run answers fewer questions without knowing but also declines a few more of the known ones. The mean with the verifier
-that it started from keeps about half of the gain and declines no more than the start.
+The mean of the start and four such runs is better than each of them. On the older persona sets the English one passes 1,818 of 1,936 checks, seeds 41 and 42 pass 1,801 and 1,798.
 
 People name a thing in full once and then in short. Public questions repeat the words of their text, so a verifier trained only
 on them refuses "The course that Marek signed up for starts on Monday" for "When does the photography course start?". `mentions.txt` teaches
 this: the same question with the short name, with the name of another thing of the kind, and with something else said about the right one.
 
+People also ask in other words than the memory has, and say what they want the answer for: "We're choosing the cinema for tonight. What do we have to look
+out for with Tom?" with "Tom only watches films with subtitles". The questions that a memory seems to answer differ from it in the same way, so without examples of
+its own `contrast.py` teaches to decline both. `reworded.txt` and `reworded-auto.txt` hold such questions, each with a memory that answers it and one about the same that does not.
+And a fifth of all questions, with an answer or without, get something around them that doesn't change the answer (`frames.txt`): "…, according to the club's list?", "I'm on
+the phone with the dentist."
+
 For Spanish and Portuguese there are `memories-across.txt`, 243 of the statements translated for this, and `memories-auto.txt`, the
 others translated by machine; both also ask in one language about the statement in another. `memories-multi.txt` is `memories.txt` without
 what comes too close to a sealed question across languages.
 
-About 20 minutes on 4 CPU cores in English. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
+A run takes 5 to 10 minutes on 4 CPU cores. **More is worse here:** two passes over five times as many pairs from the same statements
+learn them by heart. They decline more of what memory knows and answer no fewer of the rest. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
 way Recall asks: every question with every memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
 
 ## The data
@@ -84,6 +84,8 @@ learned from. Public data are in `open_data.py`.
 | The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
 | Statements with open questions and the sentences that answer them | `answerability/memories.txt`, `memories-multi.txt`, `memories-across.txt`, written for this; `memories-auto.txt`, translated by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
 | Things named in full and then in short ("the photography course", "the course"), with what is said about each | `answerability/mentions.txt`, written for this | this repository's |
+| Memories with questions in other words, and memories about the same without the answer | `answerability/reworded.txt`, written for this; `reworded-auto.txt`, its Spanish and Portuguese by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| What people put around a question ("for our records") | `answerability/frames.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
@@ -95,7 +97,7 @@ learned from. Public data are in `open_data.py`.
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
 | News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a
@@ -114,7 +116,7 @@ Both also used SQuAD v2 and SQAC. Versions 4.2 to 4.5 continue from these two. *
 ## Rules for new examples
 
 - Write what teaches the general distinction. Don't copy a case from the persona histories or from
-  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed. Whoever writes can't look there, so compare new texts afterwards:
+  `crates/agent-memory-testkit/tests/data/answerability`, which is sealed. Whoever writes can't look there, so compare new texts before anything is trained on them:
   `tools/blind-set/overlap.py` finds the closest pairs, and someone who doesn't write examples reads them.
 - `{N}` and `{M}` stand for names.
 - Statement, then the questions it answers, then the questions it seems to answer but doesn't, separated by ` | `.

@@ -107,7 +107,7 @@ def examples(langs, copies: float, rng: random.Random):
         for name, within, apart in (("memories-across.txt", 1, 0.6), ("memories-auto.txt", 0.4, 0.2)):
             for (asked, stored), groups in across(task.HERE / name, langs).items():
                 if (asked, stored) != ("en", "en"):  # These are among those above.
-                    out += contrasted(groups, n(within if asked == stored else apart), rng, asked)
+                    out += contrasted(groups, n(within if asked == stored else apart), rng, asked, stored)
     return out
 
 
@@ -204,12 +204,45 @@ def told(text: str, no, rng: random.Random):
     return text, has
 
 
-def contrasted(groups, copies: int, rng: random.Random, lang: str = "en"):
+def frames():
+    """What people put around a question without changing its answer, by language, and the lists that fill the gaps in it."""
+    by, lists = {}, {"W": [name.split()[0] for name in task.NAMES]}
+    for line in (task.HERE / "frames.txt").read_text().splitlines():
+        if line and not line.startswith("#"):
+            first, *rest = line.split(" | ")
+            if first.startswith("= "):
+                lists[first[2:]] = rest
+            else:
+                by.setdefault(first, []).append(rest[0])
+    return by, lists
+
+
+def framed(q: str, frame: str, lists, rng: random.Random):
+    """The question in its frame. After a comma it goes on with a small letter, unless a name comes first."""
+    for gap, values in lists.items():
+        frame = frame.replace(f"{{{gap}}}", rng.choice(values))
+    inside = q if ", {q}" not in frame or q[0] == "{" else re.sub(r"\w", lambda m: m[0].lower(), q, count=1)
+    text = frame.replace("{q?}", q.rstrip("?")).replace("{q}", inside)
+    return re.sub(r"(?:^|(?<=[.?] ))\w", lambda m: m[0].upper(), text)
+
+
+def referred(text: str, lang: str, rng: random.Random):
+    """People name someone once and go on with "she", or in Spanish and Portuguese with the verb alone."""
+    first, dot, rest = text.partition(". ")
+    if not dot or "{N}" not in first or "{M}" in first:
+        return text
+    if lang != "en":
+        return first + dot + re.sub(r"^\{N\} (?![yeo] )(\w)", lambda m: m[1].upper(), rest)
+    who, whose = rng.choice([("She", "Her"), ("He", "His")])
+    return first + dot + re.sub(r"^\{N\}('s)? (?!and |or )", lambda m: (whose if m[1] else who) + " ", rest)
+
+
+def contrasted(groups, copies: int, rng: random.Random, lang: str = "en", stored: str = "en"):
     """Questions with memories that have the answers to some of them, and with other memories about the same people.
 
     Each open question should come about as often with a memory that answers it as with its near miss. Otherwise the
     verifier learns the answer from the kind of question."""
-    out = []
+    out, (around, lists) = [], frames()
     # Answers inside the sentence are harder to learn than added ones, so those statements are used twice as often.
     inside = lambda group: any(PART.search(text) or any(whole for *_, whole in no) for text, _, no in group)
     groups = [g for g in groups for _ in range(2 if inside(g) else 1)]
@@ -219,6 +252,8 @@ def contrasted(groups, copies: int, rng: random.Random, lang: str = "en"):
         texts, known = [], []
         for text, _, no in group:
             text, has = told(text, no, rng)
+            if rng.random() < 0.5:
+                text = referred(text, stored, rng)
             known.append(has)
             texts.append(fill(text))
         if rng.random() < 0.4:  # Questions often use only the first name.
@@ -235,6 +270,8 @@ def contrasted(groups, copies: int, rng: random.Random, lang: str = "en"):
                 two = rng.sample(asked, 2)
                 asked.append((task.joined(lang, *(q for q, _ in two)), max(label for _, label in two)))
             for q, label in asked:
+                if q[-1] == "?" and rng.random() < 0.2:
+                    q = framed(q, rng.choice(around[lang]), lists, rng)
                 q = fill(q)[: -1 if rng.random() < 0.12 else None]
                 # Recall shows the date of an event. It answers when something happened, and no label here says so.
                 past = task.WHEN.match(q) and not NEXT.match(q)
@@ -380,10 +417,10 @@ def main():
     ap.add_argument("--base", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--lang", default="en,es,pt", help="en trains on English only")
-    ap.add_argument("--copies", type=int, default=6, help="times each statement is used, with other names and answers")
-    ap.add_argument("--questions", type=int, default=15000, help="questions of `open_data.py`, shared by the languages")
+    ap.add_argument("--copies", type=int, default=2, help="times each statement is used, with other names and answers")
+    ap.add_argument("--questions", type=int, default=3000, help="questions of `open_data.py`, shared by the languages")
     ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
-    ap.add_argument("--kept", type=float, default=0.15, help="how much of the training for the other tasks to repeat")
+    ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--batch-size", type=int, default=48)
