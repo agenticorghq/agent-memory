@@ -3,13 +3,15 @@
 //! what every run before v2.2 measured; its rows stay comparable. Here:
 //!
 //! - **recall** with the captured messages in the store, without and with the answer check
-//!   (`verify_on_read`), and how often the check is skipped for lack of time;
+//!   (`verify_on_read`), and how often the check is skipped for lack of time; then by several clients at once,
+//!   each asking its next question as soon as it has an answer;
 //! - **saving**: `Remember` and `Capture` to their durable acknowledgement, and the background work
 //!   of one memory until it is encoded, linked and consolidated, on a copy of the store;
 //! - **startup**: a fresh process to its first full answer, from a cold and a warm page cache;
 //! - **memory use** of that process, after its first answer and after the questions.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -20,7 +22,7 @@ use agent_memory_core::{pipeline, Caller, Engine, EngineConfig};
 use serde_json::{json, Value};
 
 use crate::corpus::jsonl;
-use crate::scale::{engine_with, ms, recalls, stats, unchecked, walk, Options, AGENT, BATCH, RECALL_HEAD};
+use crate::scale::{ask, engine_with, ms, recalls, stats, unchecked, walk, Options, Timed, AGENT, BATCH, RECALL_HEAD};
 
 /// Messages per captured conversation.
 pub(crate) const PER_EPISODE: usize = 10;
@@ -126,9 +128,42 @@ pub(crate) fn measure(
         t.keep_answers(name, answers);
         let p95 = stats(t.ms).1;
         gates.push((format!("recall, {name}"), format!("p95 {p95:.1} ms (<= 100)"), p95 <= 100.0));
+        for &clients in &o.clients {
+            // A fresh engine, which remembers no question.
+            let eng = open(&o.root, embedder, check)?;
+            out.push_str(&crowd(&eng, &asked, clients)?.rows(&format!("{name}, {clients} clients at once")));
+        }
     }
     saving(o, embedder, out)?;
     startup(o, out)
+}
+
+/// Several clients share `qs`. Each one's answers are left out: their order says nothing.
+fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<Timed, String> {
+    let none = json!({});
+    for q in qs.iter().take(5) {
+        ask(eng, q, &none)?;
+    }
+    let next = AtomicUsize::new(5);
+    let client = || -> Result<Vec<_>, String> {
+        let mine = std::iter::from_fn(|| qs.get(next.fetch_add(1, Ordering::Relaxed)));
+        mine.map(|q| ask(eng, q, &none)).collect()
+    };
+    let calls = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..clients).map(|_| s.spawn(client)).collect();
+        let mut calls = Vec::new();
+        for t in threads {
+            calls.extend(t.join().map_err(|_| "a client panicked")??);
+        }
+        Ok::<_, String>(calls)
+    })?;
+    Ok(Timed {
+        ms: calls.iter().map(|c| c.0).collect(),
+        late: calls.iter().filter(|c| c.1).count(),
+        unchecked: calls.iter().filter(|c| c.2).count(),
+        branches: Vec::new(),
+        answers: Vec::new(),
+    })
 }
 
 fn call(eng: &Engine, method: &str, input: Value) -> Result<f64, String> {

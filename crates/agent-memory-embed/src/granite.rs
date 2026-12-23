@@ -10,13 +10,15 @@
 //! - Linear weights are pre-packed once at load into `[outputs / 16, depth, 16]` tiles (staying
 //!   native BF16 `u16` for BF16 checkpoints, halving encoder RAM and DRAM traffic with lossless
 //!   BF16 -> F32 widening in registers).
-//! - Single-sequence forward passes run directly on flat reusable `Vec<f32>` scratch buffers with
-//!   zero intermediate Candle tensors, fused GLU (`Wi`), and `cls_only` last-layer Q pruning.
+//! - A forward pass runs on flat `Vec<f32>` buffers with zero intermediate Candle tensors and a fused GLU
+//!   (`Wi`), and computes only the CLS rows of the last layer. A [`Crew`] shares each projection.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use candle_core::{bail, Device, Result, Tensor};
 
+use crate::crew::{Crew, Pass};
 use crate::stfile::StFile;
 
 #[cfg(test)]
@@ -31,9 +33,6 @@ use math::{Act, Attention, LayerNorm};
 use short::{PackedInput, PackedWeight};
 
 use crate::quant::WeightQuant;
-
-/// Tokens of one sequence before its attention is split across the pool's threads.
-const PARALLEL_ATTENTION: usize = 16;
 
 pub const TOK_EMB: &str = "embeddings.tok_embeddings.weight";
 
@@ -200,35 +199,6 @@ fn layer_norm(rows: &mut [f32], gain: &[f32], eps: f32) {
     });
 }
 
-/// Reusable scratch buffers for a single or ragged-batch forward pass (zero per-layer heap churn).
-struct Scratch {
-    raw_emb: Vec<u8>,
-    x: Vec<f32>,
-    xn: Vec<f32>,
-    qkv: Vec<f32>,
-    attn_out: Vec<f32>,
-    mid: Vec<f32>,
-    xp: PackedInput,
-    matmul: Vec<f32>,
-    scores: Vec<f32>,
-}
-
-impl Scratch {
-    fn new(total_tokens: usize, max_seq: usize, h: usize, inter: usize) -> Self {
-        Self {
-            raw_emb: Vec::new(),
-            x: Vec::with_capacity(total_tokens * h),
-            xn: vec![0.0; total_tokens * h],
-            qkv: vec![0.0; total_tokens * 3 * h],
-            attn_out: vec![0.0; total_tokens * h],
-            mid: vec![0.0; total_tokens * inter],
-            xp: PackedInput::new(),
-            matmul: Vec::new(),
-            scores: vec![0.0; max_seq],
-        }
-    }
-}
-
 /// The encoder.
 pub struct Granite {
     tok_emb: Arc<StFile>,
@@ -240,7 +210,6 @@ pub struct Granite {
     act: Act,
     heads: usize,
     head_dim: usize,
-    inter: usize,
     norm_eps: f32,
     half_window: usize,
     pub max_len: usize,
@@ -299,265 +268,105 @@ impl Granite {
             act,
             heads: cfg.num_attention_heads,
             head_dim,
-            inter,
             norm_eps: cfg.norm_eps as f32,
             half_window: cfg.local_attention / 2,
             max_len,
         })
     }
 
-    /// Embeds one unpadded token-id sequence directly on flat scratch buffers and returns its
-    /// L2-normalised CLS embedding (`hidden` f32 values).
-    pub(crate) fn embed_sequence(&self, ids: &[u32]) -> Result<Vec<f32>> {
-        let mut out = self.embed_batch(&[ids])?;
-        Ok(out.pop().unwrap_or_default())
-    }
-
-    /// Embeds a ragged batch of unpadded token-id sequences, sharing every linear projection across
-    /// all tokens in the batch (zero padding waste, amortized weight reads) and computing attention
-    /// per sequence. Output is bit-identical to embedding each sequence independently.
-    pub(crate) fn embed_batch(&self, seqs: &[&[u32]]) -> Result<Vec<Vec<f32>>> {
+    /// Embeds a ragged batch of unpadded token-id sequences and returns their L2-normalised CLS embeddings
+    /// (`hidden` values each). The sequences share every projection (no padding, each weight is read once)
+    /// and have an attention of their own. Output is bit-identical to embedding each sequence
+    /// independently, on any number of threads.
+    pub(crate) fn embed_batch(self: &Arc<Self>, seqs: &[&[u32]], crew: &Crew) -> Result<Vec<Vec<f32>>> {
         if seqs.is_empty() {
             return Ok(Vec::new());
         }
-        let mut total_tokens = 0usize;
-        let mut max_seq = 0usize;
-        let mut spans: Vec<(usize, usize)> = Vec::with_capacity(seqs.len());
+        let mut spans: Vec<Range<usize>> = Vec::with_capacity(seqs.len());
         let mut flat_ids: Vec<u32> = Vec::new();
         for &seq in seqs {
             let s = seq.len();
             if s == 0 || s > self.max_len {
                 bail!("sequence of {s} tokens outside 1..={}", self.max_len);
             }
-            spans.push((total_tokens, s));
-            total_tokens += s;
-            max_seq = max_seq.max(s);
+            spans.push(flat_ids.len()..flat_ids.len() + s);
             flat_ids.extend_from_slice(seq);
         }
-        let h = self.heads * self.head_dim;
-        let mut sc = Scratch::new(total_tokens, max_seq, h, self.inter);
-        self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut sc.raw_emb, &mut sc.x)?;
-        layer_norm(&mut sc.x, &self.emb_norm, self.norm_eps);
-
-        let n_layers = self.layers.len();
-        let scale = (self.head_dim as f32).powf(-0.5);
-        for (i, layer) in self.layers.iter().enumerate() {
-            let cls_only = i + 1 == n_layers;
-            let rope = if layer.local { &self.local_rope } else { &self.global_rope };
-            self.run_layer(layer, &spans, total_tokens, h, scale, rope, cls_only, &mut sc);
-        }
-
-        let b = spans.len();
-        let mut out = Vec::with_capacity(b);
-        for idx in 0..b {
-            let mut cls = sc.x[idx * h..(idx + 1) * h].to_vec();
-            layer_norm(&mut cls, &self.final_norm, self.norm_eps);
-            let inv_norm = 1.0 / cls.iter().map(|&v| v * v).sum::<f32>().sqrt();
-            for v in &mut cls {
-                *v *= inv_norm;
-            }
-            out.push(cls);
-        }
-        Ok(out)
+        let mut x = Vec::with_capacity(flat_ids.len() * self.hidden());
+        self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut Vec::new(), &mut x)?;
+        layer_norm(&mut x, &self.emb_norm, self.norm_eps);
+        let Some(first) = self.layers.first() else {
+            bail!("a model without layers");
+        };
+        let state = Rows {
+            input: first.wqkv.packed(&x, flat_ids.len()),
+            count: flat_ids.len(),
+            x,
+        };
+        let encode = Encode {
+            model: self.clone(),
+            spans,
+        };
+        Ok(crew.run(encode, state, |last| {
+            let cls = last.x.chunks_exact(self.hidden()).map(|row| {
+                let mut cls = row.to_vec();
+                layer_norm(&mut cls, &self.final_norm, self.norm_eps);
+                let inv_norm = 1.0 / cls.iter().map(|&v| v * v).sum::<f32>().sqrt();
+                for v in &mut cls {
+                    *v *= inv_norm;
+                }
+                cls
+            });
+            cls.collect()
+        }))
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn run_layer(
-        &self,
-        l: &Layer,
-        spans: &[(usize, usize)],
-        total: usize,
-        h: usize,
-        scale: f32,
-        rope: &Rope,
-        cls_only: bool,
-        sc: &mut Scratch,
-    ) {
-        let xn_slice: &[f32] = if let Some(norm) = &l.attn_norm {
-            sc.xn[..total * h].copy_from_slice(&sc.x[..total * h]);
-            layer_norm(&mut sc.xn[..total * h], norm, self.norm_eps);
-            &sc.xn[..total * h]
-        } else {
-            &sc.x[..total * h]
-        };
+    fn hidden(&self) -> usize {
+        self.heads * self.head_dim
+    }
 
-        let b = spans.len();
-        let sq = if cls_only { b } else { total };
-        let kv_stride = 2 * h;
-        let qkv_stride = 3 * h;
-        let half_window = l.local.then_some(self.half_window);
-
-        if cls_only {
-            // Only each sequence's CLS token (position 0) needs Q, Wo, and MLP on the final layer.
-            // Compact CLS input tokens into `mid[..b * h]` (or read directly when `b == 1`).
-            let h_blocks = h / l.wqkv.tile_n();
-            let q_out = &mut sc.attn_out[..b * h];
-            if b == 1 {
-                sc.xp.pack(&xn_slice[..h], 1, h, l.wqkv.input_limit());
-            } else {
-                for (idx, &(off, _)) in spans.iter().enumerate() {
-                    sc.mid[idx * h..(idx + 1) * h].copy_from_slice(&xn_slice[off * h..(off + 1) * h]);
-                }
-                sc.xp.pack(&sc.mid[..b * h], b, h, l.wqkv.input_limit());
-            }
-            l.wqkv.run_block_range_packed(&sc.xp, 0..h_blocks, q_out, h, false);
-
-            let kv_buf = &mut sc.qkv[..total * kv_stride];
-            sc.xp.pack(xn_slice, total, h, l.wqkv.input_limit());
-            if total * kv_stride * h >= 1_500_000 && rayon::current_num_threads() > 1 {
-                let mid_b = h_blocks + h_blocks;
-                sc.matmul.resize(total * kv_stride, 0.0);
-                let (k_half, v_half) = sc.matmul.split_at_mut(total * h);
-                let xp_ref = &sc.xp;
-                rayon::join(
-                    || l.wqkv.run_block_range_packed(xp_ref, h_blocks..mid_b, k_half, h, false),
-                    || l.wqkv.run_block_range_packed(xp_ref, mid_b..(3 * h_blocks), v_half, h, false),
-                );
-                for t in 0..total {
-                    kv_buf[t * kv_stride..t * kv_stride + h].copy_from_slice(&k_half[t * h..(t + 1) * h]);
-                    kv_buf[t * kv_stride + h..(t + 1) * kv_stride].copy_from_slice(&v_half[t * h..(t + 1) * h]);
-                }
-            } else {
-                l.wqkv
-                    .run_block_range_packed(&sc.xp, h_blocks..(3 * h_blocks), kv_buf, kv_stride, false);
-            }
-
-            // Compact CLS residual states into `sc.x[..b * h]` (safe since off >= idx).
-            for (idx, &(off, _)) in spans.iter().enumerate() {
-                if idx != off {
-                    sc.x.copy_within(off * h..(off + 1) * h, idx * h);
+    /// Attention of each sequence over itself, from the projections of all rows; for the CLS rows only in
+    /// the last layer.
+    fn attend(&self, l: &Layer, spans: &[Range<usize>], mut qkv: Vec<f32>, cls_only: bool) -> Vec<f32> {
+        let h = self.hidden();
+        let stride = 3 * h;
+        let rope = if l.local { &self.local_rope } else { &self.global_rope };
+        let rows = |span: &Range<usize>| if cls_only { 1 } else { span.len() };
+        let mut out = vec![0.0f32; spans.iter().map(rows).sum::<usize>() * h];
+        let mut scores = vec![0.0f32; spans.iter().map(Range::len).max().unwrap_or(0)];
+        let mut at = 0;
+        for span in spans {
+            let own = &mut qkv[span.start * stride..span.end * stride];
+            for (t, row) in own.chunks_exact_mut(stride).enumerate() {
+                for head in row[..2 * h].chunks_exact_mut(self.head_dim) {
+                    rope.apply_inplace(head, t);
                 }
             }
-
-            let y_cls = &mut sc.xn[..b * h];
-            y_cls.fill(0.0);
-            for (idx, &(seq_off, s)) in spans.iter().enumerate() {
-                let q_seq = &mut q_out[idx * h..(idx + 1) * h];
-                for hd in 0..self.heads {
-                    let off = hd * self.head_dim;
-                    let q = &mut q_seq[off..off + self.head_dim];
-                    rope.apply_inplace(q, 0);
-                }
-                let kv_seq = &mut kv_buf[seq_off * kv_stride..(seq_off + s) * kv_stride];
-                for t in 0..s {
-                    let k_row = &mut kv_seq[t * kv_stride..t * kv_stride + h];
-                    for hd in 0..self.heads {
-                        let off = hd * self.head_dim;
-                        rope.apply_inplace(&mut k_row[off..off + self.head_dim], t);
-                    }
-                }
-                let y0 = &mut y_cls[idx * h..(idx + 1) * h];
-                math::run(Attention {
-                    q: q_seq,
-                    q_stride: h,
-                    kv: kv_seq,
-                    kv_stride,
-                    k_off: 0,
-                    v_off: h,
-                    q_start: 0,
-                    q_count: 1,
-                    tokens: s,
-                    h,
-                    head_dim: self.head_dim,
-                    scale,
-                    half_window,
-                    out: y0,
-                    scores: &mut sc.scores,
-                });
-            }
-            l.wo.matmul(&sc.xn[..b * h], b, &mut sc.x[..b * h], true, &mut sc.xp, &mut sc.matmul);
-        } else {
-            l.wqkv.matmul(
-                xn_slice,
-                total,
-                &mut sc.qkv[..total * qkv_stride],
-                false,
-                &mut sc.xp,
-                &mut sc.matmul,
-            );
-            let out = &mut sc.attn_out[..total * h];
-            out.fill(0.0);
-            for &(seq_off, s) in spans {
-                let qkv_seq = &mut sc.qkv[seq_off * qkv_stride..(seq_off + s) * qkv_stride];
-                for t in 0..s {
-                    let row = &mut qkv_seq[t * qkv_stride..(t + 1) * qkv_stride];
-                    let (q_all, kv_all) = row.split_at_mut(h);
-                    let (k_all, _) = kv_all.split_at_mut(h);
-                    for hd in 0..self.heads {
-                        let off = hd * self.head_dim;
-                        rope.apply_inplace(&mut q_all[off..off + self.head_dim], t);
-                        rope.apply_inplace(&mut k_all[off..off + self.head_dim], t);
-                    }
-                }
-                let out_seq = &mut out[seq_off * h..(seq_off + s) * h];
-                let qkv_ro: &[f32] = qkv_seq;
-                let attend = |q_start: usize, q_count: usize, out: &mut [f32], scores: &mut [f32]| {
-                    math::run(Attention {
-                        q: qkv_ro,
-                        q_stride: qkv_stride,
-                        kv: qkv_ro,
-                        kv_stride: qkv_stride,
-                        k_off: h,
-                        v_off: 2 * h,
-                        q_start,
-                        q_count,
-                        tokens: s,
-                        h,
-                        head_dim: self.head_dim,
-                        scale,
-                        half_window,
-                        out,
-                        scores,
-                    });
-                };
-                if s >= PARALLEL_ATTENTION && rayon::current_num_threads() > 1 {
-                    let mid = s / 2;
-                    let (out_lo, out_hi) = out_seq.split_at_mut(mid * h);
-                    let mut scores_hi = vec![0.0f32; s];
-                    rayon::join(
-                        || attend(0, mid, out_lo, &mut sc.scores),
-                        || attend(mid, s - mid, out_hi, &mut scores_hi),
-                    );
-                } else {
-                    attend(0, s, out_seq, &mut sc.scores);
-                }
-            }
-            l.wo.matmul(
-                &sc.attn_out[..total * h],
-                total,
-                &mut sc.x[..total * h],
-                true,
-                &mut sc.xp,
-                &mut sc.matmul,
-            );
+            math::run(Attention {
+                q: own,
+                q_stride: stride,
+                kv: own,
+                kv_stride: stride,
+                k_off: h,
+                v_off: 2 * h,
+                q_start: 0,
+                q_count: rows(span),
+                tokens: span.len(),
+                h,
+                head_dim: self.head_dim,
+                scale: (self.head_dim as f32).powf(-0.5),
+                half_window: l.local.then_some(self.half_window),
+                out: &mut out[at * h..(at + rows(span)) * h],
+                scores: &mut scores,
+            });
+            at += rows(span);
         }
-
-        // MLP: layer_norm -> fused Wi (act * gate) -> mlp_wo + residual.
-        sc.xn[..sq * h].copy_from_slice(&sc.x[..sq * h]);
-        layer_norm(&mut sc.xn[..sq * h], &l.mlp_norm, self.norm_eps);
-        short::fused_glu(
-            &sc.xn[..sq * h],
-            sq,
-            &l.wi_act,
-            &l.wi_gate,
-            self.act,
-            &mut sc.mid[..sq * self.inter],
-            &mut sc.xp,
-            &mut sc.matmul,
-        );
-        l.mlp_wo.matmul(
-            &sc.mid[..sq * self.inter],
-            sq,
-            &mut sc.x[..sq * h],
-            true,
-            &mut sc.xp,
-            &mut sc.matmul,
-        );
+        out
     }
 
     /// `ids`: (batch, seq) u32. `mask`: (batch, seq) with 1 for tokens and 0 for padding, or
     /// `None` when nothing is padded. Returns L2-normalised CLS embeddings, (batch, hidden) f32.
-    pub fn embed(&self, ids: &Tensor, mask: Option<&Tensor>) -> Result<Tensor> {
+    pub fn embed(self: &Arc<Self>, ids: &Tensor, mask: Option<&Tensor>) -> Result<Tensor> {
         let (b, s) = ids.dims2()?;
         let rows = ids.to_vec2::<u32>()?;
         let masks = match mask {
@@ -576,12 +385,107 @@ impl Granite {
                 &row[..len]
             })
             .collect();
-        let vecs = self.embed_batch(&slices)?;
+        let vecs = self.embed_batch(&slices, &Crew::alone())?;
         let mut flat = Vec::with_capacity(b * h);
         for v in vecs {
             flat.extend_from_slice(&v);
         }
         Tensor::from_vec(flat, (b, h), ids.device())
+    }
+}
+
+/// One pass over a batch, four steps per layer, one for each projection.
+struct Encode {
+    model: Arc<Granite>,
+    /// The rows of each sequence.
+    spans: Vec<Range<usize>>,
+}
+
+/// What a step starts from.
+struct Rows {
+    /// The residual rows.
+    x: Vec<f32>,
+    /// Rows of the projection's input, and the input itself.
+    count: usize,
+    input: PackedInput,
+}
+
+impl Encode {
+    fn layer(&self, step: usize) -> Option<&Layer> {
+        self.model.layers.get(step / 4)
+    }
+
+    fn normed(&self, x: &[f32], gain: &[f32]) -> Vec<f32> {
+        let mut rows = x.to_vec();
+        layer_norm(&mut rows, gain, self.model.norm_eps);
+        rows
+    }
+}
+
+impl Pass for Encode {
+    type State = Rows;
+
+    fn parts(&self, step: usize, s: &Rows, most: usize) -> usize {
+        let Some(l) = self.layer(step) else { return 0 };
+        match step % 4 {
+            0 => l.wqkv.parts(s.count, most),
+            1 => l.wo.parts(s.count, most),
+            2 => l.wi_act.parts(2 * s.count, most),
+            _ => l.mlp_wo.parts(s.count, most),
+        }
+    }
+
+    fn part(&self, step: usize, s: &Rows, part: usize, of: usize) -> Vec<f32> {
+        let l = &self.model.layers[step / 4];
+        match step % 4 {
+            0 => l.wqkv.columns(&s.input, s.count, part, of),
+            1 => l.wo.columns(&s.input, s.count, part, of),
+            2 => short::glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of),
+            _ => l.mlp_wo.columns(&s.input, s.count, part, of),
+        }
+    }
+
+    fn next(&self, step: usize, s: &Rows, parts: Vec<Vec<f32>>) -> Rows {
+        let (l, h) = (&self.model.layers[step / 4], self.model.hidden());
+        let out = short::side_by_side(parts, s.count);
+        let sum = || s.x.iter().zip(&out).map(|(x, o)| x + o).collect::<Vec<f32>>();
+        let (x, count, input) = match step % 4 {
+            0 => {
+                let last = step / 4 + 1 == self.model.layers.len();
+                let ctx = self.model.attend(l, &self.spans, out, last);
+                let x = if last {
+                    self.spans
+                        .iter()
+                        .flat_map(|span| &s.x[span.start * h..(span.start + 1) * h])
+                        .copied()
+                        .collect()
+                } else {
+                    s.x.clone()
+                };
+                let count = ctx.len() / h;
+                (x, count, l.wo.packed(&ctx, count))
+            }
+            1 => {
+                let x = sum();
+                let input = short::packed_for_glu(&self.normed(&x, &l.mlp_norm), s.count, &l.wi_act, &l.wi_gate);
+                (x, s.count, input)
+            }
+            2 => (s.x.clone(), s.count, l.mlp_wo.packed(&out, s.count)),
+            _ => {
+                let x = sum();
+                let input = match self.layer(step + 1) {
+                    Some(Layer {
+                        attn_norm: Some(norm),
+                        wqkv,
+                        ..
+                    }) => wqkv.packed(&self.normed(&x, norm), s.count),
+                    Some(next) => next.wqkv.packed(&x, s.count),
+                    None => PackedInput::new(),
+                };
+                (x, s.count, input)
+            }
+        };
+        Rows { x, count, input }
     }
 }
 
