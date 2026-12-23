@@ -19,8 +19,8 @@ of 500 or more.
 | 14 older persona sets, verifier off: passed of 1,936 | **1,626** | 1,620 | |
 | LongMemEval, `k` = 200: the memories returned | the same | the same | |
 | LongMemEval, `k` = 200: all evidence among the first 10, of 419 questions | 81.1 % | 85.9 % | 87.4 % (round 51) |
-| LongMemEval, default recall (`k` = 20, 1,000 tokens, verifier on): all evidence returned | 80.7 % | **83.1 %** | @@BEST@@ |
-| the same: turn NDCG@10 | 0.741 | **0.770** | @@BESTN@@ |
+| LongMemEval, default recall (`k` = 20, 1,000 tokens, verifier on): all evidence returned | 80.7 % | **83.1 %** | not run |
+| the same: turn NDCG@10 | 0.741 | **0.770** | not run |
 | time of a recall, 30 short memories, verifier on / off, p50 | **27 / 10 ms** | 37 / 21 ms | |
 | memory of the server (both loaded) | | + 135 MB | |
 
@@ -54,6 +54,8 @@ on this data only.
 ## Limits
 
 - No reader answered questions from the default recalls, so 80.7 against 83.1 % says how often all evidence is there, not how often an answer is right.
+- A caller that passed a `deadline_ms` of 500 or more got the `best` one and loses more: all evidence is among the first 10 for 81.1 % of the questions, from
+  87.4 %. Its small recalls were not measured here. Asking for more memories (`k`) brings the evidence back.
 - Aside keys are off here, as in rounds 46 to 52. A server has them on, and they help most without a cross-encoder (round 31).
 
 ## Reproduce
