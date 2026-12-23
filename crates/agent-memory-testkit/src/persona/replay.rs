@@ -178,7 +178,6 @@ impl<'a> Replay<'a> {
     fn open(&self, backend: Arc<dyn Backend>) -> Runtime {
         let mut config = EngineConfig::default();
         config.extract_jobs = self.extract_jobs;
-        config.recall.graph_waits_for_vector = true;
         config.recall.deadline_ms = 10_000;
         if let Ok(raw) = std::env::var("AGENT_MEMORY_VERIFY_ON_READ") {
             config.recall.verify_on_read = !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no");

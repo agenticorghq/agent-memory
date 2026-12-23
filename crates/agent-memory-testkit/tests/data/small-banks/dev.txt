@@ -1,0 +1,79 @@
+# release desk
+30h | preference | orion, release | In the Orion project the owner wants us to review and merge our own pull requests when they hold up, without asking first, and to report only what was merged or what was not and why.
+29h | preference | orion | Since 3 March the owner wants all Orion work tracked on board O-4: what is in progress, what is next, what is left, and the decisions we make. Cards hold the work, pages of type decision hold the decisions.
+2h | fact | - | The branch offices run the search daemon in version 3.1.0-beta.6. Mira Lund can change its settings and restart it in all four branches within about 20 minutes.
+90m | fact | - | Since 9 March, 14:20 UTC, branch 02 runs the search daemon with a single worker thread, as a two-hour trial of the quick fix for the slow mornings.
+1h | lesson | - | Never start the whole search daemon with a lower priority: on a busy machine queries went from about 120 ms to over 900 ms. Only the indexing thread may run at low priority.
+? Who can restart the search daemon in the branches? => 3
+? Is it a good idea to give the daemon a lower CPU priority? => 5
+? When did the trial in branch 02 start? => 4
+? ¿Qué versión del demonio de búsqueda usan las oficinas? => 3
+? Does the owner want to be asked before pull requests are merged? => 1
+? Where do we write down the decisions about Orion? => 2
+? How much does the server of branch 02 cost per month? => -
+? What is Mira's phone number? => -
+? Which database does the search daemon use? => -
+# kitchen
+20d | fact | bakery | The big oven in the bakery needs forty minutes to reach 230 degrees.
+12d | preference | bakery, Teo | Teo wants the rye loaves baked darker than the wheat ones.
+6d | event | Teo | Teo dropped the flour scale on Tuesday, and it has shown 15 grams too much since then.
+3h | fact | - | The new supplier of butter is Molkerei Hansen, and they deliver on Mondays and Thursdays before six.
+2h | lesson | - | Croissant dough tears when the butter is colder than 12 degrees, so take it out an hour earlier.
+? How long does the oven take to heat up? => 1
+? Which bread should be baked darker? => 2
+? What is wrong with the scale? => 3
+? On which days does the butter arrive? => 4
+? Why does the dough for the croissants tear? => 5
+? Quem entrega a manteiga? => 4
+? What does the butter from Hansen cost? => -
+? How old is Teo? => -
+? When was the big oven last cleaned? => -
+# travel
+40d | preference | trips, Ines | Ines books aisle seats and never takes a flight before eight in the morning.
+38d | fact | trips | The travel budget for this year is 6,400 euros, and 2,150 of it is spent.
+5d | fact | trips, Lisbon | The hotel in Lisbon is Casa do Largo, three nights from 14 May, breakfast included.
+1d | event | - | Ines's passport was sent to the consulate yesterday and should be back within three weeks.
+2h | fact | - | The taxi company at the airport in Lisbon only takes cash after midnight.
+1h | observation | - | The conference moved its opening talk from nine to half past ten.
+? Which seat does Ines like on a plane? => 1
+? How much of the travel budget is left? => 2
+? Where are we staying in Lisbon? => 3
+? Where is the passport of Ines? => 4
+? Can I pay the taxi by card at one in the morning? => 5
+? What time is the opening talk now? => 6
+? ¿Está incluido el desayuno en el hotel? => 3
+? What is the number of the passport? => -
+? Who else travels to Lisbon? => -
+? What is the opening talk about? => -
+# home lab
+60d | lesson | backup, nas | The nightly backup fails silently when the disk of the storage box is over 95 percent full, so check the free space first.
+45d | fact | nas | The storage box sits in the hall cupboard and answers at 10.0.4.20.
+8d | fact | router | The router was replaced by a used Halden R7, its admin page listens on port 8443.
+1d | preference | - | Sam wants the lights in the workshop off by eleven, also at weekends.
+50m | fact | - | The door sensor in the garage uses two AAA batteries, last changed on 2 February.
+? Why did the backup not run? => 1
+? Where is the storage box? => 2
+? On which port is the admin page of the router? => 3
+? When should the workshop lights go out? => 4
+? What batteries does the garage sensor need? => 5
+? Quando foram trocadas as pilhas do sensor? => 5
+? What is the admin password of the router? => -
+? How big is the disk of the storage box? => -
+? Which colour do the workshop lights have? => -
+# clinic
+15d | fact | front desk | The front desk opens at half past seven, and the phone is answered from eight.
+14d | preference | front desk, Dr. Okafor | Dr. Okafor wants new patients to get a double slot of forty minutes.
+13d | preference | front desk | The practice manager wants every complaint written into the blue folder on the same day.
+4h | fact | - | The ultrasound device is out for repair until the 19th, so those patients go to the clinic in Marsh Lane.
+3h | fact | - | The lab picks up blood samples at eleven and at four, on Fridays only at eleven.
+2h | lesson | - | Reminders by text message cut the missed appointments by half, letters changed nothing.
+? When does the lab collect the samples on a Friday? => 5
+? Where do we send ultrasound patients at the moment? => 4
+? How long is the first appointment with Dr. Okafor? => 2
+? Do reminder letters help against missed appointments? => 6
+? Where do complaints go? => 3
+? From when can patients call? => 1
+? ¿Hasta cuándo está en reparación el ecógrafo? => 4
+? What does the repair of the ultrasound device cost? => -
+? Who is the practice manager? => -
+? How many patients missed an appointment last month? => -

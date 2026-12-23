@@ -15,6 +15,7 @@ Use `agent-memory` (via shell CLI or the `memory_*` MCP tools when attached via 
 4. **Keep identity explicit:** If told `"you are <X>"`, pass `--agent <X>`. On `ambiguous_agent`, ask the user — never guess.
 5. **Preserve citations & respect `answer_status`:**
    - `answerable`: cite supporting `m-...` refs.
+   - none, with the warning `answer_unchecked`: these memories are the closest ones, and nothing judged whether they answer. Read them; if none says it, you don't know.
    - `conflict`: present both sides explicitly and ask for resolution — do not silently guess.
    - `abstain` / `ambiguous`: ask a targeted clarifying question rather than fabricating facts.
 

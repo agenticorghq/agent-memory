@@ -48,12 +48,9 @@ pub fn role_weight(role: i32) -> f64 {
     }
 }
 
-/// Spreads activation from `seeds`; returns memories with their activation, highest first.
-pub fn spread(txn: &dyn ReadTxn, f: &MemoryFilter, seeds: &[Seed], limit: usize) -> Result<Vec<(MemRid, f64)>, StoreError> {
-    spread_scoped(txn, f, seeds, limit, &Privacy::default())
-}
-
-pub(super) fn spread_scoped(
+/// Spreads activation from `seeds`; returns memories by activation, highest first, each with the
+/// weight (at most 1) of the strongest entity that reached it.
+pub(super) fn spread(
     txn: &dyn ReadTxn,
     f: &MemoryFilter,
     seeds: &[Seed],
@@ -85,7 +82,8 @@ pub(super) fn spread_scoped(
         }
     }
     weights.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    let mut activation: HashMap<MemRid, f64> = HashMap::new();
+    // The activation of each memory, and the strongest weight behind it.
+    let mut activation: HashMap<MemRid, (f64, f64)> = HashMap::new();
     let mut visited = 0usize;
     'nodes: for (node, w) in weights {
         let recent = txn.mentions_of(node, MentionOrder::Recent, f, PER_NODE)?;
@@ -101,16 +99,18 @@ pub(super) fn spread_scoped(
                 continue;
             }
             visited += 1;
-            *activation.entry(m.memory).or_default() += w * role_weight(m.role) / (std::f64::consts::E + fan).ln();
+            let (sum, strongest) = activation.entry(m.memory).or_default();
+            *sum += w * role_weight(m.role) / (std::f64::consts::E + fan).ln();
+            *strongest = strongest.max(w.min(1.0));
             if visited >= MAX_MENTIONS {
                 break 'nodes;
             }
         }
     }
-    let mut out: Vec<(MemRid, f64)> = activation.into_iter().collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let mut out: Vec<_> = activation.into_iter().collect();
+    out.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0).then(a.0.cmp(&b.0)));
     out.truncate(limit);
-    Ok(out)
+    Ok(out.into_iter().map(|(rid, (_, strongest))| (rid, strongest)).collect())
 }
 
 /// Only inspect the lexical head for relationships involving an explicitly resolved or spotted

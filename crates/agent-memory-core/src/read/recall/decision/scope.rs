@@ -5,9 +5,9 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::model::{enums::Stage, memory::RawTriple, predicates};
-use crate::read::privacy::Privacy;
+use crate::read::{entities::unique_names, privacy::Privacy};
 use crate::storage::*;
-use crate::text::{fts, name_key};
+use crate::text::{find_spans, fts, name_key};
 
 /// Scoped view of eligible memories for the current Recall call.
 pub(super) struct Scoped<'a> {
@@ -121,6 +121,17 @@ pub(super) fn resolve<'a>(
         mentions.iter().filter(|m| named.contains(&m.node)).map(|m| m.memory).collect()
     };
     direct.extend(pending_direct);
+    // Agents often save a fact without naming its subject in `about`. Its text still says it.
+    if !historical && !named.is_empty() {
+        let nodes = txn.nodes(named)?;
+        let names = unique_names(txn, &nodes)?;
+        direct.extend(
+            head.iter()
+                .map(|(m, _)| m)
+                .filter(|m| !find_spans(&m.text, &names).is_empty())
+                .map(|m| m.rid),
+        );
+    }
 
     // 1-hop graph bridge: when scoped to a single entity, also admit memories mentioning
     // bridge entities linked by a direct memory so 2-hop queries can be verified cleanly.

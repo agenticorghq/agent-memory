@@ -228,6 +228,8 @@ impl Telemetry {
         match answer_status.unwrap_or("") {
             "answerable" | "answered" => q.answered += 1,
             "conflict" => q.conflict += 1,
+            // Not judged, so in no group: `total` minus the groups counts them.
+            "" => {}
             _ => q.insufficient += 1,
         }
     }

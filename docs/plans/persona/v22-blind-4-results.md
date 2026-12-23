@@ -5,7 +5,9 @@ the default verifier in the same build. The seal also lists the code that lays t
 the files in `v22-blind-4/` may not. Add a finished candidate below the baseline, also when it is worse. Totals can't be compared with other sets.
 
 **Baseline:** `3e9dd72`, whose engine is `main` at `f6c441e`. **`main` after #56:** `77da0c9`, whose engine is `main` at `57f60f0`; it compares memories
-in the background in a new way, and was taken back on `main` for the false conflicts below. Compare later candidates with the baseline. All rows use `verifier-v5-multilingual`.
+in the background in a new way, and was taken back on `main` for the false conflicts below. Compare later candidates with the baseline. **Small memories (#59):**
+`54e9849`, merged with this set for the run ([what it changes](../v2.2-small-banks.md)); it still had #56, so compare it with the row above it. All rows use
+`verifier-v5-multilingual`.
 
 | Build, verify on read | Passed of 352 | No answer, all 128 | Declined of 208 known | Ordinary, no answer (80) | Same language: found of 32, no answer of 16 | Another language: found of 64, declined, no answer of 32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -13,6 +15,8 @@ in the background in a new way, and was taken back on `main` for the false confl
 | Baseline, off | 198 | 128 | 0 | 80 | 31, 16 | 53, 0, 32 |
 | `main` after #56, on | 244 | 62 | 31 | 34 | 29, 11 | 39, 22, 17 |
 | `main` after #56, off | 198 | 128 | 0 | 80 | 31, 16 | 53, 0, 32 |
+| Small memories (#59), on | 259 | 64 | 16 | 32 | 29, 11 | 56, 7, 21 |
+| Small memories (#59), off | 210 | 128 | 0 | 80 | 32, 16 | 64, 0, 32 |
 
 Small banks as saved, 120 searches (80 known, 40 without an answer):
 
@@ -22,6 +26,8 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
 | Baseline, off | 76 | 39 | 2 | 76 | **38** | 57 | 2 |
 | `main` after #56, on | 80 | 20 | 14 | 65 | **44** | 59 | 5 |
 | `main` after #56, off | 67 | 39 | 2 | 72 | **35** | 55 | 11 |
+| Small memories (#59), on | 80 | 20 | 14 | 65 | **51** | 62 | 5 |
+| Small memories (#59), off | 72 | 39 | 2 | 77 | **58** | 74 | 6 |
 
 - **In a small bank the memory that answers comes first for about half of the searches** (44 of 80 with the verifier, 38 without), although it is nearly always
   among the first ten without it. This is the weakest point that the older sets did not show.
@@ -32,9 +38,14 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
   instead of none with it. Without the verifier 11 searches are lost and 2 won, which is hardly luck; with it 3 are lost. The 352 other checks don't show it (1 lost).
 - **On the 352 checks the verifier does worse than on the [third set](v22-blind-3-results.md#verifiers-from-data-that-anyone-may-use)**: 62 instead of 50 questions
   without an answer are answered, and 31 instead of 15 known facts declined. The texts differ, so part of this may be a harder set; part may be that some training texts were close to the third one.
+- **With #59 the memory that answers comes first for 58 of 80 searches without the verifier, from 35** (26 won, 3 lost), and for 51 with it, from 44 (8 won, 1 lost,
+  which can just be luck). On the 352 checks 13 are won and 1 lost without the verifier, 20 won and 5 lost with it, most of them questions in another
+  language than the memory: 7 known facts declined instead of 22. Searches without an answer are not better: still 20 of 40 in small banks, 64 instead of 62 of 128.
+- **Seen after the score:** whoever built #59 printed a report with its texts by mistake and so read the searches and memories of one of the ten banks. The engine
+  was finished and did not change afterwards. A later candidate by the same author should be judged without that bank.
 - **Limits:** 80 known searches in 10 banks are few, so a gap of 5 can be luck. The texts are by language models, and no native speaker has read them.
 
 The training texts that came with #56 were compared with the set after the seal; none is close.
 
-The reports without texts are in the project's shared folder, `blind-set-4/base-3e9dd72` and `blind-set-4/main-57f60f0`; `table.py` reads them, so a candidate can
+The reports without texts are in the project's shared folder, `blind-set-4/base-3e9dd72`, `main-57f60f0` and `small-memory-54e9849`; `table.py` reads them, so a candidate can
 be compared check by check.

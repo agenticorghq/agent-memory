@@ -204,6 +204,7 @@ export interface Recall {
   abstain_reason?: string | null;
   elapsed_ms: number;
   degraded: string[] | null;
+  warnings: string[] | null;
   truncated: boolean | null;
   dropped: number | null;
   tokens: number | null;

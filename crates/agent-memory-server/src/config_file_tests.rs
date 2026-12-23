@@ -11,7 +11,7 @@ max_connections = 1_024
 
 [recall]
 deadline_ms = 120
-graph_waits_for_vector = true
+source_tag = false
 
 [embedding]
 mirrors = [
@@ -31,7 +31,7 @@ fn the_documented_file_parses_into_typed_values() {
     assert_eq!(c.str("server.backend"), Some("sqlite"));
     assert_eq!(c.int("server.max_connections"), Some(1024));
     assert_eq!(c.int("recall.deadline_ms"), Some(120));
-    assert_eq!(c.bool("recall.graph_waits_for_vector"), Some(true));
+    assert_eq!(c.bool("recall.source_tag"), Some(false));
     assert_eq!(c.strs("embedding.mirrors").unwrap().len(), 2);
     assert_eq!(c.str("embedding.download"), Some("manual"));
     assert_eq!(c.float("model.salience_weights.feedback"), Some(0.9));

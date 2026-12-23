@@ -312,7 +312,8 @@ fn recall_follows_a_unique_bridge_for_a_paraphrase_and_resists_ambiguous_alterna
         None,
         &[observatory, custodian],
     );
-    let room = f.remember("Selma Noor holds the only permit for the eastern dome.", None, &[custodian]);
+    // It shares no word with the question, not even "the", so only the bridge can bring it up.
+    let room = f.remember("Selma Noor holds one single permit: eastern dome.", None, &[custodian]);
     for i in 0..28 {
         f.remember(
             &format!("Bellflower Observatory instrument inspection log for visitor window number {i}."),
@@ -330,11 +331,11 @@ fn recall_follows_a_unique_bridge_for_a_paraphrase_and_resists_ambiguous_alterna
     let refs: Vec<_> = out.memories.iter().map(|m| &m.r#ref).collect();
     assert_eq!(refs, [&anchor, &room], "{}", out.text);
 
-    f.remember("Selma Noor holds the only permit for the western dome.", None, &[custodian]);
+    f.remember("Selma Noor holds one single permit: western dome.", None, &[custodian]);
     f.settle();
     let (out, _) = f.recall(input);
     assert!(out.memories.iter().any(|m| m.r#ref == anchor));
-    assert!(out.memories.iter().all(|m| !m.text.contains("only permit")), "{}", out.text);
+    assert!(out.memories.iter().all(|m| !m.text.contains("single permit")), "{}", out.text);
 }
 
 #[test]
@@ -348,7 +349,7 @@ fn compact_lookup_needs_more_than_one_coincidental_word() {
     let saved = f.remember("The wool cardigan is in the closet.", None, &[]);
     f.settle();
     let (found, _) = f.recall(q("saffron wool cardigan"));
-    assert_eq!(found.answer_status.as_deref(), Some("answerable"));
+    assert_eq!(found.answer_status, None);
     assert!(found.memories.iter().any(|m| m.r#ref == saved));
 }
 
@@ -467,6 +468,33 @@ fn about_and_relations() {
         },
     );
     assert_eq!(r.code, Some(ErrorCode::NotFound), "no fuzzy resolution in P1a");
+
+    // Memories saved without a link still name whom they are about.
+    let desk = f.remember("Ana Ruiz sits at the desk by the window.", None, &[]);
+    let cat = f.remember("Ana Ruizky feeds the cat.", None, &[]);
+    let plant = f.remember("Tomé Vidal waters the plants.", None, &[]);
+    f.settle();
+    let about = |entity: &str| -> Reply {
+        f.agent(
+            "About",
+            AboutInput {
+                entity: entity.into(),
+                per_section: Some(50),
+                max_tokens: Some(4_000),
+                ..Default::default()
+            },
+        )
+    };
+    let facts = |o: &AboutOutput| -> Vec<String> { o.facts.iter().flat_map(|f| &f.items).map(|i| i.r#ref.clone()).collect() };
+    let ana: AboutOutput = data(&about("Ana_Ruiz"));
+    let got = facts(&ana);
+    assert!(got.contains(&pref) && got.contains(&desk) && !got.contains(&cat), "{}", ana.text);
+    let tome: AboutOutput = data(&about("tomé vidal"));
+    assert_eq!((facts(&tome), tome.entity), (vec![plant], None), "{}", tome.text);
+    assert!(tome.text.contains("ABOUT tomé vidal (named in)"), "{}", tome.text);
+    for nobody in ["Tomé Vidalgo", "acme:member/7", "n-0123456789", "?!"] {
+        assert_eq!(about(nobody).code, Some(ErrorCode::NotFound), "{nobody}");
+    }
     let g: RelationsOutput = data(&f.agent(
         "Relations",
         RelationsInput {
@@ -525,7 +553,10 @@ fn frequent_terms_scored_in_the_core_and_absent_terms_dropped() {
         let (shape, meta) = run(query, None);
         let (unwindowed, _) = run(query, plain);
         assert_eq!(refs(&shape), refs(&unwindowed), "{query}: the shape ranks as plain BM25 here");
-        assert!(!shape.memories.is_empty() && meta.warnings.is_empty(), "{query}: {meta:?}");
+        assert!(
+            !shape.memories.is_empty() && meta.warnings == ["answer_unchecked"],
+            "{query}: {meta:?}"
+        );
     }
     let (out, _) = run("billing invoice quokka zebra", None);
     assert_eq!(out.unmatched_terms, ["zebra"]);
@@ -544,7 +575,7 @@ fn frequent_terms_scored_in_the_core_and_absent_terms_dropped() {
             ..LexConfig::default()
         }),
     );
-    assert_eq!(meta.warnings, ["lexical_window"]);
+    assert_eq!(meta.warnings, ["lexical_window", "answer_unchecked"]);
     assert_eq!(out.memories.len(), 50);
     // Every term absent: no lexical list, every word reported.
     let (out, _) = run("zebra yak", None);
@@ -687,7 +718,7 @@ fn recall_requires_an_explicit_matching_identity_to_disambiguate_namesakes() {
             }),
             ..q("Sam Lee briefing")
         });
-        assert_eq!(out.answer_status.as_deref(), Some("answerable"), "{}", out.text);
+        assert_eq!(out.answer_status, None, "{}", out.text);
         assert!(out.memories.iter().any(|m| m.r#ref == amber), "{}", out.text);
         assert!(out.memories.iter().all(|m| m.r#ref != violet), "{}", out.text);
         assert!(

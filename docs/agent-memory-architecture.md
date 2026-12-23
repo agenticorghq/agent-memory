@@ -552,7 +552,6 @@ frequent_term_floor = 500                   # no term is "frequent" in fewer tha
 deadline_ms = 80                            # from the call's receipt; RequestMeta.deadline_ms replaces it; 20 .. 10000
 fusion_reserve_ms = 4                       # cut-off = deadline - reserve (76 ms at the default; A13: fuse + pack p99.9 2.2 ms, was 15): a vector branch not done then is left out (vector_late)
 query_embed_max_tokens = 32                 # the query is embedded from its first 32 tokens (64 with ort); lexical uses all of it
-graph_waits_for_vector = false              # true: the graph's second wave waits for V until the cut-off (deterministic harnesses)
 embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk
 lexical_max_terms = 24                      # experiment: fewer keeps only the highest-IDF terms; the lexical candidate limit stays 50 (AM-ADR-82)
 salience_factor = true                      # rank with I (importance): boost-only, evidence-backed salience, near-ties only (AM-ADR-91)

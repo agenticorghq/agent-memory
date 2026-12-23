@@ -75,7 +75,7 @@ pub(super) fn decide(
         return Ok(Decision::Ambiguous.into());
     }
     if plan.query.trim().is_empty() {
-        return Ok(Decision::Answerable.into());
+        return Ok(Choice::unchecked(Decision::Answerable));
     }
     if rows.is_empty() && snippets.is_empty() {
         return Ok(Decision::Abstain(AbstainReason::NoCandidates).into());
@@ -85,7 +85,7 @@ pub(super) fn decide(
     // to what the caller asked about by name. Picking an answer from it would drop the evidence that
     // a count, a sum or an order of events needs.
     if reading && requested.is_empty() {
-        return Ok(Decision::Answerable.into());
+        return Ok(Choice::unchecked(Decision::Answerable));
     }
 
     let head_cap = match plan.intent {
@@ -103,15 +103,15 @@ pub(super) fn decide(
             return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty).into());
         }
         let ids = scoped.eligible.iter().map(|m| m.rid).collect();
-        return Ok(Decision::selected(ids, (0..snippets.len()).collect()).into());
+        return Ok(Choice::unchecked(Decision::selected(ids, (0..snippets.len()).collect())));
     }
 
     if !plan.factual() {
         if !scoped.direct.is_empty() {
             let ids = scoped.eligible.iter().map(|m| m.rid).collect();
-            return Ok(Decision::selected(ids, (0..snippets.len()).collect()).into());
+            return Ok(Choice::unchecked(Decision::selected(ids, (0..snippets.len()).collect())));
         }
-        return Ok(Decision::Answerable.into());
+        return Ok(Choice::unchecked(Decision::Answerable));
     }
 
     Ok(verify::run(

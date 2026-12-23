@@ -8,6 +8,7 @@ import { Button, Key, Mark, Problem, type Tone, cx } from '../ui';
 /** The verdict in plain words. */
 const VERDICT: Record<string, [Tone, string, string]> = {
   answerable: ['ok', 'Answerable', 'The memories below support an answer.'],
+  unchecked: ['past', 'Not checked', 'Nothing checked whether these memories answer the question, so they are matches, not evidence.'],
   conflict: ['warn', 'Conflicting', 'The memories disagree. The agent is told both sides.'],
   ambiguous: ['warn', 'Ambiguous', 'The question fits more than one thing the agent remembers.'],
   abstain: ['past', 'No grounded answer', 'Nothing here supports an answer, so the agent is told to say so.'],
@@ -133,9 +134,8 @@ export function RecallLab({ route, agent }: ViewProps) {
 }
 
 function Answer({ run, answer: a, open, busy }: { run: Run; answer: Recall; open: (ref: string) => void; busy: boolean }) {
-  const status = a.answer_status ?? '';
-  const [tone, title, said] = VERDICT[status] ?? ['past', status ? words(status) : 'Not judged', ''];
-  const unchecked = a.degraded?.some((d) => d.startsWith('verifier'));
+  const status = a.answer_status || 'unchecked';
+  const [tone, title, said] = VERDICT[status] ?? ['past', words(status), ''];
   const found = a.memories ?? [];
   const objecting = new Set(a.conflicts?.map((c) => c.rule));
   const rules = (a.rules ?? []).filter((r) => !objecting.has(r.ref));
@@ -147,10 +147,10 @@ function Answer({ run, answer: a, open, busy }: { run: Run; answer: Recall; open
         {run.as_of && <span className="font-sans text-base text-ink-3"> as of {date(run.as_of)}</span>}
       </p>
       <h2 className="mt-3 text-2xl font-semibold">
-        <Mark tone={unchecked ? 'past' : tone}>{unchecked ? 'Not checked' : title}</Mark>
+        <Mark tone={tone}>{title}</Mark>
       </h2>
       <p className="mt-1 text-ink-2">
-        {unchecked ? 'The answer check did not run, so these are matches, not evidence.' : said}
+        {said}
         {a.abstain_reason && ` Reason: ${words(a.abstain_reason)}.`}
       </p>
       <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-3">
