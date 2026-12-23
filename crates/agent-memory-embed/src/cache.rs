@@ -63,6 +63,7 @@ pub fn manifests() -> &'static [&'static Manifest] {
 pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
         &manifest::VERIFIER_V4_5_MULTILINGUAL,
+        &manifest::VERIFIER_V5,
         &manifest::VERIFIER_V4_3,
         &manifest::VERIFIER_V4_4_MULTILINGUAL,
         &manifest::VERIFIER_V4_2,
@@ -152,6 +153,7 @@ impl ModelCache {
             &manifest::VERIFIER_V4_4_MULTILINGUAL,
             &manifest::VERIFIER_V4_1_MULTILINGUAL,
             &manifest::VERIFIER_V4_MULTILINGUAL,
+            &manifest::VERIFIER_V5,
             &manifest::VERIFIER_V4_3,
             &manifest::VERIFIER_V4_2,
             &manifest::VERIFIER_V4,
@@ -478,6 +480,7 @@ mod tests {
             &manifest::VERIFIER_V4,
             &manifest::VERIFIER_V4_2,
             &manifest::VERIFIER_V4_3,
+            &manifest::VERIFIER_V5,
             &manifest::VERIFIER_V4_MULTILINGUAL,
             &manifest::VERIFIER_V4_1_MULTILINGUAL,
             &manifest::VERIFIER_V4_4_MULTILINGUAL,

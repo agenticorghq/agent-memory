@@ -8,7 +8,7 @@ replaced, or in conflict (`crates/agent-memory-embed/src/relation.rs`). The veri
   only in the day, place or group answer different questions, so the later subjects have many of those.
 - `slots-auto.txt`: the English ones of these in Spanish and Portuguese, translated by a machine. Only for a multilingual verifier.
   Its header says how the subjects are matched. After a change of `slots.txt`, add new subjects at the end, so that the places stay.
-- `fit.py`: makes the pairs, some of them the way people talk, fits the read-out and prints how well it does on
+- `fit.py`: makes the pairs, some of them the way people talk and some with another amount in the same sentence ("costs 90 euros", "costs 140 euros"), fits the read-out and prints how well it does on
   subjects it has not seen. How to run it is at the top. About ten minutes on 4 cores, twenty with `slots-auto.txt`.
 
 Each read-out belongs to one weights file. **A verifier without one links and closes nothing by meaning in the

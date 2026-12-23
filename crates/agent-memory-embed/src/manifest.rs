@@ -153,6 +153,42 @@ pub const RERANK_BEST: Manifest = Manifest {
     centre_blake3: EMPTY_BLAKE3,
 };
 
+/// Tells which memories answer a question, in English. Trained from Microsoft's MiniLMv2 on data that allow commercial
+/// use and ask for no share-alike (`docs/plans/v2.2-open-checkers.md`). 6 layers with 8 of 12 attention heads and a third
+/// of the feed-forward neurons.
+pub const VERIFIER_V5: Manifest = Manifest {
+    model: "verifier-v5",
+    repo: "agenticorghq/agent-memory-verifier-v5",
+    revision: "v2.2",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1_167,
+            blake3: "1a0d728cc00a0c0d03fcfe939a5be169a16623f0fc3ff1a706bcd64ecb61f819",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 67_245_772,
+            blake3: "566ca12f25234161955e8be0a73ad04ccb7214e01e2c819154263faa9a1b91da",
+        },
+        ModelFile {
+            name: "tokenizer.json",
+            size: 466_081,
+            blake3: "9fdb27c8a17d86ed639265aaca37d031ae8605169cd245d10f6e7e3e9d0b4ea1",
+        },
+    ],
+    dims: 5,
+    pooling: "logits",
+    query_prefix: "",
+    doc_prefix: "",
+    max_tokens: 160,
+    cls_id: 101,
+    sep_id: 102,
+    pad_id: 0,
+    centre: &[],
+    centre_blake3: EMPTY_BLAKE3,
+};
+
 /// A thinner copy of [`VERIFIER_V4_2`] that needs half the time: 8 of 12 attention heads and a third of the
 /// feed-forward neurons in each layer (`docs/plans/v2.2-thinner-verifier.md`).
 pub const VERIFIER_V4_3: Manifest = Manifest {

@@ -434,6 +434,7 @@ mod imp {
                         &agent_memory_embed::VERIFIER_V4_4_MULTILINGUAL,
                         &agent_memory_embed::VERIFIER_V4_1_MULTILINGUAL,
                         &agent_memory_embed::VERIFIER_V4_MULTILINGUAL,
+                        &agent_memory_embed::VERIFIER_V5,
                         &agent_memory_embed::VERIFIER_V4_3,
                         &agent_memory_embed::VERIFIER_V4_2,
                         &agent_memory_embed::VERIFIER_V4,

@@ -23,7 +23,16 @@ const PAIRS: [(&str, &str); 4] = [
 
 /// `[same, replaces, conflicts]` per pair, computed with PyTorch. One verifier of each shape: with a
 /// multilingual vocabulary, with an English one, with only two layers, and with fewer attention heads.
-const EXPECTED: [(&str, [[f32; 3]; 4]); 4] = [
+const EXPECTED: [(&str, [[f32; 3]; 4]); 5] = [
+    (
+        "verifier-v5",
+        [
+            [0.0, 0.3473, 0.0044],
+            [0.0087, 0.0004, 0.9847],
+            [0.8887, 0.035, 0.0082],
+            [0.0006, 0.0001, 0.0039],
+        ],
+    ),
     (
         "verifier-v4.1-multilingual",
         [

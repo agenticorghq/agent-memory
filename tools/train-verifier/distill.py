@@ -261,6 +261,7 @@ def save(model, teacher: Path, out: Path, report):
         for k in ("intermediate_size", "num_attention_heads", "attention_head_size")
         if hasattr(model.config, k)
     }
+    config.pop("_name_or_path", None)  # a folder of the machine that trained the teacher
     (out / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
     (out / "tokenizer.json").write_bytes((teacher / "tokenizer.json").read_bytes())
     (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")

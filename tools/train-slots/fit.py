@@ -9,6 +9,7 @@ one together with its original. No evaluation set of this repository is read her
 
 import pathlib
 import random
+import re
 import sys
 
 import numpy as np
@@ -33,6 +34,14 @@ OPENINGS = {
     "es": ["Sí,", "No,", "Por cierto,", "Ah, y", "Pues", "Bueno,", "Vale,", "Para que lo sepas,"],
     "pt": ["Sim,", "Não,", "Já agora,", "Ah, e", "Então", "Bem,", "OK,", "Para saberes,"],
 }
+
+# A number with one of these is a date. The same on another day can be true too.
+MONTHS = re.compile(
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+    "|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
+    "|janeiro|fevereiro|março|abril|maio|junho|julho|setembro|outubro|novembro|dezembro",
+    re.IGNORECASE,
+)
 
 
 def subjects(path):
@@ -62,6 +71,21 @@ def spoken(text, language, dice):
     return text.rstrip(".") if dice.random() < 0.5 else text
 
 
+def other_amount(text, firsts, dice):
+    """`text` with another amount in it, which can't be true at the same time: "costs 90 euros", "costs 140 euros". None without an amount.
+    A number that another statement about the subject has too is a name ("Release 9")."""
+    amounts = [n for n in re.finditer(r"(?<![\w.,:])\d+(?:[.,]\d+)*(?![\w:])", text) if sum(n[0] in f for f in firsts) == 1]
+    if not amounts or MONTHS.search(text):
+        return None
+    n = new = amounts[-1][0]
+    while new == n:
+        if re.fullmatch("(18|19|20)\\d\\d", n):  # a year
+            new = str(int(n) + dice.randint(-4, 4))
+        else:
+            new = re.sub("[1-9]", lambda d: d[0] if dice.random() < 0.3 else str(dice.randint(1, 9)), n)
+    return text[: amounts[-1].start()] + new + text[amounts[-1].end() :]
+
+
 def pairs(subjects):
     """`(later, earlier, kind, original, weight)` for every two statements about one subject. One in four
     times the later one comes with a statement that answers a third question, before or after it.
@@ -70,6 +94,7 @@ def pairs(subjects):
     out = []
     dice = random.Random(0)
     for language, s, questions in subjects:
+        firsts = [q[0] for q in questions]
 
         def add(a, b, kind, i, j):
             others = [q[0] for k, q in enumerate(questions) if k not in (i, j)]
@@ -90,6 +115,8 @@ def pairs(subjects):
                     add(other, old, 3, i, i)
             if reworded:
                 add(reworded, first, 1, i, i)
+            if amount := other_amount(first, firsts, dice):
+                add(amount, first, 3, i, i)
             for j in range(i):
                 for a in filter(None, questions[i]):
                     for b in filter(None, questions[j]):
