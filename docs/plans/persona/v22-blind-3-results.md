@@ -59,10 +59,18 @@ multilingual v4.2 and v4.3. Scored once, after all choices were made. The older 
 | `verifier-v4.4-multilingual` | **235** | 73 | 17 | 38 | 30, 12 | 43, 12, 23 |
 | `verifier-v4.3-multilingual` | 229 | 74 | 29 | 51 | 31, 9 | 36, 21, 14 |
 | `verifier-v4.5-multilingual` | **235** | 75 | 16 | 41 | 29, 11 | 43, 11, 23 |
+| the published ones and the English ones, again on this build: | | | | | | |
+| `verifier-v4.1-multilingual` | 206 | 94 | 26 | 58 | 27, 14 | 35, 18, 22 |
+| `verifier-v4` | 228 | 61 | 24 | 31 | 25, 12 | 33, 12, 18 |
+| `verifier-v4.2` | 208 | 69 | 24 | 34 | 21, 11 | 22, 13, 24 |
+| `verifier-v4.3` | 213 | 69 | 18 | 33 | 22, 12 | 24, 11, 24 |
 
 - **Known facts asked in another language are declined about half as often** (21 to 11 for the thinner copy). In return more questions across languages get an answer
   although memory has none, now about as many as in the memory's own language.
 - **Ordinary questions without an answer: 11 and 10 fewer get an answer** (12 won and 1 lost, 10 won and none lost), which is not luck.
 - All 128 together did not get better, so by the rule of this set the gain is in what is known, not in fewer wrong answers.
+- **Against the published `verifier-v4.1-multilingual`** 53 checks are won and 24 lost with the thinner copy, which is not luck.
+- **The English v4.2 and v4.3 lost across languages against v4** (4 won and 21 lost, 7 won and 22 lost), and are level with it everywhere else. Who asks in several
+  languages should take a multilingual one: v4.5 is level with v4.3 within one language and wins 29 and loses 9 across.
 - The training examples were compared with this set before the last training run. None was too close; three mildly similar ones were
   removed, but one of the three averaged runs had already seen them.
