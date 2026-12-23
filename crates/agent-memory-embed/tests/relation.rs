@@ -43,7 +43,7 @@ const EXPECTED: [(&str, [[f32; 3]; 4]); 4] = [
         ],
     ),
     (
-        "verifier-v4.3-multilingual",
+        "verifier-v4.5-multilingual",
         [
             [0.0002, 0.3868, 0.0006],
             [0.0096, 0.3008, 0.5004],

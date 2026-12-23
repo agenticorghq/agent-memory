@@ -2,7 +2,7 @@
 
 - `train.py` trains the five classes (`absent`, `supports`, `contradicts`, `context_only`, `supersedes`)
   up to `verifier-v4` and `verifier-v4.1-multilingual`.
-- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.2-multilingual`.
+- `answerability.py` continues from those two and gives `verifier-v4.2` and `verifier-v4.4-multilingual`.
   It teaches one distinction and one extra task:
   - a memory about the right thing that lacks what is asked for is no answer, and neither is one that says it
     about another thing of the same kind;
@@ -17,12 +17,21 @@
 python answerability.py --base <verifier-v4.1-multilingual> --out <dir>
 python answerability.py --base <verifier-v4> --lang en --out <dir>
 python average.py <out dir> <dir>/epoch-1 <another run>/epoch-1...
+
+# verifier-v4.4-multilingual is the mean of these three:
+python answerability.py --base <verifier-v4.1-multilingual> --out <a>
+python answerability.py --base <verifier-v4.2-multilingual> --lr 2e-5 --out <b>
+python answerability.py --base <verifier-v4.2-multilingual> --known --out <c>
 ```
 
 They take about 30 minutes on 4 CPU cores and 7 GB of memory; no GPU is needed. `verifier-v4.2` is the mean of three runs, because
-one English run alone was no better than `verifier-v4`. The three differ in the version of the examples. Runs that
-differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multilingual` is one run. Results:
-[v2.2 answerability](../../docs/plans/v2.2-answerability-results.md).
+one English run alone was no better than `verifier-v4`. The three differ in the version of the examples.
+`verifier-v4.2-multilingual`, a step on the way that was never published, is one run without pairs across languages.
+Results: [v2.2 answerability](../../docs/plans/v2.2-answerability-results.md) and
+[across languages](../../docs/plans/v2.2-across-languages.md).
+
+**One run says little.** Two runs that differ only in `--seed` passed 1,732 and 1,755 of the 1,936 checks of the older
+persona sets. Compare means of runs, and look at wrong answers and declined ones separately.
 
 ## The data of `answerability.py`
 
@@ -46,7 +55,7 @@ differ in `--seed` should do as well, which is not tried. `verifier-v4.2-multili
 XQuAD (CC BY-SA 4.0) is only used to measure.
 
 **`train.py` used XNLI for the multilingual verifiers up to v4.1, and XNLI allows non-commercial use only
-(CC BY-NC 4.0).** `answerability.py` adds no more of it, but `verifier-v4.2-multilingual` starts from v4.1.
+(CC BY-NC 4.0).** `answerability.py` adds no more of it, but the later multilingual ones start from v4.1.
 
 ## Rules for new examples
 
@@ -63,8 +72,8 @@ XQuAD (CC BY-SA 4.0) is only used to measure.
 others can best make up for, and trains what is left to give the answers of the model it started from.
 
 ```sh
-python distill.py --teacher <verifier-v4.2-multilingual> --out <dir>
-python distill.py --teacher <verifier-v4.2-multilingual> --start <dir> --seed 8 --out <second dir>
+python distill.py --teacher <verifier-v4.4-multilingual> --out <dir>
+python distill.py --teacher <verifier-v4.4-multilingual> --start <dir> --seed 8 --out <second dir>
 python distill.py --teacher <verifier-v4.2> --lang en --out <dir>
 ```
 
