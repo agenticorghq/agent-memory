@@ -22,13 +22,13 @@ use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
 use crate::crew::Crew;
 use crate::quant::WeightQuant;
-use crate::relation::RelationReadOut;
+use crate::relation::{Addition, ReadOut};
 use crate::stfile::StFile;
 use crate::word_emb::err;
 use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS};
 
 mod bert;
-use bert::{BertConfig, Encoded, FastBert};
+use bert::{BertConfig, Encoded, FastBert, Layers};
 
 /// Scores remembered at most (about 200 KiB).
 const RECENT_PAIRS: usize = 4_096;
@@ -128,9 +128,17 @@ pub struct BertVerifier {
     /// The model was trained to tell what kind of request a query is (`query_intent` in `config.json`).
     reads_intent: bool,
     weights: PathBuf,
-    /// `None` inside for weights that no read-out was fitted on. Looked up by the first call that needs
-    /// it: that hashes the weights, which a read waiting for the model should not wait for.
-    relation: OnceLock<Option<RelationReadOut>>,
+    cfg: BertConfig,
+    quant: WeightQuant,
+    /// `None` inside for weights that no addition was trained on. Made by the first call that needs it: that
+    /// reads the weights once more, which a read waiting for the model should not wait for.
+    comparison: OnceLock<Option<Comparison>>,
+}
+
+/// What compares two memories: the layers with an addition of their own, and how to read what they leave.
+struct Comparison {
+    layers: Layers,
+    read_out: ReadOut,
 }
 
 impl BertVerifier {
@@ -175,8 +183,25 @@ impl BertVerifier {
             hasher: RandomState::new(),
             reads_intent: json["query_intent"] == true,
             weights,
-            relation: OnceLock::new(),
+            cfg,
+            quant,
+            comparison: OnceLock::new(),
         })
+    }
+
+    fn comparison(&self) -> Option<Comparison> {
+        let Some(mut addition) = Addition::of(&hash_file(&self.weights).ok()?) else {
+            eprintln!(
+                "agent-memoryd: the verifier in {} cannot relate memories, so none are compared by meaning in the background ({} can)",
+                self.weights.parent().unwrap_or(&self.weights).display(),
+                VERIFIER_V5_MULTILINGUAL.model
+            );
+            return None;
+        };
+        let file = StFile::open(&self.weights).ok()?;
+        let layers = self.model.layers_with(&file, &self.cfg, self.quant, &mut addition).ok()?;
+        let read_out = addition.read_out(self.cfg.hidden_size).ok()?;
+        Some(Comparison { layers, read_out })
     }
 
     fn encode(&self, pair: (&str, &str)) -> Result<Encoded, EmbedError> {
@@ -224,7 +249,7 @@ impl BertVerifier {
                 return Ok(None);
             };
             let encoded = missing.iter().map(|&i| self.encode(pairs[i])).collect::<Result<Vec<_>, _>>()?;
-            let (new, _) = self.model.forward(&encoded, false, &self.crew);
+            let new = self.model.forward(&encoded, &self.crew);
             self.remember(missing.iter().map(|&i| keys[i]).zip(new.iter().copied()));
             for (i, score) in missing.into_iter().zip(new) {
                 scores[i] = Some(score);
@@ -256,32 +281,20 @@ impl Verifier for BertVerifier {
     }
 
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
-        let read_out = || {
-            let found = RelationReadOut::of(&hash_file(&self.weights).ok()?, self.model.hidden);
-            if found.is_none() {
-                eprintln!(
-                    "agent-memoryd: the verifier in {} cannot relate memories, so none are compared by meaning in the background ({} can)",
-                    self.weights.parent().unwrap_or(&self.weights).display(),
-                    VERIFIER_V5_MULTILINGUAL.model
-                );
-            }
-            found
-        };
-        let Some(relation) = self.relation.get_or_init(read_out) else {
+        let Some(comparison) = self.comparison.get_or_init(|| self.comparison()) else {
             return Ok(None);
         };
-        let both: Vec<_> = pairs
-            .iter()
-            .flat_map(|&(later, earlier)| [(later, earlier), (earlier, later)])
-            .collect();
-        let encoded = both.iter().map(|&pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
-        let (scores, states) = {
+        let encoded = pairs.iter().map(|&pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
+        let states = {
             let _guard = self.acquire(None);
-            self.model.forward(&encoded, true, &self.crew)
+            self.model.states(&encoded, &comparison.layers, &self.crew)
         };
-        // A question that both memories answer compares them again, and then it need not wait.
-        self.remember(both.iter().map(|pair| self.hasher.hash_one(pair)).zip(scores));
-        Ok(Some(relation.read(&states)))
+        let relations = comparison.read_out.read(states);
+        // A question that both memories answer compares them too, and then it need not wait.
+        let related = pairs.iter().zip(&relations).filter(|(_, r)| r.related() > 0.5);
+        let both: Vec<_> = related.flat_map(|(&(a, b), _)| [(a, b), (b, a)]).collect();
+        self.verify(&both)?;
+        Ok(Some(relations))
     }
 
     fn reads_intent(&self) -> bool {
@@ -388,11 +401,11 @@ mod tests {
         let dir = std::env::var(VERIFIER_DIR_ENV).expect("set AGENT_MEMORY_VERIFIER_DIR");
         let load = || BertVerifier::load(Path::new(&dir), 160, 4, WeightQuant::VERIFIER).expect("load verifier");
         let (a, b) = (
-            "The active port for payroll-engine is 8080.",
+            "The payroll-engine service listens on port 8080.",
             "Since the cutover, payroll-engine listens on port 9443.",
         );
         let (verifier, fresh) = (load(), load());
-        verifier.relate(&[(b, a)]).expect("relate").expect("a read-out for these weights");
+        verifier.relate(&[(b, a)]).expect("relate").expect("an addition for these weights");
         for pair in [(a, b), (b, a)] {
             let known = verifier.recent.lock().unwrap().get(&verifier.hasher.hash_one(pair)).copied();
             let (known, scored) = (known.expect("scores of a related pair"), fresh.verify(&[pair]).expect("verify")[0]);
