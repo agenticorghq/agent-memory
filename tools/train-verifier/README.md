@@ -71,7 +71,8 @@ others translated by machine; both also ask in one language about the statement 
 what comes too close to a sealed question across languages.
 
 A run takes 5 to 10 minutes on 4 CPU cores. **More is worse here:** two passes over five times as many pairs from the same statements
-learn them by heart. They decline more of what memory knows and answer no fewer of the rest. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
+learn them by heart. They answer fewer open questions then, but decline about twice as many of the known facts in the older
+persona sets. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
 way Recall asks: every question with every memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
 
 ## The data
