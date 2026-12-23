@@ -43,6 +43,15 @@ def load(folder):
     return rows
 
 
+def in_bank(case):
+    """Whether this is a search in a small memory bank. These are counted apart, so that the totals of sets 3 and 4 have the same parts."""
+    return case["category"].startswith("bank_")
+
+
+def without_banks(row):
+    return {key: case for key, case in row.items() if not in_bank(case)}
+
+
 def declined(case):
     asked = case["method"] == "Recall" and (case["expected"]["groups"] or case["expected"]["snippet_groups"])
     return (case["answer_status"] == "abstain") if case["kind"] == "answerable" and asked else None
@@ -52,7 +61,7 @@ def table(rows):
     print("| Verifier | Verify on read | Passed | Answered when absent | Declined although known | Failed, by kind |")
     print("| --- | --- | ---: | ---: | ---: | --- |")
     for (verifier, read), row in rows.items():
-        results = list(row.values())
+        results = list(without_banks(row).values())
         failed = Counter(c["category"] for c in results if not c["passed"])
         kinds = ", ".join(f"{k} {n}" for k, n in failed.most_common())
         print(f"| {verifier} | {read} | {counts(results)} | {kinds} |")
@@ -86,9 +95,37 @@ def groups(rows):
             print(f"| {verifier} | {read} | {name} | {counts(list(part.values()))} | {sum(c['passed'] for c in known)}/{len(known)} |")
 
 
-def change(old, new):
-    better = Counter(old[k]["category"] for k in old if new[k]["passed"] and not old[k]["passed"])
-    worse = Counter(old[k]["category"] for k in old if old[k]["passed"] and not new[k]["passed"])
+def bank_groups(row):
+    """Searches in small banks: as saved and without tags, then by what is searched for."""
+    names = {"bank_as_saved": "as saved", "bank_untagged": "without tags"}
+    parts = {}
+    for key, case in row.items():
+        if in_bank(case):
+            name = names[case["category"]]
+            sort, style, _ = case["id"].split("-")
+            for part in (name, f"{name}: {sort}", f"{name}: {style}"):
+                parts.setdefault(part, {})[key] = case
+    return {name: parts[name] for name in sorted(parts, key=lambda n: (n.split(":")[0], ":" in n, n))}
+
+
+def first(case):
+    """Whether the memory that answers came first."""
+    return bool(case["ranked"]) and case["ranked"][0] == case["expected"]["groups"][0][0]
+
+
+def banks(rows):
+    print("\n| Verifier | Verify on read | Small banks | Passed | Answered when absent | Declined although known | Known and found | Answer comes first |")
+    print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
+    for (verifier, read), row in rows.items():
+        for name, part in bank_groups(row).items():
+            known = [c for c in part.values() if c["kind"] == "answerable"]
+            found, top = sum(c["primary_at_10"]["complete"] for c in known), sum(map(first, known))
+            print(f"| {verifier} | {read} | {name} | {counts(list(part.values()))} | {found}/{len(known)} | {top}/{len(known)} |")
+
+
+def change(old, new, good=lambda case: case["passed"]):
+    better = Counter(old[k]["category"] for k in old if good(new[k]) and not good(old[k]))
+    worse = Counter(old[k]["category"] for k in old if good(old[k]) and not good(new[k]))
     b, w = better.total(), worse.total()
     # Two-sided sign test on the checks that changed.
     p = min(1.0, 2 * sum(comb(b + w, i) for i in range(min(b, w) + 1)) / 2 ** (b + w))
@@ -101,9 +138,13 @@ def compare(before, after, renamed):
         if new is None:
             continue
         assert old.keys() == new.keys(), "not the same set"
-        print(f"{verifier}, verify on read {read}: {change(old, new)}")
+        print(f"{verifier}, verify on read {read}: {change(without_banks(old), new)}")
         for name, part in list(split(old).items())[:3]:
             print(f"    {name}: {change(part, new)}")
+        for name in ("as saved", "without tags"):
+            if part := bank_groups(old).get(name):
+                known = {key: case for key, case in part.items() if case["kind"] == "answerable"}
+                print(f"    small banks {name}: {change(part, new)}; answer first: {change(known, new, first)}")
 
 
 if __name__ == "__main__":
@@ -119,6 +160,8 @@ if __name__ == "__main__":
         table(rows)
         if any(map(split, rows.values())):
             groups(rows)
+        if any(map(bank_groups, rows.values())):
+            banks(rows)
     elif len(args) == 2:
         compare(load(args[0]), load(args[1]), renamed)
     else:

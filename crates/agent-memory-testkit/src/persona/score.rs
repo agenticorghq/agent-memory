@@ -59,7 +59,12 @@ pub fn score(gold: &Gold, observation: &Observation, cutoff: usize) -> Score {
         Kind::Conflict => "conflict",
     };
     if let Some(status) = &observation.answer_status {
-        if status.to_ascii_lowercase() != expected {
+        // `unchecked`: memories came back and no verifier judged them. That is no abstention.
+        let given = match status.to_ascii_lowercase().as_str() {
+            "unchecked" => "answerable".to_owned(),
+            other => other.to_owned(),
+        };
+        if given != expected {
             out.violations.push(format!("answer status {status:?}, expected {expected}"));
         }
     } else if matches!(gold.kind, Kind::Ambiguous | Kind::Conflict) {
@@ -223,6 +228,17 @@ mod tests {
         let mut o = obs(&[]);
         o.answer_status = Some("abstain".into());
         assert!(score(&g, &o, 10).violations.is_empty());
+    }
+    #[test]
+    fn an_unchecked_answer_counts_as_an_answer() {
+        let mut o = obs(&["a"]);
+        o.answer_status = Some("unchecked".into());
+        assert!(score(&gold(vec![vec!["a"]]), &o, 10).violations.is_empty());
+        let absent = Gold {
+            kind: Kind::Absent,
+            ..Gold::default()
+        };
+        assert_eq!(score(&absent, &o, 10).violations.len(), 1);
     }
     #[test]
     fn missing_rules_and_wrong_ambiguous_status() {

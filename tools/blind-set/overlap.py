@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """List the texts of a new blind set that are closest to older sets and to training examples.
 
-    overlap.py histories.json... [--also DIR]...      (needs torch and transformers, and the embedder in ~/.cache/agent-memory/models/granite-r2)
+    overlap.py histories.json banks.json... [--also DIR]... [--top N]     (needs torch and transformers, and the embedder in ~/.cache/agent-memory/models/granite-r2)
 
 Names are masked. Read the pairs: replace an item that asks for or states the same thing, and leave questions that the
 format itself makes alike ("Where does X live?"). Files on other branches are not read: name a folder of them with --also,
-which reads its .rs, .py, .txt, .json and .jsonl files.
+which reads its .rs, .py, .txt, .json and .jsonl files. N texts are listed by meaning and N by words (45).
 """
 
 import json
@@ -36,7 +36,7 @@ def older(new, folders):
                 if len(text.split()) >= 4 and text not in new:
                     texts.setdefault(text, str(path.relative_to(ROOT)))
     quoted = lambda s: [json.loads(m) for m in re.findall(r'"(?:[^"\\\x00-\x1f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"', s)]
-    sets = ROOT.glob("docs/plans/persona/*/histories.json")
+    sets = ROOT.glob("docs/plans/persona/*/*s.json")
     for path in sorted([*sets, *(p for folder in folders for p in Path(folder).rglob("*") if p.suffix in EXAMPLES)]):
         source = path.read_text(encoding="utf-8")
         for text in map(str.strip, re.split(r" \| |; |\t|\n", source) if path.suffix == ".txt" else quoted(source)):
@@ -69,15 +69,19 @@ def embed(texts, tokenizer, model):
 
 
 def main():
-    args, folders = sys.argv[1:], []
+    args, folders, top = sys.argv[1:], [], 45
+    if "--top" in args:
+        i = args.index("--top")
+        top = int(args[i + 1])
+        del args[i : i + 2]
     while "--also" in args:
         i = args.index("--also")
         folders.append(args[i + 1])
         del args[i : i + 2]
     histories = [h for path in args for h in json.loads(Path(path).read_text(encoding="utf-8"))]
-    new = dict(pair for h in histories for pair in strings(h, h["name"]))
+    new = dict(pair for h in histories for pair in strings(h, h.get("name") or h["agent"]))
     old = older(new, folders)
-    names = sorted({n for h in histories for n in (h["name"], h["bridge"], h.get("continuity", {}).get("person_name")) if n}, key=len, reverse=True)
+    names = sorted({n for h in histories for n in (h.get("name"), h.get("bridge"), h.get("continuity", {}).get("person_name")) if n}, key=len, reverse=True)
     for name in names:
         if used := [path for text, path in old.items() if name in text]:
             print(f"NAME USED BEFORE: {name} in {used[0]}")
@@ -103,7 +107,7 @@ def main():
         rows.append((path, text, float(cosine), texts[j], shared, texts[k]))
     for title, score, match in [("by meaning", 2, 3), ("by words", 4, 5)]:
         print(f"== closest {title}")
-        for row in sorted(rows, key=lambda r: -r[score])[:45]:
+        for row in sorted(rows, key=lambda r: -r[score])[:top]:
             print(f"{row[score]:.2f} {row[0]}: {row[1]}\n     {old[row[match]]}: {row[match]}")
 
 

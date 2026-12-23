@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Turn histories with `languages` (JSON, see check.py) into the dated writes, questions and expected results
+"""Turn histories with `languages` or small memory banks (JSON, see check.py) into the dated writes, questions and expected results
 that `agent-memory-bench persona --split audit` replays when AGENT_MEMORY_PERSONA_SET names the file.
 
-    layout.py histories.json... > set.json
+    layout.py histories.json > set.json
+    layout.py banks.json > banks-set.json
 
 One history gives 44 checks: 16 about the main person with an answer, 10 questions without one (`absence`), and 6 facts
 asked in three languages, of which 6 checks are in the language of the memory (`own_language`) and 12 are not (`cross_language`).
+
+A bank gives two histories with the same 12 searches: with the tags it was saved with (`bank_as_saved`) and without any (`bank_untagged`).
 """
 
 import json
@@ -16,6 +19,7 @@ from pathlib import Path
 from check import check
 
 START = datetime(2027, 3, 1, tzinfo=timezone.utc)
+SEARCH_DAY = 21
 
 
 def lay_out(h, index):
@@ -100,9 +104,32 @@ def lay_out(h, index):
     return {"steps": steps, "gold": gold}
 
 
+def lay_out_bank(bank, tagged):
+    """The agent searches as over MCP: only a query, and the server's own limits."""
+    steps, gold = [], []
+
+    def step(day, session, id, method, **input):
+        at = START + timedelta(days=day)
+        steps.append({"at_ms": int(at.timestamp() * 1000), "session": session, "id": id, "method": method, "input": input})
+
+    for i, m in enumerate(bank["memories"]):
+        lists = {"about": m["about"], "tags": m["tags"] if tagged else []}
+        step(m["day"], f"work-{m['day']}", f"m{i}", "Remember", text=m["text"], kind=m["kind"], **{k: v for k, v in lists.items() if v})
+    for i, s in enumerate(bank["searches"]):
+        known = s["answer"] is not None
+        sort = "changed" if s["outdated"] is not None else "known" if known else "near" if s["near"] is not None else "nothing"
+        id = f"{sort}-{s['style']}-{i}"
+        step(SEARCH_DAY, "search", id, "Recall", query=s["query"])
+        gold.append({"id": id, "category": "bank_as_saved" if tagged else "bank_untagged", "kind": "answerable" if known else "absent",
+                     "groups": [[f"m{s['answer']}"]] if known else [], "forbidden": [], "required_text": [], "forbidden_text": []})
+    return {"steps": steps, "gold": gold}
+
+
 if __name__ == "__main__":
     histories = [h for path in sys.argv[1:] for h in json.loads(Path(path).read_text(encoding="utf-8"))]
     problems = [p for h in histories for p in check(h)]
-    if not histories or problems or any("languages" not in h for h in histories):
-        sys.exit(f"well-formed histories with `languages` are needed: {problems}")
-    json.dump([lay_out(h, i) for i, h in enumerate(histories)], sys.stdout, ensure_ascii=False, indent=1)
+    banks = all("memories" in h for h in histories)
+    if not histories or problems or not (banks or all("languages" in h for h in histories)):
+        sys.exit(f"well-formed histories with `languages`, or banks, are needed: {problems}")
+    laid_out = [lay_out_bank(b, tagged) for b in histories for tagged in (True, False)] if banks else [lay_out(h, i) for i, h in enumerate(histories)]
+    json.dump(laid_out, sys.stdout, ensure_ascii=False, indent=1)
