@@ -1544,10 +1544,8 @@ There were no window seats left, so {N} sits on the aisle. | Did {N} get a windo
 {N} drinks oat milk because dairy upsets the stomach. | Why does {N} drink oat milk?; Should I put cow's milk in {N}'s coffee? | Which brand of oat milk does {N} buy? => It is always Oatly.; Does {N} take sugar? => {N} doesn't take any.; Is {N} allergic to nuts? => Nuts are no problem for {N}.
 
 # What a record says about somebody, often after a change. The question what the record should say has its answer here.
-{N} sent the choir office a correction. Since 4 March {N} has lived in Ystad. | Which town should the choir's list have for {N}?; What does the choir have down as {N}'s place of residence? | Which phone number should the choir's list have for {N}? => The number to use is 555 0171.; In which street does {N} live now? => The new street is Rosengatan.
 {N} updated the profile at the car-sharing service today. The licence is now registered in Gdynia. | Where is {N}'s licence registered, according to the car-sharing service?; Which town should {N}'s car-sharing profile show for the licence? | Which card does the car-sharing service charge for {N}? => They charge the card ending in 1180.
 
-The dive school has received a new form from {N}, who moved to Split on 12 May. | What town do I enter for {N} at the dive school?; Where does {N} live according to the dive school? | What emergency contact do I enter for {N}? => In an emergency they should call {M}.; Which certificate does {N} have, according to the form? => The form says open water.
 A new declaration from {N} reached the lottery club: from now on the winnings go to the account ending in 3306. | Which account should the lottery club use for {N}?; What account does the lottery club have on file for {N}? | Which numbers does {N} play in the lottery club? => {N} always plays the birthdays.
 
 On the registration for the pottery course {N} gave Kaunas as home town. | What home town does the pottery course have for {N}?; Which town is on {N}'s registration for the pottery course? | Has {N} paid for the pottery course? => The fee has been paid.
@@ -1579,8 +1577,6 @@ The riding club got {N}'s amended membership form; it says that {N} has been liv
 {N} handed in a change of address at the bank: Schwerin instead of Lübeck. | Which city does the bank have for {N} now?; Which city should no longer be in {N}'s bank details? | At which branch did {N} hand in the change? => It was the branch by the station.; Has the bank confirmed {N}'s change of address? => The bank confirmed it the same day.
 
 {N}, who used to live in Zug, now lives in Chur; the ski club knows. | What does the ski club have as {N}'s town?; Where did {N} live before Chur? | Which bus does {N} take to the ski club? => {N} takes the 7:10.; Did {N} pay the ski club's fee? => The fee is still open.
-
-{N}'s relocation notice is dated 20 November and gives Bari as the new home. | What is {N}'s new home according to the notice?; Which town do I put on {N}'s records after the notice? | Why did {N} move to Bari? => {N} took over a bakery there.
 
 When {N} joined the orchestra, the form said Turku; a note from May says Pori. | Which town is in the orchestra's newest note about {N}?; Which town did {N} give when joining the orchestra? | Which instrument does {N} play in the orchestra? => {N} plays the oboe.; Who wrote the note from May about {N}? => {M} wrote it.
 
