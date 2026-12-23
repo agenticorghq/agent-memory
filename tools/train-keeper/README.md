@@ -19,9 +19,9 @@ Read with all 24 layers, as before, it was 92% with 9%, 44% with 3% and 83% with
 these, so eight of its layers get a small adapter (`crates/agent-memory-embed/src/outdated.rs`), used for this question
 alone.
 
-- `around.txt`: 841 invented facts in English, Spanish and Portuguese, each with news that ends it, talk that touches it
-  and leaves it true (plans, one-time exceptions, news about somebody else), and other facts that stay true after that
-  news.
+- `around.txt`: 841 invented facts in English, Spanish and Portuguese, each with news that ends it, one of them in plain
+  words, talk that touches it and leaves it true (plans, one-time exceptions, changes that are only imagined or
+  denied, news about somebody else), and other facts that stay true after that news.
 - `pairs.py`: makes the pairs from it and from `../train-slots/slots.txt`. The same news about somebody else is an
   example that ends nothing.
 - `outdated.py`: trains the adapter. How to run it is at the top.

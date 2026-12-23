@@ -20,8 +20,8 @@
   12 corrected facts (3 before) and flags 27 of 32 conflicts (16 before). Text that a user quotes or forwards makes no
   memory. Facts that hold on different days or in different groups are no longer called a conflict, which had cost recall
   6 to 15 of 1,936 checks ([numbers](docs/plans/v2.2-outdated-facts.md#after-the-merge-facts-of-another-day-are-no-conflict)).
-  Still missed: changes told around the fact ("he left the bakery"). **A new verifier needs its own read-out**
-  ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
+  **A new verifier needs its own read-out** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
+- **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): START_RESULTS
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56

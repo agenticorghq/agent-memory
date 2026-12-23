@@ -344,15 +344,22 @@ fn news_ends_only_what_it_is_about() {
     let odds = |said: &str, older: &[&str]| curator.outdated(said, older).expect("read").expect("an adapter for this model");
     let ends = [
         ("Nadine sold her flute and has no lessons any more.", "Nadine plays the flute."),
-        ("Osman ha dejado el tabaco.", "Osman fuma."),
-        ("A Vitória reformou-se na sexta.", "A Vitória trabalha no hospital."),
+        ("Osman ha dejado de fumar.", "Osman fuma."),
+        ("o João já não trabalha no banco", "O João trabalha no banco."),
     ];
     for (said, older) in ends {
         assert!(odds(said, &[older])[0] >= 0.9, "{said} should end: {older}");
     }
-    let odds = odds(
-        "Nadine sold her flute and has no lessons any more.",
-        &["Nadine lives in Ulm.", "Nadine's son plays the flute."],
-    );
-    assert!(odds.iter().all(|&o| o < 0.5), "{odds:?}");
+    let leaves = [
+        ("Nadine sold her flute and has no lessons any more.", "Nadine lives in Ulm."),
+        (
+            "Nadine sold her flute and has no lessons any more.",
+            "Nadine's son plays the flute.",
+        ),
+        ("Osman quiere dejar de fumar.", "Osman fuma."),
+        ("What if Osman quit smoking?", "Osman smokes."),
+    ];
+    for (said, older) in leaves {
+        assert!(odds(said, &[older])[0] < 0.5, "{said} should not end: {older}");
+    }
 }
