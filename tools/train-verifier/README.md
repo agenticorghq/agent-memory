@@ -10,7 +10,7 @@ make that claim: see [where they come from](#the-older-verifiers).
 2. `contrast.py` goes on from there. It teaches that [a memory about the right thing can still lack the answer](#memories-that-lack-the-answer-contrastpy).
 3. `average.py` takes the mean of several runs, which is better than each of them.
 4. `distill.py` makes [a thinner and faster copy](#a-thinner-copy-distillpy). Only this copy is installed.
-5. [`tools/train-slots`](../train-slots/README.md) fits the read-out that compares two memories.
+5. [`tools/train-slots`](../train-slots/README.md) trains what the verifier compares two memories with.
 
 ```sh
 python start.py --base <MiniLMv2-L6-H384-distilled-from-BERT-Large> --lang en --out <start>
@@ -152,4 +152,4 @@ statement about it, and sometimes finds support in one about something else. For
 `answerability/phrases.txt`, written for this, the label counts and not the answer of the teacher. `phrases-dev.txt` only measures.
 
 `transformers` can't load a model with fewer heads by itself; `thinned.py` can. **A thinner copy has its own weights, so it
-needs its own read-out from [`tools/train-slots`](../train-slots/README.md).**
+needs its own addition from [`tools/train-slots`](../train-slots/README.md).**

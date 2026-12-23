@@ -78,7 +78,7 @@ impl LayerNormWeights {
     }
 }
 
-struct BertLayer {
+pub(super) struct BertLayer {
     qkv_w: PackedWeight,
     qkv_b: Vec<f32>,
     out_w: PackedWeight,
@@ -91,6 +91,9 @@ struct BertLayer {
     out_ln: LayerNormWeights,
 }
 
+/// Those of the model, or the same with a [`relation::Addition`].
+pub(super) type Layers = Arc<Vec<BertLayer>>;
+
 pub(super) struct FastBert {
     pub(super) hidden: usize,
     inter: usize,
@@ -102,12 +105,58 @@ pub(super) struct FastBert {
     pos_emb: Vec<f32>,
     type_emb: Vec<f32>,
     emb_ln: LayerNormWeights,
-    layers: Vec<BertLayer>,
+    layers: Layers,
     pool_w: PackedWeight,
     pool_b: Vec<f32>,
     cls_w: Vec<f32>,
     cls_b: Vec<f32>,
     labels: LabelMap,
+    prefix: &'static str,
+}
+
+/// The layers of the model in `file`, whose heads are `a` wide together, with an `addition` or as they are.
+fn load_layers(
+    file: &StFile,
+    cfg: &BertConfig,
+    prefix: &str,
+    a: usize,
+    quant: WeightQuant,
+    mut addition: Option<&mut relation::Addition>,
+) -> Result<Vec<BertLayer>, EmbedError> {
+    let (h, inter) = (cfg.hidden_size, cfg.intermediate_size);
+    let mut weight = |name: &str, inputs: usize| {
+        let mut w = tensor_f32(file, &format!("{name}.weight"))?;
+        if let Some(addition) = &mut addition {
+            addition.add_to(&mut w, inputs)?;
+        }
+        Ok::<_, EmbedError>(w)
+    };
+    let bias = |name: &str| tensor_f32(file, &format!("{name}.bias"));
+    let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
+    for i in 0..cfg.num_hidden_layers {
+        let p = format!("{prefix}.encoder.layer.{i}");
+        let (mut qkv_raw, mut qkv_b) = (Vec::with_capacity(3 * a * h), Vec::with_capacity(3 * a));
+        for part in ["query", "key", "value"] {
+            qkv_raw.extend(weight(&format!("{p}.attention.self.{part}"), h)?);
+            qkv_b.extend(bias(&format!("{p}.attention.self.{part}"))?);
+        }
+        let out_raw = weight(&format!("{p}.attention.output.dense"), a)?;
+        let inter_raw = weight(&format!("{p}.intermediate.dense"), h)?;
+        let down_raw = weight(&format!("{p}.output.dense"), inter)?;
+        layers.push(BertLayer {
+            qkv_w: quant.pack_f32(&qkv_raw, 3 * a, h),
+            qkv_b,
+            out_w: quant.pack_f32(&out_raw, h, a),
+            out_b: bias(&format!("{p}.attention.output.dense"))?,
+            attn_ln: LayerNormWeights::load(file, &format!("{p}.attention.output.LayerNorm"), cfg.layer_norm_eps)?,
+            inter_w: quant.pack_f32(&inter_raw, inter, h),
+            inter_b: bias(&format!("{p}.intermediate.dense"))?,
+            down_w: quant.pack_f32(&down_raw, h, inter),
+            down_b: bias(&format!("{p}.output.dense"))?,
+            out_ln: LayerNormWeights::load(file, &format!("{p}.output.LayerNorm"), cfg.layer_norm_eps)?,
+        });
+    }
+    Ok(layers)
 }
 
 impl FastBert {
@@ -125,41 +174,7 @@ impl FastBert {
         if head_dim * heads != a || a == 0 {
             return Err(err("config.json", "num_attention_heads does not divide the query width"));
         }
-        let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
-        for i in 0..cfg.num_hidden_layers {
-            let p = format!("{prefix}.encoder.layer.{i}");
-            let mut qkv_raw = Vec::with_capacity(3 * a * h);
-            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.query.weight"))?);
-            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.key.weight"))?);
-            qkv_raw.extend(tensor_f32(&file, &format!("{p}.attention.self.value.weight"))?);
-            let mut qkv_b = Vec::with_capacity(3 * a);
-            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.query.bias"))?);
-            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.key.bias"))?);
-            qkv_b.extend(tensor_f32(&file, &format!("{p}.attention.self.value.bias"))?);
-
-            let out_raw = tensor_f32(&file, &format!("{p}.attention.output.dense.weight"))?;
-            let out_b = tensor_f32(&file, &format!("{p}.attention.output.dense.bias"))?;
-            let attn_ln = LayerNormWeights::load(&file, &format!("{p}.attention.output.LayerNorm"), cfg.layer_norm_eps)?;
-
-            let inter_raw = tensor_f32(&file, &format!("{p}.intermediate.dense.weight"))?;
-            let inter_b = tensor_f32(&file, &format!("{p}.intermediate.dense.bias"))?;
-            let down_raw = tensor_f32(&file, &format!("{p}.output.dense.weight"))?;
-            let down_b = tensor_f32(&file, &format!("{p}.output.dense.bias"))?;
-            let out_ln = LayerNormWeights::load(&file, &format!("{p}.output.LayerNorm"), cfg.layer_norm_eps)?;
-
-            layers.push(BertLayer {
-                qkv_w: quant.pack_f32(&qkv_raw, 3 * a, h),
-                qkv_b,
-                out_w: quant.pack_f32(&out_raw, h, a),
-                out_b,
-                attn_ln,
-                inter_w: quant.pack_f32(&inter_raw, inter, h),
-                inter_b,
-                down_w: quant.pack_f32(&down_raw, h, inter),
-                down_b,
-                out_ln,
-            });
-        }
+        let layers = Arc::new(load_layers(&file, cfg, prefix, a, quant, None)?);
 
         let (pool_raw, pool_b, cls_w, cls_b) = if is_roberta {
             (
@@ -198,17 +213,49 @@ impl FastBert {
             cls_w,
             cls_b,
             labels,
+            prefix,
         })
     }
 
-    /// Scores pairs of token and type ids. The rows of all pairs go through each projection together, so
-    /// its weights are read from memory once instead of once per pair, and the threads share these rows
-    /// evenly, wherever a pair ends. Attention stays inside each pair, without padding.
-    ///
-    /// Also gives [`relation::STATES`] rows per pair when `states` asks for them: the first token after the
-    /// last layer, and the mean of what goes into the last layer and into the one before it.
-    pub(super) fn forward(self: &Arc<Self>, pairs: &[Encoded], states: bool, crew: &Crew) -> (Vec<VerifierScores>, Vec<f32>) {
-        let h = self.hidden;
+    /// The layers with an addition to their weights, which `file` holds.
+    pub(super) fn layers_with(
+        &self,
+        file: &StFile,
+        cfg: &BertConfig,
+        quant: WeightQuant,
+        addition: &mut relation::Addition,
+    ) -> Result<Layers, EmbedError> {
+        let a = self.heads * self.head_dim;
+        load_layers(file, cfg, self.prefix, a, quant, Some(addition)).map(Arc::new)
+    }
+
+    /// Scores pairs of token and type ids.
+    pub(super) fn forward(self: &Arc<Self>, pairs: &[Encoded], crew: &Crew) -> Vec<VerifierScores> {
+        let (n, h) = (pairs.len(), self.hidden);
+        let scores = self.run(pairs, &self.layers, false, crew, |last| {
+            let mut pooled = vec![0.0f32; n * h];
+            self.pool_w.matmul_single(&last.x, n, &mut pooled, false, &mut PackedInput::new());
+            pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect()
+        });
+        scores.unwrap_or(vec![VerifierScores::default(); n])
+    }
+
+    /// [`relation::STATES`] rows per pair, as `layers` leave them: the first token after the last layer, and
+    /// the mean of what goes into the last layer and into the one before it.
+    pub(super) fn states(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, crew: &Crew) -> Vec<f32> {
+        let (n, h) = (pairs.len(), self.hidden);
+        let states = self.run(pairs, layers, true, crew, |last| {
+            let rows = [&last.x, &last.means[1], &last.means[0]];
+            let of = |i: usize| rows.map(|r| &r[i * h..(i + 1) * h]).concat();
+            (0..n).flat_map(of).collect()
+        });
+        states.unwrap_or(vec![0.0; n * relation::STATES * h])
+    }
+
+    /// Reads `pairs` with `layers`. The rows of all pairs go through each projection together, so its weights
+    /// are read from memory once instead of once per pair, and the threads share these rows evenly, wherever
+    /// a pair ends. Attention stays inside each pair, without padding. `None` when there is nothing to read.
+    fn run<R>(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, states: bool, crew: &Crew, read: impl FnOnce(&Rows) -> R) -> Option<R> {
         let cap = self.max_pos.saturating_sub(self.pos_offset);
         let mut spans = Vec::with_capacity(pairs.len());
         let mut total = 0usize;
@@ -218,34 +265,21 @@ impl FastBert {
             total += len;
         }
         if pairs.is_empty() || spans.iter().any(|span| span.is_empty()) {
-            let states = if states { pairs.len() * relation::STATES * h } else { 0 };
-            return (vec![VerifierScores::default(); pairs.len()], vec![0.0; states]);
+            return None;
         }
         let first = Rows {
             x: Arc::new(self.embed(pairs, &spans, total)),
             qkv: Vec::new(),
             means: Vec::new(),
         };
-        let score = Score {
+        let pass = Reading {
             model: self.clone(),
+            layers: layers.clone(),
             spans,
             total,
             states,
         };
-        crew.run(score, first, |last| {
-            let n = pairs.len();
-            let mut states = Vec::new();
-            if let [before, input] = last.means.as_slice() {
-                for i in 0..n {
-                    for rows in [last.x.as_slice(), input.as_slice(), before.as_slice()] {
-                        states.extend_from_slice(&rows[i * h..(i + 1) * h]);
-                    }
-                }
-            }
-            let mut pooled = vec![0.0f32; n * h];
-            self.pool_w.matmul_single(&last.x, n, &mut pooled, false, &mut PackedInput::new());
-            (pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect(), states)
-        })
+        Some(crew.run(pass, first, read))
     }
 
     /// The rows that go into the first layer.
@@ -341,12 +375,13 @@ impl FastBert {
 }
 
 /// One pass over a batch of pairs, two steps per layer: the projections of all rows, then the rest.
-struct Score {
+struct Reading {
     model: Arc<FastBert>,
+    layers: Layers,
     /// The rows of each pair.
     spans: Vec<Range<usize>>,
     total: usize,
-    /// Whether to keep the means that [`FastBert::forward`] describes.
+    /// Whether to keep the means that [`FastBert::states`] describes.
     states: bool,
 }
 
@@ -357,11 +392,11 @@ struct Rows {
     means: Vec<Arc<Vec<f32>>>,
 }
 
-impl Pass for Score {
+impl Pass for Reading {
     type State = Rows;
 
     fn parts(&self, step: usize, _: &Rows, most: usize) -> usize {
-        let steps = 2 * self.model.layers.len();
+        let steps = 2 * self.layers.len();
         match step {
             // Only the first token of each pair is read after the last layer.
             _ if step + 1 == steps => 1,
@@ -371,9 +406,9 @@ impl Pass for Score {
     }
 
     fn part(&self, step: usize, s: &Rows, part: usize, of: usize) -> Vec<f32> {
-        let (m, layer) = (&self.model, &self.model.layers[step / 2]);
+        let (m, layer) = (&self.model, &self.layers[step / 2]);
         let (h, stride) = (m.hidden, 3 * m.heads * m.head_dim);
-        if step + 1 == 2 * m.layers.len() {
+        if step + 1 == 2 * self.layers.len() {
             let first: Vec<Queries> = self.spans.iter().map(|s| (s.clone(), s.start..s.start + 1)).collect();
             let mut x: Vec<f32> = first
                 .iter()
@@ -418,7 +453,7 @@ impl Pass for Score {
                 means,
             };
         }
-        if self.states && step / 2 + 2 >= self.model.layers.len() {
+        if self.states && step / 2 + 2 >= self.layers.len() {
             let h = self.model.hidden;
             let mean = |span: &Range<usize>| mean(&s.x[span.start * h..span.end * h], h);
             means.push(Arc::new(self.spans.iter().flat_map(mean).collect()));
