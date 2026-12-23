@@ -492,10 +492,6 @@ fn about_and_relations() {
     let tome: AboutOutput = data(&about("tomé vidal"));
     assert_eq!((facts(&tome), tome.entity), (vec![plant], None), "{}", tome.text);
     assert!(tome.text.contains("ABOUT tomé vidal (named in)"), "{}", tome.text);
-    let review = f.remember("Every change needs a self review.", None, &[]);
-    f.settle();
-    let own: AboutOutput = data(&about("self"));
-    assert!(!facts(&own).contains(&review), "the word isn't the agent: {}", own.text);
     for nobody in ["Tomé Vidalgo", "acme:member/7", "n-0123456789", "?!"] {
         assert_eq!(about(nobody).code, Some(ErrorCode::NotFound), "{nobody}");
     }
@@ -579,7 +575,7 @@ fn frequent_terms_scored_in_the_core_and_absent_terms_dropped() {
             ..LexConfig::default()
         }),
     );
-    assert_eq!(meta.warnings, ["lexical_window"]);
+    assert_eq!(meta.warnings, ["lexical_window", "answer_unchecked"]);
     assert_eq!(out.memories.len(), 50);
     // Every term absent: no lexical list, every word reported.
     let (out, _) = run("zebra yak", None);

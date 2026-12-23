@@ -381,7 +381,7 @@ impl Call<'_> {
         self.read(agent, "recall");
         let elapsed = started.elapsed().as_secs_f64() * 1e3;
         out["elapsed_ms"] = json!((elapsed * 100.0).round() / 100.0);
-        for key in ["abstain_reason", "degraded", "truncated", "dropped", "tokens"] {
+        for key in ["abstain_reason", "degraded", "warnings", "truncated", "dropped", "tokens"] {
             out[key] = meta[key].clone();
         }
         Ok(Response::json(200, &out))
