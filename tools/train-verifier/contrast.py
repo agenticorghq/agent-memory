@@ -9,8 +9,8 @@ optional part of the statement. So the same question meets a memory that answers
 nor the wording of the question tells the two apart, only whether the answer is there.
 
 The questions of `open_data.py` give more of the same from news. Everything else that the verifier does (kinds of query, two
-memories with each other, comparisons of events) is kept: there the answers of the verifier that training starts from
-are the ones to learn. The word vectors stay as they are. `answerability/dev.txt`, `banks-dev.txt`, `phrases-dev.txt`
+memories with each other, comparisons of events) is kept with some of the pairs of `start.py`. Where a pair has no label, the answer of
+the verifier that training starts from is the one to learn. The word vectors stay as they are. `answerability/dev.txt`, `banks-dev.txt`, `phrases-dev.txt`
 and `intent-dev.txt` are only used to measure, and no persona or benchmark file is read.
 """
 
@@ -235,21 +235,22 @@ def sentences(rows, count: int, rng: random.Random):
 
 
 def kept(langs, items, public, scale: float, rng: random.Random):
-    """What the verifier does besides telling whether a memory answers a question."""
+    """What the verifier does besides telling whether a memory answers a question. Where there is a label, it counts."""
     n = lambda k: int(k * scale)
     events, kinds = task.comparisons(langs, task.NAMES, n(60), rng)
     asked = task.intents(langs, items, public, kinds, rng)
-    out = rng.sample(asked, min(len(asked), n(48000)))
-    for rows in public:
-        out += task.statement_pairs(rows, n(16000) // len(public), rng)
-    out += base.generate_synthetic_memory_pairs(rng, n(15000)) + base.generate_entity_bank_qa_calibration(rng, n(12000))
-    for r in rng.sample(open_data.multi_nli(), n(12000)):
-        out.append(rng.sample([r["premise"][:360], r["hypothesis"]], 2))
+    out = rng.sample(asked, min(len(asked), n(48000))) + events + phrases(langs, items, n(15000), rng)
+    out += base.generate_synthetic_memory_pairs(rng, n(30000)) + base.generate_entity_bank_qa_calibration(rng, n(12000))
+    out += task.nli(open_data.entailment("en"), n(24000), rng)
     if langs != ["en"]:
-        out += base.generate_multilingual_memory_pairs(rng, n(15000))
+        out += base.generate_multilingual_memory_pairs(rng, n(30000))
+        for lang in [*langs[1:], *open_data.others()]:
+            out += task.nli(open_data.entailment(lang), n(12000 if lang in langs else 3000), rng)
     related = slots.pairs(slots.subjects(Path(slots.__file__).with_name("slots.txt")))
-    out += rng.sample(related, min(len(related), n(24000)))
-    rows = [(r[0], r[1], OWN) for r in out] + events + phrases(langs, items, n(15000), rng)
+    alike = rng.sample(related, min(len(related), n(24000)))
+    for rows in public:
+        alike += task.statement_pairs(rows, n(16000) // len(public), rng)
+    rows = out + [(r[0], r[1], OWN) for r in alike]
     return [r for r in rows if r[0].strip() and r[1].strip()]
 
 
@@ -305,8 +306,8 @@ def main():
     ap.add_argument("--lang", default="en,es,pt", help="en trains on English only")
     ap.add_argument("--copies", type=int, default=6, help="times each statement is used, with other names and answers")
     ap.add_argument("--questions", type=int, default=15000, help="questions of `open_data.py`, shared by the languages")
-    ap.add_argument("--across", type=float, default=0.5, help="pairs across languages, as a share of those within one")
-    ap.add_argument("--kept", type=float, default=0.15, help="share of the pairs that `distill.py` uses for the other tasks")
+    ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
+    ap.add_argument("--kept", type=float, default=0.15, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--batch-size", type=int, default=48)
@@ -342,7 +343,7 @@ def main():
     public = {l: open_data.questions(l) for l in langs}
     share = args.questions // len(langs)
     parts = {
-        "memories": contrasted(list(memories(english_memories(langs))), args.copies, rng),
+        "memories": examples(langs, args.copies, rng),
         "questions": [r for l in langs for r in passages(public[l], share, rng) + sentences(public[l], share, rng)],
         "statements": task.handwritten(items, task.NAMES, 2, rng),
         "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, 4, rng),
@@ -350,11 +351,6 @@ def main():
     }
     if multi:
         other = [(a, b) for a in langs for b in langs if a != b]
-        for (asked, stored), groups in across(task.HERE / "memories-across.txt", langs).items():
-            copies = args.copies if asked == stored else round(args.copies * args.across)
-            if asked == stored == "en":
-                continue  # They are among those above.
-            parts["memories"] += contrasted(groups, copies, rng, asked)
         for asked, stored in other:
             rows = task.asked_in(public[stored], public[asked])
             n = int(args.questions * args.across) // len(other)
