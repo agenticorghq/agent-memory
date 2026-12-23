@@ -115,6 +115,11 @@ def gather(langs, scale: float, rng: random.Random):
     parts = {"one person": banks(items, n(110000), rng), "handwritten": asked(task.handwritten(items, task.NAMES, n(12), rng), rng)}
     others = {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}
     parts["of a kind"] = asked(task.siblings(langs, task.NAMES, others, n(8), rng), rng)
+    if multi:
+        groups = task.translated(items)
+        rows = [r for group in groups.values() for r in task.handwritten(group, task.NAMES, n(6), rng)]
+        parts["across languages"] = asked(rows + task.siblings_across(task.NAMES, n(24), rng), rng)
+        parts["one person"] += [r for group in groups.values() for r in banks(group, n(40000) // len(groups), rng)]
     events, kinds = task.comparisons(langs, task.NAMES, n(40), rng)
     parts["two events"] = [r[:2] for r in events]
     sources = [("rajpurkar/squad_v2", None)]
@@ -126,6 +131,10 @@ def gather(langs, scale: float, rng: random.Random):
         got = task.cut_answers(rows, share(40000), rng) + task.near_misses(rows, share(32000), rng) + task.renamed(rows, share(24000), rng)
         parts["public questions"] = parts.get("public questions", []) + asked(got, rng)
         parts["public statements"] = parts.get("public statements", []) + [r[:2] for r in task.statement_pairs(rows, share(16000), rng)]
+    for a, b in [(a, b) for a in langs for b in langs if a != b]:
+        rows = task.across_languages(a, b)
+        got = task.cut_answers(rows, n(4000), rng) + task.near_misses(rows, n(3200), rng) + task.renamed(rows, n(2400), rng)
+        parts["public questions across languages"] = parts.get("public questions across languages", []) + asked(got, rng)
     parts["kinds of query"] = [r[:2] for r in task.intents(langs, items, public, kinds, rng)]
     made = base.generate_synthetic_memory_pairs(rng, n(15000)) + base.generate_entity_bank_qa_calibration(rng, n(12000))
     if multi:

@@ -1,0 +1,180 @@
+# Rosalind
+en | Rosalind restores church organs and is based in Lincoln.
++ What does Rosalind do for a living? | ¿A qué se dedica Rosalind? | Com o que a Rosalind trabalha?
++ which city is Rosalind based in | en qué ciudad tiene su base Rosalind | em que cidade a Rosalind fica
+- Which church is Rosalind working in now? | ¿En qué iglesia trabaja ahora Rosalind? | Em qual igreja a Rosalind está trabalhando agora?
+- How long does Rosalind need for one organ? | ¿Cuánto tarda Rosalind con un órgano? | Quanto tempo a Rosalind leva para fazer um órgão?
+# Kofi
+en | Kofi applied for a fishing licence for the upper lake.
++ What did Kofi apply for? | ¿Qué solicitó Kofi? | O que o Kofi solicitou?
++ Where would Kofi like to fish? | ¿Dónde le gustaría pescar a Kofi? | Onde o Kofi gostaria de pescar?
+- Was Kofi given the fishing licence? | ¿Le dieron a Kofi la licencia de pesca? | O Kofi recebeu a licença de pesca?
+- how much is the fishing licence | cuánto cuesta la licencia de pesca | quanto custa a licença de pesca
+# Henrike
+en | Henrike wants error messages to say what to do next, without jokes.
++ How should error messages be written for Henrike? | ¿Cómo hay que escribir los mensajes de error para Henrike? | Como devo escrever as mensagens de erro para a Henrike?
++ Would Henrike like a funny error message? | ¿Le gustaría a Henrike un mensaje de error gracioso? | A Henrike gostaria de uma mensagem de erro engraçada?
+- Which error message did Henrike complain about? | ¿De qué mensaje de error se quejó Henrike? | De qual mensagem de erro a Henrike reclamou?
+- who translates Henrike's error messages | quién traduce los mensajes de error de Henrike | quem traduz as mensagens de erro da Henrike
+# Alistair
+en | Alistair paid the plasterer 1,150 pounds in cash.
++ How much did Alistair give the plasterer? | ¿Cuánto le pagó Alistair al yesero? | Quanto o Alistair pagou ao gesseiro?
++ how did Alistair pay the plasterer | cómo le pagó Alistair al yesero | como o Alistair pagou o gesseiro
+- Which room did the plasterer do for Alistair? | ¿Qué habitación le hizo el yesero a Alistair? | Que cômodo o gesseiro fez para o Alistair?
+- What is the plasterer's name? | ¿Cómo se llama el yesero? | Como se chama o gesseiro?
+# Meera
+en | Meera's ingest job restarts itself whenever the queue passes 50,000 messages.
++ When does Meera's ingest job restart? | ¿Cuándo se reinicia el proceso de ingesta de Meera? | Quando o job de ingestão da Meera reinicia?
++ What happens when the queue goes over 50,000 messages? | ¿Qué pasa cuando la cola supera los 50.000 mensajes? | O que acontece quando a fila passa de 50 mil mensagens?
+- How many messages are in Meera's queue now? | ¿Cuántos mensajes hay ahora en la cola de Meera? | Quantas mensagens há agora na fila da Meera?
+- which language is the ingest job written in | en qué lenguaje está escrito el proceso de ingesta | em que linguagem o job de ingestão foi escrito
+# Casper
+en | Casper gave up coffee after the doctor warned him about his blood pressure.
++ Why did Casper stop drinking coffee? | ¿Por qué dejó Casper el café? | Por que o Casper parou de tomar café?
++ can I offer Casper an espresso | puedo ofrecerle un café a Casper | posso oferecer um cafezinho ao Casper
+- What is Casper's blood pressure? | ¿Qué tensión tiene Casper? | De quanto é a pressão do Casper?
+- What does Casper drink in the morning now? | ¿Qué bebe ahora Casper por la mañana? | O que o Casper bebe de manhã agora?
+# Yewande
+en | Yewande's flight to Accra was pushed back to Thursday evening.
++ When does Yewande fly to Accra? | ¿Cuándo vuela Yewande a Acra? | Quando a Yewande viaja para Acra?
++ where is Yewande flying to | adónde vuela Yewande | para onde a Yewande vai de avião
+- Why was Yewande's flight delayed? | ¿Por qué se retrasó el vuelo de Yewande? | Por que o voo da Yewande atrasou?
+- Which airline is Yewande flying with? | ¿Con qué aerolínea vuela Yewande? | Por qual companhia aérea a Yewande viaja?
+# Ruairi
+en | Ruairi never lends out his hand tools, not even to family.
++ Does Ruairi lend his tools to relatives? | ¿Les presta Ruairi sus herramientas a los familiares? | O Ruairi empresta as ferramentas para parentes?
++ What does Ruairi refuse to lend? | ¿Qué se niega a prestar Ruairi? | O que o Ruairi se recusa a emprestar?
+- Where does Ruairi keep his hand tools? | ¿Dónde guarda Ruairi sus herramientas? | Onde o Ruairi guarda as ferramentas?
+- who broke one of Ruairi's tools | quién rompió una herramienta de Ruairi | quem quebrou uma ferramenta do Ruairi
+# Signe
+en | Signe took a sample of the paint from the nursery wall to the lab.
++ What did Signe bring to the lab? | ¿Qué llevó Signe al laboratorio? | O que a Signe levou ao laboratório?
++ Which wall does Signe's paint sample come from? | ¿De qué pared es la muestra de pintura de Signe? | De que parede é a amostra de tinta da Signe?
+- Is there lead in the nursery paint? | ¿Tiene plomo la pintura del cuarto de los niños? | A tinta do quarto das crianças tem chumbo?
+- when will Signe get the lab results | cuándo tendrá Signe los resultados del laboratorio | quando a Signe recebe os resultados do laboratório
+# Barnaby
+en | Barnaby replaced the pub quiz with a weekly folk session.
++ What did Barnaby put in place of the pub quiz? | ¿Qué puso Barnaby en lugar del concurso del pub? | O que o Barnaby colocou no lugar do quiz do pub?
++ How often is Barnaby's folk session? | ¿Cada cuánto es la sesión de folk de Barnaby? | Com que frequência acontece a sessão de folk do Barnaby?
+- On which day is the folk session? | ¿Qué día es la sesión de folk? | Em que dia é a sessão de folk?
+- how many people came to the first folk session | cuánta gente fue a la primera sesión de folk | quantas pessoas foram à primeira sessão de folk
+# Maricarmen
+es | Maricarmen dirige un coro de jubilados en Teruel.
++ What does Maricarmen conduct? | ¿Qué dirige Maricarmen? | O que a Maricarmen rege?
++ in which city is Maricarmen's choir | en qué ciudad está el coro de Maricarmen | em que cidade fica o coral da Maricarmen
+- How many singers are in Maricarmen's choir? | ¿Cuántos cantantes hay en el coro de Maricarmen? | Quantos cantores há no coral da Maricarmen?
+- When is the choir's next concert? | ¿Cuándo es el próximo concierto del coro? | Quando é o próximo concerto do coral?
+# Fermín
+es | Fermín reclamó a la compañía eléctrica por una factura duplicada.
++ Who did Fermín complain to? | ¿A quién reclamó Fermín? | A quem o Fermín reclamou?
++ What was wrong with Fermín's electricity bill? | ¿Qué problema tenía la factura de la luz de Fermín? | Qual era o problema da conta de luz do Fermín?
+- Did the electricity company refund Fermín? | ¿Le devolvió el dinero la compañía eléctrica a Fermín? | A companhia elétrica devolveu o dinheiro ao Fermín?
+- how much was Fermín's bill | de cuánto era la factura de Fermín | de quanto era a conta do Fermín
+# Nuria
+es | Nuria pide que las actas de las reuniones se envíen el mismo día.
++ When does Nuria want the meeting minutes sent? | ¿Cuándo quiere Nuria que se envíen las actas? | Quando a Nuria quer que as atas sejam enviadas?
++ Is it fine for Nuria if the minutes go out two days later? | ¿Le parece bien a Nuria que las actas salgan dos días después? | Tudo bem para a Nuria se as atas saírem dois dias depois?
+- Who writes the minutes for Nuria? | ¿Quién escribe las actas para Nuria? | Quem escreve as atas para a Nuria?
+- what was decided at Nuria's last meeting | qué se decidió en la última reunión de Nuria | o que foi decidido na última reunião da Nuria
+# Ildefonso
+es | Ildefonso se rompió la muñeca esquiando en Formigal.
++ How did Ildefonso break his wrist? | ¿Cómo se rompió la muñeca Ildefonso? | Como o Ildefonso quebrou o pulso?
++ where did Ildefonso have the accident | dónde tuvo el accidente Ildefonso | onde o Ildefonso sofreu o acidente
+- When will they take off Ildefonso's cast? | ¿Cuándo le quitan la escayola a Ildefonso? | Quando vão tirar o gesso do Ildefonso?
+- Did Ildefonso need surgery on his wrist? | ¿Tuvieron que operar de la muñeca a Ildefonso? | O Ildefonso precisou operar o pulso?
+# Araceli
+es | La tienda en línea de Araceli tiene un tiempo límite de pago de 12 minutos.
++ How long do customers have to pay in Araceli's online shop? | ¿Cuánto tiempo hay para pagar en la tienda en línea de Araceli? | Quanto tempo se tem para pagar na loja on-line da Araceli?
++ What is the payment timeout in Araceli's shop? | ¿Cuál es el tiempo límite de pago en la tienda de Araceli? | Qual é o tempo limite de pagamento na loja da Araceli?
+- What does Araceli sell in her shop? | ¿Qué vende Araceli en su tienda? | O que a Araceli vende na loja?
+- which payment provider does Araceli use | qué pasarela de pago usa Araceli | que gateway de pagamento a Araceli usa
+# Baldomero
+es | Baldomero convirtió el garaje en un estudio de cerámica.
++ What did Baldomero turn the garage into? | ¿En qué convirtió Baldomero el garaje? | Em que o Baldomero transformou a garagem?
++ Where is Baldomero's pottery studio? | ¿Dónde está el estudio de cerámica de Baldomero? | Onde fica o ateliê de cerâmica do Baldomero?
+- how much did the conversion of the garage cost Baldomero | cuánto le costó a Baldomero la obra del garaje | quanto custou ao Baldomero a reforma da garagem
+- Where does Baldomero park now? | ¿Dónde aparca ahora Baldomero? | Onde o Baldomero estaciona agora?
+# Encarna
+es | Encarna se hizo una prueba de alergia al níquel el martes.
++ What test did Encarna have on Tuesday? | ¿Qué prueba se hizo Encarna el martes? | Que exame a Encarna fez na terça-feira?
++ when was Encarna tested for a nickel allergy | cuándo se hizo Encarna la prueba del níquel | quando a Encarna fez o teste de níquel
+- Is Encarna allergic to nickel? | ¿Es alérgica Encarna al níquel? | A Encarna é alérgica a níquel?
+- Which doctor ordered Encarna's test? | ¿Qué médico le mandó la prueba a Encarna? | Que médico pediu o exame da Encarna?
+# Leandro
+es | Leandro conduce el autobús escolar de la ruta 6.
++ Which route does Leandro drive? | ¿Qué ruta hace Leandro? | Que linha o Leandro faz?
++ What kind of vehicle does Leandro drive? | ¿Qué tipo de vehículo conduce Leandro? | Que tipo de veículo o Leandro dirige?
+- How many children ride on Leandro's bus? | ¿Cuántos niños van en el autobús de Leandro? | Quantas crianças vão no ônibus do Leandro?
+- who drove route 6 before Leandro | quién hacía la ruta 6 antes de Leandro | quem fazia a linha 6 antes do Leandro
+# Purificación
+es | Purificación no quiere que la llamen «Puri» en los correos formales.
++ How should I not address Purificación in a formal email? | ¿Cómo no debo llamar a Purificación en un correo formal? | Como não devo chamar a Purificación num e-mail formal?
++ can I write «Dear Puri» in an official email | puedo escribir «Estimada Puri» en un correo oficial | posso escrever «Prezada Puri» num e-mail oficial
+- What is Purificación's surname? | ¿Cómo se apellida Purificación? | Qual é o sobrenome da Purificación?
+- What is Purificación's email address? | ¿Cuál es el correo de Purificación? | Qual é o e-mail da Purificación?
+# Abundio
+es | Abundio guarda el testamento en la caja fuerte de la notaría.
++ Where does Abundio keep his will? | ¿Dónde guarda Abundio el testamento? | Onde o Abundio guarda o testamento?
++ What does Abundio have in the notary's safe? | ¿Qué tiene Abundio en la caja fuerte de la notaría? | O que o Abundio tem no cofre do cartório?
+- Who inherits from Abundio? | ¿Quién hereda de Abundio? | Quem são os herdeiros do Abundio?
+- when did Abundio sign his will | cuándo firmó Abundio el testamento | quando o Abundio assinou o testamento
+# Benedita
+pt | A Benedita conserta sanfonas em Campina Grande.
++ What does Benedita repair? | ¿Qué repara Benedita? | O que a Benedita conserta?
++ in which city does Benedita work | en qué ciudad trabaja Benedita | em que cidade a Benedita trabalha
+- How much does Benedita charge for a repair? | ¿Cuánto cobra Benedita por una reparación? | Quanto a Benedita cobra por um conserto?
+- Who taught Benedita the trade? | ¿Quién le enseñó el oficio a Benedita? | Quem ensinou o ofício à Benedita?
+# Lourival
+pt | O Lourival pediu à prefeitura a poda da mangueira da calçada.
++ What did Lourival ask the city hall to do? | ¿Qué pidió Lourival al ayuntamiento? | O que o Lourival pediu à prefeitura?
++ Which tree does Lourival want pruned? | ¿Qué árbol quiere podar Lourival? | Que árvore o Lourival quer que podem?
+- Has the city hall pruned Lourival's tree? | ¿Ya podó el ayuntamiento el árbol de Lourival? | A prefeitura já podou a árvore do Lourival?
+- how tall is the mango tree | cuánto mide el árbol de mango | qual é a altura da mangueira
+# Zuleica
+pt | A Zuleica quer que os commits sejam escritos em inglês, no imperativo.
++ In what language should I write commits for Zuleica? | ¿En qué idioma escribo los commits para Zuleica? | Em que idioma escrevo os commits para a Zuleica?
++ Which verb form does Zuleica want in commits? | ¿Qué forma verbal quiere Zuleica en los commits? | Que forma verbal a Zuleica quer nos commits?
+- How many commits did Zuleica make this week? | ¿Cuántos commits hizo Zuleica esta semana? | Quantos commits a Zuleica fez esta semana?
+- which editor does Zuleica use | qué editor usa Zuleica | que editor a Zuleica usa
+# Clodoaldo
+pt | O Clodoaldo fotografou o eclipse do telhado do hotel.
++ What did Clodoaldo photograph? | ¿Qué fotografió Clodoaldo? | O que o Clodoaldo fotografou?
++ where did Clodoaldo take the pictures of the eclipse from | desde dónde fotografió Clodoaldo el eclipse | de onde o Clodoaldo fotografou o eclipse
+- Which camera did Clodoaldo use for the eclipse? | ¿Qué cámara usó Clodoaldo para el eclipse? | Que câmera o Clodoaldo usou no eclipse?
+- What is the hotel called? | ¿Cómo se llama el hotel? | Como se chama o hotel?
+# Neusa
+pt | O backup da Neusa falhou porque o disco externo estava cheio.
++ Why did Neusa's backup fail? | ¿Por qué falló la copia de seguridad de Neusa? | Por que o backup da Neusa falhou?
++ What was wrong with Neusa's external drive? | ¿Qué le pasaba al disco externo de Neusa? | Qual era o problema do disco externo da Neusa?
+- How big is Neusa's external drive? | ¿Qué capacidad tiene el disco externo de Neusa? | Qual é a capacidade do disco externo da Neusa?
+- when was Neusa's last good backup | cuándo fue la última copia de seguridad correcta de Neusa | quando foi o último backup da Neusa que deu certo
+# Epaminondas
+pt | O Epaminondas trocou o plano de saúde pelo da cooperativa médica.
++ Which health plan does Epaminondas have now? | ¿Qué seguro médico tiene ahora Epaminondas? | Que plano de saúde o Epaminondas tem agora?
++ what did Epaminondas change | qué cambió Epaminondas | o que o Epaminondas trocou
+- How much does Epaminondas pay for the health plan? | ¿Cuánto paga Epaminondas por el seguro médico? | Quanto o Epaminondas paga pelo plano de saúde?
+- Which insurer did Epaminondas have before? | ¿Qué aseguradora tenía antes Epaminondas? | Que operadora o Epaminondas tinha antes?
+# Marlene
+pt | A Marlene marcou o batizado da neta para o primeiro domingo de agosto.
++ When is the christening of Marlene's granddaughter? | ¿Cuándo es el bautizo de la nieta de Marlene? | Quando é o batizado da neta da Marlene?
++ What is happening on the first Sunday in August? | ¿Qué hay el primer domingo de agosto? | O que vai acontecer no primeiro domingo de agosto?
+- What is Marlene's granddaughter called? | ¿Cómo se llama la nieta de Marlene? | Como se chama a neta da Marlene?
+- in which church is the christening | en qué iglesia es el bautizo | em que igreja vai ser o batizado
+# Adamastor
+pt | O Adamastor faz queijo de cabra e vende na feira de sábado.
++ What does Adamastor sell at the market? | ¿Qué vende Adamastor en el mercado? | O que o Adamastor vende na feira?
++ On which day does Adamastor sell his cheese? | ¿Qué día vende Adamastor el queso? | Em que dia o Adamastor vende o queijo?
+- How many goats does Adamastor have? | ¿Cuántas cabras tiene Adamastor? | Quantas cabras o Adamastor tem?
+- how much is Adamastor's cheese | cuánto cuesta el queso de Adamastor | quanto custa o queijo do Adamastor
+# Guiomar
+pt | A Guiomar só aceita visitas com hora marcada.
++ Can I drop by Guiomar's without an appointment? | ¿Puedo pasar a ver a Guiomar sin cita? | Posso passar na casa da Guiomar sem marcar?
++ What do I need in order to visit Guiomar? | ¿Qué necesito para visitar a Guiomar? | De que preciso para visitar a Guiomar?
+- When is Guiomar's next visitor coming? | ¿Cuándo llega la próxima visita de Guiomar? | Quando chega a próxima visita da Guiomar?
+- where does Guiomar live | dónde vive Guiomar | onde a Guiomar mora
+# Tibúrcio
+pt | O Tibúrcio perdeu o crachá no estacionamento do estádio.
++ What did Tibúrcio lose? | ¿Qué perdió Tibúrcio? | O que o Tibúrcio perdeu?
++ Where did Tibúrcio lose his badge? | ¿Dónde perdió Tibúrcio la credencial? | Onde o Tibúrcio perdeu o crachá?
+- Did anyone find Tibúrcio's badge? | ¿Encontró alguien la credencial de Tibúrcio? | Alguém achou o crachá do Tibúrcio?
+- which match was Tibúrcio at | en qué partido estuvo Tibúrcio | em que jogo o Tibúrcio estava
