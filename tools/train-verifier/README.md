@@ -61,6 +61,10 @@ python average.py <out dir> <start> <a> <b>
 One run answers fewer questions without knowing but also declines a few more of the known ones. The mean with the verifier
 that it started from keeps about half of the gain and declines no more than the start.
 
+People name a thing in full once and then in short. Public questions repeat the words of their text, so a verifier trained only
+on them refuses "The course that Marek signed up for starts on Monday" for "When does the photography course start?". `mentions.txt` teaches
+this: the same question with the short name, with the name of another thing of the kind, and with something else said about the right one.
+
 For Spanish and Portuguese there are `memories-across.txt`, 243 of the statements translated for this, and `memories-auto.txt`, the
 others translated by machine; both also ask in one language about the statement in another. `memories-multi.txt` is `memories.txt` without
 what comes too close to a sealed question across languages.
@@ -79,6 +83,7 @@ learned from. Public data are in `open_data.py`.
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
 | The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
 | Statements with open questions and the sentences that answer them | `answerability/memories.txt`, `memories-multi.txt`, `memories-across.txt`, written for this; `memories-auto.txt`, translated by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| Things named in full and then in short ("the photography course", "the course"), with what is said about each | `answerability/mentions.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |
 | Queries of every kind, 14 languages | `answerability/intent.txt`, written for this | this repository's |
@@ -90,7 +95,7 @@ learned from. Public data are in `open_data.py`.
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
 | News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a

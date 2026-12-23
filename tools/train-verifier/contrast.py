@@ -100,11 +100,65 @@ def examples(langs, copies: float, rng: random.Random):
     """The pairs of all statements in `langs`. Fewer copies of those across languages, and fewest of what a machine translated."""
     n = lambda share: max(1, round(copies * share))
     out = contrasted(list(memories(english_memories(langs))), n(1), rng)
+    out += mentions(task.HERE / "mentions.txt", langs, n(3), rng)
     if langs != ["en"]:
         for name, within, apart in (("memories-across.txt", 1, 0.6), ("memories-auto.txt", 0.4, 0.2)):
             for (asked, stored), groups in across(task.HERE / name, langs).items():
                 if (asked, stored) != ("en", "en"):  # These are among those above.
                     out += contrasted(groups, n(within if asked == stored else apart), rng, asked)
+    return out
+
+
+# Spanish and Portuguese join a preposition and the article after it.
+JOINED = [
+    (re.compile(rf"\b({a}) ({b}) ", re.I), c)
+    for a, b, c in (
+        ("de", "el", "del"), ("a", "el", "al"),
+        ("de", "o", "do"), ("de", "a", "da"), ("de", "os", "dos"), ("de", "as", "das"),
+        ("em", "o", "no"), ("em", "a", "na"), ("em", "os", "nos"), ("em", "as", "nas"),
+        ("a", "o", "ao"), ("a", "a", "à"), ("a", "os", "aos"), ("a", "as", "às"),
+        ("por", "o", "pelo"), ("por", "a", "pela"), ("por", "os", "pelos"), ("por", "as", "pelas"),
+    )
+]  # fmt: skip
+
+
+def mentions(path: Path, langs, copies: int, rng: random.Random):
+    """A thing named in full in the question and in short in the memory, which still answers, and memories about another
+    thing of the kind or with the other statement, which don't. Half of the pairs are answered. In several languages, some of the
+    questions are in another one than the memory."""
+    out = []
+    for block in path.read_text().split("\n\n"):
+        of = {}
+        for line in block.splitlines():
+            if line and not line.startswith("#"):
+                lang, names, *parts = line.split(" | ")
+                of.setdefault(lang, []).append((names.split("; "), [(parts[k], parts[k + 1].split("; ")) for k in (0, 2)]))
+        here = [l for l in of if l in langs]
+        for lang, i in [(l, i) for l in here for i in range(len(of[l])) for _ in range(copies)]:
+            stored = lang if len(here) < 2 or rng.random() < 0.75 else rng.choice([l for l in here if l != lang])
+            n, m = (name if rng.random() < 0.5 else name.split()[0] for name in rng.sample(task.NAMES, 2))
+
+            def said(text, l, thing):
+                text = text.replace("{X}", of[l][i][0][thing])
+                if l != "en":
+                    for apart, joined in JOINED:
+                        text = apart.sub(lambda g: (joined[0].upper() if g[1][0].isupper() else joined[0]) + joined[1:] + " ", text)
+                text = text.replace("{N}", n).replace("{M}", m)
+                return re.sub(r"\w", lambda g: g[0].upper(), text, count=1)
+
+            full, short, other = range(3)
+            for k in (0, 1):
+                asked = of[lang][i][1][k][1]
+                q, named = rng.choice(asked), rng.choice([q for q in asked if "{X}" in q])
+                right, wrong = of[stored][i][1][k][0], of[stored][i][1][1 - k][0]
+                out += [
+                    (said(q, lang, full), said(right, stored, short), SUPPORTS),
+                    (said(q, lang, full), said(wrong, stored, short), ABSENT),
+                    (said(q, lang, full), said(right, stored, full), SUPPORTS)
+                    if rng.random() < 0.5
+                    else (said(q, lang, short), said(right, stored, full), SUPPORTS),
+                    (said(named, lang, full), said(right, stored, other), ABSENT),
+                ]
     return out
 
 
@@ -328,6 +382,7 @@ def main():
     dev = [i for i in task.read_items(task.HERE / "dev.txt") if i[0] in langs]
     checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
     checks["phrases"] = phrases(langs, dev, 900, random.Random(4), "phrases-dev.txt")
+    checks["mentions"] = mentions(task.HERE / "mentions-dev.txt", langs, 2, random.Random(5))
     pool = base.generate_disjoint_supersedes_eval(random.Random(1041)) + (base.generate_disjoint_multilingual_eval(random.Random(2041)) if multi else [])
 
     def evaluate():
