@@ -50,7 +50,7 @@ def gather(langs, scale: float, rng: random.Random):
     queries = task.intents(langs, items, public, kinds, rng)
     english = public[0]
     rows = {
-        "memories": contrast.contrasted(list(contrast.memories(task.HERE / "memories.txt")), n(5), rng),
+        "memories": contrast.contrasted(list(contrast.memories(contrast.english_memories(langs))), n(5), rng),
         "statements": task.handwritten(items, task.NAMES, n(6), rng),
         "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, n(6), rng),
         "two events": events,
@@ -66,6 +66,9 @@ def gather(langs, scale: float, rng: random.Random):
             r for l in ["es", "pt", *open_data.others()] for r in task.nli(open_data.entailment(l), n(12000 if l in langs else 3000), rng)
         ]
         rows["made memories"] += base.generate_multilingual_memory_pairs(rng, n(16000))
+        for (a, b), groups in contrast.across(task.HERE / "memories-across.txt", langs).items():
+            if (a, b) != ("en", "en"):  # those are among the others
+                rows["memories"] += contrast.contrasted(groups, n(5) if a == b else n(3), rng, a)
         rows["across languages"] = [r for group in task.translated(items).values() for r in task.handwritten(group, task.NAMES, n(3), rng)]
         rows["across languages"] += task.siblings_across(task.NAMES, n(6), rng)
         for a, b in [(a, b) for a in langs for b in langs if a != b]:
@@ -116,7 +119,7 @@ def main():
 
     def evaluate():
         out = {k: task.report(k, model, tok, rows) for k, rows in checks.items()}
-        out["banks"] = contrast.ask_banks(model, tok, task.HERE / "banks-dev.txt")
+        out |= {k: contrast.ask_banks(k, model, tok, sets) for k, sets in contrast.bank_checks(langs != ["en"]).items()}
         out |= {k: task.relations(k, model, tok, rows) for k, rows in pools.items()}
         out["intent"] = task.kinds(model, tok, list(task.intent_dev(langs)))
         return out
