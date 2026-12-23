@@ -67,8 +67,9 @@
   than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
   English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.
 - **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
-  agents. There the memory that answers comes first for only 44 of 80 searches, 20 of 40 searches without an answer get one, and the new background
-  comparison (#56) takes 5 to 11 of 80 for conflicts that aren't there. On the 352 other checks `verifier-v5-multilingual` passes 244.
+  agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (35), 20 of 40 searches without
+  an answer get one, and the new background comparison (#56) takes 5 or 6 of 80 for conflicts that aren't there. On the 352 other checks
+  `verifier-v5-multilingual` passes 259 (244).
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 8 to 21 s for a long
   agent turn, from 60 to 129, and 2 to 4 s for a short talk, on one low-priority thread. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
