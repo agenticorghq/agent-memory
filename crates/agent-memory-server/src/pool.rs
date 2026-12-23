@@ -9,6 +9,8 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use agent_memory_core::runtime::workers::join_by;
+
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -52,13 +54,11 @@ impl Pool {
         }
     }
 
-    /// Stops accepting jobs, lets the queued ones run and joins the workers.
-    pub fn shutdown(&self) {
+    /// Stops accepting jobs, lets the queued ones run and joins the workers, but doesn't wait beyond `until`.
+    pub fn shutdown(&self, until: Instant) {
         lock(&self.tx).take();
         let workers: Vec<_> = lock(&self.workers).drain(..).collect();
-        for w in workers {
-            let _ = w.join();
-        }
+        join_by(workers, until);
     }
 }
 
@@ -298,7 +298,7 @@ mod tests {
         pool.submit(move || {
             d.fetch_add(1, Ordering::SeqCst);
         });
-        pool.shutdown();
+        pool.shutdown(Instant::now() + Duration::from_secs(10));
         assert_eq!(*lock(&seen), (0..200).collect::<Vec<_>>());
         assert_eq!(done.load(Ordering::SeqCst), 1);
     }

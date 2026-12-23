@@ -66,6 +66,10 @@
 - **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
   agents. There the memory that answers comes first for only 44 of 80 searches, 20 of 40 searches without an answer get one, and the new background
   comparison (#56) takes 5 to 11 of 80 for conflicts that aren't there. On the 352 other checks `verifier-v5-multilingual` passes 244.
+- **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 8 to 21 s for a long
+  agent turn, from 60 to 129, and 2 to 4 s for a short talk, on one low-priority thread. The curator runs on our own integer kernels, and
+  `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
+  after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly the questions about older memories.
 - **Next:** publish the two verifiers together with the curator (`models-v2.2-alpha`). Then fewer answers that memory does not have:
   on the third blind set the checkers still answer 28 to 30 of 80 ordinary questions without an answer, and near misses are weaker
   than before ([numbers](docs/plans/v2.2-contrast-multilingual.md#result)). Both new ones have used up that set, so a later verifier

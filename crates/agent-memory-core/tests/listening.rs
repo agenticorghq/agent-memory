@@ -154,6 +154,11 @@ impl Bank {
     }
 
     fn hear(&self, turns: &[(&str, &str)]) {
+        self.capture(turns);
+        self.learn();
+    }
+
+    fn capture(&self, turns: &[(&str, &str)]) {
         let messages = turns.iter().map(|(role, text)| CapturedMessage {
             role: role.to_string(),
             text: text.to_string(),
@@ -172,6 +177,9 @@ impl Bank {
         };
         let _: CaptureOutput = call(&self.engine, &Caller::agent(AGENT, "dev"), "Capture", input);
         self.settle();
+    }
+
+    fn learn(&self) {
         distill::distill_pending(&self.engine, &AGENT.to_string()).unwrap();
         self.settle();
     }
@@ -211,6 +219,15 @@ fn what_was_just_said_closes_the_older_memory_it_replaces() {
     bank.remember("The mail server stands in the cellar.");
     bank.hear(&[("user", NEW)]);
     assert_eq!(bank.texts(), ["The mail server stands in the cellar.", NEW]);
+}
+
+#[test]
+fn a_conversation_that_is_read_late_closes_nothing_saved_after_it() {
+    let bank = Bank::new();
+    bank.capture(&[("user", NEW)]);
+    bank.remember(OLD);
+    bank.learn();
+    assert_eq!(bank.texts(), [OLD, NEW]);
 }
 
 #[test]

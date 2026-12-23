@@ -533,8 +533,8 @@ impl Engine {
     }
 
     /// Graceful shutdown of the stores, after the workers stopped (server and CLI §6.3).
-    pub fn shutdown(&self, agents: &[crate::storage::AgentId]) -> crate::write::maintain::ShutdownReport {
-        crate::write::maintain::shutdown(self, agents)
+    pub fn shutdown(&self) -> crate::write::maintain::ShutdownReport {
+        crate::write::maintain::shutdown(self)
     }
 
     pub fn lane_stats(&self) -> LaneStats {
