@@ -86,17 +86,20 @@ Recall's second reader has twice the layers of the others and starts from the em
 python people.py --models <translation models>                                  # once: notes and questions in three languages
 python start.py --base <granite-embedding-97m-multilingual-r2> --scale 0.35 --epochs 1 --lr 8e-5 --out <first>
 python start.py --base <first> --scale 0.65 --epochs 1 --lr 8e-5 --seed 6 --out <start>
-python contrast.py --base <start> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --out <full>
-python distill.py --teacher <full> --people --out <thin>
+python contrast.py --base <first> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --out <a>
+python contrast.py --base <start> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 21 --out <b>
+python distill.py --teacher <a> <b> --people --scale 0.8 --epochs 1 --out <thin>
 python deep.py <thin> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
 ```
 
-`people.py` has two sources. `answerability/people.txt` holds 307 people and teams with a few notes each, written for this: questions that a note answers, mostly in
+`people.py` has two sources. `answerability/people.txt` holds 379 people and teams with a few notes each, written for this: questions that a note answers, mostly in
 other words, and questions that the notes only seem to answer, each with its answer. `answerability/cases.jsonl` holds 1,600 more, written by Granite 4.1 3B from the
 examples in `memories.txt` and from single words. The same model with IBM's answerability adapter judged every question with every note, and
 only its clear verdicts are used.
 
-These examples helped the deep verifier most. The small one (6 layers) learned nothing lasting from them.
+These examples helped the deep verifier most. The small one (6 layers) learned nothing lasting from them. The longer basic training did not make `<b>` better than `<a>`
+(228 and 190 of 1,264 questions without an answer got one, with as many known ones declined), but the mean of their answers is better than both (164), so the thin copy learns
+from both. `<a>` was trained when 192 of the people and teams were written.
 
 ## The data
 

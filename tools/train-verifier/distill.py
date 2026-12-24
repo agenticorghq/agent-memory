@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Distill a verifier into a thinner one: the same layers, with fewer attention heads and feed-forward neurons.
 
-    distill.py --teacher <verifier> --out <dir> [--lang en] [--epochs 2]
+    distill.py --teacher <verifier> [<verifier> ...] --out <dir> [--lang en] [--epochs 2]
 
 The student starts as a copy of the teacher without the parts that the others can best make up for, and learns to give
 the teacher's answers. (Leaving out whole layers was tried first and lost much more.) No label is used, so a pair of
@@ -290,7 +290,7 @@ def keep(path: Path, state):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--teacher", required=True)
+    ap.add_argument("--teacher", required=True, nargs="+", help="the mean of their answers counts; the student starts as a copy of the first")
     ap.add_argument("--out", required=True)
     ap.add_argument("--start", help="a thinner copy to train further, in place of a new one")
     ap.add_argument("--width", type=int, default=512, help="neurons to keep in each feed-forward block")
@@ -309,9 +309,10 @@ def main():
     torch.manual_seed(args.seed)
     torch.set_flush_denormal(True)
     langs = args.lang.split(",")
-    tok = AutoTokenizer.from_pretrained(args.teacher)
+    first = Path(args.teacher[0])
+    tok = AutoTokenizer.from_pretrained(first)
     # "eager" attention: its backward pass takes half the time of the default one on a CPU.
-    teacher = load(args.teacher, attn_implementation="eager").requires_grad_(False)
+    teacher, *others = [load(d, attn_implementation="eager").requires_grad_(False) for d in args.teacher]
     student = load(args.start, attn_implementation="eager") if args.start else copy.deepcopy(teacher)
     for module in student.modules():
         if isinstance(module, torch.nn.Dropout):
@@ -340,7 +341,7 @@ def main():
         print("  against the teacher", out["against the teacher"], flush=True)
         return out
 
-    taught = answers(teacher)
+    taught = sum(answers(t) for t in (teacher, *others)) / len(args.teacher)
     print("teacher:")
     report = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "teacher": evaluate(teacher)}
     people = ()
@@ -387,6 +388,7 @@ def main():
             batch = task.pad(encoded, idx, tok.pad_token_id)
             with torch.no_grad():
                 goal, goals = run(teacher, batch, args.states > 0)
+                goal = sum((g.log_softmax(-1) for g in (goal, *(run(t, batch, False)[0] for t in others)))) / len(args.teacher)
             label = torch.tensor([rows[i][2] for i in idx])
             agreed = (label < 0) | (goal.argmax(-1) == label)
             sure = torch.full_like(goal, 0.0075).scatter_(1, label.clamp(min=0)[:, None], 0.97).log()
@@ -416,7 +418,7 @@ def main():
                 keep(args.checkpoint, state_at(order))
         print(f"after epoch {epoch + 1} ({time.time() - t0:.0f}s):")
         report["student"] = evaluate(student)
-        save(student, Path(args.teacher), Path(args.out), report)
+        save(student, first, Path(args.out), report)
         if args.checkpoint:
             keep(args.checkpoint, state_at(rng.getstate()))
 

@@ -150,6 +150,17 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 56 (2026-12-24): a second reading before Recall answers
+
+Recall answered @B4W@ of 128 questions that memory has no answer to. More training of the small verifier only traded these for known answers. A deeper one that
+reads the best memories again makes it @N4W@ ([how, and what it costs](plans/v2.2-deep-verifier.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-141 | **What is about to be returned is read twice.** The small verifier reads the candidates as before. A deeper one (`verifier-deep-v1`, 12 layers) then reads at most three of them again, those with a support of at least 5 %, and its verdict replaces the first one. So the cost doesn't grow with the memory. It has the embedder as its base and shares its word vectors and tokenizer, so there is no third vocabulary in memory. It is optional: without it, or when it is busy or late, the first verdict counts. In the background the small verifier goes on alone. |
+
+Rejected: a deeper verifier for all candidates (up to six per recall, twice the time), and another cutoff for the small one (each wrong answer less costs a known one).
+
 ## Round 55 (2026-12-23): recall in a small memory
 
 Agents with 5 to 30 memories got unrelated preferences first, `answerable` for everything, and nothing from `about`
