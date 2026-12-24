@@ -1,15 +1,20 @@
 //! What a distilled memory cites, and what forgetting a person in the same conversation does to it.
 #![forbid(unsafe_code)]
 
+use std::result::Result;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::model::enums::Kind;
-use agent_memory_core::pipeline::PipelineControl;
+use agent_memory_core::pipeline::{distill, PipelineControl};
 use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, SeqIds, VirtualClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::read::inspect::{Listing, Show};
+use agent_memory_core::storage::{
+    AgentId, ArchiveMode, Backend, Capabilities, CheckReport, NewStore, ReadTxn, Registry, SchemaVersion, Store, StoreError,
+    StoreErrorKind, StoreId, WriteOpts, WriteTxn,
+};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
@@ -25,7 +30,7 @@ struct Curator {
 }
 
 impl MemoryCurator for Curator {
-    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         if let Some(engine) = self.forget.get() {
             forget(engine);
         }
@@ -42,8 +47,12 @@ impl MemoryCurator for Curator {
 }
 
 fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I) -> Reply {
+    call_for(engine, A, caller, method, input)
+}
+
+fn call_for<I: Message>(engine: &Engine, bank: &str, caller: &Caller, method: &str, input: I) -> Reply {
     let meta = RequestMeta {
-        agent: A.into(),
+        agent: bank.into(),
         session: Some(Session {
             id: "s1".into(),
             ..Default::default()
@@ -88,11 +97,15 @@ fn engine(curator: Arc<dyn MemoryCurator>) -> Arc<Engine> {
 }
 
 fn engine_at(clock: Arc<VirtualClock>, curator: Arc<dyn MemoryCurator>) -> Arc<Engine> {
+    engine_on(Arc::new(MemoryBackend::new()), clock, curator)
+}
+
+fn engine_on(backend: Arc<dyn Backend>, clock: Arc<VirtualClock>, curator: Arc<dyn MemoryCurator>) -> Arc<Engine> {
     let cfg = EngineConfig {
         extract_jobs: true,
         ..Default::default()
     };
-    let engine = Arc::new(Engine::open(cfg, Arc::new(MemoryBackend::new()), clock, Arc::new(SeqIds::new(1))).with_curator(curator));
+    let engine = Arc::new(Engine::open(cfg, backend, clock, Arc::new(SeqIds::new(1))).with_curator(curator));
     let create = AgentCreateInput {
         agent_id: Some(A.into()),
         display_name: "Distill".into(),
@@ -111,6 +124,10 @@ fn said(role: &str, text: &str) -> CapturedMessage {
 }
 
 fn capture(engine: &Engine, messages: Vec<CapturedMessage>) {
+    capture_for(engine, A, messages);
+}
+
+fn capture_for(engine: &Engine, bank: &str, messages: Vec<CapturedMessage>) {
     let input = CaptureInput {
         events: vec![CaptureEvent {
             at: None,
@@ -118,7 +135,7 @@ fn capture(engine: &Engine, messages: Vec<CapturedMessage>) {
         }],
         hook: None,
     };
-    let _: CaptureOutput = agent(engine, "Capture", input);
+    call_for(engine, bank, &Caller::agent(bank, "dev_d"), "Capture", input);
 }
 
 fn learned(facts: Vec<&'static str>, forget_meanwhile: bool) -> Arc<Engine> {
@@ -148,7 +165,7 @@ fn learned(facts: Vec<&'static str>, forget_meanwhile: bool) -> Arc<Engine> {
     if forget_meanwhile {
         assert!(while_reading.set(engine.clone()).is_ok());
     }
-    agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+    distill::distill_pending(&engine, &A.to_string()).unwrap();
     drain(&engine);
     engine
 }
@@ -174,7 +191,7 @@ fn forgetting_a_person_leaves_what_the_same_conversation_taught() {
 struct OfTheConversation;
 
 impl MemoryCurator for OfTheConversation {
-    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         Ok(vec![CuratorAction::UpdateRelationship {
             counterpart: PERSON.into(),
             summary: "Runs the warehouse.".into(),
@@ -193,7 +210,7 @@ impl MemoryCurator for Useless {
     fn repeats_itself(&self) -> bool {
         self.repeats
     }
-    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         self.asked.fetch_add(1, Ordering::Relaxed);
         Err("no JSON object or array in curator output".into())
     }
@@ -210,7 +227,7 @@ fn a_curator_that_repeats_itself_is_asked_once() {
         let engine = engine_at(clock.clone(), curator.clone());
         capture(&engine, vec![said("user", "The warehouse deploys run every Friday.")]);
         for _ in 0..10 {
-            agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+            distill::distill_pending(&engine, &A.to_string()).unwrap();
             clock.advance(2 * 3_600_000).unwrap();
         }
         assert_eq!(curator.asked.load(Ordering::Relaxed), asked);
@@ -232,7 +249,7 @@ impl MemoryCurator for Asleep {
             "unloaded"
         }
     }
-    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
         self.awake.store(true, Ordering::Relaxed);
         self.asked.fetch_add(1, Ordering::Relaxed);
         Ok(vec![])
@@ -244,7 +261,7 @@ fn a_few_words_wait_for_a_curator_that_is_not_in_memory() {
     let curator = Arc::new(Asleep::default());
     let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
     let engine = engine_at(clock.clone(), curator.clone());
-    let round = || agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+    let round = || distill::distill_pending(&engine, &A.to_string()).unwrap();
     let asked = || curator.asked.load(Ordering::Relaxed);
 
     capture(&engine, vec![said("user", "ok, thanks!"), said("assistant", "You're welcome.")]);
@@ -297,7 +314,7 @@ fn a_repeated_reconcile_gets_the_answer_without_asking_again() {
 fn what_a_long_conversation_teaches_fits_into_a_memory() {
     let engine = engine(Arc::new(OfTheConversation));
     capture(&engine, vec![said("user", &"Marguerite Oduya runs the warehouse. ".repeat(100))]);
-    agent_memory_core::pipeline::distill::distill_pending(&engine, &A.to_string()).unwrap();
+    distill::distill_pending(&engine, &A.to_string()).unwrap();
     let all = Listing {
         show: Show::All,
         limit: 50,
@@ -339,4 +356,144 @@ fn a_person_forgotten_while_the_curator_reads_is_not_written_back() {
     let (rows, ..) = engine.inspect(A).unwrap().list(&all).unwrap();
     let named: Vec<_> = rows.iter().filter(|v| v.memory.text.contains("Marguerite")).collect();
     assert!(named.is_empty(), "{:?}", named.iter().map(|v| &v.memory.text).collect::<Vec<_>>());
+}
+
+/// Reads what it hears as [`DEPLOYS`], counts how often it is asked, and then lets the next `refused` writes fail.
+struct Trouble {
+    kind: StoreErrorKind,
+    refuse: usize,
+    refused: AtomicUsize,
+    asked: AtomicUsize,
+}
+
+impl MemoryCurator for Trouble {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
+        if self.asked.fetch_add(1, Ordering::Relaxed) == 0 {
+            self.refused.store(self.refuse, Ordering::Relaxed);
+        }
+        Ok(vec![CuratorAction::Add {
+            kind: Kind::Fact,
+            text: DEPLOYS.into(),
+            triple: None,
+            about: vec![],
+            valid_from_ms: None,
+            salience: None,
+        }])
+    }
+}
+
+struct TroubledBackend(MemoryBackend, Arc<Trouble>);
+struct TroubledStore(Arc<dyn Store>, Arc<Trouble>);
+
+impl Backend for TroubledBackend {
+    fn capabilities(&self) -> Capabilities {
+        self.0.capabilities()
+    }
+    fn registry(&self) -> &dyn Registry {
+        self.0.registry()
+    }
+    fn open(&self, id: &StoreId) -> Result<Arc<dyn Store>, StoreError> {
+        Ok(Arc::new(TroubledStore(self.0.open(id)?, self.1.clone())))
+    }
+    fn create(&self, spec: &NewStore) -> Result<StoreId, StoreError> {
+        self.0.create(spec)
+    }
+    fn archive(&self, id: &StoreId, mode: ArchiveMode) -> Result<(), StoreError> {
+        self.0.archive(id, mode)
+    }
+}
+
+impl Store for TroubledStore {
+    fn id(&self) -> &StoreId {
+        self.0.id()
+    }
+    fn agent(&self) -> &AgentId {
+        self.0.agent()
+    }
+    fn schema_version(&self) -> Result<SchemaVersion, StoreError> {
+        self.0.schema_version()
+    }
+    fn read(&self) -> Result<Box<dyn ReadTxn + '_>, StoreError> {
+        self.0.read()
+    }
+    fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {
+        let left = |n: usize| n.checked_sub(1);
+        match self.1.refused.fetch_update(Ordering::Relaxed, Ordering::Relaxed, left) {
+            Ok(_) => Err(StoreError::new(self.1.kind, "not now")),
+            Err(_) => self.0.write(opts),
+        }
+    }
+    fn close(&self) -> Result<(), StoreError> {
+        self.0.close()
+    }
+    fn check(&self) -> Result<CheckReport, StoreError> {
+        self.0.check()
+    }
+    fn backup_into(&self, dest: &std::path::Path) -> Result<(), StoreError> {
+        self.0.backup_into(dest)
+    }
+    fn vacuum(&self) -> Result<(), StoreError> {
+        self.0.vacuum()
+    }
+    fn checkpoint(&self) -> Result<(), StoreError> {
+        self.0.checkpoint()
+    }
+}
+
+fn troubled(kind: StoreErrorKind, refuse: usize) -> (Arc<Trouble>, Arc<VirtualClock>, Arc<Engine>) {
+    let curator = Arc::new(Trouble {
+        kind,
+        refuse,
+        refused: AtomicUsize::new(0),
+        asked: AtomicUsize::new(0),
+    });
+    let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
+    let backend = Arc::new(TroubledBackend(MemoryBackend::new(), curator.clone()));
+    let engine = engine_on(backend, clock.clone(), curator.clone());
+    (curator, clock, engine)
+}
+
+/// Reading takes seconds to minutes, waiting for a store that is busy takes one.
+#[test]
+fn what_was_read_is_saved_as_soon_as_the_store_is_free() {
+    let (curator, _, engine) = troubled(StoreErrorKind::Busy, 1);
+    capture(&engine, vec![said("user", "The warehouse deploys run every Friday.")]);
+    let round = distill::run_round(&engine, &A.to_string(), 1).unwrap();
+    assert_eq!((round.conversations, round.memories, round.failed), (1, 1, 0));
+    assert!(round.broken.is_none());
+    drain(&engine);
+    assert_eq!(recalled(&engine), [DEPLOYS]);
+    assert_eq!(curator.asked.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_result_that_cannot_be_saved_does_not_keep_others_waiting() {
+    let (curator, clock, engine) = troubled(StoreErrorKind::Io, 1);
+    let other = "agt_other";
+    let create = AgentCreateInput {
+        agent_id: Some(other.into()),
+        display_name: "Other".into(),
+        ..Default::default()
+    };
+    call(&engine, &Caller::admin("adm"), "AgentCreate", create);
+    let both = [A.to_string(), other.to_string()];
+    for agent in &both {
+        let heard = vec![said("user", "The warehouse deploys run every Friday.")];
+        capture_for(&engine, agent, heard.clone());
+        capture_for(&engine, agent, heard);
+    }
+    let rounds = || {
+        let mut out = vec![];
+        distill::run_all_agents(&engine, 2, |agent, r| {
+            out.push((agent.clone(), r.conversations, r.failed, r.broken.is_some()))
+        })
+        .unwrap();
+        out.sort();
+        out
+    };
+    assert_eq!(rounds(), [(both[0].clone(), 2, 1, true), (both[1].clone(), 2, 0, false)]);
+    assert_eq!(rounds(), [], "its lease has not ended");
+    clock.advance(120_000).unwrap();
+    assert_eq!(rounds(), [(both[0].clone(), 1, 0, false)]);
+    assert_eq!(curator.asked.load(Ordering::Relaxed), 5);
 }
