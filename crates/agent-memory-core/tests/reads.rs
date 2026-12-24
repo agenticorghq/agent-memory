@@ -736,3 +736,27 @@ fn recall_requires_an_explicit_matching_identity_to_disambiguate_namesakes() {
         assert!(!out.text.contains("violet"), "{}", out.text);
     }
 }
+
+#[test]
+fn not_in_memory_leaves_out_question_words() {
+    let f = Fx::new();
+    f.remember("Ana keeps the boiler keys in the blue drawer.", None, &[]);
+    f.settle();
+    for (question, missing) in [
+        ("What is the phone number of the dentist?", &["phone", "number", "dentist"][..]),
+        ("¿Cuál es el teléfono del dentista?", &["teléfono", "dentista"]),
+        ("Onde está a chave da garagem?", &["chave", "garagem"]),
+        ("Where does Will moor the boat in May?", &["Will", "moor", "boat", "May"]),
+        ("Where is it?", &[]),
+    ] {
+        let (out, _) = f.recall(q(question));
+        assert_eq!(out.unmatched_terms, missing, "{question}");
+        assert_eq!(out.text.contains("NOT IN MEMORY"), !missing.is_empty(), "{question}: {}", out.text);
+        // The same words for a question about the past, which searches another way.
+        let (past, _) = f.recall(RecallInput {
+            known_at_revision: out.knowledge_revision,
+            ..q(question)
+        });
+        assert_eq!(past.unmatched_terms, missing, "as known then: {question}");
+    }
+}

@@ -2,7 +2,8 @@
 //!
 //! Query terms are the query's `unicode61` tokens, unique by stem. Terms that occur in
 //! no memory (document count 0 in every index searched) are dropped first and reported as
-//! `unmatched_terms`. Keep up to 24 remaining terms by rarity. A term is frequent when its document count exceeds
+//! `unmatched_terms`, without question and filler words ([`crate::read::missing`]). Keep up to 24
+//! remaining terms by rarity. A term is frequent when its document count exceeds
 //! `max(2 % of the index's rows, 500)`: frequent terms are left out of the `MATCH` while a rarer
 //! term remains and scored in the core on the candidates with FTS5's formula and tokenizer; a
 //! query of frequent terms only takes the newest 2,000 matches without `bm25()`. Below the floor
@@ -12,6 +13,7 @@
 use std::collections::HashMap;
 
 use crate::model::lexical::*;
+use crate::read::missing;
 use crate::storage::*;
 use crate::text::fts;
 
@@ -313,14 +315,16 @@ fn search_inner(
     let mut mem_docs = term_docs(LexIndex::Memories, &stems)?;
     let mut pending = queued(txn, f, &stems, &mut mem_docs)?;
     let det_docs = term_docs(LexIndex::Details, &stems)?;
-    let (terms, mem_docs, det_docs, unmatched_all) = if terms.len() > cfg.max_terms {
-        // Keep the `max_terms` terms in the fewest memories; the terms no memory has stay reported.
-        let unmatched_all: Vec<String> = terms
+    let unmatched = missing::words(
+        query,
+        terms
             .iter()
             .enumerate()
             .filter(|(i, _)| mem_docs[*i] == 0 && det_docs[*i] == 0)
-            .map(|(_, t)| t.written.clone())
-            .collect();
+            .map(|(_, t)| t),
+    );
+    let (terms, mem_docs, det_docs) = if terms.len() > cfg.max_terms {
+        // Keep the `max_terms` terms in the fewest memories.
         let mut idx: Vec<usize> = (0..terms.len()).filter(|i| mem_docs[*i] + det_docs[*i] > 0).collect();
         idx.sort_by_key(|i| (mem_docs[*i] + det_docs[*i], *i));
         idx.truncate(cfg.max_terms);
@@ -332,19 +336,10 @@ fn search_inner(
             idx.iter().map(|i| terms[*i].clone()).collect::<Vec<_>>(),
             idx.iter().map(|i| mem_docs[*i]).collect::<Vec<_>>(),
             idx.iter().map(|i| det_docs[*i]).collect::<Vec<_>>(),
-            Some(unmatched_all),
         )
     } else {
-        (terms, mem_docs, det_docs, None)
+        (terms, mem_docs, det_docs)
     };
-    let unmatched: Vec<String> = unmatched_all.unwrap_or_else(|| {
-        terms
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| mem_docs[*i] == 0 && det_docs[*i] == 0)
-            .map(|(_, t)| t.written.clone())
-            .collect()
-    });
     let refs: Vec<&Term> = terms.iter().collect();
     let (gist, w1) = search_index(
         txn,

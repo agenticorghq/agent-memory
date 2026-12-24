@@ -14,6 +14,7 @@ pub(crate) mod insight;
 pub mod inspect;
 pub mod lexical;
 pub mod list;
+pub(crate) mod missing;
 pub mod privacy;
 pub mod recall;
 pub mod relations;

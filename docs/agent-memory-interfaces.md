@@ -528,7 +528,9 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   every lexical index the call searched), in the caller's own spelling, dropped before the lexical query runs
   ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3));
   rendered as a last `NOT IN MEMORY` line inside the fence, so an agent can tell "my memory has no
-  word for this" from a list of loosely related memories.
+  word for this" from a list of loosely related memories. The list leaves out the question's grammar
+  and filler words in English, Spanish and Portuguese ("what", "is", "donde", "você"), so it holds what
+  is missing. A word that is also an English word or a name ("son", "May") stays where it can be one.
 
 How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-example-what-did-alice-say-about-the-deploy).
 
