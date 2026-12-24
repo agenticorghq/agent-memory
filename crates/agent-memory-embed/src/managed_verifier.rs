@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 
+use crate::deep::DeepVerifier;
 use crate::idle::IdleModel;
+use crate::manifest::WEIGHTS;
 use crate::quant::WeightQuant;
 use crate::verifier::BertVerifier;
 
@@ -19,6 +21,8 @@ pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
 
 pub struct ManagedVerifier {
     model: Arc<IdleModel<dyn Verifier>>,
+    /// Reads the best memories again.
+    second: Option<Box<ManagedVerifier>>,
 }
 
 impl ManagedVerifier {
@@ -30,13 +34,36 @@ impl ManagedVerifier {
         })
     }
 
+    /// The deeper verifier in `dir`, which also needs the files of the embedder. While those are not
+    /// there yet (a new server fetches them), it loads later, by the first read after they are.
+    pub fn open_deep(
+        dir: PathBuf,
+        embedder: PathBuf,
+        threads: usize,
+        quant: WeightQuant,
+        unload_after: Duration,
+    ) -> Result<Self, EmbedError> {
+        DeepVerifier::check_dir(&dir)?;
+        let later = unload_after.is_zero() && !embedder.join(WEIGHTS).is_file();
+        Self::with_loader(if later { Duration::MAX } else { unload_after }, move || {
+            Ok(Arc::new(DeepVerifier::load(&dir, &embedder, threads, quant)?) as Arc<dyn Verifier>)
+        })
+    }
+
     pub fn with_loader(
         unload_after: Duration,
         loader: impl Fn() -> Result<Arc<dyn Verifier>, EmbedError> + Send + Sync + 'static,
     ) -> Result<Self, EmbedError> {
         Ok(Self {
             model: Arc::new(IdleModel::new(unload_after, loader)?),
+            second: None,
         })
+    }
+
+    /// Adds a deeper verifier, which [`Verifier::read_again`] asks.
+    pub fn with_second(mut self, second: ManagedVerifier) -> Self {
+        self.second = Some(Box::new(second));
+        self
     }
 
     pub fn is_loaded(&self) -> bool {
@@ -60,7 +87,8 @@ impl Verifier for ManagedVerifier {
     }
 
     fn unload_if_idle(&self) -> bool {
-        self.model.unload_if_idle()
+        let second = self.second.as_ref().is_some_and(|v| v.unload_if_idle());
+        self.model.unload_if_idle() || second
     }
 
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
@@ -89,6 +117,10 @@ impl Verifier for ManagedVerifier {
             .spawn(move || drop(model.acquire()))
             .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
         Ok(None)
+    }
+
+    fn read_again(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        self.second.as_ref().map_or(Ok(None), |v| v.verify_within(pairs, max_wait))
     }
 
     /// `false` while the model is out of memory: the first recall loads it for the ones that follow.

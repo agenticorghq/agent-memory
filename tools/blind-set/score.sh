@@ -3,10 +3,11 @@
 #   score.sh <checkout> <set dir> <out dir> <verifier dir>...
 # The set is either histories.json, with or without banks.json, or scenes-a.rs and scenes-b.rs, which are compiled in.
 # <out dir> gets the results without any text of the set (strip.py), so it can be read and shared. The full reports are deleted.
-# Needs the embedder in AGENT_MEMORY_MODEL_DIR (default ~/.cache/agent-memory/models/granite-r2).
+# Needs the embedder in AGENT_MEMORY_MODEL_DIR (default ~/.cache/agent-memory/models/granite-r2). With AGENT_MEMORY_DEEP_VERIFIER_DIR
+# set, that verifier reads the best memories again after each of the others.
 # <checkout> must be clean; for a set of scenes its scenes.rs is replaced for the build and put back.
 set -euo pipefail
-[ $# -ge 4 ] || { sed -n 2,8p "$0"; exit 2; }
+[ $# -ge 4 ] || { sed -n 2,9p "$0"; exit 2; }
 tools=$(realpath "$(dirname "$0")")
 checkout=$(realpath "$1"); set=$(realpath "$2"); mkdir -p "$3"; out=$(realpath "$3"); shift 3
 scenes=crates/agent-memory-testkit/src/persona/audit/scenes.rs

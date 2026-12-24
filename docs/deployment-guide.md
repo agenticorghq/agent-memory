@@ -41,6 +41,11 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 # What they are made of, and how well they do: docs/plans/v2.2-open-checkers.md
 agent-memoryd model install --name verifier-v5-multilingual --from ~/.cache/agent-memory/models/verifier-v5-multilingual
 
+# Recommended with `verify_on_read = true`: a second, deeper verifier (@SIZE@ MB) that reads the best memories again before Recall answers with them.
+# Far fewer questions that memory cannot answer get an answer. It needs the embedder above, whose word vectors it shares.
+# How well it does, and what it costs: docs/plans/v2.2-deep-verifier.md
+agent-memoryd model install --name verifier-deep-v1 --from ~/.cache/agent-memory/models/verifier-deep-v1
+
 # Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```

@@ -105,6 +105,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.source_tag", Kind::Bool, true),
     ("recall.lexical_max_terms", Kind::Int(1, 1024), true),
     ("recall.verifier_model_dir", Kind::Str, true),
+    ("recall.deep_verifier_model_dir", Kind::Str, true),
     ("recall.verify_on_read", Kind::Bool, true),
     ("recall.verifier_unload_after_minutes", Kind::Int(0, 1 << 20), true),
     ("recall.verifier_quant", Kind::Word(&["int8", "int16", "bf16"]), true),

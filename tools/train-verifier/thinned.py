@@ -16,7 +16,9 @@ def load(path, **options):
     heads, config.num_attention_heads = config.num_attention_heads, config.hidden_size // size
     model = AutoModelForSequenceClassification.from_config(config, **options)
     wide, kept = config.hidden_size, heads * size
-    for block in model.base_model.encoder.layer:
+    for block in getattr(model.base_model, "layers", ()):  # ModernBERT
+        block.attn.Wqkv, block.attn.Wo = torch.nn.Linear(wide, 3 * kept, bias=False), torch.nn.Linear(kept, wide, bias=False)
+    for block in model.base_model.encoder.layer if hasattr(model.base_model, "encoder") else ():
         own = block.attention.self
         own.query, own.key, own.value = (torch.nn.Linear(wide, kept) for _ in range(3))
         block.attention.output.dense = torch.nn.Linear(kept, wide)
@@ -26,3 +28,9 @@ def load(path, **options):
     if lost.unexpected_keys or any("position_ids" not in k for k in lost.missing_keys):
         raise ValueError(f"{path}: {lost}")
     return model.float().eval()
+
+
+def words(model):
+    """The word vectors, which stay as they are while a multilingual model learns."""
+    e = model.base_model.embeddings
+    return (e.word_embeddings if hasattr(e, "word_embeddings") else e.tok_embeddings).weight

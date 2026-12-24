@@ -26,6 +26,9 @@ use crate::text::fts;
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
+/// Memories that the larger model reads again, and the `support` that the first reading must leave them.
+const READ_AGAIN: usize = 3;
+const READ_AGAIN_FLOOR: f32 = 0.05;
 /// Minimum calibrated `support` probability for a concatenated 2-hop bridge pair (kept stricter
 /// than single-memory support so partner attributes do not false-transfer onto the anchor).
 const HOP_SUPPORT_FLOOR: f32 = 0.50;
@@ -326,6 +329,36 @@ fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> R
     }
 }
 
+/// Whether the memory answers the question.
+fn grounds(score: &VerifierScores) -> bool {
+    score.support >= SUPPORT_FLOOR && score.support >= score.context_only
+}
+
+/// Has the deeper model read the best pairs again. Its verdict replaces the first one, and what it didn't read is
+/// no answer. It starts with those that were an answer at first; the others only matter when none of them stays one.
+/// Without such a model the first verdicts stay.
+fn read_again(verifier: &dyn Verifier, pairs: &[(&str, &str)], scores: &mut [VerifierScores], max_wait: Duration) {
+    let mut best: Vec<usize> = (0..scores.len()).filter(|&i| scores[i].support >= READ_AGAIN_FLOOR).collect();
+    best.sort_by(|&a, &b| scores[b].support.total_cmp(&scores[a].support));
+    best.truncate(READ_AGAIN);
+    let (first, then): (Vec<usize>, Vec<usize>) = best.into_iter().partition(|&i| grounds(&scores[i]));
+    for round in [first, then].into_iter().filter(|round| !round.is_empty()) {
+        let chosen: Vec<(&str, &str)> = round.iter().map(|&i| pairs[i]).collect();
+        let Ok(Some(second)) = verifier.read_again(&chosen, max_wait) else {
+            return;
+        };
+        for score in scores.iter_mut() {
+            score.support = 0.0;
+        }
+        for (i, score) in round.into_iter().zip(second) {
+            scores[i] = score;
+        }
+        if scores.iter().any(grounds) {
+            return;
+        }
+    }
+}
+
 /// The two dated events that together answer a comparison such as "How many days passed between A
 /// and B?", the earlier one first. Each pair of events goes to the verifier as one text.
 fn compare<'m>(
@@ -357,7 +390,7 @@ fn compare<'m>(
     Ok(both
         .into_iter()
         .zip(&scores)
-        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only)
+        .filter(|(_, sc)| grounds(sc))
         .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
         .map(|(pair, _)| pair))
 }
@@ -431,6 +464,7 @@ fn neural_verify(
         None => plan.intent,
     };
     proof.review.scored = scores.len();
+    read_again(verifier, &pairs[..scores.len()], &mut scores, max_wait);
     if settles && intent == Intent::Label {
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
             return Ok(decision.into());
@@ -445,7 +479,7 @@ fn neural_verify(
     let mut supported_mems: Vec<(&Memory, VerifierScores)> = Vec::new();
     let mut context_mems: Vec<(&Memory, f32)> = Vec::new();
     for (m, &sc) in mem_cands.iter().zip(&scores[..mem_cands.len()]) {
-        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
+        if grounds(&sc) {
             supported_mems.push((*m, sc));
             proof.review.above_floor += 1;
         } else if sc.context_only >= CONTEXT_FLOOR && sc.context_only > sc.absent {
@@ -457,7 +491,7 @@ fn neural_verify(
     let hop_start = snip_start + snip_cands.len();
     let mut supported_snips: Vec<(usize, &Snippet, VerifierScores)> = Vec::new();
     for (&(idx, s), &sc) in snip_cands.iter().zip(&scores[snip_start..hop_start]) {
-        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
+        if grounds(&sc) {
             supported_snips.push((idx, s, sc));
             proof.review.above_floor += 1;
         }

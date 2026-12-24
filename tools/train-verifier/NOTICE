@@ -4,6 +4,14 @@ Released under the Apache License 2.0.
 
 They were trained from and with the following work. How: tools/train-verifier/README.md.
 
+Granite Embedding 97M Multilingual R2 (the deep one, verifier-deep-v1, whose word vectors and tokenizer are used as they are)
+  https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
+  Apache License 2.0, IBM
+
+Granite 4.1 3B and the answerability adapter of Granite Library for RAG r1.0 (the deep one: they wrote and judged part of its examples)
+  https://huggingface.co/ibm-granite/granite-4.1-3b, https://huggingface.co/ibm-granite/granitelib-rag-r1.0
+  Apache License 2.0, IBM
+
 MiniLMv2 (the English one: MiniLMv2-L6-H384-distilled-from-BERT-Large; the multilingual one: mMiniLMv2-L6-H384)
   https://github.com/microsoft/unilm/tree/master/minilm
   MIT License, Copyright (c) Microsoft Corporation
@@ -24,7 +32,7 @@ MultiNLI, without the genre "fiction"
   https://cims.nyu.edu/~sbowman/multinli/
   Open American National Corpus licence: free for any use
 
-Translation models of Helsinki-NLP (only the multilingual one)
+Translation models of Helsinki-NLP (the multilingual one and the deep one)
   https://huggingface.co/Helsinki-NLP
   Apache License 2.0; opus-mt-en-de and opus-mt-tc-big-en-pt: Creative Commons Attribution 4.0,
   https://creativecommons.org/licenses/by/4.0/

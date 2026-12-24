@@ -47,6 +47,7 @@ package_model() {
 package_model granite-embedding-97m-multilingual-r2 granite-r2 config.json model.safetensors tokenizer.json
 package_model verifier-v5-multilingual verifier-v5-multilingual config.json model.safetensors tokenizer.json
 package_model verifier-v5 verifier-v5 config.json model.safetensors tokenizer.json
+package_model verifier-deep-v1 verifier-deep-v1 config.json model.safetensors
 package_model curator-0.5b-v2-q8 curator-0.5b-v2-q8 model.gguf tokenizer.json
 package_model curator-0.5b-v3-q8 curator-0.5b-v3-q8 model.gguf tokenizer.json
 

@@ -146,6 +146,30 @@ pub const VERIFIER_V5_MULTILINGUAL: Manifest = Manifest {
     ..VERIFIER_V5
 };
 
+/// Reads the memories that Recall is about to answer with once more ([`crate::deep`]), after one of the verifiers above.
+/// Trained from the encoder of [`GRANITE_R2`], whose word vectors and tokenizer it uses, on the data of the others
+/// (`docs/plans/v2.2-deep-verifier.md`).
+pub const VERIFIER_DEEP_V1: Manifest = Manifest {
+    model: "verifier-deep-v1",
+    repo: "agenticorghq/agent-memory-verifier-deep-v1",
+    files: &[
+        ModelFile {
+            name: "config.json",
+            size: 1_469,
+            blake3: "99d0eb44226fe66c436e285b5c1d90d98d6e5b89ff156c09f81bef5937bd2256",
+        },
+        ModelFile {
+            name: WEIGHTS,
+            size: 57_267_716,
+            blake3: "59a1a5e54c2d25e5cc9732ac034840176772293358c7119324058c5a1a855579",
+        },
+    ],
+    cls_id: GRANITE_R2.cls_id,
+    sep_id: GRANITE_R2.sep_id,
+    pad_id: GRANITE_R2.pad_id,
+    ..VERIFIER_V5
+};
+
 /// v2 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
 /// vocab, 500.8 MiB, 54.8 tok/s CPU, 100% JSON syntax & prompt-injection refusal).
 pub const CURATOR_0_5B_V2_Q8: Manifest = Manifest {

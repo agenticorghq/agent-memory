@@ -82,8 +82,10 @@ pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
     }
 }
 
-/// Loads the local neural semantic verifier when `AGENT_MEMORY_VERIFIER_DIR` is set.
+/// Loads the local neural semantic verifier when `AGENT_MEMORY_VERIFIER_DIR` is set, and the deeper one that reads
+/// the best memories again when `AGENT_MEMORY_DEEP_VERIFIER_DIR` is.
 pub fn load_verifier() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::Verifier>>, String> {
+    use agent_memory_embed::managed_verifier::ManagedVerifier;
     let Some(dir) = std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV) else {
         return Ok(None);
     };
@@ -92,8 +94,15 @@ pub fn load_verifier() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
     }
     let path = std::path::PathBuf::from(dir);
     let threads = agent_memory_embed::read_threads();
-    let v = agent_memory_embed::verifier::BertVerifier::load(&path, 160, threads, agent_memory_embed::WeightQuant::VERIFIER.or_env())
-        .map_err(|e| e.to_string())?;
+    let now = std::time::Duration::ZERO;
+    let quant = agent_memory_embed::WeightQuant::VERIFIER.or_env();
+    let mut v = ManagedVerifier::open(path, 160, threads, quant, now).map_err(|e| e.to_string())?;
+    if let Some(dir) = std::env::var_os(agent_memory_embed::deep::DEEP_VERIFIER_DIR_ENV).filter(|dir| !dir.is_empty()) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let embedder = agent_memory_embed::locate_model(&root, None)?;
+        let quant = agent_memory_embed::WeightQuant::default().or_env();
+        v = v.with_second(ManagedVerifier::open_deep(dir.into(), embedder, threads, quant, now).map_err(|e| e.to_string())?);
+    }
     Ok(Some(std::sync::Arc::new(v)))
 }
 

@@ -64,6 +64,7 @@ pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
         &manifest::VERIFIER_V5_MULTILINGUAL,
         &manifest::VERIFIER_V5,
+        &manifest::VERIFIER_DEEP_V1,
         &manifest::CURATOR_0_5B_V3_Q8,
         &manifest::CURATOR_0_5B_V2_Q8,
     ]
@@ -144,6 +145,12 @@ impl ModelCache {
             .into_iter()
             .find(|m| self.is_installed(m))
             .map(|m| self.dir_for(m))
+    }
+
+    /// The installed verifier that reads the best memories again ([`crate::deep`]).
+    pub fn preferred_deep_verifier_dir(&self) -> Option<PathBuf> {
+        let m = &manifest::VERIFIER_DEEP_V1;
+        self.is_installed(m).then(|| self.dir_for(m))
     }
 
     /// Returns the preferred installed local Curator directory, preferring the latest pinned

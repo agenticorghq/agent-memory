@@ -22,6 +22,8 @@ python distill.py --teacher <mean> --lang en --start <first> --seed 8 --out <cop
 
 `answerability.py` holds the examples that all of them share, and how a verifier is measured.
 
+[The deep verifier](#the-deep-verifier), which reads the best memories again, is trained by the same scripts.
+
 Leave out `--lang en` for a multilingual one, with `mMiniLMv2-L6-H384` as the base. Its mean leaves out the start and
 is a little less ready to answer, both chosen on the older persona sets: `average.py <mean> <a> <b> <c> <d> --supports -0.6`
 ([all commands](../../docs/plans/v2.2-contrast-multilingual.md#how-it-is-trained)). All of it runs on 4 CPU cores and 8 to 12 GB
@@ -75,6 +77,27 @@ learn them by heart. They answer fewer open questions then, but decline about tw
 persona sets. `--checkpoint <file>` goes on after a restart. `answerability/banks-dev.txt` measures it the
 way Recall asks: every question with every memory about its person. It is never trained on. [Results](../../docs/plans/v2.2-contrast.md).
 
+## The deep verifier
+
+Recall's second reader has twice the layers of the others and starts from the embedder, `ibm-granite/granite-embedding-97m-multilingual-r2`
+([why, and results](../../docs/plans/v2.2-deep-verifier.md)). The word vectors never change, so the server takes them and the tokenizer from the embedder.
+
+```sh
+python people.py --models <translation models>                                  # once: notes and questions in three languages
+python start.py --base <granite-embedding-97m-multilingual-r2> --scale 0.35 --epochs 1 --lr 8e-5 --out <first>
+python start.py --base <first> --scale 0.65 --epochs 1 --lr 8e-5 --seed 6 --out <start>
+python contrast.py --base <start> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --out <full>
+python distill.py --teacher <full> --people --out <thin>
+python deep.py <thin> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
+```
+
+`people.py` has two sources. `answerability/people.txt` holds 307 people and teams with a few notes each, written for this: questions that a note answers, mostly in
+other words, and questions that the notes only seem to answer, each with its answer. `answerability/cases.jsonl` holds 1,600 more, written by Granite 4.1 3B from the
+examples in `memories.txt` and from single words. The same model with IBM's answerability adapter judged every question with every note, and
+only its clear verdicts are used.
+
+These examples helped the deep verifier most. The small one (6 layers) learned nothing lasting from them.
+
 ## The data
 
 **Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it
@@ -83,11 +106,14 @@ learned from. Public data are in `open_data.py`.
 | Part | Source | Licence |
 | --- | --- | --- |
 | The language models | `nreimers/MiniLMv2-L6-H384-distilled-from-BERT-Large` (English), `hotchpotch/mMiniLMv2-L6-H384` (multilingual), both by Microsoft | MIT |
+| The deep verifier's language model | `ibm-granite/granite-embedding-97m-multilingual-r2`, the embedder | Apache 2.0 |
 | Statements with questions they answer and questions they only seem to answer | `answerability/{en,es,pt}.txt`, written for this | this repository's |
 | The statements above in another language than their questions | `answerability/across.txt`, translated for this | this repository's |
 | Statements with open questions and the sentences that answer them | `answerability/memories.txt`, `memories-multi.txt`, `memories-across.txt`, written for this; `memories-auto.txt`, translated by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
 | Things named in full and then in short ("the photography course", "the course"), with what is said about each | `answerability/mentions.txt`, written for this | this repository's |
 | Memories with questions in other words, and memories about the same without the answer | `answerability/reworded.txt`, written for this; `reworded-auto.txt`, its Spanish and Portuguese by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| People and teams with a few notes each, and questions about them | `answerability/people.txt`, written for this | this repository's |
+| More of these | `answerability/cases.jsonl`, written by `ibm-granite/granite-4.1-3b` and judged by it with the answerability adapter of `ibm-granite/granitelib-rag-r1.0`; Spanish and Portuguese by models of Helsinki-NLP (`people.py`) | Apache 2.0; the translation models Apache 2.0 and CC BY 4.0 |
 | What people put around a question ("for our records") | `answerability/frames.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
 | Pairs of dated events with the names people give them | `answerability/events.txt`, written for this | this repository's |

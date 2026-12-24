@@ -14,13 +14,14 @@
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
 
 use crate::crew::Crew;
+use crate::gate::Gate;
 use crate::quant::WeightQuant;
 use crate::relation::{Addition, ReadOut};
 use crate::stfile::StFile;
@@ -37,8 +38,8 @@ const RECENT_PAIRS: usize = 4_096;
 pub const VERIFIER_DIR_ENV: &str = "AGENT_MEMORY_VERIFIER_DIR";
 
 #[derive(Clone, Copy)]
-struct LabelMap {
-    num_labels: usize,
+pub(crate) struct LabelMap {
+    pub(crate) num_labels: usize,
     absent: Option<usize>,
     support: Option<usize>,
     contradict: Option<usize>,
@@ -47,7 +48,7 @@ struct LabelMap {
 }
 
 impl LabelMap {
-    fn from_config(json: &[u8]) -> Result<Self, EmbedError> {
+    pub(crate) fn from_config(json: &[u8]) -> Result<Self, EmbedError> {
         let v: serde_json::Value = serde_json::from_slice(json).map_err(|e| err("config.json", e))?;
         let mut map = Self {
             num_labels: 0,
@@ -93,7 +94,7 @@ impl LabelMap {
         Ok(map)
     }
 
-    fn scores(self, probs: &[f32]) -> VerifierScores {
+    pub(crate) fn scores(self, probs: &[f32]) -> VerifierScores {
         VerifierScores {
             absent: self.absent.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
             support: self.support.and_then(|i| probs.get(i).copied()).unwrap_or(0.0),
@@ -104,23 +105,13 @@ impl LabelMap {
     }
 }
 
-struct GateGuard<'a>(&'a (Mutex<bool>, Condvar));
-
-impl Drop for GateGuard<'_> {
-    fn drop(&mut self) {
-        let mut busy = self.0 .0.lock().unwrap_or_else(|e| e.into_inner());
-        *busy = false;
-        self.0 .1.notify_one();
-    }
-}
-
 /// Pure-Rust CPU SIMD cross-encoder implementing [`Verifier`].
 pub struct BertVerifier {
     model: Arc<FastBert>,
     tokenizer: Tokenizer,
     crew: Crew,
     /// Single-flight CPU gate: bounds concurrent neural batches so 2-vCPU servers never thrash.
-    gate: (Mutex<bool>, Condvar),
+    gate: Gate,
     /// Scores of recent pairs by a keyed hash of their texts, which are not kept. The same two
     /// memories are compared again and again by different questions, and a score never changes.
     recent: Mutex<HashMap<u64, VerifierScores>>,
@@ -178,7 +169,7 @@ impl BertVerifier {
             model: Arc::new(model),
             tokenizer,
             crew,
-            gate: (Mutex::new(false), Condvar::new()),
+            gate: Gate::default(),
             recent: Mutex::default(),
             hasher: RandomState::new(),
             reads_intent: json["query_intent"] == true,
@@ -209,32 +200,6 @@ impl BertVerifier {
         Ok((enc.get_ids().to_vec(), enc.get_type_ids().to_vec()))
     }
 
-    fn acquire(&self, max_wait: Option<Duration>) -> Option<GateGuard<'_>> {
-        let mut busy = self.gate.0.lock().unwrap_or_else(|e| e.into_inner());
-        match max_wait {
-            None => {
-                while *busy {
-                    busy = self.gate.1.wait(busy).unwrap_or_else(|e| e.into_inner());
-                }
-            }
-            Some(wait) => {
-                let deadline = Instant::now() + wait;
-                while *busy {
-                    let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
-                        return None;
-                    };
-                    if rem.is_zero() {
-                        return None;
-                    }
-                    let (g, _) = self.gate.1.wait_timeout(busy, rem).unwrap_or_else(|e| e.into_inner());
-                    busy = g;
-                }
-            }
-        }
-        *busy = true;
-        Some(GateGuard(&self.gate))
-    }
-
     /// Scores `pairs`, running the model only for those it has not scored lately. `None`: the model
     /// was busy for `max_wait`.
     fn score(&self, pairs: &[(&str, &str)], max_wait: Option<Duration>) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
@@ -245,7 +210,7 @@ impl BertVerifier {
         };
         let missing: Vec<usize> = (0..pairs.len()).filter(|&i| scores[i].is_none()).collect();
         if !missing.is_empty() {
-            let Some(_guard) = self.acquire(max_wait) else {
+            let Some(_guard) = self.gate.enter(max_wait) else {
                 return Ok(None);
             };
             let encoded = missing.iter().map(|&i| self.encode(pairs[i])).collect::<Result<Vec<_>, _>>()?;
@@ -286,7 +251,7 @@ impl Verifier for BertVerifier {
         };
         let encoded = pairs.iter().map(|&pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
         let states = {
-            let _guard = self.acquire(None);
+            let _guard = self.gate.enter(None);
             self.model.states(&encoded, &comparison.layers, &self.crew)
         };
         let relations = comparison.read_out.read(states);

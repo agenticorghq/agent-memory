@@ -34,7 +34,7 @@ import answerability as task
 import open_data
 import train as base
 from public_data import parquet
-from thinned import load
+from thinned import load, words
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "train-slots"))
 import fit as slots  # noqa: E402
@@ -107,9 +107,9 @@ def phrases(langs, items, count: int, rng: random.Random, source: str = "phrases
     return [(name.capitalize() if rng.random() < 0.3 else name, text, label) for name, text, label in out]
 
 
-def gather(langs, scale: float, rng: random.Random):
+def gather(langs, scale: float, rng: random.Random, people=()):
     """All pairs, in no order, each with its answer or -1 where the teacher's counts. `scale` 1 gives about 400,000 in three
-    languages."""
+    languages. `people` are the `cases` of `contrast.py`."""
     n = lambda k: int(k * scale)
     multi = langs != ["en"]
     items = [i for l in langs for i in task.read_items(task.HERE / f"{l}.txt")]
@@ -124,6 +124,7 @@ def gather(langs, scale: float, rng: random.Random):
     import contrast  # it takes some things from here
 
     parts["memories"] = [r[:2] for r in contrast.examples(langs, (2 if multi else 4) * scale, rng)]
+    parts["people"] = [r[:2] for _ in range(n(2)) for r in contrast.people(people, langs, rng)]
     events, kinds = task.comparisons(langs, task.NAMES, n(40), rng)
     parts["two events"] = [r[:2] for r in events]
     public = open_data.sources(langs)
@@ -187,22 +188,32 @@ def drop(gram, weights, size: int, keep: int):
     return at, weights[at], weights[n], lost / whole
 
 
+def feeds(block):
+    """The two outputs of a layer that can do with fewer inputs, each as (name, module, what makes its inputs, and which rows of
+    that make input `i`, given the inputs to keep and how many there were)."""
+    if hasattr(block, "attn"):  # ModernBERT: one projection makes all queries, keys and values, another one the values and their gates
+        many = lambda count: lambda at, n: torch.cat([at + n * k for k in range(count)])
+        return ("heads", block.attn.Wo, [block.attn.Wqkv], many(3)), ("neurons", block.mlp.Wo, [block.mlp.Wi], many(2))
+    own, same = block.attention.self, lambda at, n: at
+    return ("heads", block.attention.output.dense, [own.query, own.key, own.value], same), ("neurons", block.output.dense, [block.intermediate.dense], same)
+
+
 @torch.no_grad()
 def thin(model, tok, rows, width: int | None, heads: int | None):
     """Keeps `width` neurons of each feed-forward block and `heads` attention heads of each layer, chosen by `drop` over `rows`."""
-    blocks = model.base_model.encoder.layer
+    blocks = getattr(model.base_model, "layers", None) or model.base_model.encoder.layer
     size = model.config.hidden_size // model.config.num_attention_heads
     parts = {}
-    for i, b in enumerate(blocks):
-        if heads:
-            parts[b.attention.output.dense] = (f"layer {i} heads", size, heads)
-        if width:
-            parts[b.output.dense] = (f"layer {i} neurons", 1, width)
+    for i, block in enumerate(blocks):
+        for name, module, before, which in feeds(block):
+            group, count = (size, heads) if name == "heads" else (1, width)
+            if count:
+                parts[module] = (f"layer {i} {name}", before, which, group, count)
     sums = dict.fromkeys(parts, 0.0)
 
     def add(module, inputs):
         x = inputs[0][mask] if inputs[0].shape[:2] == mask.shape else inputs[0].flatten(0, 1)
-        x = torch.cat([x.double(), torch.ones(len(x), 1, dtype=torch.double)], 1)
+        x = torch.cat([x.double(), torch.full((len(x), 1), 0.0 if module.bias is None else 1.0, dtype=torch.double)], 1)
         sums[module] = sums[module] + x.T @ x
 
     hooks = [m.register_forward_pre_hook(add) for m in parts]
@@ -213,21 +224,22 @@ def thin(model, tok, rows, width: int | None, heads: int | None):
         model(**batch)
     for h in hooks:
         h.remove()
+    for module, (name, before, which, group, count) in parts.items():
+        n = module.in_features
+        bias = torch.zeros(module.out_features) if module.bias is None else module.bias
+        at, w, bias, lost = drop(sums[module], torch.cat([module.weight.T, bias[None]]), group, count)
+        print(f"  {name}: {n // group} -> {count}, {lost:.1%} of the output lost", flush=True)
+        module.weight, module.in_features = torch.nn.Parameter(w.T.float().contiguous()), len(at)
+        if module.bias is not None:
+            module.bias = torch.nn.Parameter(bias.float().contiguous())
+        for linear in before:
+            kept = which(at, n)
+            linear.weight, linear.out_features = torch.nn.Parameter(linear.weight[kept].clone()), len(kept)
+            if linear.bias is not None:
+                linear.bias = torch.nn.Parameter(linear.bias[kept].clone())
     for block in blocks:
-        own = block.attention.self
-        for module, before in ((block.attention.output.dense, (own.query, own.key, own.value)), (block.output.dense, (block.intermediate.dense,))):
-            if module not in parts:
-                continue
-            name, group, count = parts[module]
-            at, w, bias, lost = drop(sums[module], torch.cat([module.weight.T, module.bias[None]]), group, count)
-            print(f"  {name}: {module.in_features // group} -> {count}, {lost:.1%} of the output lost", flush=True)
-            module.weight, module.bias = (torch.nn.Parameter(t.float().contiguous()) for t in (w.T, bias))
-            module.in_features = len(at)
-            for linear in before:
-                linear.weight, linear.bias = (torch.nn.Parameter(t[at].clone()) for t in (linear.weight, linear.bias))
-                linear.out_features = len(at)
-        if heads:
-            own.num_attention_heads, own.all_head_size = heads, heads * size
+        if heads and hasattr(block, "attention"):
+            block.attention.self.num_attention_heads, block.attention.self.all_head_size = heads, heads * size
     if width:
         model.config.intermediate_size = width
     if heads:
@@ -263,7 +275,9 @@ def save(model, teacher: Path, out: Path, report):
     }
     config.pop("_name_or_path", None)  # a folder of the machine that trained the teacher
     (out / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
-    (out / "tokenizer.json").write_bytes((teacher / "tokenizer.json").read_bytes())
+    for name in ("tokenizer.json", "tokenizer_config.json"):
+        if (teacher / name).exists():
+            (out / name).write_bytes((teacher / name).read_bytes())
     (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
@@ -284,6 +298,7 @@ def main():
     ap.add_argument("--lang", default="en,es,pt")
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--scale", type=float, default=1.0, help="how many pairs, 1 is about 400,000")
+    ap.add_argument("--people", action="store_true", help="also ask about the people and teams of `people.py`")
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--states", type=float, default=1.0, help="weight of the teacher's inner states")
@@ -328,7 +343,12 @@ def main():
     taught = answers(teacher)
     print("teacher:")
     report = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "teacher": evaluate(teacher)}
-    rows = gather(langs, args.scale, rng)
+    people = ()
+    if args.people:
+        import contrast
+
+        people = contrast.cases(teacher, tok)
+    rows = gather(langs, args.scale, rng, people)
     encoded = task.encode(tok, rows)
     print(f"{len(rows)} pairs, {sum(len(e['input_ids']) for e in encoded) / len(rows):.0f} tokens each", flush=True)
 
@@ -338,7 +358,7 @@ def main():
         evaluate(student)
 
     student.requires_grad_(True)
-    student.base_model.embeddings.word_embeddings.weight.requires_grad_(False)
+    words(student).requires_grad_(False)
     params = [p for p in student.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
     steps = args.epochs * ((len(rows) + args.batch_size - 1) // args.batch_size)

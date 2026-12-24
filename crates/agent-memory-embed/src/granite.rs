@@ -11,7 +11,7 @@
 //!   native BF16 `u16` for BF16 checkpoints, halving encoder RAM and DRAM traffic with lossless
 //!   BF16 -> F32 widening in registers).
 //! - A forward pass runs on flat `Vec<f32>` buffers with zero intermediate Candle tensors and a fused GLU
-//!   (`Wi`), and computes only the CLS rows of the last layer. A [`Crew`] shares each projection.
+//!   (`Wi`), and computes only the CLS rows of the last layer. A [`Crew`] shares the rows of the batch.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -30,7 +30,7 @@ mod pairs;
 pub(crate) mod short;
 
 use math::{Act, Attention, LayerNorm};
-use short::{PackedInput, PackedWeight};
+use short::{shares, PackedInput, PackedWeight};
 
 use crate::quant::WeightQuant;
 
@@ -43,6 +43,8 @@ pub struct Config {
     pub hidden_size: usize,
     pub num_hidden_layers: usize,
     pub num_attention_heads: usize,
+    /// Its own number, because some heads may have been left out (`tools/train-verifier/distill.py`).
+    pub head_dim: usize,
     pub intermediate_size: usize,
     pub norm_eps: f64,
     pub global_attn_every_n_layers: usize,
@@ -69,6 +71,10 @@ impl Config {
             hidden_size: u("hidden_size")?,
             num_hidden_layers: u("num_hidden_layers")?,
             num_attention_heads: u("num_attention_heads")?,
+            head_dim: match v["attention_head_size"].as_u64() {
+                Some(size) => size as usize,
+                None => u("hidden_size")? / u("num_attention_heads")?.max(1),
+            },
             intermediate_size: u("intermediate_size")?,
             norm_eps: f("norm_eps")?,
             global_attn_every_n_layers: u("global_attn_every_n_layers")?,
@@ -217,8 +223,8 @@ pub struct Granite {
 
 impl Granite {
     /// Reads every encoder tensor with pread into pre-packed tiles (INT8, or the
-    /// file's own BF16/F32) and keeps the token table on disk.
-    pub fn load(file: Arc<StFile>, cfg: &Config, max_len: usize, quant: WeightQuant) -> Result<Self> {
+    /// file's own BF16/F32) and keeps the token table, which is in `words`, on disk.
+    pub fn load(file: &StFile, words: Arc<StFile>, cfg: &Config, max_len: usize, quant: WeightQuant) -> Result<Self> {
         if cfg.biases {
             bail!("biases are not supported by this port");
         }
@@ -228,10 +234,10 @@ impl Granite {
             a => bail!("unsupported activation {a}"),
         };
         let h = cfg.hidden_size;
-        let head_dim = h / cfg.num_attention_heads;
+        let (head_dim, attended) = (cfg.head_dim, cfg.head_dim * cfg.num_attention_heads);
         let inter = cfg.intermediate_size;
-        let emb_norm = load_norm(&file, "embeddings.norm.weight", h)?;
-        let final_norm = load_norm(&file, "final_norm.weight", h)?;
+        let emb_norm = load_norm(file, "embeddings.norm.weight", h)?;
+        let final_norm = load_norm(file, "final_norm.weight", h)?;
         let mut scratch = Vec::new();
         let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
         for i in 0..cfg.num_hidden_layers {
@@ -239,13 +245,13 @@ impl Granite {
             let attn_norm = if i == 0 {
                 None
             } else {
-                Some(load_norm(&file, &format!("{p}.attn_norm.weight"), h)?)
+                Some(load_norm(file, &format!("{p}.attn_norm.weight"), h)?)
             };
-            let wqkv = load_linear(&file, &format!("{p}.attn.Wqkv.weight"), 3 * h, h, &mut scratch, quant)?;
-            let wo = load_linear(&file, &format!("{p}.attn.Wo.weight"), h, h, &mut scratch, quant)?;
-            let mlp_norm = load_norm(&file, &format!("{p}.mlp_norm.weight"), h)?;
-            let (wi_act, wi_gate) = load_wi_split(&file, &format!("{p}.mlp.Wi.weight"), inter, h, &mut scratch, quant)?;
-            let mlp_wo = load_linear(&file, &format!("{p}.mlp.Wo.weight"), h, inter, &mut scratch, quant)?;
+            let wqkv = load_linear(file, &format!("{p}.attn.Wqkv.weight"), 3 * attended, h, &mut scratch, quant)?;
+            let wo = load_linear(file, &format!("{p}.attn.Wo.weight"), h, attended, &mut scratch, quant)?;
+            let mlp_norm = load_norm(file, &format!("{p}.mlp_norm.weight"), h)?;
+            let (wi_act, wi_gate) = load_wi_split(file, &format!("{p}.mlp.Wi.weight"), inter, h, &mut scratch, quant)?;
+            let mlp_wo = load_linear(file, &format!("{p}.mlp.Wo.weight"), h, inter, &mut scratch, quant)?;
             layers.push(Layer {
                 attn_norm,
                 wqkv,
@@ -259,7 +265,7 @@ impl Granite {
         }
         drop(scratch);
         Ok(Self {
-            tok_emb: file,
+            tok_emb: words,
             emb_norm,
             layers,
             final_norm,
@@ -275,10 +281,22 @@ impl Granite {
     }
 
     /// Embeds a ragged batch of unpadded token-id sequences and returns their L2-normalised CLS embeddings
-    /// (`hidden` values each). The sequences share every projection (no padding, each weight is read once)
+    /// (`hidden` values each). The sequences go through the projections together, without padding,
     /// and have an attention of their own. Output is bit-identical to embedding each sequence
     /// independently, on any number of threads.
     pub(crate) fn embed_batch(self: &Arc<Self>, seqs: &[&[u32]], crew: &Crew) -> Result<Vec<Vec<f32>>> {
+        let mut first = self.first_tokens(seqs, crew)?;
+        for cls in &mut first {
+            let inv_norm = 1.0 / cls.iter().map(|&v| v * v).sum::<f32>().sqrt();
+            for v in cls {
+                *v *= inv_norm;
+            }
+        }
+        Ok(first)
+    }
+
+    /// The normed last state of each sequence's first token.
+    pub(crate) fn first_tokens(self: &Arc<Self>, seqs: &[&[u32]], crew: &Crew) -> Result<Vec<Vec<f32>>> {
         if seqs.is_empty() {
             return Ok(Vec::new());
         }
@@ -295,26 +313,22 @@ impl Granite {
         let mut x = Vec::with_capacity(flat_ids.len() * self.hidden());
         self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut Vec::new(), &mut x)?;
         layer_norm(&mut x, &self.emb_norm, self.norm_eps);
-        let Some(first) = self.layers.first() else {
+        if self.layers.is_empty() {
             bail!("a model without layers");
-        };
+        }
         let state = Rows {
-            input: first.wqkv.packed(&x, flat_ids.len()),
-            count: flat_ids.len(),
-            x,
+            x: Arc::new(x),
+            qkv: Vec::new(),
         };
         let encode = Encode {
             model: self.clone(),
+            total: flat_ids.len(),
             spans,
         };
         Ok(crew.run(encode, state, |last| {
             let cls = last.x.chunks_exact(self.hidden()).map(|row| {
                 let mut cls = row.to_vec();
                 layer_norm(&mut cls, &self.final_norm, self.norm_eps);
-                let inv_norm = 1.0 / cls.iter().map(|&v| v * v).sum::<f32>().sqrt();
-                for v in &mut cls {
-                    *v *= inv_norm;
-                }
                 cls
             });
             cls.collect()
@@ -322,46 +336,76 @@ impl Granite {
     }
 
     fn hidden(&self) -> usize {
+        self.emb_norm.len()
+    }
+
+    /// Width of the queries of all heads together, and of the keys and the values.
+    fn attended(&self) -> usize {
         self.heads * self.head_dim
     }
 
-    /// Attention of each sequence over itself, from the projections of all rows; for the CLS rows only in
-    /// the last layer.
-    fn attend(&self, l: &Layer, spans: &[Range<usize>], mut qkv: Vec<f32>, cls_only: bool) -> Vec<f32> {
-        let h = self.hidden();
-        let stride = 3 * h;
-        let rope = if l.local { &self.local_rope } else { &self.global_rope };
-        let rows = |span: &Range<usize>| if cls_only { 1 } else { span.len() };
-        let mut out = vec![0.0f32; spans.iter().map(rows).sum::<usize>() * h];
-        let mut scores = vec![0.0f32; spans.iter().map(Range::len).max().unwrap_or(0)];
-        let mut at = 0;
-        for span in spans {
-            let own = &mut qkv[span.start * stride..span.end * stride];
-            for (t, row) in own.chunks_exact_mut(stride).enumerate() {
-                for head in row[..2 * h].chunks_exact_mut(self.head_dim) {
-                    rope.apply_inplace(head, t);
-                }
+    pub(crate) fn norm(&self, rows: &mut [f32], gain: &[f32]) {
+        layer_norm(rows, gain, self.norm_eps);
+    }
+
+    /// The queries, keys and values of some rows; `positions` are those of the rows in their sequences.
+    fn project(&self, l: &Layer, rows: &[f32], positions: impl Iterator<Item = usize>) -> Vec<f32> {
+        let (a, n) = (self.attended(), rows.len() / self.hidden());
+        let mut out = vec![0.0f32; n * 3 * a];
+        let mut xp = PackedInput::new();
+        match &l.attn_norm {
+            Some(gain) => {
+                let mut rows = rows.to_vec();
+                layer_norm(&mut rows, gain, self.norm_eps);
+                l.wqkv.matmul_single(&rows, n, &mut out, false, &mut xp);
             }
+            None => l.wqkv.matmul_single(rows, n, &mut out, false, &mut xp),
+        }
+        let rope = if l.local { &self.local_rope } else { &self.global_rope };
+        for (row, t) in out.chunks_exact_mut(3 * a).zip(positions) {
+            for head in row[..2 * a].chunks_exact_mut(self.head_dim) {
+                rope.apply_inplace(head, t);
+            }
+        }
+        out
+    }
+
+    /// What follows the projections, for the rows `x` of `queries`: attention over the whole of each one's sequence,
+    /// then the feed-forward block.
+    fn mix(&self, l: &Layer, qkv: &[f32], queries: &[Queries], x: &mut [f32]) {
+        let (h, a) = (self.hidden(), self.attended());
+        let n = x.len() / h;
+        let mut ctx = vec![0.0f32; n * a];
+        let mut scores = vec![0.0f32; queries.iter().map(|q| q.0.len()).max().unwrap_or(0)];
+        let mut left = &mut ctx[..];
+        for (span, rows) in queries {
+            let own = &qkv[span.start * 3 * a..span.end * 3 * a];
+            let (out, rest) = left.split_at_mut(rows.len() * a);
+            left = rest;
             math::run(Attention {
                 q: own,
-                q_stride: stride,
+                q_stride: 3 * a,
                 kv: own,
-                kv_stride: stride,
-                k_off: h,
-                v_off: 2 * h,
-                q_start: 0,
-                q_count: rows(span),
+                kv_stride: 3 * a,
+                k_off: a,
+                v_off: 2 * a,
+                q_start: rows.start - span.start,
+                q_count: rows.len(),
                 tokens: span.len(),
-                h,
+                h: a,
                 head_dim: self.head_dim,
                 scale: (self.head_dim as f32).powf(-0.5),
                 half_window: l.local.then_some(self.half_window),
-                out: &mut out[at * h..(at + rows(span)) * h],
+                out,
                 scores: &mut scores,
             });
-            at += rows(span);
         }
-        out
+        let mut xp = PackedInput::new();
+        l.wo.matmul_single(&ctx, n, x, true, &mut xp);
+        let mut normed = x.to_vec();
+        layer_norm(&mut normed, &l.mlp_norm, self.norm_eps);
+        let inner = short::glu(&normed, n, (&l.wi_act, &l.wi_gate), self.act, &mut xp);
+        l.mlp_wo.matmul_single(&inner, n, x, true, &mut xp);
     }
 
     /// `ids`: (batch, seq) u32. `mask`: (batch, seq) with 1 for tokens and 0 for padding, or
@@ -373,7 +417,7 @@ impl Granite {
             Some(m) => Some(m.to_vec2::<u32>()?),
             None => None,
         };
-        let h = self.heads * self.head_dim;
+        let h = self.hidden();
         let slices: Vec<&[u32]> = rows
             .iter()
             .enumerate()
@@ -394,98 +438,80 @@ impl Granite {
     }
 }
 
-/// One pass over a batch, four steps per layer, one for each projection.
+/// The rows of a sequence, and those of its rows that something is computed for.
+type Queries = (Range<usize>, Range<usize>);
+
+/// One pass over a batch, two steps per layer: the projections of all rows, then the rest.
 struct Encode {
     model: Arc<Granite>,
     /// The rows of each sequence.
     spans: Vec<Range<usize>>,
+    total: usize,
 }
 
-/// What a step starts from.
 struct Rows {
-    /// The residual rows.
-    x: Vec<f32>,
-    /// Rows of the projection's input, and the input itself.
-    count: usize,
-    input: PackedInput,
+    x: Arc<Vec<f32>>,
+    /// The projections of `x`, after the first step of a layer.
+    qkv: Vec<f32>,
 }
 
 impl Encode {
-    fn layer(&self, step: usize) -> Option<&Layer> {
-        self.model.layers.get(step / 4)
+    fn steps(&self) -> usize {
+        2 * self.model.layers.len()
     }
 
-    fn normed(&self, x: &[f32], gain: &[f32]) -> Vec<f32> {
-        let mut rows = x.to_vec();
-        layer_norm(&mut rows, gain, self.model.norm_eps);
-        rows
+    /// The rows of `share` in each sequence that has some.
+    fn queries(&self, share: &Range<usize>) -> Vec<Queries> {
+        let own = |span: &Range<usize>| span.start.max(share.start)..span.end.min(share.end);
+        let queries = self.spans.iter().map(|span| (span.clone(), own(span)));
+        queries.filter(|q| !q.1.is_empty()).collect()
     }
 }
 
 impl Pass for Encode {
     type State = Rows;
 
-    fn parts(&self, step: usize, s: &Rows, most: usize) -> usize {
-        let Some(l) = self.layer(step) else { return 0 };
-        match step % 4 {
-            0 => l.wqkv.parts(s.count, most),
-            1 => l.wo.parts(s.count, most),
-            2 => l.wi_act.parts(2 * s.count, most),
-            _ => l.mlp_wo.parts(s.count, most),
+    fn parts(&self, step: usize, _: &Rows, most: usize) -> usize {
+        match step {
+            // Only the first token of each sequence is read after the last layer.
+            _ if step + 1 == self.steps() => 1,
+            _ if step < self.steps() => shares(self.total, most).len(),
+            _ => 0,
         }
     }
 
     fn part(&self, step: usize, s: &Rows, part: usize, of: usize) -> Vec<f32> {
-        let l = &self.model.layers[step / 4];
-        match step % 4 {
-            0 => l.wqkv.columns(&s.input, s.count, part, of),
-            1 => l.wo.columns(&s.input, s.count, part, of),
-            2 => short::glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of),
-            _ => l.mlp_wo.columns(&s.input, s.count, part, of),
+        let (m, l) = (&self.model, &self.model.layers[step / 2]);
+        let h = m.hidden();
+        if step + 1 == self.steps() {
+            let first: Vec<Queries> = self.spans.iter().map(|s| (s.clone(), s.start..s.start + 1)).collect();
+            let rows = first.iter().flat_map(|(_, row)| &s.x[row.start * h..row.end * h]);
+            let mut x: Vec<f32> = rows.copied().collect();
+            m.mix(l, &s.qkv, &first, &mut x);
+            return x;
         }
+        let share = shares(self.total, of).swap_remove(part);
+        let rows = &s.x[share.start * h..share.end * h];
+        let queries = self.queries(&share);
+        if step % 2 == 0 {
+            let positions = queries.iter().flat_map(|(span, own)| own.start - span.start..own.end - span.start);
+            return m.project(l, rows, positions);
+        }
+        let mut x = rows.to_vec();
+        m.mix(l, &s.qkv, &queries, &mut x);
+        x
     }
 
     fn next(&self, step: usize, s: &Rows, parts: Vec<Vec<f32>>) -> Rows {
-        let (l, h) = (&self.model.layers[step / 4], self.model.hidden());
-        let out = short::side_by_side(parts, s.count);
-        let sum = || s.x.iter().zip(&out).map(|(x, o)| x + o).collect::<Vec<f32>>();
-        let (x, count, input) = match step % 4 {
-            0 => {
-                let last = step / 4 + 1 == self.model.layers.len();
-                let ctx = self.model.attend(l, &self.spans, out, last);
-                let x = if last {
-                    self.spans
-                        .iter()
-                        .flat_map(|span| &s.x[span.start * h..(span.start + 1) * h])
-                        .copied()
-                        .collect()
-                } else {
-                    s.x.clone()
-                };
-                let count = ctx.len() / h;
-                (x, count, l.wo.packed(&ctx, count))
-            }
-            1 => {
-                let x = sum();
-                let input = short::packed_for_glu(&self.normed(&x, &l.mlp_norm), s.count, &l.wi_act, &l.wi_gate);
-                (x, s.count, input)
-            }
-            2 => (s.x.clone(), s.count, l.mlp_wo.packed(&out, s.count)),
-            _ => {
-                let x = sum();
-                let input = match self.layer(step + 1) {
-                    Some(Layer {
-                        attn_norm: Some(norm),
-                        wqkv,
-                        ..
-                    }) => wqkv.packed(&self.normed(&x, norm), s.count),
-                    Some(next) => next.wqkv.packed(&x, s.count),
-                    None => PackedInput::new(),
-                };
-                (x, s.count, input)
-            }
-        };
-        Rows { x, count, input }
+        let rows = parts.concat();
+        if step % 2 == 0 {
+            let x = s.x.clone();
+            return Rows { x, qkv: rows };
+        }
+        Rows {
+            x: Arc::new(rows),
+            qkv: Vec::new(),
+        }
     }
 }
 

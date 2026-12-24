@@ -10,7 +10,7 @@ use agent_memory_core::ports::{EmbedError, VerifierScores};
 use super::LabelMap;
 use crate::crew::{Crew, Pass};
 use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
-use crate::granite::short::{PackedInput, PackedWeight};
+use crate::granite::short::{shares, PackedInput, PackedWeight};
 use crate::quant::WeightQuant;
 use crate::relation;
 use crate::stfile::StFile;
@@ -46,9 +46,6 @@ impl BertConfig {
         })
     }
 }
-
-/// Rows that the matrix kernels take at a time on AVX2, and half of what they take on AVX-512.
-const PANEL: usize = 6;
 
 /// The rows of a pair, and those of its rows that something is computed for.
 type Queries = (Range<usize>, Range<usize>);
@@ -488,34 +485,3 @@ fn mean(rows: &[f32], h: usize) -> Vec<f32> {
 
 /// Token ids and type ids of one pair.
 pub(super) type Encoded = (Vec<u32>, Vec<u32>);
-
-/// Cuts `rows` rows into at most `most` shares, as even as whole panels allow.
-fn shares(rows: usize, most: usize) -> Vec<Range<usize>> {
-    let panels = rows.div_ceil(PANEL);
-    let n = most.clamp(1, panels.max(1));
-    (0..n)
-        .map(|i| (panels * i / n * PANEL).min(rows)..(panels * (i + 1) / n * PANEL).min(rows))
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shares_cover_every_row_once_and_differ_by_a_panel_at_most() {
-        for rows in 1..200 {
-            for threads in 1..9 {
-                let shares = shares(rows, threads);
-                assert!(
-                    shares.len() <= threads && shares.iter().all(|s| !s.is_empty()),
-                    "{rows} in {threads}"
-                );
-                let all: Vec<usize> = shares.iter().cloned().flatten().collect();
-                assert_eq!(all, (0..rows).collect::<Vec<_>>());
-                let sizes: Vec<usize> = shares.iter().map(|s| s.len().div_ceil(PANEL)).collect();
-                assert!(sizes.iter().max().unwrap() - sizes.iter().min().unwrap() <= 1, "{sizes:?}");
-            }
-        }
-    }
-}

@@ -17,8 +17,10 @@
 pub mod cache;
 mod crew;
 pub mod curator;
+pub mod deep;
 #[cfg(feature = "download")]
 pub mod download;
+mod gate;
 pub mod granite;
 mod idle;
 pub mod managed;
@@ -35,7 +37,7 @@ pub mod verifier;
 mod word_emb;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, Weak};
 
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 use tokenizers::{Tokenizer, TruncationParams};
@@ -156,7 +158,7 @@ fn e(what: &str, err: impl std::fmt::Display) -> EmbedError {
 pub struct GraniteEmbedder {
     spec: EmbeddingSpaceSpec,
     model: Arc<granite::Granite>,
-    tokenizer: Tokenizer,
+    tokenizer: Arc<Tokenizer>,
     max_batch: usize,
     query_crew: Crew,
     background_crew: Crew,
@@ -172,6 +174,21 @@ pub fn load_tokenizer(dir: &Path, max_len: usize) -> Result<Tokenizer, EmbedErro
     .map_err(|x| e("tokenizer truncation", x))?;
     t.with_padding(None);
     Ok(t)
+}
+
+/// [`load_tokenizer`] for the models that read with the embedder's vocabulary: the one that is in memory already,
+/// if there is one for this directory.
+pub(crate) fn shared_tokenizer(dir: &Path, max_len: usize) -> Result<Arc<Tokenizer>, EmbedError> {
+    static LAST: Mutex<Option<(PathBuf, usize, Weak<Tokenizer>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((of, len, tokenizer)) = &*last {
+        if let Some(tokenizer) = tokenizer.upgrade().filter(|_| of == dir && *len == max_len) {
+            return Ok(tokenizer);
+        }
+    }
+    let tokenizer = Arc::new(load_tokenizer(dir, max_len)?);
+    *last = Some((dir.to_path_buf(), max_len, Arc::downgrade(&tokenizer)));
+    Ok(tokenizer)
 }
 
 impl GraniteEmbedder {
@@ -200,12 +217,12 @@ impl GraniteEmbedder {
         }
         // Tokenizer JSON decoding constructs a large temporary vocabulary.
         // Let it drop before allocating the resident packed projection weights.
-        let tokenizer = load_tokenizer(dir, m.max_tokens as usize)?;
+        let tokenizer = shared_tokenizer(dir, m.max_tokens as usize)?;
         let query_crew = Crew::new(cfg.query_threads, "am-embed-query").map_err(|x| e("threads", x))?;
         let background_crew = Crew::new(cfg.background_threads, "am-embed-bg").map_err(|x| e("threads", x))?;
         let file = Arc::new(stfile::StFile::open(&dir.join(manifest::WEIGHTS)).map_err(|x| e("weights", x))?);
         // Load sequentially on the calling thread so packed weights stay on one allocator arena.
-        let model = granite::Granite::load(file, &config, m.max_tokens as usize, cfg.quant).map_err(|x| e("model", x))?;
+        let model = granite::Granite::load(&file, file.clone(), &config, m.max_tokens as usize, cfg.quant).map_err(|x| e("model", x))?;
         let weights = m.file(manifest::WEIGHTS).map(|f| f.blake3).unwrap_or_default();
         Ok(GraniteEmbedder {
             spec: EmbeddingSpaceSpec {

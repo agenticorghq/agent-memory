@@ -390,15 +390,15 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         _ => None,
     };
     #[cfg(feature = "embed")]
-    if let Some(dir) = {
-        let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);
-        let cached_verifier = cache.preferred_verifier_dir();
-        cfg.file
-            .path("recall.verifier_model_dir")
-            .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
-            .or(cached_verifier)
-            .filter(|p| !p.as_os_str().is_empty())
-    } {
+    let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);
+    #[cfg(feature = "embed")]
+    if let Some(dir) = cfg
+        .file
+        .path("recall.verifier_model_dir")
+        .or_else(|| std::env::var_os(agent_memory_embed::verifier::VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
+        .or_else(|| cache.preferred_verifier_dir())
+        .filter(|p| !p.as_os_str().is_empty())
+    {
         let threads = agent_memory_embed::read_threads();
         use agent_memory_embed::managed_verifier::{ManagedVerifier, DEFAULT_UNLOAD_AFTER, VERIFIER_UNLOAD_MINUTES_ENV};
         // Reads that verify need the model at once; background work can wait for it to load.
@@ -409,8 +409,24 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         };
         let idle = unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?.unwrap_or(default);
         let quant = weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
-        let verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
+        let mut verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
+        if let Some(dir) = cfg
+            .file
+            .path("recall.deep_verifier_model_dir")
+            .or_else(|| std::env::var_os(agent_memory_embed::deep::DEEP_VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
+            .or_else(|| cache.preferred_deep_verifier_dir())
+            .filter(|p| !p.as_os_str().is_empty() && (cfg.model_dir.is_some() || cfg.models.is_some()))
+        {
+            let embedder = cfg
+                .model_dir
+                .clone()
+                .unwrap_or_else(|| cache.dir_for(&agent_memory_embed::GRANITE_R2));
+            let quant = weight_quant(&cfg.file, "embedding.quant", agent_memory_embed::WeightQuant::default());
+            let deep = ManagedVerifier::open_deep(dir.clone(), embedder, threads, quant, idle)
+                .map_err(|e| format!("loading the deep verifier from {}: {e}", dir.display()))?;
+            verifier = verifier.with_second(deep);
+        }
         engine = engine.with_verifier(Arc::new(verifier));
     } else {
         eprintln!(
