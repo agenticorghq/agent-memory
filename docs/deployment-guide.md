@@ -92,7 +92,8 @@ extractor = "curator"        # Distills captured episodes & hook transcripts asy
 ```
 
 What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): about 1 s of processor
-time for a short one and 3 to 16 s for a long agent turn, on one thread that lets other programs go first (Linux).
+time for a short one and 3 to 16 s for a long agent turn, on one thread that lets other programs go first (Linux). The log has a line for
+each pass, with the bank, the number of conversations and the time.
 Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 
 With the verifier and the curator idle, the daemon holds about **110 MiB** (`granite-r2` stays loaded).

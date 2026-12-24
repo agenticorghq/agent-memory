@@ -700,10 +700,15 @@ pub fn handle(ctx: &mut crate::dispatch::Ctx, raw: &[u8]) -> Result<crate::dispa
     let agent = ctx.agent()?.clone();
     let store = ctx.store()?.clone();
     let now = ctx.now;
-    let existing = crate::read::curator_context::gather(ctx.engine, &agent, store.as_ref(), now, text, max_existing)?;
-    let actions = curator
-        .reconcile(text, &existing)
-        .map_err(|e| ApiError::internal(format!("curator: {e}")))?;
+    // A caller that stopped waiting asks again with the same key.
+    let actions = if crate::dispatch::idempotency::answered(ctx)? {
+        vec![]
+    } else {
+        let existing = crate::read::curator_context::gather(ctx.engine, &agent, store.as_ref(), now, text, max_existing)?;
+        curator
+            .reconcile(text, &existing)
+            .map_err(|e| ApiError::internal(format!("curator: {e}")))?
+    };
 
     if ctx.meta.dry_run {
         let mut preview = ReconcileOutput::default();
