@@ -136,6 +136,9 @@ impl ExtractWorker {
                         if let Some(line) = log_line(agent, round) {
                             eprintln!("agent-memoryd: {line}");
                         }
+                        if let Some(e) = &round.broken {
+                            eprintln!("agent-memoryd: the curator broke off at {agent}: {e}");
+                        }
                         if let Some(bg) = &background {
                             bg.notify(agent);
                         }
