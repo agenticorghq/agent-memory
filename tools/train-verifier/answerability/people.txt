@@ -7881,3 +7881,1197 @@
 ? When was the test for level 2? => The test for level 2 was on 14 March.
 ? How deep is the deep end? => The deep end is 3.80 metres deep.
 ? How many lessons has she missed? => She has missed one lesson.
+=
+- Hanna Brockmann informed the choir office that she moved to Uelzen at the start of the month.
+- The old song sheets fell apart in the damp cellar, so Hanna Brockmann now wants them kept in the glass cabinet upstairs.
+- Hanna Brockmann likes changes to the rehearsal plan as a text message, not as an email.
+- Hanna Brockmann's concert dress is at the tailor's until Thursday.
+? Which place of residence should be on Hanna Brockmann's member card? @0
+? Where should we put Hanna Brockmann's song sheets? @1
+? How does Hanna Brockmann want to hear that a rehearsal is moved? @2
+? Where did Hanna Brockmann's song sheets use to be? @1
+? What street does Hanna Brockmann live in? => Hanna Brockmann lives in Mühlenstraße.
+? Where did Hanna Brockmann live before? => Before that Hanna Brockmann lived in Celle.
+? What is Hanna Brockmann's new phone number? => Hanna Brockmann's new number ends in 4471.
+? What does the tailor charge Hanna Brockmann? => The tailor charges Hanna Brockmann 35 euros.
+? Who has the key to the glass cabinet? => The key to the glass cabinet hangs in the choir office.
+=
+- According to the updated staff sheet, Kofi Lartey reports to the harbour office from 1 June on.
+- Kofi Lartey asked that his payslips no longer go to the depot but to his home address.
+- After two flat tyres on the gravel road, Kofi Lartey only takes the northern route.
+- Kofi Lartey signed a new contract for 32 hours a week.
+? Where does Kofi Lartey work now? @0
+? Where should Kofi Lartey's payslips be sent? @1
+? Which way does Kofi Lartey drive to work? @2
+? How many hours does Kofi Lartey work? @3
+? Who is Kofi Lartey's boss at the harbour office? => Kofi Lartey's boss at the harbour office is Mrs. Danso.
+? How much does Kofi Lartey earn? => Kofi Lartey earns 2,900 a month.
+? What is Kofi Lartey's home address? => Kofi Lartey lives at 14 Palm Close.
+? How long does Kofi Lartey's contract run? => Kofi Lartey's contract runs for two years.
+? What does Kofi Lartey drive? => Kofi Lartey drives a small van.
+=
+- Mrs. Oduya notified the library that her surname is Oduya-Brandt since her wedding.
+- The library card of Mrs. Oduya was replaced because the barcode could not be read any more.
+- Mrs. Oduya would rather collect reserved books on Saturdays, since the weekday queue is too long for her.
+? What is Mrs. Oduya's name now? @0
+? What surname has to be printed on Mrs. Oduya's library card? @0
+? Why did Mrs. Oduya get a new library card? @1
+? On what day should we set aside books for Mrs. Oduya? @2
+? When was Mrs. Oduya's wedding? => Mrs. Oduya's wedding was on 3 May.
+? What is the number of Mrs. Oduya's library card? => The number of Mrs. Oduya's library card is 20877.
+? Which books has Mrs. Oduya reserved? => Mrs. Oduya has reserved two books about bees.
+? Whom did Mrs. Oduya marry? => Mrs. Oduya married a carpenter called Jonas Brandt.
+=
+- The clinic received a form from Pavel Dvorsky: his new family doctor is Dr. Amsel.
+- Pavel Dvorsky put his sister down as the person to call in an emergency, in place of his ex-wife.
+- The pills made Pavel Dvorsky dizzy in the morning, so he takes them before going to bed.
+- Pavel Dvorsky wants his test results by post, because others read his emails too.
+? Which doctor does Pavel Dvorsky go to? @0
+? Whom should the clinic call if something happens to Pavel Dvorsky? @1
+? At what time of day does Pavel Dvorsky take his pills? @2
+? How do we send Pavel Dvorsky his results? @3
+? Who was Pavel Dvorsky's emergency contact before? @1
+? What is the phone number of Pavel Dvorsky's sister? => The number of Pavel Dvorsky's sister is 0555 210.
+? What are Pavel Dvorsky's pills for? => Pavel Dvorsky's pills are for his blood pressure.
+? When is Pavel Dvorsky's next appointment? => Pavel Dvorsky's next appointment is on 12 March.
+? Who was Pavel Dvorsky's doctor before? => Before that Pavel Dvorsky went to Dr. Sand.
+=
+- Ines Tavares handed in her badge for the third floor; she now sits with the design team on the first.
+- Ines Tavares found the group calls too loud and asked to get questions in writing.
+- Ines Tavares takes over the newsletter from Bruno from the next issue on.
+- The laptop of Ines Tavares was swapped for a lighter one last week.
+? On which floor is Ines Tavares's desk? @0
+? What is the best way to ask Ines Tavares something? @1,2
+? Who is responsible for the newsletter from now on? @2
+? Which team does Ines Tavares sit with? @0
+? Who made the newsletter so far? @2
+? When does the next newsletter come out? => The next newsletter comes out on the 15th.
+? What is Ines Tavares's job title? => Ines Tavares is an illustrator.
+? Why did Ines Tavares move to the first floor? => Ines Tavares moved because the third floor is being rebuilt.
+? What did the new laptop of Ines Tavares cost? => The new laptop cost 1,300 euros.
+? What does Bruno do now? => Bruno now looks after the website.
+=
+- Update from the tennis club: Mr. Farkas is treasurer again, after Mrs. Lind stepped down in spring.
+- Members are asked to transfer the fee to the savings bank account, the old account is closed.
+- Court 3 got a new surface and may only be used with clean shoes.
+- The club decided to print its programme no longer and to hang it in the window.
+? Who looks after the club's money? @0
+? Who was treasurer before Mr. Farkas? @0
+? To which account do members pay the fee? @1
+? What must players pay attention to on court 3? @2
+? Where can I see the club's programme? @3
+? How high is the club fee? => The club fee is 180 a year.
+? Why did Mrs. Lind step down? => Mrs. Lind stepped down because of her health.
+? How many members does the club have? => The club has 212 members.
+? By when must the fee be paid? => The fee must be paid by the end of March.
+? Who trains the children? => The children are trained by Tomek.
+=
+- Yara Haddad's change-of-address card names a flat in Tartu as her home as of the first of April.
+- Yara Haddad's cat did not take to the move and stays with her parents for now.
+- Yara Haddad has the paper sent to the office because the letter box in the new house has no lock.
+? What city does Yara Haddad live in these days? @0
+? Where is Yara Haddad's cat? @1
+? Where should Yara Haddad's newspaper be delivered? @2
+? Since when has Yara Haddad lived in Tartu? @0
+? Who helped Yara Haddad move? => Two colleagues helped Yara Haddad move.
+? What is the rent of Yara Haddad's flat? => Yara Haddad pays 620 euros in rent.
+? What is Yara Haddad's cat called? => Yara Haddad's cat is called Pixel.
+? Where do Yara Haddad's parents live? => Yara Haddad's parents live in Narva.
+? Which paper does Yara Haddad read? => Yara Haddad reads the weekly paper.
+=
+- Ruben Castellanos wrote that he is thinking about moving to Girona, nothing is signed.
+- The landlord raised the rent of Ruben Castellanos by eight percent.
+- Ruben Castellanos asked us to leave parcels with the bakery, since nobody opens at his place during the day.
+? What does Ruben Castellanos think about? @0
+? Where do we leave a parcel for Ruben Castellanos? @1,2
+? Why shouldn't parcels go to Ruben Castellanos's door? @2
+? By how much did the rent of Ruben Castellanos go up? @1
+? When does Ruben Castellanos move? => Ruben Castellanos moves in September.
+? What does Ruben Castellanos pay in rent now? => Ruben Castellanos now pays 890 euros.
+? When does the bakery close? => The bakery closes at six.
+=
+- The band agreed that Oskar plays bass from now on and Lene moves to the keyboard.
+- Practice was shifted to Sunday evening, the hall is taken on Fridays.
+- After the trouble with the van, everyone brings their own amplifier.
+- Lene wants the set list by Wednesday so that she can print it.
+? What instrument does Oskar play? @0
+? Who plays the keyboard? @0
+? When does the band practise? @1
+? Who brings the amplifiers? @2
+? By when does Lene need the set list? @3
+? Why did practice move? @1
+? Who sings in the band? => Rike sings in the band.
+? What was the trouble with the van? => The van broke down on the motorway.
+? What did Oskar play before? => Before that Oskar played the trumpet.
+? How long does practice last? => Practice lasts two hours.
+=
+- Mirela Popa's bank wrote that her adviser is now Mr. Krug at the branch on the market square.
+- Mirela Popa cancelled the credit card after a payment she hadn't made.
+- Because letters got lost twice, Mirela Popa picks up her statements at the counter.
+? Who is Mirela Popa's adviser at the bank? @0
+? At which branch is Mirela Popa's adviser? @0
+? How does Mirela Popa get her bank statements? @2
+? Why did Mirela Popa cancel her card? @1
+? Does Mirela Popa still have the credit card? @1
+? How high was the payment that Mirela Popa hadn't made? => The payment was 249 euros.
+? When does the branch open? => The branch opens at nine.
+? Who advised Mirela Popa before? => Before that Mirela Popa was advised by Mrs. Stoica.
+? When does Mirela Popa get the new card? => Mirela Popa gets the new card next week.
+=
+- The delivery note template was corrected: goods for the clinic go to gate 5, gate 2 is only for visitors.
+- The clinic asked for smaller crates because the lift is narrow.
+- Mr. Sahin accepts the goods at the clinic, his colleague retired in the summer.
+? At which gate do we deliver to the clinic? @0
+? What is gate 2 for? @0
+? What size of crate does the clinic want? @1
+? Who takes delivery at the clinic? @2
+? Why are large crates a problem at the clinic? @1
+? How often do we deliver to the clinic? => We deliver to the clinic twice a week.
+? What was the name of Mr. Sahin's colleague? => Mr. Sahin's colleague was called Mrs. Boll.
+? When does gate 5 close? => Gate 5 closes at four.
+? What does the clinic order? => The clinic orders bed linen and towels.
+=
+- Teresa Vilar's message to the gym: she froze her membership and comes back after the summer.
+- Teresa Vilar's locker was given to somebody else in the meantime.
+- Teresa Vilar trains with Goran since her old trainer went to another gym.
+? Is Teresa Vilar training at the gym at the moment? @0
+? Who is Teresa Vilar's trainer? @2
+? What happened to Teresa Vilar's locker? @1
+? When does Teresa Vilar come back? @0
+? Why did Teresa Vilar change trainers? @2
+? Why did Teresa Vilar freeze her membership? => Teresa Vilar froze her membership because of a knee operation.
+? What does Teresa Vilar's membership cost? => Teresa Vilar's membership costs 45 a month.
+? Who has Teresa Vilar's locker now? => Teresa Vilar's locker now belongs to Mr. Hess.
+? To which gym did the old trainer go? => The old trainer went to the gym by the river.
+=
+- The recipe card was rewritten after the tasting: butter instead of oil, and only half of the sugar.
+- The oven in the test kitchen runs too hot, so the cake goes in at 160 degrees there.
+- Jo prefers to have the finished cake photographed on the wooden board, the marble reflected too much.
+? What fat goes into the cake? @0
+? At what temperature do we bake in the test kitchen? @1
+? What should the cake stand on in the photo? @2
+? What did the tasting change about the sugar? @0
+? Why isn't the marble used for photos any more? @2
+? How long does the cake bake? => The cake bakes for 50 minutes.
+? How many eggs are in the cake? => There are four eggs in the cake.
+? Who came to the tasting? => Six neighbours came to the tasting.
+? When do we need the photos? => We need the photos by Friday.
+=
+- Dmitri Volkov's registration now shows him as driver of the grey estate car; the motorbike was signed off.
+- Dmitri Volkov had his winter tyres put into storage at the garage in the industrial park.
+- Dmitri Volkov wants a call before any repair above 200 euros.
+? Which vehicle does Dmitri Volkov drive? @0
+? Does Dmitri Volkov still have the motorbike? @0
+? Where are Dmitri Volkov's winter tyres? @1
+? From what amount on do we have to ask Dmitri Volkov about a repair? @2
+? What is the number plate of Dmitri Volkov's car? => The number plate of Dmitri Volkov's car is KL 408.
+? What does storing the tyres cost Dmitri Volkov? => Storing the tyres costs Dmitri Volkov 60 euros.
+? When is Dmitri Volkov's car due for inspection? => Dmitri Volkov's car is due for inspection in July.
+? Why did Dmitri Volkov give up the motorbike? => Dmitri Volkov gave up the motorbike after an accident.
+=
+- Leonie Hartwig told HR that she is back at full time from February; until then it was 60 percent.
+- Leonie Hartwig handed the Nordic customers to Samuel and kept the Baltic ones.
+- Leonie Hartwig asked for a headset with a cable, the wireless one kept losing the connection.
+? How much does Leonie Hartwig work from February? @0
+? Who looks after the Nordic customers? @1
+? Which customers does Leonie Hartwig still have? @1
+? What kind of headset does Leonie Hartwig want? @2
+? How much did Leonie Hartwig work before? @0
+? Why did Leonie Hartwig work part time? => Leonie Hartwig worked part time because of her studies.
+? How many customers does Leonie Hartwig have? => Leonie Hartwig has 14 customers.
+? What is Leonie Hartwig's salary? => Leonie Hartwig's salary is 4,100.
+? Who approved Leonie Hartwig's full-time job? => Mrs. Nowak approved Leonie Hartwig's full-time job.
+=
+- The allotment board recorded the transfer of plot 17 to Emre Aksoy last week.
+- The water on the allotments is turned on in April now, a month later than it used to be.
+- Emre Aksoy pulled out the old cherry tree and wants to plant hazel in its place.
+? When can we water our allotments again? @1
+? What does Emre Aksoy want to plant? @2
+? What stood where Emre Aksoy wants the hazel? @2
+? In which month was the water turned on before? => Before, the water was turned on in March.
+? What does plot 17 cost a year? => Plot 17 costs 140 a year.
+? Why did Emre Aksoy pull out the cherry tree? => Emre Aksoy pulled out the cherry tree because it was sick.
+=
+- Correction by Nadia Benali: her train gets in at 18:40, not at 17:40.
+- Nadia Benali doesn't need to be picked up, she takes the tram from the station.
+- Nadia Benali switched to the hotel by the canal because the other one had no lift.
+? When does Nadia Benali arrive? @0
+? How does Nadia Benali get to the hotel from the station? @1
+? Which hotel is Nadia Benali staying at? @2
+? Do we have to fetch Nadia Benali? @1
+? Why did Nadia Benali change hotels? @2
+? Where does Nadia Benali's train come from? => Nadia Benali's train comes from Lyon.
+? How many nights does Nadia Benali stay? => Nadia Benali stays for three nights.
+? What platform does Nadia Benali's train arrive at? => Nadia Benali's train arrives at platform 6.
+? What does the hotel by the canal cost? => The hotel by the canal costs 95 a night.
+=
+- The committee confirmed Aurelio Conti as chair; he follows Ms. Ferro, who had held the office for nine years.
+- Minutes are sent out within a week, at the wish of the new chair.
+- Aurelio Conti wants motions on one page each. Longer ones were hardly read in the past.
+? Who chairs the committee? @0
+? How long was Ms. Ferro in office? @0
+? How long may a motion be? @2
+? When do we have to send out the minutes? @1
+? Who was the chair before Aurelio Conti? @0
+? When does the committee meet next? => The committee meets next on 4 October.
+? Who writes the minutes? => The minutes are written by Paolo.
+=
+- Sabine Kettler left her job at the insurance company and has been running the bookshop in Kirchgasse since March.
+- Sabine Kettler closes the shop at noon on Wednesdays to go through the orders.
+- Because of the draught at the door, Sabine Kettler moved the children's books to the back.
+? What does Sabine Kettler do for a living? @0
+? Where did Sabine Kettler work before the bookshop? @0
+? Where in the shop do I find children's books? @2
+? What street is Sabine Kettler's shop in? @0
+? What is Sabine Kettler's shop called? => Sabine Kettler's shop is called The Paper Boat.
+? Who works for Sabine Kettler? => A student called Mika works for Sabine Kettler.
+? Why did Sabine Kettler leave the insurance company? => Sabine Kettler left because the office moved to another city.
+? How much does Sabine Kettler sell a month? => Sabine Kettler sells about 900 books a month.
+=
+- Statement from Mara Szabo for the file: she sold her share of the boat to Endre.
+- The boat was given a berth on the east pier, the west pier is being rebuilt.
+- Endre would like the sails washed before winter, last year they went mouldy.
+? Who owns the part of the boat that belonged to Mara Szabo? @0
+? Where does the boat lie? @1
+? What should be done with the sails before winter? @2
+? Why isn't the boat on the west pier? @1
+? Why does Endre want the sails washed? @2
+? How much did Endre pay Mara Szabo? => Endre paid Mara Szabo 6,000.
+? Who washes the sails? => The sails are washed by the sailmaker.
+? How long is the boat? => The boat is nine metres long.
+? When will the west pier be finished? => The west pier will be finished in May.
+=
+- From the call with the publisher: the book appears in autumn, the spring date is off.
+- The publisher dropped the old cover; the drawing with the lighthouse was chosen.
+- Ragna Lunde corrects the proofs on paper, on the screen she misses too much.
+- Ragna Lunde's editor is on leave and Mr. Tangen stands in.
+? When does Ragna Lunde's book come out? @0
+? What is on the cover of the book? @1
+? In what form does Ragna Lunde need the proofs? @2
+? Who is Ragna Lunde's contact at the publisher right now? @3
+? Why does Ragna Lunde want the proofs on paper? @2
+? What is Ragna Lunde's book called? => Ragna Lunde's book is called Salt Wind.
+? How many copies will be printed? => 3,000 copies will be printed.
+? Who drew the lighthouse? => The lighthouse was drawn by Ola Vik.
+? When does Ragna Lunde's editor come back? => Ragna Lunde's editor comes back in June.
+? How much does Ragna Lunde get for the book? => Ragna Lunde gets 4,500 for the book.
+=
+- The kitchen has been told that Mr. Okabe eats no meat any more, fish is fine.
+- Mr. Okabe moved from room 12 to room 4 so that he has no stairs.
+- Mr. Okabe's daughter asked us to ring her in the evening, she can't pick up at work.
+? What may Mr. Okabe eat besides vegetables? @0
+? In which room do we find Mr. Okabe? @1
+? When is a good time to call Mr. Okabe's daughter? @2
+? Why did Mr. Okabe change rooms? @1
+? Does Mr. Okabe still eat chicken? @0
+? How old is Mr. Okabe? => Mr. Okabe is 87 years old.
+? What is the name of Mr. Okabe's daughter? => Mr. Okabe's daughter is called Emi.
+? When does Mr. Okabe get his medicine? => Mr. Okabe gets his medicine at eight.
+? Who lives in room 12 now? => Mrs. Blum now lives in room 12.
+=
+- The invoice address of the Heron studio changed: it is the tax adviser's office since January.
+- The Heron studio pays after 30 days now, two weeks was too short for them.
+- The Heron studio wants drafts as printed sheets; the colours looked wrong on their screens.
+? Where do we send invoices for the Heron studio? @0
+? How long does the Heron studio take to pay? @1
+? In what form should we show the Heron studio our drafts? @2
+? Why does the Heron studio not want drafts on screen? @2
+? What was the payment term of the Heron studio before? @1
+? What is the name of the studio's tax adviser? => The studio's tax adviser is Mr. Lampe.
+? How many people work at the Heron studio? => Five people work at the Heron studio.
+? What does the Heron studio owe us? => The Heron studio owes us 1,150 euros.
+? By when does the Heron studio need the drafts? => The Heron studio needs the drafts by the 20th.
+=
+- Vera Lindqvist reported the loss of her key and was given number 31.
+- Vera Lindqvist parks behind the building since her space at the front went to the ambulance.
+- Vera Lindqvist finds the meeting room too cold and holds her talks in the library.
+? What is the number of Vera Lindqvist's key? @0
+? Where is Vera Lindqvist's parking space? @1
+? Where do talks with Vera Lindqvist take place? @2
+? Why did Vera Lindqvist get another key? @0
+? Who has Vera Lindqvist's old parking space? @1
+? What number did the lost key of Vera Lindqvist have? => The lost key of Vera Lindqvist had number 18.
+? What does a new key cost? => A new key costs 40.
+? When does Vera Lindqvist have time for a talk? => Vera Lindqvist has time on Thursday mornings.
+? How warm is the meeting room? => The meeting room is at 17 degrees.
+=
+- Clara Osei's profile in the phone book was edited: extension 214 replaces 118.
+- Clara Osei answers customers in French as well since she came back from Dakar.
+- Clara Osei can't open spreadsheets on the road and wants the figures in the text of the mail.
+? What is Clara Osei's extension? @0
+? In which other language can Clara Osei talk to customers? @1
+? How should we send Clara Osei figures when she travels? @2
+? Which extension did Clara Osei have before? @0
+? Where was Clara Osei? @1
+? How long was Clara Osei in Dakar? => Clara Osei was in Dakar for eight months.
+? What is Clara Osei's mobile number? => Clara Osei's mobile number ends in 09.
+? Who is Clara Osei's deputy? => Clara Osei's deputy is Marlon.
+? When is Clara Osei on the road next? => Clara Osei is on the road next in week 14.
+=
+- Our youngest has given up the violin and is learning the drums since the holidays.
+- The music teacher comes to us now, the drive took longer than the lesson.
+- The neighbours asked for quiet after seven, and we agreed.
+? What instrument does our youngest learn? @0
+? Where do the music lessons take place? @1
+? Until when can the drums be played in the evening? @2
+? Why does the teacher come to our house? @1
+? What did our youngest play before? @0
+? What does a lesson cost? => A lesson costs 35.
+? On what day does the teacher come? => The teacher comes on Tuesdays.
+? What is the music teacher called? => The music teacher is called Mr. Ferreira.
+? Where are the drums? => The drums are in the garage.
+=
+- The tenant of flat 9 gave notice; a Ms. Quist signed for it from 1 July.
+- The rent of flat 9 was set anew at 780, heating not included.
+- Ms. Quist prefers the handover in the evening, she works until five.
+? Who lives in flat 9 from July? @0
+? What does flat 9 cost without heating? @1
+? What time of day suits Ms. Quist for the handover? @2
+? From when is flat 9 Ms. Quist's? @0
+? Does the rent of flat 9 cover the heating? @1
+? Who lived in flat 9 before Ms. Quist? => Before Ms. Quist, flat 9 was rented by Mr. Adler.
+? How much is the deposit for flat 9? => The deposit for flat 9 is 1,560.
+? How many rooms does flat 9 have? => Flat 9 has three rooms.
+? What does Ms. Quist do for work? => Ms. Quist works at the post office.
+? What was the old rent of flat 9? => The old rent of flat 9 was 710.
+=
+- Aino Laaksonen reported from the depot: the spare parts now lie in hall C, shelf 8, because hall A floods.
+- Aino Laaksonen counts the stock at the end of the month and not on Fridays any more.
+- Orders below 50 go through without a signature, Aino Laaksonen settled that with the management.
+? Where are the spare parts? @0
+? When does Aino Laaksonen count the stock? @1
+? Up to what amount can I order without a signature? @2
+? What is wrong with hall A? @0
+? Who has to sign an order of 80? => An order of 80 has to be signed by Mr. Falk.
+? How many spare parts are there? => There are 340 spare parts.
+? When was hall A flooded last? => Hall A was flooded last in November.
+? What is kept in hall B? => Hall B holds the packing material.
+=
+- Notification: Gideon Mwale transferred from the Lusaka branch to the one in Ndola.
+- Gideon Mwale's desk phone hasn't been moved yet, his mobile works.
+- The course on first aid was no use to Gideon Mwale in the morning, he goes to the evening group.
+? In which city does Gideon Mwale work? @0
+? What branch is Gideon Mwale at? @0
+? On what phone can we reach Gideon Mwale? @1
+? Which first aid group is Gideon Mwale in? @2
+? Where was Gideon Mwale before Ndola? @0
+? When did Gideon Mwale go to Ndola? => Gideon Mwale went to Ndola on 2 May.
+? What is Gideon Mwale's mobile number? => Gideon Mwale's mobile number is 0977 33.
+? What does Gideon Mwale do at the branch? => Gideon Mwale runs the service desk at the branch.
+? How long does the first aid course last? => The first aid course lasts six evenings.
+=
+- The hikers' group now walks on the second Sunday of the month. The first one clashed with the flea market.
+- The hikers' group meets at the mill, not at the station.
+- Dogs may come along again, on a lead.
+- Edda has given the group's first-aid bag to Ulf because of her back.
+? On which day does the hikers' group walk? @0
+? Where does the hikers' group meet? @1
+? May I bring my dog on the walk? @2
+? Who carries the first-aid bag? @3
+? What did the first Sunday clash with? @0
+? What is wrong with Edda? => Edda has slipped a disc.
+? How far does the group walk? => The group walks about 12 kilometres.
+? At what time does the hikers' group meet? => The hikers' group meets at nine.
+? Where does the next walk go? => The next walk goes to the ruins.
+=
+- Tomasz Wrona told the pharmacy that he now takes the drops and no longer the tablets.
+- The pharmacy delivers to Tomasz Wrona since his operation.
+- Tomasz Wrona asked for large print on the labels.
+? In what form does Tomasz Wrona take his medicine? @0
+? How does Tomasz Wrona get his medicine from the pharmacy? @1
+? How should the labels for Tomasz Wrona be printed? @2
+? Since when does the pharmacy deliver to Tomasz Wrona? @1
+? How many drops does Tomasz Wrona take? => Tomasz Wrona takes 15 drops.
+? What was Tomasz Wrona's operation? => Tomasz Wrona had an operation on his hip.
+? When does the pharmacy deliver? => The pharmacy delivers in the afternoon.
+? Who prescribed the drops? => The drops were prescribed by Dr. Zielinski.
+=
+- We've switched the team chat to the new tool; the old channel is read-only.
+- Bug reports belong on the board now, too many got lost in the chat.
+- Farida wants release notes in plain sentences, since customers read them.
+- Code reviews for the payment part go to Anselm while Farida is away.
+? Where do I report a bug? @1
+? Can I still write in the old channel? @0
+? How should release notes be written? @2
+? Who reviews changes to the payment part at the moment? @3
+? Why aren't bugs reported in the chat any more? @1
+? What is the new chat tool called? => The new chat tool is called Relay.
+? When does Farida come back? => Farida comes back on Monday.
+? When is the next release? => The next release is on the 21st.
+? How many bugs are open? => There are 37 bugs open.
+=
+- As stated on the new form, Lucía Arrieta has two children in the school since September.
+- Lucía Arrieta's younger son changed from French to Latin.
+- Lucía Arrieta comes to parents' evenings only if they start after six.
+? How many of Lucía Arrieta's children go to the school? @0
+? Which language does Lucía Arrieta's younger son learn? @1
+? From what time can Lucía Arrieta come to a parents' evening? @2
+? What did Lucía Arrieta's younger son learn before Latin? @1
+? What are Lucía Arrieta's children called? => Lucía Arrieta's children are called Iker and Julen.
+? When is the next parents' evening? => The next parents' evening is on 8 February.
+? What class is Lucía Arrieta's older son in? => Lucía Arrieta's older son is in class 7.
+? Why did Lucía Arrieta's son change to Latin? => Lucía Arrieta's son changed because his friend takes Latin.
+=
+- The office informed us that Zoltan Barta passed the exam and may drive the forklift.
+- The night shift made Zoltan Barta ill, he only works days since then.
+- Zoltan Barta stores his gloves in the drawer under the scale.
+? Is Zoltan Barta allowed to use the forklift? @0
+? Which shift does Zoltan Barta work? @1
+? Why doesn't Zoltan Barta work nights? @1
+? When was Zoltan Barta's exam? => Zoltan Barta's exam was on 6 April.
+? What mark did Zoltan Barta get? => Zoltan Barta got the second best mark.
+? Who took over the nights from Zoltan Barta? => Milan took over the nights from Zoltan Barta.
+? When does Zoltan Barta's shift begin? => Zoltan Barta's shift begins at six.
+=
+- Per Nygaard had the farm transferred to his niece, who already kept the books.
+- Per Nygaard still lives in the small house beside the barn.
+- The milk goes to the cooperative since the dairy in the valley shut down.
+? Who owns Per Nygaard's farm today? @0
+? To whom is the milk sold? @2
+? Why don't they sell to the dairy in the valley? @2
+? What did Per Nygaard's niece do on the farm before? @0
+? What is the name of Per Nygaard's niece? => Per Nygaard's niece is called Solveig.
+? How many cows does the farm have? => The farm has 46 cows.
+? What does the cooperative pay for the milk? => The cooperative pays 48 cents a litre.
+? When was the farm transferred? => The farm was transferred in 2031.
+=
+- Our supplier let us know that the green fabric is discontinued, and offered moss in its place.
+- Moss has to be ordered in rolls of 40 metres.
+- The customer looked at a sample of moss and agreed.
+- We cut the curtains 5 centimetres longer now after the complaint from the hotel.
+? Can we still get the green fabric? @0
+? What did the supplier offer instead of green? @0
+? Is the customer happy with moss? @2
+? In what quantity is moss sold? @1
+? Why do we cut the curtains longer? @3
+? What does a roll of moss cost? => A roll of moss costs 380.
+? When will the moss arrive? => The moss will arrive on Thursday.
+? How many metres does the customer need? => The customer needs 62 metres.
+? What was the hotel's complaint? => The hotel complained that light came in at the bottom.
+=
+- Ilse Vandamme declared to the insurance that she is a widow since last winter.
+- The policy of Ilse Vandamme now names her nephew as the one who gets the money.
+- Ilse Vandamme does not want to be visited, a phone call is enough for her.
+? Is Ilse Vandamme married? @0
+? Who gets the money from Ilse Vandamme's policy? @1
+? How would Ilse Vandamme like to be contacted? @2
+? How much is Ilse Vandamme's policy worth? => Ilse Vandamme's policy is worth 50,000.
+? What was the name of Ilse Vandamme's husband? => Ilse Vandamme's husband was called Karel.
+? Who got the money before Ilse Vandamme's nephew? => Before that it was Ilse Vandamme's sister.
+? When was the policy signed? => The policy was signed in 2019.
+=
+- Report by the building manager: the meeting point in case of fire is the lawn, as the car park is being dug up.
+- The alarm is tested on the first Monday of the month from now on.
+- Mrs. Cho has taken the place of Mr. Reis as fire warden on the second floor.
+? Where do we gather when there's a fire? @0
+? When is the alarm tested? @1
+? Who is the fire warden on the second floor? @2
+? Why can't we meet in the car park? @0
+? Whose place did Mrs. Cho take? @2
+? How long will the car park be dug up? => The car park will be dug up until October.
+? Who is the fire warden on the third floor? => The fire warden on the third floor is Mr. Ito.
+? At what time is the alarm tested? => The alarm is tested at eleven.
+? Where are the extinguishers? => The extinguishers are beside the lifts.
+=
+- Samira Yilmaz wrote to the magazine that her column should run under her own name, the pen name was a mistake.
+- Samira Yilmaz hands in her column on Wednesdays since the printing day moved.
+- Samira Yilmaz likes to be asked before anything is cut, a note afterwards isn't enough for her.
+? Under what name does Samira Yilmaz's column appear? @0
+? On what day do we get Samira Yilmaz's column? @1
+? What do we have to do before we shorten Samira Yilmaz's column? @2
+? Why did Samira Yilmaz's delivery day change? @1
+? What was Samira Yilmaz's pen name? => Samira Yilmaz's pen name was Mina Roth.
+? How long is Samira Yilmaz's column? => Samira Yilmaz's column has 450 words.
+? What is Samira Yilmaz's next column about? => Samira Yilmaz's next column is about ferries.
+? What does Samira Yilmaz get per column? => Samira Yilmaz gets 180 per column.
+? On what day is the magazine printed? => The magazine is printed on Fridays.
+=
+- Entry in the club register: Magnus Eide resigned, his number 7 went to Jonatan.
+- Jonatan plays on the left since the trainer tried him there.
+- The team wears white at home from this season on.
+? Who wears number 7? @0
+? Is Magnus Eide still in the club? @0
+? What position does Jonatan play? @1
+? What colour does the team wear at home? @2
+? Whose number was 7 before? @0
+? Why did Magnus Eide resign? => Magnus Eide resigned because he moved away.
+? What number did Jonatan have before? => Before that Jonatan had number 15.
+? What does the team wear away? => Away the team wears blue.
+? When does the season start? => The season starts on 20 August.
+? Who is the trainer? => The trainer is Mr. Solheim.
+=
+- Olga Petrenko sent word that the baby came early, so she is off from today.
+- Olga Petrenko's patients are split between Dr. Lang and Dr. Mora.
+- Olga Petrenko would be glad of soup rather than flowers.
+? Is Olga Petrenko at work? @0
+? Who sees Olga Petrenko's patients? @1
+? What should we bring Olga Petrenko? @2
+? Why is Olga Petrenko off? @0
+? What is the baby's name? => The baby is called Danylo.
+? When does Olga Petrenko return? => Olga Petrenko returns in a year.
+? How heavy was the baby? => The baby weighed 2.6 kilos.
+? In which hospital is Olga Petrenko? => Olga Petrenko is in the city hospital.
+? Which patients went to Dr. Mora? => The patients with names from M on went to Dr. Mora.
+=
+- The bylaws were amended: a quorum is 15 members, it used to be 20.
+- Votes on money are secret, following a request by the auditors.
+- Guests may listen but no longer speak.
+? How many members have to be present for a vote? @0
+? How do we vote on money? @1
+? May a guest say something in the meeting? @2
+? What was the quorum before? @0
+? Who asked for secret votes? @1
+? When were the bylaws amended? => The bylaws were amended on 11 January.
+? How many members voted for the change? => 22 members voted for the change.
+? Who are the auditors? => The auditors are Mr. Kaya and Mrs. Holm.
+? How often are there meetings? => There are four meetings a year.
+=
+- Beatriz Nogueira filled in the visa form again, this time with her new passport number.
+- The first form of Beatriz Nogueira was sent back because the photo was too old.
+- Beatriz Nogueira's trip was put off to November.
+- Beatriz Nogueira wants an aisle seat, her knee needs room.
+? When does Beatriz Nogueira travel? @2
+? What seat do we book for Beatriz Nogueira? @3
+? Why was Beatriz Nogueira's form returned? @1
+? Does Beatriz Nogueira have a new passport? @0
+? Why does Beatriz Nogueira need an aisle seat? @3
+? What is Beatriz Nogueira's passport number? => Beatriz Nogueira's passport number is CR5520.
+? Where does Beatriz Nogueira's trip go? => Beatriz Nogueira's trip goes to Seoul.
+? When does Beatriz Nogueira's visa arrive? => Beatriz Nogueira's visa arrives in two weeks.
+=
+- The bakery passed on that Wim starts at three in the morning from now on, the new oven needs longer.
+- Rye bread is only baked on Tuesdays and Saturdays, hardly anyone bought it on the other days.
+- Wim has the flour brought to the back door since a customer slipped on it.
+? When does Wim's working day begin? @0
+? On which days can I get rye bread? @1
+? Where is the flour delivered? @2
+? Why does Wim start so early? @0
+? Why isn't there rye bread every day? @1
+? What does a rye bread cost? => A rye bread costs 4.20.
+? When did Wim start before? => Before that Wim started at four.
+? Who delivers the flour? => The flour comes from the Jansen mill.
+? How much did the new oven cost? => The new oven cost 28,000.
+=
+- For the record: the greenhouse goes by the name of Block D since the sign was changed.
+- The tomatoes stand in Block D now, the peppers took their place in Block B.
+- Watering in Block D runs on a timer, by hand it was forgotten twice.
+? Where are the tomatoes? @1
+? What grows in Block B? @1
+? How is Block D watered? @2
+? What is Block D? @0
+? Why was a timer put in? @2
+? At what time does the timer go on? => The timer goes on at five in the morning.
+? How many tomato plants are there? => There are 120 tomato plants.
+? What was the greenhouse called before? => Before that the greenhouse was called the Annex.
+? What grows in Block A? => Block A is full of lettuce.
+=
+- Joaquín Ibarra let the landlord know that his brother has moved in with him.
+- The bell of Joaquín Ibarra shows both names since last week.
+- Joaquín Ibarra has the washing machine in the kitchen, the bathroom was too small.
+? Who lives with Joaquín Ibarra? @0
+? Where is Joaquín Ibarra's washing machine? @2
+? What is written on Joaquín Ibarra's bell? @1
+? Does Joaquín Ibarra live alone? @0
+? What is Joaquín Ibarra's brother called? => Joaquín Ibarra's brother is called Tadeo.
+? How big is Joaquín Ibarra's flat? => Joaquín Ibarra's flat has 54 square metres.
+? How long does Joaquín Ibarra's brother stay? => Joaquín Ibarra's brother stays until Easter.
+=
+- Radio desk: the traffic news comes on the half hour now and no longer on the hour.
+- Interviews are recorded in studio 2, as studio 1 hums.
+- Philippa reads the weather until Nils is well again.
+- The jingle was shortened to four seconds at the request of listeners.
+? When is the traffic news on? @0
+? In which studio do we record an interview? @1
+? Who reads the weather at the moment? @2
+? How long is the jingle? @3
+? What is the problem with studio 1? @1
+? What does Nils have? => Nils has lost his voice.
+? How long was the jingle before? => Before that the jingle was nine seconds long.
+? When will studio 1 be repaired? => Studio 1 will be repaired next week.
+? Who does the traffic news? => The traffic news is done by Bea.
+=
+- Agnieszka Mazur corrected her birthday in the list: it is the 23rd, not the 13th of August.
+- Agnieszka Mazur is vegetarian since a visit to the slaughterhouse.
+- Agnieszka Mazur doesn't like surprises, so tell her about the party.
+? What should we keep in mind about food for Agnieszka Mazur? @1
+? May Agnieszka Mazur know about the party? @2
+? Which date was wrong in the list? @0
+? How old will Agnieszka Mazur be? => Agnieszka Mazur will be 40.
+? Where is the party? => The party is at Kuba's house.
+? What does Agnieszka Mazur want for her birthday? => Agnieszka Mazur wants a hammock.
+? Who comes to the party? => Eighteen people come to the party.
+=
+- The well was found to be dirty, so drinking water comes from the tank by the gate.
+- The village committee gave the pump to Amadou to look after.
+- People from the lower village fetch water before eight, the upper village after that.
+? Where do we get drinking water? @0
+? Who looks after the pump? @1
+? When does the lower village fetch water? @2
+? Can we drink from the well? @0
+? When does the upper village fetch water? @2
+? What made the well dirty? => The well got dirty through the flood.
+? How much water fits into the tank? => 5,000 litres fit into the tank.
+? What does Amadou get for the work? => Amadou gets two sacks of rice for the work.
+? When will the well be clean again? => The well will be clean again in a month.
+=
+- Kerstin gave the dog to her brother after the baby's allergy showed.
+- Kerstin's brother lives on a farm, so the dog has room to run.
+- The vet moved the dog's file to Kerstin's brother.
+? Who has Kerstin's dog? @0
+? Why did Kerstin give the dog away? @0
+? Under whose name does the vet keep the dog's file? @2
+? Where does the dog live now? @1
+? What kind of dog is it? => The dog is a setter.
+? When does the dog need the next vaccination? => The dog needs the next vaccination in October.
+? How old is the dog? => The dog is four years old.
+? Where is the farm? => The farm is near Husum.
+=
+- Memo: travel costs are paid back at the end of the month now; it was weekly before.
+- Receipts are photographed with the app, the paper can be thrown away.
+- Taxis are only paid for after ten at night.
+- Mrs. Ekström decides on exceptions since Mr. Dahl left.
+? When do I get my travel costs back? @0
+? Do I have to keep the paper receipts? @1
+? When does the company pay for a taxi? @2
+? Who decides on exceptions? @3
+? How often were travel costs paid back before? @0
+? What is the daily allowance? => The daily allowance is 32.
+? What is the app called? => The app is called Belego.
+? Where did Mr. Dahl go? => Mr. Dahl went to a competitor.
+? How much may a hotel cost? => A hotel may cost 120 a night.
+=
+- Priscilla Mensah wants her coffee black again, the oat milk didn't agree with her.
+- Priscilla Mensah gave up her window seat to the new colleague and sits beside the printer.
+- Priscilla Mensah's day off has changed from Friday to Monday.
+? How does Priscilla Mensah take her coffee? @0
+? Where does Priscilla Mensah sit? @1
+? On which day is Priscilla Mensah not in the office? @2
+? Who sits at the window now? @1
+? Does Priscilla Mensah work on Fridays? @2
+? What is the new colleague's name? => The new colleague is called Dario.
+? How many cups does Priscilla Mensah drink? => Priscilla Mensah drinks three cups a day.
+? What does Priscilla Mensah do on her day off? => On her day off Priscilla Mensah looks after her grandson.
+? Why does Priscilla Mensah have another day off? => Priscilla Mensah has another day off because of a course.
+=
+- The mountain rescue put up a new hut below the saddle, the old one was swept away.
+- Radio channel 4 is used in the northern sector, channel 2 was disturbed by the lift.
+- Volunteers sign in with Renzo, no longer at the valley station.
+? Where is the hut of the mountain rescue? @0
+? Which radio channel do we use in the northern sector? @1
+? With whom do volunteers sign in? @2
+? What happened to the old hut? @0
+? What disturbed channel 2? @1
+? How many volunteers are there? => There are 26 volunteers.
+? How many people can sleep in the hut? => Eight people can sleep in the hut.
+? Which channel is used in the southern sector? => Channel 7 is used in the southern sector.
+? What is Renzo's phone number? => Renzo's phone number is 340 11.
+=
+- Gustavo Pires registered his workshop under his wife's name.
+- The workshop of Gustavo Pires now opens on Saturdays too, until one.
+- Gustavo Pires stopped taking cash after the break-in.
+- For urgent jobs Gustavo Pires wants a message with a photo first.
+? In whose name is Gustavo Pires's workshop? @0
+? Can I go to Gustavo Pires's workshop on a Saturday afternoon? @1
+? Can I pay in cash at Gustavo Pires's? @2
+? What should I send Gustavo Pires when it's urgent? @3
+? Why doesn't Gustavo Pires take cash? @2
+? What is the name of Gustavo Pires's wife? => Gustavo Pires's wife is called Rosana.
+? What was stolen in the break-in? => A drill and 300 in cash were stolen in the break-in.
+? What does an hour cost at Gustavo Pires's? => An hour costs 55 at Gustavo Pires's.
+? When does Gustavo Pires open during the week? => During the week Gustavo Pires opens at eight.
+=
+- Alva Rydén filled in Växjö as her home town on the volunteer form.
+- Alva Rydén works at the cable factory in Alvesta.
+- Alva Rydén's birthday is on 9 March.
+- Alva Rydén can be reached on 070 551 in the evening.
+? What town should the list show as Alva Rydén's residence? @0
+? In which place does Alva Rydén work? @1
+? When was Alva Rydén born? @2
+? What number do I call to talk to Alva Rydén after work? @3
+? What is Alva Rydén's street? => Alva Rydén lives in Storgatan.
+? How old is Alva Rydén? => Alva Rydén is 44.
+? What does Alva Rydén do at the factory? => Alva Rydén checks the finished cables at the factory.
+? Where does Alva Rydén come from? => Alva Rydén comes from Kalmar.
+=
+- Correction to the volunteer form: Bram Kuipers moved to Deventer on 4 May.
+- Bram Kuipers looks after his mother, who lives in Zutphen.
+- Bram Kuipers has a flat above a bicycle shop.
+? Where does Bram Kuipers's mother live? @1
+? What is below Bram Kuipers's flat? @2
+? Since when has Bram Kuipers lived in Deventer? @0
+? Where did Bram Kuipers live before Deventer? => Before Deventer, Bram Kuipers lived in Apeldoorn.
+? What rent does Bram Kuipers pay? => Bram Kuipers pays 740 in rent.
+? What is Bram Kuipers's mother called? => Bram Kuipers's mother is called Truus.
+? What does Bram Kuipers do for a living? => Bram Kuipers is a roofer.
+=
+- Celeste Amaro grew up in Braga.
+- Celeste Amaro gives lessons in Porto twice a week.
+- Celeste Amaro is looking at flats in Aveiro.
+- Celeste Amaro's sister has a house in Faro.
+? Where did Celeste Amaro spend her childhood? @0
+? In which city does Celeste Amaro teach? @1
+? Where would Celeste Amaro like to rent a flat? @2
+? Where does Celeste Amaro's sister live? @3
+? What is Celeste Amaro's home town on the register? => On the register Celeste Amaro's home town is Coimbra.
+? What subject does Celeste Amaro teach? => Celeste Amaro teaches the flute.
+? When does Celeste Amaro move? => Celeste Amaro moves in August.
+=
+- The parish list has Dorota Wilk at 12 Lime Row, Kielce.
+- Dorota Wilk rang to say that Radom has been her home since 1 October.
+- Dorota Wilk gets her post at the office.
+? Where does Dorota Wilk live these days? @1
+? What address does the parish list give for Dorota Wilk? @0
+? Which town should I write down as Dorota Wilk's place of residence? @1
+? Where do letters for Dorota Wilk go? @2
+? What is Dorota Wilk's address in Radom? => In Radom, Dorota Wilk lives at 5 Mill Street.
+? Why did Dorota Wilk leave Kielce? => Dorota Wilk left Kielce for a new job.
+? Who lives with Dorota Wilk? => Dorota Wilk lives with her two sons.
+=
+- Message from Emeka Obi: I now live in Warri. Please change my entry in the members' book.
+- Emeka Obi's first night in the new house was the 14th.
+- Emeka Obi's old house in Sapele is up for sale.
+? What must be changed in Emeka Obi's entry in the members' book? @0
+? When did Emeka Obi move in? @1
+? What happens to Emeka Obi's old house? @2
+? Where did Emeka Obi live before? @2
+? What is the price of Emeka Obi's old house? => Emeka Obi wants 90,000 for the old house.
+? How many rooms does Emeka Obi's new house have? => Emeka Obi's new house has six rooms.
+? What is Emeka Obi's member number? => Emeka Obi's member number is 318.
+=
+- Freya Lindholm handed in a change form that gives Skive as her town of residence, valid from 2 June.
+- Freya Lindholm has had the same phone number for ten years, 22 18 90.
+- Freya Lindholm is the third of four sisters.
+? What city goes on Freya Lindholm's address label? @0
+? Where can we visit Freya Lindholm at home? @0
+? What is Freya Lindholm's phone number? @1
+? How many sisters does Freya Lindholm have? @2
+? From what day on is Skive Freya Lindholm's home? @0
+? What is Freya Lindholm's postcode? => Freya Lindholm's postcode is 7800.
+? What are Freya Lindholm's sisters called? => Freya Lindholm's sisters are called Ida, Karen and Mie.
+? What is Freya Lindholm's email address? => Freya Lindholm's email address is freya@lindholm.example.
+? What does Freya Lindholm do? => Freya Lindholm repairs boats.
+=
+- Emergency card, Gerrit Haan, residence: Hoorn. Blood group: A negative.
+- Emergency card, Gerrit Haan, contact: his son Joost, 06 1177.
+- Gerrit Haan can't take aspirin.
+? Whom do we ring if Gerrit Haan has an accident? @1
+? Which medicine must Gerrit Haan not get? @2
+? What is the number of Gerrit Haan's son? @1
+? Who is Gerrit Haan's doctor? => Gerrit Haan's doctor is Dr. Visser.
+? How old is Gerrit Haan? => Gerrit Haan is 78.
+? Where does Gerrit Haan's son live? => Gerrit Haan's son lives in Almere.
+? What illnesses does Gerrit Haan have? => Gerrit Haan has diabetes.
+=
+- Huda Mansour started as a nurse at the children's hospital in April.
+- Huda Mansour used to drive an ambulance.
+- Huda Mansour's husband Karim teaches physics.
+- Huda Mansour is on nights this week.
+? Where does Huda Mansour work? @0
+? What did Huda Mansour do before she was a nurse? @1
+? Whom is Huda Mansour married to? @2
+? When does Huda Mansour work this week? @3
+? What does Huda Mansour's husband do? @2
+? At which school does Karim teach? => Karim teaches at the school by the harbour.
+? What does Huda Mansour earn? => Huda Mansour earns 3,300.
+? What ward does Huda Mansour work on? => Huda Mansour works on ward 6.
+? Does Huda Mansour have children? => Huda Mansour has one daughter.
+=
+- Igor Savić turned 50 last Sunday.
+- Igor Savić got a kayak from his friends.
+- Igor Savić speaks Serbian at home and German at work.
+- Igor Savić plays chess with the postman.
+? How old is Igor Savić? @0
+? What did Igor Savić get for his birthday? @0,1
+? Which language does Igor Savić use at work? @2
+? Who plays chess with Igor Savić? @3
+? What does Igor Savić do for a living? => Igor Savić is an electrician.
+? Where did Igor Savić celebrate? => Igor Savić celebrated in the garden.
+? What did the kayak cost? => The kayak cost 650.
+? What is the postman's name? => The postman is called Luka.
+=
+- Jelena Kos has gone back to her maiden name Horvat after the divorce.
+- Jelena Kos kept the house, her ex-husband took the car.
+- The twins of Jelena Kos spend every other weekend with their father.
+? What is Jelena Kos called now? @0
+? Who has the house? @1
+? When are the twins with their father? @2
+? How many children does Jelena Kos have? @2
+? What are the twins called? => The twins are called Ana and Marko.
+? When was the divorce? => The divorce was in November.
+? What does Jelena Kos's ex-husband do? => Jelena Kos's ex-husband is a cook.
+? Where is the house? => The house is in Zadar.
+=
+- Karolina Beck finished her training and is a fully trained optician since July.
+- Karolina Beck stayed at the shop where she was trained.
+- Karolina Beck wears contact lenses at work and glasses at home.
+- Karolina Beck's boss retires next year.
+? What is Karolina Beck's profession? @0
+? Where does Karolina Beck work? @1
+? When does Karolina Beck wear glasses? @2
+? Is Karolina Beck still a trainee? @0
+? When does Karolina Beck's boss stop working? @3
+? What does Karolina Beck earn? => Karolina Beck earns 2,600.
+? Who takes over the shop? => The shop is taken over by the boss's niece.
+? How long did Karolina Beck's training take? => Karolina Beck's training took three years.
+=
+- Private mail for Liam Doyle now goes to liam.d@post.example; the old address bounces.
+- Liam Doyle doesn't read text messages.
+- Liam Doyle is at his desk from seven to three.
+? What is Liam Doyle's email address? @0
+? Until when can I find Liam Doyle at his desk? @2
+? Does Liam Doyle's old mail address still work? @0
+? What is Liam Doyle's phone number? => Liam Doyle's phone number is 0131 77.
+? What was Liam Doyle's old address? => Liam Doyle's old address was ldoyle@web.example.
+? Who sits next to Liam Doyle? => Maeve sits next to Liam Doyle.
+=
+- New number for Marisol Vega, private: 555 0142. The one on the list belongs to her ex.
+- Marisol Vega's work phone is switched off at weekends.
+- Marisol Vega picks up faster than she writes.
+? How do I reach Marisol Vega on a Sunday? @0
+? What is Marisol Vega's private number? @0
+? When is Marisol Vega's work phone off? @1
+? Should I call or write to Marisol Vega? @2
+? Whose number is on the list? @0
+? What is Marisol Vega's work number? => Marisol Vega's work number is 555 0190.
+? What is the name of Marisol Vega's ex? => Marisol Vega's ex is called Hugo.
+? What is Marisol Vega's email? => Marisol Vega's email is mari@vega.example.
+=
+- Niamh Kelly became engaged to Conor at New Year.
+- Niamh Kelly and Conor share a flat in Galway with two cats.
+- Niamh Kelly took up rowing in spring.
+- Conor doesn't eat fish.
+? Who is Niamh Kelly's partner? @0
+? In which city do Niamh Kelly and Conor live? @1
+? What pets does Niamh Kelly have? @1
+? What sport does Niamh Kelly do? @2
+? What shouldn't I cook for Conor? @3
+? When is Niamh Kelly's wedding? => Niamh Kelly's wedding is in June.
+? What are the cats called? => The cats are called Salt and Pepper.
+? What does Conor do? => Conor builds stone walls.
+? Where did Niamh Kelly meet Conor? => Niamh Kelly met Conor at a wedding.
+? What is Conor's surname? => Conor's surname is Walsh.
+=
+- Otto Friis sold the house in Vejle and lives on his boat for the time being.
+- Otto Friis's boat lies in the harbour of Kerteminde.
+- Otto Friis has given his daughter power of attorney.
+? Which harbour is Otto Friis's boat in? @1
+? Who can sign for Otto Friis? @2
+? Does Otto Friis still own a house in Vejle? @0
+? How much did Otto Friis get for the house? => Otto Friis got 1.9 million for the house.
+? What is the name of Otto Friis's daughter? => Otto Friis's daughter is called Signe.
+? How long will Otto Friis live on the boat? => Otto Friis will live on the boat until spring.
+=
+- According to the register, Paula Reyes has been a resident of Salta since 2031.
+- Paula Reyes commutes to Güemes by train.
+- Paula Reyes rents out the back room to a student.
+? Where is Paula Reyes registered? @0
+? How does Paula Reyes get to Güemes? @1
+? Who lives in Paula Reyes's back room? @2
+? Since when has Paula Reyes lived in Salta? @0
+? What does Paula Reyes do in Güemes? => In Güemes, Paula Reyes works at the town hall.
+? What does the student pay? => The student pays 150.
+? Where was Paula Reyes born? => Paula Reyes was born in Jujuy.
+? What does the student study? => The student studies law.
+=
+- Quentin Marchal was transferred to Metz; he commutes until a flat turns up.
+- Quentin Marchal still lives in Nancy with his parents.
+- Quentin Marchal has Fridays off in return for the long drive.
+? Where does Quentin Marchal work? @0
+? On which day does Quentin Marchal not work? @2
+? Who does Quentin Marchal live with? @1
+? What is Quentin Marchal waiting for? @0
+? How long is Quentin Marchal's drive? => Quentin Marchal's drive takes 50 minutes.
+? What rent can Quentin Marchal afford? => Quentin Marchal can afford 700 in rent.
+? When will Quentin Marchal move to Metz? => Quentin Marchal will move to Metz in March.
+=
+- Rosa Iglesias's record lists a severe nut allergy, confirmed by the clinic.
+- Rosa Iglesias can have milk again, the test was negative.
+- Rosa Iglesias always has her adrenaline pen in the left coat pocket.
+? May Rosa Iglesias drink milk? @1
+? Where is Rosa Iglesias's adrenaline pen? @2
+? Who confirmed Rosa Iglesias's allergy? @0
+? What food is dangerous for Rosa Iglesias? @0
+? When was Rosa Iglesias tested? => Rosa Iglesias was tested in September.
+? When does the adrenaline pen expire? => The adrenaline pen expires in May.
+? Is Rosa Iglesias allergic to eggs? => Rosa Iglesias is not allergic to eggs.
+? Which clinic treats Rosa Iglesias? => Rosa Iglesias is treated at the lung clinic.
+=
+- Stellan Berg's date of birth was entered wrongly; the right one is 30 November 1988.
+- Stellan Berg was born in Umeå and came to Oslo as a child.
+- Stellan Berg is left-handed and needs the other pair of scissors.
+? When was Stellan Berg born? @0
+? Where was Stellan Berg born? @1
+? Which scissors does Stellan Berg need? @2
+? In what month does Stellan Berg have his birthday? @0
+? What date was entered wrongly for Stellan Berg? => The wrong date of birth for Stellan Berg was 3 November 1988.
+? Where does Stellan Berg live now? => Stellan Berg now lives in Drammen.
+? How old was Stellan Berg when he came to Oslo? => Stellan Berg was five when he came to Oslo.
+? What does Stellan Berg do? => Stellan Berg is a tailor.
+=
+- Tamsin Clarke switched from the bank to a job with the city archive.
+- Tamsin Clarke's working week has four days.
+- Tamsin Clarke cycles, except when there's ice.
+- Tamsin Clarke reads crime novels and nothing else.
+? Who is Tamsin Clarke's employer? @0
+? Where did Tamsin Clarke use to work? @0
+? How many days a week does Tamsin Clarke work? @1
+? How does Tamsin Clarke get to work? @2
+? What sort of books can I give Tamsin Clarke? @3
+? What is Tamsin Clarke's job title? => Tamsin Clarke is an assistant archivist.
+? Which day does Tamsin Clarke have off? => Tamsin Clarke has Wednesdays off.
+? Why did Tamsin Clarke leave the bank? => Tamsin Clarke left the bank because she was bored.
+? Who is Tamsin Clarke's favourite author? => Tamsin Clarke's favourite author is Hanne Moe.
+=
+- Umut Demir declared a second child for the tax office.
+- Umut Demir's little daughter Elif was born in the night to Tuesday.
+- Umut Demir takes two months of leave from October.
+? How many children does Umut Demir have? @0
+? What is the name of Umut Demir's daughter? @1
+? When was Elif born? @1
+? When is Umut Demir away on leave? @2
+? How long is Umut Demir's leave? @2
+? What is Umut Demir's older child called? => Umut Demir's older child is called Can.
+? How much did Elif weigh? => Elif weighed 3.4 kilos.
+? Who stands in for Umut Demir? => Umut Demir's stand-in is Petra.
+? What is Umut Demir's wife called? => Umut Demir's wife is called Selma.
+=
+- Violeta Ruiz no longer smokes, she stopped on her 40th birthday.
+- Violeta Ruiz runs in the park before breakfast.
+- The knee doctor of Violeta Ruiz told her to avoid hills.
+? Does Violeta Ruiz smoke? @0
+? When does Violeta Ruiz go running? @1
+? Where does Violeta Ruiz run? @1
+? What should Violeta Ruiz avoid when running? @2
+? How old was Violeta Ruiz when she stopped smoking? @0
+? How far does Violeta Ruiz run? => Violeta Ruiz runs five kilometres.
+? What is the knee doctor called? => The knee doctor is called Dr. Prieto.
+? What is wrong with Violeta Ruiz's knee? => Violeta Ruiz has a torn ligament in her knee.
+? How old is Violeta Ruiz? => Violeta Ruiz is 43.
+=
+- Walter Nagy drives an electric car since he gave the diesel to his son.
+- Walter Nagy charges the car at the supermarket.
+- Walter Nagy lost his licence for a month in winter.
+? What kind of car does Walter Nagy have? @0
+? Who has Walter Nagy's diesel? @0
+? Where does Walter Nagy charge his car? @1
+? For how long couldn't Walter Nagy drive? @2
+? What make is Walter Nagy's car? => Walter Nagy's car is a Korvo.
+? Why did Walter Nagy lose his licence? => Walter Nagy lost his licence for driving too fast.
+? What does charging cost Walter Nagy? => Charging costs Walter Nagy 11 euros.
+? How far does Walter Nagy's car go? => Walter Nagy's car goes 380 kilometres.
+=
+- Xenia Pavlou put Volos into the home town field when she renewed her pass.
+- Xenia Pavlou studies in Larissa and goes home at weekends.
+- Xenia Pavlou has a room in the hall of residence.
+? What home town is on Xenia Pavlou's pass? @0
+? Where does Xenia Pavlou study? @1
+? Where does Xenia Pavlou sleep during the week? @2
+? When is Xenia Pavlou at home? @1
+? What is Xenia Pavlou's room number? => Xenia Pavlou has room 402.
+? What does the room cost Xenia Pavlou? => The room costs Xenia Pavlou 210.
+? When does Xenia Pavlou finish? => Xenia Pavlou finishes in two years.
+=
+- Notice of relocation, Yusuf Karaca: from Bursa to Izmir, effective 15 September.
+- Yusuf Karaca's children start at the new school on the 18th.
+- Yusuf Karaca has kept his job and works from home.
+? Where does Yusuf Karaca live after 15 September? @0
+? What is Yusuf Karaca's new home town? @0
+? Where did Yusuf Karaca live until September? @0
+? Where does Yusuf Karaca work from? @2
+? When do Yusuf Karaca's children start school? @1
+? What is Yusuf Karaca's new address? => Yusuf Karaca's new address is 9 Fig Street.
+? How many children does Yusuf Karaca have? => Yusuf Karaca has three children.
+? Why did Yusuf Karaca move? => Yusuf Karaca moved to be near his parents.
+? What does Yusuf Karaca do? => Yusuf Karaca translates manuals.
+=
+- Zofia Lis answered the question about her home town with "Gdynia, but not for long".
+- Zofia Lis is engaged to a Dane.
+- Zofia Lis takes Danish lessons on Mondays and Thursdays.
+? What nationality is Zofia Lis's fiancé? @1
+? What language is Zofia Lis learning? @2
+? On which days does Zofia Lis have lessons? @2
+? Where will Zofia Lis move? => Zofia Lis will move to Odense.
+? What is Zofia Lis's fiancé called? => Zofia Lis's fiancé is called Rasmus.
+? When is Zofia Lis's wedding? => Zofia Lis's wedding is on 2 September.
+=
+- Rent book: Arne Dahl, tenant of the attic flat in Bergen since February.
+- Arne Dahl pays in cash on the first.
+- Arne Dahl plays the accordion, but never after eight.
+? How does Arne Dahl pay his rent? @1
+? What instrument does Arne Dahl play? @2
+? When is Arne Dahl's rent due? @1
+? Since when has Arne Dahl been a tenant? @0
+? What is Arne Dahl's rent? => Arne Dahl's rent is 8,200.
+? Who lived in the attic flat before? => Before, a painter lived in the attic flat.
+=
+- Bettina Graf wrote "at my daughter's in Ulm" under current address.
+- Bettina Graf's own flat is being dried out after the burst pipe.
+- Bettina Graf wants to be back by Christmas.
+? Where can we find Bettina Graf at the moment? @0
+? Where is Bettina Graf staying? @0
+? What happened in Bettina Graf's flat? @1
+? By when does Bettina Graf want to be home again? @2
+? Where is Bettina Graf's own flat? => Bettina Graf's own flat is in Biberach.
+? What is Bettina Graf's daughter called? => Bettina Graf's daughter is called Judith.
+? Who pays for drying the flat? => The insurance pays for drying the flat.
+? When did the pipe burst? => The pipe burst on 8 October.
+=
+- Cosmin Radu is no longer single, he told us about Ilinca at lunch.
+- Cosmin Radu met Ilinca at the climbing hall.
+- Cosmin Radu gave up his season ticket for the football.
+? Who is Cosmin Radu's girlfriend? @0
+? Where did Cosmin Radu meet his girlfriend? @1
+? Does Cosmin Radu still have a season ticket? @2
+? Is Cosmin Radu in a relationship? @0
+? What does Ilinca do? => Ilinca is a vet.
+? How long have Cosmin Radu and Ilinca been together? => Cosmin Radu and Ilinca have been together for two months.
+? Which club does Cosmin Radu support? => Cosmin Radu supports the club from the valley.
+? Why did Cosmin Radu give up the ticket? => Cosmin Radu gave up the ticket because it got too expensive.
+=
+- The club has Delphine Roy down as a beginner, though she has played for years.
+- Delphine Roy asked to be moved to the advanced group.
+- Delphine Roy's racket is being restrung.
+- Delphine Roy lives five minutes from the courts.
+? Which group does Delphine Roy want to play in? @1
+? What is the club's information on how good Delphine Roy is? @0
+? What is being done to Delphine Roy's racket? @2
+? How far does Delphine Roy have to the courts? @3
+? How long has Delphine Roy really played? @0
+? What is wrong with the entry in the club's list? @0
+? What street does Delphine Roy live in? => Delphine Roy lives in Rue des Ormes.
+? When does the advanced group play? => The advanced group plays on Tuesdays.
+? Who trains the advanced group? => The advanced group is trained by Luc.
+=
+- Eskil Moen's CV: two years in Tromsø, four in Bodø, since then in Trondheim.
+- Eskil Moen is a welder with a certificate for ships.
+- Eskil Moen can start on the first of the month.
+- Eskil Moen asks for 48,000.
+? Where does Eskil Moen live now? @0
+? What trade did Eskil Moen learn? @1
+? When could Eskil Moen begin? @2
+? What salary does Eskil Moen want? @3
+? How long was Eskil Moen in Bodø? @0
+? How old is Eskil Moen? => Eskil Moen is 36.
+? Who was Eskil Moen's last employer? => Eskil Moen's last employer was the shipyard.
+? Why does Eskil Moen want to change jobs? => Eskil Moen wants to change jobs because of the shifts.
+? Does Eskil Moen have a driving licence? => Eskil Moen has a driving licence for lorries.
+=
+- Farhad Karimi got his citizenship in June and handed back the old passport.
+- Farhad Karimi can vote for the first time this autumn.
+- Farhad Karimi's parents still live in Shiraz.
+? Does Farhad Karimi have citizenship? @0
+? What did Farhad Karimi do with his old passport? @0
+? When can Farhad Karimi vote? @1
+? In which city do Farhad Karimi's parents live? @2
+? How long did Farhad Karimi wait for his citizenship? => Farhad Karimi waited four years for his citizenship.
+? Whom will Farhad Karimi vote for? => Farhad Karimi will vote for the green list.
+? When was Farhad Karimi last in Shiraz? => Farhad Karimi was last in Shiraz three years ago.
+=
+- Greta Holm has stopped eating gluten; the doctor found the cause of her stomach ache.
+- Greta Holm brings her own bread.
+- Greta Holm would like to sit near the door.
+? What can't Greta Holm eat? @0
+? What does Greta Holm bring with her? @1
+? Where should we seat Greta Holm? @2
+? Did the doctor find out why Greta Holm had stomach ache? @0
+? Does Greta Holm eat meat? => Greta Holm eats meat.
+? Which doctor does Greta Holm go to? => Greta Holm goes to Dr. Friis.
+? Who sits beside Greta Holm? => Beside Greta Holm sits Nora.
+? How long did Greta Holm have stomach ache? => Greta Holm had stomach ache for a year.
+=
+- Hector Luna put his place of work as Rosario and his home as Funes.
+- Hector Luna takes the 6:40 bus.
+- Hector Luna's lunch break is short, he eats at his desk.
+? Which town does Hector Luna work in? @0
+? What bus does Hector Luna take? @1
+? Where does Hector Luna have lunch? @2
+? When does Hector Luna get to work? => Hector Luna gets to work at half past seven.
+? What does Hector Luna do in Rosario? => In Rosario, Hector Luna sells tyres.
+? Who is Hector Luna's boss? => Hector Luna's boss is Mrs. Godoy.
+? How long is Hector Luna's lunch break? => Hector Luna's lunch break lasts 20 minutes.
+=
+- The letter to Imani Njoroge came back, stamped "moved away".
+- Imani Njoroge's neighbour thinks she went to Nakuru.
+- Imani Njoroge's phone is off.
+? What happened to the letter to Imani Njoroge? @0
+? Where does the neighbour think Imani Njoroge is? @1
+? Can we reach Imani Njoroge by phone? @2
+? Does Imani Njoroge still live at the old address? @0
+? What is Imani Njoroge's new address? => Imani Njoroge's new address is 3 Station Lane.
+? What was in the letter to Imani Njoroge? => The letter to Imani Njoroge had the contract in it.
+? When did Imani Njoroge move away? => Imani Njoroge moved away in July.
+? What is the neighbour's name? => The neighbour is called Peter.
+=
+- Jarno Virtanen is a widower and has two grown-up sons.
+- Jarno Virtanen bakes for the whole street on Saturdays.
+- Jarno Virtanen had his eyes operated on and can read without glasses now.
+? Is Jarno Virtanen married? @0
+? How many children does Jarno Virtanen have? @0
+? What does Jarno Virtanen do on Saturdays? @1
+? Does Jarno Virtanen need glasses for reading? @2
+? In which country is the other son? => The other son is in Canada.
+? What was the name of Jarno Virtanen's wife? => Jarno Virtanen's wife was called Aila.
+? What does Jarno Virtanen bake? => Jarno Virtanen bakes rye bread and buns.
+=
+- Kalinda Rao asked the hotel to bill her firm, not her.
+- Kalinda Rao checked in under the name of the firm.
+- Kalinda Rao is in room 508, the first one was too loud.
+- Kalinda Rao leaves on Thursday morning.
+? Who pays Kalinda Rao's hotel bill? @0
+? Under what name did Kalinda Rao check in? @1
+? Which room is Kalinda Rao in? @2
+? When does Kalinda Rao leave? @3
+? Why did Kalinda Rao change rooms? @2
+? Which firm does Kalinda Rao work for? => Kalinda Rao works for Tindle and Sons.
+? What does the room cost? => The room costs 130 a night.
+? What was Kalinda Rao's first room? => Kalinda Rao's first room was 211.
+? Where does Kalinda Rao go on Thursday? => On Thursday Kalinda Rao goes to Leeds.
+=
+- Lorenzo Greco took his wife's name and is Lorenzo Bassi in all papers.
+- Lorenzo Greco and his wife bought a house in Udine and moved in at Easter.
+- Lorenzo Greco speaks Friulian with his father-in-law.
+? What is Lorenzo Greco's surname in the papers? @0
+? Where do Lorenzo Greco and his wife live? @1
+? In what language does Lorenzo Greco talk to his father-in-law? @2
+? When did Lorenzo Greco move into the house? @1
+? Whose name did Lorenzo Greco take? @0
+? What is the first name of Lorenzo Greco's wife? => Lorenzo Greco's wife is called Elena.
+? What did the house cost? => The house cost 210,000.
+? When did Lorenzo Greco marry? => Lorenzo Greco married in May.
+=
+- Malin Eklund's card says vegetarian, but she told me she eats fish now.
+- Malin Eklund is a student of medicine in her fourth year.
+- Malin Eklund earns some money as a waitress.
+? What does Malin Eklund study? @1
+? Does Malin Eklund eat fish? @0
+? What job does Malin Eklund have besides her studies? @2
+? What year is Malin Eklund in? @1
+? Which university does Malin Eklund go to? => Malin Eklund goes to the university in Lund.
+? In which restaurant does Malin Eklund work? => Malin Eklund works at the Blue Lamp.
+? When does Malin Eklund finish her studies? => Malin Eklund finishes her studies in two years.
+? Why does Malin Eklund not eat meat? => Malin Eklund doesn't eat meat for the climate.
+=
+- Nuno Teixeira says his home is where his boat is, and that is Olhão this year.
+- Nuno Teixeira has a letter box at his cousin's in Tavira.
+- Nuno Teixeira was a teacher until he turned sixty.
+? Where does Nuno Teixeira live this year? @0
+? Where do we send letters for Nuno Teixeira? @1
+? What was Nuno Teixeira's job? @2
+? Does Nuno Teixeira still teach? @2
+? What is Nuno Teixeira's cousin called? => Nuno Teixeira's cousin is called Rute.
+? What subject did Nuno Teixeira teach? => Nuno Teixeira taught geography.
+? How old is Nuno Teixeira? => Nuno Teixeira is 66.
+? Where will Nuno Teixeira be next year? => Next year Nuno Teixeira will be in Cádiz.
+=
+- Opal Jensen (12) lives with her grandparents in Ribe during term.
+- Opal Jensen's mother works on an oil rig.
+- Opal Jensen may ride the pony on her own since the summer.
+? Where does Opal Jensen live when there is school? @0
+? How old is Opal Jensen? @0
+? Where does Opal Jensen's mother work? @1
+? May Opal Jensen ride alone? @2
+? Who looks after Opal Jensen during term? @0
+? What is the pony called? => The pony is called Nugget.
+? Where does Opal Jensen's father live? => Opal Jensen's father lives in Esbjerg.
+? What class is Opal Jensen in? => Opal Jensen is in class 6.
+? When does Opal Jensen's mother come home? => Opal Jensen's mother comes home every third week.

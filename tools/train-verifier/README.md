@@ -92,7 +92,7 @@ python distill.py --teacher <a> <b> --people --scale 0.8 --epochs 1 --out <thin>
 python deep.py <thin> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
 ```
 
-`people.py` has two sources. `answerability/people.txt` holds 379 people and teams with a few notes each, written for this: questions that a note answers, mostly in
+`people.py` has two sources. `answerability/people.txt` holds 474 people and teams with a few notes each, written for this: questions that a note answers, mostly in
 other words, and questions that the notes only seem to answer, each with its answer. `answerability/cases.jsonl` holds 1,600 more, written by Granite 4.1 3B from the
 examples in `memories.txt` and from single words. The same model with IBM's answerability adapter judged every question with every note, and
 only its clear verdicts are used.
