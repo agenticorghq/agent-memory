@@ -287,7 +287,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
         withheld |= lex.hits.len() < before;
         if before > 0 && lex.hits.is_empty() {
-            lex.unmatched = lexical::query_terms(&query).into_iter().map(|t| t.written).collect();
+            lex.unmatched = crate::read::missing::words(&query, &lexical::query_terms(&query));
         }
     }
     tr.lexical_us = trace::us(lex_started.elapsed());
