@@ -269,6 +269,30 @@ fn a_few_words_wait_for_a_curator_that_is_not_in_memory() {
     assert_eq!(asked(), 3, "nothing is dropped unread");
 }
 
+/// The curator takes seconds, and a caller that stopped waiting asks again.
+#[test]
+fn a_repeated_reconcile_gets_the_answer_without_asking_again() {
+    let curator = Arc::new(Asleep::default());
+    let engine = engine(curator.clone());
+    let reconcile = |key: &str| {
+        let meta = RequestMeta {
+            agent: A.into(),
+            idempotency_key: key.into(),
+            ..Default::default()
+        };
+        let input = ReconcileInput {
+            text: DEPLOYS.into(),
+            ..Default::default()
+        };
+        let mut b = Vec::new();
+        prost::encoding::message::encode(1, &meta, &mut b);
+        prost::encoding::message::encode(2, &input, &mut b);
+        assert!(engine.handle(&Caller::agent(A, "dev_d"), "Reconcile", &b).ok());
+        curator.asked.load(Ordering::Relaxed)
+    };
+    assert_eq!((reconcile("k1"), reconcile("k1"), reconcile("k2")), (1, 1, 2));
+}
+
 #[test]
 fn what_a_long_conversation_teaches_fits_into_a_memory() {
     let engine = engine(Arc::new(OfTheConversation));

@@ -73,6 +73,17 @@ impl Applied {
     }
 }
 
+/// Whether this call was already answered, so that [`write`] only repeats the answer: worth asking before work that
+/// takes long.
+pub fn answered(ctx: &Ctx) -> Result<bool, ApiError> {
+    let key = &ctx.meta.idempotency_key;
+    if key.is_empty() || ctx.meta.dry_run {
+        return Ok(false);
+    }
+    let stored = ctx.store()?.read()?.idempotent_response(&ctx.caller.credential, key)?;
+    Ok(stored.is_some_and(|s| ctx.now - s.at < WINDOW_MS))
+}
+
 /// Runs a store write in the bound agent's lane with idempotency, dry-run and `ops_log`.
 pub fn write<F>(ctx: &Ctx, priority: Priority, f: F) -> Result<(Applied, Revision), ApiError>
 where

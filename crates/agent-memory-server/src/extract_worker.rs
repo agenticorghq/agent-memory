@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use agent_memory_core::pipeline::distill::{self, Round};
 use agent_memory_core::runtime::workers::join_by;
 use agent_memory_core::Engine;
 use agent_memory_extract::prompt::Profile;
@@ -131,16 +132,18 @@ impl ExtractWorker {
                     }
                 }
                 WorkerPlan::Curator => {
+                    let done = |agent: &String, round: &Round| {
+                        if let Some(line) = log_line(agent, round) {
+                            eprintln!("agent-memoryd: {line}");
+                        }
+                        if let Some(bg) = &background {
+                            bg.notify(agent);
+                        }
+                    };
                     while !flag.load(Ordering::Relaxed) {
-                        match agent_memory_core::pipeline::distill::run_all_agents(&engine, 2) {
-                            Ok(done) if !done.is_empty() => {
-                                if let Some(bg) = &background {
-                                    for (agent, _) in done {
-                                        bg.notify(&agent);
-                                    }
-                                }
-                            }
-                            Ok(_) => {
+                        match distill::run_all_agents(&engine, 2, done) {
+                            Ok(true) => {}
+                            Ok(false) => {
                                 if engine.unload_idle_models() {
                                     let _ = agent_memory_platform::malloc_trim();
                                 }
@@ -168,6 +171,25 @@ impl ExtractWorker {
     }
 }
 
+/// What the curator just did, for whoever wonders what keeps a processor busy. Without any text of the bank.
+fn log_line(agent: &str, r: &Round) -> Option<String> {
+    let failed = if r.failed > 0 {
+        format!(", {} failed", r.failed)
+    } else {
+        String::new()
+    };
+    (r.conversations > 0).then(|| {
+        format!(
+            "curator read {} conversation{} of {agent} in {:.1} s: {} new memor{}{failed}",
+            r.conversations,
+            if r.conversations == 1 { "" } else { "s" },
+            r.took.as_secs_f64(),
+            r.memories,
+            if r.memories == 1 { "y" } else { "ies" },
+        )
+    })
+}
+
 fn sleep_idle(flag: &AtomicBool) {
     let mut waited = Duration::ZERO;
     while waited < IDLE && !flag.load(Ordering::Relaxed) {
@@ -179,5 +201,29 @@ fn sleep_idle(flag: &AtomicBool) {
 impl Drop for ExtractWorker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_round_is_logged_only_if_the_curator_read_something() {
+        let mut round = Round {
+            jobs: 1,
+            ..Default::default()
+        };
+        assert_eq!(log_line("a1", &round), None);
+        round.conversations = 1;
+        round.took = Duration::from_millis(3_240);
+        round.memories = 2;
+        let line = "curator read 1 conversation of a1 in 3.2 s: 2 new memories";
+        assert_eq!(log_line("a1", &round).as_deref(), Some(line));
+        round.conversations = 2;
+        round.memories = 1;
+        round.failed = 1;
+        let line = "curator read 2 conversations of a1 in 3.2 s: 1 new memory, 1 failed";
+        assert_eq!(log_line("a1", &round).as_deref(), Some(line));
     }
 }

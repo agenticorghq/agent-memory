@@ -9,6 +9,7 @@
 //! `Extract` job.
 
 use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
@@ -132,30 +133,38 @@ fn remember(q: &Quote, said_at: Millis) -> CuratorAction {
     }
 }
 
+/// What one round did for one agent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Round {
+    /// The jobs it took, also those with nothing to read and those it put off.
+    pub jobs: u64,
+    /// The conversations the curator read, and how many of them failed.
+    pub conversations: u64,
+    pub failed: u64,
+    pub memories: u64,
+    pub took: Duration,
+}
+
 /// Distills up to `max_jobs` queued episode `Extract` jobs for one agent.
-/// Returns the number of jobs processed.
-pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u64, ApiError> {
+pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<Round, ApiError> {
+    let started = Instant::now();
+    let mut round = Round::default();
     let Some(curator) = engine.curator().filter(|c| c.ready()) else {
-        return Ok(0);
+        return Ok(round);
     };
     let Some((_, store)) = engine.stores.active(agent)? else {
-        return Ok(0);
+        return Ok(round);
     };
     let now = engine.now();
     if !store.read()?.has_claimable_jobs(&[JobKind::Extract], now)? {
-        return Ok(0);
+        return Ok(round);
     }
     let limit = max_jobs.clamp(1, 8) as u32;
     let (leases, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
         Ok(txn.claim(WORKER_ID, &[JobKind::Extract], now, LEASE_MS, limit)?)
     })?;
-    if leases.is_empty() {
-        return Ok(0);
-    }
-
-    let mut processed = 0u64;
     for lease in leases {
-        processed += 1;
+        round.jobs += 1;
         let Some(ep_rid) = parse_episode_target(&lease.target) else {
             let l = lease.clone();
             engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
@@ -203,7 +212,8 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
         // 2. Run the curator off-transaction on CPU. One that writes gets relevant existing memories
         //    via hybrid retrieval (vector + entity + IDF-FTS + recency); what one that reads keeps
         //    meets the bank in stage consolidate, like any new memory.
-        let distill_started = std::time::Instant::now();
+        round.conversations += 1;
+        let distill_started = Instant::now();
         let mut quotes = vec![];
         let outcome = match curator.read(&listen::said(&said)) {
             Ok(Some(readings)) => {
@@ -277,35 +287,41 @@ pub fn run_round(engine: &Engine, agent: &AgentId, max_jobs: usize) -> Result<u6
             }
             Ok(stats)
         })?;
-        if let Some((lessons, conflicts, superseded)) = applied {
-            let ms = distill_started.elapsed().as_secs_f64() * 1e3;
-            engine.telemetry().record_distill(agent, lessons, conflicts, superseded, ms);
+        match applied {
+            Some((lessons, conflicts, superseded)) => {
+                let ms = distill_started.elapsed().as_secs_f64() * 1e3;
+                engine.telemetry().record_distill(agent, lessons, conflicts, superseded, ms);
+                round.memories += lessons;
+            }
+            None => round.failed += 1,
         }
     }
-    Ok(processed)
+    round.took = started.elapsed();
+    Ok(round)
 }
 
-/// Runs one round across every active agent; returns `(agent_id, jobs_processed)` for agents
-/// where at least one episode was distilled so callers can wake the stage pipeline.
-pub fn run_all_agents(engine: &Engine, max_per_agent: usize) -> Result<Vec<(AgentId, u64)>, ApiError> {
+/// Runs one round for every active agent and hands it to `done` when it took a job, so that the caller can wake
+/// the stage pipeline. Says whether there was any.
+pub fn run_all_agents(engine: &Engine, max_per_agent: usize, mut done: impl FnMut(&AgentId, &Round)) -> Result<bool, ApiError> {
     if engine.curator().filter(|c| c.ready()).is_none() {
-        return Ok(Vec::new());
+        return Ok(false);
     }
-    let mut done = Vec::new();
+    let mut any = false;
     for agent in crate::pipeline::control::all_agents(engine)? {
-        let n = run_round(engine, &agent, max_per_agent)?;
-        if n > 0 {
-            done.push((agent, n));
+        let round = run_round(engine, &agent, max_per_agent)?;
+        if round.jobs > 0 {
+            any = true;
+            done(&agent, &round);
         }
     }
-    Ok(done)
+    Ok(any)
 }
 
 /// Drains all claimable episode distillation jobs for one agent (for tests & explicit flushes).
 pub fn distill_pending(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
     let mut total = 0u64;
     for _ in 0..64 {
-        let n = run_round(engine, agent, 4)?;
+        let n = run_round(engine, agent, 4)?.jobs;
         if n == 0 {
             break;
         }

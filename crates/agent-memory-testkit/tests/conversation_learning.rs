@@ -231,7 +231,7 @@ fn conversations_teach_what_was_said() {
             }
         }
         // A conversation whose reading failed is offered again.
-        s.failed += usize::from(distill::run_round(&engine, &agent, 1).unwrap() > 0);
+        s.failed += usize::from(distill::run_round(&engine, &agent, 1).unwrap().jobs > 0);
     }
     times.sort_by(f32::total_cmp);
     println!("== {split}: {} conversations", conversations.len());
