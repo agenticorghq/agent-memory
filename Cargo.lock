@@ -10,14 +10,14 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "agent-memory"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-cli",
 ]
 
 [[package]]
 name = "agent-memory-bench"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-core",
  "agent-memory-extract",
@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-cli"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-platform",
  "agent-memory-proto",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-codegen"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "prost",
  "prost-build",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-core"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-proto",
  "agent-memory-store-memory",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-embed"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-core",
  "blake3",
@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-extract"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-core",
  "agent-memory-proto",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-keys"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-platform",
  "ring",
@@ -102,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-platform"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "libc",
  "ring",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-proto"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "prost",
  "prost-types",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-server"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-cli",
  "agent-memory-core",
@@ -140,14 +140,14 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-store-memory"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-core",
 ]
 
 [[package]]
 name = "agent-memory-store-sqlite"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-core",
  "blake3",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memory-testkit"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-core",
  "agent-memory-embed",
@@ -172,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "agent-memoryd"
-version = "2.2.0-alpha.1"
+version = "2.2.0-alpha.2"
 dependencies = [
  "agent-memory-server",
 ]
