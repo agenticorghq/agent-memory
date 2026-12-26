@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_memory_core::ports::{EmbedError, SecondStageChecker, SeqIds, Verifier, VerifierScores, VirtualClock};
+use agent_memory_core::ports::{EmbedError, QueryIntent, SecondStageChecker, SeqIds, Verifier, VerifierScores, VirtualClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
@@ -59,6 +59,47 @@ impl Verifier for AlternativesTriggerVerifier {
                 }
             })
             .collect())
+    }
+}
+
+struct ComparisonIntentVerifier;
+
+impl Verifier for ComparisonIntentVerifier {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn reads_intent(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Ok(pairs
+            .iter()
+            .map(|(_, b)| {
+                if *b == QueryIntent::PAIR {
+                    VerifierScores {
+                        context_only: 0.95,
+                        ..Default::default()
+                    }
+                } else {
+                    VerifierScores {
+                        support: 0.85,
+                        absent: 0.15,
+                        ..Default::default()
+                    }
+                }
+            })
+            .collect())
+    }
+}
+
+struct FixedScoresVerifier(VerifierScores);
+
+impl Verifier for FixedScoresVerifier {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Ok(vec![self.0; pairs.len()])
     }
 }
 
@@ -345,4 +386,73 @@ fn second_stage_skips_obvious_stage1_abstentions() {
     let (out, _) = recall(&engine, "How big is Elena's discount?");
     assert_eq!(s2.calls.load(Ordering::SeqCst), 0);
     assert_eq!(out.answer_status.as_deref(), Some("abstain"));
+}
+
+#[test]
+fn second_stage_open_fusion_rescues_when_stage1_context_only_is_high() {
+    // Stage 1 assigns high `context_only` (0.68) and borderline `support` (0.25), while Stage 2
+    // strongly confirms `five percent` (0.92 => fused ~0.66 >= 0.50). Fusion must match
+    // `fused_open_w050` (`fused >= 0.50`) rather than comparing fused binary prob against raw
+    // Stage-1 `context_only`.
+    let sc = VerifierScores {
+        support: 0.25,
+        context_only: 0.68,
+        absent: 0.07,
+        ..Default::default()
+    };
+    let s2 = MockSecondStage::new(Stage2Behavior::ConfirmSubstring("five percent"));
+    let engine = setup_engine_with_verifier(true, Arc::new(FixedScoresVerifier(sc)), s2.clone());
+    let (out, _) = recall(&engine, "How big is Elena's discount?");
+    assert_eq!(s2.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    assert!(out.memories[0].text.contains("five percent"));
+}
+
+#[test]
+fn second_stage_skips_when_comparison_pair_is_already_verified() {
+    let mut cfg = EngineConfig::default();
+    cfg.recall.verify_on_read = true;
+    cfg.recall.second_stage_check = true;
+    let s2 = MockSecondStage::new(Stage2Behavior::Saturated);
+    let clock = Arc::new(VirtualClock::new(1_735_689_600_000));
+    let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(42)))
+        .with_verifier(Arc::new(ComparisonIntentVerifier))
+        .with_second_stage(s2.clone());
+
+    let admin = Caller::admin("admin");
+    let created = engine.handle(
+        &admin,
+        "AgentCreate",
+        &encode_req(
+            RequestMeta::default(),
+            AgentCreateInput {
+                agent_id: Some(AGENT.into()),
+                display_name: "S2 Agent".into(),
+                ..Default::default()
+            },
+        ),
+    );
+    assert!(created.ok(), "AgentCreate failed: {:?}", created.raw().error);
+
+    for text in [
+        "Elena launched project Aurora on January 1.",
+        "Elena shipped project Aurora on January 8.",
+    ] {
+        let _: (RememberOutput, _) = call(
+            &engine,
+            "Remember",
+            RememberInput {
+                text: text.into(),
+                kind: Some(MemoryKind::Event as i32),
+                about: vec!["Elena".into()],
+                ..Default::default()
+            },
+        );
+        clock.advance(7 * 86_400_000).unwrap();
+    }
+
+    let (out, degraded) = recall(&engine, "How many days passed between launching and shipping project Aurora?");
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    assert_eq!(s2.calls.load(Ordering::SeqCst), 0);
+    assert!(!degraded.iter().any(|d| d.starts_with("second_stage")));
 }

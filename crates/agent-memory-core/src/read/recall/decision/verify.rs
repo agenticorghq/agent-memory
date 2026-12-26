@@ -50,21 +50,23 @@ const SECOND_STAGE_LOGIT_WEIGHT: f32 = 0.50;
 /// on obvious Stage-1 abstentions to keep CPU latency well inside budget.
 const SECOND_STAGE_MIN_P1: f32 = 0.001;
 /// Probability clamp matching Python `_safe_logit(p, eps=1e-6)`.
-const LOGIT_EPS: f32 = 1e-6;
+const LOGIT_EPS: f64 = 1e-6;
 /// Content terms that make a label a phrase: long enough to match by meaning, not only by words.
 const PHRASE_TERMS: usize = 4;
 /// Minimum `granite-r2` cosine for a phrase to match a memory by meaning when no verifier runs.
 const SEMANTIC_LABEL_COSINE: f64 = 0.72;
 
-fn safe_logit(p: f32) -> f32 {
-    let pc = p.clamp(LOGIT_EPS, 1.0 - LOGIT_EPS);
+fn safe_logit(p: f32) -> f64 {
+    let pc = f64::from(p).clamp(LOGIT_EPS, 1.0 - LOGIT_EPS);
     (pc / (1.0 - pc)).ln()
 }
 
-/// 50/50 Stage-1 / Stage-2 log-odds fusion (`fused_open_w050`).
+/// 50/50 Stage-1 / Stage-2 log-odds fusion (`fused_open_w050`), computed in `f64` to avoid
+/// `f32` `1.0 - 1e-6` rounding asymmetry at the clamp boundary.
 fn fused_support(p1: f32, p2: f32) -> f32 {
-    let logit = (1.0 - SECOND_STAGE_LOGIT_WEIGHT) * safe_logit(p1) + SECOND_STAGE_LOGIT_WEIGHT * safe_logit(p2);
-    1.0 / (1.0 + (-logit).exp())
+    let w = f64::from(SECOND_STAGE_LOGIT_WEIGHT);
+    let logit = (1.0 - w) * safe_logit(p1) + w * safe_logit(p2);
+    (1.0 / (1.0 + (-logit).exp())) as f32
 }
 
 /// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
@@ -495,12 +497,13 @@ fn neural_verify(
     }
 
     // Optional deeper 2nd-stage check (T-A678, `fused_open_w050`): fuses Stage-1 and Stage-2
-    // log-odds (`0.50 * logit(p1) + 0.50 * logit(p2) >= 0.0`) on the top 1–3 candidates with
-    // `p1 >= SECOND_STAGE_MIN_P1`. Running before `supported_mems` / `Conflict` / `Alternatives`
-    // lets Stage 2 both reject Stage-1 near-miss false positives AND rescue borderline Stage-1
-    // false negatives without additive FN loss. Falls back cleanly to unmodified Stage-1 scores
-    // on tight budget, saturation, non-finite outputs, or error.
-    if let Some(s2) = second_stage {
+    // log-odds (`0.50 * logit(p1) + 0.50 * logit(p2) >= 0.0`, i.e. `fused >= SECOND_STAGE_FLOOR`)
+    // on the top 1–3 candidates with `p1 >= SECOND_STAGE_MIN_P1`. Skipped when `best_cmp` already
+    // settled a temporal comparison pair. Running before `Conflict` / `Alternatives` /
+    // `Corroborated` lets Stage 2 both reject Stage-1 near-miss false positives AND rescue
+    // borderline Stage-1 false negatives without additive FN loss. Falls back cleanly to
+    // unmodified Stage-1 scores on tight budget, saturation, non-finite outputs, or error.
+    if let Some(s2) = second_stage.filter(|_| best_cmp.is_none()) {
         if !s2.ready() {
             degraded.push("second_stage_unavailable".to_string());
         } else if !has_budget(second_stage_budget_ms, deadline) {
@@ -527,7 +530,7 @@ fn neural_verify(
                             .zip(probs)
                             .filter_map(|((ord, m, mut sc), p2)| {
                                 let fused = fused_support(sc.support, p2);
-                                if fused >= SECOND_STAGE_FLOOR && fused >= sc.context_only {
+                                if fused >= SECOND_STAGE_FLOOR {
                                     sc.support = fused;
                                     Some((ord, m, sc))
                                 } else {
@@ -549,7 +552,10 @@ fn neural_verify(
                 }
             }
 
-            if supported_mems.is_empty() && !s2_degraded {
+            // Fuse snippets when either no memory survived Stage 2 OR Stage-1 snippets are present
+            // (so `Decision::Corroborated` cannot pair a Stage-2 memory with an unverified snippet).
+            let check_snips = !s2_degraded && (supported_mems.is_empty() || !supported_snips.is_empty());
+            if check_snips {
                 let mut snip_pool: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_cands
                     .iter()
                     .enumerate()
@@ -561,31 +567,49 @@ fn neural_verify(
                 snip_pool.truncate(2);
 
                 if !snip_pool.is_empty() {
-                    let texts: Vec<String> = snip_pool.iter().map(|(_, _, s, _)| format_snippet(s)).collect();
-                    let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
-                    match s2.check_within(&s2_pairs, max_wait(deadline)) {
-                        Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
-                            let mut fused_snips: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_pool
-                                .into_iter()
-                                .zip(probs)
-                                .filter_map(|((ord, idx, s, mut sc), p2)| {
-                                    let fused = fused_support(sc.support, p2);
-                                    if fused >= SECOND_STAGE_FLOOR && fused >= sc.context_only {
-                                        sc.support = fused;
-                                        Some((ord, idx, s, sc))
-                                    } else {
-                                        None
-                                    }
-                                })
-                                .collect();
-                            fused_snips.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
-                            supported_snips = fused_snips.into_iter().map(|(_, idx, s, sc)| (idx, s, sc)).collect();
+                    if !has_budget(second_stage_budget_ms, deadline) {
+                        degraded.push("second_stage_late".to_string());
+                        if !supported_mems.is_empty() {
+                            supported_snips.clear();
                         }
-                        Ok(None) => degraded.push("second_stage_late".to_string()),
-                        Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
+                    } else {
+                        let texts: Vec<String> = snip_pool.iter().map(|(_, _, s, _)| format_snippet(s)).collect();
+                        let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+                        match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                            Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                                let mut fused_snips: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_pool
+                                    .into_iter()
+                                    .zip(probs)
+                                    .filter_map(|((ord, idx, s, mut sc), p2)| {
+                                        let fused = fused_support(sc.support, p2);
+                                        if fused >= SECOND_STAGE_FLOOR {
+                                            sc.support = fused;
+                                            Some((ord, idx, s, sc))
+                                        } else {
+                                            None
+                                        }
+                                    })
+                                    .collect();
+                                fused_snips.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
+                                supported_snips = fused_snips.into_iter().map(|(_, idx, s, sc)| (idx, s, sc)).collect();
+                            }
+                            Ok(None) => {
+                                degraded.push("second_stage_late".to_string());
+                                if !supported_mems.is_empty() {
+                                    supported_snips.clear();
+                                }
+                            }
+                            Ok(Some(_)) | Err(_) => {
+                                degraded.push("second_stage_unavailable".to_string());
+                                if !supported_mems.is_empty() {
+                                    supported_snips.clear();
+                                }
+                            }
+                        }
                     }
                 }
             }
+            proof.review.above_floor = supported_mems.len() + supported_snips.len();
         }
     }
 
@@ -783,9 +807,12 @@ mod tests {
 
     #[test]
     fn fused_support_matches_open_w050_log_odds_symmetry() {
-        // Equal complementary probabilities cancel to exactly 0.50 (logit = 0.0).
+        // Equal complementary probabilities cancel to exactly 0.50 (logit = 0.0),
+        // including at the 0.0 / 1.0 clamp boundaries (no f32 1.0 - 1e-6 rounding asymmetry).
         assert!((fused_support(0.80, 0.20) - 0.50).abs() < 1e-6);
         assert!((fused_support(0.10, 0.90) - 0.50).abs() < 1e-6);
+        assert!((fused_support(0.0, 1.0) - 0.50).abs() < 1e-6);
+        assert!((fused_support(1.0, 0.0) - 0.50).abs() < 1e-6);
         // Strong Stage 1 + mild Stage 2 uncertainty stays above 0.50 (prevents additive FNs).
         assert!(fused_support(0.95, 0.35) > 0.75);
         // Strong Stage 2 rescues a Stage-1 false negative.
