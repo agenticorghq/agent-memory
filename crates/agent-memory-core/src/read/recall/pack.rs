@@ -303,18 +303,30 @@ pub fn pack_with_mode(
         ev_lines.push((s.clone(), line));
     }
     // Pre-register every packed snippet's own (episode, seq) so framing never duplicates another
-    // hit in the same reply, then attach deduplicated framing lines while within `share`.
+    // hit in the same reply, then attach deduplicated framing lines in lockstep across `text` and
+    // `out.evidence` while within `share`.
     let mut emitted_framing: HashSet<(EpisodeRid, u32)> = ev_lines.iter().map(|(s, _)| (s.hit.episode, s.hit.seq)).collect();
-    for (s, line) in ev_lines {
+    for (mut s, line) in ev_lines {
         text.line("EVIDENCE", line);
-        if !oneline {
-            for fline in s.framing_lines(&mut emitted_framing) {
+        if oneline {
+            s.framing.clear();
+        } else {
+            let mut kept_framing = Vec::with_capacity(s.framing.len());
+            for f in std::mem::take(&mut s.framing) {
+                let key = (s.hit.episode, f.seq);
+                if emitted_framing.contains(&key) {
+                    continue;
+                }
+                let fline = s.format_framing_line(&f);
                 let fc = cost(&fline);
                 if spent + fc <= share {
                     spent += fc;
+                    emitted_framing.insert(key);
                     text.line("EVIDENCE", fline);
+                    kept_framing.push(f);
                 }
             }
+            s.framing = kept_framing;
         }
         out.evidence.push(s);
     }

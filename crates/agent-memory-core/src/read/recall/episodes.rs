@@ -6,7 +6,7 @@
 //! Candidate pooling balances across block types (`Text`, `ToolUse`, `ToolResult`) so verbose
 //! compiler or test logs in `tool_result` cannot drown out user/assistant prose.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use agent_memory_proto::time::{format_day, ms_timestamp};
 use agent_memory_proto::v1 as wire;
@@ -135,24 +135,17 @@ impl Snippet {
         )
     }
 
-    /// Deduplicated framing lines for this hit, updating `emitted` across the whole reply.
-    pub fn framing_lines(&self, emitted: &mut HashSet<(EpisodeRid, u32)>) -> Vec<String> {
-        let mut lines = Vec::new();
-        for f in &self.framing {
-            if !emitted.insert((self.hit.episode, f.seq)) {
-                continue;
-            }
-            lines.push(format!(
-                "  {} {} #{} (get {} --around {}): \"{}\"",
-                f.label,
-                self.hit.episode_ref,
-                f.seq,
-                self.hit.episode_ref,
-                f.seq,
-                for_render(&f.text).replace('"', "'"),
-            ));
-        }
-        lines
+    /// Formats one framing turn line for rendered `EVIDENCE` output.
+    pub fn format_framing_line(&self, f: &FramingTurn) -> String {
+        format!(
+            "  {} {} #{} (get {} --around {}): \"{}\"",
+            f.label,
+            self.hit.episode_ref,
+            f.seq,
+            self.hit.episode_ref,
+            f.seq,
+            for_render(&f.text).replace('"', "'"),
+        )
     }
 
     pub fn to_wire(&self) -> wire::EvidenceSnippet {
@@ -229,72 +222,61 @@ pub fn extract_framing(messages: &[EpisodeMessage], hit_seq: u32) -> Vec<Framing
 }
 
 /// Balances candidate episode hits across block types so verbose `tool_result` / `tool_use`
-/// blocks cannot drown out `Text` prose. When all candidates share one block type, exact BM25
-/// order is preserved.
+/// blocks cannot drown out `Text` prose while preserving BM25 relevance order within per-type
+/// caps. A top-scoring `ToolResult` is never unconditionally evicted from `MAX_SNIPPETS = 3`, and
+/// whenever any `Text` candidate matched, at least one `Text` hit is guaranteed in the top
+/// `MAX_SNIPPETS`.
 fn balance_candidates<T>(items: Vec<(BlockType, T)>, limit: usize) -> Vec<T> {
     if items.len() <= 1 || limit == 0 {
         return items.into_iter().take(limit).map(|(_, x)| x).collect();
     }
-    let has_text = items.iter().any(|(k, _)| *k == BlockType::Text);
-    let has_non_text = items.iter().any(|(k, _)| *k != BlockType::Text);
-    if !has_text || !has_non_text {
-        return items.into_iter().take(limit).map(|(_, x)| x).collect();
-    }
 
-    let mut text = Vec::new();
-    let mut tool_use = Vec::new();
-    let mut tool_result = Vec::new();
+    // First pass: enforce per-type caps in exact BM25 order; excess hits go to overflow backfill.
+    let mut text_n = 0usize;
+    let mut use_n = 0usize;
+    let mut res_n = 0usize;
+    let mut capped: Vec<(BlockType, T)> = Vec::with_capacity(items.len().min(limit));
+    let mut overflow: Vec<(BlockType, T)> = Vec::new();
     for (kind, item) in items {
-        match kind {
-            BlockType::Text => text.push(item),
-            BlockType::ToolUse => tool_use.push(item),
-            BlockType::ToolResult => tool_result.push(item),
+        let take = match kind {
+            BlockType::Text if text_n < CAP_TEXT => {
+                text_n += 1;
+                true
+            }
+            BlockType::ToolUse if use_n < CAP_TOOL_USE => {
+                use_n += 1;
+                true
+            }
+            BlockType::ToolResult if res_n < CAP_TOOL_RESULT => {
+                res_n += 1;
+                true
+            }
+            _ => false,
+        };
+        if take {
+            capped.push((kind, item));
+        } else {
+            overflow.push((kind, item));
         }
     }
 
-    // First pass: take up to each block type's cap, interleaving so Text prose is guaranteed
-    // presence in the top MAX_SNIPPETS even when tool_result logs have high raw BM25 scores.
-    let mut text_it = text.into_iter();
-    let mut use_it = tool_use.into_iter();
-    let mut res_it = tool_result.into_iter();
-
-    let mut primary_text: Vec<T> = text_it.by_ref().take(CAP_TEXT).collect();
-    let mut primary_use: Vec<T> = use_it.by_ref().take(CAP_TOOL_USE).collect();
-    let mut primary_res: Vec<T> = res_it.by_ref().take(CAP_TOOL_RESULT).collect();
-
-    // Reverse so `.pop()` yields highest-scoring first in O(1).
-    primary_text.reverse();
-    primary_use.reverse();
-    primary_res.reverse();
-
-    let mut selected = Vec::with_capacity(limit);
-    // Pattern: 2 Text, 1 ToolUse, 1 ToolResult per round while available.
-    while selected.len() < limit && (!primary_text.is_empty() || !primary_use.is_empty() || !primary_res.is_empty()) {
-        for _ in 0..2 {
-            if selected.len() < limit {
-                if let Some(x) = primary_text.pop() {
-                    selected.push(x);
-                }
-            }
-        }
-        if selected.len() < limit {
-            if let Some(x) = primary_use.pop() {
-                selected.push(x);
-            }
-        }
-        if selected.len() < limit {
-            if let Some(x) = primary_res.pop() {
-                selected.push(x);
-            }
+    // Guarantee at least one `Text` hit appears in the top `MAX_SNIPPETS` when any `Text` matched,
+    // without displacing the #1/#2 highest-scoring non-text hits ahead of it.
+    let top_window = MAX_SNIPPETS.min(limit).min(capped.len());
+    if top_window >= 2 && !capped[..top_window].iter().any(|(k, _)| *k == BlockType::Text) {
+        if let Some(pos) = capped.iter().position(|(k, _)| *k == BlockType::Text) {
+            let best_text = capped.remove(pos);
+            capped.insert(top_window - 1, best_text);
         }
     }
 
-    // Second pass backfill: if any cap went unused, fill remaining slots with leftovers.
-    for leftover in text_it.chain(use_it).chain(res_it) {
+    // Second pass backfill: if any cap went unused, fill remaining slots with overflow in BM25 order.
+    let mut selected: Vec<T> = capped.into_iter().take(limit).map(|(_, x)| x).collect();
+    for (_, item) in overflow {
         if selected.len() >= limit {
             break;
         }
-        selected.push(leftover);
+        selected.push(item);
     }
     selected
 }
@@ -502,11 +484,37 @@ mod tests {
         items.push((BlockType::Text, "prose1"));
         let out = balance_candidates(items, 10);
         assert_eq!(out.len(), 10);
-        // Prose must appear at the front of the balanced pool (within MAX_SNIPPETS = 3).
-        assert_eq!(out[0], "prose0");
-        assert_eq!(out[1], "prose1");
-        assert!(out[..4].contains(&"tu0"));
-        assert!(out[..4].contains(&"tr0"));
+        // Prose must appear within MAX_SNIPPETS = 3 even when 12 tool_result logs outscored it,
+        // while keeping the #1 tool_result hit in top 3.
+        assert!(out[..MAX_SNIPPETS].contains(&"prose0"), "{out:?}");
+        assert!(out[..MAX_SNIPPETS].contains(&"tr0"), "{out:?}");
+        assert!(out[..5].contains(&"tu0"), "{out:?}");
+        assert!(out[..5].contains(&"prose1"), "{out:?}");
+    }
+
+    #[test]
+    fn top_scoring_tool_result_is_not_evicted_from_top_three_snippets() {
+        let items = vec![
+            (BlockType::ToolResult, "tr_top"),
+            (BlockType::Text, "prose0"),
+            (BlockType::Text, "prose1"),
+            (BlockType::ToolUse, "tu0"),
+        ];
+        let out = balance_candidates(items, 10);
+        assert_eq!(&out[..MAX_SNIPPETS], &["tr_top", "prose0", "prose1"]);
+    }
+
+    #[test]
+    fn balances_tool_use_and_tool_result_even_without_text() {
+        let items = vec![
+            (BlockType::ToolResult, "tr0"),
+            (BlockType::ToolResult, "tr1"),
+            (BlockType::ToolResult, "tr2"),
+            (BlockType::ToolResult, "tr3"),
+            (BlockType::ToolUse, "tu0"),
+        ];
+        let out = balance_candidates(items, 4);
+        assert_eq!(out, vec!["tr0", "tr1", "tu0", "tr2"]);
     }
 
     #[test]

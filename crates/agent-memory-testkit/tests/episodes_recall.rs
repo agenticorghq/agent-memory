@@ -560,12 +560,40 @@ fn recall_oneline_exchange_framing_and_zero_llm_sketch_work_end_to_end() {
         assert!(full_text.contains("MEMORY>>>"), "{kind:?}: {full_text}");
         let ev = full["data"]["evidence"].as_array().unwrap();
         assert!(!ev.is_empty(), "{kind:?}: {full}");
+        // Top-scoring ToolResult (`FAILED`) AND prose must both appear in top MAX_SNIPPETS = 3.
         assert!(
-            ev.iter().any(|e| !e["framing"].as_array().unwrap().is_empty()),
-            "{kind:?}: expected exchange framing on full episode hit: {ev:?}"
+            ev.iter().any(|e| e["text"].as_str().unwrap().contains("FAILED")),
+            "{kind:?}: top ToolResult hit must not be evicted: {ev:?}"
         );
+        assert!(
+            ev.iter()
+                .any(|e| e["text"].as_str().unwrap().contains("floor truncation")
+                    || e["text"].as_str().unwrap().contains("Why did the billing")),
+            "{kind:?}: prose hit must also appear: {ev:?}"
+        );
+        // Zero duplicate (episode, seq) across hits and structured evidence[].framing.
+        let mut seen_coords = std::collections::HashSet::new();
+        for e in ev {
+            let ep = e["episode"].as_str().unwrap().to_string();
+            let seq = e["seq"].as_u64().unwrap();
+            assert!(seen_coords.insert((ep, seq)), "{kind:?}: duplicate hit coord: {ev:?}");
+        }
+        let mut has_framing = false;
+        for e in ev {
+            let ep = e["episode"].as_str().unwrap().to_string();
+            for fr in e["framing"].as_array().unwrap() {
+                has_framing = true;
+                let seq = fr["seq"].as_u64().unwrap();
+                assert!(
+                    seen_coords.insert((ep.clone(), seq)),
+                    "{kind:?}: duplicate framing coord ({ep}, {seq}) across evidence: {ev:?}"
+                );
+            }
+        }
+        assert!(has_framing, "{kind:?}: expected exchange framing on full episode hit: {ev:?}");
 
-        // 2. `--oneline` recall packs 8+ hits compactly with drill-down refs inside the fence.
+        // 2. `--oneline` recall packs 8+ hits compactly with drill-down refs inside the fence,
+        // and leaves structured `evidence[].framing` empty.
         let one = f.recall(json!({
             "query": "billing rounding half-even",
             "k": 10,
@@ -577,6 +605,10 @@ fn recall_oneline_exchange_framing_and_zero_llm_sketch_work_end_to_end() {
         let mems = one["data"]["memories"].as_array().unwrap();
         let one_ev = one["data"]["evidence"].as_array().unwrap();
         assert!(mems.len() + one_ev.len() >= 8, "{kind:?}: expected >= 8 compact hits: {one}");
+        assert!(
+            one_ev.iter().all(|e| e["framing"].as_array().unwrap().is_empty()),
+            "{kind:?}: oneline mode must omit structured evidence[].framing: {one_ev:?}"
+        );
         assert!(one_text.contains("[get m-"), "{kind:?}: {one_text}");
         assert!(
             one_text.contains("<<<MEMORY") && one_text.contains("MEMORY>>>"),
@@ -603,5 +635,166 @@ fn recall_oneline_exchange_framing_and_zero_llm_sketch_work_end_to_end() {
         assert!(sess_sk["error"].is_null(), "{kind:?}: {sess_sk}");
         let s_sketch = sess_sk["data"]["sessions"][0]["sketch"].as_str().unwrap();
         assert!(!s_sketch.is_empty() && s_sketch.chars().count() <= 320, "{kind:?}: {s_sketch}");
+    });
+}
+
+#[test]
+fn session_sketch_handles_episode_only_sessions_and_invalidates_on_retraction() {
+    both(|kind| {
+        let f = fx(kind);
+        // Episode-only session (no extracted memories): sketch falls back to session episodes.
+        let cap = f.call(
+            &Caller::agent("agt", "dev_agt"),
+            "Capture",
+            json!({
+                "meta": {"agent": "agt", "session": {"id": "sess-ep-only"}},
+                "input": {
+                    "events": [{
+                        "at": "2026-03-02T10:00:00.000Z",
+                        "episode": {
+                            "messages": [
+                                {"role": "user", "text": "Investigate TLS cert rotation on EU Office 02."},
+                                {"role": "assistant", "text": "Confirmed SIGHUP reloads rustls acceptor cleanly."}
+                            ]
+                        }
+                    }]
+                }
+            }),
+        );
+        assert!(cap["error"].is_null(), "{kind:?}: {cap}");
+        let ep_sess = f.agent("Get", json!({"sessions": ["sess-ep-only"], "sketch": true, "sketch_chars": 320}));
+        assert!(ep_sess["error"].is_null(), "{kind:?}: {ep_sess}");
+        let sk = ep_sess["data"]["sessions"][0]["sketch"].as_str().unwrap_or("");
+        assert!(
+            sk.contains("TLS cert rotation"),
+            "{kind:?}: expected episode-only session sketch: {ep_sess}"
+        );
+
+        // Session with memories: retracting a memory invalidates cached sketch via knowledge_revision.
+        let m1 = f.call(
+            &Caller::agent("agt", "dev_agt"),
+            "Remember",
+            json!({
+                "meta": {"agent": "agt", "session": {"id": "sess-retract"}},
+                "input": {"text": "Temporary staging port is 8443", "kind": "fact"}
+            }),
+        );
+        let m1_ref = m1["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        let before = f.agent("Get", json!({"sessions": ["sess-retract"], "sketch": true, "sketch_chars": 320}));
+        assert!(
+            before["data"]["sessions"][0]["sketch"].as_str().unwrap_or("").contains("8443"),
+            "{kind:?}: {before}"
+        );
+        let fgt = f.call(
+            &Caller::agent("agt", "dev_agt"),
+            "Forget",
+            json!({
+                "meta": {"agent": "agt"},
+                "input": {"refs": {"refs": [m1_ref]}, "reason": "obsolete"}
+            }),
+        );
+        assert!(fgt["error"].is_null(), "{kind:?}: {fgt}");
+        let after = f.agent("Get", json!({"sessions": ["sess-retract"], "sketch": true, "sketch_chars": 320}));
+        assert!(
+            after["data"]["sessions"][0]["sketch"].is_null(),
+            "{kind:?}: retracted memory must not remain in cached session sketch: {after}"
+        );
+    });
+}
+
+#[test]
+fn get_sketch_withholds_episodes_hidden_by_forget_person() {
+    both(|kind| {
+        let f = fx(kind);
+        let mem = f.call(
+            &Caller::agent("agt", "dev_agt"),
+            "Remember",
+            json!({
+                "meta": {"agent": "agt"},
+                "input": {
+                    "text": "Zara Vance leads EU-02 compliance audits",
+                    "kind": "fact",
+                    "about": ["Zara Vance"],
+                    "entity_kinds": {"Zara Vance": "person"}
+                }
+            }),
+        );
+        assert!(mem["error"].is_null(), "{kind:?}: {mem}");
+        f.engine
+            .drain(Some(&"agt".to_string()), Instant::now() + Duration::from_secs(30))
+            .unwrap();
+        let cap = f.call(
+            &Caller::agent("agt", "dev_agt"),
+            "Capture",
+            json!({
+                "meta": {"agent": "agt"},
+                "input": {
+                    "events": [{
+                        "at": "2026-03-03T10:00:00.000Z",
+                        "episode": {
+                            "messages": [
+                                {"role": "user", "author": {"name": "Zara Vance", "kind": "person"}, "text": "Zara Vance requested the audit report."},
+                                {"role": "assistant", "text": "Sent the audit report to Zara Vance."}
+                            ]
+                        }
+                    }]
+                }
+            }),
+        );
+        assert!(cap["error"].is_null(), "{kind:?}: {cap}");
+        let ep_ref = cap["data"]["accepted"][0]["episode"].as_str().unwrap().to_string();
+
+        let fgt = f.call(
+            &Caller::admin("adm"),
+            "Forget",
+            json!({
+                "meta": {"agent": "agt"},
+                "input": {"person": {"person": "Zara Vance"}, "reason": "erasure"}
+            }),
+        );
+        assert!(fgt["error"].is_null(), "{kind:?}: {fgt}");
+
+        // Every message in the episode mentions Zara Vance, so `get --sketch` must withhold the
+        // episode completely (not leak its envelope or sketch).
+        let r = f.agent("Get", json!({"refs": [ep_ref], "sketch": true}));
+        assert!(r["error"].is_null(), "{kind:?}: {r}");
+        assert!(
+            r["data"]["episodes"].as_array().unwrap().is_empty(),
+            "{kind:?}: fully hidden episode must be withheld by get --sketch: {r}"
+        );
+        assert!(!r["data"]["text"].as_str().unwrap_or("").contains("Zara"), "{kind:?}: {r}");
+
+        // Purged episode (messages removed while `bytes > 0`): `get --sketch` must report
+        // `purged: true`, `sketch: None`, `total_messages: 0`, and emit no SKETCH lines.
+        let store = f.engine.store("agt").unwrap().unwrap();
+        let mut w = store.write(WriteOpts::default()).unwrap();
+        let purged_id = Uuid::parse("01900000-0000-7000-8000-000000000999").unwrap();
+        let purged_ref = "e-0190000000".to_string();
+        w.put_episode(&NewEpisode {
+            episode: Episode {
+                rid: EpisodeRid(0),
+                id: purged_id,
+                r#ref: purged_ref.clone(),
+                session: None,
+                trajectory: None,
+                created_by: "dev_agt".into(),
+                min_trust: agent_memory_core::model::enums::Trust::Person,
+                bytes: 256,
+                occurred_at: T0,
+                recorded_at: T0,
+                state: EpisodeState::Done,
+                extracted_at: Some(T0),
+            },
+            messages: vec![],
+        })
+        .unwrap();
+        w.commit().unwrap();
+        let pr = f.agent("Get", json!({"refs": [purged_ref], "sketch": true}));
+        assert!(pr["error"].is_null(), "{kind:?}: {pr}");
+        let ep_out = &pr["data"]["episodes"][0];
+        assert_eq!(ep_out["purged"], true, "{kind:?}: {pr}");
+        assert_eq!(ep_out["total_messages"], 0, "{kind:?}: {pr}");
+        assert!(ep_out["sketch"].is_null(), "{kind:?}: purged episode must have sketch: None: {pr}");
+        assert!(!pr["data"]["text"].as_str().unwrap_or("").contains("SKETCH"), "{kind:?}: {pr}");
     });
 }

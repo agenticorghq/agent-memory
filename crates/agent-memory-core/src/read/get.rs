@@ -212,59 +212,41 @@ fn read(ctx: &mut Ctx, input: &GetInput) -> Result<Option<Output>, ApiError> {
                 if !shown_episodes.insert(rid) {
                     continue;
                 }
+                let Some(visible) = trace::load_visible_episode(&*txn, rid, None, &inspection)? else {
+                    continue;
+                };
+                let sketch = if input.sketch && !visible.purged {
+                    let budget = crate::read::sketch::budget_chars(input.sketch_chars);
+                    Some(crate::read::sketch::episode_sketch(
+                        &ctx.engine.sketch_cache,
+                        ctx.agent()?,
+                        &store,
+                        &*txn,
+                        &visible.ep,
+                        &visible.messages,
+                        &inspection,
+                        budget,
+                    )?)
+                } else {
+                    None
+                };
                 if input.sketch && around.is_empty() && !input.trace {
-                    if let Some((ep, mut messages)) = txn.episode(rid)? {
-                        let hidden = inspection.hidden_episode_messages(&*txn, rid, &messages)?;
-                        messages.retain(|m| !hidden.contains(&m.seq));
-                        let total = messages.len() as u32;
-                        let budget = crate::read::sketch::budget_chars(input.sketch_chars);
-                        let sk = crate::read::sketch::episode_sketch(
-                            &ctx.engine.sketch_cache,
-                            ctx.agent()?,
-                            &store,
-                            &*txn,
-                            &ep,
-                            &messages,
-                            &inspection,
-                            budget,
-                        )?;
+                    let mut w = trace::episode_wire(&visible.ep, &inspection, visible.purged, visible.messages.len() as u32, Vec::new());
+                    if let Some(sk) = sketch {
                         for line in sk.lines() {
                             text.line("SKETCH", line.to_string());
                         }
-                        out.episodes.push(agent_memory_proto::v1::Episode {
-                            id: ep.id.hyphenated(),
-                            r#ref: ep.r#ref.clone(),
-                            session: ep.session.as_ref().filter(|s| !inspection.hides_text(s)).cloned(),
-                            trajectory: ep.trajectory.as_ref().filter(|s| !inspection.hides_text(s)).cloned(),
-                            occurred_at: Some(agent_memory_proto::time::ms_timestamp(ep.occurred_at)),
-                            state: ep.state.word().to_string(),
-                            messages: vec![],
-                            purged: false,
-                            total_messages: total,
-                            sketch: Some(sk),
-                        });
+                        w.sketch = Some(sk);
                     }
-                } else if let Some((mut w, ep)) = trace::episode_out(&*txn, rid, &around, window, None, &inspection, &mut text)? {
-                    if input.sketch {
-                        if let Some((_, mut all_messages)) = txn.episode(rid)? {
-                            let hidden = inspection.hidden_episode_messages(&*txn, rid, &all_messages)?;
-                            all_messages.retain(|m| !hidden.contains(&m.seq));
-                            let budget = crate::read::sketch::budget_chars(input.sketch_chars);
-                            let sk = crate::read::sketch::episode_sketch(
-                                &ctx.engine.sketch_cache,
-                                ctx.agent()?,
-                                &store,
-                                &*txn,
-                                &ep,
-                                &all_messages,
-                                &inspection,
-                                budget,
-                            )?;
-                            for line in sk.lines() {
-                                text.line("SKETCH", line.to_string());
-                            }
-                            w.sketch = Some(sk);
+                    out.episodes.push(w);
+                } else if let Some((mut w, ep)) =
+                    trace::episode_out_from_visible(&*txn, visible, &around, window, None, &inspection, &mut text)?
+                {
+                    if let Some(sk) = sketch {
+                        for line in sk.lines() {
+                            text.line("SKETCH", line.to_string());
                         }
+                        w.sketch = Some(sk);
                     }
                     if input.trace {
                         sessions.extend(ep.session.filter(|s| !privacy.hides_text(s)));

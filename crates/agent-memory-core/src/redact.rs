@@ -35,7 +35,7 @@ pub fn elide_base64_data_uris(text: &str) -> std::borrow::Cow<'_, str> {
     while i + 5 <= b.len() {
         if b[i..i + 5].eq_ignore_ascii_case(b"data:") && (i == 0 || !is_scheme_prefix_char(b[i - 1])) {
             if let Some((payload_start, payload_end)) = parse_base64_data_uri(b, i + 5) {
-                let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
+                let buf = out.get_or_insert_with(|| String::with_capacity(text.len().min(4096)));
                 buf.push_str(&text[last..payload_start]);
                 buf.push_str(ELIDED);
                 last = payload_end;
@@ -78,12 +78,14 @@ fn valid_mediatype(meta: &[u8]) -> bool {
     let Some(mime) = parts.next() else {
         return false;
     };
-    let Some(slash) = mime.iter().position(|&c| c == b'/') else {
-        return false;
-    };
-    let (ty, sub) = (&mime[..slash], &mime[slash + 1..]);
-    if ty.is_empty() || sub.is_empty() || !ty.iter().all(|&c| is_media_token_char(c)) || !sub.iter().all(|&c| is_media_token_char(c)) {
-        return false;
+    if !mime.is_empty() {
+        let Some(slash) = mime.iter().position(|&c| c == b'/') else {
+            return false;
+        };
+        let (ty, sub) = (&mime[..slash], &mime[slash + 1..]);
+        if ty.is_empty() || sub.is_empty() || !ty.iter().all(|&c| is_media_token_char(c)) || !sub.iter().all(|&c| is_media_token_char(c)) {
+            return false;
+        }
     }
     for param in parts {
         let Some(eq) = param.iter().position(|&c| c == b'=') else {
@@ -572,6 +574,10 @@ mod tests {
             (
                 "empty mediatype: data:;base64,SGVsbG8gd29ybGQ=",
                 "empty mediatype: data:;base64,[elided]",
+            ),
+            (
+                "parameter-only mediatype: data:;charset=utf-8;base64,SGVsbG8gd29ybGQ=",
+                "parameter-only mediatype: data:;charset=utf-8;base64,[elided]",
             ),
             (
                 "uppercase scheme: DATA:application/octet-stream;BASE64,YWJjMTIz",

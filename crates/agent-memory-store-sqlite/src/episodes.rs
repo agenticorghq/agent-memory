@@ -11,6 +11,19 @@ fn trust(i: i64) -> Result<Trust, StoreError> {
     Trust::from_int(i).ok_or_else(|| integrity("trust"))
 }
 
+pub fn session_episodes(c: &Connection, session: &str, limit: u32) -> Result<Vec<EpisodeRid>, StoreError> {
+    let mut st = c
+        .prepare_cached(
+            "SELECT e.rid FROM episodes e JOIN sessions s ON s.rid = e.session_rid
+             WHERE s.id = ?1 AND e.purged_at IS NULL
+             ORDER BY e.occurred_at DESC, e.rid DESC LIMIT ?2",
+        )
+        .map_err(|e| err("session_episodes", e))?;
+    st.query_map(params![session, limit as i64], |r| Ok(EpisodeRid(r.get::<_, i64>(0)? as u64)))
+        .and_then(|it| it.collect())
+        .map_err(|e| err("session_episodes", e))
+}
+
 pub fn episode(c: &Connection, rid: EpisodeRid) -> Result<Option<(Episode, Vec<EpisodeMessage>)>, StoreError> {
     let row = c
         .query_row(

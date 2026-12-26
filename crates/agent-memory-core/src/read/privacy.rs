@@ -20,6 +20,7 @@ const SOURCE_NODES: usize = 2_048;
 #[derive(Clone, Default)]
 pub struct Privacy {
     epoch: Option<u64>,
+    explicit_inspection: bool,
     nodes: HashSet<NodeRid>,
     completed: HashSet<NodeRid>,
     forms: Vec<(Option<NodeRid>, String)>,
@@ -93,6 +94,10 @@ impl Privacy {
         self.epoch
     }
 
+    pub(super) fn cache_key(&self) -> (Option<u64>, bool) {
+        (self.epoch, self.explicit_inspection)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty() && self.forms.is_empty()
     }
@@ -135,6 +140,7 @@ impl Privacy {
     fn allow_placeholders(&self, allows: impl Fn(NodeRid) -> bool) -> Self {
         let allowed = |node| self.completed.contains(&node) && allows(node);
         let mut scope = self.clone();
+        scope.explicit_inspection = true;
         scope.nodes.retain(|&node| !allowed(node));
         scope.forms.retain(|(owner, _)| !owner.is_some_and(allowed));
         scope.folded = scope.forms.iter().map(|(_, f)| fold(f)).collect();

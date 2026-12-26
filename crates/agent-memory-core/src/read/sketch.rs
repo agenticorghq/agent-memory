@@ -45,7 +45,8 @@ enum SketchKeyKind {
 struct CacheKey {
     agent: String,
     kind: SketchKeyKind,
-    privacy_epoch: Option<u64>,
+    privacy_scope: (Option<u64>, bool),
+    knowledge_revision: u64,
     fingerprint: (u64, u64, i64),
     budget: usize,
 }
@@ -115,7 +116,8 @@ pub(crate) fn episode_sketch(
     let key = CacheKey {
         agent: agent.to_string(),
         kind: SketchKeyKind::Episode(ep.rid),
-        privacy_epoch: privacy.epoch(),
+        privacy_scope: privacy.cache_key(),
+        knowledge_revision: 0,
         fingerprint: (ep.bytes, messages.len() as u64, ep.recorded_at),
         budget,
     };
@@ -173,7 +175,8 @@ pub(crate) fn session_sketch(
     let key = CacheKey {
         agent: agent.to_string(),
         kind: SketchKeyKind::Session(session.id.clone()),
-        privacy_epoch: privacy.epoch(),
+        privacy_scope: privacy.cache_key(),
+        knowledge_revision: txn.knowledge_revision()?.0,
         fingerprint: (session.memories, session.episodes, session.last_seen_at),
         budget,
     };
@@ -181,37 +184,84 @@ pub(crate) fn session_sketch(
         return Ok(hit);
     }
 
-    let filter = MemoryFilter::current(i64::MAX);
-    let mem_rids = txn.recent(&filter, i64::MIN, 500)?;
-    let mut mems = txn.memories(&mem_rids)?;
-    mems.retain(|m| m.session.as_deref() == Some(session.id.as_str()));
+    let mut q = MemoryQuery::new(MemoryFilter::current(i64::MAX));
+    q.session = Some(session.id.clone());
+    q.order = Order::Newest;
+    q.limit = 500;
+    let mut mems = txn.query(&q)?.items;
     if !privacy.is_empty() {
         let rids: Vec<MemRid> = mems.iter().map(|m| m.rid).collect();
         let hidden = privacy.hidden_memories(txn, &rids)?;
         mems.retain(|m| !hidden.contains(&m.rid) && !privacy.hides_text(&m.text));
     }
     mems.sort_by_key(|m| (m.recorded_at, m.rid));
-    let rids: Vec<MemRid> = mems.iter().map(|m| m.rid).collect();
-    let mem_vecs = load_stored_vectors(txn, &rids)?;
 
-    let passages: Vec<Passage> = mems
-        .iter()
-        .enumerate()
-        .map(|(idx, m)| Passage {
-            coord: m.r#ref.clone(),
-            order: (m.recorded_at, idx as u32),
-            role: m.kind().word().to_string(),
-            text: m.text.clone(),
-            dense: mem_vecs.get(&m.rid).cloned(),
-        })
-        .collect();
+    let passages: Vec<Passage> = if !mems.is_empty() {
+        let rids: Vec<MemRid> = mems.iter().map(|m| m.rid).collect();
+        let mem_vecs = load_stored_vectors(txn, &rids)?;
+        mems.iter()
+            .enumerate()
+            .map(|(idx, m)| Passage {
+                coord: m.r#ref.clone(),
+                order: (m.recorded_at, idx as u32),
+                role: m.kind().word().to_string(),
+                text: m.text.clone(),
+                dense: mem_vecs.get(&m.rid).cloned(),
+            })
+            .collect()
+    } else if session.episodes > 0 {
+        let ep_rids = txn.session_episodes(&session.id, 16)?;
+        let mut ep_msgs: Vec<(Episode, Vec<EpisodeMessage>)> = Vec::new();
+        let mut seq_mems: HashMap<(EpisodeRid, u32), Vec<MemRid>> = HashMap::new();
+        for rid in ep_rids {
+            let Some((ep, mut messages)) = txn.episode(rid)? else {
+                continue;
+            };
+            let hidden = privacy.hidden_episode_messages(txn, rid, &messages)?;
+            messages.retain(|m| !hidden.contains(&m.seq) && !privacy.hides_text(&m.text));
+            if messages.is_empty() {
+                continue;
+            }
+            for m in &messages {
+                if !m.memories.is_empty() {
+                    seq_mems.entry((rid, m.seq)).or_default().extend_from_slice(&m.memories);
+                }
+            }
+            for ev in txn.evidence_in(rid)? {
+                seq_mems.entry((rid, ev.seq)).or_default().push(ev.memory);
+            }
+            ep_msgs.push((ep, messages));
+        }
+        ep_msgs.sort_by_key(|(ep, _)| (ep.occurred_at, ep.rid));
+        let all_mems: Vec<MemRid> = seq_mems.values().flat_map(|v| v.iter().copied()).collect();
+        let mem_vecs = load_stored_vectors(txn, &all_mems)?;
+        let mut ep_passages = Vec::new();
+        for (ep, messages) in ep_msgs {
+            for m in messages {
+                let dense = seq_mems
+                    .get(&(ep.rid, m.seq))
+                    .and_then(|rids| average_vectors(rids.iter().filter_map(|r| mem_vecs.get(r))));
+                ep_passages.push(Passage {
+                    coord: format!("{} #{}", ep.r#ref, m.seq),
+                    order: (ep.occurred_at, m.seq),
+                    role: m.role,
+                    text: m.text,
+                    dense,
+                });
+            }
+        }
+        ep_passages
+    } else {
+        Vec::new()
+    };
 
     let sketch = build_sketch(&passages, budget);
     cache.put(weak, key, sketch.clone());
     Ok(sketch)
 }
 
-/// Loads already-stored primary vectors for `rids` from the first active vector space (if any).
+/// Loads already-stored primary vectors for `rids` from the first active vector space (if any),
+/// using direct `MemRid`-keyed `codes_of` + `vectors` lookups (no bounded table scan).
 fn load_stored_vectors(txn: &dyn ReadTxn, rids: &[MemRid]) -> Result<HashMap<MemRid, Vec<f32>>, StoreError> {
     if rids.is_empty() {
         return Ok(HashMap::new());
@@ -222,24 +272,17 @@ fn load_stored_vectors(txn: &dyn ReadTxn, rids: &[MemRid]) -> Result<HashMap<Mem
     let mut uniq: Vec<MemRid> = rids.to_vec();
     uniq.sort();
     uniq.dedup();
-    let wanted: std::collections::HashSet<MemRid> = uniq.into_iter().collect();
-    let mut out = HashMap::new();
-    let mut after = VecRid(0);
-    // Bounded scan of stored vector rows in this space; stops early once all wanted rids are found.
-    for _ in 0..8 {
-        let batch = txn.vector_rows(space.id, after, 512)?;
-        if batch.is_empty() {
-            break;
-        }
-        after = batch.last().map_or(after, |r| r.rid);
-        for row in batch {
-            if wanted.contains(&row.memory) {
-                out.entry(row.memory).or_insert_with(|| normalize_dense(row.vec));
-            }
-        }
-        if out.len() >= wanted.len() {
-            break;
-        }
+    let codes = txn.codes_of(space.id, &uniq)?;
+    let mut vec_rids: Vec<VecRid> = codes.into_iter().map(|(_, c)| c.rid).collect();
+    if vec_rids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    vec_rids.sort();
+    vec_rids.dedup();
+    let rows = txn.vectors(space.id, &vec_rids)?;
+    let mut out = HashMap::with_capacity(rows.len());
+    for row in rows {
+        out.entry(row.memory).or_insert_with(|| normalize_dense(row.vec));
     }
     Ok(out)
 }
@@ -347,15 +390,16 @@ pub fn build_sketch(passages: &[Passage], budget_chars: usize) -> String {
         selected.push(closing);
     }
 
-    let line_len = |idx: usize| format_line(&passages[idx], PASSAGE_MAX_CHARS).chars().count();
-    let mut used: usize = selected.iter().map(|&i| line_len(i)).sum::<usize>() + selected.len().saturating_sub(1);
+    let formatted: Vec<String> = passages.iter().map(|p| format_line(p, PASSAGE_MAX_CHARS)).collect();
+    let line_lens: Vec<usize> = formatted.iter().map(|s| s.chars().count()).collect();
+    let mut used: usize = selected.iter().map(|&i| line_lens[i]).sum::<usize>() + selected.len().saturating_sub(1);
 
     let mut remaining: Vec<usize> = (0..passages.len()).filter(|i| !selected.contains(i)).collect();
     while !remaining.is_empty() && used < budget_chars {
         let mut best_pos = None;
         let mut best_dist = -1.0f64;
         for (pos, &cand) in remaining.iter().enumerate() {
-            let cost = line_len(cand) + 1;
+            let cost = line_lens[cand] + 1;
             if used + cost > budget_chars {
                 continue;
             }
@@ -372,26 +416,55 @@ pub fn build_sketch(passages: &[Passage], budget_chars: usize) -> String {
             break;
         };
         let chosen = remaining.remove(pos);
-        used += line_len(chosen) + 1;
+        used += line_lens[chosen] + 1;
         selected.push(chosen);
     }
 
     selected.sort_by_key(|&i| (passages[i].order, i));
-    let mut lines: Vec<String> = selected.iter().map(|&i| format_line(&passages[i], PASSAGE_MAX_CHARS)).collect();
+    let lines: Vec<String> = selected.iter().map(|&i| formatted[i].clone()).collect();
     let joined = lines.join("\n");
     if joined.chars().count() <= budget_chars {
         return joined;
     }
     // If opening + closing alone exceeded a tight budget, clamp each line proportionally so both
-    // opening ask and closing turn remain visible within budget.
-    let per_line = (budget_chars / lines.len().max(1)).saturating_sub(24).max(20);
-    lines = selected.iter().map(|&i| format_line(&passages[i], per_line)).collect();
-    let clamped = lines.join("\n");
+    // opening ask and closing turn remain on separate lines within budget.
+    let newlines = selected.len().saturating_sub(1);
+    let per_line_total = budget_chars.saturating_sub(newlines) / selected.len().max(1);
+    let mut clamped_lines: Vec<String> = selected
+        .iter()
+        .map(|&i| {
+            let p = &passages[i];
+            let overhead = format!("- {} {}: \"\"", p.coord, for_render(&p.role)).chars().count();
+            let body_max = per_line_total.saturating_sub(overhead + 3).max(8);
+            let line = format_line(p, body_max);
+            if line.chars().count() <= per_line_total {
+                line
+            } else {
+                clamp_single_line(&line, per_line_total)
+            }
+        })
+        .collect();
+    clamped_lines.retain(|l| !l.is_empty());
+    let clamped = clamped_lines.join("\n");
     if clamped.chars().count() <= budget_chars {
         clamped
     } else {
-        preview_chars(&clamped, budget_chars.saturating_sub(3))
+        clamp_single_line(&clamped, budget_chars)
     }
+}
+
+fn clamp_single_line(s: &str, max_chars: usize) -> String {
+    if max_chars == 0 {
+        return String::new();
+    }
+    if s.chars().count() <= max_chars {
+        return s.to_string();
+    }
+    if max_chars <= 3 {
+        return s.chars().take(max_chars).collect();
+    }
+    let taken: String = s.chars().take(max_chars - 3).collect();
+    format!("{taken}...")
 }
 
 #[cfg(test)]
@@ -466,5 +539,22 @@ mod tests {
         assert_eq!(a, b);
         assert!(a.chars().count() <= 280, "{a}");
         assert!(a.contains("#0") && a.contains("#3"), "{a}");
+    }
+
+    #[test]
+    fn tight_budget_preserves_newlines_and_tiny_budget_never_overflows() {
+        let passages = vec![p(0, "user", &"a".repeat(200), None), p(1, "assistant", &"b".repeat(200), None)];
+        // Tight budget where opening + closing alone exceed budget at full length:
+        // must remain within budget and keep both turns on separate lines.
+        let tight = build_sketch(&passages, 80);
+        assert!(tight.chars().count() <= 80, "{tight}");
+        assert_eq!(tight.lines().count(), 2, "expected two lines: {tight}");
+        assert!(tight.contains("#0") && tight.contains("#1"), "{tight}");
+
+        // Tiny budgets < 3 must never return "..." (3 chars).
+        for b in [0, 1, 2, 3, 5] {
+            let s = build_sketch(&passages, b);
+            assert!(s.chars().count() <= b, "budget={b} got len={} ({s:?})", s.chars().count());
+        }
     }
 }

@@ -249,6 +249,9 @@ macro_rules! read_impl {
             fn episodes_by_ref(&self, r: &str) -> Result<Vec<EpisodeRid>, StoreError> {
                 crate::threads::episodes_by_ref(self.reads().0, r)
             }
+            fn session_episodes(&self, session: &str, limit: u32) -> Result<Vec<EpisodeRid>, StoreError> {
+                crate::episodes::session_episodes(self.reads().0, session, limit)
+            }
             fn session_infos(&self, ids: &[String]) -> Result<Vec<agent_memory_core::model::thread::SessionInfo>, StoreError> {
                 crate::threads::session_infos(self.reads().0, ids)
             }
