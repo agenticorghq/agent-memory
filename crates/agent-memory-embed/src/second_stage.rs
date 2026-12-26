@@ -4,9 +4,9 @@
 //! Why runtime LoRA on Granite instead of a second base model:
 //! - Every server already loads `granite-embedding-97m-multilingual-r2` (12 layers, ModernBERT).
 //! - Applying the low-rank delta on the fly during the 2nd-stage pass never mutates the shared
-//!   embedding weights and adds zero base-model RAM (~0.5–1.5 MiB for the adapter itself).
-//! - Stage 2 only re-reads the 1–3 candidates Stage 1 is about to return, keeping recall within
-//!   the `<= 99 ms` end-to-end budget.
+//!   embedding weights and adds zero base-model RAM (~0.5–3 MiB for the adapter itself).
+//! - Stage 2 only re-reads the top 1–3 candidates above the minimum Stage-1 floor, keeping recall
+//!   within the `<= 99 ms` end-to-end budget.
 //!
 //! Binary format (`AM2C` v1, all little-endian):
 //! - Header (80 bytes):
@@ -34,6 +34,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, SecondStageChecker};
+use pulp::{Arch, Simd, WithSimd};
 
 use crate::managed::ManagedEmbedder;
 use crate::word_emb::err;
@@ -65,29 +66,253 @@ pub(crate) struct LoraPair {
     pub b: Vec<f32>,
 }
 
-impl LoraPair {
-    /// Computes `out[t, o] += sum_r (sum_i x[t, i] * A[i, r]) * B[r, o]` for `tokens` rows.
-    pub(crate) fn add_to(&self, x: &[f32], tokens: usize, out: &mut [f32]) {
-        debug_assert_eq!(x.len(), tokens * self.in_dim);
-        debug_assert_eq!(out.len(), tokens * self.out_dim);
-        let mut mid = vec![0.0f32; self.rank];
-        for t in 0..tokens {
-            let x_row = &x[t * self.in_dim..(t + 1) * self.in_dim];
-            mid.fill(0.0);
-            for (i, &xv) in x_row.iter().enumerate() {
-                let a_row = &self.a[i * self.rank..(i + 1) * self.rank];
-                for (m, &av) in mid.iter_mut().zip(a_row) {
-                    *m += xv * av;
+#[inline(always)]
+fn axpy_simd<S: Simd>(simd: S, scale: f32, src: &[f32], dst: &mut [f32]) {
+    let s = simd.splat_f32s(scale);
+    let (src_v, src_rem) = S::as_simd_f32s(src);
+    let (dst_v, dst_rem) = S::as_mut_simd_f32s(dst);
+    for (d, &v) in dst_v.iter_mut().zip(src_v) {
+        *d = simd.mul_add_f32s(s, v, *d);
+    }
+    for (d, &v) in dst_rem.iter_mut().zip(src_rem) {
+        *d = scale.mul_add(v, *d);
+    }
+}
+
+struct ProjectA<'a> {
+    x: &'a [f32],
+    a: &'a [f32],
+    mid: &'a mut [f32],
+    tokens: usize,
+    in_dim: usize,
+    rank: usize,
+}
+
+impl WithSimd for ProjectA<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, simd: S) {
+        let rank = self.rank;
+        let in_dim = self.in_dim;
+        for t in 0..self.tokens {
+            let x_row = &self.x[t * in_dim..(t + 1) * in_dim];
+            let m_row = &mut self.mid[t * rank..(t + 1) * rank];
+            let (dst_v, dst_rem) = S::as_mut_simd_f32s(m_row);
+            match (dst_v.len(), dst_rem.is_empty()) {
+                (1, true) => {
+                    let mut a0 = simd.splat_f32s(0.0);
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        let s = simd.splat_f32s(xv);
+                        let (src_v, _) = S::as_simd_f32s(&self.a[i * rank..(i + 1) * rank]);
+                        a0 = simd.mul_add_f32s(s, src_v[0], a0);
+                    }
+                    dst_v[0] = a0;
                 }
-            }
-            let out_row = &mut out[t * self.out_dim..(t + 1) * self.out_dim];
-            for (r, &mv) in mid.iter().enumerate() {
-                let b_row = &self.b[r * self.out_dim..(r + 1) * self.out_dim];
-                for (o, &bv) in out_row.iter_mut().zip(b_row) {
-                    *o += mv * bv;
+                (2, true) => {
+                    let mut a0 = simd.splat_f32s(0.0);
+                    let mut a1 = simd.splat_f32s(0.0);
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        let s = simd.splat_f32s(xv);
+                        let (src_v, _) = S::as_simd_f32s(&self.a[i * rank..(i + 1) * rank]);
+                        a0 = simd.mul_add_f32s(s, src_v[0], a0);
+                        a1 = simd.mul_add_f32s(s, src_v[1], a1);
+                    }
+                    dst_v[0] = a0;
+                    dst_v[1] = a1;
+                }
+                (4, true) => {
+                    let mut a0 = simd.splat_f32s(0.0);
+                    let mut a1 = simd.splat_f32s(0.0);
+                    let mut a2 = simd.splat_f32s(0.0);
+                    let mut a3 = simd.splat_f32s(0.0);
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        let s = simd.splat_f32s(xv);
+                        let (src_v, _) = S::as_simd_f32s(&self.a[i * rank..(i + 1) * rank]);
+                        a0 = simd.mul_add_f32s(s, src_v[0], a0);
+                        a1 = simd.mul_add_f32s(s, src_v[1], a1);
+                        a2 = simd.mul_add_f32s(s, src_v[2], a2);
+                        a3 = simd.mul_add_f32s(s, src_v[3], a3);
+                    }
+                    dst_v[0] = a0;
+                    dst_v[1] = a1;
+                    dst_v[2] = a2;
+                    dst_v[3] = a3;
+                }
+                _ => {
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        axpy_simd(simd, xv, &self.a[i * rank..(i + 1) * rank], m_row);
+                    }
                 }
             }
         }
+    }
+}
+
+struct AddMidToSlice<'a> {
+    mid: &'a [f32],
+    b: &'a [f32],
+    out: &'a mut [f32],
+    tokens: usize,
+    rank: usize,
+    out_dim: usize,
+    col_start: usize,
+    width: usize,
+    valid: usize,
+}
+
+impl WithSimd for AddMidToSlice<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, simd: S) {
+        for t in 0..self.tokens {
+            let mid_row = &self.mid[t * self.rank..(t + 1) * self.rank];
+            let out_row = &mut self.out[t * self.width..t * self.width + self.valid];
+            for (r, &mv) in mid_row.iter().enumerate() {
+                let b_base = r * self.out_dim + self.col_start;
+                axpy_simd(simd, mv, &self.b[b_base..b_base + self.valid], out_row);
+            }
+        }
+    }
+}
+
+struct AddMidToGluSlice<'a> {
+    mid: &'a [f32],
+    b: &'a [f32],
+    act_out: &'a mut [f32],
+    gate_out: &'a mut [f32],
+    tokens: usize,
+    rank: usize,
+    out_dim: usize,
+    col_start: usize,
+    width: usize,
+    inter: usize,
+    valid: usize,
+}
+
+impl WithSimd for AddMidToGluSlice<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, simd: S) {
+        for t in 0..self.tokens {
+            let mid_row = &self.mid[t * self.rank..(t + 1) * self.rank];
+            let act_row = &mut self.act_out[t * self.width..t * self.width + self.valid];
+            let gate_row = &mut self.gate_out[t * self.width..t * self.width + self.valid];
+            for (r, &mv) in mid_row.iter().enumerate() {
+                let b_base = r * self.out_dim;
+                let b_act = &self.b[b_base + self.col_start..b_base + self.col_start + self.valid];
+                let b_gate = &self.b[b_base + self.inter + self.col_start..b_base + self.inter + self.col_start + self.valid];
+                axpy_simd(simd, mv, b_act, act_row);
+                axpy_simd(simd, mv, b_gate, gate_row);
+            }
+        }
+    }
+}
+
+impl LoraPair {
+    /// Computes `out[t, o] += sum_r (sum_i x[t, i] * A[i, r]) * B[r, o]` for `tokens` rows.
+    #[cfg(test)]
+    pub(crate) fn add_to(&self, x: &[f32], tokens: usize, out: &mut [f32]) {
+        debug_assert_eq!(x.len(), tokens * self.in_dim);
+        debug_assert_eq!(out.len(), tokens * self.out_dim);
+        let mid = self.project_a(x, tokens);
+        self.add_mid_to_slice(&mid, tokens, 0, self.out_dim, out);
+    }
+
+    /// Computes `mid[t, r] = sum_i x[t, i] * A[i, r]` (`[tokens, rank]`) once per layer so
+    /// multi-threaded column slices share the `x @ A` projection without recomputing it.
+    pub(crate) fn project_a(&self, x: &[f32], tokens: usize) -> Vec<f32> {
+        debug_assert_eq!(x.len(), tokens * self.in_dim);
+        let mut mid = vec![0.0f32; tokens * self.rank];
+        Arch::new().dispatch(ProjectA {
+            x,
+            a: &self.a,
+            mid: &mut mid,
+            tokens,
+            in_dim: self.in_dim,
+            rank: self.rank,
+        });
+        mid
+    }
+
+    /// Adds a column slice `[col_start .. col_start + width)` from precomputed `mid = x @ A`
+    /// (`[tokens, rank]`) directly into `out` (`[tokens, width]`) so `Crew` can parallelize
+    /// `wqkv`/`wo`/`mlp_wo` LoRA across threads without repeating `x @ A`.
+    pub(crate) fn add_mid_to_slice(&self, mid: &[f32], tokens: usize, col_start: usize, width: usize, out: &mut [f32]) {
+        debug_assert_eq!(mid.len(), tokens * self.rank);
+        debug_assert_eq!(out.len(), tokens * width);
+        let valid = width.min(self.out_dim.saturating_sub(col_start));
+        if valid == 0 {
+            return;
+        }
+        Arch::new().dispatch(AddMidToSlice {
+            mid,
+            b: &self.b,
+            out,
+            tokens,
+            rank: self.rank,
+            out_dim: self.out_dim,
+            col_start,
+            width,
+            valid,
+        });
+    }
+
+    /// Adds a column slice `[col_start .. col_start + width)` of a fused GLU `[act | gate]`
+    /// projection (`out_dim == 2 * inter`) from precomputed `mid = x @ A` (`[tokens, rank]`)
+    /// directly into `act_out` and `gate_out` (`[tokens, width]` each) so `Crew` can parallelize
+    /// `wi` across threads without repeating `x @ A`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn add_mid_to_glu_slice(
+        &self,
+        mid: &[f32],
+        tokens: usize,
+        col_start: usize,
+        width: usize,
+        inter: usize,
+        act_out: &mut [f32],
+        gate_out: &mut [f32],
+    ) {
+        debug_assert_eq!(self.out_dim, 2 * inter);
+        debug_assert_eq!(mid.len(), tokens * self.rank);
+        debug_assert_eq!(act_out.len(), tokens * width);
+        debug_assert_eq!(gate_out.len(), tokens * width);
+        let valid = width.min(inter.saturating_sub(col_start));
+        if valid == 0 {
+            return;
+        }
+        Arch::new().dispatch(AddMidToGluSlice {
+            mid,
+            b: &self.b,
+            act_out,
+            gate_out,
+            tokens,
+            rank: self.rank,
+            out_dim: self.out_dim,
+            col_start,
+            width,
+            inter,
+            valid,
+        });
+    }
+
+    /// Convenience wrapper computing `mid = x @ A` and applying [`Self::add_mid_to_glu_slice`].
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn add_to_glu_slice(
+        &self,
+        x: &[f32],
+        tokens: usize,
+        col_start: usize,
+        width: usize,
+        inter: usize,
+        act_out: &mut [f32],
+        gate_out: &mut [f32],
+    ) {
+        let mid = self.project_a(x, tokens);
+        self.add_mid_to_glu_slice(&mid, tokens, col_start, width, inter, act_out, gate_out);
     }
 }
 
@@ -502,22 +727,24 @@ mod tests {
         }
         out.extend_from_slice(&weights_hash);
         assert_eq!(out.len(), HEADER_LEN);
-        for _ in 0..num_layers {
+        let make_weights =
+            |n: usize, seed: usize| -> Vec<f32> { (0..n).map(|i| (((i * 29 + seed * 13 + 7) % 89) as f32 - 44.0) / 100.0).collect() };
+        for l in 0..num_layers {
             if targets_mask & TARGET_WQKV != 0 {
-                out.extend_from_slice(&bf16_bytes(&vec![0.5; hidden * rank]));
-                out.extend_from_slice(&bf16_bytes(&vec![0.25; rank * 3 * hidden]));
+                out.extend_from_slice(&bf16_bytes(&make_weights(hidden * rank, 1 + l * 8)));
+                out.extend_from_slice(&bf16_bytes(&make_weights(rank * 3 * hidden, 2 + l * 8)));
             }
             if targets_mask & TARGET_WO != 0 {
-                out.extend_from_slice(&bf16_bytes(&vec![0.5; hidden * rank]));
-                out.extend_from_slice(&bf16_bytes(&vec![0.25; rank * hidden]));
+                out.extend_from_slice(&bf16_bytes(&make_weights(hidden * rank, 3 + l * 8)));
+                out.extend_from_slice(&bf16_bytes(&make_weights(rank * hidden, 4 + l * 8)));
             }
             if targets_mask & TARGET_WI != 0 {
-                out.extend_from_slice(&bf16_bytes(&vec![0.5; hidden * rank]));
-                out.extend_from_slice(&bf16_bytes(&vec![0.25; rank * 2 * inter]));
+                out.extend_from_slice(&bf16_bytes(&make_weights(hidden * rank, 5 + l * 8)));
+                out.extend_from_slice(&bf16_bytes(&make_weights(rank * 2 * inter, 6 + l * 8)));
             }
             if targets_mask & TARGET_MLP_WO != 0 {
-                out.extend_from_slice(&bf16_bytes(&vec![0.5; inter * rank]));
-                out.extend_from_slice(&bf16_bytes(&vec![0.25; rank * hidden]));
+                out.extend_from_slice(&bf16_bytes(&make_weights(inter * rank, 7 + l * 8)));
+                out.extend_from_slice(&bf16_bytes(&make_weights(rank * hidden, 8 + l * 8)));
             }
         }
         for _ in 0..(num_states * hidden) {
@@ -611,6 +838,77 @@ mod tests {
         let mut out = vec![10.0, 20.0, 30.0];
         pair.add_to(&[1.0, 2.0], 1, &mut out);
         assert_eq!(out, vec![22.0, 35.0, 48.0]);
+    }
+
+    #[test]
+    fn lora_pair_glu_slice_matches_full_add_to_across_uneven_and_padded_slices() {
+        let (in_dim, inter, rank, tokens) = (6usize, 19usize, 4usize, 3usize);
+        let a: Vec<f32> = (0..in_dim * rank).map(|i| (((i * 19 + 5) % 41) as f32 - 20.0) / 30.0).collect();
+        let b: Vec<f32> = (0..rank * 2 * inter).map(|i| (((i * 23 + 11) % 53) as f32 - 26.0) / 40.0).collect();
+        let x: Vec<f32> = (0..tokens * in_dim).map(|i| (((i * 17 + 3) % 37) as f32 - 18.0) / 25.0).collect();
+        let pair = LoraPair {
+            in_dim,
+            out_dim: 2 * inter,
+            rank,
+            a,
+            b,
+        };
+
+        // Reference full [act | gate] output starting from non-zero base values.
+        let base: Vec<f32> = (0..tokens * 2 * inter).map(|i| (i as f32) * 0.01 - 0.5).collect();
+        let mut expected = base.clone();
+        pair.add_to(&x, tokens, &mut expected);
+
+        // Split inter=19 into tile_n=4 blocks (5 blocks -> padded width 20 > inter=19) across of=2, 3, 5.
+        let tile_n = 4usize;
+        let blocks = inter.div_ceil(tile_n);
+        assert!(blocks * tile_n > inter, "must exercise col_start + width > inter tail");
+
+        for of in [2usize, 3, 5] {
+            for part in 0..of {
+                let b_start = blocks * part / of;
+                let b_end = blocks * (part + 1) / of;
+                let col_start = b_start * tile_n;
+                let width = (b_end - b_start) * tile_n;
+                if width == 0 {
+                    continue;
+                }
+                let sentinel = -999.25f32;
+                let mut act_slice = vec![sentinel; tokens * width];
+                let mut gate_slice = vec![sentinel; tokens * width];
+                let valid = width.min(inter.saturating_sub(col_start));
+                for t in 0..tokens {
+                    for j in 0..valid {
+                        act_slice[t * width + j] = base[t * 2 * inter + col_start + j];
+                        gate_slice[t * width + j] = base[t * 2 * inter + inter + col_start + j];
+                    }
+                }
+                pair.add_to_glu_slice(&x, tokens, col_start, width, inter, &mut act_slice, &mut gate_slice);
+                for t in 0..tokens {
+                    for j in 0..valid {
+                        let exp_act = expected[t * 2 * inter + col_start + j];
+                        let exp_gate = expected[t * 2 * inter + inter + col_start + j];
+                        assert!(
+                            (act_slice[t * width + j] - exp_act).abs() <= 1e-5,
+                            "act mismatch of={of} part={part} t={t} j={j}: got {} vs {}",
+                            act_slice[t * width + j],
+                            exp_act
+                        );
+                        assert!(
+                            (gate_slice[t * width + j] - exp_gate).abs() <= 1e-5,
+                            "gate mismatch of={of} part={part} t={t} j={j}: got {} vs {}",
+                            gate_slice[t * width + j],
+                            exp_gate
+                        );
+                    }
+                    // Tail lanes past `inter` must remain untouched.
+                    for j in valid..width {
+                        assert_eq!(act_slice[t * width + j], sentinel);
+                        assert_eq!(gate_slice[t * width + j], sentinel);
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -710,6 +1008,14 @@ mod tests {
         assert_eq!(scores_all.len(), 2);
         assert!(scores_all.iter().all(|s| s.is_finite() && (0.0..=1.0).contains(s)));
 
+        // Multi-threaded Crew must match single-threaded scores for --targets all (including wi).
+        let mt_crew = Crew::new(4, "s2-mt").unwrap();
+        let scores_all_mt = granite.score_batch_with_adapter(&seqs, &adapter_all, &mt_crew).unwrap();
+        assert_eq!(scores_all_mt.len(), scores_all.len());
+        for (a, b) in scores_all.iter().zip(&scores_all_mt) {
+            assert!((a - b).abs() <= 1e-5, "single-thread {a} vs multi-thread {b}");
+        }
+
         // Shared embedding weights must remain bit-identical after adapted passes.
         let emb_after = granite.embed_batch(&seqs, &crew).unwrap();
         assert_eq!(emb_before, emb_after);
@@ -725,5 +1031,141 @@ mod tests {
         assert!(granite.validate_adapter(&bad_states).is_err());
 
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn synthetic_granite_multithread_wi_lora_splits_and_matches_single_thread() {
+        use crate::crew::Crew;
+        use crate::granite::{Config, Granite, TOK_EMB};
+        use crate::quant::WeightQuant;
+        use crate::stfile::StFile;
+
+        // Dimensions chosen so 2 * total_tokens * inter * h > PARALLEL_THRESHOLD (750_000),
+        // forcing `wi_act.parts(2 * s.count, 4) > 1` on Crew::new(4).
+        let (vocab, h, inter, layers, heads) = (32usize, 64usize, 256usize, 2usize, 4usize);
+        let mut tensors: Vec<(String, Vec<usize>, Vec<f32>)> = Vec::new();
+        let make = |n: usize, seed: usize| -> Vec<f32> { (0..n).map(|i| (((i * 31 + seed * 17) % 97) as f32 - 48.0) / 200.0).collect() };
+        tensors.push((TOK_EMB.into(), vec![vocab, h], make(vocab * h, 1)));
+        tensors.push(("embeddings.norm.weight".into(), vec![h], vec![1.0; h]));
+        tensors.push(("final_norm.weight".into(), vec![h], vec![1.0; h]));
+        for i in 0..layers {
+            if i > 0 {
+                tensors.push((format!("layers.{i}.attn_norm.weight"), vec![h], vec![1.0; h]));
+            }
+            tensors.push((format!("layers.{i}.attn.Wqkv.weight"), vec![3 * h, h], make(3 * h * h, 10 + i)));
+            tensors.push((format!("layers.{i}.attn.Wo.weight"), vec![h, h], make(h * h, 20 + i)));
+            tensors.push((format!("layers.{i}.mlp_norm.weight"), vec![h], vec![1.0; h]));
+            tensors.push((format!("layers.{i}.mlp.Wi.weight"), vec![2 * inter, h], make(2 * inter * h, 30 + i)));
+            tensors.push((format!("layers.{i}.mlp.Wo.weight"), vec![h, inter], make(h * inter, 40 + i)));
+        }
+
+        let mut header_map = serde_json::Map::new();
+        let mut data = Vec::<u8>::new();
+        for (name, shape, vals) in &tensors {
+            let start = data.len();
+            for v in vals {
+                data.extend_from_slice(&v.to_le_bytes());
+            }
+            let end = data.len();
+            header_map.insert(
+                name.clone(),
+                serde_json::json!({
+                    "dtype": "F32",
+                    "shape": shape,
+                    "data_offsets": [start, end]
+                }),
+            );
+        }
+        let header_bytes = serde_json::to_vec(&serde_json::Value::Object(header_map)).unwrap();
+        let path = std::env::temp_dir().join(format!("am-granite-s2-mt-{}.safetensors", std::process::id()));
+        let mut file_bytes = Vec::with_capacity(8 + header_bytes.len() + data.len());
+        file_bytes.extend_from_slice(&(header_bytes.len() as u64).to_le_bytes());
+        file_bytes.extend_from_slice(&header_bytes);
+        file_bytes.extend_from_slice(&data);
+        std::fs::write(&path, &file_bytes).unwrap();
+
+        let st = Arc::new(StFile::open(&path).unwrap());
+        let cfg = Config {
+            vocab_size: vocab,
+            hidden_size: h,
+            num_hidden_layers: layers,
+            num_attention_heads: heads,
+            intermediate_size: inter,
+            norm_eps: 1e-5,
+            global_attn_every_n_layers: 1,
+            global_rope_theta: 10_000.0,
+            local_attention: 128,
+            local_rope_theta: 10_000.0,
+            hidden_activation: "silu".into(),
+            pad_token_id: 0,
+            biases: false,
+        };
+        let granite = Arc::new(Granite::load(st, &cfg, 64, WeightQuant::Bf16).unwrap());
+        let seq1: Vec<u32> = (0..50).map(|i| ((i * 7 + 1) % (vocab - 2) + 1) as u32).collect();
+        let seq2: Vec<u32> = (0..50).map(|i| ((i * 11 + 3) % (vocab - 2) + 1) as u32).collect();
+        let seqs: [&[u32]; 2] = [&seq1, &seq2];
+        let total_tokens = seq1.len() + seq2.len();
+
+        // Must actually split `wi` across multiple Crew parts (not degenerate `of == 1`).
+        assert!(
+            granite.wi_parts(total_tokens, 4) > 1,
+            "expected wi_act.parts(2 * {total_tokens}, 4) > 1"
+        );
+
+        let hash = *blake3::hash(&file_bytes).as_bytes();
+        let adapter_all = Arc::new(
+            SecondStageAdapter::from_bytes(&build_test_adapter(
+                h,
+                inter,
+                0,
+                layers,
+                4,
+                TARGET_WQKV | TARGET_WO | TARGET_WI | TARGET_MLP_WO,
+                2,
+                hash,
+            ))
+            .unwrap(),
+        );
+        let st_scores = granite.score_batch_with_adapter(&seqs, &adapter_all, &Crew::alone()).unwrap();
+        let mt_crew = Crew::new(4, "s2-wi-mt").unwrap();
+        let mt_scores = granite.score_batch_with_adapter(&seqs, &adapter_all, &mt_crew).unwrap();
+        assert_eq!(st_scores.len(), mt_scores.len());
+        for (a, b) in st_scores.iter().zip(&mt_scores) {
+            assert!((a - b).abs() <= 1e-5, "single-thread {a} vs multi-thread {b}");
+        }
+
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn trained_granite_r2_adapter_loads_and_matches_manifest_when_present() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/second_stage_granite_r2.bin");
+        if !path.is_file() {
+            return;
+        }
+        let adapter = SecondStageAdapter::load_file(&path).expect("trained AM2C adapter must parse cleanly");
+        assert_eq!(adapter.hidden, 384);
+        assert_eq!(adapter.intermediate, 1536);
+        assert_eq!(adapter.first_layer, 0);
+        assert_eq!(adapter.num_layers, 12);
+        assert_eq!(adapter.rank, 16);
+        assert_eq!(
+            adapter.targets_mask,
+            TARGET_WQKV | TARGET_WO | TARGET_WI | TARGET_MLP_WO,
+            "unexpected targets_mask: {}",
+            adapter.targets_mask
+        );
+        assert_eq!(adapter.num_states, 3);
+        assert_eq!(adapter.max_tokens, 256);
+        assert_eq!(adapter.query_max_tokens, 64);
+
+        let expected_hex = crate::manifest::GRANITE_R2
+            .files
+            .iter()
+            .find(|f| f.name == crate::manifest::WEIGHTS)
+            .expect("GRANITE_R2 weights entry")
+            .blake3;
+        let actual_hex: String = adapter.weights_blake3.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(actual_hex, expected_hex, "adapter weights_blake3 must match pinned GRANITE_R2");
     }
 }

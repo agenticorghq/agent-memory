@@ -1,0 +1,2566 @@
+[
+  {
+    "agent": "Assistant tracking kiln schedules and wholesale orders for Red Clay Collective, a small ceramics cooperative",
+    "memories": [
+      {
+        "text": "Bramwell 240 electric kiln runs bisque firings to cone 06 every Tuesday overnight; Maren Solis loads the top two shelves with thin-walled mugs so they cool evenly.",
+        "kind": "fact",
+        "about": [
+          "Bramwell 240",
+          "Maren Solis"
+        ],
+        "tags": [
+          "kiln",
+          "schedule"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Harbor Bistro wants all 48 dinner plates in River Ash glaze with unglazed foot rings, packed in double-walled dividers rather than newspaper.",
+        "kind": "preference",
+        "about": [
+          "Harbor Bistro",
+          "River Ash"
+        ],
+        "tags": [
+          "wholesale",
+          "glaze"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Do not fire Oatmeal Matte on the bottom shelf of Gas Kiln 1 - the damper draft leaves pinhole blisters on anything below 40 cm from the floor.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "kiln",
+          "glaze"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Oct 14: Tomasz Krol delivered 30 stoneware pitchers to Linden Market two days early; buyer signed invoice #412 for $1,080 net-30.",
+        "kind": "event",
+        "about": [
+          "Tomasz Krol",
+          "Linden Market"
+        ],
+        "tags": [
+          "wholesale",
+          "schedule"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Relay #2 on Bramwell 240 clicked intermittently during the ramp past 900 C, adding 55 minutes to the firing cycle; spare relays are in the back-wall bin.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "kiln",
+          "maintenance"
+        ],
+        "day": 14
+      }
+    ],
+    "searches": [
+      {
+        "query": "Which night of the week do we run bisque firings in the electric kiln?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Why does Maren put thin-walled mugs on the upper shelves of the Bramwell 240?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Harbor Bistro plate packing requirements",
+        "style": "keywords",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How many dinner plates are in the Harbor Bistro order?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What goes wrong if Oatmeal Matte sits near the floor of Gas Kiln 1?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Linden Market pitcher invoice amount",
+        "style": "keywords",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Who dropped off the stoneware pitchers at Linden Market?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Where do we keep replacement relays for the electric kiln?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "When is the Harbor Bistro plate order due for delivery?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 1
+      },
+      {
+        "query": "What cone temperature do we fire Gas Kiln 1 to?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 2
+      },
+      {
+        "query": "Bramwell 240 replacement relay part number",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 4
+      },
+      {
+        "query": "How many pottery wheels are available in the shared studio at Red Clay Collective?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "Build agent managing CI pipelines and build runners for Kestrel Interactive, a mobile game studio",
+    "memories": [
+      {
+        "text": "Driftspire Android addressables are baked on linux-bake-02 with 32 GB RAM and uploaded to s3://kestrel-builds/driftspire/android/.",
+        "kind": "fact",
+        "about": [
+          "Driftspire",
+          "linux-bake-02"
+        ],
+        "tags": [
+          "ci",
+          "assets"
+        ],
+        "day": 0
+      },
+      {
+        "text": "iOS nightly TestFlight builds for Driftspire run on mac-mini-04 at 02:00 UTC using Xcode 15.4 and Fastlane 2.221.",
+        "kind": "fact",
+        "about": [
+          "mac-mini-04"
+        ],
+        "tags": [
+          "ios",
+          "runners"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Devon Cho asked that release-branch CI failures post to #driftspire-release instead of #build-alerts so QA sees them right away.",
+        "kind": "preference",
+        "about": [
+          "Devon Cho"
+        ],
+        "tags": [],
+        "day": 4
+      },
+      {
+        "text": "Always clear Library/Bee before switching Unity minor versions on a persistent runner, or IL2CPP fails with stale bytecode hashes.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "ci",
+          "unity"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Shader compilation on linux-bake-02 jumps from 6 min to 21 min whenever two PR jobs share the host; concurrency cap should stay at 1.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 9
+      },
+      {
+        "text": "2025-03-11: Priya Nair renewed the Kestrel Interactive Apple distribution certificate; new expiry is 2026-03-10 in the match repo.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "ios",
+          "signing"
+        ],
+        "day": 11
+      },
+      {
+        "text": "PR smoke tests run headless PlayMode scenes only and time out after 15 minutes; full soak tests are manual workflow_dispatch.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 14
+      },
+      {
+        "text": "Decommissioned mac-mini-04 today after its NVMe drive failed; migrated all Driftspire iOS nightly TestFlight builds over to mac-mini-07 on Xcode 16.1.",
+        "kind": "event",
+        "about": [
+          "mac-mini-04",
+          "mac-mini-07"
+        ],
+        "tags": [
+          "ios",
+          "runners"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Callum Reid prefers keeping the last 10 symbol bundles in S3 and pruning anything older than 30 days via lifecycle rule.",
+        "kind": "preference",
+        "about": [
+          "Callum Reid"
+        ],
+        "tags": [],
+        "day": 19
+      }
+    ],
+    "searches": [
+      {
+        "query": "Driftspire Android addressables S3 bucket",
+        "style": "keywords",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which Slack channel should receive release-branch CI failure alerts?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What folder needs to be wiped before bumping Unity minor versions on a runner?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Why should we limit linux-bake-02 to a single PR job at a time?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "When does the Apple distribution certificate expire?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "PR smoke test timeout limit",
+        "style": "keywords",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which Mac runner and Xcode version currently handle the iOS nightly TestFlight builds?",
+        "style": "question",
+        "answer": 7,
+        "outdated": 1,
+        "near": null
+      },
+      {
+        "query": "How long should old symbol bundles be kept in S3 before pruning?",
+        "style": "question",
+        "answer": 8,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What version of the Android NDK is installed on linux-bake-02?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 0
+      },
+      {
+        "query": "Who holds the Apple Developer account owner role at Kestrel Interactive?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 5
+      },
+      {
+        "query": "full soak test runtime duration",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 6
+      },
+      {
+        "query": "What is the monthly budget for Steam store localization?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "Asistente que coordina logística y alquiler de equipos para Norte Sur Cine, una productora independiente",
+    "memories": [
+      {
+        "text": "Paquete principal de cámara para Viento de Sal reservado en Óptica Sur: cuerpo Alexa Mini LF más juego de lentes Prime 24/35/50/85 mm, recogida el lunes a las 07:30.",
+        "kind": "fact",
+        "about": [
+          "Viento de Sal",
+          "Óptica Sur"
+        ],
+        "tags": [
+          "camara",
+          "alquiler"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Lucía Benítez pidió que todas las tarjetas Codex se respalden en dos discos SSD distintos antes de formatear, nunca solo en el RAID del furgón.",
+        "kind": "preference",
+        "about": [
+          "Lucía Benítez"
+        ],
+        "tags": [
+          "camara",
+          "rodaje"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Generador de 60 kW reservado con Camiones Albor para las cuatro jornadas de exteriores en Valparaíso; incluye 80 metros de cable trifásico.",
+        "kind": "fact",
+        "about": [
+          "Camiones Albor"
+        ],
+        "tags": [
+          "energia",
+          "alquiler"
+        ],
+        "day": 3
+      },
+      {
+        "text": "En el casco antiguo no dejan estacionar camiones de más de 7 metros después de las 09:00; hay que bajar el material de grip en la carga temprana y mover el vehículo al playón norte.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "logistica",
+          "permisos"
+        ],
+        "day": 5
+      },
+      {
+        "text": "Sofía Herrera trae su propio grabador Sound Devices 833, pero alquilamos cuatro receptores inalámbricos extra y dos pértigas de carbono en Óptica Sur por $180 diarios.",
+        "kind": "fact",
+        "about": [
+          "Sofía Herrera"
+        ],
+        "tags": [
+          "sonido",
+          "alquiler"
+        ],
+        "day": 6
+      },
+      {
+        "text": "12 mayo: Mateo Roldán obtuvo el permiso municipal #8841 para cortar la calle Prat entre las 20:00 y las 02:00 durante el rodaje nocturno.",
+        "kind": "event",
+        "about": [
+          "Mateo Roldán"
+        ],
+        "tags": [
+          "permisos",
+          "rodaje"
+        ],
+        "day": 8
+      },
+      {
+        "text": "El catering de mediodía llegó 35 minutos tarde en las dos pruebas técnicas porque el proveedor usaba la entrada de peatones; hay que enviarles el mapa del portón de carga.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "logistica",
+          "catering"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Andrés Quiroga confirmó el pedido de luces con Luz y Rieles: dos SkyPanel S60-C, un M18 y 14 pies de acero, con fianza reembolsable de $2.500.",
+        "kind": "fact",
+        "about": [
+          "Andrés Quiroga",
+          "Luz y Rieles"
+        ],
+        "tags": [
+          "iluminacion",
+          "alquiler"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Para los traslados al amanecer el equipo técnico prefiere dos furgonetas de nueve plazas en vez de un microbús, así cámara y sonido salen por separado.",
+        "kind": "preference",
+        "about": [],
+        "tags": [
+          "logistica",
+          "rodaje"
+        ],
+        "day": 13
+      },
+      {
+        "text": "La póliza de equipo exige fotos con fecha y número de serie al retirar cualquier lente anamórfica o prime; sin ese registro la aseguradora rechaza reclamos por rayones.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "camara",
+          "seguro"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Cancelamos el generador con Camiones Albor porque no garantizaban cabina insonorizada; cerramos en su lugar un generador silencioso de 65 kW con Luz y Rieles para todo el rodaje en Valparaíso.",
+        "kind": "event",
+        "about": [
+          "Camiones Albor",
+          "Luz y Rieles"
+        ],
+        "tags": [
+          "energia",
+          "alquiler"
+        ],
+        "day": 15
+      },
+      {
+        "text": "La bodega temporal de arte y vestuario queda en calle Cochrane 418, portón azul; el encargado abre de 06:30 a 21:00.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "logistica",
+          "almacen"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Uno de los monitores SmallHD del kit de prueba parpadea al conectarlo por SDI-2; marcarlo con cinta roja para pedir reemplazo antes del día 1.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "camara",
+          "alquiler"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "¿A qué hora hay que retirar el paquete principal de cámara en Óptica Sur?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Cómo exige Lucía Benítez resguardar las tarjetas Codex antes de borrarlas?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "tarifa diaria alquiler sonido extra",
+        "style": "keywords",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿En qué horario autoriza el permiso municipal cortar la calle Prat?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿De cuánto es la fianza por el paquete de iluminación?",
+        "style": "question",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "requisito seguro al retirar lentes",
+        "style": "keywords",
+        "answer": 9,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Con qué proveedor quedó contratado el generador para los exteriores en Valparaíso?",
+        "style": "question",
+        "answer": 10,
+        "outdated": 2,
+        "near": null
+      },
+      {
+        "query": "¿Dónde está ubicada la bodega temporal de arte y vestuario?",
+        "style": "question",
+        "answer": 11,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Cuántas porciones vegetarianas hay que pedir para el almuerzo del equipo?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 6
+      },
+      {
+        "query": "¿Quiénes son los choferes asignados a las dos furgonetas de nueve plazas?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 8
+      },
+      {
+        "query": "número serie monitor SmallHD defectuoso",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 12
+      },
+      {
+        "query": "¿Qué estudio hará la corrección de color en posproducción?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "Ops agent maintaining the telemetry and firmware pipeline for Cairn Meteo's fleet of weather stations",
+    "memories": [
+      {
+        "text": "Highland Ridge cluster has 14 WS-400 units running on 12V LiFePO4 packs with 30W solar panels tilted at 55 degrees for winter snow shedding.",
+        "kind": "fact",
+        "about": [
+          "WS-400",
+          "Highland Ridge"
+        ],
+        "tags": [
+          "fleet",
+          "hardware"
+        ],
+        "day": 0
+      },
+      {
+        "text": "timescale-prod compresses telemetry hypertable chunks older than 7 days and retains raw 1-minute readings for 400 days.",
+        "kind": "fact",
+        "about": [
+          "timescale-prod"
+        ],
+        "tags": [],
+        "day": 1
+      },
+      {
+        "text": "Hanna Lind requires every firmware release to soak on the 3 bench units plus Pinecrest Pass #02 for 48 hours before fleet rollout.",
+        "kind": "preference",
+        "about": [
+          "Hanna Lind"
+        ],
+        "tags": [
+          "firmware",
+          "ota"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Weather stations publish telemetry packets over MQTT to ingest-eu-01 every 60 seconds using QoS 1.",
+        "kind": "fact",
+        "about": [
+          "ingest-eu-01"
+        ],
+        "tags": [
+          "telemetry",
+          "network"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Never enable watchdog auto-reboot shorter than 45 seconds on LTE-M modems; cold tower registration in Saltmarsh Basin can take 38 seconds and triggers a boot loop.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "firmware"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Humidity sensors at Saltmarsh Basin drift upward by ~3% RH after six months of salt fog; schedule membrane swaps every spring.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 5
+      },
+      {
+        "text": "2025-02-06: Tariq Mansour rolled out firmware v2.4.1 to fix a signed-integer overflow in barometric pressure below 850 hPa.",
+        "kind": "event",
+        "about": [
+          "Tariq Mansour"
+        ],
+        "tags": [
+          "firmware",
+          "ota"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Each OTA image is signed with an Ed25519 manifest; the bootloader verifies the signature in flash bank B before flipping the active partition.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 7
+      },
+      {
+        "text": "WS-420 ultrasonic anemometers draw 140 mA continuously when the heater kicks in below -5 C, draining batteries overnight if solar charge drops below 40%.",
+        "kind": "observation",
+        "about": [
+          "WS-420"
+        ],
+        "tags": [
+          "hardware",
+          "power"
+        ],
+        "day": 9
+      },
+      {
+        "text": "ota-broker serves delta patches from /srv/ota/deltas/ and limits concurrent station downloads to 12 so the upstream cellular APN doesn't throttle.",
+        "kind": "fact",
+        "about": [
+          "ota-broker"
+        ],
+        "tags": [],
+        "day": 10
+      },
+      {
+        "text": "Benji Ortiz wants Grafana alert emails suppressed for single-station dropouts under 20 minutes; only page on-call when 3+ stations in a cluster go silent.",
+        "kind": "preference",
+        "about": [
+          "Benji Ortiz"
+        ],
+        "tags": [],
+        "day": 11
+      },
+      {
+        "text": "Store raw ADC rain-gauge tip counts alongside calibrated mm values - if a funnel factor is entered wrong, we can replay the tips without losing storm totals.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "telemetry"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Pinecrest Pass #04 went offline after an ice storm snapped its mast guy-wire; field crew recovered the logger SD card with 11 days of buffered CSV.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 13
+      },
+      {
+        "text": "The Python backfill script tools/replay_sd.py deduplicates rows by (station_id, recorded_at) before inserting into timescale-prod.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "telemetry",
+          "pipeline"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Firmware v2.5.0 cut flash writes in half by buffering ring-log entries in SRAM, extending SPI NOR wear life past 8 years.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 15
+      },
+      {
+        "text": "Migrated the entire WS-400 and WS-420 fleet off 60-second MQTT QoS 1 uploads to 5-minute batched CBOR posts over HTTPS to ingest-eu-01, cutting cellular SIM usage by 68%.",
+        "kind": "event",
+        "about": [
+          "ingest-eu-01",
+          "WS-400",
+          "WS-420"
+        ],
+        "tags": [
+          "telemetry",
+          "network"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Internal station clocks sync via NTP once every 12 hours; any packet arriving with a timestamp skewed by more than 180 seconds is quarantined in ingest_rejects.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 17
+      },
+      {
+        "text": "Hanna Lind promoted firmware v2.5.2 after confirming the CBOR retry queue survives 6-hour cellular blackouts without dropping packets.",
+        "kind": "event",
+        "about": [
+          "Hanna Lind"
+        ],
+        "tags": [
+          "firmware",
+          "ota"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Keep serial debug logs at 115200 baud with UTC epoch prefixes so field techs can paste straight from minicom into incident tickets.",
+        "kind": "preference",
+        "about": [],
+        "tags": [],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "How long does timescale-prod keep raw 1-minute telemetry readings?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How long must a new firmware build soak before rolling it out to the whole fleet?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Why can't we set the LTE-M modem watchdog timeout below 45 seconds?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "firmware v2.4.1 barometric pressure bug",
+        "style": "keywords",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How many stations is ota-broker allowed to serve delta patches to simultaneously?",
+        "style": "question",
+        "answer": 9,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Under what condition should Grafana page on-call for silent weather stations?",
+        "style": "question",
+        "answer": 10,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How and how often do weather stations currently send telemetry to ingest-eu-01?",
+        "style": "question",
+        "answer": 15,
+        "outdated": 3,
+        "near": null
+      },
+      {
+        "query": "quarantined packet clock skew threshold",
+        "style": "keywords",
+        "answer": 16,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which manufacturer supplies the 30W solar panels used at Highland Ridge?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 0
+      },
+      {
+        "query": "Where is the Ed25519 private signing key for OTA manifests stored?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 7
+      },
+      {
+        "query": "replay_sd.py batch commit size",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 13
+      },
+      {
+        "query": "What hourly rate does the helicopter charter charge for winter site access?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "Operations assistant supporting the ops lead of Northstar ColdLink, a regional cold-chain grocery distributor",
+    "memories": [
+      {
+        "text": "Freezer Bay 3 at Westgate Hub holds deep-frozen seafood and ice cream at -22 C; alarm threshold is -18 C for more than 15 minutes.",
+        "kind": "fact",
+        "about": [
+          "Freezer Bay 3"
+        ],
+        "tags": [
+          "warehouse",
+          "temperature"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Chiller Room A stays at +2 C for dairy and cut greens; Gina Morales rotates pallet slots every Sunday night to keep FIFO tight.",
+        "kind": "fact",
+        "about": [
+          "Chiller Room A",
+          "Gina Morales"
+        ],
+        "tags": [
+          "warehouse",
+          "temperature"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Rachel Vance wants the daily on-time-in-full summary in her inbox by 07:15 with late routes grouped by root cause rather than driver name.",
+        "kind": "preference",
+        "about": [
+          "Rachel Vance"
+        ],
+        "tags": [
+          "reporting",
+          "ops"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Omar Haddad manages 18 dual-temp reefer box trucks leased from ThermoLine Fleet; preventive service is due every 15,000 km.",
+        "kind": "fact",
+        "about": [
+          "Omar Haddad",
+          "ThermoLine Fleet"
+        ],
+        "tags": [
+          "fleet",
+          "maintenance"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Meadowfresh Markets morning produce loads stage at Dock 2 in Westgate Hub with a strict 04:30 departure cutoff.",
+        "kind": "fact",
+        "about": [
+          "Meadowfresh Markets",
+          "Westgate Hub"
+        ],
+        "tags": [
+          "routes",
+          "dock"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Never pre-cool empty trailers with the rear doors cracked open in July humidity - the evaporator coils ice over within 40 minutes and trip the high-pressure switch.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "temperature",
+          "compliance"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Cove Grocer stores only accept deliveries through their alley liftgate entrance between 06:00 and 10:30; 53-foot semis cannot make the turn.",
+        "kind": "fact",
+        "about": [
+          "Cove Grocer"
+        ],
+        "tags": [
+          "routes",
+          "accounts"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Apr 5: Kenji Sato completed the quarterly FDA FSMA mock recall in 1 hour 42 minutes; ColdTrack WMS lot trace matched 100% of 14 test pallets.",
+        "kind": "event",
+        "about": [
+          "Kenji Sato"
+        ],
+        "tags": [
+          "compliance",
+          "qa"
+        ],
+        "day": 5
+      },
+      {
+        "text": "Strip curtains on Dock 4 have two torn panels that let warm air pool near the staging scale; work order #904 is still waiting on parts.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "warehouse",
+          "dock"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Riverbend Cross-Dock operates 03:00 to 15:00 Monday through Saturday and handles transfer pallets for the 11 northern county stores.",
+        "kind": "fact",
+        "about": [
+          "Riverbend Cross-Dock"
+        ],
+        "tags": [
+          "warehouse",
+          "routes"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Darius Webb caps multi-stop dairy routes at 9 drops per shift so drivers aren't forced to skip the mid-route pulp-temp check.",
+        "kind": "preference",
+        "about": [
+          "Darius Webb"
+        ],
+        "tags": [
+          "routes",
+          "ops"
+        ],
+        "day": 8
+      },
+      {
+        "text": "When receiving mixed-lot yogurt pallets into ColdTrack WMS, scan the shortest best-by date as the pallet expiry or auto-allocation ships expired stock first.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "warehouse",
+          "wms"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Reefer unit #11 threw code E-42 (condenser fan fault) outside Oakridge; Omar Haddad dispatched a swap truck and saved all 16 pallets of poultry.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "fleet",
+          "temperature"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Poultry and fresh fish loads must arrive at or below +4 C; any core probe above +5 C triggers an automatic rejection and quarantine tag.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "compliance",
+          "temperature"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Fuel burn on Route 7 drops by about 9% when drivers avoid the Highway 19 toll bypass during the 05:00 freight bottleneck.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "fleet",
+          "ops"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Overflow holiday volume is contracted to FrostGuard Logistics at $4.20 per mile with a 24-hour booking notice.",
+        "kind": "fact",
+        "about": [
+          "FrostGuard Logistics"
+        ],
+        "tags": [
+          "fleet",
+          "accounts"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Gina Morales banned wooden CHEP pallets inside the ready-to-eat salad zone; use blue HDPE plastic pallets only.",
+        "kind": "preference",
+        "about": [
+          "Gina Morales"
+        ],
+        "tags": [
+          "warehouse",
+          "safety"
+        ],
+        "day": 13
+      },
+      {
+        "text": "Annual glycol loop flush at Westgate Hub finished Sunday at 19:00; backup diesel generator ran load test for 2 hours with zero transfer glitches.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "warehouse",
+          "maintenance"
+        ],
+        "day": 14
+      },
+      {
+        "text": "ColdTrack WMS exports nightly EDI 856 advance ship notices at 22:30 to Meadowfresh Markets and Cove Grocer.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "wms",
+          "reporting"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Always verify holiday receiving hours with independent grocers 10 days ahead - two stores closed early on Good Friday without updating the portal.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "routes",
+          "accounts"
+        ],
+        "day": 15
+      },
+      {
+        "text": "Bluetooth data loggers from batch B-19 show low-battery warnings after 8 months instead of 12; pull them before summer peak.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "qa",
+          "compliance"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Moved all Meadowfresh Markets morning produce loads from Dock 2 to Dock 5 at Westgate Hub and pushed the departure cutoff back to 05:15 now that the new dock leveler is certified.",
+        "kind": "event",
+        "about": [
+          "Meadowfresh Markets",
+          "Westgate Hub"
+        ],
+        "tags": [
+          "routes",
+          "dock"
+        ],
+        "day": 17
+      },
+      {
+        "text": "Forklift battery swap bay holds 12 spare 48V packs; night shift plugs depleted packs into chargers 1 through 6 before 02:00.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "warehouse",
+          "safety"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Rachel Vance wants photos of any damaged inbound produce attached directly to the OS&D ticket before the carrier leaves the yard.",
+        "kind": "preference",
+        "about": [
+          "Rachel Vance"
+        ],
+        "tags": [
+          "ops",
+          "qa"
+        ],
+        "day": 19
+      },
+      {
+        "text": "Calibration certificates for all 24 handheld infrared and probe thermometers are renewed annually every November by MetroCal Labs.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "compliance",
+          "qa"
+        ],
+        "day": 19
+      },
+      {
+        "text": "Pick-to-voice headsets drop Wi-Fi for 3 seconds near aisle F4 in Freezer Bay 3; IT plans to add an external cold-rated antenna next month.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "wms",
+          "ops"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "What temperature triggers an alarm in Freezer Bay 3?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How does Rachel Vance want late routes organized in the morning OTIF report?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "During what hours can we deliver to Cove Grocer stores?",
+        "style": "question",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "maximum stops per dairy route",
+        "style": "keywords",
+        "answer": 10,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "At what core probe temperature do we automatically reject fresh poultry or fish?",
+        "style": "question",
+        "answer": 13,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "FrostGuard Logistics overflow mileage rate",
+        "style": "keywords",
+        "answer": 15,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which dock and cutoff time apply to Meadowfresh Markets morning produce loads?",
+        "style": "question",
+        "answer": 21,
+        "outdated": 4,
+        "near": null
+      },
+      {
+        "query": "Who calibrates our handheld thermometers every year?",
+        "style": "question",
+        "answer": 24,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "When does the ThermoLine Fleet lease contract expire?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 3
+      },
+      {
+        "query": "How many blue HDPE plastic pallets do we currently have in stock?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 16
+      },
+      {
+        "query": "48V forklift battery charge duration",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 22
+      },
+      {
+        "query": "What workers compensation insurance carrier covers Northstar ColdLink?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "tracks solar inverter telemetry and home battery automation for a rural household",
+    "memories": [
+      {
+        "text": "Solvex H8-Hybrid inverter on shed-pi (192.168.42.14) polls over Modbus TCP port 502 every 15 seconds. Register 30517 holds live PV array output in watts; polling faster than 10s causes the inverter Wi-Fi dongle to drop packets.",
+        "kind": "fact",
+        "about": [
+          "Solvex H8-Hybrid",
+          "shed-pi"
+        ],
+        "tags": [
+          "inverter",
+          "modbus"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Hannah wants the VoltCrate 14.4 reserve floor kept at 25% between November and March so the well pump and chest freezer survive overnight winter outages.",
+        "kind": "preference",
+        "about": [
+          "Hannah",
+          "VoltCrate 14.4"
+        ],
+        "tags": [
+          "battery",
+          "automation"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Valley Electric Coop off-peak rate is $0.09/kWh from 23:00 to 06:00 and peak rate is $0.34/kWh from 16:00 to 21:00 on weekdays. Grid-charging automation is scheduled to start at 23:10 when the forecast shows under 4 sun-hours.",
+        "kind": "fact",
+        "about": [
+          "Valley Electric Coop"
+        ],
+        "tags": [
+          "tariffs",
+          "battery"
+        ],
+        "day": 5
+      },
+      {
+        "text": "Lesson from the Tuesday firmware push: after restarting the inverter Modbus bridge, wait 90 seconds before re-enabling export-limit scripts, otherwise HomePulse logs bogus zero-voltage alarms and trips the fallback relay.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [],
+        "day": 9
+      },
+      {
+        "text": "2026-03-14: Ben Ortiz replaced the burnt DC isolator on string B at Cedar Ridge and tightened the MC4 connectors on the south roof array. String B peak voltage returned to 412V.",
+        "kind": "event",
+        "about": [
+          "Ben Ortiz",
+          "Cedar Ridge"
+        ],
+        "tags": [
+          "inverter",
+          "maintenance"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Observed that shed ambient temp drops below 3°C on clear nights, which triggers the VoltCrate internal heater and adds roughly 180W of continuous draw until sunrise.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 16
+      },
+      {
+        "text": "Backup YAML automations and InfluxDB bucket exports from shed-pi sync nightly at 02:30 to the NAS at /mnt/cedar-bak/solar via rsync.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 19
+      }
+    ],
+    "searches": [
+      {
+        "query": "Which Modbus register reports real-time solar panel wattage?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What minimum state of charge should the home battery keep during winter?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "weekday peak electricity tariff window",
+        "style": "keywords",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Under what weather forecast condition does overnight grid charging kick in?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How long should export-limit scripts stay paused after restarting the Modbus bridge?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "south roof string B repair technician",
+        "style": "keywords",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Why does power consumption rise by about 180W on freezing clear nights?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Where are the nightly InfluxDB exports from shed-pi stored?",
+        "style": "question",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What firmware version is currently running on the Solvex H8-Hybrid inverter?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 0
+      },
+      {
+        "query": "string A roof array peak voltage",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 4
+      },
+      {
+        "query": "What reserve floor does Hannah prefer for the battery during summer months?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 1
+      },
+      {
+        "query": "Which EV charger model is installed in the garage?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "assists the engineering team of a municipal water treatment utility",
+    "memories": [
+      {
+        "text": "O servidor scada-eta02.avv.local coleta leituras de vazão e turbidez dos filtros rápidos da ETA Serra Alta a cada 30 segundos via OPC-UA na porta 4840.",
+        "kind": "fact",
+        "about": [
+          "ETA Serra Alta",
+          "scada-eta02.avv.local"
+        ],
+        "tags": [
+          "scada",
+          "telemetria"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Decisão inicial da Dra. Patrícia Cunha: manter a dosagem padrão de sulfato de alumínio em 28 mg/L nos decantadores durante a estiagem.",
+        "kind": "fact",
+        "about": [
+          "Dra. Patrícia Cunha"
+        ],
+        "tags": [
+          "dosagem",
+          "quimica"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Marcos Ribeiro prefere receber o boletim diário de perdas na rede em CSV anexado antes das 07:30, separado por setor de abastecimento.",
+        "kind": "preference",
+        "about": [
+          "Marcos Ribeiro"
+        ],
+        "tags": [
+          "relatorios",
+          "operacao"
+        ],
+        "day": 4
+      },
+      {
+        "text": "04/05: equipe da HidroMec Sul trocou o selo mecânico da Bomba Recalque B-04 após vibração excessiva no mancal; teste de carga rodou 4 horas sem vazamento.",
+        "kind": "event",
+        "about": [
+          "HidroMec Sul",
+          "Bomba Recalque B-04"
+        ],
+        "tags": [
+          "manutencao",
+          "bombas"
+        ],
+        "day": 6
+      },
+      {
+        "text": "A perda de carga no Filtro Rápido 3 sobe 40% mais depressa que nos demais depois de chuvas fortes no rio Capivari, exigindo retrolavagem a cada 14 horas.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "filtros",
+          "telemetria"
+        ],
+        "day": 8
+      },
+      {
+        "text": "Lição da parada programada: sempre colocar os alarmes de nível baixo do Reservatório Pedra Branca em modo silencioso antes de reiniciar o CLP principal, senão o sistema dispara ligação automática para o plantão.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "scada",
+          "manutencao"
+        ],
+        "day": 10
+      },
+      {
+        "text": "O Reservatório Pedra Branca tem capacidade útil de 6.500 m³ e a válvula redutora da saída sul opera regulada em 32 mca.",
+        "kind": "fact",
+        "about": [
+          "Reservatório Pedra Branca"
+        ],
+        "tags": [
+          "reservatorios",
+          "operacao"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Atualização de dosagem: Dra. Patrícia Cunha revogou a dose antiga de 28 mg/L e elevou o sulfato de alumínio para 36 mg/L nos decantadores devido ao aumento de cor aparente na água bruta.",
+        "kind": "fact",
+        "about": [
+          "Dra. Patrícia Cunha"
+        ],
+        "tags": [
+          "dosagem",
+          "quimica"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Calibração semestral dos turbidímetros de saída concluída no laboratório interno; a unidade T-02 apresentou desvio de +0,18 NTU e teve a lâmpada substituída.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "quimica",
+          "telemetria"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Os arquivos históricos do historiador Postgres da estação são compactados aos domingos às 03:00 e copiados para /srv/backups/eta-serra-alta.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "relatorios",
+          "scada"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Desde a revisão elétrica do quadro QG-2, o consumo específico do conjunto de recalque caiu de 0,48 para 0,43 kWh/m³ bombeado.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "bombas",
+          "operacao"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "Em qual porta OPC-UA o servidor SCADA coleta os dados dos filtros rápidos?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Qual é a dosagem atual de sulfato de alumínio nos decantadores?",
+        "style": "question",
+        "answer": 7,
+        "outdated": 1,
+        "near": null
+      },
+      {
+        "query": "horário formato boletim diário perdas Marcos",
+        "style": "keywords",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Qual empresa realizou a troca do selo mecânico da Bomba Recalque B-04?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Com que frequência o Filtro Rápido 3 precisa de retrolavagem após chuvas fortes?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "O que precisa ser silenciado antes de reiniciar o CLP principal da estação?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "pressão válvula redutora saída sul Pedra Branca",
+        "style": "keywords",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Para quanto caiu o consumo energético específico do recalque depois da revisão do QG-2?",
+        "style": "question",
+        "answer": 10,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Qual foi o desvio medido no turbidímetro T-01 durante a calibração semestral?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 8
+      },
+      {
+        "query": "política retenção backups historiador Postgres",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 9
+      },
+      {
+        "query": "Qual é a cota de elevação em metros do Reservatório Pedra Branca?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 6
+      },
+      {
+        "query": "Qual laboratório externo faz a análise mensal de metais pesados na água tratada?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "helps a clinical genomics core facility manage sample tracking and sequencing runs",
+    "memories": [
+      {
+        "text": "HelixTrack v4.2 at lims.nbgenomics.internal assigns every incoming blood or saliva tube a 10-character NBX barcode; intake technicians must scan tubes within 2 hours of courier arrival.",
+        "kind": "fact",
+        "about": [
+          "HelixTrack v4.2"
+        ],
+        "tags": [
+          "lims",
+          "samples"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Dr. Priya Nair wants weekly sequencing turnaround summaries grouped by clinical panel rather than submitting hospital, with median hours from extraction to FASTQ delivery.",
+        "kind": "preference",
+        "about": [
+          "Dr. Priya Nair"
+        ],
+        "tags": [
+          "qc",
+          "reporting"
+        ],
+        "day": 1
+      },
+      {
+        "text": "NovaPulse-A is reserved for high-output germline exome flow cells (S4 chemistry) and runs roughly 38 hours per dual-flowcell batch.",
+        "kind": "fact",
+        "about": [
+          "NovaPulse-A"
+        ],
+        "tags": [
+          "sequencing",
+          "hardware"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Initial pipeline routing: Owen Gallagher set germline-exome-v3 to write demultiplexed FASTQs to /mnt/scratch-fast/runs before archiving.",
+        "kind": "fact",
+        "about": [
+          "Owen Gallagher",
+          "germline-exome-v3"
+        ],
+        "tags": [],
+        "day": 4
+      },
+      {
+        "text": "Lesson from run NPB-2411: never start BCL conversion while the sample sheet still has trailing spaces in index-2 columns; bcl-convert silently drops the affected lanes into Undetermined.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "qc",
+          "sequencing"
+        ],
+        "day": 5
+      },
+      {
+        "text": "May 12: Tessa Kowalski quarantined reagent lot K992-B after two library prep plates failed Bioanalyzer sizing with excess adapter dimers.",
+        "kind": "event",
+        "about": [
+          "Tessa Kowalski"
+        ],
+        "tags": [],
+        "day": 7
+      },
+      {
+        "text": "Saliva kits shipped from Ridgeview Clinic consistently yield 20–30% lower DNA concentration than whole-blood EDTA tubes, often needing a second elution.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "samples",
+          "qc"
+        ],
+        "day": 8
+      },
+      {
+        "text": "NovaPulse-B handles urgent oncology targeted panels on SP flow cells with a 19-hour runtime and automatic priority queueing in HelixTrack.",
+        "kind": "fact",
+        "about": [
+          "NovaPulse-B"
+        ],
+        "tags": [],
+        "day": 10
+      },
+      {
+        "text": "Raw BCL folders are purged from local NVMe 14 days after md5 verification on ceph-gen01, while CRAM alignments stay on warm storage for 5 years.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "storage",
+          "pipeline"
+        ],
+        "day": 11
+      },
+      {
+        "text": "May 17: Field engineer replaced the optical chiller pump on NovaPulse-A; post-service phiX control run hit 93.4% Q30 across all four lanes.",
+        "kind": "event",
+        "about": [
+          "NovaPulse-A"
+        ],
+        "tags": [],
+        "day": 12
+      },
+      {
+        "text": "Pipeline routing update: Owen Gallagher migrated germline-exome-v3 off /mnt/scratch-fast/runs (now deprecated for sequencing output) and pointed all demultiplexed FASTQs to /mnt/nvme-pool2/fastq-out.",
+        "kind": "fact",
+        "about": [
+          "Owen Gallagher",
+          "germline-exome-v3"
+        ],
+        "tags": [
+          "storage",
+          "pipeline"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Tessa Kowalski asks that any sample with RIN below 6.5 be flagged in Slack channel #wetlab-holds before library prep starts instead of auto-cancelling in HelixTrack.",
+        "kind": "preference",
+        "about": [],
+        "tags": [],
+        "day": 15
+      },
+      {
+        "text": "Cluster density on S4 flow cells drifts upward by about 8% whenever loading concentration exceeds 210 pM, causing slight Q30 degradation in Read 2.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 16
+      },
+      {
+        "text": "After a HelixTrack database vacuum, restart the webhook worker systemd unit (helix-hooks.service), otherwise downstream Slack notifications for completed QC reports stop firing.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "lims",
+          "reporting"
+        ],
+        "day": 18
+      },
+      {
+        "text": "May 24: Completed CAP proficiency batch CAP-2026-Q2 with 12 blinded reference samples; all variant calls matched expected genotypes and Owen uploaded the final VCF bundle.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 19
+      },
+      {
+        "text": "On-call wet-lab escalation rotates every Monday at 08:00; current escalation pager alias is core-wetlab-oncall@nbgenomics.internal.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "Within how many hours of courier arrival must incoming sample tubes be scanned into HelixTrack?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How does Dr. Priya Nair want the weekly sequencing turnaround summaries grouped?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What happens in bcl-convert if index-2 columns in the sample sheet contain trailing spaces?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "quarantined reagent lot adapter dimers",
+        "style": "keywords",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How long are CRAM alignments retained on warm storage?",
+        "style": "question",
+        "answer": 8,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Where does germline-exome-v3 currently write demultiplexed FASTQ files?",
+        "style": "question",
+        "answer": 10,
+        "outdated": 3,
+        "near": null
+      },
+      {
+        "query": "low RIN sample Slack channel",
+        "style": "keywords",
+        "answer": 11,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which systemd unit has to be restarted after a HelixTrack database vacuum?",
+        "style": "question",
+        "answer": 13,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What was the Q30 percentage on the last phiX control run for NovaPulse-B?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 7
+      },
+      {
+        "query": "CAP-2026-Q2 submission confirmation number",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 14
+      },
+      {
+        "query": "Who is on call for wet-lab escalations next Monday?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 15
+      },
+      {
+        "query": "Which vendor supplies the liquid nitrogen refills for the biobank freezers?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "coordinates field-service technicians for an industrial refrigeration manufacturer across three countries",
+    "memories": [
+      {
+        "text": "NordKalt Industrial emergency SLA for cold-storage compressor failures is 4 hours on-site in metro zones and 8 hours in rural zones; all tickets log into dispatch.nordkalt.net.",
+        "kind": "fact",
+        "about": [
+          "NordKalt Industrial",
+          "dispatch.nordkalt.net"
+        ],
+        "tags": [
+          "dispatch",
+          "sla"
+        ],
+        "day": 0
+      },
+      {
+        "text": "El Zaragoza Parts Depot mantiene en stock mínimo 6 válvulas de expansión electrónica EEV-90 para los equipos CryoRack-400 con envío en el mismo día por MensaEx.",
+        "kind": "fact",
+        "about": [
+          "Zaragoza Parts Depot",
+          "CryoRack-400"
+        ],
+        "tags": [
+          "repuestos",
+          "inventario"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Rafael Nogueira prefere que chamados de alta prioridade na região de São Paulo sejam atribuídos primeiro aos técnicos certificados em amônia (R-717) antes de acionar terceirizados.",
+        "kind": "preference",
+        "about": [
+          "Rafael Nogueira"
+        ],
+        "tags": [
+          "despacho",
+          "operacao"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Initial courier policy: Claire Donovan set Manchester Hub overnight van deliveries to cut off at 16:30 GMT via SwiftCargo.",
+        "kind": "fact",
+        "about": [
+          "Claire Donovan",
+          "Manchester Hub"
+        ],
+        "tags": [
+          "dispatch",
+          "parts"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Lección de la intervención en Valencia: antes de actualizar el firmware del controlador FrostLine CO2-X, exportar la tabla de presiones con KaltProbe v2.8 o se borran los puntos de consigna del cliente.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "co2",
+          "diagnostico"
+        ],
+        "day": 4
+      },
+      {
+        "text": "07/06: O Campinas Warehouse recebeu lote de 12 sensores de pressão alta PT-500 após duas semanas de atraso alfandegário em Viracopos.",
+        "kind": "event",
+        "about": [
+          "Campinas Warehouse"
+        ],
+        "tags": [
+          "inventario",
+          "manutencao"
+        ],
+        "day": 5
+      },
+      {
+        "text": "Technicians report that FrostLine CO2-X gas coolers installed on coastal sites corrode aluminum fins twice as fast unless coated with the marine epoxy option.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "co2",
+          "diagnostics"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Diego Morales exige doble firma digital en el permiso de trabajo en caliente cuando la soldadura de tubería se realiza cerca de líneas cargadas con R-717.",
+        "kind": "fact",
+        "about": [
+          "Diego Morales"
+        ],
+        "tags": [
+          "seguridad",
+          "operacao"
+        ],
+        "day": 7
+      },
+      {
+        "text": "A calibração anual dos detectores portáteis de vazamento de amônia custa R$ 620 por unidade na LabMetro Curitiba e leva 3 dias úteis.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "diagnostico",
+          "ferramentas"
+        ],
+        "day": 8
+      },
+      {
+        "text": "June 11: Completed compressor swap on CryoRack-400 unit #118 at Severn Foods in Bristol; suction superheat stabilized at 7.2 K after 90 minutes of load testing.",
+        "kind": "event",
+        "about": [
+          "CryoRack-400"
+        ],
+        "tags": [
+          "maintenance",
+          "sla"
+        ],
+        "day": 9
+      },
+      {
+        "text": "En las últimas cuatro visitas en Andalucía, las juntas tóricas de teflón de la serie J-14 presentaron microfugas cuando la descarga supera los 115 °C.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "repuestos",
+          "co2"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Lição do atendimento em Joinville: confirmar se o cliente libera acesso Wi-Fi ou sinal 4G na casa de máquinas antes de enviar técnico só com o tablet, pois o KaltProbe v2.8 precisa baixar o pacote de logs offline antes da viagem.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "despacho",
+          "ferramentas"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Courier cutoff change: Claire Donovan replaced the old 16:30 SwiftCargo cutoff at Manchester Hub with a 18:00 GMT cutoff using NorthStar Freight for next-morning technician lockers.",
+        "kind": "fact",
+        "about": [
+          "Claire Donovan",
+          "Manchester Hub"
+        ],
+        "tags": [
+          "dispatch",
+          "parts"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Diego Morales quiere el resumen semanal de horas extra de técnicos de Iberia todos los lunes a las 09:00 CET en formato PDF.",
+        "kind": "preference",
+        "about": [
+          "Diego Morales"
+        ],
+        "tags": [
+          "despacho",
+          "operacao"
+        ],
+        "day": 13
+      },
+      {
+        "text": "16/06: Rafael Nogueira conduziu auditoria de bloqueio e etiquetagem (LOTO) com a equipe de Curitiba; todos os 9 técnicos renovaram o certificado sem pendências.",
+        "kind": "event",
+        "about": [
+          "Rafael Nogueira"
+        ],
+        "tags": [
+          "seguridad",
+          "manutencao"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Transcritical R-744 racks must be pressure-tested with dry nitrogen at 130 bar on the high-pressure side before vacuum pull-down.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "diagnostics",
+          "co2"
+        ],
+        "day": 15
+      },
+      {
+        "text": "18/06: Auditoría de estanterías en Zaragoza Parts Depot detectó faltante de 3 contactores C-80; se emitió orden de reposición urgente a la planta de Hamburgo.",
+        "kind": "event",
+        "about": [
+          "Zaragoza Parts Depot"
+        ],
+        "tags": [
+          "repuestos",
+          "inventario"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Os quadros elétricos de partida suave dos condensadores evaporativos no interior de Minas Gerais acumulam poeira fina e precisam de limpeza com ar seco a cada trimestre.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "manutencao",
+          "operacao"
+        ],
+        "day": 17
+      },
+      {
+        "text": "Never close a multi-visit warranty ticket in dispatch.nordkalt.net until the returned core compressor serial number is scanned at the depot, or billing auto-invoices the customer.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "sla",
+          "dispatch"
+        ],
+        "day": 18
+      },
+      {
+        "text": "El número de guardia 24/7 para soporte de fábrica en alemán o inglés ante alarmas críticas de amoníaco es la extensión interna 4490.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "diagnostico",
+          "seguridad"
+        ],
+        "day": 19
+      },
+      {
+        "text": "Retiradas de emergência no Campinas Warehouse fora do horário comercial exigem liberação do código de portaria com o vigia noturno via aplicativo SafeGate.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "inventario",
+          "despacho"
+        ],
+        "day": 20
+      },
+      {
+        "text": "UK field engineers prefer pre-assembled solenoid coil kits over loose gaskets so van repairs stay under 45 minutes in sub-zero cold rooms.",
+        "kind": "preference",
+        "about": [],
+        "tags": [
+          "parts",
+          "maintenance"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "What is the minimum stock level of EEV-90 electronic expansion valves kept at the Zaragoza Parts Depot?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "O que deve ser exportado com o KaltProbe v2.8 antes de atualizar o firmware do FrostLine CO2-X?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "ammonia leak detector annual calibration cost",
+        "style": "keywords",
+        "answer": 8,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Cuál es la hora límite actual y la transportadora para los envíos nocturnos desde Manchester Hub?",
+        "style": "question",
+        "answer": 12,
+        "outdated": 3,
+        "near": null
+      },
+      {
+        "query": "Qual pressão de nitrogênio seco é usada no teste do lado de alta dos racks R-744 transcríticos?",
+        "style": "question",
+        "answer": 15,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What must be scanned at the depot before closing a multi-visit warranty ticket to avoid auto-invoicing?",
+        "style": "question",
+        "answer": 18,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "extensión guardia 24/7 soporte fábrica amoníaco",
+        "style": "keywords",
+        "answer": 19,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which app is used to obtain after-hours gate access at the Campinas Warehouse?",
+        "style": "question",
+        "answer": 20,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Qué modelo de compresor se instaló en la unidad CryoRack-400 #118 en Bristol?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 9
+      },
+      {
+        "query": "Curitiba team LOTO certificate expiration date",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 14
+      },
+      {
+        "query": "Quando está prevista a chegada dos contatores C-80 pedidos à fábrica de Hamburgo?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 16
+      },
+      {
+        "query": "What is the lease renewal date for the service van fleet in Ireland?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "helps maintainers of a multi-tenant documentation platform triage issues and releases",
+    "memories": [
+      {
+        "text": "PageLoom cuts minor releases every second Tuesday; Samira Haddad freezes the main branch at 14:00 UTC the day before so staging smoke tests can complete.",
+        "kind": "fact",
+        "about": [
+          "PageLoom",
+          "Samira Haddad"
+        ],
+        "tags": [
+          "releases",
+          "process"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Henrik Lindholm prefers search relevance bug reports to include the exact tenant slug, query string, and expected top-3 doc paths before assigning them to sprint triage.",
+        "kind": "preference",
+        "about": [
+          "Henrik Lindholm"
+        ],
+        "tags": [],
+        "day": 0
+      },
+      {
+        "text": "pageloom-edge caches rendered tenant HTML for 300 seconds at the CDN layer and purges by surrogate key whenever a GitHub webhook triggers a docs rebuild.",
+        "kind": "fact",
+        "about": [
+          "pageloom-edge"
+        ],
+        "tags": [
+          "edge",
+          "caching"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Initial tier limit: Mei-Ling Zhou set the Starter plan cap to 2 custom domains per workspace and 50,000 monthly pageviews.",
+        "kind": "fact",
+        "about": [
+          "Mei-Ling Zhou"
+        ],
+        "tags": [
+          "tenancy",
+          "billing"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Lesson from incident #412: never run the tenant-slug rename migration while the Meilisearch reindexer cron is active, or old and new index aliases collide and return 404s.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [],
+        "day": 2
+      },
+      {
+        "text": "Aug 4: Enabled SAML SSO enforcement for FinLedger workspace (tenant finledger-prod) after verifying their IdP certificate rotation.",
+        "kind": "event",
+        "about": [
+          "FinLedger"
+        ],
+        "tags": [
+          "tenancy",
+          "security"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Large OpenAPI specs over 4 MB slow down the MDX compiler worker by 3x and occasionally hit the 512 MB container memory limit during parallel builds.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 4
+      },
+      {
+        "text": "Devon Brooks maintains loom-cli in a separate repo (pageloom/loom-cli) and publishes npm packages under @pageloom/cli using provenance attestations.",
+        "kind": "fact",
+        "about": [
+          "Devon Brooks",
+          "loom-cli"
+        ],
+        "tags": [
+          "cli",
+          "releases"
+        ],
+        "day": 5
+      },
+      {
+        "text": "Meilisearch cluster search-eu-01 runs version 1.11.3 on three c7g.xlarge nodes with nightly snapshots shipped to s3://pageloom-search-snaps.",
+        "kind": "fact",
+        "about": [
+          "search-eu-01"
+        ],
+        "tags": [],
+        "day": 6
+      },
+      {
+        "text": "Aug 9: Rolled back pageloom-core v2.14.0 after 18 minutes because a strict CSP header broke embedded Mermaid diagrams on custom domains.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "releases",
+          "edge"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Samira Haddad asks that every security advisory draft be reviewed privately in GitHub Security Advisories before opening any public tracking issue.",
+        "kind": "preference",
+        "about": [
+          "Samira Haddad"
+        ],
+        "tags": [],
+        "day": 7
+      },
+      {
+        "text": "AcmeCloud triggers roughly 120 webhook rebuilds per day from their monorepo, which accounts for nearly 35% of all CDN surrogate-key purge traffic.",
+        "kind": "observation",
+        "about": [
+          "AcmeCloud"
+        ],
+        "tags": [
+          "caching",
+          "edge"
+        ],
+        "day": 8
+      },
+      {
+        "text": "Issues labeled p0-outage or p1-regression auto-page the maintainer on rotation via PagerDuty and bypass the weekly Friday triage queue.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "triage",
+          "process"
+        ],
+        "day": 9
+      },
+      {
+        "text": "When cherry-picking hotfixes onto a release branch, always regenerate pnpm-lock.yaml inside the release container so CI doesn't fail on frozen-lockfile checks.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [],
+        "day": 10
+      },
+      {
+        "text": "Pricing update: Mei-Ling Zhou raised the Starter plan cap from 2 to 5 custom domains per workspace (and 100,000 monthly pageviews), replacing the previous Starter limits across all workspaces.",
+        "kind": "fact",
+        "about": [
+          "Mei-Ling Zhou"
+        ],
+        "tags": [
+          "tenancy",
+          "billing"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Aug 13: Migrated KestrelBio from shared US-East builders to dedicated EU-Central build runners to satisfy their internal data-residency audit.",
+        "kind": "event",
+        "about": [
+          "KestrelBio"
+        ],
+        "tags": [],
+        "day": 11
+      },
+      {
+        "text": "Postgres 16 primary (pg-primary) enforces row-level security on the tenant_pages and api_tokens tables; read-only triage queries must use the support_ro role.",
+        "kind": "fact",
+        "about": [
+          "pg-primary"
+        ],
+        "tags": [
+          "database",
+          "triage"
+        ],
+        "day": 12
+      },
+      {
+        "text": "After switching syntax highlighting from Prism to Shiki in v2.13, average build time per docs repo rose by 1.4 seconds while client JS bundle size dropped by 38 KB.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 13
+      },
+      {
+        "text": "Devon Brooks tags breaking loom-cli flag changes with deprecation warnings for at least two minor releases before removing the old flag.",
+        "kind": "preference",
+        "about": [
+          "Devon Brooks"
+        ],
+        "tags": [
+          "cli",
+          "triage"
+        ],
+        "day": 13
+      },
+      {
+        "text": "Aug 16: Shipped pageloom-core v2.14.1 with the fixed CSP nonce policy for Mermaid SVGs; all 14 affected enterprise tenants confirmed rendering recovered.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 14
+      },
+      {
+        "text": "Tenant webhook secrets are rotated via the /admin/webhooks/rotate endpoint and keep the previous secret valid for a 24-hour overlap window.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "security",
+          "tenancy"
+        ],
+        "day": 15
+      },
+      {
+        "text": "Never merge dependabot bumps to remark-gfm without running the table-alignment visual snapshot suite, because minor parser updates shift column padding in PDF exports.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [],
+        "day": 16
+      },
+      {
+        "text": "Henrik Lindholm added a /debug/search-explain admin route on search-eu-01 that dumps BM25 and typo-tolerance scores without exposing private tenant content.",
+        "kind": "fact",
+        "about": [
+          "Henrik Lindholm",
+          "search-eu-01"
+        ],
+        "tags": [
+          "search",
+          "triage"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Most Friday triage duplicates come from tenants hitting the 25-redirect-rule limit in pageloom.json and seeing a generic 422 validation error.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 17
+      },
+      {
+        "text": "Aug 19: Released @pageloom/cli v1.9.0 with local preview hot-reload and a new `loom validate --strict` command for broken internal anchors.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "releases",
+          "cli"
+        ],
+        "day": 18
+      },
+      {
+        "text": "FinLedger holds a custom enterprise support addendum requiring a 2-hour response time on Severity-2 documentation publishing failures during business hours.",
+        "kind": "fact",
+        "about": [
+          "FinLedger"
+        ],
+        "tags": [],
+        "day": 18
+      },
+      {
+        "text": "Maintainers agreed to write user-facing release notes in plain changelog bullets grouped under Added, Fixed, and Deprecated, skipping internal refactor PRs.",
+        "kind": "preference",
+        "about": [],
+        "tags": [],
+        "day": 19
+      },
+      {
+        "text": "Staging preview URLs follow the pattern pr-<number>.preview.pageloom.dev and are automatically garbage-collected 72 hours after a pull request closes.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 19
+      },
+      {
+        "text": "Always verify that new Postgres indexes on build_jobs are created with CONCURRENTLY; a non-concurrent index lock stalled tenant webhook ingestion for 6 minutes last quarter.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "database",
+          "releases"
+        ],
+        "day": 20
+      },
+      {
+        "text": "GitHub Actions macOS runners queue up to 12 minutes slower than Linux runners for loom-cli binary tests, so maintainers only run macOS matrix jobs on release tags.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "How long does pageloom-edge cache rendered tenant HTML at the CDN layer?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What size of OpenAPI specification starts causing 3x slower MDX builds and memory limit errors?",
+        "style": "question",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Why was pageloom-core v2.14.0 rolled back?",
+        "style": "question",
+        "answer": 9,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How many custom domains are currently allowed on the Starter plan?",
+        "style": "question",
+        "answer": 14,
+        "outdated": 3,
+        "near": null
+      },
+      {
+        "query": "Postgres read-only triage database role",
+        "style": "keywords",
+        "answer": 16,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How long does the previous tenant webhook secret stay valid after rotation?",
+        "style": "question",
+        "answer": 20,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "loom CLI command broken internal anchors",
+        "style": "keywords",
+        "answer": 24,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "When are staging preview environments deleted after a pull request closes?",
+        "style": "question",
+        "answer": 27,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What AWS region hosts the s3://pageloom-search-snaps snapshot bucket?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 8
+      },
+      {
+        "query": "KestrelBio EU-Central runner monthly cost",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 15
+      },
+      {
+        "query": "Who is the primary technical contact at FinLedger for SAML certificate rotations?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 5
+      },
+      {
+        "query": "Which translation vendor localizes the PageLoom marketing homepage into Japanese?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  }
+]
