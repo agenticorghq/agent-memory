@@ -98,7 +98,7 @@ pub const VERIFIER_V5: Manifest = Manifest {
         ModelFile {
             name: WEIGHTS,
             size: 67_245_772,
-            blake3: "566ca12f25234161955e8be0a73ad04ccb7214e01e2c819154263faa9a1b91da",
+            blake3: "3788ef42e2aa244c235e9a170408719a684e11d6095bad761a6ec92072c866fb",
         },
         ModelFile {
             name: "tokenizer.json",
@@ -132,7 +132,7 @@ pub const VERIFIER_V5_MULTILINGUAL: Manifest = Manifest {
         ModelFile {
             name: WEIGHTS,
             size: 212_367_284,
-            blake3: "095b43d00c190c5a1b3139b22f30129e4945f49ae020416043cfe149fb123fc1",
+            blake3: "93a42541e120bbb6b7855de7ab6b3f5e345ed6da07054a42de2d6e2b50050acf",
         },
         ModelFile {
             name: "tokenizer.json",
