@@ -19,6 +19,7 @@ use std::sync::Arc;
 use candle_core::{bail, Device, Result, Tensor};
 
 use crate::crew::{Crew, Pass};
+use crate::second_stage::{normalize_state, SecondStageAdapter};
 use crate::stfile::StFile;
 
 #[cfg(test)]
@@ -321,6 +322,75 @@ impl Granite {
         }))
     }
 
+    /// Scores a ragged batch of unpadded `[CLS] q [SEP] m [SEP]` token-id sequences using the
+    /// shared base weights plus runtime LoRA deltas from `adapter` (never mutating `self`).
+    /// Returns calibrated answerability probabilities in `[0.0, 1.0]`.
+    pub(crate) fn score_batch_with_adapter(
+        self: &Arc<Self>,
+        seqs: &[&[u32]],
+        adapter: &Arc<SecondStageAdapter>,
+        crew: &Crew,
+    ) -> Result<Vec<f32>> {
+        if seqs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let h = self.hidden();
+        let Some(first) = self.layers.first() else {
+            bail!("a model without layers");
+        };
+        let inter = first.wi_act.outputs();
+        if adapter.hidden != h || adapter.intermediate != inter {
+            bail!(
+                "adapter dims ({}, {}) disagree with granite ({h}, {inter})",
+                adapter.hidden,
+                adapter.intermediate
+            );
+        }
+        if adapter.first_layer + adapter.num_layers > self.layers.len() {
+            bail!(
+                "adapter layers {}..{} exceed model depth {}",
+                adapter.first_layer,
+                adapter.first_layer + adapter.num_layers,
+                self.layers.len()
+            );
+        }
+        if adapter.num_states > self.layers.len() {
+            bail!(
+                "adapter num_states {} exceeds model depth {}",
+                adapter.num_states,
+                self.layers.len()
+            );
+        }
+        let mut spans: Vec<Range<usize>> = Vec::with_capacity(seqs.len());
+        let mut flat_ids: Vec<u32> = Vec::new();
+        for &seq in seqs {
+            let s = seq.len();
+            if s == 0 || s > self.max_len {
+                bail!("sequence of {s} tokens outside 1..={}", self.max_len);
+            }
+            spans.push(flat_ids.len()..flat_ids.len() + s);
+            flat_ids.extend_from_slice(seq);
+        }
+        let mut x = Vec::with_capacity(flat_ids.len() * h);
+        self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut Vec::new(), &mut x)?;
+        layer_norm(&mut x, &self.emb_norm, self.norm_eps);
+        let state = AdaptedRows {
+            input: first.wqkv.packed(&x, flat_ids.len()),
+            raw_in: x.clone(),
+            count: flat_ids.len(),
+            x,
+            cls_states: vec![Vec::with_capacity(adapter.num_states * h); spans.len()],
+        };
+        let encode = AdaptedEncode {
+            model: self.clone(),
+            adapter: adapter.clone(),
+            spans,
+        };
+        Ok(crew.run(encode, state, |last| {
+            last.cls_states.iter().map(|states| adapter.score_states(states)).collect()
+        }))
+    }
+
     fn hidden(&self) -> usize {
         self.heads * self.head_dim
     }
@@ -486,6 +556,180 @@ impl Pass for Encode {
             }
         };
         Rows { x, count, input }
+    }
+}
+
+/// One adapted pass over a batch, four steps per layer, applying runtime LoRA deltas without
+/// mutating the shared embedding weights.
+struct AdaptedEncode {
+    model: Arc<Granite>,
+    adapter: Arc<SecondStageAdapter>,
+    spans: Vec<Range<usize>>,
+}
+
+struct AdaptedRows {
+    x: Vec<f32>,
+    raw_in: Vec<f32>,
+    count: usize,
+    input: PackedInput,
+    cls_states: Vec<Vec<f32>>,
+}
+
+impl AdaptedEncode {
+    fn layer(&self, step: usize) -> Option<&Layer> {
+        self.model.layers.get(step / 4)
+    }
+
+    fn normed(&self, x: &[f32], gain: &[f32]) -> Vec<f32> {
+        let mut rows = x.to_vec();
+        layer_norm(&mut rows, gain, self.model.norm_eps);
+        rows
+    }
+}
+
+impl Pass for AdaptedEncode {
+    type State = AdaptedRows;
+
+    fn parts(&self, step: usize, s: &AdaptedRows, most: usize) -> usize {
+        let Some(l) = self.layer(step) else { return 0 };
+        let la = self.adapter.layer(step / 4);
+        match step % 4 {
+            0 => l.wqkv.parts(s.count, most),
+            1 => l.wo.parts(s.count, most),
+            2 => {
+                if la.and_then(|a| a.wi.as_ref()).is_some() {
+                    1
+                } else {
+                    l.wi_act.parts(2 * s.count, most)
+                }
+            }
+            _ => l.mlp_wo.parts(s.count, most),
+        }
+    }
+
+    fn part(&self, step: usize, s: &AdaptedRows, part: usize, of: usize) -> Vec<f32> {
+        let l = &self.model.layers[step / 4];
+        let la = self.adapter.layer(step / 4);
+        match step % 4 {
+            0 => l.wqkv.columns(&s.input, s.count, part, of),
+            1 => l.wo.columns(&s.input, s.count, part, of),
+            2 => {
+                if let Some(wi_lora) = la.and_then(|a| a.wi.as_ref()) {
+                    let inter = l.wi_act.outputs();
+                    let act_pre = l.wi_act.columns(&s.input, s.count, 0, 1);
+                    let gate_pre = l.wi_gate.columns(&s.input, s.count, 0, 1);
+                    let mut combined = vec![0.0f32; s.count * 2 * inter];
+                    for t in 0..s.count {
+                        let dst = &mut combined[t * 2 * inter..(t + 1) * 2 * inter];
+                        dst[..inter].copy_from_slice(&act_pre[t * inter..(t + 1) * inter]);
+                        dst[inter..].copy_from_slice(&gate_pre[t * inter..(t + 1) * inter]);
+                    }
+                    wi_lora.add_to(&s.raw_in, s.count, &mut combined);
+                    let mut out = vec![0.0f32; s.count * inter];
+                    for t in 0..s.count {
+                        let row = &mut combined[t * 2 * inter..(t + 1) * 2 * inter];
+                        let (a, g) = row.split_at_mut(inter);
+                        math::run(math::Activate {
+                            act: self.model.act,
+                            rows: a,
+                            bias: None,
+                        });
+                        let dst = &mut out[t * inter..(t + 1) * inter];
+                        for i in 0..inter {
+                            dst[i] = a[i] * g[i];
+                        }
+                    }
+                    out
+                } else {
+                    short::glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of)
+                }
+            }
+            _ => l.mlp_wo.columns(&s.input, s.count, part, of),
+        }
+    }
+
+    fn next(&self, step: usize, s: &AdaptedRows, parts: Vec<Vec<f32>>) -> AdaptedRows {
+        let layer_idx = step / 4;
+        let (l, h) = (&self.model.layers[layer_idx], self.model.hidden());
+        let la = self.adapter.layer(layer_idx);
+        let mut out = short::side_by_side(parts, s.count);
+        let mut cls_states = s.cls_states.clone();
+        let (x, raw_in, count, input) = match step % 4 {
+            0 => {
+                if let Some(lora) = la.and_then(|a| a.wqkv.as_ref()) {
+                    lora.add_to(&s.raw_in, s.count, &mut out);
+                }
+                let last = layer_idx + 1 == self.model.layers.len();
+                let ctx = self.model.attend(l, &self.spans, out, last);
+                let x = if last {
+                    self.spans
+                        .iter()
+                        .flat_map(|span| &s.x[span.start * h..(span.start + 1) * h])
+                        .copied()
+                        .collect()
+                } else {
+                    s.x.clone()
+                };
+                let count = ctx.len() / h;
+                let input = l.wo.packed(&ctx, count);
+                (x, ctx, count, input)
+            }
+            1 => {
+                if let Some(lora) = la.and_then(|a| a.wo.as_ref()) {
+                    lora.add_to(&s.raw_in, s.count, &mut out);
+                }
+                let x: Vec<f32> = s.x.iter().zip(&out).map(|(a, b)| a + b).collect();
+                let normed = self.normed(&x, &l.mlp_norm);
+                let input = short::packed_for_glu(&normed, s.count, &l.wi_act, &l.wi_gate);
+                (x, normed, s.count, input)
+            }
+            2 => {
+                let input = l.mlp_wo.packed(&out, s.count);
+                (s.x.clone(), out, s.count, input)
+            }
+            _ => {
+                if let Some(lora) = la.and_then(|a| a.mlp_wo.as_ref()) {
+                    lora.add_to(&s.raw_in, s.count, &mut out);
+                }
+                let x: Vec<f32> = s.x.iter().zip(&out).map(|(a, b)| a + b).collect();
+                let last = layer_idx + 1 == self.model.layers.len();
+                if layer_idx + self.adapter.num_states >= self.model.layers.len() {
+                    for (seq_idx, span) in self.spans.iter().enumerate() {
+                        let row = if last { seq_idx } else { span.start };
+                        let mut cls = x[row * h..(row + 1) * h].to_vec();
+                        if last {
+                            layer_norm(&mut cls, &self.model.final_norm, self.model.norm_eps);
+                        }
+                        normalize_state(&mut cls);
+                        cls_states[seq_idx].extend_from_slice(&cls);
+                    }
+                }
+                let (raw_in, input) = match self.layer(step + 1) {
+                    Some(Layer {
+                        attn_norm: Some(norm),
+                        wqkv,
+                        ..
+                    }) => {
+                        let n = self.normed(&x, norm);
+                        let inp = wqkv.packed(&n, s.count);
+                        (n, inp)
+                    }
+                    Some(next) => {
+                        let inp = next.wqkv.packed(&x, s.count);
+                        (x.clone(), inp)
+                    }
+                    None => (Vec::new(), PackedInput::new()),
+                };
+                (x, raw_in, s.count, input)
+            }
+        };
+        AdaptedRows {
+            x,
+            raw_in,
+            count,
+            input,
+            cls_states,
+        }
     }
 }
 

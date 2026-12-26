@@ -35,6 +35,11 @@ pub struct RecallConfig {
     /// Set `false` to run the verifier strictly in the asynchronous background consolidation pipeline
     /// (`0 ms` live Recall overhead; pre-computed `LinkType::Contradicts` edges still surface in `O(1)`).
     pub verify_on_read: bool,
+    /// Opt-in second-stage answerability checker (T-A678, default `false`): re-reads only the 1–3
+    /// memories Stage 1 is about to return using a low-rank adapter over the search encoder.
+    pub second_stage_check: bool,
+    /// Remaining deadline budget (ms) required to invoke the second-stage checker.
+    pub second_stage_budget_ms: u64,
 }
 
 impl Default for RecallConfig {
@@ -50,6 +55,8 @@ impl Default for RecallConfig {
             verifier_top: 6,
             verifier_budget_ms: 35,
             verify_on_read: true,
+            second_stage_check: false,
+            second_stage_budget_ms: 25,
         }
     }
 }
@@ -62,6 +69,7 @@ impl RecallConfig {
             query_embed_max_tokens: self.query_embed_max_tokens.clamp(1, 512),
             verifier_top: self.verifier_top.min(24),
             verifier_budget_ms: self.verifier_budget_ms.clamp(1, 10_000),
+            second_stage_budget_ms: self.second_stage_budget_ms.clamp(1, 10_000),
             ..self
         }
     }

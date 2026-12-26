@@ -153,3 +153,24 @@ statement about it, and sometimes finds support in one about something else. For
 
 `transformers` can't load a model with fewer heads by itself; `thinned.py` can. **A thinner copy has its own weights, so it
 needs its own addition from [`tools/train-slots`](../train-slots/README.md).**
+
+## Second-stage answerability checker: `second_stage.py` (T-A678)
+
+`second_stage.py` trains a deeper, opt-in second-stage answerability checker as a runtime LoRA adapter + multi-layer CLS readout (`AM2C` v1 binary, ~0.9 MiB) over `ibm-granite/granite-embedding-97m-multilingual-r2` (the 12-layer ModernBERT search model every server already loads). At recall time it only re-reads the 1–3 candidates Stage 1 is about to return, adding zero base-model RAM and never mutating the shared embedding weights.
+
+It supports CUDA (`bf16` on L4/A100, `fp16` + `GradScaler` on T4/V100), MPS, and CPU, optional Stage-1 hard-negative mining (`--stage1 <verifier-dir>`), and checkpoint resume (`--checkpoint <file>`):
+
+```sh
+python tools/train-verifier/second_stage.py \
+    --out artifacts/second_stage_granite_r2.bin \
+    --device cuda --dtype auto --epochs 3 --batch 64 --rank 16
+```
+
+Enable the exported adapter in `agent-memoryd` via `[recall]`:
+
+```toml
+[recall]
+second_stage_check = true
+second_stage_adapter = "/path/to/second_stage_granite_r2.bin"
+second_stage_budget_ms = 25
+```

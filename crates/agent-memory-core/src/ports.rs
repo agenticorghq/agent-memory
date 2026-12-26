@@ -357,6 +357,22 @@ pub trait Verifier: Send + Sync {
     }
 }
 
+/// Optional deeper second-stage answerability checker (T-A678) that re-reads only the 1–3
+/// memories `Recall` is about to return. Built as a low-rank adapter over the already-loaded
+/// search encoder so it adds zero base-model RAM.
+pub trait SecondStageChecker: Send + Sync {
+    /// Whether the second-stage checker is loaded and ready to score.
+    fn ready(&self) -> bool;
+    /// Scores `(query, candidate_text)` pairs, returning calibrated answerability probabilities
+    /// in `[0.0, 1.0]` (`>= 0.5` confirms the candidate answers the query).
+    fn check(&self, pairs: &[(&str, &str)]) -> Result<Vec<f32>, EmbedError>;
+    /// Bounded-wait scoring for latency-sensitive `Recall`. Returns `Ok(None)` when saturated
+    /// beyond `max_wait`, allowing `Recall` to shed the second stage cleanly without failing.
+    fn check_within(&self, pairs: &[(&str, &str)], _max_wait: std::time::Duration) -> Result<Option<Vec<f32>>, EmbedError> {
+        self.check(pairs).map(Some)
+    }
+}
+
 /// What a Recall query asks for. It decides whether the answer has to be verified.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueryIntent {

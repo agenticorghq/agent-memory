@@ -107,6 +107,21 @@ fn the_file_applies_to_the_engine_and_the_limits() {
         (e.recall.deadline_ms, e.recall.fusion_reserve_ms, e.recall.lexical_max_terms),
         (150, 6, Some(12))
     );
+    assert!(!e.recall.second_stage_check);
+    assert_eq!(e.recall.second_stage_budget_ms, 25);
+    let s2 = FileConfig::from_text(
+        "[recall]\nsecond_stage_check = true\nsecond_stage_adapter = \"/tmp/s2.bin\"\nsecond_stage_budget_ms = 30\n",
+        "c",
+    )
+    .unwrap();
+    s2.apply_engine(&mut e);
+    assert!(e.recall.second_stage_check);
+    assert_eq!(e.recall.second_stage_budget_ms, 30);
+    assert_eq!(
+        s2.path("recall.second_stage_adapter"),
+        Some(std::path::PathBuf::from("/tmp/s2.bin"))
+    );
+    assert!(FileConfig::from_text("[recall]\nsecond_stage_budget_ms = 0\n", "c").is_err());
     assert_eq!((e.notes_max_tokens, e.lexical.frequent_docs), (900, 0.05));
     let mut l = crate::conn::Limits::default();
     c.apply_limits(&mut l);

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, Verifier};
+use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, SecondStageChecker, Verifier};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -154,6 +154,8 @@ pub struct Engine {
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
     /// Local neural semantic verifier (read path, replaces rule-based English verifiers).
     pub(crate) verifier: Option<Arc<dyn Verifier>>,
+    /// Optional deeper second-stage answerability checker (T-A678, opt-in via `[recall]`).
+    pub(crate) second_stage: Option<Arc<dyn SecondStageChecker>>,
     /// Background self-maintaining memory curator (write/sleep reconciliation).
     pub(crate) curator: Option<Arc<dyn MemoryCurator>>,
     /// C4c: where `source read` fetches `file:` and `repo:` documents itself.
@@ -210,6 +212,7 @@ impl Engine {
             scheduler,
             embedder: None,
             verifier: None,
+            second_stage: None,
             curator: None,
             workspace: None,
             codes: Codes::default(),
@@ -255,6 +258,17 @@ impl Engine {
     /// The neural semantic verifier, if one is configured.
     pub fn verifier(&self) -> Option<&Arc<dyn Verifier>> {
         self.verifier.as_ref()
+    }
+
+    /// Sets the optional deeper second-stage answerability checker (T-A678).
+    pub fn with_second_stage(mut self, checker: Arc<dyn SecondStageChecker>) -> Engine {
+        self.second_stage = Some(checker);
+        self
+    }
+
+    /// The second-stage answerability checker, if one is configured.
+    pub fn second_stage(&self) -> Option<&Arc<dyn SecondStageChecker>> {
+        self.second_stage.as_ref()
     }
 
     /// Sets the background self-maintaining memory curator for write-time reconciliation.

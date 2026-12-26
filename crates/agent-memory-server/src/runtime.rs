@@ -359,6 +359,11 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     } else if let Ok(raw) = std::env::var("AGENT_MEMORY_VERIFY_ON_READ") {
         engine_cfg.recall.verify_on_read = !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no");
     }
+    if cfg.file.bool("recall.second_stage_check").is_none() {
+        if let Ok(raw) = std::env::var("AGENT_MEMORY_SECOND_STAGE_CHECK") {
+            engine_cfg.recall.second_stage_check = matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
+        }
+    }
     // P2 C1: `[worker] extractor = "command"` turns extraction jobs on and runs the built-in worker.
     let worker_plan = crate::extract_worker::plan(&cfg.file)?;
     engine_cfg.extract_jobs |= worker_plan.is_some();
@@ -375,20 +380,63 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         engine = engine.with_workspace(ws.clone());
     }
     #[cfg(feature = "embed")]
-    if let Some(dir) = &cfg.model_dir {
+    let direct_embedder = if let Some(dir) = &cfg.model_dir {
         let ecfg = embed_config(&cfg.file, Some(dir.clone()));
-        let e = agent_memory_embed::GraniteEmbedder::load(&ecfg).map_err(|e| format!("loading the model: {e}"))?;
-        engine = engine.with_embedder(Arc::new(e));
-    }
+        let e = Arc::new(agent_memory_embed::GraniteEmbedder::load(&ecfg).map_err(|e| format!("loading the model: {e}"))?);
+        engine = engine.with_embedder(e.clone());
+        Some(e)
+    } else {
+        None
+    };
     #[cfg(feature = "embed")]
-    let models = match (&cfg.models, &cfg.model_dir) {
+    let (models, managed_embedder) = match (&cfg.models, &cfg.model_dir) {
         (Some(mc), None) => {
             let managed = agent_memory_embed::managed::ManagedEmbedder::new(embed_config(&cfg.file, None));
             engine = engine.with_embedder(managed.clone());
-            Some(crate::model::ModelService::new(layout.root.join("models"), managed, mc.clone()))
+            (
+                Some(crate::model::ModelService::new(
+                    layout.root.join("models"),
+                    managed.clone(),
+                    mc.clone(),
+                )),
+                Some(managed),
+            )
         }
-        _ => None,
+        _ => (None, None),
     };
+    #[cfg(feature = "embed")]
+    if engine.recall_config().second_stage_check {
+        let adapter_path = cfg
+            .file
+            .path("recall.second_stage_adapter")
+            .or_else(|| std::env::var_os(agent_memory_embed::second_stage::SECOND_STAGE_ADAPTER_ENV).map(std::path::PathBuf::from))
+            .filter(|p| !p.as_os_str().is_empty());
+        if let Some(path) = adapter_path {
+            let adapter = agent_memory_embed::second_stage::SecondStageAdapter::load_file(&path)
+                .map_err(|e| format!("loading 2nd-stage adapter from {}: {e}", path.display()))?;
+            let checker = if let Some(e) = &direct_embedder {
+                Some(
+                    agent_memory_embed::second_stage::GraniteSecondStage::from_embedder(e.clone(), adapter)
+                        .map_err(|e| format!("binding 2nd-stage adapter {}: {e}", path.display()))?,
+                )
+            } else if let Some(m) = &managed_embedder {
+                Some(
+                    agent_memory_embed::second_stage::GraniteSecondStage::from_managed(m.clone(), adapter)
+                        .map_err(|e| format!("binding 2nd-stage adapter {}: {e}", path.display()))?,
+                )
+            } else {
+                eprintln!(
+                    "agent-memoryd: recall.second_stage_check is enabled but no Granite embedder is configured; skipping 2nd-stage checker"
+                );
+                None
+            };
+            if let Some(c) = checker {
+                engine = engine.with_second_stage(Arc::new(c));
+            }
+        } else {
+            eprintln!("agent-memoryd: recall.second_stage_check is enabled without recall.second_stage_adapter; running Stage 1 only");
+        }
+    }
     #[cfg(feature = "embed")]
     if let Some(dir) = {
         let cache = agent_memory_embed::cache::ModelCache::new(&models_dir);

@@ -13,7 +13,7 @@ use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
     feedback,
 };
-use crate::ports::{QueryIntent, Verifier, VerifierScores};
+use crate::ports::{QueryIntent, SecondStageChecker, Verifier, VerifierScores};
 use crate::read::{
     lexical::LexResult,
     recall::{
@@ -40,6 +40,8 @@ const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 const TOP_MARGIN: f32 = 0.22;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
+/// Default calibrated probability boundary for the second-stage answerability checker (logit >= 0).
+const SECOND_STAGE_FLOOR: f32 = 0.50;
 /// Content terms that make a label a phrase: long enough to match by meaning, not only by words.
 const PHRASE_TERMS: usize = 4;
 /// Minimum `granite-r2` cosine for a phrase to match a memory by meaning when no verifier runs.
@@ -126,9 +128,11 @@ pub(super) fn run(
     speakers: &Speakers,
     lex: &LexResult,
     verifier: Option<&dyn Verifier>,
+    second_stage: Option<&dyn SecondStageChecker>,
     verify_on_read: bool,
     verifier_top: usize,
     verifier_budget_ms: u64,
+    second_stage_budget_ms: u64,
     deadline: Option<Instant>,
     degraded: &mut Vec<String>,
     operator: &mut Operator,
@@ -187,8 +191,11 @@ pub(super) fn run(
         snippets,
         speakers,
         v,
+        second_stage,
         verifier_top,
-        max_wait(deadline),
+        second_stage_budget_ms,
+        deadline,
+        degraded,
         operator,
         proof,
     ) {
@@ -370,11 +377,15 @@ fn neural_verify(
     snippets: &[Snippet],
     speakers: &Speakers,
     verifier: &dyn Verifier,
+    second_stage: Option<&dyn SecondStageChecker>,
     verifier_top: usize,
-    max_wait: Duration,
+    second_stage_budget_ms: u64,
+    deadline: Option<Instant>,
+    degraded: &mut Vec<String>,
     operator: &mut Operator,
     proof: &mut Proof,
 ) -> Result<Choice, &'static str> {
+    let wait = max_wait(deadline);
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
     let max_mems = verifier_top.clamp(2, 16);
     let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
@@ -425,7 +436,7 @@ fn neural_verify(
     if settles {
         pairs.push((plan.query, QueryIntent::PAIR));
     }
-    let mut scores = ask(verifier, &pairs, max_wait)?;
+    let mut scores = ask(verifier, &pairs, wait)?;
     let intent = match settles.then(|| scores.pop()).flatten() {
         Some(s) => QueryIntent::from_scores(&s, true),
         None => plan.intent,
@@ -438,7 +449,7 @@ fn neural_verify(
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, max_wait).unwrap_or(None),
+        Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
 
@@ -596,7 +607,7 @@ fn neural_verify(
             == b.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate));
         if a.rid != b.rid && !distinct_day_events && same_triple_slot {
             let pair_scores = verifier
-                .verify_within(&[(&a.text, &b.text), (&b.text, &a.text)], max_wait)
+                .verify_within(&[(&a.text, &b.text), (&b.text, &a.text)], wait)
                 .ok()
                 .flatten()
                 .unwrap_or_default();
@@ -626,19 +637,77 @@ fn neural_verify(
     }
 
     // Standard grounded answer: keep the top-margin supporting memory(s) and/or snippet(s).
+    let mut mems: Vec<&Memory> = top_mems.into_iter().take(3).map(|(m, _)| m).collect();
+    let mut snips: Vec<(usize, &Snippet)> = if mems.is_empty() {
+        supported_snips.into_iter().take(2).map(|(i, s, _)| (i, s)).collect()
+    } else {
+        vec![]
+    };
+
+    // Optional deeper 2nd-stage check (T-A678): re-reads only the 1–3 candidates Recall is about
+    // to return. Falls back cleanly to Stage 1 on tight budget, saturation, or error.
+    if let Some(s2) = second_stage {
+        if !s2.ready() {
+            degraded.push("second_stage_unavailable".to_string());
+        } else if !has_budget(second_stage_budget_ms, deadline) {
+            degraded.push("second_stage_late".to_string());
+        } else {
+            let texts: Vec<String> = if !mems.is_empty() {
+                mems.iter().map(|m| format_memory(m, clock)).collect()
+            } else {
+                snips.iter().map(|(_, s)| format_snippet(s)).collect()
+            };
+            let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+            match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                Ok(Some(probs)) if probs.len() == s2_pairs.len() => {
+                    if !mems.is_empty() {
+                        let mut kept: Vec<(&Memory, f32, usize)> = mems
+                            .into_iter()
+                            .zip(probs)
+                            .enumerate()
+                            .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
+                            .map(|(ord, (m, p))| (m, p, ord))
+                            .collect();
+                        kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+                        mems = kept.into_iter().map(|(m, _, _)| m).collect();
+                    } else {
+                        let mut kept: Vec<((usize, &Snippet), f32, usize)> = snips
+                            .into_iter()
+                            .zip(probs)
+                            .enumerate()
+                            .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
+                            .map(|(ord, (s, p))| (s, p, ord))
+                            .collect();
+                        kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+                        snips = kept.into_iter().map(|(s, _, _)| s).collect();
+                    }
+                    if mems.is_empty() && snips.is_empty() {
+                        if !context_mems.is_empty() {
+                            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
+                            *operator = Operator::Context;
+                            proof.review.result = ReviewResult::Context;
+                            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
+                        }
+                        proof.review.result = ReviewResult::NoWitness;
+                        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
+                    }
+                }
+                Ok(None) => degraded.push("second_stage_late".to_string()),
+                Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
+            }
+        }
+    }
+
     *operator = Operator::Observation;
-    proof.review.result = if top_mems.is_empty() {
+    proof.review.result = if mems.is_empty() {
         ReviewResult::Message
     } else {
         ReviewResult::Assertion
     };
-    let mems: Vec<MemRid> = top_mems.into_iter().take(3).map(|(m, _)| m.rid).collect();
-    let snips: Vec<usize> = if mems.is_empty() {
-        supported_snips.into_iter().take(2).map(|(i, _, _)| i).collect()
-    } else {
-        vec![]
-    };
-    found(Decision::selected(mems, snips))
+    found(Decision::selected(
+        mems.into_iter().map(|m| m.rid).collect(),
+        snips.into_iter().map(|(i, _)| i).collect(),
+    ))
 }
 
 #[cfg(test)]

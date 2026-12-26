@@ -548,6 +548,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &lex,
         link_scope,
         checker,
+        ctx.engine.second_stage.as_deref(),
         &rc,
         verify_deadline,
         &mut degraded,
