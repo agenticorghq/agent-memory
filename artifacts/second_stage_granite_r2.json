@@ -1,0 +1,61 @@
+{
+  "base": "ibm-granite/granite-embedding-97m-multilingual-r2",
+  "revision": "835ad14087e140460703cf0fae09f97d469d65c2",
+  "weights_blake3": "c359dc278c8629c64f62073c112a7ac6eb2d2af01f45bddc683b5ff1470743ee",
+  "targets": "attn",
+  "rank": 16,
+  "first_layer": 0,
+  "num_layers": 12,
+  "num_states": 3,
+  "max_tokens": 256,
+  "query_max_tokens": 64,
+  "hard_neg_weight": 1.75,
+  "hard_pos_weight": 1.75,
+  "pos_weight_scale": 1.0,
+  "dev": {
+    "dev": {
+      "wrong_answers": 24,
+      "unanswerable_total": 234,
+      "wrongly_declined": 11,
+      "answerable_total": 116
+    },
+    "mentions": {
+      "wrong_answers": 41,
+      "unanswerable_total": 144,
+      "wrongly_declined": 11,
+      "answerable_total": 144
+    },
+    "reworded": {
+      "wrong_answers": 9,
+      "unanswerable_total": 104,
+      "wrongly_declined": 32,
+      "answerable_total": 104
+    },
+    "phrases": {
+      "wrong_answers": 4,
+      "unanswerable_total": 643,
+      "wrongly_declined": 0,
+      "answerable_total": 258
+    }
+  },
+  "dev_banks": {
+    "banks": {
+      "answered": 50,
+      "absent": 220,
+      "declined": 6,
+      "answerable": 140
+    },
+    "banks es, pt": {
+      "answered": 42,
+      "absent": 180,
+      "declined": 5,
+      "answerable": 108
+    },
+    "banks across": {
+      "answered": 136,
+      "absent": 540,
+      "declined": 40,
+      "answerable": 324
+    }
+  }
+}
