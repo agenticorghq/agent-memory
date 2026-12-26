@@ -30,6 +30,7 @@ pub mod quant;
 pub mod qwen_gguf;
 mod readout;
 mod relation;
+pub mod second_stage;
 pub mod stfile;
 pub mod verifier;
 mod word_emb;
@@ -157,6 +158,8 @@ pub struct GraniteEmbedder {
     spec: EmbeddingSpaceSpec,
     model: Arc<granite::Granite>,
     tokenizer: Tokenizer,
+    cls_id: u32,
+    sep_id: u32,
     max_batch: usize,
     query_crew: Crew,
     background_crew: Crew,
@@ -220,6 +223,8 @@ impl GraniteEmbedder {
             },
             model: Arc::new(model),
             tokenizer,
+            cls_id: m.cls_id,
+            sep_id: m.sep_id,
             max_batch: cfg.max_batch.max(1),
             query_crew,
             background_crew,
@@ -234,6 +239,52 @@ impl GraniteEmbedder {
     /// Embeds token id sequences in ragged batches of `max_batch`, as documents are.
     pub fn embed_ids(&self, batch: &[Vec<u32>]) -> Result<Vec<Vec<f32>>, EmbedError> {
         self.encode(batch, &self.background_crew)
+    }
+
+    /// Validates that `adapter` matches the loaded Granite model dimensions and depth.
+    pub(crate) fn validate_second_stage_adapter(&self, adapter: &second_stage::SecondStageAdapter) -> Result<(), EmbedError> {
+        self.model.validate_adapter(adapter).map_err(|x| e("second_stage", x))
+    }
+
+    /// Scores `(query, memory)` pairs using the shared Granite encoder plus a runtime LoRA
+    /// [`second_stage::SecondStageAdapter`], without mutating embedding weights.
+    pub fn score_second_stage(
+        &self,
+        adapter: &Arc<second_stage::SecondStageAdapter>,
+        pairs: &[(&str, &str)],
+    ) -> Result<Vec<f32>, EmbedError> {
+        if pairs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let max_len = adapter.max_tokens.min(self.model.max_len).max(4);
+        let q_cap = adapter.query_max_tokens.min(max_len - 3).max(1);
+        let mut seqs: Vec<Vec<u32>> = Vec::with_capacity(pairs.len());
+        for &(q, m) in pairs {
+            let q_enc = self.tokenizer.encode(q, false).map_err(|x| e("tokenize query", x))?;
+            let m_enc = self.tokenizer.encode(m, false).map_err(|x| e("tokenize memory", x))?;
+            let q_ids = q_enc.get_ids();
+            let q_len = q_ids.len().min(q_cap);
+            let m_cap = max_len.saturating_sub(3 + q_len);
+            let m_ids = m_enc.get_ids();
+            let m_len = m_ids.len().min(m_cap);
+            let mut ids = Vec::with_capacity(3 + q_len + m_len);
+            ids.push(self.cls_id);
+            ids.extend_from_slice(&q_ids[..q_len]);
+            ids.push(self.sep_id);
+            ids.extend_from_slice(&m_ids[..m_len]);
+            ids.push(self.sep_id);
+            seqs.push(ids);
+        }
+        let mut out = Vec::with_capacity(seqs.len());
+        for chunk in seqs.chunks(self.max_batch) {
+            let slices: Vec<&[u32]> = chunk.iter().map(Vec::as_slice).collect();
+            out.extend(
+                self.model
+                    .score_batch_with_adapter(&slices, adapter, &self.query_crew)
+                    .map_err(|x| e("second_stage forward", x))?,
+            );
+        }
+        Ok(out)
     }
 
     fn encode(&self, batch: &[Vec<u32>], crew: &Crew) -> Result<Vec<Vec<f32>>, EmbedError> {

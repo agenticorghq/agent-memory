@@ -234,6 +234,16 @@ impl ManagedEmbedder {
             Phase::Failed(why) => format!("failed: {why}"),
         }
     }
+
+    /// Scores `(query, memory)` pairs using the managed Granite encoder plus a runtime LoRA
+    /// [`crate::second_stage::SecondStageAdapter`], reloading the encoder on demand if unloaded.
+    pub fn score_second_stage(
+        &self,
+        adapter: &Arc<crate::second_stage::SecondStageAdapter>,
+        pairs: &[(&str, &str)],
+    ) -> Result<Vec<f32>, EmbedError> {
+        self.model()?.score_second_stage(adapter, pairs)
+    }
 }
 
 impl Embedder for ManagedEmbedder {
