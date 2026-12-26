@@ -191,6 +191,89 @@ class TestSecondStageDataLoading(unittest.TestCase):
         )
         self.assertGreater(len(boosted_rows) - len(base_rows), 5_000)
 
+    def test_dev_selection_score_ranks_errors_and_penalizes_fn_slightly_more(self) -> None:
+        perfect_dev = {
+            "dev": {"wrong_answers": 0, "unanswerable_total": 100, "wrongly_declined": 0, "answerable_total": 100}
+        }
+        perfect_banks = {
+            "en": {"answered": 0, "absent": 100, "declined": 0, "answerable": 100}
+        }
+        self.assertEqual(second_stage.dev_selection_score(perfect_dev, perfect_banks), 0.0)
+
+        fp_only_dev = {
+            "dev": {"wrong_answers": 10, "unanswerable_total": 100, "wrongly_declined": 0, "answerable_total": 100}
+        }
+        fn_only_dev = {
+            "dev": {"wrong_answers": 0, "unanswerable_total": 100, "wrongly_declined": 10, "answerable_total": 100}
+        }
+        fp_score = second_stage.dev_selection_score(fp_only_dev, perfect_banks)
+        fn_score = second_stage.dev_selection_score(fn_only_dev, perfect_banks)
+        self.assertGreater(fp_score, 0.0)
+        self.assertGreater(fn_score, fp_score)
+
+    def test_stage1_stage2_dev_diagnostics_detects_cascade_veto_and_fusion_gain(self) -> None:
+        dev_checks = {
+            "dev": [
+                ("q_pos_clear", "m1", 1),
+                ("q_pos_borderline", "m2", 1),
+                ("q_neg_s1_fp", "m3", 0),
+                ("q_neg_clear", "m4", 0),
+            ]
+        }
+        # One tiny bank with 2 memories and 2 questions (1 answerable by mem 0, 1 absent).
+        bank_sets = {
+            "en": [
+                (["m_a", "m_b"], [("q_ans", {0}), ("q_abs", set())]),
+            ]
+        }
+        # Stage 1: answers both positives confidently, but makes 1 FP on q_neg_s1_fp and 1 FP on bank q_abs.
+        s1_dev = {"dev": [0.95, 0.92, 0.70, 0.10]}
+        s1_bank = {"en": [0.90, 0.05, 0.65, 0.10]}
+        # Stage 2: catches both Stage-1 FPs cleanly (0.10, 0.15), but is slightly below 0.50 (0.42) on q_pos_borderline.
+        s2_dev = {"dev": [0.90, 0.42, 0.10, 0.05]}
+        s2_bank = {"en": [0.42, 0.05, 0.15, 0.05]}
+
+        diag = second_stage.evaluate_stage1_stage2_dev_diagnostics(
+            dev_checks, bank_sets, s1_dev, s2_dev, s1_bank, s2_bank
+        )
+        modes = diag["modes"]
+        # Stage 1 alone has 1 dev FP + 1 bank FP, 0 FN.
+        self.assertEqual(modes["stage1_only"]["dev"]["dev"]["wrong_answers"], 1)
+        self.assertEqual(modes["stage1_only"]["dev"]["dev"]["wrongly_declined"], 0)
+        self.assertEqual(modes["stage1_only"]["dev_banks"]["en"]["answered"], 1)
+        self.assertEqual(modes["stage1_only"]["dev_banks"]["en"]["declined"], 0)
+        # Hard 0.50 cascade removes both FPs, but introduces 1 dev FN + 1 bank FN.
+        self.assertEqual(modes["cascade_hard_050"]["dev"]["dev"]["wrong_answers"], 0)
+        self.assertEqual(modes["cascade_hard_050"]["dev"]["dev"]["wrongly_declined"], 1)
+        self.assertEqual(modes["cascade_hard_050"]["dev_banks"]["en"]["answered"], 0)
+        self.assertEqual(modes["cascade_hard_050"]["dev_banks"]["en"]["declined"], 1)
+        # Asymmetric veto (0.30) and gated log-odds fusion (w=0.50) get 0 FP AND 0 FN!
+        self.assertEqual(modes["cascade_veto_030"]["dev_score"], 0.0)
+        self.assertEqual(modes["fused_gated_w050"]["dev_score"], 0.0)
+        self.assertEqual(diag["best_gated_score"], 0.0)
+        self.assertLess(diag["best_gated_score"], modes["cascade_hard_050"]["dev_score"])
+
+    def test_second_stage_has_zero_blind_set_references_in_code(self) -> None:
+        import ast
+
+        src = (HERE / "second_stage.py").read_text()
+        tree = ast.parse(src)
+        doc_ids: set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if (
+                    node.body
+                    and isinstance(node.body[0], ast.Expr)
+                    and isinstance(node.body[0].value, ast.Constant)
+                    and isinstance(node.body[0].value.value, str)
+                ):
+                    doc_ids.add(id(node.body[0].value))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in doc_ids:
+                lower = node.value.lower()
+                self.assertNotIn("v22-blind", lower, f"blind set path found in executable code: {node.value!r}")
+                self.assertNotIn("m19-independent", lower, f"blind set path found in executable code: {node.value!r}")
+
 
 if __name__ == "__main__":
     unittest.main()
