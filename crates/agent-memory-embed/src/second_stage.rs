@@ -1149,9 +1149,9 @@ mod tests {
         assert_eq!(adapter.first_layer, 0);
         assert_eq!(adapter.num_layers, 12);
         assert_eq!(adapter.rank, 16);
-        assert!(
-            adapter.targets_mask == (TARGET_WQKV | TARGET_WO)
-                || adapter.targets_mask == (TARGET_WQKV | TARGET_WO | TARGET_WI | TARGET_MLP_WO),
+        assert_eq!(
+            adapter.targets_mask,
+            TARGET_WQKV | TARGET_WO | TARGET_WI | TARGET_MLP_WO,
             "unexpected targets_mask: {}",
             adapter.targets_mask
         );
