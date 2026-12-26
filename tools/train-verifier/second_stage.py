@@ -309,17 +309,22 @@ def build_training_pairs(langs: list[str], copies: float, with_open_data: bool, 
 
     # 2. Handwritten answerability + siblings + cross-lingual items.
     items = [item for lang in langs for item in task.read_items(task.HERE / f"{lang}.txt")]
-    if len(langs) > 1:
-        items += list(task.read_items(task.HERE / "across.txt"))
-    for q, m, y in task.handwritten(items, task.NAMES, max(1, round(copies)), rng):
+    copies_int = max(1, round(copies))
+    for q, m, y in task.handwritten(items, task.NAMES, copies_int, rng):
         if y in (task.ABSENT, task.SUPPORTS):
             raw.append((q, m, 1 if y == task.SUPPORTS else 0))
-    others = [text for _, text, _, _ in items]
-    for q, m, y in task.siblings(langs, task.NAMES, others, max(1, round(copies)), rng):
+    others = {lang: [q for item in items if item[0] == lang for q in item[3]] for lang in langs}
+    for q, m, y in task.siblings(langs, task.NAMES, others, copies_int, rng):
         if y in (task.ABSENT, task.SUPPORTS):
             raw.append((q, m, 1 if y == task.SUPPORTS else 0))
     if len(langs) > 1:
-        for q, m, y in task.siblings_across(task.NAMES, max(1, round(copies)), rng):
+        lang_set = set(langs)
+        for (src_lang, dst_lang), group in task.translated(items).items():
+            if src_lang in lang_set and dst_lang in lang_set:
+                for q, m, y in task.handwritten(group, task.NAMES, copies_int, rng):
+                    if y in (task.ABSENT, task.SUPPORTS):
+                        raw.append((q, m, 1 if y == task.SUPPORTS else 0))
+        for q, m, y in task.siblings_across(task.NAMES, copies_int, rng):
             if y in (task.ABSENT, task.SUPPORTS):
                 raw.append((q, m, 1 if y == task.SUPPORTS else 0))
 

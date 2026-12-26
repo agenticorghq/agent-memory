@@ -140,10 +140,11 @@ def translated(items):
     for item in items:
         of[item[0]].append(item)
     for line in (HERE / "across.txt").read_text().splitlines():
-        if not line.startswith("#"):
+        if line.strip() and not line.startswith("#"):
             source, to, text = line.split(" | ")
             lang, n = source.split()
-            by[lang, to].append((lang, text, *of[lang][int(n) - 1][2:]))
+            if lang in of and to in of:
+                by[lang, to].append((lang, text, *of[lang][int(n) - 1][2:]))
     return by
 
 
