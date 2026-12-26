@@ -344,7 +344,14 @@ def dated_event_when_pairs(langs: list[str], copies: int, rng: random.Random) ->
     return out
 
 
-def build_training_pairs(langs: list[str], copies: float, with_open_data: bool, seed: int) -> list[tuple[str, str, int]]:
+def build_training_pairs(
+    langs: list[str],
+    copies: float,
+    with_open_data: bool,
+    seed: int,
+    reworded_extra: float = 1.0,
+    across_extra: float = 0.5,
+) -> list[tuple[str, str, int]]:
     """Collects Apache-2.0 / commercially clean `(query, memory, label)` pairs (`1 = answers`, `0 = absent`)."""
     import answerability as task
     import contrast
@@ -357,6 +364,22 @@ def build_training_pairs(langs: list[str], copies: float, with_open_data: bool, 
     for q, m, y in contrast.examples(langs, copies, rng):
         if y in (task.ABSENT, task.SUPPORTS):
             raw.append((q, m, 1 if y == task.SUPPORTS else 0))
+
+    # 1b. Extra reworded & cross-lingual coverage so the 97M Granite adapter does not over-decline
+    # paraphrases (`reworded-dev`) or cross-lingual bank queries (`banks across`) relative to Stage 1.
+    if reworded_extra > 0.0:
+        for name, share in (("reworded.txt", 3), ("reworded-auto.txt", 2)):
+            extra_n = max(1, round(copies * reworded_extra * share))
+            for q, m, y in contrast.reworded(task.HERE / name, langs, extra_n, rng):
+                if y in (task.ABSENT, task.SUPPORTS):
+                    raw.append((q, m, 1 if y == task.SUPPORTS else 0))
+    if across_extra > 0.0 and len(langs) > 1:
+        extra_apart = max(1, round(copies * across_extra))
+        for (asked, stored), groups in contrast.across(task.HERE / "memories-across.txt", langs).items():
+            if asked != stored:
+                for q, m, y in contrast.contrasted(groups, extra_apart, rng, asked, stored):
+                    if y in (task.ABSENT, task.SUPPORTS):
+                        raw.append((q, m, 1 if y == task.SUPPORTS else 0))
 
     # 2. Handwritten answerability + siblings + cross-lingual items.
     items = [item for lang in langs for item in task.read_items(task.HERE / f"{lang}.txt")]
@@ -739,6 +762,18 @@ def main() -> None:
     ap.add_argument("--checkpoint", type=Path, default=None, help="Optional checkpoint .pt path for resume")
     ap.add_argument("--langs", default="en,es,pt", help="Comma-separated languages (default: en,es,pt)")
     ap.add_argument("--copies", type=float, default=1.0, help="Sampling multiplier for contrastive examples")
+    ap.add_argument(
+        "--reworded-extra",
+        type=float,
+        default=1.0,
+        help="Extra sampling multiplier for reworded.txt / reworded-auto.txt pairs (default: 1.0)",
+    )
+    ap.add_argument(
+        "--across-extra",
+        type=float,
+        default=0.5,
+        help="Extra sampling multiplier for cross-lingual memories-across.txt pairs (default: 0.5)",
+    )
     ap.add_argument("--no-open-data", action="store_true", help="Skip downloading Wikinews/FairytaleQA open data")
     ap.add_argument("--first-layer", type=int, default=0, help="First ModernBERT layer to adapt (0..11)")
     ap.add_argument("--num-layers", type=int, default=12, help="Number of adapted layers")
@@ -802,7 +837,14 @@ def main() -> None:
     print(f"[model] trainable_params={trainable:,} targets={args.targets} (mask={targets_mask})", flush=True)
 
     langs = [l.strip() for l in args.langs.split(",") if l.strip()]
-    train_rows = build_training_pairs(langs, args.copies, not args.no_open_data, args.seed)
+    train_rows = build_training_pairs(
+        langs,
+        args.copies,
+        not args.no_open_data,
+        args.seed,
+        reworded_extra=args.reworded_extra,
+        across_extra=args.across_extra,
+    )
     dev_checks = build_dev_checks(langs)
     print(f"[data] train_pairs={len(train_rows):,} dev_sets={ {k: len(v) for k, v in dev_checks.items()} }", flush=True)
 

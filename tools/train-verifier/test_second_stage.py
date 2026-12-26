@@ -182,6 +182,15 @@ class TestSecondStageDataLoading(unittest.TestCase):
         when_dated_pos = sum(1 for q, m, y in rows if y == 1 and task.WHEN.match(q) and m.startswith("[Event "))
         self.assertGreater(when_dated_pos, 500, "temporal WHEN + [Event ...] positive coverage must be substantial")
 
+    def test_reworded_and_across_extra_boost_pair_count(self) -> None:
+        base_rows = second_stage.build_training_pairs(
+            ["en", "es", "pt"], copies=1.0, with_open_data=False, seed=42, reworded_extra=0.0, across_extra=0.0
+        )
+        boosted_rows = second_stage.build_training_pairs(
+            ["en", "es", "pt"], copies=1.0, with_open_data=False, seed=42, reworded_extra=1.0, across_extra=0.5
+        )
+        self.assertGreater(len(boosted_rows) - len(base_rows), 5_000)
+
 
 if __name__ == "__main__":
     unittest.main()
