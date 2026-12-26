@@ -449,8 +449,7 @@ pub trait ReadTxn {
     }
     /// Captured messages that also exist as the given memories (raw turns → messages).
     fn linked_messages_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
-    /// Memories directly supported by these messages, either cited or stored as the same turn.
-    /// Select messages by author node or by the row ids returned by the text scan.
+    /// Memories directly supported by these messages (cited or stored as the same turn).
     fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError>;
     /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
@@ -459,13 +458,13 @@ pub trait ReadTxn {
     // T1 (round 27): threads and provenance
     /// Episodes whose short ref is `r` (`e-…`); several on a collision.
     fn episodes_by_ref(&self, r: &str) -> Result<Vec<EpisodeRid>, StoreError>;
+    /// Non-purged episodes belonging to `session`, newest first, at most `limit`.
+    fn session_episodes(&self, session: &str, limit: u32) -> Result<Vec<EpisodeRid>, StoreError>;
     /// The sessions with these ids, in the order given; unknown ids are left out.
     fn session_infos(&self, ids: &[String]) -> Result<Vec<crate::model::thread::SessionInfo>, StoreError>;
     /// Which of `hashes` (`model::thread::message_hash`) a message of an episode of `sessions` has.
     fn seen_messages(&self, sessions: &[SessionRid], hashes: &[i64]) -> Result<Vec<i64>, StoreError>;
-    // P1a-A11: export (storage §14). The enumerations the core's page writer is built on, and the
-    // page writer itself; `export` is one page of the stream from `opts.cursor`, in rid order, so a
-    // large store is read in short snapshots.
+    // P1a-A11: export (storage §14), read in short snapshots from `opts.cursor` in rid order.
     /// Row ids of `table` after `after`, ascending, at most `limit`.
     fn export_rids(&self, table: ExportTable, after: u64, limit: u32) -> Result<Vec<u64>, StoreError>;
     /// Sessions by row id, with their parent's id and start.

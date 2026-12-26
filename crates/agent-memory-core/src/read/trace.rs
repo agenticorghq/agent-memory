@@ -138,16 +138,22 @@ pub fn unsupported_memories(
     Ok(unsupported)
 }
 
-/// An episode's wire form with the messages kept, and its rendered lines.
-pub fn episode_out(
+/// An episode loaded with purge detection and privacy filtering applied once.
+pub struct VisibleEpisode {
+    pub ep: Episode,
+    pub messages: Vec<EpisodeMessage>,
+    pub purged: bool,
+}
+
+/// Loads an episode, checks purge state, and applies privacy/scope message filtering.
+/// Returns `Ok(None)` when the episode does not exist, is outside `scope`, or when a non-empty
+/// episode has every message hidden by `privacy`.
+pub fn load_visible_episode(
     txn: &dyn ReadTxn,
     rid: EpisodeRid,
-    around: &BTreeSet<u32>,
-    window: u32,
     scope: Option<EpisodeEvidenceScope>,
     privacy: &Privacy,
-    text: &mut Text,
-) -> Result<Option<(wire::Episode, Episode)>, StoreError> {
+) -> Result<Option<VisibleEpisode>, StoreError> {
     let payload = match scope {
         Some(scope) => eligible_episode(txn, rid, scope)?,
         None => txn.episode(rid)?,
@@ -155,14 +161,70 @@ pub fn episode_out(
     let Some((ep, mut messages)) = payload else {
         return Ok(None);
     };
+    let raw_len = messages.len();
+    let purged = (scope.is_none() && txn.episode_knowledge_revision(rid)?.is_none()) || (raw_len == 0 && ep.bytes > 0);
+    if purged {
+        return Ok(Some(VisibleEpisode {
+            ep,
+            messages: Vec::new(),
+            purged: true,
+        }));
+    }
     let hidden = privacy.hidden_episode_messages(txn, rid, &messages)?;
     messages.retain(|m| !hidden.contains(&m.seq) && scope.is_none_or(|s| s.admits_message(m)));
+    if raw_len > 0 && messages.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(VisibleEpisode {
+        ep,
+        messages,
+        purged: false,
+    }))
+}
+
+/// Builds a `wire::Episode` envelope with privacy-filtered session/trajectory fields.
+pub fn episode_wire(
+    ep: &Episode,
+    privacy: &Privacy,
+    purged: bool,
+    total_messages: u32,
+    messages: Vec<wire::EpisodeMessage>,
+) -> wire::Episode {
+    wire::Episode {
+        id: ep.id.hyphenated(),
+        r#ref: ep.r#ref.clone(),
+        session: ep.session.as_ref().filter(|s| !privacy.hides_text(s)).cloned(),
+        trajectory: ep.trajectory.as_ref().filter(|s| !privacy.hides_text(s)).cloned(),
+        occurred_at: Some(ms_timestamp(ep.occurred_at)),
+        state: ep.state.word().to_string(),
+        messages,
+        purged,
+        total_messages,
+        sketch: None,
+    }
+}
+
+/// Renders an already-loaded [`VisibleEpisode`] into its wire form and rendered lines.
+pub fn episode_out_from_visible(
+    txn: &dyn ReadTxn,
+    visible: VisibleEpisode,
+    around: &BTreeSet<u32>,
+    window: u32,
+    scope: Option<EpisodeEvidenceScope>,
+    privacy: &Privacy,
+    text: &mut Text,
+) -> Result<Option<(wire::Episode, Episode)>, StoreError> {
+    let VisibleEpisode { ep, messages, purged } = visible;
+    if purged {
+        let w = episode_wire(&ep, privacy, true, 0, Vec::new());
+        return Ok(Some((w, ep)));
+    }
     if scope.is_some() && !messages.iter().any(|m| around.contains(&m.seq)) {
         return Ok(None);
     }
     let total = messages.len() as u32;
     let kept = keep(messages, around, window);
-    let authors: BTreeMap<u32, _> = txn.message_authors(rid)?.into_iter().collect();
+    let authors: BTreeMap<u32, _> = txn.message_authors(ep.rid)?.into_iter().collect();
     let author_nodes: BTreeMap<_, _> = txn
         .nodes(&authors.values().copied().collect::<Vec<_>>())?
         .into_iter()
@@ -197,18 +259,24 @@ pub fn episode_out(
             injected: m.injected,
         });
     }
-    let w = wire::Episode {
-        id: ep.id.hyphenated(),
-        r#ref: ep.r#ref.clone(),
-        session: ep.session.as_ref().filter(|s| !privacy.hides_text(s)).cloned(),
-        trajectory: ep.trajectory.as_ref().filter(|s| !privacy.hides_text(s)).cloned(),
-        occurred_at: Some(ms_timestamp(ep.occurred_at)),
-        state: ep.state.word().to_string(),
-        messages: out,
-        purged: false,
-        total_messages: total,
-    };
+    let w = episode_wire(&ep, privacy, false, total, out);
     Ok(Some((w, ep)))
+}
+
+/// An episode's wire form with the messages kept, and its rendered lines.
+pub fn episode_out(
+    txn: &dyn ReadTxn,
+    rid: EpisodeRid,
+    around: &BTreeSet<u32>,
+    window: u32,
+    scope: Option<EpisodeEvidenceScope>,
+    privacy: &Privacy,
+    text: &mut Text,
+) -> Result<Option<(wire::Episode, Episode)>, StoreError> {
+    let Some(visible) = load_visible_episode(txn, rid, scope, privacy)? else {
+        return Ok(None);
+    };
+    episode_out_from_visible(txn, visible, around, window, scope, privacy, text)
 }
 
 /// The cited seqs of each episode.

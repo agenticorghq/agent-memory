@@ -591,7 +591,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // Without its answer, what is merely related isn't worth showing.
     let required = comparison.as_ref().map(|c| c.required()).or((!related.is_empty()).then_some(1));
     ranked.extend(related);
-    let mut packed = pack::pack(
+    let mut packed = pack::pack_with_mode(
         &delivered,
         &conflicts,
         &reminders,
@@ -603,6 +603,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &snippets,
         as_of.unwrap_or(t),
         &notes,
+        input.oneline,
     );
     let mut withheld_reports = false;
     let shown = packed.memories.iter().filter(|(m, _)| answers.contains(&m.rid)).count() + packed.evidence.len();

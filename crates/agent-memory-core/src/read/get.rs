@@ -212,7 +212,42 @@ fn read(ctx: &mut Ctx, input: &GetInput) -> Result<Option<Output>, ApiError> {
                 if !shown_episodes.insert(rid) {
                     continue;
                 }
-                if let Some((w, ep)) = trace::episode_out(&*txn, rid, &around, window, None, &inspection, &mut text)? {
+                let Some(visible) = trace::load_visible_episode(&*txn, rid, None, &inspection)? else {
+                    continue;
+                };
+                let sketch = if input.sketch && !visible.purged {
+                    let budget = crate::read::sketch::budget_chars(input.sketch_chars);
+                    Some(crate::read::sketch::episode_sketch(
+                        &ctx.engine.sketch_cache,
+                        ctx.agent()?,
+                        &store,
+                        &*txn,
+                        &visible.ep,
+                        &visible.messages,
+                        &inspection,
+                        budget,
+                    )?)
+                } else {
+                    None
+                };
+                if input.sketch && around.is_empty() && !input.trace {
+                    let mut w = trace::episode_wire(&visible.ep, &inspection, visible.purged, visible.messages.len() as u32, Vec::new());
+                    if let Some(sk) = sketch {
+                        for line in sk.lines() {
+                            text.line("SKETCH", line.to_string());
+                        }
+                        w.sketch = Some(sk);
+                    }
+                    out.episodes.push(w);
+                } else if let Some((mut w, ep)) =
+                    trace::episode_out_from_visible(&*txn, visible, &around, window, None, &inspection, &mut text)?
+                {
+                    if let Some(sk) = sketch {
+                        for line in sk.lines() {
+                            text.line("SKETCH", line.to_string());
+                        }
+                        w.sketch = Some(sk);
+                    }
                     if input.trace {
                         sessions.extend(ep.session.filter(|s| !privacy.hides_text(s)));
                     }
@@ -247,7 +282,18 @@ fn read(ctx: &mut Ctx, input: &GetInput) -> Result<Option<Output>, ApiError> {
             continue;
         }
         text.line("SOURCES", trace::session_line(&s));
-        out.sessions.push(s.to_wire());
+        let mut ws = s.to_wire();
+        if input.sketch {
+            let budget = crate::read::sketch::budget_chars(input.sketch_chars);
+            let sk = crate::read::sketch::session_sketch(&ctx.engine.sketch_cache, ctx.agent()?, &store, &*txn, &s, visible, budget)?;
+            if !sk.is_empty() {
+                for line in sk.lines() {
+                    text.line("SKETCH", line.to_string());
+                }
+                ws.sketch = Some(sk);
+            }
+        }
+        out.sessions.push(ws);
     }
     drop(txn);
     if !privacy.is_current(store.read()?.as_ref())? {

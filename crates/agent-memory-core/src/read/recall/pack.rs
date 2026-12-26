@@ -4,10 +4,12 @@
 //! EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED), and a last `NOT IN MEMORY` line.
 //! The typed result is exactly this selection, whatever `render` is.
 
+use std::collections::HashSet;
+
 use agent_memory_proto::time::format_day;
 use agent_memory_proto::v1 as wire;
 
-use super::episodes::{Snippet, BUDGET_SHARE, MAX_SNIPPETS};
+use super::episodes::{preview_chars, Snippet, BUDGET_SHARE, MAX_SNIPPETS, MAX_SNIPPETS_ONELINE, ONELINE_PREVIEW_CHARS};
 use crate::model::enums::{Kind, Status, Trust};
 use crate::read::walk::{self, Delivery};
 use crate::render::{memory_line, rule_line, Text, SECTIONS};
@@ -164,6 +166,20 @@ fn cost(line: &str) -> u32 {
     estimate_tokens(line) + estimate_tokens("\n")
 }
 
+/// One memory's compact `--oneline` line: provenance, `get` drill-down ref, and opening ~120 chars.
+pub fn oneline_of(m: &Memory) -> String {
+    let preview = preview_chars(&m.text, ONELINE_PREVIEW_CHARS);
+    let untrusted = if m.trust == Trust::External { " [untrusted]" } else { "" };
+    format!(
+        "- {} {} {}{untrusted} [get {}] \"{}\"",
+        m.r#ref,
+        format_day(m.valid_from),
+        m.kind().word(),
+        m.r#ref,
+        for_render(&preview).replace('"', "'"),
+    )
+}
+
 /// Packs the ranked memories within `max_tokens` and `k` after the never-dropped parts.
 #[allow(clippy::too_many_arguments)]
 pub fn pack(
@@ -178,6 +194,39 @@ pub fn pack(
     evidence: &[Snippet],
     now: Millis,
     notes: &std::collections::HashMap<MemRid, String>,
+) -> Packed {
+    pack_with_mode(
+        rules,
+        conflicts,
+        reminders,
+        ranked,
+        unmatched,
+        k,
+        max_tokens,
+        relationship,
+        evidence,
+        now,
+        notes,
+        false,
+    )
+}
+
+/// Packs the ranked memories within `max_tokens` and `k`, supporting compact `--oneline` mode
+/// and deduplicated exchange framing on full episode hits.
+#[allow(clippy::too_many_arguments)]
+pub fn pack_with_mode(
+    rules: &[Delivery],
+    conflicts: &[wire::Conflict],
+    reminders: &[String],
+    ranked: Vec<(Memory, f64)>,
+    unmatched: &[String],
+    k: usize,
+    max_tokens: u32,
+    relationship: &[String],
+    evidence: &[Snippet],
+    now: Millis,
+    notes: &std::collections::HashMap<MemRid, String>,
+    oneline: bool,
 ) -> Packed {
     // Marks among what can be packed: a memory is never marked older than one the reader cannot see.
     let marks = claim_marks(&ranked[..ranked.len().min(k)]);
@@ -210,43 +259,76 @@ pub fn pack(
     };
     let mut used = base;
     // RELATIONSHIP lines for spotted people and agents (recall §10 step 3): at most 2, from the
-    // remaining budget first.
+    // remaining budget first (skipped in compact `--oneline` scan mode).
     let mut fence = fence;
     let mut rel_open = false;
-    for l in relationship.iter().take(2) {
-        let mut c = cost(l);
-        if !rel_open {
-            c += cost("RELATIONSHIP") + fence;
+    if !oneline {
+        for l in relationship.iter().take(2) {
+            let mut c = cost(l);
+            if !rel_open {
+                c += cost("RELATIONSHIP") + fence;
+            }
+            if used + c > max_tokens {
+                continue;
+            }
+            used += c;
+            if !rel_open {
+                rel_open = true;
+                fence = 0;
+            }
+            text.line("RELATIONSHIP", l.clone());
         }
-        if used + c > max_tokens {
-            continue;
-        }
-        used += c;
-        if !rel_open {
-            rel_open = true;
-            fence = 0;
-        }
-        text.line("RELATIONSHIP", l.clone());
     }
-    // EVIDENCE (recall §10 step 4): at most 3 snippets within 20 % of what the never-dropped parts
-    // leave, before the memories; nothing changes when there are none.
-    let share = (f64::from(max_tokens.saturating_sub(used)) * BUDGET_SHARE) as u32;
+    // EVIDENCE (recall §10 step 4): in full mode at most 3 snippets within 20 % of remaining
+    // budget, with deduplicated exchange framing attached when space remains; in `--oneline` mode
+    // up to 8 compact one-line hits within 50 % of remaining budget for cheap scanning.
+    let ev_cap = if oneline { MAX_SNIPPETS_ONELINE } else { MAX_SNIPPETS };
+    let ev_share = if oneline { 0.5 } else { BUDGET_SHARE };
+    let share = (f64::from(max_tokens.saturating_sub(used)) * ev_share) as u32;
     let mut spent = 0;
-    for s in evidence.iter().take(MAX_SNIPPETS) {
-        let line = s.line();
+    let mut ev_lines: Vec<(Snippet, String)> = Vec::new();
+    for s in evidence.iter().take(ev_cap) {
+        let line = if oneline { s.oneline() } else { s.line() };
         let mut c = cost(&line);
-        if out.evidence.is_empty() {
+        if ev_lines.is_empty() {
             c += cost("EVIDENCE") + fence;
         }
         if spent + c > share {
             continue;
         }
         spent += c;
-        if out.evidence.is_empty() {
+        if ev_lines.is_empty() {
             fence = 0;
         }
+        ev_lines.push((s.clone(), line));
+    }
+    // Pre-register every packed snippet's own (episode, seq) so framing never duplicates another
+    // hit in the same reply, then attach deduplicated framing lines in lockstep across `text` and
+    // `out.evidence` while within `share`.
+    let mut emitted_framing: HashSet<(EpisodeRid, u32)> = ev_lines.iter().map(|(s, _)| (s.hit.episode, s.hit.seq)).collect();
+    for (mut s, line) in ev_lines {
         text.line("EVIDENCE", line);
-        out.evidence.push(s.clone());
+        if oneline {
+            s.framing.clear();
+        } else {
+            let mut kept_framing = Vec::with_capacity(s.framing.len());
+            for f in std::mem::take(&mut s.framing) {
+                let key = (s.hit.episode, f.seq);
+                if emitted_framing.contains(&key) {
+                    continue;
+                }
+                let fline = s.format_framing_line(&f);
+                let fc = cost(&fline);
+                if spent + fc <= share {
+                    spent += fc;
+                    emitted_framing.insert(key);
+                    text.line("EVIDENCE", fline);
+                    kept_framing.push(f);
+                }
+            }
+            s.framing = kept_framing;
+        }
+        out.evidence.push(s);
     }
     used += spent;
     let mut opened: Vec<&str> = Vec::new();
@@ -255,11 +337,17 @@ pub fn pack(
             break;
         }
         let sec = section(&m);
-        let mut line = line_of(&m, now, marks.get(&m.rid).map(String::as_str));
+        let mut line = if oneline {
+            oneline_of(&m)
+        } else {
+            line_of(&m, now, marks.get(&m.rid).map(String::as_str))
+        };
         // F1: a memory demoted by a feedback mark says so (model::feedback::note).
-        if let Some(n) = notes.get(&m.rid) {
-            line.push(' ');
-            line.push_str(n);
+        if !oneline {
+            if let Some(n) = notes.get(&m.rid) {
+                line.push(' ');
+                line.push_str(n);
+            }
         }
         let mut c = cost(&line);
         if !opened.contains(&sec) {

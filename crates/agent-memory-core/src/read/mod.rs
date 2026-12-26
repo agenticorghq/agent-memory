@@ -21,6 +21,7 @@ pub mod relations;
 pub mod reminders;
 pub mod review;
 pub mod rules;
+pub mod sketch;
 pub mod status;
 pub mod trace;
 pub mod walk;
