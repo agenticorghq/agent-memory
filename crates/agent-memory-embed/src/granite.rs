@@ -603,17 +603,10 @@ impl Pass for AdaptedEncode {
 
     fn parts(&self, step: usize, s: &AdaptedRows, most: usize) -> usize {
         let Some(l) = self.layer(step) else { return 0 };
-        let la = self.adapter.layer(step / 4);
         match step % 4 {
             0 => l.wqkv.parts(s.count, most),
             1 => l.wo.parts(s.count, most),
-            2 => {
-                if la.and_then(|a| a.wi.as_ref()).is_some() {
-                    1
-                } else {
-                    l.wi_act.parts(2 * s.count, most)
-                }
-            }
+            2 => l.wi_act.parts(2 * s.count, most),
             _ => l.mlp_wo.parts(s.count, most),
         }
     }
@@ -627,30 +620,27 @@ impl Pass for AdaptedEncode {
             2 => {
                 if let Some(wi_lora) = la.and_then(|a| a.wi.as_ref()) {
                     let inter = l.wi_act.outputs();
-                    let act_pre = l.wi_act.columns(&s.input, s.count, 0, 1);
-                    let gate_pre = l.wi_gate.columns(&s.input, s.count, 0, 1);
-                    let mut combined = vec![0.0f32; s.count * 2 * inter];
-                    for t in 0..s.count {
-                        let dst = &mut combined[t * 2 * inter..(t + 1) * 2 * inter];
-                        dst[..inter].copy_from_slice(&act_pre[t * inter..(t + 1) * inter]);
-                        dst[inter..].copy_from_slice(&gate_pre[t * inter..(t + 1) * inter]);
+                    let blocks = l.wi_act.blocks();
+                    let tile_n = l.wi_act.tile_n();
+                    let b_start = blocks * part / of;
+                    let b_end = blocks * (part + 1) / of;
+                    let col_start = b_start * tile_n;
+                    let width = (b_end - b_start) * tile_n;
+                    if width == 0 {
+                        return Vec::new();
                     }
-                    wi_lora.add_to(&s.raw_in, s.count, &mut combined);
-                    let mut out = vec![0.0f32; s.count * inter];
-                    for t in 0..s.count {
-                        let row = &mut combined[t * 2 * inter..(t + 1) * 2 * inter];
-                        let (a, g) = row.split_at_mut(inter);
-                        math::run(math::Activate {
-                            act: self.model.act,
-                            rows: a,
-                            bias: None,
-                        });
-                        let dst = &mut out[t * inter..(t + 1) * inter];
-                        for i in 0..inter {
-                            dst[i] = a[i] * g[i];
-                        }
+                    let mut act_pre = l.wi_act.columns(&s.input, s.count, part, of);
+                    let mut gate_pre = l.wi_gate.columns(&s.input, s.count, part, of);
+                    wi_lora.add_to_glu_slice(&s.raw_in, s.count, col_start, width, inter, &mut act_pre, &mut gate_pre);
+                    math::run(math::Activate {
+                        act: self.model.act,
+                        rows: &mut act_pre,
+                        bias: None,
+                    });
+                    for (a, g) in act_pre.iter_mut().zip(&gate_pre) {
+                        *a *= *g;
                     }
-                    out
+                    act_pre
                 } else {
                     short::glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of)
                 }

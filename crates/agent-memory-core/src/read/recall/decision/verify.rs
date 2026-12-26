@@ -40,12 +40,32 @@ const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 const TOP_MARGIN: f32 = 0.22;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
-/// Default calibrated probability boundary for the second-stage answerability checker (logit >= 0).
+/// Calibrated probability boundary for Stage-1/Stage-2 log-odds fusion (`fused_open_w050`:
+/// `0.50 * logit(p1) + 0.50 * logit(p2) >= 0.0`, equivalently `fused_support(p1, p2) >= 0.50`).
 const SECOND_STAGE_FLOOR: f32 = 0.50;
+/// Log-odds weight on Stage-2 calibrated probability in `fused_open_w050`.
+const SECOND_STAGE_LOGIT_WEIGHT: f32 = 0.50;
+/// Minimum Stage-1 `support` probability for a candidate to be sent to Stage 2 under
+/// `fused_open_w050` (`logit(0.001) = -6.91`, requiring `p2 >= 0.999` to flip). Skips Stage 2
+/// on obvious Stage-1 abstentions to keep CPU latency well inside budget.
+const SECOND_STAGE_MIN_P1: f32 = 0.001;
+/// Probability clamp matching Python `_safe_logit(p, eps=1e-6)`.
+const LOGIT_EPS: f32 = 1e-6;
 /// Content terms that make a label a phrase: long enough to match by meaning, not only by words.
 const PHRASE_TERMS: usize = 4;
 /// Minimum `granite-r2` cosine for a phrase to match a memory by meaning when no verifier runs.
 const SEMANTIC_LABEL_COSINE: f64 = 0.72;
+
+fn safe_logit(p: f32) -> f32 {
+    let pc = p.clamp(LOGIT_EPS, 1.0 - LOGIT_EPS);
+    (pc / (1.0 - pc)).ln()
+}
+
+/// 50/50 Stage-1 / Stage-2 log-odds fusion (`fused_open_w050`).
+fn fused_support(p1: f32, p2: f32) -> f32 {
+    let logit = (1.0 - SECOND_STAGE_LOGIT_WEIGHT) * safe_logit(p1) + SECOND_STAGE_LOGIT_WEIGHT * safe_logit(p2);
+    1.0 / (1.0 + (-logit).exp())
+}
 
 /// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
 pub(super) fn iso_date(ms: i64) -> String {
@@ -474,6 +494,101 @@ fn neural_verify(
         }
     }
 
+    // Optional deeper 2nd-stage check (T-A678, `fused_open_w050`): fuses Stage-1 and Stage-2
+    // log-odds (`0.50 * logit(p1) + 0.50 * logit(p2) >= 0.0`) on the top 1–3 candidates with
+    // `p1 >= SECOND_STAGE_MIN_P1`. Running before `supported_mems` / `Conflict` / `Alternatives`
+    // lets Stage 2 both reject Stage-1 near-miss false positives AND rescue borderline Stage-1
+    // false negatives without additive FN loss. Falls back cleanly to unmodified Stage-1 scores
+    // on tight budget, saturation, non-finite outputs, or error.
+    if let Some(s2) = second_stage {
+        if !s2.ready() {
+            degraded.push("second_stage_unavailable".to_string());
+        } else if !has_budget(second_stage_budget_ms, deadline) {
+            degraded.push("second_stage_late".to_string());
+        } else {
+            let mut s2_degraded = false;
+            let mut mem_pool: Vec<(usize, &Memory, VerifierScores)> = mem_cands
+                .iter()
+                .enumerate()
+                .zip(&scores[..mem_cands.len()])
+                .filter(|(_, &sc)| sc.support >= SECOND_STAGE_MIN_P1)
+                .map(|((ord, m), &sc)| (ord, *m, sc))
+                .collect();
+            mem_pool.sort_by(|a, b| b.2.support.total_cmp(&a.2.support).then(a.0.cmp(&b.0)));
+            mem_pool.truncate(3);
+
+            if !mem_pool.is_empty() {
+                let texts: Vec<String> = mem_pool.iter().map(|(_, m, _)| format_memory(m, clock)).collect();
+                let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+                match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                    Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                        let mut fused_mems: Vec<(usize, &Memory, VerifierScores)> = mem_pool
+                            .into_iter()
+                            .zip(probs)
+                            .filter_map(|((ord, m, mut sc), p2)| {
+                                let fused = fused_support(sc.support, p2);
+                                if fused >= SECOND_STAGE_FLOOR && fused >= sc.context_only {
+                                    sc.support = fused;
+                                    Some((ord, m, sc))
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
+                        fused_mems.sort_by(|a, b| b.2.support.total_cmp(&a.2.support).then(a.0.cmp(&b.0)));
+                        supported_mems = fused_mems.into_iter().map(|(_, m, sc)| (m, sc)).collect();
+                    }
+                    Ok(None) => {
+                        degraded.push("second_stage_late".to_string());
+                        s2_degraded = true;
+                    }
+                    Ok(Some(_)) | Err(_) => {
+                        degraded.push("second_stage_unavailable".to_string());
+                        s2_degraded = true;
+                    }
+                }
+            }
+
+            if supported_mems.is_empty() && !s2_degraded {
+                let mut snip_pool: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_cands
+                    .iter()
+                    .enumerate()
+                    .zip(&scores[snip_start..hop_start])
+                    .filter(|(_, &sc)| sc.support >= SECOND_STAGE_MIN_P1)
+                    .map(|((ord, &(idx, s)), &sc)| (ord, idx, s, sc))
+                    .collect();
+                snip_pool.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
+                snip_pool.truncate(2);
+
+                if !snip_pool.is_empty() {
+                    let texts: Vec<String> = snip_pool.iter().map(|(_, _, s, _)| format_snippet(s)).collect();
+                    let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+                    match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                        Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                            let mut fused_snips: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_pool
+                                .into_iter()
+                                .zip(probs)
+                                .filter_map(|((ord, idx, s, mut sc), p2)| {
+                                    let fused = fused_support(sc.support, p2);
+                                    if fused >= SECOND_STAGE_FLOOR && fused >= sc.context_only {
+                                        sc.support = fused;
+                                        Some((ord, idx, s, sc))
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect();
+                            fused_snips.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
+                            supported_snips = fused_snips.into_iter().map(|(_, idx, s, sc)| (idx, s, sc)).collect();
+                        }
+                        Ok(None) => degraded.push("second_stage_late".to_string()),
+                        Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
+                    }
+                }
+            }
+        }
+    }
+
     let best_hop = hop_pairs
         .iter()
         .zip(&scores[hop_start..])
@@ -566,7 +681,7 @@ fn neural_verify(
     // Keep only candidates within the top support margin before conflict/ambiguity checks so a
     // weak rank-#4/#5 distractor never overrides a high-confidence rank-#1 direct answer.
     let top_sup = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
-    let mut top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
+    let top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
         .into_iter()
         .filter(|(_, s)| s.support >= (top_sup - TOP_MARGIN).max(SUPPORT_FLOOR))
         .collect();
@@ -595,76 +710,6 @@ fn neural_verify(
                 snippets: vec![],
                 conflict: true,
             });
-        }
-    }
-
-    // Optional deeper 2nd-stage check (T-A678): re-reads only the top 1–3 candidates Stage 1 is
-    // about to return, running BEFORE pairwise `Conflict`/`Alternatives` so two Stage-1 false
-    // positives cannot bypass Stage 2. Falls back cleanly to unmodified Stage-1 candidates on
-    // tight budget, saturation, non-finite scores, or error.
-    if let Some(s2) = second_stage {
-        if !s2.ready() {
-            degraded.push("second_stage_unavailable".to_string());
-        } else if !has_budget(second_stage_budget_ms, deadline) {
-            degraded.push("second_stage_late".to_string());
-        } else if !top_mems.is_empty() {
-            let candidates: Vec<(&Memory, VerifierScores)> = top_mems.iter().take(3).copied().collect();
-            let texts: Vec<String> = candidates.iter().map(|(m, _)| format_memory(m, clock)).collect();
-            let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
-            match s2.check_within(&s2_pairs, max_wait(deadline)) {
-                Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
-                    let mut kept: Vec<((&Memory, VerifierScores), f32, usize)> = candidates
-                        .into_iter()
-                        .zip(probs)
-                        .enumerate()
-                        .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
-                        .map(|(ord, (pair, p))| (pair, p, ord))
-                        .collect();
-                    kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
-                    top_mems = kept.into_iter().map(|(pair, _, _)| pair).collect();
-                    if top_mems.is_empty() {
-                        if !context_mems.is_empty() {
-                            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
-                            *operator = Operator::Context;
-                            proof.review.result = ReviewResult::Context;
-                            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
-                        }
-                        proof.review.result = ReviewResult::NoWitness;
-                        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
-                    }
-                }
-                Ok(None) => degraded.push("second_stage_late".to_string()),
-                Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
-            }
-        } else if !supported_snips.is_empty() {
-            let candidates: Vec<(usize, &Snippet, VerifierScores)> = supported_snips.iter().take(2).copied().collect();
-            let texts: Vec<String> = candidates.iter().map(|(_, s, _)| format_snippet(s)).collect();
-            let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
-            match s2.check_within(&s2_pairs, max_wait(deadline)) {
-                Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
-                    let mut kept: Vec<((usize, &Snippet, VerifierScores), f32, usize)> = candidates
-                        .into_iter()
-                        .zip(probs)
-                        .enumerate()
-                        .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
-                        .map(|(ord, (item, p))| (item, p, ord))
-                        .collect();
-                    kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
-                    supported_snips = kept.into_iter().map(|(item, _, _)| item).collect();
-                    if supported_snips.is_empty() {
-                        if !context_mems.is_empty() {
-                            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
-                            *operator = Operator::Context;
-                            proof.review.result = ReviewResult::Context;
-                            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
-                        }
-                        proof.review.result = ReviewResult::NoWitness;
-                        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
-                    }
-                }
-                Ok(None) => degraded.push("second_stage_late".to_string()),
-                Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
-            }
         }
     }
 
@@ -734,5 +779,18 @@ mod tests {
     fn iso_date_formats_known_epochs() {
         assert_eq!(iso_date(0), "1970-01-01");
         assert_eq!(iso_date(1_735_689_600_000), "2025-01-01");
+    }
+
+    #[test]
+    fn fused_support_matches_open_w050_log_odds_symmetry() {
+        // Equal complementary probabilities cancel to exactly 0.50 (logit = 0.0).
+        assert!((fused_support(0.80, 0.20) - 0.50).abs() < 1e-6);
+        assert!((fused_support(0.10, 0.90) - 0.50).abs() < 1e-6);
+        // Strong Stage 1 + mild Stage 2 uncertainty stays above 0.50 (prevents additive FNs).
+        assert!(fused_support(0.95, 0.35) > 0.75);
+        // Strong Stage 2 rescues a Stage-1 false negative.
+        assert!(fused_support(0.20, 0.92) > 0.60);
+        // Confident Stage 2 rejects a Stage-1 false positive.
+        assert!(fused_support(0.85, 0.08) < 0.45);
     }
 }

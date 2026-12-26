@@ -62,8 +62,27 @@ impl Verifier for AlternativesTriggerVerifier {
     }
 }
 
+struct FixedSupportVerifier(f32);
+
+impl Verifier for FixedSupportVerifier {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Ok(pairs
+            .iter()
+            .map(|_| VerifierScores {
+                support: self.0,
+                absent: 1.0 - self.0,
+                ..Default::default()
+            })
+            .collect())
+    }
+}
+
 enum Stage2Behavior {
     ConfirmSubstring(&'static str),
+    Fixed(f32),
     RejectAll,
     Saturated,
     NonFinite,
@@ -99,6 +118,7 @@ impl SecondStageChecker for MockSecondStage {
                         0.12
                     }
                 }
+                Stage2Behavior::Fixed(p) => p,
                 Stage2Behavior::RejectAll => 0.08,
                 Stage2Behavior::Saturated => 0.90,
                 Stage2Behavior::NonFinite => f32::NAN,
@@ -287,4 +307,42 @@ fn second_stage_runs_before_pairwise_alternatives() {
     assert_eq!(s2_one.calls.load(Ordering::SeqCst), 1);
     assert_eq!(out_one.answer_status.as_deref(), Some("answerable"));
     assert!(out_one.memories[0].text.contains("five percent"));
+}
+
+#[test]
+fn second_stage_open_fusion_rescues_stage1_false_negative() {
+    // Stage 1 misses the answer (0.20 < SUPPORT_FLOOR 0.25), but Stage 2 strongly confirms
+    // `five percent` (0.92 => fused ~0.63 >= 0.50).
+    let s2_off = MockSecondStage::new(Stage2Behavior::ConfirmSubstring("five percent"));
+    let engine_off = setup_engine_with_verifier(false, Arc::new(FixedSupportVerifier(0.20)), s2_off.clone());
+    let (out_off, _) = recall(&engine_off, "How big is Elena's discount?");
+    assert_eq!(out_off.answer_status.as_deref(), Some("abstain"));
+
+    let s2_on = MockSecondStage::new(Stage2Behavior::ConfirmSubstring("five percent"));
+    let engine_on = setup_engine_with_verifier(true, Arc::new(FixedSupportVerifier(0.20)), s2_on.clone());
+    let (out_on, _) = recall(&engine_on, "How big is Elena's discount?");
+    assert_eq!(s2_on.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(out_on.answer_status.as_deref(), Some("answerable"));
+    assert!(out_on.memories[0].text.contains("five percent"));
+}
+
+#[test]
+fn second_stage_open_fusion_avoids_additive_fn_when_stage1_is_confident() {
+    // Stage 1 is very confident (0.95) and Stage 2 is mildly uncertain (0.35 < 0.50 hard veto):
+    // log-odds fusion (~0.76 >= 0.50) keeps the answer instead of adding a false negative.
+    let s2 = MockSecondStage::new(Stage2Behavior::Fixed(0.35));
+    let engine = setup_engine_with_verifier(true, Arc::new(FixedSupportVerifier(0.95)), s2.clone());
+    let (out, _) = recall(&engine, "How big is Elena's discount?");
+    assert_eq!(s2.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+}
+
+#[test]
+fn second_stage_skips_obvious_stage1_abstentions() {
+    // Stage 1 is near-zero (0.0002 < SECOND_STAGE_MIN_P1 0.001): Stage 2 is skipped to save CPU.
+    let s2 = MockSecondStage::new(Stage2Behavior::Fixed(0.95));
+    let engine = setup_engine_with_verifier(true, Arc::new(FixedSupportVerifier(0.0002)), s2.clone());
+    let (out, _) = recall(&engine, "How big is Elena's discount?");
+    assert_eq!(s2.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(out.answer_status.as_deref(), Some("abstain"));
 }

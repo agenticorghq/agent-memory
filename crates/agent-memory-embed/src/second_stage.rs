@@ -89,6 +89,52 @@ impl LoraPair {
             }
         }
     }
+
+    /// Computes a column slice `[col_start .. col_start + width)` of a fused GLU `[act | gate]`
+    /// projection (`out_dim == 2 * inter`), adding the LoRA delta directly into `act_out` and
+    /// `gate_out` (`[tokens, width]` each) so `Crew` can parallelize `wi` across threads.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn add_to_glu_slice(
+        &self,
+        x: &[f32],
+        tokens: usize,
+        col_start: usize,
+        width: usize,
+        inter: usize,
+        act_out: &mut [f32],
+        gate_out: &mut [f32],
+    ) {
+        debug_assert_eq!(self.out_dim, 2 * inter);
+        debug_assert_eq!(x.len(), tokens * self.in_dim);
+        debug_assert_eq!(act_out.len(), tokens * width);
+        debug_assert_eq!(gate_out.len(), tokens * width);
+        let valid = width.min(inter.saturating_sub(col_start));
+        if valid == 0 {
+            return;
+        }
+        let mut mid = vec![0.0f32; self.rank];
+        for t in 0..tokens {
+            let x_row = &x[t * self.in_dim..(t + 1) * self.in_dim];
+            mid.fill(0.0);
+            for (i, &xv) in x_row.iter().enumerate() {
+                let a_row = &self.a[i * self.rank..(i + 1) * self.rank];
+                for (m, &av) in mid.iter_mut().zip(a_row) {
+                    *m += xv * av;
+                }
+            }
+            let act_row = &mut act_out[t * width..t * width + valid];
+            let gate_row = &mut gate_out[t * width..t * width + valid];
+            for (r, &mv) in mid.iter().enumerate() {
+                let b_base = r * self.out_dim;
+                let b_act = &self.b[b_base + col_start..b_base + col_start + valid];
+                let b_gate = &self.b[b_base + inter + col_start..b_base + inter + col_start + valid];
+                for j in 0..valid {
+                    act_row[j] += mv * b_act[j];
+                    gate_row[j] += mv * b_gate[j];
+                }
+            }
+        }
+    }
 }
 
 /// Optional LoRA deltas for one ModernBERT layer.
@@ -710,6 +756,14 @@ mod tests {
         assert_eq!(scores_all.len(), 2);
         assert!(scores_all.iter().all(|s| s.is_finite() && (0.0..=1.0).contains(s)));
 
+        // Multi-threaded Crew must match single-threaded scores for --targets all (including wi).
+        let mt_crew = Crew::new(4, "s2-mt").unwrap();
+        let scores_all_mt = granite.score_batch_with_adapter(&seqs, &adapter_all, &mt_crew).unwrap();
+        assert_eq!(scores_all_mt.len(), scores_all.len());
+        for (a, b) in scores_all.iter().zip(&scores_all_mt) {
+            assert!((a - b).abs() <= 1e-5, "single-thread {a} vs multi-thread {b}");
+        }
+
         // Shared embedding weights must remain bit-identical after adapted passes.
         let emb_after = granite.embed_batch(&seqs, &crew).unwrap();
         assert_eq!(emb_before, emb_after);
@@ -739,7 +793,12 @@ mod tests {
         assert_eq!(adapter.first_layer, 0);
         assert_eq!(adapter.num_layers, 12);
         assert_eq!(adapter.rank, 16);
-        assert_eq!(adapter.targets_mask, TARGET_WQKV | TARGET_WO);
+        assert!(
+            adapter.targets_mask == (TARGET_WQKV | TARGET_WO)
+                || adapter.targets_mask == (TARGET_WQKV | TARGET_WO | TARGET_WI | TARGET_MLP_WO),
+            "unexpected targets_mask: {}",
+            adapter.targets_mask
+        );
         assert_eq!(adapter.num_states, 3);
         assert_eq!(adapter.max_tokens, 256);
         assert_eq!(adapter.query_max_tokens, 64);
