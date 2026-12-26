@@ -163,6 +163,67 @@ impl SecondStageAdapter {
         let mut weights_blake3 = [0u8; 32];
         weights_blake3.copy_from_slice(&bytes[48..80]);
 
+        // Pre-validate exact payload byte length with checked arithmetic before any allocation
+        // so malformed headers (e.g. `num_layers = u32::MAX`) fail closed without OOM panics.
+        first_layer
+            .checked_add(num_layers)
+            .ok_or_else(|| err("second_stage", "adapter layer range overflow"))?;
+        let hidden3 = hidden
+            .checked_mul(3)
+            .ok_or_else(|| err("second_stage", "adapter hidden*3 overflow"))?;
+        let inter2 = intermediate
+            .checked_mul(2)
+            .ok_or_else(|| err("second_stage", "adapter intermediate*2 overflow"))?;
+        let pair_elems = |in_d: usize, out_d: usize| -> Result<usize, EmbedError> {
+            let a = in_d.checked_mul(rank).ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+            let b = rank
+                .checked_mul(out_d)
+                .ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+            a.checked_add(b).ok_or_else(|| err("second_stage", "adapter size overflow"))
+        };
+        let mut per_layer_elems = 0usize;
+        if targets_mask & TARGET_WQKV != 0 {
+            per_layer_elems = per_layer_elems
+                .checked_add(pair_elems(hidden, hidden3)?)
+                .ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+        }
+        if targets_mask & TARGET_WO != 0 {
+            per_layer_elems = per_layer_elems
+                .checked_add(pair_elems(hidden, hidden)?)
+                .ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+        }
+        if targets_mask & TARGET_WI != 0 {
+            per_layer_elems = per_layer_elems
+                .checked_add(pair_elems(hidden, inter2)?)
+                .ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+        }
+        if targets_mask & TARGET_MLP_WO != 0 {
+            per_layer_elems = per_layer_elems
+                .checked_add(pair_elems(intermediate, hidden)?)
+                .ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+        }
+        let lora_bytes = per_layer_elems
+            .checked_mul(num_layers)
+            .and_then(|v| v.checked_mul(2))
+            .ok_or_else(|| err("second_stage", "adapter size overflow"))?;
+        let readout_elems = num_states
+            .checked_mul(hidden)
+            .and_then(|v| v.checked_add(1))
+            .ok_or_else(|| err("second_stage", "readout size overflow"))?;
+        let readout_bytes = readout_elems
+            .checked_mul(4)
+            .ok_or_else(|| err("second_stage", "readout byte overflow"))?;
+        let expected_payload = lora_bytes
+            .checked_add(readout_bytes)
+            .ok_or_else(|| err("second_stage", "adapter byte length overflow"))?;
+        let actual_payload = bytes.len() - HEADER_LEN;
+        if actual_payload != expected_payload {
+            return Err(err(
+                "second_stage",
+                format!("adapter payload length {actual_payload} does not match expected {expected_payload} bytes"),
+            ));
+        }
+
         let mut cursor = &bytes[HEADER_LEN..];
         let mut next_bf16 = |count: usize| -> Result<Vec<f32>, EmbedError> {
             let nbytes = count.checked_mul(2).ok_or_else(|| err("second_stage", "adapter size overflow"))?;
@@ -170,12 +231,15 @@ impl SecondStageAdapter {
                 .split_at_checked(nbytes)
                 .ok_or_else(|| err("second_stage", "unexpected EOF in LoRA weights"))?;
             cursor = rest;
-            Ok(own
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|b| f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16))
-                .collect())
+            let mut vals = Vec::with_capacity(count);
+            for b in own.as_chunks::<2>().0 {
+                let v = f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16);
+                if !v.is_finite() {
+                    return Err(err("second_stage", "non-finite LoRA weight in adapter"));
+                }
+                vals.push(v);
+            }
+            Ok(vals)
         };
         let mut next_pair = |in_dim: usize, out_dim: usize| -> Result<LoraPair, EmbedError> {
             let a = next_bf16(in_dim.checked_mul(rank).ok_or_else(|| err("second_stage", "size overflow"))?)?;
@@ -192,7 +256,7 @@ impl SecondStageAdapter {
         let mut layers = Vec::with_capacity(num_layers);
         for _ in 0..num_layers {
             let wqkv = if targets_mask & TARGET_WQKV != 0 {
-                Some(next_pair(hidden, 3 * hidden)?)
+                Some(next_pair(hidden, hidden3)?)
             } else {
                 None
             };
@@ -202,7 +266,7 @@ impl SecondStageAdapter {
                 None
             };
             let wi = if targets_mask & TARGET_WI != 0 {
-                Some(next_pair(hidden, 2 * intermediate)?)
+                Some(next_pair(hidden, inter2)?)
             } else {
                 None
             };
@@ -214,20 +278,20 @@ impl SecondStageAdapter {
             layers.push(LayerAdapter { wqkv, wo, wi, mlp_wo });
         }
 
-        let readout_elems = num_states
-            .checked_mul(hidden)
-            .and_then(|v| v.checked_add(1))
-            .ok_or_else(|| err("second_stage", "readout size overflow"))?;
-        let readout_bytes = readout_elems
-            .checked_mul(4)
-            .ok_or_else(|| err("second_stage", "readout byte overflow"))?;
         let (ro_slice, rest) = cursor
             .split_at_checked(readout_bytes)
             .ok_or_else(|| err("second_stage", "unexpected EOF in readout head"))?;
         if !rest.is_empty() {
             return Err(err("second_stage", format!("{} trailing bytes in adapter", rest.len())));
         }
-        let mut readout: Vec<f32> = ro_slice.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+        let mut readout = Vec::with_capacity(readout_elems);
+        for b in ro_slice.as_chunks::<4>().0 {
+            let v = f32::from_le_bytes(*b);
+            if !v.is_finite() {
+                return Err(err("second_stage", "non-finite readout weight or bias in adapter"));
+            }
+            readout.push(v);
+        }
         let readout_bias = readout.pop().unwrap_or(0.0);
 
         Ok(Self {
@@ -345,6 +409,7 @@ impl GraniteSecondStage {
     /// Attaches an `AM2C` v1 adapter to a directly loaded [`GraniteEmbedder`].
     pub fn from_embedder(embedder: Arc<GraniteEmbedder>, adapter: SecondStageAdapter) -> Result<Self, EmbedError> {
         adapter.verify_weights_hash(&embedder.space().weights_hash)?;
+        embedder.validate_second_stage_adapter(&adapter)?;
         Ok(Self {
             backbone: Backbone::Direct(embedder),
             adapter: Arc::new(adapter),
@@ -355,6 +420,13 @@ impl GraniteSecondStage {
     /// Attaches an `AM2C` v1 adapter to a [`ManagedEmbedder`] (supports idle unload/reload).
     pub fn from_managed(embedder: Arc<ManagedEmbedder>, adapter: SecondStageAdapter) -> Result<Self, EmbedError> {
         adapter.verify_weights_hash(&embedder.space().weights_hash)?;
+        let expected_dims = embedder.space().dims as usize;
+        if adapter.hidden != expected_dims {
+            return Err(err(
+                "second_stage",
+                format!("adapter hidden {} does not match embedder dims {expected_dims}", adapter.hidden),
+            ));
+        }
         Ok(Self {
             backbone: Backbone::Managed(embedder),
             adapter: Arc::new(adapter),
@@ -476,9 +548,53 @@ mod tests {
         extra.push(0);
         assert!(SecondStageAdapter::from_bytes(&extra).is_err());
         // Bad magic must fail closed.
-        let mut bad = bytes;
+        let mut bad = bytes.clone();
         bad[0] = b'X';
         assert!(SecondStageAdapter::from_bytes(&bad).is_err());
+
+        // Non-finite BF16 LoRA weight (NaN = 0x7fc0) must fail closed.
+        let mut nan_lora = bytes.clone();
+        nan_lora[HEADER_LEN..HEADER_LEN + 2].copy_from_slice(&0x7fc0u16.to_le_bytes());
+        assert!(SecondStageAdapter::from_bytes(&nan_lora).is_err());
+
+        // Non-finite F32 readout weight and bias must fail closed.
+        let mut nan_readout = bytes.clone();
+        let ro_bias_off = nan_readout.len() - 4;
+        nan_readout[ro_bias_off..].copy_from_slice(&f32::NAN.to_le_bytes());
+        assert!(SecondStageAdapter::from_bytes(&nan_readout).is_err());
+        let mut inf_readout = bytes;
+        let ro_w_off = inf_readout.len() - 8;
+        inf_readout[ro_w_off..ro_w_off + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
+        assert!(SecondStageAdapter::from_bytes(&inf_readout).is_err());
+    }
+
+    #[test]
+    fn rejects_malformed_huge_header_dims_without_oom() {
+        let mut header = Vec::with_capacity(HEADER_LEN);
+        header.extend_from_slice(MAGIC);
+        for v in [
+            VERSION,
+            8u32,
+            16u32,
+            0u32,
+            u32::MAX, // huge num_layers in an 80-byte buffer
+            4u32,
+            TARGET_WQKV,
+            2u32,
+            256u32,
+            64u32,
+            0u32,
+        ] {
+            header.extend_from_slice(&v.to_le_bytes());
+        }
+        header.extend_from_slice(&[0u8; 32]);
+        assert_eq!(header.len(), HEADER_LEN);
+        assert!(SecondStageAdapter::from_bytes(&header).is_err());
+
+        // Overflowing hidden*3 must also fail closed.
+        header[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        header[20..24].copy_from_slice(&1u32.to_le_bytes());
+        assert!(SecondStageAdapter::from_bytes(&header).is_err());
     }
 
     #[test]
@@ -597,6 +713,16 @@ mod tests {
         // Shared embedding weights must remain bit-identical after adapted passes.
         let emb_after = granite.embed_batch(&seqs, &crew).unwrap();
         assert_eq!(emb_before, emb_after);
+
+        // Startup dimension validation rejects mismatched hidden, intermediate, layer range, and num_states.
+        let bad_hidden = SecondStageAdapter::from_bytes(&build_test_adapter(h + 2, inter, 0, layers, 4, TARGET_WO, 2, hash)).unwrap();
+        assert!(granite.validate_adapter(&bad_hidden).is_err());
+        let bad_inter = SecondStageAdapter::from_bytes(&build_test_adapter(h, inter + 2, 0, layers, 4, TARGET_WO, 2, hash)).unwrap();
+        assert!(granite.validate_adapter(&bad_inter).is_err());
+        let bad_layers = SecondStageAdapter::from_bytes(&build_test_adapter(h, inter, 1, layers, 4, TARGET_WO, 2, hash)).unwrap();
+        assert!(granite.validate_adapter(&bad_layers).is_err());
+        let bad_states = SecondStageAdapter::from_bytes(&build_test_adapter(h, inter, 0, layers, 4, TARGET_WO, layers + 1, hash)).unwrap();
+        assert!(granite.validate_adapter(&bad_states).is_err());
 
         let _ = std::fs::remove_file(path);
     }

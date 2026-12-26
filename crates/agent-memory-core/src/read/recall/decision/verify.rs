@@ -566,7 +566,7 @@ fn neural_verify(
     // Keep only candidates within the top support margin before conflict/ambiguity checks so a
     // weak rank-#4/#5 distractor never overrides a high-confidence rank-#1 direct answer.
     let top_sup = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
-    let top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
+    let mut top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
         .into_iter()
         .filter(|(_, s)| s.support >= (top_sup - TOP_MARGIN).max(SUPPORT_FLOOR))
         .collect();
@@ -595,6 +595,76 @@ fn neural_verify(
                 snippets: vec![],
                 conflict: true,
             });
+        }
+    }
+
+    // Optional deeper 2nd-stage check (T-A678): re-reads only the top 1–3 candidates Stage 1 is
+    // about to return, running BEFORE pairwise `Conflict`/`Alternatives` so two Stage-1 false
+    // positives cannot bypass Stage 2. Falls back cleanly to unmodified Stage-1 candidates on
+    // tight budget, saturation, non-finite scores, or error.
+    if let Some(s2) = second_stage {
+        if !s2.ready() {
+            degraded.push("second_stage_unavailable".to_string());
+        } else if !has_budget(second_stage_budget_ms, deadline) {
+            degraded.push("second_stage_late".to_string());
+        } else if !top_mems.is_empty() {
+            let candidates: Vec<(&Memory, VerifierScores)> = top_mems.iter().take(3).copied().collect();
+            let texts: Vec<String> = candidates.iter().map(|(m, _)| format_memory(m, clock)).collect();
+            let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+            match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                    let mut kept: Vec<((&Memory, VerifierScores), f32, usize)> = candidates
+                        .into_iter()
+                        .zip(probs)
+                        .enumerate()
+                        .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
+                        .map(|(ord, (pair, p))| (pair, p, ord))
+                        .collect();
+                    kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+                    top_mems = kept.into_iter().map(|(pair, _, _)| pair).collect();
+                    if top_mems.is_empty() {
+                        if !context_mems.is_empty() {
+                            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
+                            *operator = Operator::Context;
+                            proof.review.result = ReviewResult::Context;
+                            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
+                        }
+                        proof.review.result = ReviewResult::NoWitness;
+                        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
+                    }
+                }
+                Ok(None) => degraded.push("second_stage_late".to_string()),
+                Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
+            }
+        } else if !supported_snips.is_empty() {
+            let candidates: Vec<(usize, &Snippet, VerifierScores)> = supported_snips.iter().take(2).copied().collect();
+            let texts: Vec<String> = candidates.iter().map(|(_, s, _)| format_snippet(s)).collect();
+            let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+            match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                    let mut kept: Vec<((usize, &Snippet, VerifierScores), f32, usize)> = candidates
+                        .into_iter()
+                        .zip(probs)
+                        .enumerate()
+                        .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
+                        .map(|(ord, (item, p))| (item, p, ord))
+                        .collect();
+                    kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+                    supported_snips = kept.into_iter().map(|(item, _, _)| item).collect();
+                    if supported_snips.is_empty() {
+                        if !context_mems.is_empty() {
+                            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
+                            *operator = Operator::Context;
+                            proof.review.result = ReviewResult::Context;
+                            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
+                        }
+                        proof.review.result = ReviewResult::NoWitness;
+                        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
+                    }
+                }
+                Ok(None) => degraded.push("second_stage_late".to_string()),
+                Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
+            }
         }
     }
 
@@ -637,66 +707,12 @@ fn neural_verify(
     }
 
     // Standard grounded answer: keep the top-margin supporting memory(s) and/or snippet(s).
-    let mut mems: Vec<&Memory> = top_mems.into_iter().take(3).map(|(m, _)| m).collect();
-    let mut snips: Vec<(usize, &Snippet)> = if mems.is_empty() {
+    let mems: Vec<&Memory> = top_mems.into_iter().take(3).map(|(m, _)| m).collect();
+    let snips: Vec<(usize, &Snippet)> = if mems.is_empty() {
         supported_snips.into_iter().take(2).map(|(i, s, _)| (i, s)).collect()
     } else {
         vec![]
     };
-
-    // Optional deeper 2nd-stage check (T-A678): re-reads only the 1–3 candidates Recall is about
-    // to return. Falls back cleanly to Stage 1 on tight budget, saturation, or error.
-    if let Some(s2) = second_stage {
-        if !s2.ready() {
-            degraded.push("second_stage_unavailable".to_string());
-        } else if !has_budget(second_stage_budget_ms, deadline) {
-            degraded.push("second_stage_late".to_string());
-        } else {
-            let texts: Vec<String> = if !mems.is_empty() {
-                mems.iter().map(|m| format_memory(m, clock)).collect()
-            } else {
-                snips.iter().map(|(_, s)| format_snippet(s)).collect()
-            };
-            let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
-            match s2.check_within(&s2_pairs, max_wait(deadline)) {
-                Ok(Some(probs)) if probs.len() == s2_pairs.len() => {
-                    if !mems.is_empty() {
-                        let mut kept: Vec<(&Memory, f32, usize)> = mems
-                            .into_iter()
-                            .zip(probs)
-                            .enumerate()
-                            .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
-                            .map(|(ord, (m, p))| (m, p, ord))
-                            .collect();
-                        kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
-                        mems = kept.into_iter().map(|(m, _, _)| m).collect();
-                    } else {
-                        let mut kept: Vec<((usize, &Snippet), f32, usize)> = snips
-                            .into_iter()
-                            .zip(probs)
-                            .enumerate()
-                            .filter(|(_, (_, p))| *p >= SECOND_STAGE_FLOOR)
-                            .map(|(ord, (s, p))| (s, p, ord))
-                            .collect();
-                        kept.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
-                        snips = kept.into_iter().map(|(s, _, _)| s).collect();
-                    }
-                    if mems.is_empty() && snips.is_empty() {
-                        if !context_mems.is_empty() {
-                            context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
-                            *operator = Operator::Context;
-                            proof.review.result = ReviewResult::Context;
-                            return found(Decision::Context(context_mems.into_iter().take(2).map(|(m, _)| m.rid).collect()));
-                        }
-                        proof.review.result = ReviewResult::NoWitness;
-                        return found(Decision::Abstain(AbstainReason::VerifierAbstain));
-                    }
-                }
-                Ok(None) => degraded.push("second_stage_late".to_string()),
-                Ok(Some(_)) | Err(_) => degraded.push("second_stage_unavailable".to_string()),
-            }
-        }
-    }
 
     *operator = Operator::Observation;
     proof.review.result = if mems.is_empty() {

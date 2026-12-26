@@ -35,6 +35,7 @@ import os
 import random
 import struct
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -384,6 +385,7 @@ def mine_stage1_weights(
     capacity on the exact false-positive near-misses that reach it at recall time."""
     from transformers import AutoTokenizer
 
+    import answerability as task
     from thinned import load as load_thinned
 
     tok = AutoTokenizer.from_pretrained(str(stage1_dir))
@@ -400,7 +402,7 @@ def mine_stage1_weights(
             max_length=160,
             return_tensors="pt",
         ).to(device)
-        probs = s1(**enc).logits.float().softmax(dim=-1)[:, 1].cpu().tolist()
+        probs = s1(**enc).logits.float().softmax(dim=-1)[:, task.SUPPORTS].cpu().tolist()
         for off, (p, (_, _, y)) in enumerate(zip(probs, chunk)):
             if y == 0 and p >= 0.25:
                 weights[start + off] = hard_neg_weight
@@ -540,16 +542,16 @@ def run_smoke_test() -> None:
         loss.backward()
         opt.step()
 
-    tmp_out = Path("/tmp/am2c_smoke_test.bin")
     fake_hash = hashlib.sha256(b"smoke").hexdigest()
-    payload = export_am2c(model, tmp_out, fake_hash, max_tokens=64, query_max_tokens=16)
+    with tempfile.TemporaryDirectory() as td:
+        tmp_out = Path(td) / "am2c_smoke_test.bin"
+        payload = export_am2c(model, tmp_out, fake_hash, max_tokens=64, query_max_tokens=16)
     magic, ver, h, inter, fl, nl, r, tmask, ns, mt, qmt, res, digest = struct.unpack("<4s11I32s", payload[:80])
     assert (magic, ver, h, inter, fl, nl, r, tmask, ns, mt, qmt, res) == (MAGIC, VERSION, 16, 32, 1, 3, 4, 3, 2, 64, 16, 0)
     assert digest.hex() == fake_hash
     expected_lora_elems = 3 * ((16 * 4 + 4 * 48) + (16 * 4 + 4 * 16))
     expected_len = 80 + expected_lora_elems * 2 + (2 * 16 + 1) * 4
     assert len(payload) == expected_len, f"{len(payload)} != {expected_len}"
-    tmp_out.unlink(missing_ok=True)
     print(f"SMOKE_TEST_OK: AM2C v1 ({len(payload)} bytes), loss={loss.item():.4f}", flush=True)
 
 
@@ -605,7 +607,9 @@ def main() -> None:
     tokenizer = AutoTokenizer.from_pretrained(args.base, **load_kwargs)
     encoder = AutoModel.from_pretrained(args.base, **load_kwargs)
     if args.grad_checkpoint and hasattr(encoder, "gradient_checkpointing_enable"):
-        encoder.gradient_checkpointing_enable()
+        encoder.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        if hasattr(encoder, "enable_input_require_grads"):
+            encoder.enable_input_require_grads()
 
     cls_id = tokenizer.cls_token_id if tokenizer.cls_token_id is not None else GRANITE_R2_CLS_ID
     sep_id = tokenizer.sep_token_id if tokenizer.sep_token_id is not None else GRANITE_R2_SEP_ID
@@ -647,6 +651,8 @@ def main() -> None:
         model.load_state_dict(ckpt["model"], strict=False)
         optimizer.load_state_dict(ckpt["optimizer"])
         scheduler.load_state_dict(ckpt["scheduler"])
+        if use_scaler and "scaler" in ckpt:
+            scaler.load_state_dict(ckpt["scaler"])
         start_epoch = ckpt["epoch"] + 1
         print(f"[resume] resumed from {args.checkpoint} at epoch {start_epoch}", flush=True)
 
@@ -654,6 +660,7 @@ def main() -> None:
     order = list(range(len(train_rows)))
     rng = random.Random(args.seed + 1)
     last_dev = {}
+    total_micro_batches = math.ceil(len(order) / args.batch)
     for epoch in range(start_epoch, args.epochs):
         model.train()
         rng.shuffle(order)
@@ -661,6 +668,8 @@ def main() -> None:
         n_batches = 0
         optimizer.zero_grad(set_to_none=True)
         for step_idx, start in enumerate(range(0, len(order), args.batch)):
+            window_start = (step_idx // args.grad_accum) * args.grad_accum
+            window_size = min(args.grad_accum, total_micro_batches - window_start)
             idxs = order[start : start + args.batch]
             seqs = [
                 encode_pair_ids(tokenizer, train_rows[i][0], train_rows[i][1], cls_id, sep_id, args.max_tokens, args.query_max_tokens)
@@ -672,16 +681,19 @@ def main() -> None:
             aim = y * (1.0 - 2.0 * args.label_smooth) + args.label_smooth
             with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
                 logits = model(ids, mask)
-                loss = (F.binary_cross_entropy_with_logits(logits, aim, reduction="none") * w).mean() / args.grad_accum
+                raw_loss = (F.binary_cross_entropy_with_logits(logits, aim, reduction="none") * w).mean()
+                loss = raw_loss / window_size
             scaler.scale(loss).backward()
-            total_loss += loss.item() * args.grad_accum
+            total_loss += raw_loss.item()
             n_batches += 1
             if (step_idx + 1) % args.grad_accum == 0 or start + args.batch >= len(order):
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_(model.trainable_params(), 1.0)
+                scale_before = scaler.get_scale() if use_scaler else 0.0
                 scaler.step(optimizer)
                 scaler.update()
-                scheduler.step()
+                if not use_scaler or scaler.get_scale() >= scale_before:
+                    scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
 
         last_dev = evaluate_dev(
@@ -695,11 +707,19 @@ def main() -> None:
         export_am2c(model, args.out, weights_hash, args.max_tokens, args.query_max_tokens)
         if args.checkpoint:
             args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
-            torch.save(
-                {"epoch": epoch, "model": {k: v for k, v in model.state_dict().items() if "encoder." not in k or ".a" in k or ".b" in k},
-                 "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict()},
-                args.checkpoint,
-            )
+            ckpt_payload = {
+                "epoch": epoch,
+                "model": {
+                    k: v
+                    for k, v in model.state_dict().items()
+                    if "encoder." not in k or k.endswith((".a", ".b"))
+                },
+                "optimizer": optimizer.state_dict(),
+                "scheduler": scheduler.state_dict(),
+            }
+            if use_scaler:
+                ckpt_payload["scaler"] = scaler.state_dict()
+            torch.save(ckpt_payload, args.checkpoint)
 
     meta_path = args.out.with_suffix(".json")
     meta_path.write_text(

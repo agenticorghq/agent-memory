@@ -325,15 +325,8 @@ impl Granite {
     /// Scores a ragged batch of unpadded `[CLS] q [SEP] m [SEP]` token-id sequences using the
     /// shared base weights plus runtime LoRA deltas from `adapter` (never mutating `self`).
     /// Returns calibrated answerability probabilities in `[0.0, 1.0]`.
-    pub(crate) fn score_batch_with_adapter(
-        self: &Arc<Self>,
-        seqs: &[&[u32]],
-        adapter: &Arc<SecondStageAdapter>,
-        crew: &Crew,
-    ) -> Result<Vec<f32>> {
-        if seqs.is_empty() {
-            return Ok(Vec::new());
-        }
+    /// Validates that `adapter` matches this loaded Granite model's dimensions and depth.
+    pub(crate) fn validate_adapter(&self, adapter: &SecondStageAdapter) -> Result<()> {
         let h = self.hidden();
         let Some(first) = self.layers.first() else {
             bail!("a model without layers");
@@ -346,11 +339,14 @@ impl Granite {
                 adapter.intermediate
             );
         }
-        if adapter.first_layer + adapter.num_layers > self.layers.len() {
+        let end_layer = adapter
+            .first_layer
+            .checked_add(adapter.num_layers)
+            .ok_or_else(|| candle_core::Error::Msg("adapter layer range overflow".into()))?;
+        if end_layer > self.layers.len() {
             bail!(
-                "adapter layers {}..{} exceed model depth {}",
+                "adapter layers {}..{end_layer} exceed model depth {}",
                 adapter.first_layer,
-                adapter.first_layer + adapter.num_layers,
                 self.layers.len()
             );
         }
@@ -361,6 +357,21 @@ impl Granite {
                 self.layers.len()
             );
         }
+        Ok(())
+    }
+
+    pub(crate) fn score_batch_with_adapter(
+        self: &Arc<Self>,
+        seqs: &[&[u32]],
+        adapter: &Arc<SecondStageAdapter>,
+        crew: &Crew,
+    ) -> Result<Vec<f32>> {
+        if seqs.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.validate_adapter(adapter)?;
+        let h = self.hidden();
+        let first = &self.layers[0];
         let mut spans: Vec<Range<usize>> = Vec::with_capacity(seqs.len());
         let mut flat_ids: Vec<u32> = Vec::new();
         for &seq in seqs {

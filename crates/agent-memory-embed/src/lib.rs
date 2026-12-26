@@ -241,6 +241,11 @@ impl GraniteEmbedder {
         self.encode(batch, &self.background_crew)
     }
 
+    /// Validates that `adapter` matches the loaded Granite model dimensions and depth.
+    pub(crate) fn validate_second_stage_adapter(&self, adapter: &second_stage::SecondStageAdapter) -> Result<(), EmbedError> {
+        self.model.validate_adapter(adapter).map_err(|x| e("second_stage", x))
+    }
+
     /// Scores `(query, memory)` pairs using the shared Granite encoder plus a runtime LoRA
     /// [`second_stage::SecondStageAdapter`], without mutating embedding weights.
     pub fn score_second_stage(
@@ -270,10 +275,16 @@ impl GraniteEmbedder {
             ids.push(self.sep_id);
             seqs.push(ids);
         }
-        let slices: Vec<&[u32]> = seqs.iter().map(Vec::as_slice).collect();
-        self.model
-            .score_batch_with_adapter(&slices, adapter, &self.query_crew)
-            .map_err(|x| e("second_stage forward", x))
+        let mut out = Vec::with_capacity(seqs.len());
+        for chunk in seqs.chunks(self.max_batch) {
+            let slices: Vec<&[u32]> = chunk.iter().map(Vec::as_slice).collect();
+            out.extend(
+                self.model
+                    .score_batch_with_adapter(&slices, adapter, &self.query_crew)
+                    .map_err(|x| e("second_stage forward", x))?,
+            );
+        }
+        Ok(out)
     }
 
     fn encode(&self, batch: &[Vec<u32>], crew: &Crew) -> Result<Vec<Vec<f32>>, EmbedError> {
