@@ -127,6 +127,8 @@ pub struct SessionInfo {
     pub memories: u64,
     #[prost(uint64, tag = "11")]
     pub episodes: u64,
+    #[prost(string, optional, tag = "12")]
+    pub sketch: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for SessionInfo {
     const NAME: &'static str = "SessionInfo";
@@ -347,6 +349,8 @@ pub struct Episode {
     pub purged: bool,
     #[prost(uint32, tag = "9")]
     pub total_messages: u32,
+    #[prost(string, optional, tag = "10")]
+    pub sketch: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for Episode {
     const NAME: &'static str = "Episode";
@@ -610,6 +614,8 @@ pub struct RecallInput {
     pub anchors: ::prost::alloc::vec::Vec<FileAnchor>,
     #[prost(uint64, optional, tag = "11")]
     pub known_at_revision: ::core::option::Option<u64>,
+    #[prost(bool, tag = "12")]
+    pub oneline: bool,
 }
 impl ::prost::Name for RecallInput {
     const NAME: &'static str = "RecallInput";
@@ -619,6 +625,27 @@ impl ::prost::Name for RecallInput {
     }
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.RecallInput".into()
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FramingTurn {
+    #[prost(string, tag = "1")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub label: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "3")]
+    pub seq: u32,
+    #[prost(string, tag = "4")]
+    pub text: ::prost::alloc::string::String,
+}
+impl ::prost::Name for FramingTurn {
+    const NAME: &'static str = "FramingTurn";
+    const PACKAGE: &'static str = "agentmemory.v1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "agentmemory.v1.FramingTurn".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/agentmemory.v1.FramingTurn".into()
     }
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -635,6 +662,8 @@ pub struct EvidenceSnippet {
     pub score: f32,
     #[prost(string, tag = "6")]
     pub text: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag = "7")]
+    pub framing: ::prost::alloc::vec::Vec<FramingTurn>,
 }
 impl ::prost::Name for EvidenceSnippet {
     const NAME: &'static str = "EvidenceSnippet";
@@ -865,30 +894,4 @@ impl ::prost::Name for AboutRelationship {
     fn type_url() -> ::prost::alloc::string::String {
         "/agentmemory.v1.AboutRelationship".into()
     }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct SourceProjection {
-    #[prost(message, optional, tag = "1")]
-    pub source: ::core::option::Option<Source>,
-    #[prost(message, repeated, tag = "2")]
-    pub memories: ::prost::alloc::vec::Vec<AboutItem>,
-}
-impl ::prost::Name for SourceProjection {
-    const NAME: &'static str = "SourceProjection";
-    const PACKAGE: &'static str = "agentmemory.v1";
-    fn full_name() -> ::prost::alloc::string::String {
-        "agentmemory.v1.SourceProjection".into()
-    }
-    fn type_url() -> ::prost::alloc::string::String {
-        "/agentmemory.v1.SourceProjection".into()
-    }
-}
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct AboutSources {
-    #[prost(message, repeated, tag = "1")]
-    pub items: ::prost::alloc::vec::Vec<SourceProjection>,
-    #[prost(uint32, tag = "2")]
-    pub total: u32,
-    #[prost(string, optional, tag = "3")]
-    pub next_cursor: ::core::option::Option<::prost::alloc::string::String>,
 }

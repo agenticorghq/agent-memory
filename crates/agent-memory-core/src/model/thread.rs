@@ -165,6 +165,7 @@ impl SessionInfo {
             last_seen_at: Some(agent_memory_proto::time::ms_timestamp(self.last_seen_at)),
             memories: self.memories,
             episodes: self.episodes,
+            sketch: None,
         }
     }
 

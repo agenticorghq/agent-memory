@@ -23,6 +23,7 @@ pub const SECTIONS: &[&str] = &[
     "RELATIONSHIP (yours)",
     "EVENTS",
     "EPISODES",
+    "SKETCH",
     "LESSONS",
     "PREFERENCES",
     "SOURCES",

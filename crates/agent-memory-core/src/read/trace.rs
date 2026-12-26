@@ -207,6 +207,7 @@ pub fn episode_out(
         messages: out,
         purged: false,
         total_messages: total,
+        sketch: None,
     };
     Ok(Some((w, ep)))
 }

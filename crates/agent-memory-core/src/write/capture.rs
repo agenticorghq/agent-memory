@@ -19,7 +19,7 @@ use crate::error::ApiError;
 use crate::model::enums::{Stage, Trust};
 use crate::model::thread::message_hash;
 use crate::model::{short_ref, RefKind};
-use crate::redact::redact;
+use crate::redact::{elide_base64_data_uris, redact};
 use crate::runtime::lanes::Priority;
 use crate::sanitize::sanitize;
 use crate::storage::*;
@@ -135,7 +135,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 message_authors.push((j as u32, AuthorRef::new(ctx, a, &format!("{field}.author"))?));
             }
             let source = message_trust(&m.role, m.source, connection).map_err(|x| x.field(format!("{field}.role")))?;
-            let text = sanitize(&redact(&m.text).text);
+            let elided = elide_base64_data_uris(&m.text);
+            let text = sanitize(&redact(&elided).text);
             stored_bytes = stored_bytes.checked_add(text.len()).ok_or_else(|| episode_size_error(i))?;
             if stored_bytes > MAX_BYTES {
                 return Err(episode_size_error(i));

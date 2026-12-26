@@ -163,6 +163,8 @@ pub struct Engine {
     pub(crate) query_vectors: QueryVectors,
     /// Only stable agent-wide candidates. Never retain a profile, task or delivered brief.
     pub(crate) brief_cache: crate::read::brief::Cache,
+    /// Bounded cache for immutable zero-LLM episode/session sketches (keyed by privacy epoch).
+    pub(crate) sketch_cache: crate::read::sketch::SketchCache,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
     /// Weak seeds: the entities each session's recent calls touched (recall §2.3).
@@ -215,6 +217,7 @@ impl Engine {
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             brief_cache: Default::default(),
+            sketch_cache: Default::default(),
             context_sessions: Mutex::new(Default::default()),
             focus: Default::default(),
             side_effects: Default::default(),
@@ -557,6 +560,7 @@ impl Engine {
         self.forget_query_vectors(agent);
         self.codes.forget(agent);
         self.brief_cache.forget(agent);
+        self.sketch_cache.forget(agent);
         self.focus.forget(agent);
         self.side_effects.discard(agent);
         if let Ok(mut sessions) = self.context_sessions.lock() {
