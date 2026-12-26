@@ -132,6 +132,7 @@ enum Stage2Behavior {
 struct MockSecondStage {
     behavior: Stage2Behavior,
     calls: AtomicUsize,
+    total_pairs: AtomicUsize,
 }
 
 impl MockSecondStage {
@@ -139,6 +140,7 @@ impl MockSecondStage {
         Arc::new(Self {
             behavior,
             calls: AtomicUsize::new(0),
+            total_pairs: AtomicUsize::new(0),
         })
     }
 }
@@ -149,6 +151,7 @@ impl SecondStageChecker for MockSecondStage {
     }
     fn check(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<f32>, EmbedError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        self.total_pairs.fetch_add(pairs.len(), Ordering::SeqCst);
         Ok(pairs
             .iter()
             .map(|(_, text)| match self.behavior {
@@ -455,4 +458,110 @@ fn second_stage_skips_when_comparison_pair_is_already_verified() {
     assert_eq!(out.answer_status.as_deref(), Some("answerable"));
     assert_eq!(s2.calls.load(Ordering::SeqCst), 0);
     assert!(!degraded.iter().any(|d| d.starts_with("second_stage")));
+}
+
+struct SubstringSupportVerifier {
+    needle: &'static str,
+    match_support: f32,
+    other_support: f32,
+}
+
+impl Verifier for SubstringSupportVerifier {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Ok(pairs
+            .iter()
+            .map(|(_, b)| {
+                let p = if b.contains(self.needle) {
+                    self.match_support
+                } else {
+                    self.other_support
+                };
+                VerifierScores {
+                    support: p,
+                    absent: 1.0 - p,
+                    ..Default::default()
+                }
+            })
+            .collect())
+    }
+}
+
+#[test]
+fn second_stage_skips_near_certain_stage1_confirmations() {
+    // Symmetric upper-tail skip: Stage 1 is near-certain (0.9995 > SECOND_STAGE_MAX_P1 0.999),
+    // so Stage 2 is skipped to save CPU while keeping the answerable decision.
+    let s2 = MockSecondStage::new(Stage2Behavior::RejectAll);
+    let engine = setup_engine_with_verifier(true, Arc::new(FixedSupportVerifier(0.9995)), s2.clone());
+    let (out, _) = recall(&engine, "How big is Elena's discount?");
+    assert_eq!(s2.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+}
+
+#[test]
+fn second_stage_skips_upper_tail_while_fusing_borderline_candidate() {
+    // Candidate 1 ("five percent") has p1 = 0.9995 (> SECOND_STAGE_MAX_P1) and skips Stage 2.
+    // Candidate 2 ("without asking") has borderline p1 = 0.60 and still runs through Stage 2,
+    // where p2 = 0.12 fuses below 0.50 and rejects it.
+    let verifier = Arc::new(SubstringSupportVerifier {
+        needle: "five percent",
+        match_support: 0.9995,
+        other_support: 0.60,
+    });
+    let s2 = MockSecondStage::new(Stage2Behavior::ConfirmSubstring("five percent"));
+    let engine = setup_engine_with_verifier(true, verifier, s2.clone());
+    let (out, _) = recall(&engine, "How big is Elena's discount?");
+    assert_eq!(s2.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(s2.total_pairs.load(Ordering::SeqCst), 1);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    assert!(!out.memories.is_empty());
+    assert!(out.memories[0].text.contains("five percent"));
+}
+
+#[test]
+fn second_stage_batches_memories_and_snippets_in_single_call() {
+    // When both Stage-1 memories and Stage-1 snippets are present, Stage 2 evaluates both
+    // pools in a single batched `check_within` call rather than two separate forward passes.
+    let s2 = MockSecondStage::new(Stage2Behavior::ConfirmSubstring("five percent"));
+    let engine = setup_engine(true, s2.clone());
+    let _: (CaptureOutput, _) = call(
+        &engine,
+        "Capture",
+        CaptureInput {
+            events: vec![CaptureEvent {
+                event: Some(capture_event::Event::Episode(EpisodeEvent {
+                    messages: vec![CapturedMessage {
+                        role: "user".into(),
+                        author: Some(Author {
+                            identity: Some("people:elena".into()),
+                            name: "Elena".into(),
+                            kind: "person".into(),
+                        }),
+                        text: "I confirmed Elena's discount is five percent on enterprise deals.".into(),
+                        ..Default::default()
+                    }],
+                })),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+    );
+
+    let (out, degraded) = recall(&engine, "How big is Elena's discount?");
+    assert_eq!(
+        s2.calls.load(Ordering::SeqCst),
+        1,
+        "memory + snippet pools must share one batched Stage-2 call"
+    );
+    assert_eq!(
+        s2.total_pairs.load(Ordering::SeqCst),
+        3,
+        "expected 2 memories + 1 snippet in the single batch"
+    );
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    assert!(!degraded.iter().any(|d| d.starts_with("second_stage")));
+    assert!(!out.memories.is_empty());
+    assert!(out.memories[0].text.contains("five percent"));
 }

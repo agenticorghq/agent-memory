@@ -34,6 +34,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, SecondStageChecker};
+use pulp::{Arch, Simd, WithSimd};
 
 use crate::managed::ManagedEmbedder;
 use crate::word_emb::err;
@@ -65,29 +66,159 @@ pub(crate) struct LoraPair {
     pub b: Vec<f32>,
 }
 
-impl LoraPair {
-    /// Computes `out[t, o] += sum_r (sum_i x[t, i] * A[i, r]) * B[r, o]` for `tokens` rows.
-    pub(crate) fn add_to(&self, x: &[f32], tokens: usize, out: &mut [f32]) {
-        debug_assert_eq!(x.len(), tokens * self.in_dim);
-        debug_assert_eq!(out.len(), tokens * self.out_dim);
-        let mut mid = vec![0.0f32; self.rank];
-        for t in 0..tokens {
-            let x_row = &x[t * self.in_dim..(t + 1) * self.in_dim];
-            mid.fill(0.0);
-            for (i, &xv) in x_row.iter().enumerate() {
-                let a_row = &self.a[i * self.rank..(i + 1) * self.rank];
-                for (m, &av) in mid.iter_mut().zip(a_row) {
-                    *m += xv * av;
+#[inline(always)]
+fn axpy_simd<S: Simd>(simd: S, scale: f32, src: &[f32], dst: &mut [f32]) {
+    let s = simd.splat_f32s(scale);
+    let (src_v, src_rem) = S::as_simd_f32s(src);
+    let (dst_v, dst_rem) = S::as_mut_simd_f32s(dst);
+    for (d, &v) in dst_v.iter_mut().zip(src_v) {
+        *d = simd.mul_add_f32s(s, v, *d);
+    }
+    for (d, &v) in dst_rem.iter_mut().zip(src_rem) {
+        *d = scale.mul_add(v, *d);
+    }
+}
+
+struct ProjectA<'a> {
+    x: &'a [f32],
+    a: &'a [f32],
+    mid: &'a mut [f32],
+    tokens: usize,
+    in_dim: usize,
+    rank: usize,
+}
+
+impl WithSimd for ProjectA<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, simd: S) {
+        let rank = self.rank;
+        let in_dim = self.in_dim;
+        for t in 0..self.tokens {
+            let x_row = &self.x[t * in_dim..(t + 1) * in_dim];
+            let m_row = &mut self.mid[t * rank..(t + 1) * rank];
+            let (dst_v, dst_rem) = S::as_mut_simd_f32s(m_row);
+            match (dst_v.len(), dst_rem.is_empty()) {
+                (1, true) => {
+                    let mut a0 = simd.splat_f32s(0.0);
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        let s = simd.splat_f32s(xv);
+                        let (src_v, _) = S::as_simd_f32s(&self.a[i * rank..(i + 1) * rank]);
+                        a0 = simd.mul_add_f32s(s, src_v[0], a0);
+                    }
+                    dst_v[0] = a0;
                 }
-            }
-            let out_row = &mut out[t * self.out_dim..(t + 1) * self.out_dim];
-            for (r, &mv) in mid.iter().enumerate() {
-                let b_row = &self.b[r * self.out_dim..(r + 1) * self.out_dim];
-                for (o, &bv) in out_row.iter_mut().zip(b_row) {
-                    *o += mv * bv;
+                (2, true) => {
+                    let mut a0 = simd.splat_f32s(0.0);
+                    let mut a1 = simd.splat_f32s(0.0);
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        let s = simd.splat_f32s(xv);
+                        let (src_v, _) = S::as_simd_f32s(&self.a[i * rank..(i + 1) * rank]);
+                        a0 = simd.mul_add_f32s(s, src_v[0], a0);
+                        a1 = simd.mul_add_f32s(s, src_v[1], a1);
+                    }
+                    dst_v[0] = a0;
+                    dst_v[1] = a1;
+                }
+                (4, true) => {
+                    let mut a0 = simd.splat_f32s(0.0);
+                    let mut a1 = simd.splat_f32s(0.0);
+                    let mut a2 = simd.splat_f32s(0.0);
+                    let mut a3 = simd.splat_f32s(0.0);
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        let s = simd.splat_f32s(xv);
+                        let (src_v, _) = S::as_simd_f32s(&self.a[i * rank..(i + 1) * rank]);
+                        a0 = simd.mul_add_f32s(s, src_v[0], a0);
+                        a1 = simd.mul_add_f32s(s, src_v[1], a1);
+                        a2 = simd.mul_add_f32s(s, src_v[2], a2);
+                        a3 = simd.mul_add_f32s(s, src_v[3], a3);
+                    }
+                    dst_v[0] = a0;
+                    dst_v[1] = a1;
+                    dst_v[2] = a2;
+                    dst_v[3] = a3;
+                }
+                _ => {
+                    for (i, &xv) in x_row.iter().enumerate() {
+                        axpy_simd(simd, xv, &self.a[i * rank..(i + 1) * rank], m_row);
+                    }
                 }
             }
         }
+    }
+}
+
+struct AddMidToSlice<'a> {
+    mid: &'a [f32],
+    b: &'a [f32],
+    out: &'a mut [f32],
+    tokens: usize,
+    rank: usize,
+    out_dim: usize,
+    col_start: usize,
+    width: usize,
+    valid: usize,
+}
+
+impl WithSimd for AddMidToSlice<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, simd: S) {
+        for t in 0..self.tokens {
+            let mid_row = &self.mid[t * self.rank..(t + 1) * self.rank];
+            let out_row = &mut self.out[t * self.width..t * self.width + self.valid];
+            for (r, &mv) in mid_row.iter().enumerate() {
+                let b_base = r * self.out_dim + self.col_start;
+                axpy_simd(simd, mv, &self.b[b_base..b_base + self.valid], out_row);
+            }
+        }
+    }
+}
+
+struct AddMidToGluSlice<'a> {
+    mid: &'a [f32],
+    b: &'a [f32],
+    act_out: &'a mut [f32],
+    gate_out: &'a mut [f32],
+    tokens: usize,
+    rank: usize,
+    out_dim: usize,
+    col_start: usize,
+    width: usize,
+    inter: usize,
+    valid: usize,
+}
+
+impl WithSimd for AddMidToGluSlice<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn with_simd<S: Simd>(self, simd: S) {
+        for t in 0..self.tokens {
+            let mid_row = &self.mid[t * self.rank..(t + 1) * self.rank];
+            let act_row = &mut self.act_out[t * self.width..t * self.width + self.valid];
+            let gate_row = &mut self.gate_out[t * self.width..t * self.width + self.valid];
+            for (r, &mv) in mid_row.iter().enumerate() {
+                let b_base = r * self.out_dim;
+                let b_act = &self.b[b_base + self.col_start..b_base + self.col_start + self.valid];
+                let b_gate = &self.b[b_base + self.inter + self.col_start..b_base + self.inter + self.col_start + self.valid];
+                axpy_simd(simd, mv, b_act, act_row);
+                axpy_simd(simd, mv, b_gate, gate_row);
+            }
+        }
+    }
+}
+
+impl LoraPair {
+    /// Computes `out[t, o] += sum_r (sum_i x[t, i] * A[i, r]) * B[r, o]` for `tokens` rows.
+    #[cfg(test)]
+    pub(crate) fn add_to(&self, x: &[f32], tokens: usize, out: &mut [f32]) {
+        debug_assert_eq!(x.len(), tokens * self.in_dim);
+        debug_assert_eq!(out.len(), tokens * self.out_dim);
+        let mid = self.project_a(x, tokens);
+        self.add_mid_to_slice(&mid, tokens, 0, self.out_dim, out);
     }
 
     /// Computes `mid[t, r] = sum_i x[t, i] * A[i, r]` (`[tokens, rank]`) once per layer so
@@ -95,17 +226,38 @@ impl LoraPair {
     pub(crate) fn project_a(&self, x: &[f32], tokens: usize) -> Vec<f32> {
         debug_assert_eq!(x.len(), tokens * self.in_dim);
         let mut mid = vec![0.0f32; tokens * self.rank];
-        for t in 0..tokens {
-            let x_row = &x[t * self.in_dim..(t + 1) * self.in_dim];
-            let m_row = &mut mid[t * self.rank..(t + 1) * self.rank];
-            for (i, &xv) in x_row.iter().enumerate() {
-                let a_row = &self.a[i * self.rank..(i + 1) * self.rank];
-                for (m, &av) in m_row.iter_mut().zip(a_row) {
-                    *m += xv * av;
-                }
-            }
-        }
+        Arch::new().dispatch(ProjectA {
+            x,
+            a: &self.a,
+            mid: &mut mid,
+            tokens,
+            in_dim: self.in_dim,
+            rank: self.rank,
+        });
         mid
+    }
+
+    /// Adds a column slice `[col_start .. col_start + width)` from precomputed `mid = x @ A`
+    /// (`[tokens, rank]`) directly into `out` (`[tokens, width]`) so `Crew` can parallelize
+    /// `wqkv`/`wo`/`mlp_wo` LoRA across threads without repeating `x @ A`.
+    pub(crate) fn add_mid_to_slice(&self, mid: &[f32], tokens: usize, col_start: usize, width: usize, out: &mut [f32]) {
+        debug_assert_eq!(mid.len(), tokens * self.rank);
+        debug_assert_eq!(out.len(), tokens * width);
+        let valid = width.min(self.out_dim.saturating_sub(col_start));
+        if valid == 0 {
+            return;
+        }
+        Arch::new().dispatch(AddMidToSlice {
+            mid,
+            b: &self.b,
+            out,
+            tokens,
+            rank: self.rank,
+            out_dim: self.out_dim,
+            col_start,
+            width,
+            valid,
+        });
     }
 
     /// Adds a column slice `[col_start .. col_start + width)` of a fused GLU `[act | gate]`
@@ -131,20 +283,19 @@ impl LoraPair {
         if valid == 0 {
             return;
         }
-        for t in 0..tokens {
-            let mid_row = &mid[t * self.rank..(t + 1) * self.rank];
-            let act_row = &mut act_out[t * width..t * width + valid];
-            let gate_row = &mut gate_out[t * width..t * width + valid];
-            for (r, &mv) in mid_row.iter().enumerate() {
-                let b_base = r * self.out_dim;
-                let b_act = &self.b[b_base + col_start..b_base + col_start + valid];
-                let b_gate = &self.b[b_base + inter + col_start..b_base + inter + col_start + valid];
-                for j in 0..valid {
-                    act_row[j] += mv * b_act[j];
-                    gate_row[j] += mv * b_gate[j];
-                }
-            }
-        }
+        Arch::new().dispatch(AddMidToGluSlice {
+            mid,
+            b: &self.b,
+            act_out,
+            gate_out,
+            tokens,
+            rank: self.rank,
+            out_dim: self.out_dim,
+            col_start,
+            width,
+            inter,
+            valid,
+        });
     }
 
     /// Convenience wrapper computing `mid = x @ A` and applying [`Self::add_mid_to_glu_slice`].

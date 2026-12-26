@@ -49,6 +49,10 @@ const SECOND_STAGE_LOGIT_WEIGHT: f32 = 0.50;
 /// `fused_open_w050` (`logit(0.001) = -6.91`, requiring `p2 >= 0.999` to flip). Skips Stage 2
 /// on obvious Stage-1 abstentions to keep CPU latency well inside budget.
 const SECOND_STAGE_MIN_P1: f32 = 0.001;
+/// Symmetric upper-tail skip for Stage 2 under `fused_open_w050` (`logit(0.999) = +6.91`,
+/// requiring `p2 <= 0.001` to flip). Skips Stage 2 on near-certain Stage-1 confirmations while
+/// keeping borderline candidates in the same pool on the exact Stage-2 fusion path.
+const SECOND_STAGE_MAX_P1: f32 = 0.999;
 /// Probability clamp matching Python `_safe_logit(p, eps=1e-6)`.
 const LOGIT_EPS: f64 = 1e-6;
 /// Content terms that make a label a phrase: long enough to match by meaning, not only by words.
@@ -498,11 +502,13 @@ fn neural_verify(
 
     // Optional deeper 2nd-stage check (T-A678, `fused_open_w050`): fuses Stage-1 and Stage-2
     // log-odds (`0.50 * logit(p1) + 0.50 * logit(p2) >= 0.0`, i.e. `fused >= SECOND_STAGE_FLOOR`)
-    // on the top 1–3 candidates with `p1 >= SECOND_STAGE_MIN_P1`. Skipped when `best_cmp` already
-    // settled a temporal comparison pair. Running before `Conflict` / `Alternatives` /
-    // `Corroborated` lets Stage 2 both reject Stage-1 near-miss false positives AND rescue
-    // borderline Stage-1 false negatives without additive FN loss. Falls back cleanly to
-    // unmodified Stage-1 scores on tight budget, saturation, non-finite outputs, or error.
+    // on the top 1–3 memory candidates (and top 1–2 snippet candidates when needed) with
+    // `SECOND_STAGE_MIN_P1 <= p1 <= SECOND_STAGE_MAX_P1`. Candidates with `p1 > SECOND_STAGE_MAX_P1`
+    // are symmetric upper-tail confirmations and skip Stage-2 inference directly. Skipped when
+    // `best_cmp` already settled a temporal comparison pair. Running before `Conflict` /
+    // `Alternatives` / `Corroborated` lets Stage 2 both reject Stage-1 near-miss false positives
+    // AND rescue borderline Stage-1 false negatives without additive FN loss. Falls back cleanly
+    // to unmodified Stage-1 scores on tight budget, saturation, non-finite outputs, or error.
     if let Some(s2) = second_stage.filter(|_| best_cmp.is_none()) {
         if !s2.ready() {
             degraded.push("second_stage_unavailable".to_string());
@@ -519,90 +525,147 @@ fn neural_verify(
                 .collect();
             mem_pool.sort_by(|a, b| b.2.support.total_cmp(&a.2.support).then(a.0.cmp(&b.0)));
             mem_pool.truncate(3);
+            let has_mem_pool = !mem_pool.is_empty();
+            let (mem_auto, mem_check): (Vec<_>, Vec<_>) = mem_pool.into_iter().partition(|(_, _, sc)| sc.support > SECOND_STAGE_MAX_P1);
 
-            if !mem_pool.is_empty() {
-                let texts: Vec<String> = mem_pool.iter().map(|(_, m, _)| format_memory(m, clock)).collect();
-                let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
-                match s2.check_within(&s2_pairs, max_wait(deadline)) {
-                    Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
-                        let mut fused_mems: Vec<(usize, &Memory, VerifierScores)> = mem_pool
-                            .into_iter()
-                            .zip(probs)
-                            .filter_map(|((ord, m, mut sc), p2)| {
-                                let fused = fused_support(sc.support, p2);
-                                if fused >= SECOND_STAGE_FLOOR {
-                                    sc.support = fused;
-                                    Some((ord, m, sc))
-                                } else {
-                                    None
-                                }
-                            })
-                            .collect();
-                        fused_mems.sort_by(|a, b| b.2.support.total_cmp(&a.2.support).then(a.0.cmp(&b.0)));
-                        supported_mems = fused_mems.into_iter().map(|(_, m, sc)| (m, sc)).collect();
-                    }
-                    Ok(None) => {
-                        degraded.push("second_stage_late".to_string());
-                        s2_degraded = true;
-                    }
-                    Ok(Some(_)) | Err(_) => {
-                        degraded.push("second_stage_unavailable".to_string());
-                        s2_degraded = true;
-                    }
-                }
-            }
-
-            // Fuse snippets when either no memory survived Stage 2 OR Stage-1 snippets are present
-            // (so `Decision::Corroborated` cannot pair a Stage-2 memory with an unverified snippet).
-            let check_snips = !s2_degraded && (supported_mems.is_empty() || !supported_snips.is_empty());
-            if check_snips {
-                let mut snip_pool: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_cands
+            let build_snip_pool = || {
+                let mut pool: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_cands
                     .iter()
                     .enumerate()
                     .zip(&scores[snip_start..hop_start])
                     .filter(|(_, &sc)| sc.support >= SECOND_STAGE_MIN_P1)
                     .map(|((ord, &(idx, s)), &sc)| (ord, idx, s, sc))
                     .collect();
-                snip_pool.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
-                snip_pool.truncate(2);
+                pool.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
+                pool.truncate(2);
+                pool
+            };
 
-                if !snip_pool.is_empty() {
-                    if !has_budget(second_stage_budget_ms, deadline) {
-                        degraded.push("second_stage_late".to_string());
-                        if !supported_mems.is_empty() {
-                            supported_snips.clear();
+            fn finalize_mems<'a>(
+                auto: Vec<(usize, &'a Memory, VerifierScores)>,
+                checked: Vec<(usize, &'a Memory, VerifierScores)>,
+                probs: &[f32],
+            ) -> Vec<(&'a Memory, VerifierScores)> {
+                let mut fused_mems = auto;
+                for ((ord, m, mut sc), &p2) in checked.into_iter().zip(probs) {
+                    let fused = fused_support(sc.support, p2);
+                    if fused >= SECOND_STAGE_FLOOR {
+                        sc.support = fused;
+                        fused_mems.push((ord, m, sc));
+                    }
+                }
+                fused_mems.sort_by(|a, b| b.2.support.total_cmp(&a.2.support).then(a.0.cmp(&b.0)));
+                fused_mems.into_iter().map(|(_, m, sc)| (m, sc)).collect()
+            }
+
+            fn finalize_snips<'a>(
+                auto: Vec<(usize, usize, &'a Snippet, VerifierScores)>,
+                checked: Vec<(usize, usize, &'a Snippet, VerifierScores)>,
+                probs: &[f32],
+            ) -> Vec<(usize, &'a Snippet, VerifierScores)> {
+                let mut fused_snips = auto;
+                for ((ord, idx, s, mut sc), &p2) in checked.into_iter().zip(probs) {
+                    let fused = fused_support(sc.support, p2);
+                    if fused >= SECOND_STAGE_FLOOR {
+                        sc.support = fused;
+                        fused_snips.push((ord, idx, s, sc));
+                    }
+                }
+                fused_snips.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
+                fused_snips.into_iter().map(|(_, idx, s, sc)| (idx, s, sc)).collect()
+            }
+
+            // When Stage-1 snippets are already present, batch memory + snippet checks into a
+            // single Stage-2 forward pass so `Decision::Corroborated` never pairs a Stage-2
+            // memory with an unverified snippet and we avoid two separate encoder calls.
+            if !supported_snips.is_empty() {
+                let snip_pool = build_snip_pool();
+                let has_snip_pool = !snip_pool.is_empty();
+                let (snip_auto, snip_check): (Vec<_>, Vec<_>) =
+                    snip_pool.into_iter().partition(|(_, _, _, sc)| sc.support > SECOND_STAGE_MAX_P1);
+
+                let mem_check_len = mem_check.len();
+                let total_check = mem_check_len + snip_check.len();
+                if total_check == 0 {
+                    if has_mem_pool {
+                        supported_mems = finalize_mems(mem_auto, Vec::new(), &[]);
+                    }
+                    if has_snip_pool {
+                        supported_snips = finalize_snips(snip_auto, Vec::new(), &[]);
+                    }
+                } else {
+                    let mut s2_pairs: Vec<(&str, &str)> = Vec::with_capacity(total_check);
+                    for (ord, _, _) in &mem_check {
+                        s2_pairs.push((plan.query, formatted[*ord].as_str()));
+                    }
+                    for (ord, _, _, _) in &snip_check {
+                        s2_pairs.push((plan.query, formatted[snip_start + *ord].as_str()));
+                    }
+                    match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                        Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                            let (mem_probs, snip_probs) = probs.split_at(mem_check_len);
+                            if has_mem_pool {
+                                supported_mems = finalize_mems(mem_auto, mem_check, mem_probs);
+                            }
+                            if has_snip_pool {
+                                supported_snips = finalize_snips(snip_auto, snip_check, snip_probs);
+                            }
                         }
+                        Ok(None) => {
+                            degraded.push("second_stage_late".to_string());
+                        }
+                        Ok(Some(_)) | Err(_) => {
+                            degraded.push("second_stage_unavailable".to_string());
+                        }
+                    }
+                }
+            } else {
+                if has_mem_pool {
+                    if mem_check.is_empty() {
+                        supported_mems = finalize_mems(mem_auto, Vec::new(), &[]);
                     } else {
-                        let texts: Vec<String> = snip_pool.iter().map(|(_, _, s, _)| format_snippet(s)).collect();
-                        let s2_pairs: Vec<(&str, &str)> = texts.iter().map(|t| (plan.query, t.as_str())).collect();
+                        let s2_pairs: Vec<(&str, &str)> =
+                            mem_check.iter().map(|(ord, _, _)| (plan.query, formatted[*ord].as_str())).collect();
                         match s2.check_within(&s2_pairs, max_wait(deadline)) {
                             Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
-                                let mut fused_snips: Vec<(usize, usize, &Snippet, VerifierScores)> = snip_pool
-                                    .into_iter()
-                                    .zip(probs)
-                                    .filter_map(|((ord, idx, s, mut sc), p2)| {
-                                        let fused = fused_support(sc.support, p2);
-                                        if fused >= SECOND_STAGE_FLOOR {
-                                            sc.support = fused;
-                                            Some((ord, idx, s, sc))
-                                        } else {
-                                            None
-                                        }
-                                    })
-                                    .collect();
-                                fused_snips.sort_by(|a, b| b.3.support.total_cmp(&a.3.support).then(a.0.cmp(&b.0)));
-                                supported_snips = fused_snips.into_iter().map(|(_, idx, s, sc)| (idx, s, sc)).collect();
+                                supported_mems = finalize_mems(mem_auto, mem_check, &probs);
                             }
                             Ok(None) => {
                                 degraded.push("second_stage_late".to_string());
-                                if !supported_mems.is_empty() {
-                                    supported_snips.clear();
-                                }
+                                s2_degraded = true;
                             }
                             Ok(Some(_)) | Err(_) => {
                                 degraded.push("second_stage_unavailable".to_string());
-                                if !supported_mems.is_empty() {
-                                    supported_snips.clear();
+                                s2_degraded = true;
+                            }
+                        }
+                    }
+                }
+
+                // Fuse snippets only when no memory survived Stage 2 (to rescue borderline snippets).
+                if !s2_degraded && supported_mems.is_empty() {
+                    let snip_pool = build_snip_pool();
+                    if !snip_pool.is_empty() {
+                        let (snip_auto, snip_check): (Vec<_>, Vec<_>) =
+                            snip_pool.into_iter().partition(|(_, _, _, sc)| sc.support > SECOND_STAGE_MAX_P1);
+                        if snip_check.is_empty() {
+                            supported_snips = finalize_snips(snip_auto, Vec::new(), &[]);
+                        } else if !has_budget(second_stage_budget_ms, deadline) {
+                            degraded.push("second_stage_late".to_string());
+                        } else {
+                            let s2_pairs: Vec<(&str, &str)> = snip_check
+                                .iter()
+                                .map(|(ord, _, _, _)| (plan.query, formatted[snip_start + *ord].as_str()))
+                                .collect();
+                            match s2.check_within(&s2_pairs, max_wait(deadline)) {
+                                Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
+                                    supported_snips = finalize_snips(snip_auto, snip_check, &probs);
+                                }
+                                Ok(None) => {
+                                    degraded.push("second_stage_late".to_string());
+                                }
+                                Ok(Some(_)) | Err(_) => {
+                                    degraded.push("second_stage_unavailable".to_string());
                                 }
                             }
                         }

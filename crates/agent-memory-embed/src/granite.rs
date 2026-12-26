@@ -385,13 +385,17 @@ impl Granite {
         let mut x = Vec::with_capacity(flat_ids.len() * h);
         self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut Vec::new(), &mut x)?;
         layer_norm(&mut x, &self.emb_norm, self.norm_eps);
+        let lora_mid = adapter
+            .layer(0)
+            .and_then(|a| a.wqkv.as_ref())
+            .map(|wqkv| wqkv.project_a(&x, flat_ids.len()))
+            .unwrap_or_default();
         let state = AdaptedRows {
             input: first.wqkv.packed(&x, flat_ids.len()),
-            raw_in: x.clone(),
-            wi_mid: Vec::new(),
+            lora_mid,
             count: flat_ids.len(),
             x,
-            cls_states: vec![Vec::with_capacity(adapter.num_states * h); spans.len()],
+            cls_states: Arc::new(vec![Vec::with_capacity(adapter.num_states * h); spans.len()]),
         };
         let encode = AdaptedEncode {
             model: self.clone(),
@@ -586,12 +590,12 @@ struct AdaptedEncode {
 
 struct AdaptedRows {
     x: Vec<f32>,
-    raw_in: Vec<f32>,
-    /// Precomputed `x @ A` (`[count, rank]`) for `wi` LoRA so `Crew` slices do not repeat `x @ A`.
-    wi_mid: Vec<f32>,
+    /// Precomputed `x @ A` (`[count, rank]`) for the current step's LoRA projection so `Crew`
+    /// column slices share `x @ A` without repeating it.
+    lora_mid: Vec<f32>,
     count: usize,
     input: PackedInput,
-    cls_states: Vec<Vec<f32>>,
+    cls_states: Arc<Vec<Vec<f32>>>,
 }
 
 impl AdaptedEncode {
@@ -622,9 +626,29 @@ impl Pass for AdaptedEncode {
     fn part(&self, step: usize, s: &AdaptedRows, part: usize, of: usize) -> Vec<f32> {
         let l = &self.model.layers[step / 4];
         let la = self.adapter.layer(step / 4);
+        let add_lora_slice = |w: &PackedWeight, lora: Option<&crate::second_stage::LoraPair>, y: &mut [f32]| {
+            if let Some(lora) = lora {
+                let blocks = w.blocks();
+                let tile_n = w.tile_n();
+                let b_start = blocks * part / of;
+                let b_end = blocks * (part + 1) / of;
+                let width = (b_end - b_start) * tile_n;
+                if width > 0 {
+                    lora.add_mid_to_slice(&s.lora_mid, s.count, b_start * tile_n, width, y);
+                }
+            }
+        };
         match step % 4 {
-            0 => l.wqkv.columns(&s.input, s.count, part, of),
-            1 => l.wo.columns(&s.input, s.count, part, of),
+            0 => {
+                let mut y = l.wqkv.columns(&s.input, s.count, part, of);
+                add_lora_slice(&l.wqkv, la.and_then(|a| a.wqkv.as_ref()), &mut y);
+                y
+            }
+            1 => {
+                let mut y = l.wo.columns(&s.input, s.count, part, of);
+                add_lora_slice(&l.wo, la.and_then(|a| a.wo.as_ref()), &mut y);
+                y
+            }
             2 => {
                 if let Some(wi_lora) = la.and_then(|a| a.wi.as_ref()) {
                     let inter = l.wi_act.outputs();
@@ -639,7 +663,7 @@ impl Pass for AdaptedEncode {
                     }
                     let mut act_pre = l.wi_act.columns(&s.input, s.count, part, of);
                     let mut gate_pre = l.wi_gate.columns(&s.input, s.count, part, of);
-                    wi_lora.add_mid_to_glu_slice(&s.wi_mid, s.count, col_start, width, inter, &mut act_pre, &mut gate_pre);
+                    wi_lora.add_mid_to_glu_slice(&s.lora_mid, s.count, col_start, width, inter, &mut act_pre, &mut gate_pre);
                     math::run(math::Activate {
                         act: self.model.act,
                         rows: &mut act_pre,
@@ -653,7 +677,11 @@ impl Pass for AdaptedEncode {
                     short::glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of)
                 }
             }
-            _ => l.mlp_wo.columns(&s.input, s.count, part, of),
+            _ => {
+                let mut y = l.mlp_wo.columns(&s.input, s.count, part, of);
+                add_lora_slice(&l.mlp_wo, la.and_then(|a| a.mlp_wo.as_ref()), &mut y);
+                y
+            }
         }
     }
 
@@ -661,13 +689,10 @@ impl Pass for AdaptedEncode {
         let layer_idx = step / 4;
         let (l, h) = (&self.model.layers[layer_idx], self.model.hidden());
         let la = self.adapter.layer(layer_idx);
-        let mut out = short::side_by_side(parts, s.count);
-        let mut cls_states = s.cls_states.clone();
-        let (x, raw_in, wi_mid, count, input) = match step % 4 {
+        let out = short::side_by_side(parts, s.count);
+        let mut cls_states = Arc::clone(&s.cls_states);
+        let (x, lora_mid, count, input) = match step % 4 {
             0 => {
-                if let Some(lora) = la.and_then(|a| a.wqkv.as_ref()) {
-                    lora.add_to(&s.raw_in, s.count, &mut out);
-                }
                 let last = layer_idx + 1 == self.model.layers.len();
                 let ctx = self.model.attend(l, &self.spans, out, last);
                 let x = if last {
@@ -680,33 +705,36 @@ impl Pass for AdaptedEncode {
                     s.x.clone()
                 };
                 let count = ctx.len() / h;
+                let lora_mid = la
+                    .and_then(|a| a.wo.as_ref())
+                    .map(|wo_lora| wo_lora.project_a(&ctx, count))
+                    .unwrap_or_default();
                 let input = l.wo.packed(&ctx, count);
-                (x, ctx, Vec::new(), count, input)
+                (x, lora_mid, count, input)
             }
             1 => {
-                if let Some(lora) = la.and_then(|a| a.wo.as_ref()) {
-                    lora.add_to(&s.raw_in, s.count, &mut out);
-                }
                 let x: Vec<f32> = s.x.iter().zip(&out).map(|(a, b)| a + b).collect();
                 let normed = self.normed(&x, &l.mlp_norm);
-                let wi_mid = la
+                let lora_mid = la
                     .and_then(|a| a.wi.as_ref())
                     .map(|wi_lora| wi_lora.project_a(&normed, s.count))
                     .unwrap_or_default();
                 let input = short::packed_for_glu(&normed, s.count, &l.wi_act, &l.wi_gate);
-                (x, normed, wi_mid, s.count, input)
+                (x, lora_mid, s.count, input)
             }
             2 => {
+                let lora_mid = la
+                    .and_then(|a| a.mlp_wo.as_ref())
+                    .map(|mlp_wo_lora| mlp_wo_lora.project_a(&out, s.count))
+                    .unwrap_or_default();
                 let input = l.mlp_wo.packed(&out, s.count);
-                (s.x.clone(), out, Vec::new(), s.count, input)
+                (s.x.clone(), lora_mid, s.count, input)
             }
             _ => {
-                if let Some(lora) = la.and_then(|a| a.mlp_wo.as_ref()) {
-                    lora.add_to(&s.raw_in, s.count, &mut out);
-                }
                 let x: Vec<f32> = s.x.iter().zip(&out).map(|(a, b)| a + b).collect();
                 let last = layer_idx + 1 == self.model.layers.len();
                 if layer_idx + self.adapter.num_states >= self.model.layers.len() {
+                    let mut next_cls = (*s.cls_states).clone();
                     for (seq_idx, span) in self.spans.iter().enumerate() {
                         let row = if last { seq_idx } else { span.start };
                         let mut cls = x[row * h..(row + 1) * h].to_vec();
@@ -714,32 +742,35 @@ impl Pass for AdaptedEncode {
                             layer_norm(&mut cls, &self.model.final_norm, self.model.norm_eps);
                         }
                         normalize_state(&mut cls);
-                        cls_states[seq_idx].extend_from_slice(&cls);
+                        next_cls[seq_idx].extend_from_slice(&cls);
                     }
+                    cls_states = Arc::new(next_cls);
                 }
-                let (raw_in, input) = match self.layer(step + 1) {
+                let next_wqkv_lora = self.adapter.layer(layer_idx + 1).and_then(|a| a.wqkv.as_ref());
+                let (lora_mid, input) = match self.layer(step + 1) {
                     Some(Layer {
                         attn_norm: Some(norm),
                         wqkv,
                         ..
                     }) => {
                         let n = self.normed(&x, norm);
+                        let mid = next_wqkv_lora.map(|lora| lora.project_a(&n, s.count)).unwrap_or_default();
                         let inp = wqkv.packed(&n, s.count);
-                        (n, inp)
+                        (mid, inp)
                     }
                     Some(next) => {
+                        let mid = next_wqkv_lora.map(|lora| lora.project_a(&x, s.count)).unwrap_or_default();
                         let inp = next.wqkv.packed(&x, s.count);
-                        (x.clone(), inp)
+                        (mid, inp)
                     }
                     None => (Vec::new(), PackedInput::new()),
                 };
-                (x, raw_in, Vec::new(), s.count, input)
+                (x, lora_mid, s.count, input)
             }
         };
         AdaptedRows {
             x,
-            raw_in,
-            wi_mid,
+            lora_mid,
             count,
             input,
             cls_states,
