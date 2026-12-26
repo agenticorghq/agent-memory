@@ -39,6 +39,7 @@ pub struct RunOptions {
     pub backend: BackendKind,
     pub embedder: Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>,
     pub verifier: Option<std::sync::Arc<dyn agent_memory_core::ports::Verifier>>,
+    pub second_stage: Option<std::sync::Arc<dyn agent_memory_core::ports::SecondStageChecker>>,
     pub curator: Option<std::sync::Arc<dyn agent_memory_core::ports::MemoryCurator>>,
     pub fusion: Option<agent_memory_core::read::recall::rank::FusionConfig>,
     /// The I1 recall levers (`None`: all off, the engine's defaults).
@@ -55,6 +56,7 @@ impl RunOptions {
             backend,
             embedder: None,
             verifier: None,
+            second_stage: None,
             curator: None,
             fusion: None,
             tuning: None,
@@ -63,10 +65,9 @@ impl RunOptions {
     }
 }
 
-/// Loads the real embedder for the harness: `AGENT_MEMORY_MODEL_DIR` (relative paths from the
-/// workspace root), else `None` with the reason; `AGENT_MEMORY_REQUIRE_MODEL=1` turns a missing
-/// model into an error.
-pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>, String> {
+/// Loads the concrete [`agent_memory_embed::GraniteEmbedder`] for the harness so callers can share
+/// it with both the engine and an opt-in 2nd-stage LoRA adapter.
+pub fn load_granite_embedder() -> Result<Option<std::sync::Arc<agent_memory_embed::GraniteEmbedder>>, String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     match agent_memory_embed::locate_model(&root, None) {
         Ok(dir) => {
@@ -80,6 +81,37 @@ pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::po
         Err(why) if agent_memory_embed::model_required() => Err(format!("the model is required: {why}")),
         Err(_) => Ok(None),
     }
+}
+
+/// Loads the real embedder for the harness: `AGENT_MEMORY_MODEL_DIR` (relative paths from the
+/// workspace root), else `None` with the reason; `AGENT_MEMORY_REQUIRE_MODEL=1` turns a missing
+/// model into an error.
+pub fn load_embedder() -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::Embedder>>, String> {
+    Ok(load_granite_embedder()?.map(|e| e as std::sync::Arc<dyn agent_memory_core::ports::Embedder>))
+}
+
+/// Loads the opt-in 2nd-stage Granite LoRA answerability checker when
+/// `AGENT_MEMORY_SECOND_STAGE_ADAPTER` is set.
+pub fn load_second_stage(
+    embedder: Option<&std::sync::Arc<agent_memory_embed::GraniteEmbedder>>,
+) -> Result<Option<std::sync::Arc<dyn agent_memory_core::ports::SecondStageChecker>>, String> {
+    let Some(path) = std::env::var_os(agent_memory_embed::second_stage::SECOND_STAGE_ADAPTER_ENV) else {
+        return Ok(None);
+    };
+    if path.is_empty() {
+        return Ok(None);
+    }
+    let embedder = embedder.ok_or_else(|| {
+        format!(
+            "{} requires GraniteEmbedder (set AGENT_MEMORY_MODEL_DIR and --vectors on|auto)",
+            agent_memory_embed::second_stage::SECOND_STAGE_ADAPTER_ENV
+        )
+    })?;
+    let adapter =
+        agent_memory_embed::second_stage::SecondStageAdapter::load_file(std::path::Path::new(&path)).map_err(|e| e.to_string())?;
+    let checker =
+        agent_memory_embed::second_stage::GraniteSecondStage::from_embedder(embedder.clone(), adapter).map_err(|e| e.to_string())?;
+    Ok(Some(std::sync::Arc::new(checker)))
 }
 
 /// Loads the local neural semantic verifier when `AGENT_MEMORY_VERIFIER_DIR` is set.

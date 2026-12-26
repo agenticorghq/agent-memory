@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use agent_memory_testkit::persona::{self, Config, Mode, Split};
-use agent_memory_testkit::{load_curator, load_embedder, load_verifier, BackendKind, RunOptions};
+use agent_memory_testkit::{load_curator, load_granite_embedder, load_second_stage, load_verifier, BackendKind, RunOptions};
 use serde_json::Value;
 
 const USAGE: &str = "usage: agent-memory-bench persona --out <report.json>
@@ -182,13 +182,18 @@ pub(super) fn run<'a>(args: impl IntoIterator<Item = &'a str>) -> Result<i32, St
     };
     let mut options = RunOptions::new(arguments.backend);
     options.server = arguments.server;
-    if arguments.vectors != Vectors::Off {
-        options.embedder = load_embedder().map_err(|error| format!("loading persona vector model: {error}"))?;
-        if arguments.vectors == Vectors::On && options.embedder.is_none() {
+    let granite = if arguments.vectors != Vectors::Off {
+        let g = load_granite_embedder().map_err(|error| format!("loading persona vector model: {error}"))?;
+        if arguments.vectors == Vectors::On && g.is_none() {
             return Err("--vectors on requires a real embedding model; set AGENT_MEMORY_MODEL_DIR".into());
         }
-    }
+        options.embedder = g.clone().map(|e| e as _);
+        g
+    } else {
+        None
+    };
     options.verifier = load_verifier().map_err(|error| format!("loading semantic verifier model: {error}"))?;
+    options.second_stage = load_second_stage(granite.as_ref()).map_err(|error| format!("loading 2nd-stage checker adapter: {error}"))?;
     options.curator = load_curator().map_err(|error| format!("loading local curator model: {error}"))?;
 
     let report = persona::run(&options, &arguments.config)?;

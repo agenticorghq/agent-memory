@@ -182,6 +182,18 @@ impl<'a> Replay<'a> {
         if let Ok(raw) = std::env::var("AGENT_MEMORY_VERIFY_ON_READ") {
             config.recall.verify_on_read = !matches!(raw.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no");
         }
+        if let Ok(raw) = std::env::var("AGENT_MEMORY_SECOND_STAGE_CHECK") {
+            config.recall.second_stage_check = matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
+        } else if self.options.second_stage.is_some() {
+            config.recall.second_stage_check = true;
+        }
+        if let Ok(raw) = std::env::var("AGENT_MEMORY_SECOND_STAGE_BUDGET_MS") {
+            if let Ok(ms) = raw.trim().parse::<u64>() {
+                if ms > 0 {
+                    config.recall.second_stage_budget_ms = ms;
+                }
+            }
+        }
         if let Ok(raw) = std::env::var("AGENT_MEMORY_AUTO_CURATE_WRITES") {
             config.auto_curate_writes = matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
         }
@@ -197,6 +209,9 @@ impl<'a> Replay<'a> {
         }
         if let Some(verifier) = &self.options.verifier {
             engine = engine.with_verifier(verifier.clone());
+        }
+        if let Some(second_stage) = &self.options.second_stage {
+            engine = engine.with_second_stage(second_stage.clone());
         }
         if let Some(curator) = &self.options.curator {
             engine = engine.with_curator(curator.clone());

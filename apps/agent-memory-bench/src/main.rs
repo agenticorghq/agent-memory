@@ -251,6 +251,7 @@ fn main() {
         backend: kind,
         embedder,
         verifier,
+        second_stage: None,
         curator,
         fusion,
         tuning,

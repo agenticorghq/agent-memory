@@ -726,4 +726,31 @@ mod tests {
 
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn trained_granite_r2_adapter_loads_and_matches_manifest_when_present() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/second_stage_granite_r2.bin");
+        if !path.is_file() {
+            return;
+        }
+        let adapter = SecondStageAdapter::load_file(&path).expect("trained AM2C adapter must parse cleanly");
+        assert_eq!(adapter.hidden, 384);
+        assert_eq!(adapter.intermediate, 1536);
+        assert_eq!(adapter.first_layer, 0);
+        assert_eq!(adapter.num_layers, 12);
+        assert_eq!(adapter.rank, 16);
+        assert_eq!(adapter.targets_mask, TARGET_WQKV | TARGET_WO);
+        assert_eq!(adapter.num_states, 3);
+        assert_eq!(adapter.max_tokens, 256);
+        assert_eq!(adapter.query_max_tokens, 64);
+
+        let expected_hex = crate::manifest::GRANITE_R2
+            .files
+            .iter()
+            .find(|f| f.name == crate::manifest::WEIGHTS)
+            .expect("GRANITE_R2 weights entry")
+            .blake3;
+        let actual_hex: String = adapter.weights_blake3.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(actual_hex, expected_hex, "adapter weights_blake3 must match pinned GRANITE_R2");
+    }
 }
