@@ -148,11 +148,39 @@ class TestSecondStageDataLoading(unittest.TestCase):
 
     def test_build_dev_checks_real_files(self) -> None:
         checks = second_stage.build_dev_checks(["en", "es", "pt"])
-        self.assertEqual(set(checks.keys()), {"dev", "mentions", "reworded"})
+        self.assertEqual(set(checks.keys()), {"dev", "mentions", "reworded", "phrases"})
         for name, rows in checks.items():
             self.assertGreater(len(rows), 0, f"dev check {name!r} should be non-empty")
             labels = {y for _, _, y in rows}
             self.assertEqual(labels, {0, 1}, f"dev check {name!r} must contain both labels")
+
+    def test_dated_event_when_pairs_balanced_and_multilingual(self) -> None:
+        import random
+
+        rows = second_stage.dated_event_when_pairs(["en", "es", "pt"], copies=4, rng=random.Random(11))
+        self.assertGreater(len(rows), 400)
+        pos = [r for r in rows if r[2] == 1]
+        neg = [r for r in rows if r[2] == 0]
+        self.assertEqual(len(pos), len(neg))
+        self.assertTrue(all(m.startswith("[Event ") for _, m, _ in pos))
+        self.assertTrue(any(not m.startswith("[Event ") for _, m, _ in neg))
+        self.assertTrue(any(m.startswith("[Event ") for _, m, _ in neg))
+
+    def test_balance_sample_weights_preserves_prior_and_mean(self) -> None:
+        rows = [("q", "m", 1)] * 30 + [("q", "m", 0)] * 70
+        raw_w = [1.0] * 30 + [3.0] * 25 + [1.0] * 45
+        balanced = second_stage.balance_sample_weights(rows, raw_w, pos_weight_scale=1.0)
+        pos_sum = sum(w for (_, _, y), w in zip(rows, balanced) if y == 1)
+        neg_sum = sum(w for (_, _, y), w in zip(rows, balanced) if y == 0)
+        self.assertAlmostEqual(pos_sum, neg_sum, places=6)
+        self.assertAlmostEqual((pos_sum + neg_sum) / len(rows), 1.0, places=6)
+        # Hard negatives remain 3x relative to easy negatives within the negative class.
+        self.assertAlmostEqual(balanced[30] / balanced[60], 3.0, places=6)
+
+    def test_training_pairs_include_temporal_and_phrase_coverage(self) -> None:
+        rows = second_stage.build_training_pairs(["en", "es", "pt"], copies=1.0, with_open_data=False, seed=42)
+        when_dated_pos = sum(1 for q, m, y in rows if y == 1 and task.WHEN.match(q) and m.startswith("[Event "))
+        self.assertGreater(when_dated_pos, 500, "temporal WHEN + [Event ...] positive coverage must be substantial")
 
 
 if __name__ == "__main__":

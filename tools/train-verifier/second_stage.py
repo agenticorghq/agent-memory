@@ -294,10 +294,61 @@ def resolve_device_and_dtype(device_arg: str, dtype_arg: str) -> tuple[torch.dev
     return device, None, False
 
 
+WHEN_TEMPLATES = {
+    "en": ("When was {A}?", "What date was {A}?", "How long ago was {A}?", "What day was {A}?"),
+    "es": ("¿Cuándo fue {A}?", "¿Qué día fue {A}?", "¿En qué fecha fue {A}?", "¿Hace cuánto fue {A}?"),
+    "pt": ("Quando foi {A}?", "Que dia foi {A}?", "Em que data foi {A}?", "Há quanto tempo foi {A}?"),
+}
+WHEN_LEAD = ("when ", "cuando ", "quando ")
+
+
+def dated_event_when_pairs(langs: list[str], copies: int, rng: random.Random) -> list[tuple[str, str, int]]:
+    """Generates balanced 50/50 single-event temporal `(query, memory, label)` pairs from `events.txt`.
+
+    Teaches Stage 2 that Recall's `[Event ... (YYYY-MM-DD) | Today YYYY-MM-DD]` prefix answers past
+    `WHEN` questions about that event, whereas an undated copy or a dated *other* event does not.
+    """
+    import answerability as task
+
+    by_lang: dict[str, list[tuple[str, list[str]]]] = {}
+    for line in (task.HERE / "events.txt").read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        lang, stmt, names_raw = line.split(" | ")
+        if lang not in langs or lang not in WHEN_TEMPLATES:
+            continue
+        phrases_list = [p.strip() for p in names_raw.split(";") if p.strip()]
+        noun_phrases = [p for p in phrases_list if not p.lower().startswith(WHEN_LEAD)] or phrases_list
+        by_lang.setdefault(lang, []).append((stmt.strip(), noun_phrases))
+
+    out: list[tuple[str, str, int]] = []
+    for lang, events in by_lang.items():
+        if len(events) < 2:
+            continue
+        templates = WHEN_TEMPLATES[lang]
+        for _ in range(copies):
+            for idx, (stmt_a, noun_a) in enumerate(events):
+                other_idx = rng.choice([j for j in range(len(events)) if j != idx])
+                stmt_b, _ = events[other_idx]
+                n = rng.choice(task.NAMES)
+                fill = lambda s: s.replace("{N}", n)
+                t1, t2 = rng.sample(templates, 2)
+                q1 = fill(t1.replace("{A}", rng.choice(noun_a)))
+                q2 = fill(t2.replace("{A}", rng.choice(noun_a)))
+                a_text = fill(stmt_a)
+                b_text = fill(stmt_b)
+                out.append((q1, task.dated(a_text, rng), 1))
+                out.append((q2, task.dated(a_text, rng), 1))
+                out.append((q1, a_text, 0))
+                out.append((q2, task.dated(b_text, rng), 0))
+    return out
+
+
 def build_training_pairs(langs: list[str], copies: float, with_open_data: bool, seed: int) -> list[tuple[str, str, int]]:
     """Collects Apache-2.0 / commercially clean `(query, memory, label)` pairs (`1 = answers`, `0 = absent`)."""
     import answerability as task
     import contrast
+    from distill import phrases
 
     rng = random.Random(seed)
     raw: list[tuple[str, str, int]] = []
@@ -328,7 +379,30 @@ def build_training_pairs(langs: list[str], copies: float, with_open_data: bool, 
             if y in (task.ABSENT, task.SUPPORTS):
                 raw.append((q, m, 1 if y == task.SUPPORTS else 0))
 
-    # 3. Optional open news/story QA (QAMR Wikinews MIT + FairytaleQA Apache 2.0),
+    # 3. Temporal event queries (`[Event ... | Today ...]`) and two-event comparisons.
+    raw.extend(dated_event_when_pairs(langs, max(4, copies_int * 8), rng))
+    events, _ = task.comparisons(langs, task.NAMES, max(4, copies_int * 8), rng)
+    for q, m, y in events:
+        if y in (task.ABSENT, task.SUPPORTS):
+            raw.append((q, m, 1 if y == task.SUPPORTS else 0))
+
+    # 4. Short keyword / phrase queries (`phrases.txt`), matching Stage-1 `start.py`.
+    for q, m, y in phrases(langs, items, max(1_000, round(6_000 * copies)), rng):
+        if y in (task.ABSENT, task.SUPPORTS):
+            raw.append((q, m, 1 if y == task.SUPPORTS else 0))
+
+    # 5. Synthetic Pool-A entity-bank QA calibration (multi-slot banks, provisional prefs, 2-hop negatives).
+    try:
+        import train as base
+
+        if hasattr(base, "generate_entity_bank_qa_calibration"):
+            for q, m, y in base.generate_entity_bank_qa_calibration(rng, max(1_000, round(6_000 * copies))):
+                if y in (task.ABSENT, task.SUPPORTS):
+                    raw.append((q, m, 1 if y == task.SUPPORTS else 0))
+    except Exception as exc:
+        print(f"[warn] skipping entity_bank_qa_calibration ({exc})", flush=True)
+
+    # 6. Optional open news/story QA (QAMR Wikinews MIT + FairytaleQA Apache 2.0),
     # transformed via the same cut-answer / near-miss / renamed generators as `start.py`.
     if with_open_data:
         try:
@@ -353,10 +427,11 @@ def build_training_pairs(langs: list[str], copies: float, with_open_data: bool, 
 
 
 def build_dev_checks(langs: list[str]) -> dict[str, list[tuple[str, str, int]]]:
-    """Builds held-out dev sets (`dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`).
+    """Builds held-out dev sets (`dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `phrases-dev.txt`).
     Never trained on; reports wrong answers and wrongly declined separately."""
     import answerability as task
     import contrast
+    from distill import phrases
 
     checks: dict[str, list[tuple[str, str, int]]] = {}
     dev_items = [it for it in task.read_items(task.HERE / "dev.txt") if it[0] in langs]
@@ -375,7 +450,37 @@ def build_dev_checks(langs: list[str]) -> dict[str, list[tuple[str, str, int]]]:
         for q, m, y in contrast.reworded(task.HERE / "reworded-dev.txt", langs, 2, random.Random(5))
         if y in (task.ABSENT, task.SUPPORTS)
     ]
+    checks["phrases"] = [
+        (q, m, 1 if y == task.SUPPORTS else 0)
+        for q, m, y in phrases(langs, dev_items, 900, random.Random(4), "phrases-dev.txt")
+        if y in (task.ABSENT, task.SUPPORTS)
+    ]
     return checks
+
+
+def balance_sample_weights(
+    rows: list[tuple[str, str, int]],
+    weights: list[float],
+    pos_weight_scale: float = 1.0,
+) -> list[float]:
+    """Normalizes positive and negative sample weights so `sum(w_pos) / sum(w_neg) == pos_weight_scale`
+    and overall mean weight is `1.0`. Prevents hard-negative mining from shifting the effective prior
+    and inflating `wrongly_declined` at the `p >= 0.5` boundary."""
+    if len(rows) != len(weights):
+        raise ValueError(f"rows ({len(rows)}) and weights ({len(weights)}) length mismatch")
+    if pos_weight_scale <= 0.0:
+        raise ValueError(f"pos_weight_scale must be > 0, got {pos_weight_scale}")
+    pos_sum = sum(w for (_, _, y), w in zip(rows, weights) if y == 1)
+    neg_sum = sum(w for (_, _, y), w in zip(rows, weights) if y == 0)
+    if pos_sum <= 0.0 or neg_sum <= 0.0:
+        return list(weights)
+    # Target total weight = len(rows), split as pos_share / (1 - pos_share) = pos_weight_scale.
+    total = float(len(rows))
+    target_pos = total * (pos_weight_scale / (1.0 + pos_weight_scale))
+    target_neg = total - target_pos
+    pos_factor = target_pos / pos_sum
+    neg_factor = target_neg / neg_sum
+    return [w * (pos_factor if y == 1 else neg_factor) for (_, _, y), w in zip(rows, weights)]
 
 
 @torch.no_grad()
@@ -384,10 +489,13 @@ def mine_stage1_weights(
     rows: list[tuple[str, str, int]],
     device: torch.device,
     batch_size: int = 128,
-    hard_neg_weight: float = 3.0,
+    hard_neg_weight: float = 1.75,
+    hard_pos_weight: float = 1.75,
+    pos_weight_scale: float = 1.0,
 ) -> list[float]:
-    """Upweights unanswerable pairs that fooled Stage 1 (`p_support >= 0.25`) so Stage 2 focuses
-    capacity on the exact false-positive near-misses that reach it at recall time."""
+    """Upweights both Stage-1 false positives (`y == 0 and p >= 0.25`) and borderline/hard positives
+    (`y == 1 and p < 0.85`), then normalizes class weight sums via `balance_sample_weights` so the
+    calibrated `p >= 0.5` boundary does not drift toward over-declining."""
     from transformers import AutoTokenizer
 
     import answerability as task
@@ -396,7 +504,8 @@ def mine_stage1_weights(
     tok = AutoTokenizer.from_pretrained(str(stage1_dir))
     s1 = load_thinned(str(stage1_dir)).to(device).eval()
     weights = [1.0] * len(rows)
-    fooled = 0
+    hard_negs = 0
+    hard_pos = 0
     for start in range(0, len(rows), batch_size):
         chunk = rows[start : start + batch_size]
         enc = tok(
@@ -411,12 +520,63 @@ def mine_stage1_weights(
         for off, (p, (_, _, y)) in enumerate(zip(probs, chunk)):
             if y == 0 and p >= 0.25:
                 weights[start + off] = hard_neg_weight
-                fooled += 1
+                hard_negs += 1
+            elif y == 1 and p < 0.85:
+                weights[start + off] = hard_pos_weight
+                hard_pos += 1
     del s1
     if device.type == "cuda":
         torch.cuda.empty_cache()
-    print(f"[stage1] mined {fooled} hard negatives (weight={hard_neg_weight:.1f}x) out of {len(rows)} pairs", flush=True)
-    return weights
+    balanced = balance_sample_weights(rows, weights, pos_weight_scale=pos_weight_scale)
+    pos_total = sum(w for (_, _, y), w in zip(rows, balanced) if y == 1)
+    neg_total = sum(w for (_, _, y), w in zip(rows, balanced) if y == 0)
+    print(
+        f"[stage1] mined {hard_negs} hard negs ({hard_neg_weight:.2f}x) & {hard_pos} hard pos ({hard_pos_weight:.2f}x) "
+        f"of {len(rows)} pairs; balanced pos_prior={pos_total / max(1e-9, pos_total + neg_total):.3f}",
+        flush=True,
+    )
+    return balanced
+
+
+@torch.no_grad()
+def evaluate_dev_banks(
+    model: SecondStageModel,
+    tokenizer,
+    langs: list[str],
+    cls_id: int,
+    sep_id: int,
+    pad_id: int,
+    max_tokens: int,
+    query_max_tokens: int,
+    device: torch.device,
+    amp_dtype: torch.dtype | None,
+    batch_size: int = 128,
+) -> dict[str, dict[str, int]]:
+    """Evaluates held-out small banks (`banks-dev.txt`, `banks-dev-across.txt`) at `p >= 0.5`,
+    reporting `answered` (wrong answers on absent) and `declined` (wrongly declined on answerable)."""
+    import contrast
+
+    model.eval()
+    summary: dict[str, dict[str, int]] = {}
+    for name, sets in contrast.bank_checks(len(langs) > 1).items():
+        pairs = [(q, text) for texts, asked in sets for q, _ in asked for text in texts]
+        probs: list[float] = []
+        for start in range(0, len(pairs), batch_size):
+            chunk = pairs[start : start + batch_size]
+            seqs = [encode_pair_ids(tokenizer, q, m, cls_id, sep_id, max_tokens, query_max_tokens) for q, m in chunk]
+            ids, mask = collate_ids(seqs, pad_id, device)
+            with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+                probs.extend(model(ids, mask).float().sigmoid().cpu().tolist())
+        takes = iter(p >= 0.5 for p in probs)
+        out = dict.fromkeys(("answered", "absent", "declined", "answerable"), 0)
+        for texts, asked in sets:
+            for _, right in asked:
+                got = {k for k in range(len(texts)) if next(takes)}
+                out["answerable" if right else "absent"] += 1
+                out["declined"] += int(bool(right and not (got & right)))
+                out["answered"] += int(bool(got and not right))
+        summary[name] = out
+    return summary
 
 
 @torch.no_grad()
@@ -566,8 +726,15 @@ def main() -> None:
     ap.add_argument("--base", default=DEFAULT_MODEL, help="Local Granite-R2 directory or HuggingFace model ID")
     ap.add_argument("--revision", default=DEFAULT_REVISION, help="HuggingFace revision when loading from Hub")
     ap.add_argument("--weights-blake3", default=None, help="64-hex blake3 of base model.safetensors")
-    ap.add_argument("--stage1", type=Path, default=None, help="Optional Stage-1 verifier dir for hard-negative mining")
-    ap.add_argument("--hard-neg-weight", type=float, default=3.0, help="Loss weight on Stage-1 false positives")
+    ap.add_argument("--stage1", type=Path, default=None, help="Optional Stage-1 verifier dir for hard-example mining")
+    ap.add_argument("--hard-neg-weight", type=float, default=1.75, help="Loss weight on Stage-1 false positives")
+    ap.add_argument("--hard-pos-weight", type=float, default=1.75, help="Loss weight on borderline/hard positives")
+    ap.add_argument(
+        "--pos-weight-scale",
+        type=float,
+        default=1.0,
+        help="Target ratio sum(w_pos)/sum(w_neg) after class-weight balancing (1.0 = exact 50/50 prior)",
+    )
     ap.add_argument("--out", type=Path, default=Path("second_stage_granite_r2.bin"), help="Output AM2C .bin path")
     ap.add_argument("--checkpoint", type=Path, default=None, help="Optional checkpoint .pt path for resume")
     ap.add_argument("--langs", default="en,es,pt", help="Comma-separated languages (default: en,es,pt)")
@@ -640,9 +807,25 @@ def main() -> None:
     print(f"[data] train_pairs={len(train_rows):,} dev_sets={ {k: len(v) for k, v in dev_checks.items()} }", flush=True)
 
     if args.stage1 is not None:
-        sample_weights = mine_stage1_weights(args.stage1, train_rows, device, hard_neg_weight=args.hard_neg_weight)
+        sample_weights = mine_stage1_weights(
+            args.stage1,
+            train_rows,
+            device,
+            hard_neg_weight=args.hard_neg_weight,
+            hard_pos_weight=args.hard_pos_weight,
+            pos_weight_scale=args.pos_weight_scale,
+        )
     else:
-        sample_weights = [1.0] * len(train_rows)
+        sample_weights = balance_sample_weights(
+            train_rows, [1.0] * len(train_rows), pos_weight_scale=args.pos_weight_scale
+        )
+        pos_total = sum(w for (_, _, y), w in zip(train_rows, sample_weights) if y == 1)
+        neg_total = sum(w for (_, _, y), w in zip(train_rows, sample_weights) if y == 0)
+        print(
+            f"[weights] balanced pos_prior={pos_total / max(1e-9, pos_total + neg_total):.3f} "
+            f"(pos_weight_scale={args.pos_weight_scale:.2f})",
+            flush=True,
+        )
 
     optimizer = torch.optim.AdamW(model.trainable_params(), lr=args.lr, weight_decay=args.weight_decay)
     steps_per_epoch = math.ceil(len(train_rows) / (args.batch * args.grad_accum))
@@ -665,6 +848,7 @@ def main() -> None:
     order = list(range(len(train_rows)))
     rng = random.Random(args.seed + 1)
     last_dev = {}
+    last_dev_banks = {}
     total_micro_batches = math.ceil(len(order) / args.batch)
     for epoch in range(start_epoch, args.epochs):
         model.train()
@@ -704,9 +888,12 @@ def main() -> None:
         last_dev = evaluate_dev(
             model, tokenizer, dev_checks, cls_id, sep_id, pad_id, args.max_tokens, args.query_max_tokens, device, amp_dtype
         )
+        last_dev_banks = evaluate_dev_banks(
+            model, tokenizer, langs, cls_id, sep_id, pad_id, args.max_tokens, args.query_max_tokens, device, amp_dtype
+        )
         print(
             f"[epoch {epoch + 1}/{args.epochs}] loss={total_loss / max(1, n_batches):.4f} "
-            f"elapsed={time.time() - t0:.1f}s dev={json.dumps(last_dev)}",
+            f"elapsed={time.time() - t0:.1f}s dev={json.dumps(last_dev)} dev_banks={json.dumps(last_dev_banks)}",
             flush=True,
         )
         export_am2c(model, args.out, weights_hash, args.max_tokens, args.query_max_tokens)
@@ -740,7 +927,11 @@ def main() -> None:
                 "num_states": args.num_states,
                 "max_tokens": args.max_tokens,
                 "query_max_tokens": args.query_max_tokens,
+                "hard_neg_weight": args.hard_neg_weight,
+                "hard_pos_weight": args.hard_pos_weight,
+                "pos_weight_scale": args.pos_weight_scale,
                 "dev": last_dev,
+                "dev_banks": last_dev_banks,
             },
             indent=2,
         )
