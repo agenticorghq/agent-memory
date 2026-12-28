@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use std::result::Result;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use agent_memory_core::pipeline::{distill, run_pending};
@@ -40,7 +41,10 @@ impl Embedder for Flat {
 
 /// Keeps what is said about backups. A sentence that begins with "It" needs the one before, and one
 /// with a quotation mark at either end is somebody else's. Knows what a timer means for work by hand.
-struct Reader;
+#[derive(Default)]
+struct Reader {
+    outdated_calls: AtomicUsize,
+}
 
 impl MemoryCurator for Reader {
     fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
@@ -55,6 +59,7 @@ impl MemoryCurator for Reader {
         Ok(Some(said.iter().map(one).collect()))
     }
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
+        self.outdated_calls.fetch_add(1, Ordering::SeqCst);
         let one = |older: &&str| match (said.contains("timer"), older.contains("by hand")) {
             (true, true) => 0.95,
             (true, false) => 0.6,
@@ -107,6 +112,7 @@ fn call<I: Message, O: Message + Default>(engine: &Engine, caller: &Caller, meth
 struct Bank {
     engine: Engine,
     clock: Arc<VirtualClock>,
+    reader: Arc<Reader>,
 }
 
 impl Bank {
@@ -126,17 +132,22 @@ impl Bank {
             max_tokens: 128,
             code_center: vec![0.0; 64],
         };
+        let reader = Arc::new(Reader::default());
         let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(3)))
             .with_embedder(Arc::new(Flat(space)))
             .with_verifier(Arc::new(DayChanged))
-            .with_curator(Arc::new(Reader));
+            .with_curator(reader.clone());
         let create = AgentCreateInput {
             agent_id: Some(AGENT.into()),
             display_name: "Listening".into(),
             ..Default::default()
         };
         let _: AgentCreateOutput = call(&engine, &Caller::admin("adm"), "AgentCreate", create);
-        Bank { engine, clock }
+        Bank { engine, clock, reader }
+    }
+
+    fn outdated_calls(&self) -> usize {
+        self.reader.outdated_calls.load(Ordering::SeqCst)
     }
 
     fn settle(&self) {
@@ -249,11 +260,58 @@ fn one_piece_of_news_does_not_end_a_long_note() {
 }
 
 #[test]
-fn the_curator_is_not_woken_for_what_is_saved_one_by_one() {
+fn a_fact_stored_directly_closes_an_implied_outdated_fact_and_only_it() {
     let bank = Bank::new();
     bank.remember(BY_HAND);
+    assert_eq!(bank.outdated_calls(), 0, "no older neighbors yet");
+    bank.remember(OLD);
+    bank.remember(AUTOMATED);
+    assert_eq!(bank.texts(), [OLD, AUTOMATED]);
+
+    // The outdated fact is bi-temporally closed (`valid_to`), not retired, so history stays intact.
+    let store = bank.engine.store(AGENT).unwrap().unwrap();
+    let all = store.read().unwrap().memories(&(1..20).map(MemRid).collect::<Vec<_>>()).unwrap();
+    let closed = all.iter().find(|m| m.text == BY_HAND).expect("old fact kept in history");
+    assert!(closed.valid_to.is_some());
+    assert!(closed.retired_at.is_none());
+}
+
+#[test]
+fn a_long_stored_note_does_not_end_an_older_fact_or_wake_outdated() {
+    let bank = Bank::new();
+    bank.remember(BY_HAND);
+    let long = format!("{AUTOMATED} {}", "Extra operational context for the runbook. ".repeat(16));
+    assert!(long.chars().count() > 600);
+    bank.remember(long.trim());
+    assert_eq!(bank.outdated_calls(), 0, "long stored note skips curator outdated check");
+    assert_eq!(bank.texts(), [BY_HAND, long.trim()]);
+}
+
+#[test]
+fn stored_fact_implied_change_respects_events_trust_and_time_order() {
+    let bank = Bank::new();
+    // Admin-trusted fact cannot be superseded by an agent-stored fact.
+    let admin_in = RememberInput {
+        text: BY_HAND.into(),
+        ..Default::default()
+    };
+    let _: RememberOutput = call(&bank.engine, &Caller::admin("adm"), "Remember", admin_in);
+    bank.settle();
     bank.remember(AUTOMATED);
     assert_eq!(bank.texts(), [BY_HAND, AUTOMATED]);
+
+    // Events never close older facts and do not invoke `outdated`.
+    let bank_ev = Bank::new();
+    bank_ev.remember(BY_HAND);
+    let event_in = RememberInput {
+        kind: Some(MemoryKind::Event as i32),
+        text: AUTOMATED.into(),
+        ..Default::default()
+    };
+    let _: RememberOutput = call(&bank_ev.engine, &Caller::agent(AGENT, "dev"), "Remember", event_in);
+    bank_ev.settle();
+    assert_eq!(bank_ev.outdated_calls(), 0);
+    assert_eq!(bank_ev.texts(), [BY_HAND, AUTOMATED]);
 }
 
 #[test]

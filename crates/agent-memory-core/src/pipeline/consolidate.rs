@@ -10,7 +10,8 @@
 //! A memory is compared with the few closest to it. The verifier says how likely each answers the same
 //! question, and if so, whether it says the same, was replaced or disagrees ([`Relation`]). People also
 //! tell a change without repeating the question ("he left the bakery"). That takes more knowledge of the
-//! world than the verifier has, so what a conversation taught is also put to the curator that read it.
+//! world than the verifier has, so conversation facts and facts an agent stores directly are also put
+//! to the curator.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,7 +24,7 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, distill, jobs, listen, StageCtx};
+use super::{decay, jobs, listen, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -165,8 +166,12 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
 }
 
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator. A text longer than a
-/// quote says more than one thing, so one piece of news does not end it.
+/// quote says more than one thing, so one piece of news does not end it, nor does a long note act as one piece
+/// of news.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut ConsolidatePlan) {
+    if m.text.chars().count() > listen::MAX_QUOTE_CHARS || p.supersedes.iter().any(|s| s.1 == m.rid) {
+        return;
+    }
     let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
     let older: Vec<&Memory> = near
         .iter()
@@ -252,12 +257,14 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     let mut plans = HashMap::with_capacity(work.len());
     for Work { job, m, neighbors } in work {
         let mut p = ConsolidatePlan::default();
-        let suspects = verifier
+        let mut suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
-        // It has just read the conversation, so this wakes no model that was idle.
-        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR) {
+        if let Some(c) = listener.filter(|_| !m.created_by.starts_with("pipeline:")) {
             overtake(c.as_ref(), &m, &neighbors, &mut p);
+            if let Some(suspects) = &mut suspects {
+                suspects.retain(|n| !p.supersedes.iter().any(|s| s.1 == n.rid));
+            }
         }
         if let Some(c) = curator {
             if !is_curator_generated(&m) {
