@@ -44,11 +44,17 @@ impl Embedder for Flat {
 #[derive(Default)]
 struct Reader {
     outdated_calls: AtomicUsize,
+    allow_reconcile: bool,
+    reconcile_seen: std::sync::Mutex<Vec<String>>,
 }
 
 impl MemoryCurator for Reader {
-    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
-        panic!("a curator that reads is not asked to write");
+    fn reconcile(&self, _: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
+        if !self.allow_reconcile {
+            panic!("a curator that reads is not asked to write");
+        }
+        self.reconcile_seen.lock().unwrap().extend(existing.iter().map(|e| e.text.clone()));
+        Ok(vec![])
     }
     fn read(&self, said: &[Said]) -> Result<Option<Vec<Reading>>, String> {
         let one = |s: &Said| Reading {
@@ -117,9 +123,14 @@ struct Bank {
 
 impl Bank {
     fn new() -> Bank {
+        Self::with_options(false, Some(Arc::new(DayChanged)))
+    }
+
+    fn with_options(auto_curate_writes: bool, verifier: Option<Arc<dyn Verifier>>) -> Bank {
         let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
         let cfg = EngineConfig {
             extract_jobs: true,
+            auto_curate_writes,
             ..Default::default()
         };
         let space = EmbeddingSpaceSpec {
@@ -132,11 +143,16 @@ impl Bank {
             max_tokens: 128,
             code_center: vec![0.0; 64],
         };
-        let reader = Arc::new(Reader::default());
-        let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(3)))
+        let reader = Arc::new(Reader {
+            allow_reconcile: auto_curate_writes,
+            ..Default::default()
+        });
+        let mut engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(3)))
             .with_embedder(Arc::new(Flat(space)))
-            .with_verifier(Arc::new(DayChanged))
             .with_curator(reader.clone());
+        if let Some(v) = verifier {
+            engine = engine.with_verifier(v);
+        }
         let create = AgentCreateInput {
             agent_id: Some(AGENT.into()),
             display_name: "Listening".into(),
@@ -148,6 +164,10 @@ impl Bank {
 
     fn outdated_calls(&self) -> usize {
         self.reader.outdated_calls.load(Ordering::SeqCst)
+    }
+
+    fn take_reconcile_seen(&self) -> Vec<String> {
+        std::mem::take(&mut *self.reader.reconcile_seen.lock().unwrap())
     }
 
     fn settle(&self) {
@@ -298,6 +318,7 @@ fn stored_fact_implied_change_respects_events_trust_and_time_order() {
     let _: RememberOutput = call(&bank.engine, &Caller::admin("adm"), "Remember", admin_in);
     bank.settle();
     bank.remember(AUTOMATED);
+    assert_eq!(bank.outdated_calls(), 0);
     assert_eq!(bank.texts(), [BY_HAND, AUTOMATED]);
 
     // Events never close older facts and do not invoke `outdated`.
@@ -312,6 +333,112 @@ fn stored_fact_implied_change_respects_events_trust_and_time_order() {
     bank_ev.settle();
     assert_eq!(bank_ev.outdated_calls(), 0);
     assert_eq!(bank_ev.texts(), [BY_HAND, AUTOMATED]);
+
+    // A backdated fact (earlier valid_from than an existing newer fact) never closes the newer
+    // fact and does not invoke `outdated`.
+    let bank_time = Bank::new();
+    let newer_ms = bank_time.clock.now_ms();
+    bank_time.remember(BY_HAND);
+    let backdated = RememberInput {
+        text: AUTOMATED.into(),
+        valid_from: Some(prost_types::Timestamp {
+            seconds: (newer_ms - HOUR) / 1000,
+            nanos: 0,
+        }),
+        ..Default::default()
+    };
+    let _: RememberOutput = call(&bank_time.engine, &Caller::agent(AGENT, "dev"), "Remember", backdated);
+    bank_time.settle();
+    assert_eq!(bank_time.outdated_calls(), 0);
+    assert_eq!(bank_time.texts(), [BY_HAND, AUTOMATED]);
+}
+
+#[test]
+fn self_superseded_memory_skips_curator_outdated() {
+    let bank = Bank::new();
+    let t0 = bank.clock.now_ms();
+    bank.remember(BY_HAND);
+    bank.remember(NEW);
+    let calls_before = bank.outdated_calls();
+
+    // Backdate a fact between BY_HAND (t0) and NEW (t0 + HOUR) that matches both DayChanged
+    // (superseded by NEW in settle()) and Reader::outdated (would close BY_HAND if overtake ran).
+    let backdated = RememberInput {
+        text: "A timer runs the backups on Mondays.".into(),
+        valid_from: Some(prost_types::Timestamp {
+            seconds: (t0 + HOUR / 2) / 1000,
+            nanos: 0,
+        }),
+        ..Default::default()
+    };
+    let _: RememberOutput = call(&bank.engine, &Caller::agent(AGENT, "dev"), "Remember", backdated);
+    bank.settle();
+
+    assert_eq!(
+        bank.outdated_calls(),
+        calls_before,
+        "memory already superseded in settle() must skip curator.outdated"
+    );
+    assert_eq!(bank.texts(), [BY_HAND, NEW]);
+}
+
+#[test]
+fn overtake_closed_neighbors_are_pruned_before_auto_curate_reconcile() {
+    /// Flags timer vs by-hand as a contradiction so `settle()` places `BY_HAND` in `suspects`.
+    struct HandConflict;
+    impl Verifier for HandConflict {
+        fn ready(&self) -> bool {
+            true
+        }
+        fn verify(&self, _: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+            panic!("not verified");
+        }
+        fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+            let one = |(later, earlier): &(&str, &str)| Relation {
+                conflicts: if later.contains("timer") && earlier.contains("by hand") {
+                    0.8
+                } else {
+                    0.0
+                },
+                ..Default::default()
+            };
+            Ok(Some(pairs.iter().map(one).collect()))
+        }
+    }
+
+    // With verifier (`suspects == Some`): overtake closes BY_HAND and prunes it before reconcile.
+    let with_verifier = Bank::with_options(true, Some(Arc::new(HandConflict)));
+    with_verifier.remember(BY_HAND);
+    with_verifier.take_reconcile_seen();
+    with_verifier.remember(AUTOMATED);
+    assert!(
+        !with_verifier.take_reconcile_seen().iter().any(|t| t == BY_HAND),
+        "reconcile must not receive neighbors already closed by overtake (with verifier)"
+    );
+    assert_eq!(with_verifier.texts(), [AUTOMATED]);
+
+    // Without verifier (`suspects == None`): overtake closes BY_HAND and prunes it from
+    // `curator_neighbors` before reconcile, while unrelated neighbors may still reach reconcile.
+    let without_verifier = Bank::with_options(true, None);
+    without_verifier.remember(BY_HAND);
+    without_verifier.remember(OLD);
+    without_verifier.take_reconcile_seen();
+    without_verifier.remember(AUTOMATED);
+    let seen = without_verifier.take_reconcile_seen();
+    assert!(
+        !seen.iter().any(|t| t == BY_HAND),
+        "reconcile must not receive neighbors already closed by overtake (without verifier)"
+    );
+    assert!(
+        seen.iter().any(|t| t == OLD),
+        "unrelated neighbor should still reach reconcile when verifier is absent"
+    );
+    assert_eq!(without_verifier.texts(), [OLD, AUTOMATED]);
+    let store = without_verifier.engine.store(AGENT).unwrap().unwrap();
+    let all = store.read().unwrap().memories(&(1..20).map(MemRid).collect::<Vec<_>>()).unwrap();
+    let closed = all.iter().find(|m| m.text == BY_HAND).expect("BY_HAND kept in history");
+    assert!(closed.valid_to.is_some());
+    assert!(closed.retired_at.is_none());
 }
 
 #[test]

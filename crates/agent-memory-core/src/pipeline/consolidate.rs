@@ -257,14 +257,11 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     let mut plans = HashMap::with_capacity(work.len());
     for Work { job, m, neighbors } in work {
         let mut p = ConsolidatePlan::default();
-        let mut suspects = verifier
+        let suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
         if let Some(c) = listener.filter(|_| !m.created_by.starts_with("pipeline:")) {
             overtake(c.as_ref(), &m, &neighbors, &mut p);
-            if let Some(suspects) = &mut suspects {
-                suspects.retain(|n| !p.supersedes.iter().any(|s| s.1 == n.rid));
-            }
         }
         if let Some(c) = curator {
             if !is_curator_generated(&m) {
@@ -274,7 +271,10 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 let close: Vec<&Memory> = match &suspects {
                     Some(suspects) => suspects.iter().collect(),
                     None => curator_neighbors(&m, &neighbors),
-                };
+                }
+                .into_iter()
+                .filter(|n| !p.supersedes.iter().any(|s| s.1 == n.rid))
+                .collect();
                 if !close.is_empty() || worth_solo_curation(&m) {
                     let views: Vec<ExistingMemoryView> = close.iter().map(|n| view(n)).collect();
                     if let Ok(actions) = c.reconcile(&m.text, &views) {
