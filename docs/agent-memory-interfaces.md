@@ -452,6 +452,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
 | `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
+| `min_score_ratio?` | float `0.0..=1.0`, default `0.25` (`0.0` disables) | Relative-to-top score cutoff for dropping low-relevance tail hits; verified answers, reading mode (`k > 50`, unless explicitly set), and empty-query `about` browse are exempt |
 
 ```json
 → { "meta": { "render": "text" },

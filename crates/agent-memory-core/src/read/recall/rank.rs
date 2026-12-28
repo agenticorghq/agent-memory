@@ -337,7 +337,8 @@ pub fn prune_tail<T>(ranked: &mut Vec<(T, f64)>, related: &mut Vec<(T, f64)>, un
     let floor = top * min_ratio.min(1.0);
     if !related.is_empty() {
         related.retain(|(_, s)| *s >= floor);
-    } else if unfiltered && ranked.len() > 1 {
+    }
+    if unfiltered && ranked.len() > 1 {
         let mut idx = 0usize;
         ranked.retain(|(_, s)| {
             let keep = idx == 0 || *s >= floor;
@@ -462,5 +463,19 @@ mod tests {
         let mut disabled = vec![(1u32, 0.11), (2, 0.01)];
         prune_tail(&mut disabled, &mut related, true, 0.0);
         assert_eq!(disabled, vec![(1, 0.11), (2, 0.01)]);
+
+        // Non-positive top score is a no-op (never drops everything on zero/negative scores).
+        let mut zero_scores = vec![(1u32, 0.0), (2, -0.5)];
+        let mut zero_related = vec![(3u32, 0.0)];
+        prune_tail(&mut zero_scores, &mut zero_related, true, 0.5);
+        assert_eq!(zero_scores, vec![(1, 0.0), (2, -0.5)]);
+        assert_eq!(zero_related, vec![(3, 0.0)]);
+
+        // Both ranked and related are pruned independently when unfiltered is true.
+        let mut both_ranked = vec![(1u32, 0.10), (2, 0.01)];
+        let mut both_related = vec![(3u32, 0.05), (4, 0.01)];
+        prune_tail(&mut both_ranked, &mut both_related, true, 0.30);
+        assert_eq!(both_ranked, vec![(1, 0.10)]);
+        assert_eq!(both_related, vec![(3, 0.05)]);
     }
 }

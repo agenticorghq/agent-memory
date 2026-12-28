@@ -223,8 +223,60 @@ fn recall_prunes_low_score_tail_and_respects_min_score_ratio() {
     );
     assert_eq!(full.memories[0].text, target);
 
+    // Reading mode (k > 50) skips default tail pruning so the caller sees every candidate,
+    // while still honoring an explicit min_score_ratio override.
+    let reading_default: RecallOutput = bank.call(
+        &Caller::agent(AGENT, "dev"),
+        "Recall",
+        AGENT,
+        RecallInput {
+            query: Some("How often do Ed25519 signing keys rotate in production?".into()),
+            k: Some(60),
+            max_tokens: Some(4000),
+            ..Default::default()
+        },
+    );
+    assert!(
+        reading_default.memories.len() > pruned.memories.len(),
+        "reading mode (k > 50) should skip default tail pruning: reading={} pruned={}",
+        reading_default.memories.len(),
+        pruned.memories.len()
+    );
+    let reading_explicit: RecallOutput = bank.call(
+        &Caller::agent(AGENT, "dev"),
+        "Recall",
+        AGENT,
+        RecallInput {
+            query: Some("How often do Ed25519 signing keys rotate in production?".into()),
+            k: Some(60),
+            max_tokens: Some(4000),
+            min_score_ratio: Some(0.25),
+            ..Default::default()
+        },
+    );
+    assert!(
+        reading_explicit.memories.len() < reading_default.memories.len(),
+        "explicit min_score_ratio should still prune in reading mode: explicit={} default={}",
+        reading_explicit.memories.len(),
+        reading_default.memories.len()
+    );
+
+    // Empty-query `about` browse skips tail pruning so all memories about the entity return.
+    bank.remember("Keyring audit policy requires dual review.", &["keyring"]);
+    bank.remember("Keyring backup vault lives in EU.", &["keyring"]);
+    let about_browse: RecallOutput = bank.call(
+        &Caller::agent(AGENT, "dev"),
+        "Recall",
+        AGENT,
+        RecallInput {
+            about: vec!["keyring".into()],
+            ..Default::default()
+        },
+    );
+    assert_eq!(about_browse.memories.len(), 2, "empty-query about browse must not prune");
+
     // Invalid min_score_ratio is rejected cleanly.
-    for bad in [-0.1f32, 1.1, f32::NAN] {
+    for bad in [-0.1f32, 1.1, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let meta = RequestMeta {
             agent: AGENT.into(),
             ..Default::default()

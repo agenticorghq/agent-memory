@@ -42,13 +42,13 @@ const TOOLS: &[ToolDef] = &[
         mcp_name: "memory_recall",
         rpc_name: "Recall",
         description: "Retrieve evidence-backed memories with answer_status, citations, and conflict detection before acting or when stuck.",
-        schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"k":{"type":"integer","description":"Memories to return (default 20). To count, add up or order events, ask for 200 with max_tokens 12000: above 50 every related memory comes back for you to read"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}},"oneline":{"type":"boolean","description":"Compact one-line-per-hit listing (provenance, get ref, opening ~120 chars) for cheap scanning"}}}"#,
+        schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"k":{"type":"integer","description":"Memories to return (default 20). To count, add up or order events, ask for 200 with max_tokens 12000: above 50 every related memory comes back for you to read"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}},"oneline":{"type":"boolean","description":"Compact one-line-per-hit listing (provenance, get ref, opening ~120 chars) for cheap scanning"},"min_score_ratio":{"type":"number","description":"Optional relative-to-top score cutoff (0.0-1.0) for dropping low-relevance tail hits"}}}"#,
     },
     ToolDef {
         mcp_name: "memory_remember",
         rpc_name: "Remember",
         description: "Save a durable fact, decision, preference, mistake/fix, or lesson. System-1 asynchronously maintains conflicts and supersession.",
-        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"]},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Optional m-... ref that this memory corrects"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
+        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"],"description":"Memory kind; store a decision as fact and a procedure as lesson (default: fact)"},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Optional m-... ref that this memory corrects"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
     },
     ToolDef {
         mcp_name: "memory_about",
@@ -548,5 +548,31 @@ fn invoke_tool(gateway: &Gateway, auth: &AgentAuth, source: &str, session_id: &s
         (msg, true)
     } else {
         ("operation failed".to_string(), true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mcp_http_tools_match_recall_and_remember_schemas() {
+        let recall = TOOLS.iter().find(|t| t.mcp_name == "memory_recall").expect("memory_recall");
+        let recall_schema: Value = serde_json::from_str(recall.schema).expect("valid recall schema json");
+        let ratio = &recall_schema["properties"]["min_score_ratio"];
+        assert_eq!(ratio["type"], "number", "memory_recall must expose min_score_ratio");
+
+        let remember = TOOLS.iter().find(|t| t.mcp_name == "memory_remember").expect("memory_remember");
+        let remember_schema: Value = serde_json::from_str(remember.schema).expect("valid remember schema json");
+        let kind = &remember_schema["properties"]["kind"];
+        assert_eq!(
+            kind["enum"],
+            json!(["fact", "preference", "lesson", "event", "observation"]),
+            "memory_remember kind enum must stay aligned with core kinds (no legacy aliases)"
+        );
+        assert_eq!(
+            kind["description"],
+            "Memory kind; store a decision as fact and a procedure as lesson (default: fact)"
+        );
     }
 }
