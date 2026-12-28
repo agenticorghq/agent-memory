@@ -822,6 +822,8 @@ pub struct Mention {
     pub node: ::prost::alloc::string::String,
     #[prost(enumeration = "MentionRole", tag = "2")]
     pub role: i32,
+    #[prost(string, optional, tag = "3")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for Mention {
     const NAME: &'static str = "Mention";

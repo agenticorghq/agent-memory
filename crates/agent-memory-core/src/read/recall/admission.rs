@@ -34,6 +34,11 @@ pub(super) fn validate(input: &RecallInput, query: &str) -> Result<(u32, u32, Ve
     if k == 0 || k > MAX_K {
         return Err(ApiError::invalid("k", "k is 1 to 200"));
     }
+    if let Some(ratio) = input.min_score_ratio {
+        if !(ratio.is_finite() && (0.0..=1.0).contains(&ratio)) {
+            return Err(ApiError::invalid("min_score_ratio", "min_score_ratio must be between 0.0 and 1.0"));
+        }
+    }
     let mut kinds = Vec::new();
     for (i, w) in input.kinds.iter().enumerate() {
         kinds.push(Kind::from_wire(*w).ok_or_else(|| ApiError::invalid(format!("kinds[{i}]"), "unknown kind"))?);

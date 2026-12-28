@@ -321,6 +321,32 @@ pub fn collapse_with_support(mut scored: Vec<(Memory, f64)>, support: &Support) 
     out
 }
 
+/// Drops low-relevance tail entries whose score falls below `top_score * min_ratio`.
+///
+/// - Never drops verified/selected `answers` (`!unfiltered`): only prunes the `related` tail.
+/// - In unfiltered (`Decision::Answerable`) mode, always keeps the top entry (`ranked[0]`) and
+///   prunes `ranked[1..]` below `top_score * min_ratio`.
+pub fn prune_tail<T>(ranked: &mut Vec<(T, f64)>, related: &mut Vec<(T, f64)>, unfiltered: bool, min_ratio: f64) {
+    if !(min_ratio.is_finite() && min_ratio > 0.0) {
+        return;
+    }
+    let top = ranked.iter().chain(related.iter()).map(|(_, s)| *s).fold(0.0_f64, f64::max);
+    if top <= 0.0 {
+        return;
+    }
+    let floor = top * min_ratio.min(1.0);
+    if !related.is_empty() {
+        related.retain(|(_, s)| *s >= floor);
+    } else if unfiltered && ranked.len() > 1 {
+        let mut idx = 0usize;
+        ranked.retain(|(_, s)| {
+            let keep = idx == 0 || *s >= floor;
+            idx += 1;
+            keep
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,5 +433,34 @@ mod tests {
         let i_praise = importance(f64::from(praise.appraisal.salience), f64::from(praise.appraisal.valence));
         assert!(i_praise > 1.0, "{i_praise}");
         assert!(i_revert > i_praise);
+    }
+
+    #[test]
+    fn prune_tail_drops_low_score_related_without_touching_verified_answers() {
+        let mut answers = vec![(1u32, 0.11), (2, 0.025)];
+        let mut related = vec![(3u32, 0.065), (4, 0.035), (5, 0.020)];
+        prune_tail(&mut answers, &mut related, false, 0.30);
+        // Verified answers are never pruned, even when a paraphrase answer has a low RRF score.
+        assert_eq!(answers, vec![(1, 0.11), (2, 0.025)]);
+        // Related tail keeps entries >= 0.11 * 0.30 = 0.033 and drops 0.020 noise.
+        assert_eq!(related, vec![(3, 0.065), (4, 0.035)]);
+    }
+
+    #[test]
+    fn prune_tail_in_unfiltered_mode_keeps_top_and_drops_noise_tail() {
+        let mut ranked = vec![(1u32, 0.11), (2, 0.07), (3, 0.034), (4, 0.020)];
+        let mut related: Vec<(u32, f64)> = vec![];
+        prune_tail(&mut ranked, &mut related, true, 0.30);
+        assert_eq!(ranked, vec![(1, 0.11), (2, 0.07), (3, 0.034)]);
+
+        // Even at ratio 1.0, the top item is preserved so an answerable recall is never emptied.
+        let mut strict = vec![(1u32, 0.11), (2, 0.09)];
+        prune_tail(&mut strict, &mut related, true, 1.0);
+        assert_eq!(strict, vec![(1, 0.11)]);
+
+        // Ratio 0.0 disables pruning completely.
+        let mut disabled = vec![(1u32, 0.11), (2, 0.01)];
+        prune_tail(&mut disabled, &mut related, true, 0.0);
+        assert_eq!(disabled, vec![(1, 0.11), (2, 0.01)]);
     }
 }

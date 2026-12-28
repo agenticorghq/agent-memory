@@ -120,6 +120,7 @@ pub fn memory_to_wire(m: &Memory, txn: &dyn ReadTxn, detail: Option<String>) -> 
             nodes.iter().find(|n| n.rid == x.node).map(|n| wire::Mention {
                 node: n.r#ref.clone(),
                 role: x.role,
+                name: (!n.name.is_empty()).then(|| n.name.clone()),
             })
         })
         .collect();

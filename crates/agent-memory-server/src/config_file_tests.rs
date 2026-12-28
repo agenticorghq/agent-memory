@@ -122,6 +122,12 @@ fn the_file_applies_to_the_engine_and_the_limits() {
         Some(std::path::PathBuf::from("/tmp/s2.bin"))
     );
     assert!(FileConfig::from_text("[recall]\nsecond_stage_budget_ms = 0\n", "c").is_err());
+    assert!((e.recall.min_score_ratio - agent_memory_core::config::DEFAULT_MIN_SCORE_RATIO).abs() < 1e-12);
+    let tail = FileConfig::from_text("[recall]\nmin_score_ratio = 0.45\n", "c").unwrap();
+    tail.apply_engine(&mut e);
+    assert!((e.recall.min_score_ratio - 0.45).abs() < 1e-12);
+    assert!(FileConfig::from_text("[recall]\nmin_score_ratio = -0.1\n", "c").is_err());
+    assert!(FileConfig::from_text("[recall]\nmin_score_ratio = 1.5\n", "c").is_err());
     assert_eq!((e.notes_max_tokens, e.lexical.frequent_docs), (900, 0.05));
     let mut l = crate::conn::Limits::default();
     c.apply_limits(&mut l);
