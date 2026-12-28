@@ -656,7 +656,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     let mut shown: Vec<(MemRid, String)> = Vec::new();
     if want(AboutSection::Facts) {
         let lines: Vec<String> = facts.iter().map(fact_line).collect();
-        let (s, n, next) = bud.page(&input, ("facts", "FACTS", 'f'), &lines, 20, &mut text)?;
+        let (s, n, next) = bud.page(input, ("facts", "FACTS", 'f'), &lines, 20, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("facts", c)));
         shown.extend(facts[s..s + n].iter().map(|m| (m.rid, m.r#ref.clone())));
         out.facts = Some(AboutPage {
@@ -667,7 +667,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     }
     if want(AboutSection::Relations) {
         let lines: Vec<String> = relations.iter().map(|r| r.1.clone()).collect();
-        let (s, n, next) = bud.page(&input, ("relations", "RELATIONS", 'r'), &lines, 15, &mut text)?;
+        let (s, n, next) = bud.page(input, ("relations", "RELATIONS", 'r'), &lines, 15, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("relations", c)));
         out.relations = Some(AboutRelations {
             items: relations[s..s + n].iter().map(|r| r.0.clone()).collect(),
@@ -686,7 +686,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         .pop();
         match about_sections::relationship(txn, &node, &mems, &stats, core, &item)? {
             Some(rel) => {
-                let (s, n, next) = bud.page(&input, ("relationship", "RELATIONSHIP (yours)", 'p'), &rel.lines, 15, &mut text)?;
+                let (s, n, next) = bud.page(input, ("relationship", "RELATIONSHIP (yours)", 'p'), &rel.lines, 15, &mut text)?;
                 cursor_hint = cursor_hint.or(next.map(|c| ("relationship", c)));
                 out.relationship = if s == 0 { rel.typed(n) } else { None };
             }
@@ -696,7 +696,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     }
     if want(AboutSection::Episodes) {
         let lines: Vec<String> = episodes.iter().map(episode_line).collect();
-        let (s, n, next) = bud.page(&input, ("episodes", "EPISODES", 'e'), &lines, 25, &mut text)?;
+        let (s, n, next) = bud.page(input, ("episodes", "EPISODES", 'e'), &lines, 25, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("episodes", c)));
         shown.extend(episodes[s..s + n].iter().map(|m| (m.rid, m.r#ref.clone())));
         out.episodes = Some(AboutPage {
@@ -710,7 +710,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
             bud.carry += bud.remaining * 10 / 100;
             out.sources = Some(Default::default());
         } else {
-            let (s, n, next) = bud.page(&input, ("sources", "SOURCES", 's'), &srcs.lines, 10, &mut text)?;
+            let (s, n, next) = bud.page(input, ("sources", "SOURCES", 's'), &srcs.lines, 10, &mut text)?;
             cursor_hint = cursor_hint.or(next.clone().map(|c| ("sources", c)));
             shown.extend(
                 srcs.rows[s..s + n]
@@ -723,7 +723,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     if want(AboutSection::Appraisal) {
         match about_sections::appraisal(&mems, &stats, &item) {
             Some(ap) => {
-                let (s, n, next) = bud.page(&input, ("appraisal", "APPRAISAL", 'a'), &ap.lines, 5, &mut text)?;
+                let (s, n, next) = bud.page(input, ("appraisal", "APPRAISAL", 'a'), &ap.lines, 5, &mut text)?;
                 cursor_hint = cursor_hint.or(next.map(|c| ("appraisal", c)));
                 out.appraisal = if s == 0 { ap.typed(n) } else { None };
             }
@@ -732,7 +732,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     }
     if want(AboutSection::Timeline) {
         let lines: Vec<String> = timeline.iter().map(timeline_line).collect();
-        let (s, n, next) = bud.page(&input, ("timeline", "TIMELINE", 't'), &lines, 0, &mut text)?;
+        let (s, n, next) = bud.page(input, ("timeline", "TIMELINE", 't'), &lines, 0, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("timeline", c)));
         out.timeline = Some(AboutPage {
             items: timeline[s..s + n].iter().map(item).collect(),

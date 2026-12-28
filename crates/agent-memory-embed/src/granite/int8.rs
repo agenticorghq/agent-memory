@@ -52,7 +52,7 @@ impl Int8Weight {
             let (even, odd) = bytes.split_at(half * 2 * steps);
             for (j, (a, b)) in even.chunks_exact(2 * steps).zip(odd.chunks_exact(2 * steps)).enumerate() {
                 let words = words[j..].iter_mut().step_by(half);
-                for (word, (a, b)) in words.zip(a.chunks_exact(2).zip(b.chunks_exact(2))) {
+                for (word, (a, b)) in words.zip(a.as_chunks::<2>().0.iter().zip(b.as_chunks::<2>().0)) {
                     *word = u32::from_le_bytes([a[0], b[0], a[1], b[1]]);
                 }
             }

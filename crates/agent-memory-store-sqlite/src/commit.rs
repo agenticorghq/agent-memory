@@ -19,7 +19,7 @@ impl SqliteWriteTxn {
         Ok(rev)
     }
 
-    pub(crate) fn commit_now(mut self: Box<Self>) -> Result<Revision, StoreError> {
+    pub(crate) fn commit_now(&mut self) -> Result<Revision, StoreError> {
         let rev = self.commit_revision()?;
         let Some(c) = self.conn.take() else {
             return Err(rows::integrity("transaction"));
@@ -29,7 +29,7 @@ impl SqliteWriteTxn {
     }
 
     /// Everything but the durable part of the commit, on the lane thread.
-    pub(crate) fn prepare(mut self: Box<Self>) -> Result<CommitStep, StoreError> {
+    pub(crate) fn prepare(&mut self) -> Result<CommitStep, StoreError> {
         if self.background {
             return self.commit_now().map(CommitStep::Committed);
         }

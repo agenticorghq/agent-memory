@@ -69,7 +69,7 @@ const UNRELATED: Logbook = Logbook {
 pub(super) fn record(slot: usize, seed: u64, index: usize) -> Value {
     // One in five records comes from the same domain as the principal scenario. Every
     // archive entry is independently addressable, and its payload survives an increase in size.
-    let near = index % 5 == 0;
+    let near = index.is_multiple_of(5);
     let n = (if near { index / 5 } else { index - index / 5 - 1 }) as u128 + u128::from(seed % 65_536);
     let logbook = if near { &LOGBOOKS[slot] } else { &UNRELATED };
     let desk = logbook.desks[(n % 4) as usize];

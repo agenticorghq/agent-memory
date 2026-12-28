@@ -208,7 +208,7 @@ fn relative_day_uses_request_as_of_and_unavailable_endpoint_abstains() {
             "{kind:?}: {yesterday}"
         );
         assert!(
-            yesterday["data"]["text"].as_str().unwrap_or("").contains("unlocked") == false,
+            !yesterday["data"]["text"].as_str().unwrap_or("").contains("unlocked"),
             "{kind:?}: {yesterday}"
         );
 

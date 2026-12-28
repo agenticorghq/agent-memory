@@ -270,9 +270,7 @@ pub fn encode_terms(terms: &[u64]) -> Vec<u8> {
 }
 
 pub fn decode_terms(b: &[u8]) -> Vec<u64> {
-    b.chunks_exact(8)
-        .map(|c| u64::from_le_bytes(c.try_into().unwrap_or([0; 8])))
-        .collect()
+    b.as_chunks::<8>().0.iter().map(|c| u64::from_le_bytes(*c)).collect()
 }
 
 #[cfg(test)]

@@ -47,9 +47,9 @@ pub(super) fn preferred_tile_n() -> usize {
 /// Tile width for a matrix of `outputs` rows: the native width when it divides them.
 pub(super) fn tile_for(outputs: usize) -> usize {
     let pref = preferred_tile_n();
-    if outputs % pref == 0 {
+    if outputs.is_multiple_of(pref) {
         pref
-    } else if outputs % 16 == 0 {
+    } else if outputs.is_multiple_of(16) {
         16
     } else {
         8
@@ -101,9 +101,9 @@ impl PackedWeight {
                 for j in 0..half {
                     let hi_row = &raw[(b * tile_n + j) * row_bytes + k0 * 2..(b * tile_n + j) * row_bytes + k1 * 2];
                     let lo_row = &raw[(b * tile_n + half + j) * row_bytes + k0 * 2..(b * tile_n + half + j) * row_bytes + k1 * 2];
-                    for (dk, (hb, lb)) in hi_row.chunks_exact(2).zip(lo_row.chunks_exact(2)).enumerate() {
-                        let hi = u32::from(u16::from_le_bytes([hb[0], hb[1]]));
-                        let lo = u32::from(u16::from_le_bytes([lb[0], lb[1]]));
+                    for (dk, (hb, lb)) in hi_row.as_chunks::<2>().0.iter().zip(lo_row.as_chunks::<2>().0).enumerate() {
+                        let hi = u32::from(u16::from_le_bytes(*hb));
+                        let lo = u32::from(u16::from_le_bytes(*lb));
                         block_dst[(k0 + dk) * half + j] = (hi << 16) | lo;
                     }
                 }
@@ -129,8 +129,8 @@ impl PackedWeight {
     pub(crate) fn from_bf16_le_bytes_int8(raw: &[u8], outputs: usize, depth: usize) -> Self {
         assert_eq!(raw.len(), outputs * depth * 2);
         Self::Int8(Int8Weight::quantize(outputs, depth, tile_for(outputs), |o, row| {
-            for (v, b) in row.iter_mut().zip(raw[o * depth * 2..(o + 1) * depth * 2].chunks_exact(2)) {
-                *v = f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16);
+            for (v, b) in row.iter_mut().zip(raw[o * depth * 2..(o + 1) * depth * 2].as_chunks::<2>().0) {
+                *v = f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16);
             }
         }))
     }
@@ -177,7 +177,7 @@ impl PackedWeight {
     /// Whether INT8 weights with this many outputs run in integers on this CPU.
     pub(crate) fn fits_integers(outputs: usize) -> bool {
         let tile_n = tile_for(outputs);
-        outputs % tile_n == 0 && pairs::supports(tile_n)
+        outputs.is_multiple_of(tile_n) && pairs::supports(tile_n)
     }
 
     pub(crate) fn outputs(&self) -> usize {
@@ -443,7 +443,7 @@ fn bf16_pairs_micro<const TN: usize, const MR: usize, S: Simd>(
     let mut acc_lo = [zero; MR];
     let mask_hi = simd.splat_u32s(0xFFFF_0000);
     let sh16 = simd.splat_u32s(16);
-    for (&pv, xk) in tile_v.iter().zip(x_panel.chunks_exact(MR)) {
+    for (&pv, xk) in tile_v.iter().zip(x_panel.as_chunks::<MR>().0) {
         let whi = simd.transmute_f32s_u32s(simd.and_u32s(pv, mask_hi));
         let wlo = simd.transmute_f32s_u32s(simd.wrapping_dyn_shl_u32s(pv, sh16));
         for r in 0..MR {
@@ -576,7 +576,7 @@ fn f32_micro<const TN: usize, const MR: usize, S: Simd>(
     let zero = simd.splat_f32s(0.0);
     let mut acc0 = [zero; MR];
     let mut acc1 = [zero; MR];
-    for (w, xk) in tile_v.chunks_exact(2).zip(x_panel.chunks_exact(MR)) {
+    for (w, xk) in tile_v.as_chunks::<2>().0.iter().zip(x_panel.as_chunks::<MR>().0) {
         let w0 = w[0];
         let w1 = w[1];
         for r in 0..MR {

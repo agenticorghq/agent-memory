@@ -220,9 +220,7 @@ impl BertVerifier {
             Some(wait) => {
                 let deadline = Instant::now() + wait;
                 while *busy {
-                    let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
-                        return None;
-                    };
+                    let rem = deadline.checked_duration_since(Instant::now())?;
                     if rem.is_zero() {
                         return None;
                     }

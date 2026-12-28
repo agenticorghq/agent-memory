@@ -94,6 +94,7 @@ fn resolve_active_ref(txn: &dyn ReadTxn, r: &str) -> Result<Option<Memory>, Stor
     Ok((m.status == Status::Active).then_some(m))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_memory(
     txn: &dyn ReadTxn,
     ids: &Arc<dyn IdSource>,
@@ -175,7 +176,7 @@ fn weekly_drift_remaining(txn: &dyn ReadTxn, now: Millis) -> Result<usize, Store
 
 fn find_or_create_counterpart(txn: &mut dyn WriteTxn, ids: &Arc<dyn IdSource>, name: &str, now: Millis) -> Result<NodeRid, ApiError> {
     let key = name_key(name);
-    if let Some(node) = txn.nodes_by_key(&[key.clone()])?.into_iter().next() {
+    if let Some(node) = txn.nodes_by_key(std::slice::from_ref(&key))?.into_iter().next() {
         return Ok(node.rid);
     }
     let id = ids.uuid_v7(now);

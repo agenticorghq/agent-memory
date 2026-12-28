@@ -275,12 +275,14 @@ fn priority(a: &Memory, b: &Memory) -> std::cmp::Ordering {
         .then(a.id.0.cmp(&b.id.0))
 }
 
+type EpisodeCitations = (String, BTreeMap<u32, bool>);
+
 /// Retain references only for current evidence. Bind a personal message's author independently of
 /// the candidate's text or attributed subject. The shared M2 gate also verifies every cited turn.
 #[derive(Default)]
 struct Citations {
     evidence: BTreeMap<MemRid, BTreeSet<Evidence>>,
-    episodes: BTreeMap<EpisodeRid, Option<(String, BTreeMap<u32, bool>)>>,
+    episodes: BTreeMap<EpisodeRid, Option<EpisodeCitations>>,
 }
 
 impl Citations {
@@ -344,7 +346,7 @@ fn episode_citations(
     scope: EpisodeEvidenceScope,
     rid: EpisodeRid,
     owner: Option<NodeRid>,
-) -> Result<Option<(String, BTreeMap<u32, bool>)>, StoreError> {
+) -> Result<Option<EpisodeCitations>, StoreError> {
     let Some((ep, messages)) = trace::eligible_episode(txn, rid, scope)? else {
         return Ok(None);
     };

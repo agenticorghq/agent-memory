@@ -55,9 +55,11 @@ pub(super) fn compatible(a: &Memory, b: &Memory) -> bool {
         && same_claim(a, b)
 }
 
+pub(super) type ClaimOwners = (BTreeSet<NodeRid>, BTreeSet<String>);
+
 /// The people and agents in the written record, including authors bound to its citations.
 /// A worker's credential alone does not identify the owner of an extracted claim.
-pub(super) fn owners(txn: &dyn ReadTxn, row: &Memory) -> Result<Option<(BTreeSet<NodeRid>, BTreeSet<String>)>, ApiError> {
+pub(super) fn owners(txn: &dyn ReadTxn, row: &Memory) -> Result<Option<ClaimOwners>, ApiError> {
     let mentions = txn.mentions_in(&[row.rid])?;
     let rids: Vec<_> = mentions.iter().map(|m| m.node).collect();
     let mut people: BTreeSet<_> = txn

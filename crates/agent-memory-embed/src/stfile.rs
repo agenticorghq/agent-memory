@@ -127,8 +127,10 @@ impl StFile {
             let mut buf = vec![0u8; count * 2];
             self.file.read_exact_at(&mut buf, self.base + start)?;
             let out: Vec<f32> = buf
-                .chunks_exact(2)
-                .map(|b| f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16))
                 .collect();
             return Ok((shape.clone(), out));
         }
@@ -148,7 +150,7 @@ impl StFile {
         let cols = shape[1];
         let mut bytes = vec![0u8; n_rows * cols * 2];
         self.file.read_exact_at(&mut bytes, self.base + start)?;
-        let out: Vec<u16> = bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        let out: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect();
         Ok(Some((n_rows, out)))
     }
 
@@ -174,13 +176,13 @@ impl StFile {
         out.reserve(ids.len() * cols);
         match *dt {
             DType::BF16 => {
-                for b in raw_buf.chunks_exact(2) {
-                    out.push(f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16));
+                for b in raw_buf.as_chunks::<2>().0 {
+                    out.push(f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16));
                 }
             }
             DType::F32 => {
-                for b in raw_buf.chunks_exact(4) {
-                    out.push(f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+                for b in raw_buf.as_chunks::<4>().0 {
+                    out.push(f32::from_le_bytes(*b));
                 }
             }
             _ => {

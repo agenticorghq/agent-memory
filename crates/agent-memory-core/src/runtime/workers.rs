@@ -338,7 +338,7 @@ fn release(
     let (n, _) = engine.lanes.submit(agent, store, Priority::Pipeline, move |txn| {
         let mut n = 0;
         for w in workers {
-            n += txn.release_leases(&w.to_string())?;
+            n += txn.release_leases(w.as_ref())?;
         }
         Ok(n)
     })?;

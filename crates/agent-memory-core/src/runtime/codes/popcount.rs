@@ -66,7 +66,7 @@ fn distances_hardware(codes: &[u64], words: usize, q: &[u64], out: &mut [u16]) {
 fn scan(codes: &[u64], words: usize, q: &[u64], out: &mut [u16]) {
     if let (6, &[q0, q1, q2, q3, q4, q5]) = (words, q) {
         // A 384-bit code fits six words. Unroll the word loop.
-        for (d, code) in out.iter_mut().zip(codes.chunks_exact(6)) {
+        for (d, code) in out.iter_mut().zip(codes.as_chunks::<6>().0) {
             *d = ((code[0] ^ q0).count_ones()
                 + (code[1] ^ q1).count_ones()
                 + (code[2] ^ q2).count_ones()

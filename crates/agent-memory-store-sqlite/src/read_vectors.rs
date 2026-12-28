@@ -147,7 +147,9 @@ impl Reads<'_> {
             let memory = MemRid(row.get::<_, i64>(0)? as u64);
             let bytes = row.get_ref(1)?.as_blob()?;
             let dot = bytes
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .zip(query)
                 .map(|(c, q)| f32::from_le_bytes([c[0], c[1], c[2], c[3]]) * q)
                 .sum::<f32>();

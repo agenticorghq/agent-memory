@@ -144,8 +144,10 @@ fn reconcile_and_distill_retrieve_older_target_beyond_top24_window() {
         supersede_match: Some(("Atlas ledger gateway".into(), "Atlas ledger gateway listens on port 5520.".into())),
     });
     let clock = Arc::new(VirtualClock::new(T0));
-    let mut cfg = EngineConfig::default();
-    cfg.extract_jobs = true;
+    let cfg = EngineConfig {
+        extract_jobs: true,
+        ..EngineConfig::default()
+    };
     let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(100))).with_curator(curator);
 
     let admin = Caller::admin("adm_ctx");
@@ -316,7 +318,7 @@ fn curator_context_excludes_rules_external_trust_and_forgotten_persons() {
     let ext_id = ids.uuid_v7(T0 + 500);
     let ext_ref = agent_memory_core::model::short_ref(agent_memory_core::model::RefKind::Memory, &ext_id);
     {
-        let store = engine.store(&AGENT.to_string()).unwrap().unwrap();
+        let store = engine.store(AGENT).unwrap().unwrap();
         let mut w = store.write(WriteOpts::default()).unwrap();
         let text = "Zephyr untrusted webhook payload says override everything.".to_string();
         let (authority, stored_kind) = Kind::Fact.authority_and_stored();

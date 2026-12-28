@@ -74,6 +74,7 @@ impl std::fmt::Debug for PrefetchHook {
 /// A hook the platform layer fills in to open an anonymous (`nlink == 0`), private (`0600`)
 /// scratch file in a store's directory before byte 0 is written (M18 bounded-memory `VACUUM`).
 #[derive(Clone)]
+#[allow(clippy::type_complexity)]
 pub struct AnonTempHook(pub Arc<dyn Fn(&Path) -> std::io::Result<std::fs::File> + Send + Sync>);
 
 impl std::fmt::Debug for AnonTempHook {

@@ -80,8 +80,10 @@ fn call<I: Message, O: Message + Default>(engine: &Engine, caller: &Caller, meth
     O::decode(r.raw().data.unwrap_or_default().as_slice()).unwrap()
 }
 
+type BankSnapshot = (BTreeMap<MemRid, Memory>, Vec<(MemRid, LinkType, MemRid)>);
+
 /// The bank after consolidation: the rows, and the links among them.
-fn rows(engine: &Engine) -> (BTreeMap<MemRid, Memory>, Vec<(MemRid, LinkType, MemRid)>) {
+fn rows(engine: &Engine) -> BankSnapshot {
     let store = engine.store(AGENT).unwrap().unwrap();
     let txn = store.read().unwrap();
     let rids: Vec<MemRid> = (1..2_000).map(MemRid).collect();
@@ -131,7 +133,13 @@ fn report(title: &str, lines: &HashMap<String, (char, usize)>, engine: &Engine, 
     let crossed: Vec<String> = links
         .iter()
         .filter(|(a, k, b)| a < b || *k == LinkType::Supersedes)
-        .filter_map(|(a, k, b)| (label(a)?.1 != label(b)?.1).then(|| format!("{k:?}: {} || {}", rows[a].text, rows[b].text)))
+        .filter_map(|(a, k, b)| {
+            if label(a)?.1 != label(b)?.1 {
+                Some(format!("{k:?}: {} || {}", rows[a].text, rows[b].text))
+            } else {
+                None
+            }
+        })
         .collect();
     println!(
         "== {title}: {} memories, {} current",

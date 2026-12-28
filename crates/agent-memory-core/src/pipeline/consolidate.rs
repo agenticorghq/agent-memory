@@ -332,7 +332,7 @@ fn curator_neighbors<'a>(m: &Memory, neighbors: &'a [Memory]) -> Vec<&'a Memory>
             }
         })
         .collect();
-    scored.sort_by(|a, b| b.0.cmp(&a.0));
+    scored.sort_by_key(|a| std::cmp::Reverse(a.0));
     scored.into_iter().take(MAX_CURATOR_NEIGHBORS).map(|(_, n)| n).collect()
 }
 

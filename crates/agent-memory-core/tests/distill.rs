@@ -418,7 +418,7 @@ impl Store for TroubledStore {
     }
     fn write(&self, opts: WriteOpts) -> Result<Box<dyn WriteTxn + '_>, StoreError> {
         let left = |n: usize| n.checked_sub(1);
-        match self.1.refused.fetch_update(Ordering::Relaxed, Ordering::Relaxed, left) {
+        match self.1.refused.try_update(Ordering::Relaxed, Ordering::Relaxed, left) {
             Ok(_) => Err(StoreError::new(self.1.kind, "not now")),
             Err(_) => self.0.write(opts),
         }

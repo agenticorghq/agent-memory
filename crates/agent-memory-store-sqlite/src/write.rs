@@ -609,7 +609,7 @@ impl WriteTxn for SqliteWriteTxn {
         crate::ops::append(self.c(), e)
     }
 
-    fn commit(self: Box<Self>) -> Result<Revision, StoreError> {
+    fn commit(mut self: Box<Self>) -> Result<Revision, StoreError> {
         self.commit_now()
     }
 
@@ -794,7 +794,7 @@ impl WriteTxn for SqliteWriteTxn {
         crate::identity::put_lineage(self.c(), change, lineage)
     }
 
-    fn prepare_commit(self: Box<Self>) -> Result<CommitStep, StoreError> {
+    fn prepare_commit(mut self: Box<Self>) -> Result<CommitStep, StoreError> {
         self.prepare()
     }
 }

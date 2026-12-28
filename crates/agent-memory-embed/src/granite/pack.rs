@@ -140,7 +140,7 @@ impl WithSimd for Round<'_> {
                 }
                 sum = rounded.iter().fold(sum, |sum, &q| sum.wrapping_add(q));
                 let words = self.pairs[r + at * 32 * mr..].iter_mut().step_by(mr);
-                for (word, pair) in words.zip(rounded.chunks_exact(2)) {
+                for (word, pair) in words.zip(rounded.as_chunks::<2>().0) {
                     *word = pair[0] as u32 & 0xFFFF | (pair[1] as u32) << 16;
                 }
             }

@@ -269,7 +269,7 @@ fn bridge_evidence(
 /// Coordinated English questions may ask about another fact using the answer to the first
 /// clause. Require a second question word or a reference to the first clause after "and".
 fn compound_question(query: &str) -> bool {
-    if query.matches(|c| matches!(c, '?' | '？')).count() >= 2 {
+    if query.matches(['?', '？']).count() >= 2 {
         return true;
     }
     let tokens = fts::unicode61(query);
