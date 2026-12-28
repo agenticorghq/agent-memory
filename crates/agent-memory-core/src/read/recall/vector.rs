@@ -196,6 +196,7 @@ impl Drop for EndOnDrop {
 }
 
 /// Starts the vector branch for this call, or records why there is none.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn begin_vector(
     ctx: &Ctx,
     txn: &dyn ReadTxn,

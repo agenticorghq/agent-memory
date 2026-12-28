@@ -75,7 +75,9 @@ fn corpus_embed_resumes_and_is_deterministic() {
     assert_eq!(std::fs::read(&part).unwrap(), bytes, "the resumed run equals the uninterrupted one");
     // Unit norm.
     let first: Vec<f32> = bytes[..384 * 4]
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect();
     let norm: f32 = first.iter().map(|x| x * x).sum::<f32>().sqrt();

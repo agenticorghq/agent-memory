@@ -145,7 +145,7 @@ fn micro<const BYTES: bool, const MR: usize, S: Pairs>(
 ) {
     let mut lo = [simd.splat_u32s(0); MR];
     let mut hi = [simd.splat_u32s(0); MR];
-    for (w, xk) in tile.chunks_exact(if BYTES { 1 } else { 2 }).zip(x.chunks_exact(MR)) {
+    for (w, xk) in tile.chunks_exact(if BYTES { 1 } else { 2 }).zip(x.as_chunks::<MR>().0) {
         let (w0, w1) = if BYTES { simd.split(w[0]) } else { (w[0], w[1]) };
         for r in 0..MR {
             let v = simd.splat_u32s(xk[r]);

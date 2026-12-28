@@ -73,7 +73,12 @@ fn token_ids_match_the_python_tokenizer() {
 fn embeddings_match_the_reference_vectors() {
     let Some(e) = embedder() else { return };
     let raw = std::fs::read(data("s2_reference_st_f32.f32")).unwrap();
-    let reference: Vec<f32> = raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+    let reference: Vec<f32> = raw
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
     let texts = inputs();
     let dims = e.space().dims as usize;
     assert_eq!(reference.len(), texts.len() * dims);
@@ -106,7 +111,12 @@ fn the_centre_balances_the_codes_of_real_vectors() {
     use agent_memory_core::runtime::codes::CodeIndex;
     use agent_memory_core::storage::{CodeRow, EmbeddingSpace, SpaceState, VecRid};
     let raw = std::fs::read(data("s2_reference_st_f32.f32")).unwrap();
-    let v: Vec<f32> = raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+    let v: Vec<f32> = raw
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
     let m = agent_memory_embed::GRANITE_R2;
     let dims = m.dims as usize;
     let rows: Vec<&[f32]> = v.chunks_exact(dims).collect();

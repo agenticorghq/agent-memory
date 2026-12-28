@@ -137,8 +137,16 @@ pub(crate) fn read_f32(p: &Path) -> Result<Vec<Vec<f32>>, String> {
     if b.len() % (DIMS * 4) != 0 {
         return Err(format!("{}: not a whole number of {DIMS}-dim rows", p.display()));
     }
-    Ok(b.chunks_exact(DIMS * 4)
-        .map(|r| r.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+    Ok(b.as_chunks::<{ DIMS * 4 }>()
+        .0
+        .iter()
+        .map(|r| {
+            r.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect()
+        })
         .collect())
 }
 

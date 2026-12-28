@@ -83,7 +83,7 @@ struct Curator {
 impl MemoryCurator for Curator {
     fn choose(&self, new: &str, existing: &[ExistingMemoryView], _: Instant) -> std::result::Result<Option<Choice>, String> {
         let one_less = |n: usize| n.checked_sub(1);
-        if self.slow.fetch_update(Ordering::Relaxed, Ordering::Relaxed, one_less).is_ok() {
+        if self.slow.try_update(Ordering::Relaxed, Ordering::Relaxed, one_less).is_ok() {
             return Ok(None);
         }
         self.reconcile(new, existing).map(|a| Some(Choice::first(&a)))

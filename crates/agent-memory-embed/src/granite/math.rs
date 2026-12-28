@@ -97,13 +97,14 @@ fn sum(acc: [f32; W]) -> f32 {
 #[inline(always)]
 pub(super) fn dot(a: &[f32], b: &[f32]) -> f32 {
     let mut acc = [0.0f32; W];
-    let (mut ca, mut cb) = (a.chunks_exact(W), b.chunks_exact(W));
-    for (xa, xb) in ca.by_ref().zip(cb.by_ref()) {
+    let (ca, ra) = a.as_chunks::<W>();
+    let (cb, rb) = b.as_chunks::<W>();
+    for (xa, xb) in ca.iter().zip(cb.iter()) {
         for i in 0..W {
             acc[i] = xa[i].mul_add(xb[i], acc[i]);
         }
     }
-    for (i, (&xa, &xb)) in ca.remainder().iter().zip(cb.remainder()).enumerate() {
+    for (i, (&xa, &xb)) in ra.iter().zip(rb).enumerate() {
         acc[i] = xa.mul_add(xb, acc[i]);
     }
     sum(acc)
@@ -126,13 +127,13 @@ impl WithSimd for LayerNorm<'_> {
         let inv_h = 1.0 / h as f32;
         for row in self.rows.chunks_exact_mut(h) {
             let mut acc = [0.0f32; W];
-            let mut chunks = row.chunks_exact(W);
-            for c in chunks.by_ref() {
+            let (chunks, rem) = row.as_chunks::<W>();
+            for c in chunks {
                 for i in 0..W {
                     acc[i] += c[i];
                 }
             }
-            for (a, &v) in acc.iter_mut().zip(chunks.remainder()) {
+            for (a, &v) in acc.iter_mut().zip(rem) {
                 *a += v;
             }
             let mean = sum(acc) * inv_h;

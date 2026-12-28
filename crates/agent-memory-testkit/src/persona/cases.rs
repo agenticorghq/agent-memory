@@ -729,7 +729,9 @@ pub(super) fn fill_capacity(len: usize, paragraphs: [&str; 3]) -> String {
     // These complete ASCII sentences have coprime byte lengths (19 and 16), so they
     // can fill every remaining length in this range without clipping a code point.
     let left = len - text.len() - CLOSE.len();
-    let doors = (0..ROOM.len()).find(|&n| (left - n * DOORS.len()) % ROOM.len() == 0).unwrap();
+    let doors = (0..ROOM.len())
+        .find(|&n| (left - n * DOORS.len()).is_multiple_of(ROOM.len()))
+        .unwrap();
     let room = (left - doors * DOORS.len()) / ROOM.len();
     for _ in 0..doors {
         text.push_str(DOORS);

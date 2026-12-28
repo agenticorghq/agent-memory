@@ -12,7 +12,7 @@ pub(super) fn mix(mut value: u64) -> u64 {
 pub(super) fn background(split: Split, seed_hash: u64, persona: usize, i: usize) -> Value {
     // Every fifth entry is domain-adjacent. Each family enumerates independent dimensions of
     // a logbook entry; after a full cycle it advances the actual crate, tray or cart number.
-    let near = i % 5 == 0;
+    let near = i.is_multiple_of(5);
     let origin = if near { i / 5 } else { i - i / 5 - 1 };
     let n = origin as u128 + u128::from((seed_hash ^ mix(persona as u64)) % 65_536);
     let section = (n % 8) as usize;

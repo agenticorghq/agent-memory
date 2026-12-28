@@ -431,7 +431,7 @@ fn amp_v1_golden_vectors_and_bank_export_clone_parity() {
     let export_lines: Vec<&str> = export_str.lines().collect();
     assert!(export_lines.len() >= 3, "expected header + records + footer: {export_str}");
     let header_val: Value = serde_json::from_str(export_lines[0]).unwrap();
-    let footer_val: Value = serde_json::from_str(*export_lines.last().unwrap()).unwrap();
+    let footer_val: Value = serde_json::from_str(export_lines.last().unwrap()).unwrap();
     assert_eq!(header_val["type"], "header");
     assert_eq!(header_val["agent"]["agent_id"], NON_AGT_BANK_ID);
     assert_eq!(footer_val["type"], "footer");
