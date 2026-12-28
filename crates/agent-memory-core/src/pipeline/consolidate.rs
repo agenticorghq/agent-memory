@@ -19,12 +19,13 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::model::activation::{Activation, Use};
 use crate::model::enums::{Kind, Stage, Status, Trust};
+use crate::model::memory::Origin;
 use crate::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Relation, Verifier};
 use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, jobs, listen, StageCtx};
+use super::{decay, distill, jobs, listen, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -79,10 +80,12 @@ pub(super) fn by_time<'a>(a: &'a Memory, b: &'a Memory) -> (&'a Memory, &'a Memo
     }
 }
 
-/// Whether background work may close `older` in favor of `newer`: trust permits it, `older` is
-/// still open, and neither is an event (what happened stays true).
+/// Whether background work may close `older` in favor of `newer`: trust permits it, both are
+/// still open (a bounded or already-superseded memory never closes an unbounded one), and neither
+/// is an event (what happened stays true).
 pub(super) fn may_replace(newer: &Memory, older: &Memory) -> bool {
-    older.valid_to.is_none()
+    newer.valid_to.is_none()
+        && older.valid_to.is_none()
         && older.valid_from <= newer.valid_from
         && (older.valid_from < newer.valid_from || older.recorded_at < newer.recorded_at)
         && newer.trust.may_supersede(older.trust)
@@ -169,14 +172,15 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
 /// quote says more than one thing, so one piece of news does not end it, nor does a long note act as one piece
 /// of news.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut ConsolidatePlan) {
-    if m.text.chars().count() > listen::MAX_QUOTE_CHARS || p.supersedes.iter().any(|s| s.1 == m.rid) {
+    if m.valid_to.is_some() || m.has_detail || m.text.chars().count() > listen::MAX_QUOTE_CHARS || p.supersedes.iter().any(|s| s.1 == m.rid)
+    {
         return;
     }
     let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
     let older: Vec<&Memory> = near
         .iter()
         .filter(|n| comparable(m, n) && may_replace(m, n) && !closed(n))
-        .filter(|n| n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
+        .filter(|n| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
         .collect();
     let texts: Vec<&str> = older.iter().map(|n| n.text.as_str()).collect();
     if texts.is_empty() {
@@ -260,7 +264,8 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
-        if let Some(c) = listener.filter(|_| !m.created_by.starts_with("pipeline:")) {
+        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR || (m.origin == Origin::Remember && !is_curator_generated(&m)))
+        {
             overtake(c.as_ref(), &m, &neighbors, &mut p);
         }
         if let Some(c) = curator {

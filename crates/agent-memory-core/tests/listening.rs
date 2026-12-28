@@ -6,10 +6,12 @@ use std::result::Result;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use agent_memory_core::model::enums::Stage;
+use agent_memory_core::model::memory::Origin;
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::*;
 use agent_memory_core::proto::v1::*;
-use agent_memory_core::storage::{EpisodeRid, MemRid, Memory};
+use agent_memory_core::storage::{EpisodeRid, JobKind, MemRid, Memory, NewJob, NewMemory, WriteOpts};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
@@ -288,11 +290,13 @@ fn a_fact_stored_directly_closes_an_implied_outdated_fact_and_only_it() {
     bank.remember(AUTOMATED);
     assert_eq!(bank.texts(), [OLD, AUTOMATED]);
 
-    // The outdated fact is bi-temporally closed (`valid_to`), not retired, so history stays intact.
+    // The outdated fact is bi-temporally closed (`valid_to == Some(newer.valid_from)`), not retired,
+    // so history stays intact.
     let store = bank.engine.store(AGENT).unwrap().unwrap();
     let all = store.read().unwrap().memories(&(1..20).map(MemRid).collect::<Vec<_>>()).unwrap();
+    let newer = all.iter().find(|m| m.text == AUTOMATED).expect("newer fact present");
     let closed = all.iter().find(|m| m.text == BY_HAND).expect("old fact kept in history");
-    assert!(closed.valid_to.is_some());
+    assert_eq!(closed.valid_to, Some(newer.valid_from));
     assert!(closed.retired_at.is_none());
 }
 
@@ -305,6 +309,29 @@ fn a_long_stored_note_does_not_end_an_older_fact_or_wake_outdated() {
     bank.remember(long.trim());
     assert_eq!(bank.outdated_calls(), 0, "long stored note skips curator outdated check");
     assert_eq!(bank.texts(), [BY_HAND, long.trim()]);
+
+    // A >2,000-byte note auto-splits into a <=300B gist + `has_detail = true` and must also skip
+    // `overtake()` both as the newer note and as an existing older note.
+    let bank_new_detail = Bank::new();
+    bank_new_detail.remember(BY_HAND);
+    let huge_new = format!("{AUTOMATED} {}", "Runbook detail sentence for backups. ".repeat(70));
+    assert!(huge_new.len() > 2_000);
+    bank_new_detail.remember(huge_new.trim());
+    assert_eq!(bank_new_detail.outdated_calls(), 0, "has_detail newer note skips overtake");
+    assert!(bank_new_detail.current().iter().any(|m| m.text == BY_HAND));
+    assert!(bank_new_detail.current().iter().any(|m| m.has_detail));
+
+    let bank_old_detail = Bank::new();
+    let huge_old = format!("{BY_HAND} {}", "Runbook detail sentence for backups. ".repeat(70));
+    assert!(huge_old.len() > 2_000);
+    bank_old_detail.remember(huge_old.trim());
+    bank_old_detail.remember(AUTOMATED);
+    assert_eq!(
+        bank_old_detail.outdated_calls(),
+        0,
+        "has_detail older note is not closed by overtake"
+    );
+    assert_eq!(bank_old_detail.current().len(), 2);
 }
 
 #[test]
@@ -351,6 +378,120 @@ fn stored_fact_implied_change_respects_events_trust_and_time_order() {
     bank_time.settle();
     assert_eq!(bank_time.outdated_calls(), 0);
     assert_eq!(bank_time.texts(), [BY_HAND, AUTOMATED]);
+
+    // Equal-timestamp tie (identical valid_from and recorded_at) never closes either fact.
+    let bank_tie = Bank::new();
+    let _: RememberOutput = call(
+        &bank_tie.engine,
+        &Caller::agent(AGENT, "dev"),
+        "Remember",
+        RememberInput {
+            text: BY_HAND.into(),
+            ..Default::default()
+        },
+    );
+    let _: RememberOutput = call(
+        &bank_tie.engine,
+        &Caller::agent(AGENT, "dev"),
+        "Remember",
+        RememberInput {
+            text: AUTOMATED.into(),
+            ..Default::default()
+        },
+    );
+    bank_tie.settle();
+    assert_eq!(bank_tie.outdated_calls(), 0);
+    assert_eq!(bank_tie.texts(), [BY_HAND, AUTOMATED]);
+}
+
+#[test]
+fn bounded_or_already_superseded_memory_does_not_close_older_facts() {
+    // Bounded/temporary fact (`valid_to` set) must not permanently close an older unbounded fact.
+    let bank_bounded = Bank::new();
+    bank_bounded.remember(BY_HAND);
+    let now = bank_bounded.clock.now_ms();
+    let bounded = RememberInput {
+        text: AUTOMATED.into(),
+        valid_to: Some(prost_types::Timestamp {
+            seconds: (now + 24 * HOUR) / 1000,
+            nanos: 0,
+        }),
+        ..Default::default()
+    };
+    let _: RememberOutput = call(&bank_bounded.engine, &Caller::agent(AGENT, "dev"), "Remember", bounded);
+    bank_bounded.settle();
+    assert_eq!(bank_bounded.outdated_calls(), 0);
+    assert_eq!(bank_bounded.texts(), [BY_HAND, AUTOMATED]);
+
+    // A fact already closed via explicit `replaces` before its consolidation runs must skip
+    // `overtake()` and leave older facts open.
+    let bank_replaced = Bank::new();
+    bank_replaced.remember(BY_HAND);
+    let out: RememberOutput = call(
+        &bank_replaced.engine,
+        &Caller::agent(AGENT, "dev"),
+        "Remember",
+        RememberInput {
+            text: AUTOMATED.into(),
+            ..Default::default()
+        },
+    );
+    let automated_ref = out.written[0].r#ref.clone();
+    bank_replaced.clock.advance(HOUR).unwrap();
+    let _: RememberOutput = call(
+        &bank_replaced.engine,
+        &Caller::agent(AGENT, "dev"),
+        "Remember",
+        RememberInput {
+            text: OLD.into(),
+            replaces: Some(automated_ref),
+            ..Default::default()
+        },
+    );
+    bank_replaced.settle();
+    assert_eq!(bank_replaced.texts(), [BY_HAND, OLD]);
+}
+
+#[test]
+fn reflection_and_projection_origins_skip_overtake() {
+    for origin in [Origin::Reflection, Origin::Projection] {
+        let bank = Bank::new();
+        bank.remember(BY_HAND);
+        let store = bank.engine.store(AGENT).unwrap().unwrap();
+        let template = bank.current().into_iter().next().expect("BY_HAND present");
+        let now = bank.clock.now_ms();
+        let id = bank.engine.ids().uuid_v7(now);
+        let mut derived = template;
+        derived.rid = MemRid(0);
+        derived.id = id;
+        derived.r#ref = format!("m-derived-{now}");
+        derived.origin = origin;
+        derived.text = AUTOMATED.into();
+        derived.stage = Stage::Linked;
+        derived.valid_from = now;
+        derived.valid_to = None;
+        derived.recorded_at = now;
+        derived.created_by = "agent:dev".into();
+        let mut txn = store.write(WriteOpts::default()).unwrap();
+        let rids = txn
+            .insert_memories(&[NewMemory {
+                memory: derived,
+                link_hints: Default::default(),
+            }])
+            .unwrap();
+        txn.enqueue(&[NewJob {
+            kind: JobKind::Consolidate,
+            target: format!("m:{}", rids[0].0),
+            priority: 100,
+            next_attempt_at: now,
+        }])
+        .unwrap();
+        txn.commit().unwrap();
+
+        bank.settle();
+        assert_eq!(bank.outdated_calls(), 0, "{origin:?} must skip overtake");
+        assert_eq!(bank.texts(), [BY_HAND, AUTOMATED]);
+    }
 }
 
 #[test]
