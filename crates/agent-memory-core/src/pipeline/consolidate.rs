@@ -10,7 +10,8 @@
 //! A memory is compared with the few closest to it. The verifier says how likely each answers the same
 //! question, and if so, whether it says the same, was replaced or disagrees ([`Relation`]). People also
 //! tell a change without repeating the question ("he left the bakery"). That takes more knowledge of the
-//! world than the verifier has, so what a conversation taught is also put to the curator that read it.
+//! world than the verifier has, so conversation facts and facts an agent stores directly are also put
+//! to the curator.
 
 use std::collections::{HashMap, HashSet};
 
@@ -18,6 +19,7 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::model::activation::{Activation, Use};
 use crate::model::enums::{Kind, Stage, Status, Trust};
+use crate::model::memory::Origin;
 use crate::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Relation, Verifier};
 use crate::storage::*;
 use crate::text::fts;
@@ -78,10 +80,12 @@ pub(super) fn by_time<'a>(a: &'a Memory, b: &'a Memory) -> (&'a Memory, &'a Memo
     }
 }
 
-/// Whether background work may close `older` in favor of `newer`: trust permits it, `older` is
-/// still open, and neither is an event (what happened stays true).
+/// Whether background work may close `older` in favor of `newer`: trust permits it, both are
+/// still open (a bounded or already-superseded memory never closes an unbounded one), and neither
+/// is an event (what happened stays true).
 pub(super) fn may_replace(newer: &Memory, older: &Memory) -> bool {
-    older.valid_to.is_none()
+    newer.valid_to.is_none()
+        && older.valid_to.is_none()
         && older.valid_from <= newer.valid_from
         && (older.valid_from < newer.valid_from || older.recorded_at < newer.recorded_at)
         && newer.trust.may_supersede(older.trust)
@@ -165,13 +169,18 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
 }
 
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator. A text longer than a
-/// quote says more than one thing, so one piece of news does not end it.
+/// quote says more than one thing, so one piece of news does not end it, nor does a long note act as one piece
+/// of news.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut ConsolidatePlan) {
+    if m.valid_to.is_some() || m.has_detail || m.text.chars().count() > listen::MAX_QUOTE_CHARS || p.supersedes.iter().any(|s| s.1 == m.rid)
+    {
+        return;
+    }
     let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
     let older: Vec<&Memory> = near
         .iter()
         .filter(|n| comparable(m, n) && may_replace(m, n) && !closed(n))
-        .filter(|n| n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
+        .filter(|n| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
         .collect();
     let texts: Vec<&str> = older.iter().map(|n| n.text.as_str()).collect();
     if texts.is_empty() {
@@ -255,8 +264,8 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
-        // It has just read the conversation, so this wakes no model that was idle.
-        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR) {
+        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR || (m.origin == Origin::Remember && !is_curator_generated(&m)))
+        {
             overtake(c.as_ref(), &m, &neighbors, &mut p);
         }
         if let Some(c) = curator {
@@ -267,7 +276,10 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 let close: Vec<&Memory> = match &suspects {
                     Some(suspects) => suspects.iter().collect(),
                     None => curator_neighbors(&m, &neighbors),
-                };
+                }
+                .into_iter()
+                .filter(|n| !p.supersedes.iter().any(|s| s.1 == n.rid))
+                .collect();
                 if !close.is_empty() || worth_solo_curation(&m) {
                     let views: Vec<ExistingMemoryView> = close.iter().map(|n| view(n)).collect();
                     if let Ok(actions) = c.reconcile(&m.text, &views) {
