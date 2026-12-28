@@ -43,13 +43,13 @@ const TOOLS: &[ToolDef] = &[
         mcp_name: "memory_recall",
         cli_name: "recall",
         description: "Retrieve evidence-backed memories with answer_status, citations, and conflict detection before acting or when stuck.",
-        schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"k":{"type":"integer","description":"Memories to return (default 20). To count, add up or order events, ask for 200 with max_tokens 12000: above 50 every related memory comes back for you to read"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}},"oneline":{"type":"boolean","description":"Compact one-line-per-hit listing (provenance, get ref, opening ~120 chars) for cheap scanning"}}}"#,
+        schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"k":{"type":"integer","description":"Memories to return (default 20). To count, add up or order events, ask for 200 with max_tokens 12000: above 50 every related memory comes back for you to read"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}},"oneline":{"type":"boolean","description":"Compact one-line-per-hit listing (provenance, get ref, opening ~120 chars) for cheap scanning"},"min_score_ratio":{"type":"number","description":"Optional relative-to-top score cutoff (0.0-1.0) for dropping low-relevance tail hits"}}}"#,
     },
     ToolDef {
         mcp_name: "memory_remember",
         cli_name: "remember",
         description: "Save a durable fact, decision, preference, mistake/fix, or lesson. System-1 asynchronously maintains conflicts and supersession.",
-        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"]},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Optional m-... ref that this memory corrects"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
+        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"],"description":"Memory kind; store a decision as fact and a procedure as lesson (default: fact)"},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Optional m-... ref that this memory corrects"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
     },
     ToolDef {
         mcp_name: "memory_about",
@@ -636,5 +636,16 @@ mod tests {
         assert_eq!(code, 0);
         let s = String::from_utf8(out).unwrap();
         assert!(s.contains(r#""mcpServers""#) && s.contains(r#""--agent", "copilot""#));
+    }
+
+    #[test]
+    fn mcp_remember_schema_excludes_decision_alias_and_recall_exposes_min_score_ratio() {
+        let remember = TOOLS.iter().find(|t| t.mcp_name == "memory_remember").unwrap();
+        assert!(remember
+            .schema
+            .contains(r#""enum":["fact","preference","lesson","event","observation"]"#));
+        assert!(!remember.schema.contains(r#""decision""#));
+        let recall = TOOLS.iter().find(|t| t.mcp_name == "memory_recall").unwrap();
+        assert!(recall.schema.contains(r#""min_score_ratio""#));
     }
 }

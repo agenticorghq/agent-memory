@@ -559,10 +559,16 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     tr.evidence.eligible_memories = ranked.len();
     tr.evidence.eligible_snippets = snippets.len();
     let abstained = choice.decision.abstain_reason();
-    let (decision, mut comparison, related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
+    let unfiltered = choice.is_unfiltered();
+    let (decision, mut comparison, mut related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
         snippets.clear();
+        related.clear();
+    }
+    let min_ratio = input.min_score_ratio.map(f64::from).unwrap_or(rc.min_score_ratio);
+    if min_ratio > 0.0 && !query.trim().is_empty() && (!reading || input.min_score_ratio.is_some()) {
+        rank::prune_tail(&mut ranked, &mut related, unfiltered, min_ratio);
     }
     if let Some(started) = verifying {
         tr.evidence.selected = ranked.len() + snippets.len();

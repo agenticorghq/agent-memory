@@ -113,6 +113,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("recall.second_stage_check", Kind::Bool, true),
     ("recall.second_stage_adapter", Kind::Str, true),
     ("recall.second_stage_budget_ms", Kind::Int(1, 10_000), true),
+    ("recall.min_score_ratio", Kind::Float(0.0, 1.0), true),
     ("curator.mode", Kind::Word(&["off", "local", "command"]), true),
     ("curator.model_dir", Kind::Str, true),
     ("curator.command", Kind::Strs, true),
@@ -622,6 +623,9 @@ impl FileConfig {
         }
         if let Some(n) = self.int("recall.second_stage_budget_ms") {
             r.second_stage_budget_ms = n as u64;
+        }
+        if let Some(x) = self.float("recall.min_score_ratio") {
+            r.min_score_ratio = x;
         }
         if let Some(b) = self.bool("curator.auto_curate_writes") {
             e.auto_curate_writes = b;

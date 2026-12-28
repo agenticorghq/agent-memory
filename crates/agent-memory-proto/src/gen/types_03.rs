@@ -616,6 +616,8 @@ pub struct RecallInput {
     pub known_at_revision: ::core::option::Option<u64>,
     #[prost(bool, tag = "12")]
     pub oneline: bool,
+    #[prost(float, optional, tag = "13")]
+    pub min_score_ratio: ::core::option::Option<f32>,
 }
 impl ::prost::Name for RecallInput {
     const NAME: &'static str = "RecallInput";

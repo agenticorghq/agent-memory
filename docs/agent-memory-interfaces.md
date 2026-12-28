@@ -452,6 +452,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
 | `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
+| `min_score_ratio?` | float `0.0..=1.0`, default `0.25` (`0.0` disables) | Relative-to-top score cutoff for dropping low-relevance tail hits; verified answers, reading mode (`k > 50`, unless explicitly set), and empty-query `about` browse are exempt |
 
 ```json
 → { "meta": { "render": "text" },
@@ -1601,7 +1602,7 @@ message Signal { string channel = 1; float value = 2; optional float valence = 3
                  string source_kind = 5; Trust source_trust = 6; optional string evidence = 7; google.protobuf.Timestamp at = 8; }
 message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
                     repeated Signal signals = 6; }                                    // signals only from get --signals
-message Mention { string node = 1; MentionRole role = 2; }                                  // node: a ref (§3.3 rule 7)
+message Mention { string node = 1; MentionRole role = 2; optional string name = 3; }      // node: a ref (§3.3 rule 7); name: resolved display name
 message FeedbackMark { UseVerdict verdict = 1; FeedbackScope scope = 2; google.protobuf.Timestamp at = 3; }   // F1
 message Memory {
   string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
@@ -1692,7 +1693,7 @@ message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2;
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
                       optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11;
-                      bool oneline = 12; }
+                      bool oneline = 12; optional float min_score_ratio = 13; }
 // A framing turn around an episode hit: opening user prompt, assistant final answer, or next user prompt.
 message FramingTurn { string role = 1; string label = 2; uint32 seq = 3; string text = 4; }
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
