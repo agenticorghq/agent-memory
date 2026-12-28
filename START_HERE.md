@@ -22,7 +22,7 @@
   of one project for conflicts, #65 missed the same sentence with another value. **A new verifier needs its own addition** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
   on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
-  true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). With `v2.2.0-alpha.3` (`T-A796`), facts that an agent stores itself with `Remember` are also checked for implied changes when `[curator] auto_curate_writes = true`. **A new curator needs new read-outs and a new adapter** ([how](tools/train-keeper/README.md)).
+  true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). With `v2.2.0-alpha.3` (`T-A796`), facts that an agent stores itself with `Remember` are also checked for implied changes whenever a curator is ready (even under default `[curator] auto_curate_writes = false`; when `auto_curate_writes = true`, System-2 `curator.reconcile()` also skips already-overtaken neighbors). **A new curator needs new read-outs and a new adapter** ([how](tools/train-keeper/README.md)).
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
@@ -70,10 +70,10 @@
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
   after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly reading: each sentence once alone and once in its place.
 - **Release `v2.2.0-alpha.3` (`main`):** bundles four major improvements since `v2.2.0-alpha.2` plus full Rust 1.99 workspace Clippy hygiene (`T-A1238`):
-  - **Token-efficient episode recall (`T-A965`):** base64 data-URI elision, `--oneline`/`--framing`/`--sketch` output modes, and block-type balancing.
+  - **Token-efficient episode recall (`T-A965`):** base64 data-URI elision, `--oneline`/`--sketch` output modes, automatic exchange framing, and block-type balancing.
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
-  - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts under `auto_curate_writes`.
+  - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts whenever a curator is ready (including default `auto_curate_writes = false`, plus neighbor pruning under `auto_curate_writes = true`).
 - **Next:** tag and publish `v2.2.0-alpha.3` and upgrade HQ/satellites. Then continue reducing wrong answers on unanswerable questions on the fourth/fifth blind sets (score each finished candidate on a blind set once, and don't read its texts).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
