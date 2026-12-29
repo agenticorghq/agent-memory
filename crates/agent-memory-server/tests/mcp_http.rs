@@ -4,6 +4,7 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -14,8 +15,10 @@ use agent_memory_server::{BackendChoice, Layout, McpHttpConfig, Running, ServeCo
 use rustls::pki_types::{CertificateDer, ServerName};
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let seq = NEXT.fetch_add(1, Ordering::Relaxed);
     let p = std::env::temp_dir().join(format!(
-        "am-mcp-http-{name}-{}-{}",
+        "am-mcp-http-{name}-{}-{seq}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
