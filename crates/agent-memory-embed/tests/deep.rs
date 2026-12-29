@@ -7,33 +7,33 @@ use agent_memory_core::ports::Verifier;
 use agent_memory_embed::deep::{DeepVerifier, DEEP_VERIFIER_DIR_ENV};
 use agent_memory_embed::{WeightQuant, MODEL_DIR_ENV};
 
-/// `[absent, support, contradict]` of each question and memory, as `tools/train-verifier/deep.py --check` prints them.
+/// `[absent, support, contradict]` of each question and memory, as `tools/train-verifier/deep.py --check` prints them for `verifier-deep-v2`.
 const EXPECTED: [(&str, &str, [f32; 3]); 6] = [
     (
         "Where are the spare keys kept?",
         "The spare keys are in the blue tin on the shelf.",
-        [0.007325, 0.969684, 0.008040],
+        [0.009939, 0.956256, 0.011371],
     ),
     (
         "Where are the spare keys kept?",
         "Marta asked twice this week where the spare keys are kept.",
-        [0.965963, 0.012041, 0.007035],
+        [0.970022, 0.007810, 0.007280],
     ),
     (
         "¿Cuándo vence el contrato del almacén?",
         "The warehouse contract runs out on 31 March 2027.",
-        [0.023775, 0.954035, 0.007280],
+        [0.013635, 0.954032, 0.010890],
     ),
     (
         "Quem cuida do jardim aos sábados?",
         "O jardim é regado todos os sábados às oito.",
-        [0.965730, 0.011943, 0.007523],
+        [0.969275, 0.008266, 0.007603],
     ),
-    ("What did the plumber charge for the boiler?", LONG, [0.930638, 0.044510, 0.009819]),
+    ("What did the plumber charge for the boiler?", LONG, [0.889409, 0.083383, 0.011580]),
     (
         "release branch owner",
         "Dana owns the release branch until the end of the sprint.",
-        [0.256861, 0.712018, 0.011906],
+        [0.038365, 0.928371, 0.011512],
     ),
 ];
 

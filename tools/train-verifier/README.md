@@ -111,8 +111,10 @@ That mean is `verifier-deep-v1`. `verifier-deep-v2` goes on from it ([why, and r
 python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 42 --out <c>
 python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 43 --out <d>
 python average.py <mean 2> <c> <d>
-python deep.py <mean 2> <out> --embedder <granite-embedding-97m-multilingual-r2>
+python deep.py <mean 2> <out> --embedder <granite-embedding-97m-multilingual-r2> --supports -0.4
 ```
+
+`--supports -0.4` makes it a little stricter. Without it, it declined 14 instead of 22 of 124 questions of `ways-dev.txt`, but answered 29 instead of 25 of 220 in `banks-dev.txt` without knowing.
 
 Three things are new in it, each for a mistake of the first version:
 
