@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 64](#round-64-2026-12-29-the-curator-loads-for-a-third-of-the-price) (the model that learns from
-conversations loads only what it uses), comes first. After rounds 63 to 56 below comes
+[round 68](#round-68-2026-12-29-two-people-with-the-same-kind-of-fact) (two people with the same kind of fact are no
+longer a conflict), comes first. After rounds 67 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -152,20 +152,28 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 68 (2026-12-29): preferences, search words and names
+## Round 69 (2026-12-29): preferences, search words and names
 
 The deep verifier declined 14 of 48 known preferences on two blind sets, searches with keywords got an answer whether memory had one or not, and in a memory of 5,000 facts 24 of 60 questions
 about what nobody had told got one ([causes and numbers](plans/v2.2-preferences.md)).
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-155 | **Keywords match by their words only when one memory has all of them.** When the closest one has two or more, but not all, the missing word may be the one that is looked for ("Porto office parking" and a note on its desks), so the verifier judges the search like a question, and Recall says `answerable` or `abstain` as for one. Before, two shared words were enough. When nothing has two of them, up to three words match nothing, as before: the verifier would take whatever is closest. It still judges longer searches, whose words often have another form in memory. A captured message that has all the words doesn't count as a match, since it may only have asked for the same. The verifier reads it. Where one memory has all words, the rule for conflicts (AM-ADR-150) holds. Without a verifier two shared words stay the guess, and it is called unchecked. |
-| AM-ADR-156 | **Before Recall says that no memory answers, it reads on.** The verifier reads the best 6 memories. When none answers, it reads the next 14, if there is time. With thousands of memories, many are about the same kind of fact, and the right one is often behind the first six. Only what a deeper verifier has read again counts there: the small one alone takes too many of them for the answer. So nothing is read on without one, or when it had no time for the first six, and what it doesn't get to is no answer. Two dates are only compared among the first six, because the small one alone judges them. |
-| AM-ADR-157 | **The deep verifier reads up to 4 memories again, from 1 % on** (AM-ADR-141 had two, from 5 %), and as many messages when no memory answers. The small one gives many a preference only a few percent, because the question doesn't have its words. For messages this has a price: 31 instead of 27 of 123 questions and 47 instead of 33 of 92 keyword searches without an answer get one from a message that only asks. But with the old limits 41 instead of 31 of 124 preferences are declined that were only told in messages. This needs a deep verifier that tells names apart (`verifier-deep-v2`), and `verifier-deep-v1` answers more without knowing under this rule: a server that has only that one says so when it starts. The verdicts of a deep verifier on two notes that both answer lie further apart than those of the small one. So a memory can disagree with the best one up to 0.45 below it in support. A part of the answer it is only up to 0.22, as before, and nothing changes where no deep one has read. |
+| AM-ADR-156 | **Keywords match by their words only when one memory has all of them.** When the closest one has two or more, but not all, the missing word may be the one that is looked for ("Porto office parking" and a note on its desks), so the verifier judges the search like a question, and Recall says `answerable` or `abstain` as for one. Before, two shared words were enough. When nothing has two of them, up to three words match nothing, as before: the verifier would take whatever is closest. It still judges longer searches, whose words often have another form in memory. A captured message that has all the words doesn't count as a match, since it may only have asked for the same. The verifier reads it. Where one memory has all words, the rule for conflicts (AM-ADR-150) holds. Without a verifier two shared words stay the guess, and it is called unchecked. |
+| AM-ADR-157 | **Before Recall says that no memory answers, it reads on.** The verifier reads the best 6 memories. When none answers, it reads the next 14, if there is time. With thousands of memories, many are about the same kind of fact, and the right one is often behind the first six. Only what a deeper verifier has read again counts there: the small one alone takes too many of them for the answer. So nothing is read on without one, or when it had no time for the first six, and what it doesn't get to is no answer. Two dates are only compared among the first six, because the small one alone judges them. |
+| AM-ADR-158 | **The deep verifier reads up to 4 memories again, from 1 % on** (AM-ADR-141 had two, from 5 %), and as many messages when no memory answers. The small one gives many a preference only a few percent, because the question doesn't have its words. For messages this has a price: 31 instead of 27 of 123 questions and 47 instead of 33 of 92 keyword searches without an answer get one from a message that only asks. But with the old limits 41 instead of 31 of 124 preferences are declined that were only told in messages. This needs a deep verifier that tells names apart (`verifier-deep-v2`), and `verifier-deep-v1` answers more without knowing under this rule: a server that has only that one says so when it starts. The verdicts of a deep verifier on two notes that both answer lie further apart than those of the small one. So a memory can disagree with the best one up to 0.45 below it in support. A part of the answer it is only up to 0.22, as before, and nothing changes where no deep one has read. |
 
 Rejected: every search with a missing word goes to the verifier (a search with one known word then gets whatever is closest), the larger of both verdicts when both take a memory for the answer
 (five preferences lost for a few conflicts), a new deep verifier without examples in which only the name decides (31 to 35 of the 60 questions about what nobody had told got an answer), and to leave out stored messages that only repeat the question. Recall then takes the question for the answer less often, but it also loses
 the assistant's reply that was captured with it: 59 of 124 known questions were declined when only such a reply had the answer. That needs a change of its own ([numbers](plans/v2.2-preferences.md#a-question-that-was-asked-before)).
+
+## Round 68 (2026-12-29): two people with the same kind of fact
+
+The background called "Adaeze sits at desk 27" and "Ines sits at desk 21" a conflict, and did not close a value that had changed once when it changed again.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-155 | **The comparison is told which words both memories have.** One trained vector is added to the word vector of each token that is in both, in the background comparison alone. Together with new training pairs it keeps the same sentence about two people or things apart, without a rule about names ([numbers](plans/v2.2-wrong-links.md#the-same-facts-about-two-people)). The file of an addition starts with this vector, so older `relation_*.bin` files don't fit. What happens again and again is told apart from what changes. What each of two people says about themselves or wants done is meant not to count against the other. The price: a task that goes from one person to another is seen as a change less often (21 of 112 closed, from 25, and 39 from 51 with the English verifier). |
 
 ## Round 67 (2026-12-29): a conversation is read once
 

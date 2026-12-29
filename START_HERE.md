@@ -16,10 +16,12 @@
 - **Background learning quotes what was said** instead of letting the small curator write, and review rounds keep to
   2 s: [results](docs/plans/v2.2-background-learning.md).
 - **Outdated facts and conflicts:** the verifier, with a small addition to its weights for this task alone, says whether two memories are unrelated, the same again,
-  replaced or in conflict ([results](docs/plans/v2.2-wrong-links.md); before, a [linear read-out](docs/plans/v2.2-outdated-facts.md)). On all our labelled memories and
-  small sets of notes the multilingual one makes 53 wrong links (80 before) and closes 96 of 134 outdated facts (71). Of 64 pairs that are the same sentence with another value it finds 63 (47).
-  Text that a user quotes or forwards makes no memory. Two versions before this one went wrong in ways that the older tests did not show: #56 took close notes about two servers or tasks
-  of one project for conflicts, #65 missed the same sentence with another value. **A new verifier needs its own addition** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
+  replaced or in conflict ([results](docs/plans/v2.2-wrong-links.md); before, a [linear read-out](docs/plans/v2.2-outdated-facts.md)). It is told which words
+  both have, and so keeps the same fact about two people apart ("Adaeze sits at desk 27", "Ines sits at desk 21"; on `main`, not in `v2.2.0-alpha.5`). On all our labelled memories and
+  small sets of notes the multilingual one makes 26 wrong links (37 before) and closes 88 of 102 outdated facts (87), and in new banks of several people it makes 3 (11). What changes a second time is closed too. After one
+  [year of use](docs/plans/years-of-use.md) 75 % of the answers are right (67 %), and 49 of 114 changed facts keep an old value (73; not a blind test, it helped to choose the version). What happens again and again ("I spent 8 euros on lunch today") is hardly ever called a conflict any more. What one person wants done less often ends what another one wants. A task that goes from one person to another is seen as a change less often than before.
+  Text that a user quotes or forwards makes no memory. Three versions before this one went wrong in ways that the older tests did not show: #56 took close notes about two servers or tasks
+  of one project for conflicts, #65 missed the same sentence with another value, and #66 took two people for one. **A new verifier needs its own addition** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
   on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
   true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). Facts that an agent stores itself
@@ -27,7 +29,7 @@
   ([numbers](docs/plans/v2.2-indirect-changes.md#facts-that-an-agent-stores-itself)). **A new curator needs new read-outs and a new adapter** ([how](tools/train-keeper/README.md)).
 - **Facts that change again** ([cause, rule, numbers](docs/plans/v2.2-facts-that-change-again.md)): "The server is in Oslo", later "The server is in Turin" was a conflict, and both stayed current. Now the later one wins
   if the verifier is sure that they disagree and the curator finds it likelier than not that the older one is over: 44 of 64 such pairs close (0 before), and no more true facts on the labelled sets, but 3 more of 80 disputes
-  between two named sources lose a side. What another person said is not closed by this rule. A changed fact that changes once more ("moved to Oslo", then "moved to Turin") mostly still keeps its old value: that needs the next verifier and curator adapter. Not yet in a release.
+  between two named sources lose a side. What another person said is not closed by this rule. A changed fact that changes once more ("moved to Oslo", then "moved to Turin") is closed by the verifier's new addition above. Not yet in a release.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
