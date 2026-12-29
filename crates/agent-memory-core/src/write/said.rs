@@ -2,13 +2,13 @@
 //!
 //! `forget --purge` deletes a memory, but the conversation that it came from is still stored: Recall quotes it and
 //! background learning reads it. So the sentences that say the same are taken out of it (`forget_said`). A sentence
-//! says the same when it holds the words of the memory in a row, or when the models say so ([`same_odds`]).
+//! says the same when it holds the words of the memory in a row, or when the models say so ([`same_odds`]). Without models
+//! the same words in another order don't count: "Ben reports to Ana" is another fact than "Ana reports to Ben".
 
-use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::engine::Engine;
 use crate::pipeline::listen::{parts, MAX_SENTENCE_CHARS};
@@ -20,14 +20,18 @@ use crate::text::fts::{unicode61, FtsToken};
 pub(crate) const GAP: &str = "[…]";
 /// Fewer words than this in a row may be anything ("Yes, please."), so they only count as a whole sentence, and only
 /// where the deleted memory came from.
-const FEW_WORDS: usize = 3;
+pub(super) const FEW_WORDS: usize = 3;
 /// Two sentences whose vectors are less alike are not read by the verifier. No sentence of the labelled ones that says
 /// the same is below it.
 const ALIKE: f32 = 0.82;
-/// From these log odds on two sentences say the same. From the lower ones on they do when the first also says the same
-/// as another sentence that was found.
-const SAME: f32 = 0.0;
-const UNSURE: f32 = -1.0;
+/// Of the deleted sentences, how many the verifier compares with one of a text, the most alike first.
+const NEAREST: usize = 3;
+/// From these log odds on two sentences say the same.
+pub(crate) const SAME: f32 = 0.0;
+/// From these on it is certain enough to act where nobody is told, or where more goes than the sentence.
+pub(crate) const SURE: f32 = 2.0;
+/// The most for two sentences that give another value for the same thing. It is not enough to take one out.
+const OTHER_VALUE: f32 = -1.0;
 /// From these on a memory that is not taken out is named, for somebody to look at.
 const CLOSE: f32 = -5.0;
 /// The most deleted sentences that are looked for in other words, and beyond the conversations they came from.
@@ -39,28 +43,50 @@ const BATCH: usize = 16;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
     pub sentences: usize,
-    pub time: Duration,
+    pub until: Instant,
 }
 
-/// A text to search. `cited`: a deleted memory came from it, so it is read first.
+/// A text to search.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Passage<'a> {
     pub text: &'a str,
+    /// The conversation or memory that it is part of.
+    pub talk: usize,
+    /// A deleted memory came from it, so it is read first.
     pub cited: bool,
 }
 
-/// What to take out of each passage, which others have a sentence that comes close, and how many sentences no model read although one might have found more.
+/// A place that says what was deleted.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Hit {
+    pub part: Range<usize>,
+    /// The log odds, infinite for the same words.
+    pub odds: f32,
+    /// It says what only means something after another sentence of the deleted memory ("She starts in May.").
+    pub leans: bool,
+}
+
+impl Hit {
+    pub fn word_for_word(&self) -> bool {
+        self.odds == f32::INFINITY
+    }
+}
+
+/// The places in each passage, which others come close, and how many sentences no model read although one might have found
+/// more.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
-    pub parts: Vec<Vec<Range<usize>>>,
+    pub hits: Vec<Vec<Hit>>,
     pub close: Vec<bool>,
     pub unread: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Statement {
     text: String,
     words: Vec<String>,
+    /// Every time it was a later sentence of its memory.
+    leans: bool,
 }
 
 /// The sentences of deleted memories.
@@ -81,31 +107,69 @@ struct Sentence<'a> {
     cited: bool,
 }
 
+impl Sentence<'_> {
+    /// The most words of one statement that are in here too, as a share of them.
+    fn shares(&self, statements: &[Statement]) -> f32 {
+        let share = |x: &Statement| x.words.iter().filter(|w| self.words.contains(*w)).count() as f32 / x.words.len() as f32;
+        statements.iter().map(share).fold(0.0, f32::max)
+    }
+}
+
+/// The models that tell whether other words say the same.
 #[derive(Clone, Copy)]
-struct Models<'a> {
+pub(crate) struct Models<'a> {
     embedder: &'a dyn Embedder,
     verifier: &'a dyn Verifier,
 }
 
+impl Models<'_> {
+    pub fn of(engine: &Engine) -> Option<Models<'_>> {
+        let (embedder, verifier) = (engine.embedder.as_deref()?, engine.verifier.as_deref()?);
+        verifier.ready().then_some(Models { embedder, verifier })
+    }
+}
+
+/// The words of a text, for comparing.
+pub(super) fn words(text: &str) -> Vec<String> {
+    unicode61(text).into_iter().map(|t| t.text).collect()
+}
+
 impl Statements {
-    pub fn of<'a>(texts: impl Iterator<Item = &'a str>) -> Statements {
-        let (mut all, mut seen) = (vec![], HashSet::new());
-        let mut starts: HashMap<String, Vec<usize>> = HashMap::new();
+    /// Of these memories, each with its detail in further lines.
+    pub fn of(texts: impl IntoIterator<Item = impl AsRef<str>>) -> Statements {
+        let mut out = Statements::default();
+        let mut seen: HashMap<Vec<String>, usize> = HashMap::new();
         for text in texts {
-            for part in parts(text) {
-                let words: Vec<String> = unicode61(&text[part.clone()]).into_iter().map(|t| t.text).collect();
-                if !words.is_empty() && seen.insert(words.clone()) {
+            let text = text.as_ref();
+            for (i, part) in parts(text).into_iter().enumerate() {
+                let words = words(&text[part.clone()]);
+                let leans = i > 0;
+                if let Some(at) = seen.get(&words) {
+                    out.all[*at].leans &= leans;
+                } else if let Some(first) = words.first() {
+                    out.starts.entry(first.clone()).or_default().push(out.all.len());
+                    seen.insert(words.clone(), out.all.len());
                     let text = text[part].to_string();
-                    starts.entry(words[0].clone()).or_default().push(all.len());
-                    all.push(Statement { text, words });
+                    out.all.push(Statement { text, words, leans });
                 }
             }
         }
-        Statements {
-            all,
-            starts,
-            vectors: OnceLock::new(),
+        out
+    }
+
+    /// All of these as one, with the vectors that are known.
+    fn join(some: &[Arc<Statements>]) -> Statements {
+        let mut out = Statements::default();
+        out.all.extend(some.iter().flat_map(|s| s.first()).cloned());
+        out.all.extend(some.iter().flat_map(|s| &s.all[s.first().len()..]).cloned());
+        for (i, s) in out.all.iter().enumerate() {
+            out.starts.entry(s.words[0].clone()).or_default().push(i);
         }
+        let vectors: Option<Vec<_>> = some.iter().map(|s| s.vectors.get().cloned()).collect();
+        if let Some(vectors) = vectors {
+            let _ = out.vectors.set(vectors.concat());
+        }
+        out
     }
 
     pub fn is_empty(&self) -> bool {
@@ -127,68 +191,73 @@ impl Statements {
         found.into_iter().flatten().map(|i| &self.all[*i])
     }
 
+    /// The places in a text of another conversation that have the words of a statement in a row.
+    pub fn same_words(&self, text: &str) -> Vec<Hit> {
+        let p = Passage {
+            text,
+            talk: 0,
+            cited: false,
+        };
+        let mut hits = self.word_for_word(0, &p).0;
+        if hits.iter().all(|h| h.leans) {
+            hits.clear();
+        }
+        hits
+    }
+
+    pub fn is_in(&self, text: &str) -> bool {
+        !self.same_words(text).is_empty()
+    }
+
     /// The sentences of the passages that say what one of these says.
-    pub fn find(&self, engine: &Engine, passages: &[Passage], limits: Limits) -> Found {
-        let started = Instant::now();
+    pub fn find(&self, models: Option<Models>, passages: &[Passage], limits: Limits) -> Found {
         let mut found = Found::default();
-        let mut open: Vec<Sentence> = vec![];
+        let mut open: Vec<(f32, Sentence)> = vec![];
         for (passage, p) in passages.iter().enumerate() {
             let (gone, rest) = self.word_for_word(passage, p);
-            found.parts.push(gone);
-            open.extend(rest);
+            found.hits.push(gone);
+            open.extend(rest.into_iter().map(|s| (s.shares(self.first()), s)));
         }
         found.close = vec![false; passages.len()];
-        // Those most likely to be hit come first: from where the memory was learned, then by shared words.
-        let shared = |s: &Sentence| {
-            let share = |x: &Statement| x.words.iter().filter(|w| s.words.contains(*w)).count() as f32 / x.words.len() as f32;
-            self.first().iter().map(share).fold(0.0, f32::max)
-        };
-        let mut open: Vec<(f32, Sentence)> = open.into_iter().map(|s| (shared(&s), s)).collect();
+        // Those most likely to be hit come first: from where the memory was learned, then by shared words. Longer ones are
+        // pasted text, which the models don't read.
         open.retain(|(shared, s)| s.cited || *shared > 0.0);
+        let (mut open, long): (Vec<_>, Vec<_>) = open.into_iter().partition(|x| x.1.text.chars().count() <= MAX_SENTENCE_CHARS);
         open.sort_by(|a, b| b.1.cited.cmp(&a.1.cited).then(b.0.total_cmp(&a.0)));
-        let open: Vec<Sentence> = open.into_iter().map(|x| x.1).collect();
-
         let mut read = 0;
-        if let (Some(embedder), Some(verifier)) = (engine.embedder.as_deref(), engine.verifier.as_deref().filter(|v| v.ready())) {
-            let models = Models { embedder, verifier };
-            // Sentences that say the same, and those that may.
-            let (mut same, mut unsure) = (vec![], vec![]);
+        if let Some(models) = models {
             for batch in open[..open.len().min(limits.sentences)].chunks(BATCH) {
-                if started.elapsed() > limits.time {
-                    break;
-                }
-                let Ok(Some(odds)) = self.in_other_words(models, batch) else {
+                let texts: Vec<&str> = batch.iter().map(|x| x.1.text).collect();
+                let Ok(Some(odds)) = self.in_other_words(models, &texts, limits.until) else {
                     break;
                 };
-                for (s, odds) in batch.iter().zip(odds) {
+                for ((_, s), [alone, leaning]) in batch.iter().zip(odds) {
+                    let leans = alone < SAME;
+                    let odds = alone.max(leaning);
                     found.close[s.passage] |= odds >= CLOSE;
                     if odds >= SAME {
-                        same.push(s);
-                    } else if odds >= UNSURE {
-                        unsure.push(s);
+                        let (part, odds) = (s.part.clone(), if leans { leaning } else { alone });
+                        found.hits[s.passage].push(Hit { part, odds, leans });
                     }
                 }
                 read += batch.len();
             }
-            // A fact is told in many ways, and one of them can be closer to another than to the memory.
-            let said = Statements::of(same.iter().map(|s| s.text));
-            if !said.is_empty() {
-                for batch in unsure.chunks(BATCH) {
-                    let Ok(Some(odds)) = said.in_other_words(models, batch) else {
-                        break;
-                    };
-                    same.extend(batch.iter().zip(odds).filter(|x| x.1 >= SAME).map(|x| *x.0));
-                }
-            }
-            for s in same {
-                found.parts[s.passage].push(s.part.clone());
-            }
         }
-        found.unread = open.len() - read + self.all.len() - self.first().len();
-        for s in &open[read..] {
-            let holds = |x: &Statement| x.words.len() >= FEW_WORDS && x.words.iter().all(|w| s.words.contains(w));
-            if self.first().iter().any(holds) {
-                found.parts[s.passage].push(s.part.clone());
+        for (shared, s) in &open[read..] {
+            found.close[s.passage] |= *shared == 1.0;
+        }
+        let half = |x: &&(f32, Sentence)| x.1.cited || x.0 >= 0.5;
+        found.unread = open.len() - read + long.iter().filter(half).count() + self.all.len() - self.first().len();
+
+        // "She starts in May." is about somebody else in another conversation.
+        let known: HashSet<usize> = (passages.iter().zip(&found.hits))
+            .filter(|(p, hits)| p.cited || hits.iter().any(|h| !h.leans))
+            .map(|(p, _)| p.talk)
+            .collect();
+        for ((p, hits), close) in passages.iter().zip(&mut found.hits).zip(&mut found.close) {
+            if !known.contains(&p.talk) && !hits.is_empty() {
+                hits.clear();
+                *close = true;
             }
         }
         found
@@ -196,14 +265,18 @@ impl Statements {
 
     /// Every place that has the words of a statement in a row, and the sentences without one. A place that is all of a
     /// sentence takes its punctuation along.
-    fn word_for_word<'a>(&self, passage: usize, p: &Passage<'a>) -> (Vec<Range<usize>>, Vec<Sentence<'a>>) {
+    fn word_for_word<'a>(&self, passage: usize, p: &Passage<'a>) -> (Vec<Hit>, Vec<Sentence<'a>>) {
         let tokens = unicode61(p.text);
-        let mut held = vec![false; tokens.len()];
+        // By token whether it is part of a statement, and of one that does not lean on another.
+        let (mut held, mut alone) = (vec![false; tokens.len()], vec![false; tokens.len()]);
         for at in 0..tokens.len() {
             for s in self.starting(tokens.get(at)).filter(|s| s.words.len() >= FEW_WORDS) {
                 let end = at + s.words.len();
                 if end <= tokens.len() && tokens[at..end].iter().map(|t| &t.text).eq(&s.words) {
                     held[at..end].fill(true);
+                    if !s.leans {
+                        alone[at..end].fill(true);
+                    }
                 }
             }
         }
@@ -211,14 +284,19 @@ impl Statements {
         for part in parts(p.text) {
             let from = tokens.partition_point(|t| t.start < part.start);
             let to = tokens.partition_point(|t| t.start < part.end);
-            let (words, held): (&[FtsToken], &[bool]) = (&tokens[from..to], &held[from..to]);
+            let (words, held) = (&tokens[from..to], &held[from..to]);
+            let hit = |part, leans| Hit {
+                part,
+                odds: f32::INFINITY,
+                leans,
+            };
             let whole = |s: &Statement| words.iter().map(|t| &t.text).eq(&s.words);
-            if held.iter().all(|h| *h) || p.cited && self.starting(words.first()).any(whole) {
-                gone.push(part);
+            if !held.is_empty() && held.iter().all(|h| *h) || p.cited && self.starting(words.first()).any(whole) {
+                gone.push(hit(part, !alone[from..to].contains(&true)));
             } else if held.contains(&true) {
-                let hits = words.iter().zip(held).filter(|x| *x.1);
-                gone.extend(hits.map(|(t, _)| t.start..t.end));
-            } else if p.text[part.clone()].chars().count() <= MAX_SENTENCE_CHARS {
+                let hits = words.iter().zip(held).zip(&alone[from..to]).filter(|x| *x.0 .1);
+                gone.extend(hits.map(|((t, _), alone)| hit(t.start..t.end, !alone)));
+            } else {
                 rest.push(Sentence {
                     passage,
                     text: &p.text[part.clone()],
@@ -231,41 +309,52 @@ impl Statements {
         (gone, rest)
     }
 
-    /// For each sentence the log odds that it says the same as one of the statements. `None`: this verifier cannot compare.
-    fn in_other_words<'a>(&self, models: Models, said: &[impl Borrow<Sentence<'a>>]) -> Result<Option<Vec<f32>>, EmbedError> {
-        let Models { embedder, verifier } = models;
-        let said: Vec<&str> = said.iter().map(|s| s.borrow().text).collect();
-        let embed = |texts: &[&str]| -> Result<Vec<Vec<f32>>, EmbedError> {
-            let size = embedder.max_batch().clamp(1, BATCH);
-            let vectors: Result<Vec<_>, _> = texts.chunks(size).map(|c| embedder.embed(Purpose::Document, c)).collect();
-            Ok(vectors?.concat())
+    /// For each sentence the log odds that it says the same as one of the statements: of those that stand alone, and of those
+    /// that lean on another. `None`: the time is over, or this verifier cannot compare.
+    fn in_other_words(&self, models: Models, said: &[&str], until: Instant) -> Result<Option<Vec<[f32; 2]>>, EmbedError> {
+        let over = || Instant::now() >= until;
+        let embed = |texts: &[&str]| -> Result<Option<Vec<Vec<f32>>>, EmbedError> {
+            let mut out = vec![];
+            for some in texts.chunks(models.embedder.max_batch().clamp(1, BATCH)) {
+                if over() {
+                    return Ok(None);
+                }
+                out.extend(models.embedder.embed(Purpose::Document, some)?);
+            }
+            Ok(Some(out))
         };
         if self.vectors.get().is_none() {
-            let _ = self.vectors.set(embed(&self.texts().collect::<Vec<_>>())?);
+            let Some(vectors) = embed(&self.texts().collect::<Vec<_>>())? else {
+                return Ok(None);
+            };
+            let _ = self.vectors.set(vectors);
         }
-        let vectors = embed(&said)?;
+        let Some(vectors) = embed(said)? else { return Ok(None) };
         let mut near: Vec<(usize, &Statement, f32)> = vec![];
         for (i, v) in vectors.iter().enumerate() {
-            for (statement, w) in self.first().iter().zip(self.vectors.get().into_iter().flatten()) {
-                let alike: f32 = v.iter().zip(w).map(|(a, b)| a * b).sum();
-                if alike >= ALIKE {
-                    near.push((i, statement, alike));
-                }
-            }
+            let alike = |w: &Vec<f32>| v.iter().zip(w).map(|(a, b)| a * b).sum::<f32>();
+            let all = self.first().iter().zip(self.vectors.get().into_iter().flatten());
+            let mut mine: Vec<_> = all.map(|(s, w)| (i, s, alike(w))).filter(|x| x.2 >= ALIKE).collect();
+            mine.sort_by(|a, b| b.2.total_cmp(&a.2));
+            near.extend(mine.into_iter().take(NEAREST));
         }
-        let mut odds = vec![f32::NEG_INFINITY; said.len()];
+        let mut odds = vec![[f32::NEG_INFINITY; 2]; said.len()];
         for near in near.chunks(BATCH) {
+            if over() {
+                return Ok(None);
+            }
             let mut pairs: Vec<(&str, &str)> = vec![];
             for (i, statement, _) in near {
                 pairs.push((said[*i], &statement.text));
                 pairs.push((&statement.text, said[*i]));
             }
-            let Some(relations) = verifier.relate(&pairs)? else {
+            let Some(relations) = models.verifier.relate(&pairs)? else {
                 return Ok(None);
             };
-            let scores = verifier.verify(&pairs)?;
-            for (((i, _, alike), r), s) in near.iter().zip(relations.chunks(2)).zip(scores.chunks(2)) {
-                odds[*i] = odds[*i].max(same_odds(*alike, r, s));
+            let scores = models.verifier.verify(&pairs)?;
+            for (((i, statement, alike), r), s) in near.iter().zip(relations.chunks(2)).zip(scores.chunks(2)) {
+                let best = &mut odds[*i][usize::from(statement.leans)];
+                *best = best.max(same_odds(*alike, r, s));
             }
         }
         Ok(Some(odds))
@@ -278,10 +367,17 @@ impl Statements {
 fn same_odds(alike: f32, relations: &[Relation], scores: &[VerifierScores]) -> f32 {
     let odds = |p: f32| ((p.min(1.0) + 1e-3) / (1.0 - p.min(1.0) + 1e-3)).ln();
     let most = |of: fn(&Relation) -> f32| relations.iter().map(of).fold(0.0, f32::max);
+    let same = most(|r| r.same);
     let differ = relations.iter().map(|r| r.replaces + r.conflicts).fold(1.0, f32::min);
     let support = scores.iter().map(|s| s.support).fold(0.0, f32::max);
-    12.325 * alike + 0.597 * odds(most(Relation::related)) + 0.496 * odds(most(|r| r.same)) - 0.534 * odds(differ) + 0.611 * odds(support)
-        - 9.081
+    let all =
+        14.103 * alike + 0.596 * odds(most(Relation::related)) + 0.514 * odds(same) - 0.522 * odds(differ) + 0.602 * odds(support) - 10.733;
+    // "The meeting is on Mondays" is as alike to "… on Thursdays" as two sentences get.
+    if differ >= 0.4 && same < 0.05 {
+        all.min(OTHER_VALUE)
+    } else {
+        all
+    }
 }
 
 /// The text without these parts, each run of them replaced by `mark`.
@@ -329,16 +425,20 @@ impl Recent {
         }
     }
 
-    pub fn remove(&self, agent: &AgentId, statements: &Arc<Statements>) {
+    pub fn remove(&self, agent: &AgentId, statements: &[Arc<Statements>]) {
         if let Ok(mut all) = self.0.lock() {
             if let Some(mine) = all.get_mut(agent) {
-                mine.retain(|x| !Arc::ptr_eq(&x.1, statements));
+                mine.retain(|x| !statements.iter().any(|s| Arc::ptr_eq(&x.1, s)));
             }
         }
     }
 
-    /// Those of the agent. Forgets what is over for everybody.
-    pub fn of(&self, agent: &AgentId, now: Millis) -> Vec<Arc<Statements>> {
+    /// Those of the agent, as one. Forgets what is over for everybody.
+    pub fn of(&self, agent: &AgentId, now: Millis) -> Statements {
+        Statements::join(&self.kept(agent, now))
+    }
+
+    fn kept(&self, agent: &AgentId, now: Millis) -> Vec<Arc<Statements>> {
         let Ok(mut all) = self.0.lock() else { return vec![] };
         all.retain(|_, mine| {
             mine.retain(|x| x.0 > now);
@@ -351,10 +451,11 @@ impl Recent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ports::{EmbedderState, EmbeddingSpaceSpec};
 
     fn word_for_word(deleted: &[&str], text: &str, cited: bool) -> String {
-        let (gone, _) = Statements::of(deleted.iter().copied()).word_for_word(0, &Passage { text, cited });
-        cut(text, &gone, GAP)
+        let (hits, _) = Statements::of(deleted).word_for_word(0, &Passage { text, talk: 0, cited });
+        cut(text, &hits.into_iter().map(|h| h.part).collect::<Vec<_>>(), GAP)
     }
 
     #[test]
@@ -389,16 +490,142 @@ mod tests {
         );
     }
 
+    /// Everything is alike, and the same unless both have a day and not the same one.
+    struct Fake(EmbeddingSpaceSpec);
+
+    impl Embedder for Fake {
+        fn space(&self) -> &EmbeddingSpaceSpec {
+            &self.0
+        }
+        fn max_batch(&self) -> usize {
+            4
+        }
+        fn state(&self) -> EmbedderState {
+            EmbedderState::Ready
+        }
+        fn embed(&self, _: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+            Ok(vec![vec![1.0]; texts.len()])
+        }
+    }
+
+    impl Verifier for Fake {
+        fn ready(&self) -> bool {
+            true
+        }
+        fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+            let support = 0.9;
+            let one = VerifierScores {
+                support,
+                ..Default::default()
+            };
+            Ok(vec![one; pairs.len()])
+        }
+        fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+            let day = |t: &str| t.split(' ').find(|w| w.contains("day")).map(str::to_string);
+            let one = |(a, b): &(&str, &str)| match (day(a), day(b)) {
+                (Some(a), Some(b)) if a != b => Relation {
+                    conflicts: 0.98,
+                    same: 0.01,
+                    ..Default::default()
+                },
+                _ => Relation {
+                    same: 0.9,
+                    ..Default::default()
+                },
+            };
+            Ok(Some(pairs.iter().map(one).collect()))
+        }
+    }
+
+    fn fake() -> Fake {
+        Fake(EmbeddingSpaceSpec {
+            model: "fake".into(),
+            weights_hash: "0".repeat(64),
+            dims: 1,
+            pooling: "cls".into(),
+            query_prefix: String::new(),
+            doc_prefix: String::new(),
+            max_tokens: 512,
+            code_center: vec![0.0],
+        })
+    }
+
+    /// What is taken out of these passages (with their talk), which come close, and how many are unread.
+    fn find(deleted: &str, said: &[(usize, &str)], models: bool, seconds: u64) -> (Vec<bool>, Vec<bool>, usize) {
+        let fake = fake();
+        let models = models.then_some(Models {
+            embedder: &fake,
+            verifier: &fake,
+        });
+        let cited = false;
+        let passages: Vec<Passage> = said.iter().map(|&(talk, text)| Passage { text, talk, cited }).collect();
+        let limits = Limits {
+            sentences: 9,
+            until: Instant::now() + std::time::Duration::from_secs(seconds),
+        };
+        let found = Statements::of([deleted]).find(models, &passages, limits);
+        (found.hits.iter().map(|h| !h.is_empty()).collect(), found.close, found.unread)
+    }
+
+    #[test]
+    fn the_same_words_in_another_order_are_another_fact() {
+        let said = [(0, "Ben reports to Ana."), (0, "Ana reports to Ben!"), (0, "Milk is out.")];
+        let found = find("Ana reports to Ben.", &said, false, 9);
+        assert_eq!(found, (vec![false, true, false], vec![true, false, false], 1));
+    }
+
+    #[test]
+    fn another_value_only_comes_close() {
+        let said = [(0, "The meeting is on Mondays."), (0, "Thursdays, as usual.")];
+        let found = find("The meeting is on Thursdays.", &said[..1], true, 9);
+        assert_eq!(found, (vec![false], vec![true], 0));
+        let found = find("The meeting is at two.", &said, true, 9);
+        assert_eq!(found.0, [true, false], "without a word in common it isn't read");
+    }
+
+    #[test]
+    fn a_sentence_that_leans_on_another_only_counts_next_to_it() {
+        let deleted = "Livia goes to Hill School. She starts in May.";
+        let said = [
+            (0, "Nora got the job."),
+            (0, "She starts in May."),
+            (1, "Livia goes to Hill School."),
+            (1, "She starts in May."),
+        ];
+        let found = find(deleted, &said, false, 9);
+        assert_eq!(found.0, [false, false, true, true]);
+        assert!(found.1[1]);
+    }
+
+    #[test]
+    fn when_the_time_is_over_the_rest_is_counted() {
+        let said = [(0, "Livia is at the Hill School."), (0, "Livia goes to Hill School.")];
+        assert_eq!(find("Livia goes to Hill School.", &said, true, 9).2, 0);
+        let found = find("Livia goes to Hill School.", &said, true, 0);
+        assert_eq!((found.0, found.2), (vec![false, true], 1));
+        let long = format!("Livia, Hill, School, goes to: {}", "x ".repeat(300));
+        assert_eq!(find("Livia goes to Hill School.", &[(0, &long)], true, 9).2, 1, "pasted text");
+    }
+
+    #[test]
+    fn other_scripts_and_signs() {
+        assert_eq!(
+            word_for_word(&["Лена живёт в Омске."], "Да, Лена живёт в Омске! 🅱️ Ок.", false),
+            "Да, […]! 🅱️ Ок."
+        );
+        assert_eq!(word_for_word(&["Livia goes to Hill School."], "🅱️\n²", true), "🅱️\n²");
+    }
+
     #[test]
     fn what_was_deleted_is_kept_in_mind_for_an_hour() {
         let (recent, a, b) = (Recent::default(), "agt_a".to_string(), "agt_b".to_string());
-        let deleted = Arc::new(Statements::of(["Livia goes to Hill School."].into_iter()));
+        let deleted = Arc::new(Statements::of(["Livia goes to Hill School."]));
         recent.add(&a, 0, &deleted);
-        assert_eq!((recent.of(&a, RECENT_MS - 1).len(), recent.of(&b, 0).len()), (1, 0));
-        assert!(recent.of(&a, RECENT_MS).is_empty() && recent.0.lock().unwrap().is_empty());
+        assert_eq!((recent.kept(&a, RECENT_MS - 1).len(), recent.kept(&b, 0).len()), (1, 0));
+        assert!(recent.kept(&a, RECENT_MS).is_empty() && recent.0.lock().unwrap().is_empty());
         (0..100).for_each(|at| recent.add(&a, at, &deleted));
-        assert_eq!(recent.of(&a, 100).len(), MAX_RECENT);
-        recent.remove(&a, &deleted);
-        assert!(recent.of(&a, 100).is_empty());
+        assert_eq!(recent.kept(&a, 100).len(), MAX_RECENT);
+        recent.remove(&a, &[deleted]);
+        assert!(recent.kept(&a, 100).is_empty());
     }
 }

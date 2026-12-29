@@ -1,39 +1,45 @@
-//! The second half of `forget --purge`: what was said about the deleted memories goes too (ingestion §14).
+//! The second half of `forget --purge`: what was said about the deleted memories goes too (ingestion §14.2).
 //!
 //! Without this the fact stays in the conversation it came from, where Recall quotes it, background learning finds it
 //! again and `maintain relearn` has it read once more. So before the memories are deleted this looks for
 //!
 //! 1. the sentences that say the same ([`super::said`]), in the conversations that the memories came from and in others
 //!    that share words with them. They are replaced by `[…]`, everything else in the conversation stays;
-//! 2. memories that background learning made of such sentences. They go as well, and what else they said is kept in a
-//!    memory of its own;
-//! 3. memories that say the same but were saved on purpose, and those that only come close. They stay, and the answer
-//!    names them, so that whoever asked can look at them and delete them too.
+//! 2. memories that background learning made of such sentences. They go as well, or only the sentence when they say more;
+//! 3. memories that say the same but were saved on purpose, that replaced a deleted one, or that only come close. They stay,
+//!    with the sentence they were made of, and the answer names them, so that whoever asked can look at them.
 //!
-//! The models read outside of the transaction, so a text that changed in between is left alone and counted as unread.
+//! What goes in other words can be another fact by mistake, so the answer quotes it. The models read outside of the
+//! transaction. What was stored meanwhile is searched for the same words inside it ([`Plan::catch_up`]).
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::time::{Duration, Instant};
 
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
 use crate::forget_person::respan_as;
-use crate::model::enums::Status;
-use crate::pipeline::{distill, neighbors::Finder};
-use crate::ports::{CuratorAction, IdSource};
+use crate::model::enums::{Status, Trust};
+use crate::model::graph::{Direction, LinkType};
+use crate::model::identity::CoreStatus;
+use crate::model::memory::PINNED_TAG;
+use crate::pipeline::{distill, jobs, listen::parts, neighbors::Finder};
 use crate::read::lexical;
 use crate::storage::*;
 
-use super::said::{cut, Limits, Passage, Statements, GAP, MOST};
+use super::said::{cut, words, Hit, Limits, Models, Passage, Statements, FEW_WORDS, GAP, MOST, SAME, SURE};
 
-const LIMITS: Limits = Limits {
-    sentences: 512,
-    time: Duration::from_secs(8),
-};
-/// Messages and memories looked at for sharing words with one deleted sentence.
+/// What the models may read for one call, and how long all of the search may take.
+const SENTENCES: usize = 512;
+const TIME: Duration = Duration::from_secs(8);
+/// The same for what was stored meanwhile, inside the transaction.
+const CATCH_UP: Duration = Duration::from_millis(500);
+/// Messages and memories looked at for sharing words with one deleted sentence, and messages for having all of them in a
+/// row.
 const MESSAGES: u32 = 64;
 const MEMORIES: u32 = 24;
+const SAME_WORDS: u32 = 1024;
+
+type MessageKey = (EpisodeRid, u32);
 
 /// A message's text now, and without what is to go.
 #[derive(Debug, Clone)]
@@ -44,58 +50,123 @@ pub(super) struct Edit {
 }
 
 /// A memory that background learning made of deleted sentences, and what else it says.
+#[derive(Clone)]
 struct Copy {
     memory: Memory,
     rest: String,
+    detail: Option<String>,
 }
 
 /// What goes together with the deleted memories.
+#[derive(Clone, Default)]
 pub(super) struct Plan {
-    pub statements: Arc<Statements>,
     messages: BTreeMap<EpisodeRid, Vec<Edit>>,
     copies: Vec<Copy>,
     /// Refs of the memories that stay although they say the same, or may.
     pub left: Vec<String>,
+    /// The sentences that go although they are not the same words.
+    pub reworded: Vec<String>,
+    /// The same without those that only mean something next to another one.
+    pub reworded_alone: Vec<String>,
+    /// Messages that say it and stay, because the writer may not change what somebody more trusted said.
+    pub trusted: usize,
     pub unread: usize,
+    /// Messages and memories rewritten.
+    pub taken_out: (usize, usize),
+    /// What [`look`] saw of the store.
+    episodes: BTreeSet<EpisodeRid>,
+    seen: (HashSet<MessageKey>, HashSet<MemRid>),
 }
 
-/// Made by background learning, not saved by anybody.
-fn learned(m: &Memory) -> bool {
-    m.created_by == distill::ACTOR || m.created_by.starts_with("pipeline:") || m.created_by.starts_with("extractor:")
+/// Which learned memories and messages a delete may take along.
+struct May {
+    trust: Trust,
+    identity: HashSet<MemRid>,
+}
+
+impl May {
+    fn read(txn: &dyn ReadTxn, trust: Trust) -> Result<May, ApiError> {
+        let core = txn.core_memories(&[CoreStatus::Candidate, CoreStatus::Probation, CoreStatus::Active])?;
+        let identity = core.into_iter().map(|c| c.memory).collect();
+        Ok(May { trust, identity })
+    }
+
+    /// Made by background learning and not kept by anybody since.
+    fn delete(&self, m: &Memory) -> bool {
+        let learned = m.created_by == distill::ACTOR || m.created_by.starts_with("pipeline:") || m.created_by.starts_with("extractor:");
+        let kept = self.identity.contains(&m.rid) || m.tags.iter().any(|t| t == PINNED_TAG);
+        learned && !kept && !m.is_rule() && self.trust.may_supersede(m.trust)
+    }
+}
+
+/// A message or memory that may say it.
+struct Message {
+    text: String,
+    /// A deleted memory came from it.
+    cited: bool,
+}
+
+struct Near {
+    memory: Memory,
+    detail: Option<String>,
+    /// A deleted memory came from the same message.
+    cited: bool,
+    /// It replaced a deleted memory, was replaced by one or is in conflict with one: another value for the same thing.
+    other_value: bool,
 }
 
 /// What was read of the store for [`look`].
 #[derive(Default)]
 struct Material {
-    /// By episode and `seq`: the text, and whether a deleted memory came from it.
-    messages: BTreeMap<(EpisodeRid, u32), (String, bool)>,
-    memories: Vec<(Memory, Option<String>)>,
+    messages: BTreeMap<MessageKey, Message>,
+    memories: Vec<Near>,
+    /// Sentences that the time was too short for.
+    unread: usize,
+}
+
+fn query(text: &str) -> LexQuery {
+    LexQuery {
+        index: LexIndex::Memories,
+        terms: lexical::query_terms(text).into_iter().map(|t| t.token).collect(),
+        shape: LexShape::Ranked,
+        exclude_rules: true,
+    }
 }
 
 impl Material {
-    fn read(ctx: &Ctx, txn: &dyn ReadTxn, purged: &[Memory], statements: &Statements) -> Result<Self, ApiError> {
+    fn read(ctx: &Ctx, txn: &dyn ReadTxn, purged: &[Memory], statements: &Statements, until: Instant) -> Result<Self, ApiError> {
         let mut out = Self::default();
         let rids: Vec<MemRid> = purged.iter().map(|m| m.rid).collect();
         let mut cited = txn.evidence_of(&rids)?;
         cited.extend(txn.linked_messages_of(&rids)?);
-        let cited: BTreeSet<(EpisodeRid, u32)> = cited.into_iter().map(|e| (e.episode, e.seq)).collect();
+        let cited: BTreeSet<MessageKey> = cited.into_iter().map(|e| (e.episode, e.seq)).collect();
         for episode in cited.iter().map(|c| c.0).collect::<BTreeSet<_>>() {
             for m in txn.episode(episode)?.map(|e| e.1).unwrap_or_default() {
-                let from_here = cited.contains(&(episode, m.seq));
-                out.messages.insert((episode, m.seq), (m.text, from_here));
+                let cited = cited.contains(&(episode, m.seq));
+                out.messages.insert((episode, m.seq), Message { text: m.text, cited });
             }
         }
         let mut near = BTreeSet::new();
         let any = super::forget::any_status(ctx.now);
-        for text in statements.texts() {
-            let query = LexQuery {
-                index: LexIndex::Memories,
-                terms: lexical::query_terms(text).into_iter().map(|t| t.token).collect(),
-                shape: LexShape::Ranked,
-                exclude_rules: true,
-            };
-            for hit in txn.lexical_episodes(&query, &[], MESSAGES)? {
-                out.messages.entry((hit.episode, hit.seq)).or_insert((hit.text, false));
+        for (i, text) in statements.texts().enumerate() {
+            if Instant::now() >= until {
+                out.unread += statements.texts().count() - i;
+                break;
+            }
+            let mut hits = txn.lexical_episodes(&query(text), &[], MESSAGES)?;
+            if hits.len() == MESSAGES as usize {
+                // Many share words with it. Those that have all of them in a row can stand further down.
+                let one = Statements::of([text]);
+                let more = txn.lexical_episodes(&query(text), &[], SAME_WORDS)?.into_iter().skip(hits.len());
+                hits.extend(more.filter(|h| one.is_in(&h.text)));
+                out.unread += usize::from(hits.len() == SAME_WORDS as usize);
+            }
+            for hit in hits {
+                let message = Message {
+                    text: hit.text,
+                    cited: false,
+                };
+                out.messages.entry((hit.episode, hit.seq)).or_insert(message);
             }
             let hits = lexical::search(txn, &any, text, MEMORIES, &ctx.engine.lexical_config())?.hits;
             near.extend(hits.into_iter().map(|h| h.0.rid));
@@ -105,17 +176,32 @@ impl Material {
                 near.extend(finder.nearest(m)?.into_iter().flatten().map(|n| n.rid));
             }
         }
+        let mut same_message = HashSet::new();
         for episode in out.messages.keys().map(|k| k.0).collect::<BTreeSet<_>>() {
-            near.extend(txn.evidence_in(episode)?.into_iter().map(|e| e.memory));
+            for e in txn.evidence_in(episode)? {
+                near.insert(e.memory);
+                if cited.contains(&(e.episode, e.seq)) {
+                    same_message.insert(e.memory);
+                }
+            }
         }
         rids.iter().for_each(|rid| {
             near.remove(rid);
         });
+        let types = [LinkType::Supersedes, LinkType::Contradicts];
+        let links = txn.links(&rids, Direction::Both, Some(&types), u32::MAX)?;
+        let mut others: HashSet<MemRid> = links.iter().flat_map(|l| [l.from, l.to]).collect();
+        others.extend(purged.iter().filter_map(|m| m.supersedes));
         let near: Vec<MemRid> = near.into_iter().collect();
         let mut details: BTreeMap<MemRid, String> = txn.details(&near)?.into_iter().collect();
-        for m in txn.memories(&near)?.into_iter().filter(|m| !m.is_rule()) {
-            let detail = details.remove(&m.rid);
-            out.memories.push((m, detail));
+        for memory in txn.memories(&near)?.into_iter().filter(|m| !m.is_rule()) {
+            let other_value = others.contains(&memory.rid) || memory.supersedes.is_some_and(|s| rids.contains(&s));
+            out.memories.push(Near {
+                detail: details.remove(&memory.rid),
+                cited: same_message.contains(&memory.rid),
+                other_value,
+                memory,
+            });
         }
         Ok(out)
     }
@@ -123,131 +209,246 @@ impl Material {
 
 /// The sentences of the memories that are to be deleted.
 pub(super) fn statements(txn: &dyn ReadTxn, purged: &[Memory]) -> Result<Statements, ApiError> {
-    let details = txn.details(&purged.iter().map(|m| m.rid).collect::<Vec<_>>())?;
-    let texts = purged.iter().map(|m| m.text.as_str());
-    Ok(Statements::of(texts.chain(details.iter().map(|d| d.1.as_str()))))
+    let mut details: HashMap<MemRid, String> = txn
+        .details(&purged.iter().map(|m| m.rid).collect::<Vec<_>>())?
+        .into_iter()
+        .collect();
+    let texts = purged.iter().map(|m| match details.remove(&m.rid) {
+        Some(detail) => format!("{}\n{detail}", m.text),
+        None => m.text.clone(),
+    });
+    Ok(Statements::of(texts))
+}
+
+fn places(hits: &[Hit]) -> Vec<std::ops::Range<usize>> {
+    hits.iter().map(|h| h.part.clone()).collect()
+}
+
+fn copy(memory: &Memory, hits: &[Hit], detail: Option<&(&str, Vec<Hit>)>) -> Copy {
+    let rest = cut(&memory.text, &places(hits), " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    Copy {
+        memory: memory.clone(),
+        // "Noted:" is no memory.
+        rest: Some(rest)
+            .filter(|r| hits.is_empty() || words(r).len() >= FEW_WORDS)
+            .unwrap_or_default(),
+        detail: detail.filter(|d| !d.1.is_empty()).map(|(text, hits)| cut(text, &places(hits), GAP)),
+    }
 }
 
 /// Looks for everything that says the same as the memories that are to be deleted. Changes nothing.
-pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: Arc<Statements>) -> Result<Plan, ApiError> {
-    let material = Material::read(ctx, &*ctx.store()?.read()?, purged, &statements)?;
+pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Result<Plan, ApiError> {
+    let until = Instant::now() + TIME;
+    let store = ctx.store()?;
+    let material = Material::read(ctx, &*store.read()?, purged, statements, until)?;
     let mut passages: Vec<Passage> = vec![];
-    for (text, cited) in material.messages.values() {
-        passages.push(Passage { text, cited: *cited });
+    for ((episode, _), m) in &material.messages {
+        passages.push(Passage {
+            text: &m.text,
+            talk: episode.0 as usize,
+            cited: m.cited,
+        });
     }
-    for (m, detail) in &material.memories {
-        for text in [Some(&m.text), detail.as_ref()].into_iter().flatten() {
-            passages.push(Passage { text, cited: true });
-        }
-    }
-    let found = statements.find(ctx.engine, &passages, LIMITS);
-    let mut parts = found.parts.into_iter().zip(found.close);
-    let mut messages: BTreeMap<EpisodeRid, Vec<Edit>> = BTreeMap::new();
-    for ((episode, seq), (text, _)) in &material.messages {
-        let (gone, _) = parts.next().unwrap_or_default();
-        if !gone.is_empty() {
-            messages.entry(*episode).or_default().push(Edit {
-                seq: *seq,
-                before: text.clone(),
-                after: cut(text, &gone, GAP),
+    // Rows of memories and of episodes are counted apart.
+    let talk = |m: &Memory| usize::MAX - m.rid.0 as usize;
+    for near in &material.memories {
+        for text in [Some(&near.memory.text), near.detail.as_ref()].into_iter().flatten() {
+            passages.push(Passage {
+                text,
+                talk: talk(&near.memory),
+                cited: near.cited,
             });
         }
     }
-    let (mut copies, mut left) = (vec![], vec![]);
-    for (memory, detail) in &material.memories {
-        let (gone, mut close) = parts.next().unwrap_or_default();
-        let mut says_it = !gone.is_empty();
-        if detail.is_some() {
-            let (in_detail, detail_close) = parts.next().unwrap_or_default();
-            says_it |= !in_detail.is_empty();
+    let sentences = SENTENCES;
+    let found = statements.find(Models::of(ctx.engine), &passages, Limits { sentences, until });
+    let mut plan = Plan {
+        unread: found.unread + material.unread,
+        ..Default::default()
+    };
+    let mut hits = found.hits.into_iter().zip(found.close);
+    let in_messages: Vec<Vec<Hit>> = hits.by_ref().take(material.messages.len()).map(|h| h.0).collect();
+
+    let txn = store.read()?;
+    let may = May::read(&*txn, ctx.grant.trust)?;
+    let mut quote = |text: &str, hits: &[Hit]| {
+        for h in hits.iter().filter(|h| !h.word_for_word()) {
+            let said = &text[h.part.clone()];
+            if !plan.reworded.iter().any(|r| r == said) {
+                plan.reworded.push(said.into());
+                if !h.leans {
+                    plan.reworded_alone.push(said.into());
+                }
+            }
+        }
+    };
+    // What a memory that stays says is not taken out of the conversation either, unless in the deleted words.
+    let mut stays: HashSet<Vec<String>> = HashSet::new();
+    for near in &material.memories {
+        let m = &near.memory;
+        let sure = |h: &Hit| h.word_for_word() || h.odds >= SURE && !near.other_value;
+        let (gist, mut close) = hits.next().unwrap_or_default();
+        let (gist, mut unsure): (Vec<Hit>, Vec<Hit>) = gist.into_iter().partition(sure);
+        let mut detail = None;
+        if let Some(text) = &near.detail {
+            let (hits, detail_close) = hits.next().unwrap_or_default();
+            let (hits, detail_unsure): (Vec<Hit>, Vec<Hit>) = hits.into_iter().partition(sure);
             close |= detail_close;
+            unsure.extend(detail_unsure);
+            detail = Some((text.as_str(), hits));
         }
-        if !says_it && !close {
-            continue;
+        let says_it = !gist.is_empty() || detail.as_ref().is_some_and(|d| !d.1.is_empty());
+        let mut rest = m.text.clone();
+        if says_it && may.delete(m) {
+            quote(&m.text, &gist);
+            detail.iter().for_each(|(text, hits)| quote(text, hits));
+            let copy = copy(m, &gist, detail.as_ref());
+            rest = copy.rest.clone();
+            plan.copies.push(copy);
         }
-        if says_it && learned(memory) && ctx.grant.trust.may_supersede(memory.trust) {
-            let rest = cut(&memory.text, &gone, " ").split_whitespace().collect::<Vec<_>>().join(" ");
-            let rest = if rest.contains(char::is_alphanumeric) {
-                rest
-            } else {
-                String::new()
-            };
-            let memory = memory.clone();
-            copies.push(Copy { memory, rest });
-        } else if memory.status != Status::Retired {
-            left.push(memory.r#ref.clone());
+        if m.status != Status::Retired && !rest.is_empty() {
+            stays.extend(parts(&rest).into_iter().map(|part| words(&rest[part])));
+            let goes = plan.copies.last().is_some_and(|c| c.memory.rid == m.rid);
+            if !unsure.is_empty() || !goes && (close || says_it) {
+                plan.left.push(m.r#ref.clone());
+            }
         }
     }
-    Ok(Plan {
-        statements,
-        messages,
-        copies,
-        left,
-        unread: found.unread,
-    })
+    let mut sources: HashMap<EpisodeRid, HashMap<u32, Trust>> = HashMap::new();
+    for ((&(episode, seq), m), mut hits) in material.messages.iter().zip(in_messages) {
+        hits.retain(|h| h.odds >= SAME && (h.word_for_word() || !stays.contains(&words(&m.text[h.part.clone()]))));
+        if hits.is_empty() {
+            continue;
+        }
+        if !m.cited {
+            if let std::collections::hash_map::Entry::Vacant(e) = sources.entry(episode) {
+                let messages = txn.episode(episode)?.map(|e| e.1).unwrap_or_default();
+                e.insert(messages.iter().map(|m| (m.seq, m.source)).collect());
+            }
+            if !sources[&episode].get(&seq).is_some_and(|s| may.trust.may_supersede(*s)) {
+                plan.trusted += 1;
+                continue;
+            }
+        }
+        quote(&m.text, &hits);
+        plan.messages.entry(episode).or_default().push(Edit {
+            seq,
+            before: m.text.clone(),
+            after: cut(&m.text, &places(&hits), GAP),
+        });
+    }
+    plan.episodes = material.messages.keys().map(|k| k.0).collect();
+    plan.seen.0 = material.messages.into_keys().collect();
+    plan.seen.1 = material.memories.iter().map(|n| n.memory.rid).collect();
+    plan.seen.1.extend(purged.iter().map(|m| m.rid));
+    Ok(plan)
 }
 
 impl Plan {
-    /// Takes the sentences out of the conversations. Returns how many messages changed.
-    pub fn erase(&self, txn: &mut dyn WriteTxn) -> Result<usize, ApiError> {
-        let mut changed = 0;
-        for (episode, edits) in &self.messages {
-            changed += erase(txn, *episode, edits)?;
+    /// Adds what was stored after [`look`] read the store: messages with the same words, and memories that were learned of
+    /// what goes. No model reads here, since a transaction is open.
+    pub fn catch_up(&mut self, txn: &dyn ReadTxn, statements: &Statements, trust: Trust) -> Result<(), ApiError> {
+        let (until, may) = (Instant::now() + CATCH_UP, May::read(txn, trust)?);
+        for text in statements.texts() {
+            if Instant::now() >= until {
+                self.unread += 1;
+                break;
+            }
+            for hit in txn.lexical_episodes(&query(text), &[], MESSAGES)? {
+                if !self.seen.0.insert((hit.episode, hit.seq)) {
+                    continue;
+                }
+                self.episodes.insert(hit.episode);
+                let hits = statements.same_words(&hit.text);
+                if hits.is_empty() {
+                    continue;
+                }
+                let messages = txn.episode(hit.episode)?.map(|e| e.1).unwrap_or_default();
+                if messages.iter().any(|m| m.seq == hit.seq && may.trust.may_supersede(m.source)) {
+                    self.messages.entry(hit.episode).or_default().push(Edit {
+                        seq: hit.seq,
+                        after: cut(&hit.text, &places(&hits), GAP),
+                        before: hit.text,
+                    });
+                } else {
+                    self.trusted += 1;
+                }
+            }
         }
-        Ok(changed)
+        let mut new = BTreeSet::new();
+        for episode in &self.episodes {
+            new.extend(
+                txn.evidence_in(*episode)?
+                    .into_iter()
+                    .map(|e| e.memory)
+                    .filter(|m| !self.seen.1.contains(m)),
+            );
+        }
+        let reworded = Statements::of(&self.reworded);
+        for m in txn.memories(&new.into_iter().collect::<Vec<_>>())? {
+            let mut hits = statements.same_words(&m.text);
+            hits.extend(reworded.same_words(&m.text));
+            if hits.is_empty() {
+                continue;
+            }
+            if may.delete(&m) {
+                self.copies.push(copy(&m, &hits, None));
+            } else if m.status != Status::Retired {
+                self.left.push(m.r#ref.clone());
+            }
+        }
+        Ok(())
     }
 
-    /// The learned memories that are to be deleted as well. What else they said is kept in new ones.
-    pub fn copies(
-        &self,
-        txn: &mut dyn WriteTxn,
-        purged: &HashSet<MemRid>,
-        ids: &Arc<dyn IdSource>,
-        now: Millis,
-    ) -> Result<Vec<Memory>, ApiError> {
-        let mut out = vec![];
-        for copy in &self.copies {
-            let rid = copy.memory.rid;
-            let Some(m) = txn
-                .memories(&[rid])?
-                .pop()
-                .filter(|m| m.text == copy.memory.text && !purged.contains(&rid))
-            else {
+    /// Takes the sentences out of the conversations and out of the learned memories that say more. Returns the learned
+    /// memories that say nothing else, which are to be deleted.
+    pub fn apply(&mut self, txn: &mut dyn WriteTxn, purged: &HashSet<MemRid>, now: Millis) -> Result<Vec<Memory>, ApiError> {
+        for (episode, edits) in &self.messages {
+            let changed = erase(txn, *episode, edits)?;
+            self.taken_out.0 += changed;
+            self.unread += edits.len() - changed;
+        }
+        let mut gone = vec![];
+        for copy in self.copies.iter().filter(|c| !purged.contains(&c.memory.rid)) {
+            let Some(m) = txn.memories(&[copy.memory.rid])?.pop() else {
                 continue;
             };
-            if !copy.rest.is_empty() && m.status == Status::Active {
-                keep_rest(txn, &m, &copy.rest, ids, now)?;
+            if m.text != copy.memory.text {
+                self.unread += 1;
+            } else if copy.rest.is_empty() {
+                gone.push(m);
+            } else {
+                rewrite(txn, &m, copy, now)?;
+                self.taken_out.1 += 1;
             }
-            out.push(m);
         }
-        Ok(out)
+        Ok(gone)
     }
 }
 
-/// Stores the rest of a learned memory: from the same turns, and it holds for the same time.
-fn keep_rest(txn: &mut dyn WriteTxn, m: &Memory, rest: &str, ids: &Arc<dyn IdSource>, now: Millis) -> Result<(), ApiError> {
-    let by = super::reconcile::Author {
-        name: &m.created_by,
-        session: m.session.as_deref(),
-    };
-    let action = CuratorAction::said(rest, m.valid_from);
-    let new = super::reconcile::apply_observation_actions(txn, "", &[action], ids, now, by)?.created;
-    let mut from: BTreeMap<EpisodeRid, Vec<u32>> = BTreeMap::new();
-    for e in txn.evidence_of(&[m.rid])? {
-        from.entry(e.episode).or_default().push(e.seq);
+/// Leaves a learned memory with what else it says.
+fn rewrite(txn: &mut dyn WriteTxn, m: &Memory, copy: &Copy, now: Millis) -> Result<(), ApiError> {
+    txn.invalidate_assertion_history(&[m.rid])?;
+    let texts = [
+        (TextKind::Gist, SpanTarget::Gist, (copy.rest != m.text).then_some(&copy.rest)),
+        (TextKind::Detail, SpanTarget::Detail, copy.detail.as_ref()),
+    ];
+    for (kind, target, text) in texts {
+        let Some(text) = text else { continue };
+        txn.rewrite_texts(&[TextRewrite {
+            kind,
+            rid: m.rid.0,
+            key: String::new(),
+            text: text.clone(),
+            // The names and words that it was also found by.
+            extra: (kind == TextKind::Gist).then(String::new),
+        }])?;
+        respan_as(txn, target, m.rid.0, text, |node| node, None)?;
     }
-    for rid in new {
-        for (episode, seqs) in &from {
-            txn.put_evidence(rid, *episode, seqs)?;
-        }
-        if m.valid_to.is_some() {
-            txn.update_memories(&[MemoryChange {
-                rid,
-                valid_to: Some(m.valid_to),
-                ..Default::default()
-            }])?;
-        }
-    }
+    txn.enqueue(&[jobs::new_job_for(JobKind::Reembed, m, now)])?;
     Ok(())
 }
 

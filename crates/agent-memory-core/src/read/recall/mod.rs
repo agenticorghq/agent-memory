@@ -25,6 +25,7 @@ pub mod temporal;
 pub mod trace;
 pub mod tuning;
 mod vector;
+pub mod verdict;
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -548,6 +549,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     tr.evidence.eligible_snippets = snippets.len();
     let abstained = choice.decision.abstain_reason();
     let unfiltered = choice.is_unfiltered();
+    let finding = choice.finding();
     let (decision, mut comparison, mut related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
@@ -586,6 +588,13 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // Without its answer, what is merely related isn't worth showing.
     let required = comparison.as_ref().map(|c| c.required()).or((!related.is_empty()).then_some(1));
     ranked.extend(related);
+    let verdict = verdict::Verdict {
+        // Without a question there is nothing to answer.
+        finding: (!query.trim().is_empty() || ambiguous).then_some(finding),
+        chosen: &answers,
+        narrowed: !kinds.is_empty() || !input.about.is_empty(),
+        no_room: false,
+    };
     let mut packed = pack::pack_with_mode(
         &delivered,
         &conflicts,
@@ -598,6 +607,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &snippets,
         as_of.unwrap_or(t),
         &notes,
+        verdict,
         input.oneline,
     );
     let mut withheld_reports = false;
@@ -619,6 +629,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             &[],
             t,
             &notes,
+            verdict.without_memories(true),
         );
         packed.truncated = true;
         packed.dropped = u32::try_from(required).unwrap_or(u32::MAX);

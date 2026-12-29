@@ -42,7 +42,7 @@ const TOOLS: &[ToolDef] = &[
     ToolDef {
         mcp_name: "memory_recall",
         cli_name: "recall",
-        description: "Retrieve evidence-backed memories with answer_status, citations, and conflict detection before acting or when stuck.",
+        description: "Retrieve evidence-backed memories before acting or when stuck. Ask a whole question with a question mark rather than keywords: the last line then says which memories answer it, that they disagree, or that none answers.",
         schema: r#"{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"Question or topic to recall"},"max_tokens":{"type":"integer","description":"Token budget"},"k":{"type":"integer","description":"Memories to return (default 20). To count, add up or order events, ask for 200 with max_tokens 12000: above 50 every related memory comes back for you to read"},"as_of":{"type":"string","description":"Optional RFC3339 timestamp for historical point-in-time recall"},"kinds":{"type":"array","items":{"type":"string"}},"oneline":{"type":"boolean","description":"Compact one-line-per-hit listing (provenance, get ref, opening ~120 chars) for cheap scanning"},"min_score_ratio":{"type":"number","description":"Optional relative-to-top score cutoff (0.0-1.0) for dropping low-relevance tail hits"}}}"#,
     },
     ToolDef {

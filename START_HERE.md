@@ -80,9 +80,13 @@
   has quoted since `v2.2`; since #73 `Reconcile` and `auto_curate_writes` keep the caller's words too (not in `v2.2.0-alpha.4`). **Banks that learned with `v2.1.0-alpha.8` or older still hold such entries**:
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.
 - **A permanent delete covers the conversation too** ([cause, results and limits](docs/plans/v2.2-really-forget.md)): after `forget --purge` Recall still answered from the stored conversation, and background
-  learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. Not in `v2.2.0-alpha.5`. Told in other words, 9 of 10 are found; what
-  isn't sure is named in the answer. **A new embedder or verifier needs its formula fitted again** ([how](tools/train-said/README.md)). `memory_forget` over MCP only retracts.
-- **Release `v2.2.0-alpha.5` (`main`):** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
+  learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. Not in `v2.2.0-alpha.5`. Told in other words, 119 of 138 are found, and
+  6 of 179 neighboring facts go by mistake. So the answer quotes what went in other words and names what may still say it: read it, or use `--dry-run` first. **A new embedder or verifier needs its formula fitted again**
+  ([how](tools/train-said/README.md)). `memory_forget` over MCP only retracts.
+- **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
+  answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`
+  ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
+- **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
   best memories again before Recall answers (#71). It takes the same verifiers as `v2.2.0-alpha.3`, and needs no migration of data.
@@ -91,7 +95,7 @@
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts, plus neighbor pruning under `auto_curate_writes = true`. Since then off by default, because of its cost (`[curator] check_saved_facts`).
-- **Next:** publish `v2.2.0-alpha.5`, then run `maintain relearn` on one office, `--dry-run` first. Try `verifier-deep-v1` (`v2.2.0-alpha.4` or newer) on one office that uses the adapter today, with time and memory before and after, and keep only one of the two. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it, so a later version needs a new one (score each finished candidate on a blind set once, and don't read its texts).
+- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it, so a later version needs a new one (score each finished candidate on a blind set once, and don't read its texts).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

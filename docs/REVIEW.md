@@ -150,7 +150,7 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 58 (2026-12-29): a deleted fact is gone from its conversation too
+## Round 59 (2026-12-29): a deleted fact is gone from its conversation too
 
 `forget --purge` deleted the memory and left the conversation it came from. Recall then answered from that, and called it
 `answerable`, and background learning could make the memory again
@@ -158,11 +158,23 @@ newest marks and the advice weight for answer quality), then
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-143 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. What somebody saved on purpose is never deleted on a model's word: the answer names it. For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
+| AM-ADR-144 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted, or only loses that sentence. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. As there is no way back, a model's word is not enough for everything: what somebody saved, what is another value for the same thing and what only comes close stays and is named, and every sentence that went in other words is quoted in the answer, so that it can be saved again if it was another fact. For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
 
 Rejected: deleting the whole message or conversation (it takes other facts along), hiding the messages from Recall only (the
 words stay on disk, and learning would need the same rule), a stored list of deleted facts to filter with (it would keep
-what was to be forgotten), and letting a retraction do the same (it can be taken back).
+what was to be forgotten), letting a retraction do the same (it can be taken back), the same words in any order ("Ben reports
+to Ana"), and a second comparison with the sentences already found (4 of 138 more, for more wrong ones).
+
+## Round 58 (2026-12-29): the text says whether memory answers
+
+An agent that uses memory over MCP or the command line gets text. It had no word on what Recall found out: not that no memory answers, not that two disagree, not that nothing was
+checked. An answer that is a lesson or a preference stood below all facts, also below those that were only related. Programs that read the typed reply had `answer_status` all along.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-143 | **A recall's text ends with its verdict.** One line under the fence names the memories that answer or disagree, or says that none answers, that they only match keywords, that nothing was checked, or that the budget had no room ([wording](agent-memory-interfaces.md#9-rendering-and-token-budgets)). It stands outside the fence because the server says it, not a memory, so it repeats the label of an untrusted, stale or suspect one. It takes the room of memories that are only related or not judged, never that of a judged answer. The typed reply has the same fields and words. As budgets don't depend on `render`, a tight `max_tokens` can hold one or a few related memories less there too (the line takes up to 40 tokens). |
+
+Rejected: a section of its own for what answers (the sections tell a fact from a preference or an outdated note, and that would be lost), sections in the order of their best memory (the order is fixed so that readers can rely on it), and `answer_status=…` as a word (it doesn't say which memories).
 
 ## Round 57 (2026-12-29): a name in the question hides nothing
 

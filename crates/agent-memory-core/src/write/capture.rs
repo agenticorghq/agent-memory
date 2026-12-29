@@ -31,7 +31,7 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, Limits, Passage, GAP};
+use crate::write::said::{cut, Limits, Models, Passage, GAP, SURE};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -306,45 +306,42 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     Ok(out)
 }
 
-/// What the models may read of a capture that comes soon after a deletion.
-const SAID_AGAIN: Limits = Limits {
-    sentences: 32,
-    time: Duration::from_secs(1),
-};
+/// What the models may read of a capture that comes soon after a deletion, and for how long.
+const SAID_AGAIN: usize = 32;
+const SAID_AGAIN_TIME: Duration = Duration::from_secs(1);
 
-/// By event, the messages that say what was deleted for good within the last hour, without those sentences.
+/// By event, the messages that say what was deleted for good within the last hour, without those sentences. Nobody is told
+/// here, so the models have to be sure.
 fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>, ApiError> {
     let mut out: HashMap<usize, Vec<Edit>> = HashMap::new();
     let deleted = ctx.engine.recently_deleted.of(ctx.agent()?, ctx.now);
-    if deleted.is_empty() {
+    if deleted.is_empty() || idempotency::answered(ctx)? {
         return Ok(out);
     }
-    let started = Instant::now();
+    let limits = Limits {
+        sentences: SAID_AGAIN,
+        until: Instant::now() + SAID_AGAIN_TIME,
+    };
     for (i, item) in prepared.iter().enumerate() {
         let Item::Episode(e) = item else { continue };
-        let passages: Vec<Passage> =
-            e.0.messages
-                .iter()
-                .map(|m| Passage {
-                    text: &m.text,
-                    cited: false,
-                })
-                .collect();
-        let mut gone = vec![vec![]; passages.len()];
-        for statements in &deleted {
-            let limits = Limits {
-                time: SAID_AGAIN.time.saturating_sub(started.elapsed()),
-                ..SAID_AGAIN
-            };
-            let found = statements.find(ctx.engine, &passages, limits).parts;
-            gone.iter_mut().zip(found).for_each(|(all, more)| all.extend(more));
-        }
-        let edits = e.0.messages.iter().zip(&gone).filter(|x| !x.1.is_empty()).map(|(m, gone)| Edit {
-            seq: m.seq,
-            before: m.text.clone(),
-            after: cut(&m.text, gone, GAP),
+        let messages = &e.0.messages;
+        let texts = messages.iter().map(|m| m.text.as_str());
+        let passages = texts.map(|text| Passage {
+            text,
+            talk: i,
+            cited: false,
         });
-        out.insert(i, edits.collect());
+        let found = deleted.find(Models::of(ctx.engine), &passages.collect::<Vec<_>>(), limits);
+        for (m, hits) in messages.iter().zip(found.hits) {
+            let gone: Vec<_> = hits.into_iter().filter(|h| h.odds >= SURE).map(|h| h.part).collect();
+            if !gone.is_empty() {
+                out.entry(i).or_default().push(Edit {
+                    seq: m.seq,
+                    before: m.text.clone(),
+                    after: cut(&m.text, &gone, GAP),
+                });
+            }
+        }
     }
     Ok(out)
 }

@@ -1,7 +1,7 @@
 //! What a permanent delete takes out of the stored conversations, on labelled ones (`tools/train-said`) and the real
 //! models: the sentences that say the same as the deleted memory, and those that it should have left.
 //!
-//! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. [SET=sentences|unseen] [SHOW=1] cargo test --release
+//! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. [SET=sentences|unseen|values] [SHOW=1] cargo test --release
 //! -p agent-memory-testkit --test forget_quality -- --ignored --nocapture`
 #![forbid(unsafe_code)]
 
@@ -25,8 +25,26 @@ struct Talk {
     said: Vec<(char, &'static str, String)>,
 }
 
+/// The same sentence with another value, and the same about another thing: only the first goes.
+fn values() -> Vec<Talk> {
+    let mut talks: Vec<Talk> = vec![];
+    for line in include_str!("data/consolidation-5.txt").lines() {
+        let stays = |text: &str| ('+', "user", text.to_string());
+        if let Some((memory, other)) = line.strip_prefix("! ").and_then(|l| l.split_once(" | ")) {
+            talks.push(Talk {
+                memory: memory.into(),
+                said: vec![('-', "user", memory.into()), stays(other)],
+            });
+        } else if let (Some(text), Some(talk)) = (line.strip_prefix("- "), talks.last_mut()) {
+            talk.said.push(stays(text));
+        }
+    }
+    talks
+}
+
 fn load() -> Vec<Talk> {
     let text = match std::env::var("SET").as_deref() {
+        Ok("values") => return values(),
         Ok("unseen") => include_str!("../../../tools/train-said/unseen.txt"),
         _ => include_str!("../../../tools/train-said/sentences.txt"),
     };

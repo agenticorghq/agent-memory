@@ -451,8 +451,9 @@ pub trait ReadTxn {
     fn linked_messages_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
     /// Memories directly supported by these messages (cited or stored as the same turn).
     fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError>;
-    /// The memories whose evidence cites any message of the episode, and below its messages' `seq` and row id.
+    /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
+    /// The `seq` and row id of the episode's messages.
     fn message_rows(&self, episode: EpisodeRid) -> Result<Vec<(u32, u64)>, StoreError>;
     /// The authors of an episode's messages that have one: `(seq, node)`, by seq.
     fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError>;

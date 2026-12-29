@@ -650,7 +650,8 @@ Packing for `recall` (deterministic for a given snapshot and input):
    than 400 bytes is cut at a character boundary with `... (get <ref>)`.
 6. Grouping for display: FACTS (observations included), EVENTS, LESSONS, PREFERENCES, STALE,
    SUSPECT, UNTRUSTED, EVIDENCE, then the `NOT IN MEMORY` line; score order inside a section; the
-   fence closes after the last section.
+   fence closes after the last section. Under it stands the verdict: which of the memories answer, or
+   that none does ([interfaces §9](agent-memory-interfaces.md#9-rendering-and-token-budgets)).
 7. `meta.tokens`, `meta.truncated`, `meta.dropped` report the outcome.
 
 The packing selects the result, whatever `render` is: the typed `memories` are exactly the memories

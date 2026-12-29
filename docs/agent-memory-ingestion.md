@@ -984,29 +984,40 @@ team).
 
 ### 14.2 What was said about a deleted memory
 
-A purge by ref, subject or source also covers the conversations (AM-ADR-143). Otherwise Recall would go on quoting the
+A purge by ref, subject or source also covers the conversations (AM-ADR-144). Otherwise Recall would go on quoting the
 fact, background learning would find it again, and `maintain relearn` would have it read once more.
 
-1. **What is looked for:** each sentence of the memories' texts and details.
-2. **Where:** every message of the episodes that the memories came from, up to 64 messages for each sentence that share
-   words with it, and the memories that share words, are close in meaning or were learned from those messages.
+1. **What is looked for:** each sentence of the memories' texts and details. One after the first can lean on it ("She
+   starts in May."), so it only counts in a conversation that the memory came from, or that says one of the others too.
+2. **Where:** every message of the episodes that the memories came from. For each sentence also the 64 messages that share
+   the most words with it, those among the first 1,024 that have it word for word, and the memories that share words, are
+   close in meaning or were learned from any of these messages.
 3. **What says the same:** the same words in a row, wherever they stand, also inside a tool's output. Otherwise whole
-   sentences, when the embedder and the verifier together say so. They read up to 512 sentences or 8 s for one call, those
-   of the memories' own conversations first. What they did not read, or all of it without these models, is compared by
-   its words only, and `meta.warnings` has `reworded_unchecked`.
+   sentences of up to 400 characters, when the embedder and the verifier together say so. Two sentences that the verifier
+   takes for two values of the same thing ("… on Mondays", "… on Thursdays") don't say the same. The models read up to 512
+   sentences, those of the memories' own conversations first, and all of the search ends after about 8 s. Whatever they did
+   not read, and all of it without these models, is compared by its words in a row only, and `meta.warnings` has
+   `reworded_unchecked`.
 4. **Messages:** the sentence becomes `[…]`. The rest of the message, its author and its hash stay, so a fork's copy of
-   the conversation is still recognized. The message's earlier versions leave the history too.
-5. **Memories of background learning** that say the same are deleted. What else such a memory said is kept as a new one
-   with the same source and time.
-6. **Memories that somebody saved** in other words, and any that only come close, stay. The answer names them, with
-   `said_elsewhere` in `meta.warnings`.
-7. **Said once more while deleting:** for an hour what was deleted is also taken out of what is captured, since the
-   turn with "please forget that …" arrives after the memory is gone. This is kept in memory only, so a restart ends it.
-   A `Remember` is never touched.
+   the conversation is still recognized. The message's earlier versions leave the history too. A message that no deleted
+   memory came from is only changed when the writer's trust reaches that of its source. The answer counts the others.
+5. **Memories of background learning** go as well when they have the same words, or when the models are sure (log odds
+   from 2, where a message needs 0). When one says more, it keeps its ref and everything else and only loses the sentence.
+6. **What stays and is named**, with `said_elsewhere` in `meta.warnings`: memories that somebody saved, pinned ones and those
+   of the identity, ones that a deleted memory replaced, was replaced by or is in conflict with (unless they have its very
+   words), and all that only come close. The sentence that such a memory was made of stays in the conversation too.
+7. **What goes in other words is quoted.** It can be another fact by mistake, and there is no way back. So the answer lists
+   these sentences, with `reworded_deleted` in `meta.warnings`, and whoever asked can save one again. `--dry-run` says all
+   of it beforehand. A replay with the same idempotency key repeats the counts only.
+8. **Said once more while deleting:** for an hour what was deleted is also taken out of what is captured, since the
+   turn with "please forget that …" arrives after the memory is gone, and so does the answer with its quotes. In other words
+   only where the models are sure, because nobody is told. This is kept in memory only, so a restart ends it. A `Remember`
+   is never touched.
 
-The models read before the transaction. A message that changed in between is left as it is. Not covered: notes,
-watchpoints, identity, exports and backups, and what is said again more than an hour later. A retraction (without
-`purge`) leaves the conversations alone.
+The models read before the transaction. Inside it, what was stored meanwhile is searched for the same words, and a text that
+changed in between is left as it is (`reworded_unchecked`). Not covered: notes, watchpoints, identity, the names of
+entities, exports and backups, and what is said again more than an hour later. A retraction (without `purge`) leaves the
+conversations alone.
 
 ## 15. Manifest indexer (Day-0)
 

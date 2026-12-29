@@ -181,7 +181,11 @@ pub(super) fn run(
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             let checked = verifier.is_some_and(|v| v.ready());
-            return if checked { decision.into() } else { Choice::unchecked(decision) };
+            return if checked {
+                Choice::by_words(decision)
+            } else {
+                Choice::unchecked(decision)
+            };
         }
     }
 
@@ -361,7 +365,7 @@ fn neural_verify(
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
-            return Ok(decision.into());
+            return Ok(Choice::by_words(decision));
         }
     }
     let best_cmp = match intent {

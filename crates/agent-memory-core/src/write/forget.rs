@@ -8,8 +8,7 @@
 //! to a document, within the writer's trust; the source row stays.
 
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
 use prost::Message;
@@ -27,6 +26,7 @@ use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tomb
 
 use super::forget_said::{look, statements, Plan};
 use super::intake::resolve;
+use super::said::Statements;
 
 /// The most refs one call forgets.
 pub const MAX_REFS: usize = 100;
@@ -78,23 +78,25 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         (None, None, Some(name)) => resolve_source(txn, name, trust, now),
         (None, None, None) => Err(ApiError::internal("forget is missing a target")),
     };
-    let plan = if purge && !all_content && !idempotency::answered(ctx)? {
-        plan(ctx, &select)?.map(Arc::new)
+    let said = if purge && !all_content && !idempotency::answered(ctx)? {
+        said(ctx, &select)?
     } else {
         None
     };
-    let (said, ids) = (plan.clone(), ctx.engine.ids().clone());
-    let erased = Arc::new(AtomicUsize::new(0));
-    let count = erased.clone();
+    let kept_in_mind = said.as_ref().map(|s| s.0.clone()).unwrap_or_default();
+    let statements = kept_in_mind.clone();
+    // What was done, once it is.
+    let plan = Arc::new(Mutex::new(said.map(|s| s.1)));
+    let doing = plan.clone();
     let written = idempotency::write(ctx, Priority::Foreground, move |txn| {
         let (out, affected) = if all_content {
             purge_all(txn, &reason, now, dry_run)?
         } else {
             let mut memories = select(txn)?;
-            if let Some(said) = &said {
+            if let Some(plan) = doing.lock().ok().as_mut().and_then(|p| p.as_mut()) {
                 let rids = memories.iter().map(|m| m.rid).collect();
-                memories.extend(said.copies(txn, &rids, &ids, now)?);
-                count.store(said.erase(txn)?, Ordering::Relaxed);
+                plan.catch_up(txn, &statements[0], trust)?;
+                memories.extend(plan.apply(txn, &rids, now)?);
             }
             apply_memories(txn, &memories, purge, &reason, now)?
         };
@@ -103,8 +105,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected,
         })
     });
-    if let (Err(_), Some(plan)) = (&written, &plan) {
-        ctx.engine.recently_deleted.remove(ctx.agent()?, &plan.statements);
+    if written.is_err() {
+        ctx.engine.recently_deleted.remove(ctx.agent()?, &kept_in_mind);
     }
     let (applied, revision) = written?;
     if !dry_run {
@@ -120,44 +122,80 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut out = applied.output(revision);
     let o = ForgetOutput::decode(out.data.as_slice()).unwrap_or_default();
     let mut text = format!("ok retracted {} purged {}\n", o.retracted, o.purged);
-    if let Some(plan) = plan {
-        match erased.load(Ordering::Relaxed) {
-            0 => {}
-            n => text.push_str(&format!("taken out of {n} stored messages\n")),
-        }
-        if !plan.left.is_empty() {
-            text.push_str(&format!("these memories stay and may still say it: {}\n", plan.left.join(" ")));
-            out.warnings.push("said_elsewhere".into());
-        }
-        if plan.unread > 0 {
-            out.warnings.push("reworded_unchecked".into());
-        }
+    if let Some(plan) = plan.lock().ok().and_then(|mut p| p.take()) {
+        tell(&plan, &mut text, &mut out.warnings);
     }
     out.text = Some(text);
     Ok(out)
 }
 
-/// What goes with the memories that `select` finds; `None` when it finds none or refuses, which the write then says.
-/// From here on what is captured is searched too, so that nothing slips in while the models read.
-fn plan(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError>) -> Result<Option<Plan>, ApiError> {
+/// The most sentences the answer quotes.
+const MAX_QUOTED: usize = 20;
+
+/// What else a purge did, and what it left for the caller to decide. A repeated answer doesn't have it.
+fn tell(plan: &Plan, text: &mut String, warnings: &mut Vec<String>) {
+    match plan.taken_out {
+        (0, 0) => {}
+        (n, 0) => text.push_str(&format!("taken out of {n} stored messages\n")),
+        (n, m) => text.push_str(&format!("taken out of {n} stored messages and {m} memories\n")),
+    }
+    if !plan.reworded.is_empty() {
+        text.push_str("these sentences went too, because they seem to say the same. If one is another fact, save it again:\n");
+        for said in plan.reworded.iter().take(MAX_QUOTED) {
+            text.push_str(&format!("- {}\n", for_render(said)));
+        }
+        if plan.reworded.len() > MAX_QUOTED {
+            text.push_str(&format!("- and {} more\n", plan.reworded.len() - MAX_QUOTED));
+        }
+        warnings.push("reworded_deleted".into());
+    }
+    if !plan.left.is_empty() {
+        text.push_str(&format!(
+            "these memories stay. Delete them too if they still say it: {}\n",
+            plan.left.join(" ")
+        ));
+    }
+    if plan.trusted > 0 {
+        text.push_str(&format!(
+            "{} messages of a more trusted source stay and still say it\n",
+            plan.trusted
+        ));
+    }
+    if !plan.left.is_empty() || plan.trusted > 0 {
+        warnings.push("said_elsewhere".into());
+    }
+    if plan.unread > 0 {
+        warnings.push("reworded_unchecked".into());
+    }
+}
+
+/// What is deleted and kept in mind, and what goes with it.
+type Said = (Vec<Arc<Statements>>, Plan);
+
+/// What goes with the memories that `select` finds, and what to keep in mind of it; `None` when it finds none or refuses,
+/// which the write then says. From here on what is captured is searched too, so that nothing slips in while the models read.
+fn said(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError>) -> Result<Option<Said>, ApiError> {
     let (memories, statements) = {
         let txn = ctx.store()?.read()?;
         let Ok(memories) = select(&*txn) else { return Ok(None) };
-        let statements = Arc::new(statements(&*txn, &memories)?);
+        let statements = statements(&*txn, &memories)?;
         (memories, statements)
     };
     if statements.is_empty() {
         return Ok(None);
     }
     let (recent, agent) = (&ctx.engine.recently_deleted, ctx.agent()?);
+    let mut all = vec![Arc::new(statements)];
     if !ctx.meta.dry_run {
-        recent.add(agent, ctx.now, &statements);
+        recent.add(agent, ctx.now, &all[0]);
     }
-    let plan = look(ctx, &memories, statements.clone());
-    if plan.is_err() {
-        recent.remove(agent, &statements);
+    let plan = look(ctx, &memories, &all[0]).inspect_err(|_| recent.remove(agent, &all))?;
+    // The answer quotes these, so they can be captured with it.
+    if !ctx.meta.dry_run && !plan.reworded_alone.is_empty() {
+        all.push(Arc::new(Statements::of(&plan.reworded_alone)));
+        recent.add(agent, ctx.now, &all[1]);
     }
-    plan.map(Some)
+    Ok(Some((all, plan)))
 }
 
 fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<Memory>, ApiError> {

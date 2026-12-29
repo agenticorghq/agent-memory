@@ -45,7 +45,7 @@ pub const SECTIONS: &[&str] = &[
 pub struct Text {
     rules: Vec<String>,
     sections: Vec<(&'static str, Vec<String>)>,
-    /// Engine lines after the fence (`about`'s `MORE` line).
+    /// Engine lines after the fence (`about`'s `MORE` line, `recall`'s verdict).
     after: Vec<String>,
 }
 

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use agent_memory_proto::v1::RecallEventSpan;
 
 use super::{AbstainReason, MemRid, Memory, Snippet};
+use crate::read::recall::verdict::Finding;
 
 /// Signed UTC calendar-day difference between two millisecond timestamps (`last - first`).
 pub(super) fn elapsed_days(first_ms: i64, last_ms: i64) -> i64 {
@@ -57,9 +58,17 @@ impl Comparison {
 pub(in crate::read::recall) struct Choice {
     pub decision: Decision,
     pub related: Vec<MemRid>,
-    /// Whether anything judged that the memories answer the question. Finding them says only that
-    /// they are the closest ones, and a small memory always has some.
-    pub checked: bool,
+    pub check: Check,
+}
+
+/// What judged that the memories answer. Finding them says only that they are the closest ones, and
+/// a small memory always has some.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::read::recall) enum Check {
+    Read,
+    /// They have the words of a query that is no question.
+    Words,
+    Nothing,
 }
 
 impl From<Decision> for Choice {
@@ -67,7 +76,7 @@ impl From<Decision> for Choice {
         Self {
             decision,
             related: vec![],
-            checked: true,
+            check: Check::Read,
         }
     }
 }
@@ -76,8 +85,31 @@ impl Choice {
     /// Memories that were found, not judged.
     pub(super) fn unchecked(decision: Decision) -> Self {
         Self {
-            checked: false,
+            check: Check::Nothing,
             ..decision.into()
+        }
+    }
+
+    /// Memories that match a label by its words.
+    pub(super) fn by_words(decision: Decision) -> Self {
+        Self {
+            check: Check::Words,
+            ..decision.into()
+        }
+    }
+
+    /// What the reader of the text has to know about it.
+    pub(in crate::read::recall) fn finding(&self) -> Finding {
+        match (&self.decision, self.check) {
+            (Decision::Ambiguous, _) => Finding::UnclearName,
+            (Decision::Abstain(AbstainReason::LabelLexicalMiss), _) => Finding::NoMatch,
+            (Decision::Abstain(_), _) => Finding::Nothing,
+            (Decision::Supported { conflict: true, .. }, _) => Finding::Disagree,
+            (Decision::Alternatives(_), _) => Finding::Several,
+            (Decision::Context(_), _) => Finding::RelatedOnly,
+            (_, Check::Nothing) => Finding::Unchecked,
+            (_, Check::Words) => Finding::Matched,
+            (_, Check::Read) => Finding::Answered,
         }
     }
 
@@ -97,7 +129,7 @@ impl Choice {
         let related: Vec<_> = ranked.iter().filter(|(m, _)| self.related.contains(&m.rid)).cloned().collect();
         let (status, comparison) = self.decision.apply(ranked, snippets, notes);
         let related = if status == "abstain" { vec![] } else { related };
-        let status = if status == "answerable" && !self.checked {
+        let status = if status == "answerable" && self.check == Check::Nothing {
             "unchecked"
         } else {
             status
@@ -119,7 +151,7 @@ impl Decision {
         Choice {
             decision: self,
             related,
-            checked: true,
+            check: Check::Read,
         }
     }
 

@@ -1,4 +1,4 @@
-"""Fits when a sentence says the same as a deleted memory (`same` in crates/agent-memory-core/src/write/said.rs).
+"""Fits when a sentence says the same as a deleted memory (`same_odds` in crates/agent-memory-core/src/write/said.rs).
 
     export V=<data>/models/verifier-v5-multilingual/<hash> G=<data>/models/granite-embedding-small-english-r2/<hash>
     for f in sentences unseen; do
@@ -11,10 +11,14 @@ on the sentences that were never fitted.
 """
 import re
 import sys
+import warnings
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
+
+# The name of the parameter `C` changes between versions of scikit-learn.
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 NAMES = ["alike", "related", "same", "differ", "support"]
 
@@ -62,7 +66,7 @@ for a, b in GroupKFold(10).split(x, y, [r[3] for r in train]):
     said[b] = fit(a).predict(x[b])
 report("cross-validated", said, labels)
 model = fit(np.arange(len(y)))
-print(dict(zip(NAMES, model.coef_[0].round(3))), "constant", model.intercept_[0].round(3))
+print({n: float(w) for n, w in zip(NAMES, model.coef_[0].round(3))}, "constant", model.intercept_[0].round(3))
 print("lowest vector likeness of one that says the same:", x[y][:, 0].min().round(3))
 u, unseen_labels = arrays(unseen)
 report("unseen", model.predict(u), unseen_labels)

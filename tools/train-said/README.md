@@ -8,9 +8,11 @@ and a small logistic formula turns that into yes or no (`same_odds` in `crates/a
 - `unseen.txt`: more of them, never used for fitting. Don't add their sentences to the first file.
 - `fit.py`: fits the formula. How to run it is at the top.
 - `crates/agent-memory-testkit/tests/forget_quality.rs`: deletes each memory from a bank that holds all the conversations,
-  and counts what goes with it. Run it after every change here.
+  and counts what goes with it. Run it after every change here, with `SET=sentences`, `unseen` and `values` (the same
+  sentence with another value).
 
 **A new embedder or verifier needs the formula fitted again**: copy the printed weights into `same_odds`. If the lowest
-likeness is below `ALIKE`, lower that too.
+likeness is below `ALIKE`, lower that too. Two sentences that the verifier takes for two values
+of one thing are left out by a rule of its own in `same_odds`, not by the weights.
 
 Results: [docs/plans/v2.2-really-forget.md](../../docs/plans/v2.2-really-forget.md).

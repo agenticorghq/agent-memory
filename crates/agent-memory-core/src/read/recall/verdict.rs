@@ -1,0 +1,130 @@
+//! The line under a recall's text that says what its memories are worth. The typed reply has
+//! `answer_status` for that. An agent that uses memory over MCP or the command line reads only the
+//! text, where the sections go by kind, so the memory that answers can stand below ten others.
+
+use super::episodes::Snippet;
+use super::pack::section;
+use crate::storage::{MemRid, Memory};
+
+/// What Recall found out about its memories.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finding {
+    Answered,
+    Disagree,
+    /// More than one answer, for different cases.
+    Several,
+    /// About the subject, without saying the answer.
+    RelatedOnly,
+    /// A name in the call fits more than one.
+    UnclearName,
+    /// They have the words of a query that is no question.
+    Matched,
+    /// Nothing judged them.
+    Unchecked,
+    NoMatch,
+    Nothing,
+}
+
+/// What the packer needs to end the text with a verdict.
+#[derive(Debug, Clone, Copy)]
+pub struct Verdict<'a> {
+    /// `None` for a call that asks nothing.
+    pub finding: Option<Finding>,
+    /// The memories that the finding is about. The others are only related.
+    pub chosen: &'a [MemRid],
+    /// The call looked only at some kinds, or only at memories about something.
+    pub narrowed: bool,
+    /// Something was found, and the budget has no room for it.
+    pub no_room: bool,
+}
+
+impl Verdict<'_> {
+    /// The verdict when no memory and no message is shown, whether some were `found` or not.
+    pub(super) fn without_memories(self, found: bool) -> Self {
+        match self.finding {
+            None | Some(Finding::UnclearName) => self,
+            Some(_) if found => Self { no_room: true, ..self },
+            Some(Finding::NoMatch) => self,
+            Some(_) if self.no_room => self,
+            Some(_) => Self {
+                finding: Some(Finding::Nothing),
+                ..self
+            },
+        }
+    }
+
+    /// Whether something read what was found. Otherwise all of it is alike.
+    pub(super) fn judged(&self) -> bool {
+        !matches!(self.finding, None | Some(Finding::Matched | Finding::Unchecked))
+    }
+
+    /// Whether the finding is about this memory.
+    pub(super) fn is_about(&self, rid: MemRid) -> bool {
+        self.judged() && self.chosen.contains(&rid)
+    }
+
+    /// The refs of what the finding is about, each once, with the warning that its section carries.
+    /// A message is only here if it was chosen too.
+    pub(super) fn refs(&self, memories: &[(Memory, f64)], evidence: &[Snippet]) -> Vec<String> {
+        let mut refs: Vec<String> = memories
+            .iter()
+            .filter(|(m, _)| self.is_about(m.rid))
+            .map(|(m, _)| match section(m) {
+                warning @ ("STALE" | "SUSPECT" | "UNTRUSTED") => format!("{} ({})", m.r#ref, warning.to_lowercase()),
+                _ => m.r#ref.clone(),
+            })
+            .collect();
+        for s in evidence {
+            if !refs.contains(&s.hit.episode_ref) {
+                refs.push(s.hit.episode_ref.clone());
+            }
+        }
+        refs
+    }
+
+    /// `others`: related memories are shown as well. `above`: so are rules, conflicts with rules or
+    /// reminders, which nothing judged.
+    pub(super) fn line(&self, refs: &[String], others: bool, above: bool) -> Option<String> {
+        let finding = self.finding?;
+        let refs = refs.join(", ");
+        if self.no_room {
+            let what = match finding {
+                Finding::Disagree => "memories that disagree",
+                Finding::Several => "more than one answer",
+                _ => "what was found",
+            };
+            return Some(format!("NO ROOM for {what}. Ask again with a larger max_tokens or k."));
+        }
+        let mut line = match finding {
+            Finding::Answered => format!("ANSWERED BY {refs}."),
+            Finding::Disagree => format!("THESE DISAGREE: {refs}. Say so, or ask."),
+            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. Give them all, or ask which is meant."),
+            Finding::RelatedOnly => format!("RELATED ONLY, none says the answer: {refs}. Ask before you rely on them."),
+            Finding::UnclearName => "UNCLEAR: the name fits more than one. Ask who or what is meant.".into(),
+            Finding::Matched => {
+                "MATCHED BY WORDS, not judged. Ask a whole question, with a question mark, to learn which one answers.".into()
+            }
+            Finding::Unchecked => "NOT CHECKED: these are the closest memories, maybe none answers.".into(),
+            Finding::NoMatch => "NO MEMORY MATCHES THESE WORDS".into(),
+            Finding::Nothing => "NO MEMORY ANSWERS THIS".into(),
+        };
+        match finding {
+            Finding::Answered | Finding::Disagree | Finding::Several if others => {
+                line.push_str(" The others are related and may add to it.");
+            }
+            Finding::NoMatch | Finding::Nothing => {
+                line.push_str(if self.narrowed { " among those you asked for." } else { "." });
+                if above {
+                    line.push_str(" What stands above still counts.");
+                }
+                line.push_str(match (self.narrowed, finding) {
+                    (true, _) => " Ask without kinds and about, look elsewhere, or say you don't know.",
+                    (_, Finding::NoMatch) => " Ask a whole question, with a question mark, or use other words.",
+                    _ => " Ask in other words, look elsewhere, or say you don't know.",
+                });
+            }
+            _ => {}
+        }
+        Some(line)
+    }
+}

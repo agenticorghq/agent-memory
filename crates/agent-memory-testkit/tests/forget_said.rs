@@ -3,12 +3,12 @@
 #![forbid(unsafe_code)]
 
 use std::result::Result;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::*;
 use agent_memory_core::proto::v1::*;
-use agent_memory_core::storage::{EpisodeRid, JobKind, MemRid, Memory, NewJob, WriteOpts};
+use agent_memory_core::storage::{EpisodeRid, JobKind, MemRid, Memory, MemoryChange, NewEpisode, NewJob, NewMemory, Store, WriteOpts};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
@@ -35,7 +35,7 @@ impl MemoryCurator for Reader {
     }
     fn read(&self, said: &[Said]) -> Result<Option<Vec<Reading>>, String> {
         let one = |s: &Said| Reading {
-            keep: ["Hill", "door", "It "].iter().any(|w| s.text.contains(w)),
+            keep: ["Hill", "door", "It ", "meeting"].iter().any(|w| s.text.contains(w)),
             leans: s.text.starts_with("It "),
             ..Default::default()
         };
@@ -70,7 +70,16 @@ impl Embedder for Topics {
     }
 }
 
-struct Checker;
+/// Compares by topic. What is said about a school "maybe" is less certain, and two days for a meeting are two values. Runs
+/// `meanwhile` once, as if it happened while it reads.
+#[derive(Default)]
+struct Checker {
+    meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+fn about_days(a: &str, b: &str) -> bool {
+    a.contains("meeting") && b.contains("meeting")
+}
 
 impl Verifier for Checker {
     fn ready(&self) -> bool {
@@ -78,14 +87,26 @@ impl Verifier for Checker {
     }
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
         let one = |(a, b): &(&str, &str)| VerifierScores {
-            support: if about_school(a) == about_school(b) { 0.95 } else { 0.0 },
+            support: match about_school(a) == about_school(b) {
+                true if a.contains("maybe") || b.contains("maybe") => 0.3,
+                true => 0.95,
+                false => 0.0,
+            },
             ..Default::default()
         };
         Ok(pairs.iter().map(one).collect())
     }
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+        if let Some(meanwhile) = self.meanwhile.lock().unwrap().take() {
+            meanwhile();
+        }
         let one = |(a, b): &(&str, &str)| Relation {
-            same: if about_school(a) && about_school(b) { 0.95 } else { 0.0 },
+            same: match about_school(a) && about_school(b) {
+                true if a.contains("maybe") || b.contains("maybe") => 0.01,
+                true => 0.95,
+                false => 0.0,
+            },
+            conflicts: if about_days(a, b) { 0.98 } else { 0.0 },
             ..Default::default()
         };
         Ok(Some(pairs.iter().map(one).collect()))
@@ -95,6 +116,7 @@ impl Verifier for Checker {
 struct Bank {
     engine: Engine,
     clock: Arc<VirtualClock>,
+    checker: Arc<Checker>,
     _inst: agent_memory_testkit::backends::Instance,
 }
 
@@ -107,6 +129,7 @@ impl Bank {
             ..Default::default()
         };
         let mut engine = Engine::open(cfg, inst.backend.clone(), clock.clone(), Arc::new(SeqIds::new(9))).with_curator(Arc::new(Reader));
+        let checker = Arc::new(Checker::default());
         if models {
             let space = EmbeddingSpaceSpec {
                 model: "topics".into(),
@@ -118,11 +141,12 @@ impl Bank {
                 max_tokens: 512,
                 code_center: vec![0.0; 8],
             };
-            engine = engine.with_embedder(Arc::new(Topics(space))).with_verifier(Arc::new(Checker));
+            engine = engine.with_embedder(Arc::new(Topics(space))).with_verifier(checker.clone());
         }
         let b = Bank {
             engine,
             clock,
+            checker,
             _inst: inst,
         };
         let create = AgentCreateInput {
@@ -214,20 +238,32 @@ impl Bank {
     }
 
     fn purge(&self, refs: Vec<String>, dry_run: bool) -> (ForgetOutput, Vec<String>) {
+        let (out, warnings, _) = self.purge_of(forget_input::Target::Refs(RefList { refs }), dry_run, "");
+        (out, warnings)
+    }
+
+    /// What was counted, the warnings and the text.
+    fn purge_of(&self, target: forget_input::Target, dry_run: bool, key: &str) -> (ForgetOutput, Vec<String>, String) {
         let input = ForgetInput {
-            target: Some(forget_input::Target::Refs(RefList { refs })),
+            target: Some(target),
             purge: true,
             ..Default::default()
         };
         let meta = RequestMeta {
             dry_run,
+            idempotency_key: key.into(),
+            render: Some(Render::Text as i32),
             ..Default::default()
         };
         let r = self.call(&Caller::agent(A, "dev"), "Forget", meta, input);
         assert!(r.ok(), "{:?}", r.raw().error);
         let raw = r.raw();
         let out = ForgetOutput::decode(raw.data.unwrap_or_default().as_slice()).unwrap();
-        (out, raw.meta.unwrap_or_default().warnings)
+        (out, raw.meta.unwrap_or_default().warnings, r.rendered.unwrap_or_default())
+    }
+
+    fn store(&self) -> Arc<dyn Store> {
+        self.engine.store(A).unwrap().unwrap()
     }
 
     /// Everything that Recall hands over.
@@ -313,7 +349,7 @@ fn other_words_are_taken_out_where_a_model_can_tell() {
         assert_eq!(b.messages(), [GONE, "Is Livia in the garden?", tool]);
         // Somebody saved this one, so it is for them to delete.
         assert_eq!(b.memories(), ["Hill is where Livia learns."]);
-        assert_eq!(warnings, ["said_elsewhere"]);
+        assert_eq!(warnings, ["reworded_deleted", "said_elsewhere"]);
         b.purge(vec![own], false);
         assert!(b.memories().is_empty() && !b.recall().contains("Hill"));
     }
@@ -327,13 +363,167 @@ fn what_a_learned_memory_says_besides_is_kept() {
         assert_eq!(b.memories(), ["Livia goes to Hill School. It has a blue gate."]);
         let before = b.rows().remove(0);
         let saved = b.remember("Livia goes to Hill School.");
-        b.purge(vec![saved], false);
+        let (out, _) = b.purge(vec![saved], false);
+        assert_eq!(out.purged, 1);
         b.learn();
-        assert_eq!(b.memories(), ["It has a blue gate."]);
+        // The same memory with fewer words: what else is known about it stays.
         let after = b.rows().remove(0);
-        assert_eq!((after.valid_from, after.created_by), (before.valid_from, before.created_by));
-        let store = b.engine.store(A).unwrap().unwrap();
-        assert_eq!(store.read().unwrap().evidence_of(&[after.rid]).unwrap().len(), 1);
+        assert_eq!(b.memories(), ["It has a blue gate."]);
+        assert_eq!((after.rid, &after.r#ref, after.trust), (before.rid, &before.r#ref, before.trust));
+        assert_eq!(
+            (after.sensitivity, after.valid_from, after.recorded_at),
+            (before.sensitivity, before.valid_from, before.recorded_at)
+        );
+        assert_eq!(after.search_extra, "");
+        let store = b.store();
+        let txn = store.read().unwrap();
+        assert_eq!(txn.evidence_of(&[after.rid]).unwrap().len(), 1);
+        let space = txn.spaces().unwrap()[0].id;
+        assert_eq!(txn.codes_of(space, &[after.rid]).unwrap().len(), 1, "it has a vector again");
+    }
+}
+
+#[test]
+fn another_value_for_the_same_thing_stays() {
+    for kind in KINDS {
+        let b = Bank::open(kind, true);
+        b.capture(&[("user", "The meeting is on Thursdays at ten.")]);
+        b.capture(&[("user", "The meeting is on Mondays at ten.")]);
+        let old = b.refs_of("The meeting is on Thursdays at ten.");
+        let new = b.refs_of("The meeting is on Mondays at ten.").remove(0);
+        let (out, warnings, text) = b.purge_of(forget_input::Target::Refs(RefList { refs: old }), false, "");
+        assert_eq!((out.purged, warnings), (1, vec!["said_elsewhere".to_string()]));
+        assert!(text.contains(&format!("if they still say it: {new}")), "{text}");
+        assert_eq!(b.memories(), ["The meeting is on Mondays at ten."]);
+        assert_eq!(b.messages(), [GONE, "The meeting is on Mondays at ten."]);
+    }
+}
+
+#[test]
+fn the_answer_quotes_what_went_in_other_words() {
+    let maybe = "Livia is maybe at Hill.";
+    for kind in KINDS {
+        let b = Bank::open(kind, true);
+        b.capture(&[("user", maybe), ("tool", "Livia maybe likes Hill.")]);
+        let kept = b.refs_of(maybe).remove(0);
+        let saved = b.remember("Livia goes to Hill School.");
+        let refs = || forget_input::Target::Refs(RefList { refs: vec![saved.clone()] });
+        let dry = b.purge_of(refs(), true, "");
+        let (out, warnings, text) = b.purge_of(refs(), false, "once");
+        assert_eq!((&out, &warnings, &text), (&dry.0, &dry.1, &dry.2), "a dry run says all of it");
+        // Not certain enough for a memory. So that stays, with the sentence that it was made of, and is named.
+        assert_eq!(b.memories(), [maybe]);
+        assert_eq!(b.messages(), [maybe, GONE]);
+        assert_eq!(warnings, ["reworded_deleted", "said_elsewhere"]);
+        assert!(text.contains("save it again:\n- Livia maybe likes Hill.\n"), "{text}");
+        assert!(text.contains(&format!("if they still say it: {kept}\n")), "{text}");
+        // The same call again changes nothing and doesn't search again.
+        let (again, warnings, _) = b.purge_of(refs(), false, "once");
+        assert_eq!((again, warnings), (out, vec![]));
+        b.purge(vec![kept], false);
+        assert_eq!(b.messages(), [GONE, GONE]);
+        // The answer was part of the conversation, too.
+        b.capture(&[("tool", "- Livia maybe likes Hill.")]);
+        assert_eq!(b.messages().last().unwrap(), GONE);
+    }
+}
+
+#[test]
+fn what_is_pinned_or_of_a_more_trusted_source_stays() {
+    let said = "Livia goes to Hill School.";
+    for kind in KINDS {
+        let b = Bank::open(kind, false);
+        b.capture(&[("user", said)]);
+        let pinned = b.rows().remove(0);
+        let store = b.store();
+        let mut txn = store.write(WriteOpts::default()).unwrap();
+        let tags = Some(vec!["pinned".to_string()]);
+        txn.update_memories(&[MemoryChange {
+            rid: pinned.rid,
+            tags,
+            ..Default::default()
+        }])
+        .unwrap();
+        txn.commit().unwrap();
+        let messages = vec![CapturedMessage {
+            role: "user".into(),
+            text: said.into(),
+            ..Default::default()
+        }];
+        let events = vec![CaptureEvent {
+            at: None,
+            event: Some(capture_event::Event::Episode(EpisodeEvent { messages })),
+        }];
+        let input = CaptureInput { events, hook: None };
+        assert!(b.call(&Caller::admin("adm"), "Capture", RequestMeta::default(), input).ok());
+        let saved = b.remember("Livia goes to Hill School. The gate is blue.");
+        let target = forget_input::Target::Refs(RefList { refs: vec![saved] });
+        let (_, warnings, text) = b.purge_of(target, false, "");
+        assert_eq!(b.memories(), [said]);
+        assert_eq!(b.messages(), [GONE, said]);
+        assert_eq!(warnings, ["said_elsewhere", "reworded_unchecked"][..warnings.len()]);
+        assert!(text.contains("1 messages of a more trusted source stay"), "{text}");
+        assert!(text.contains(&pinned.r#ref), "{text}");
+    }
+}
+
+#[test]
+fn what_is_stored_while_the_models_read_is_caught_up_with() {
+    for kind in KINDS {
+        let b = Bank::open(kind, true);
+        b.capture(&[("user", SAID), ("tool", NOTED)]);
+        let mut learned = b.rows().into_iter().find(|m| m.text.contains("Hill")).unwrap();
+        let purged = vec![learned.r#ref.clone()];
+        let store = b.store();
+        // A capture that was checked just before, and a memory learned just before.
+        let meanwhile = move || {
+            let mut txn = store.write(WriteOpts::default()).unwrap();
+            let (mut episode, mut messages) = txn.episode(EpisodeRid(1)).unwrap().unwrap();
+            let id = |n: u8| uuid_v7_from(1, [n; 16]);
+            (episode.id, episode.r#ref) = (id(77), "e-7777777777".into());
+            messages.truncate(1);
+            txn.put_episode(&NewEpisode { episode, messages }).unwrap();
+            let evidence = txn.evidence_of(&[learned.rid]).unwrap();
+            (learned.id, learned.r#ref) = (id(78), "m-7878787878".into());
+            learned.text = "So my daughter Livia goes to Hill School.".into();
+            let new = NewMemory {
+                memory: learned,
+                link_hints: Default::default(),
+            };
+            let rid = txn.insert_memories(&[new]).unwrap()[0];
+            txn.put_evidence(rid, evidence[0].episode, &[evidence[0].seq]).unwrap();
+            txn.commit().unwrap();
+        };
+        *b.checker.meanwhile.lock().unwrap() = Some(Box::new(meanwhile));
+        let (out, _) = b.purge(purged, false);
+        assert_eq!(out.purged, 2);
+        assert_eq!(b.memories(), ["The door code is 4711."]);
+        let rest = "[…] The door code is 4711.";
+        assert_eq!(b.messages(), [rest, GONE, rest]);
+    }
+}
+
+#[test]
+fn a_subject_takes_its_conversations_along() {
+    for kind in KINDS {
+        let b = Bank::open(kind, false);
+        let said = "Лена живёт в Омске, и ей там нравится.";
+        b.capture(&[("user", &format!("Да! {said} Ок."))]);
+        let input = RememberInput {
+            text: said.into(),
+            about: vec!["Лена".into()],
+            triple: Some(Triple {
+                subject: "Лена".into(),
+                predicate: "LIVES_IN".into(),
+                object: "Омск".into(),
+            }),
+            ..Default::default()
+        };
+        let _: RememberOutput = b.agent("Remember", RequestMeta::default(), input);
+        b.learn();
+        let (out, _, _) = b.purge_of(forget_input::Target::Subject("Лена".into()), false, "");
+        assert_eq!(out.purged, 1);
+        assert_eq!(b.messages(), ["Да! […] Ок."]);
     }
 }
 
