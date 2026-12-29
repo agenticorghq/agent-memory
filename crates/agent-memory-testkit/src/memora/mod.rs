@@ -38,13 +38,15 @@ use agent_memory_embed::quant::WeightQuant;
 use agent_memory_embed::{EmbedConfig, GraniteEmbedder};
 use agent_memory_store_sqlite::{Durability, SqliteBackend, SqliteConfig};
 use prost::Message;
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub mod dataset;
+mod stats;
 pub use dataset::{
     fama_formula, load_personas, score_retrieval_fama, EvidenceItem, MemoraQuestion, MemoraTurn, PersonaRun,
 };
 use dataset::{ndcg_at_u64, percentiles, sess_tag, split_utf8};
+use stats::{PersonaResult, TaskStats};
 
 const MAX_CHUNK_BYTES: usize = 2_000;
 const SETTLE_DEADLINE: Duration = Duration::from_secs(1_800);
@@ -92,72 +94,6 @@ pub struct Options {
     pub reader_max_tokens: u32,
 }
 
-#[derive(Debug, Default, Clone)]
-struct TaskStats {
-    questions: usize,
-    def_fama_sum: f64,
-    def_mpa_sum: f64,
-    def_faa_sum: f64,
-    def_faa_n: usize,
-    def_abstained: usize,
-    rdr_fama_sum: f64,
-    rdr_mpa_sum: f64,
-    rdr_faa_sum: f64,
-    rdr_faa_n: usize,
-    rdr_ndcg10_sum: f64,
-    rdr_ndcg_n: usize,
-}
-
-impl TaskStats {
-    fn merge(&mut self, o: &TaskStats) {
-        self.questions += o.questions;
-        self.def_fama_sum += o.def_fama_sum;
-        self.def_mpa_sum += o.def_mpa_sum;
-        self.def_faa_sum += o.def_faa_sum;
-        self.def_faa_n += o.def_faa_n;
-        self.def_abstained += o.def_abstained;
-        self.rdr_fama_sum += o.rdr_fama_sum;
-        self.rdr_mpa_sum += o.rdr_mpa_sum;
-        self.rdr_faa_sum += o.rdr_faa_sum;
-        self.rdr_faa_n += o.rdr_faa_n;
-        self.rdr_ndcg10_sum += o.rdr_ndcg10_sum;
-        self.rdr_ndcg_n += o.rdr_ndcg_n;
-    }
-
-    fn to_json(&self) -> Value {
-        let pct = |s: f64, n: usize| if n == 0 { 0.0 } else { s * 100.0 / n as f64 };
-        json!({
-            "questions": self.questions,
-            "default_recall": {
-                "retrieval_fama": pct(self.def_fama_sum, self.questions),
-                "mpa_pct": pct(self.def_mpa_sum, self.questions),
-                "faa_pct": pct(self.def_faa_sum, self.def_faa_n),
-                "abstain_pct": pct(self.def_abstained as f64, self.questions),
-            },
-            "reader_recall": {
-                "retrieval_fama": pct(self.rdr_fama_sum, self.questions),
-                "mpa_pct": pct(self.rdr_mpa_sum, self.questions),
-                "faa_pct": pct(self.rdr_faa_sum, self.rdr_faa_n),
-                "ndcg10": if self.rdr_ndcg_n == 0 { 0.0 } else { self.rdr_ndcg10_sum / self.rdr_ndcg_n as f64 },
-            }
-        })
-    }
-}
-
-struct PersonaResult {
-    period: String,
-    persona: String,
-    sessions: usize,
-    turns: usize,
-    remembers: usize,
-    ingest_ms: f64,
-    settle_ms: f64,
-    def_lat_ms: Vec<f64>,
-    rdr_lat_ms: Vec<f64>,
-    by_task: BTreeMap<String, TaskStats>,
-    per_q_lines: Vec<String>,
-}
-
 /// Runs the Memora retrieval-level FAMA evaluation and writes `summary.json`,
 /// `per_question.jsonl`, and `report.md` into `o.out`.
 pub fn run(o: &Options) -> Result<String, String> {
@@ -179,6 +115,8 @@ pub fn run(o: &Options) -> Result<String, String> {
     let embedder = load_embedder(&o.model_dir, o.embed_threads)?;
     let curator = load_curator(o)?;
     let stores = o.out.join("stores");
+    let ckpt_dir = o.out.join("results");
+    std::fs::create_dir_all(&ckpt_dir).map_err(|e| format!("{}: {e}", ckpt_dir.display()))?;
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Result<PersonaResult, String>>>> = Mutex::new((0..runs.len()).map(|_| None).collect());
     let wall = Instant::now();
@@ -199,7 +137,19 @@ pub fn run(o: &Options) -> Result<String, String> {
                         break;
                     }
                     let pr = &runs[i];
-                    let res = run_persona(pr, o, &stores, embedder.clone(), verifier.clone(), curator.clone());
+                    let ckpt = ckpt_dir.join(format!("{}_{}_{}.json", o.mode.as_str(), pr.period, pr.persona));
+                    let res = if ckpt.is_file() {
+                        eprintln!("memora: [{}/{}] {}/{} loaded from checkpoint", i + 1, runs.len(), pr.period, pr.persona);
+                        PersonaResult::load(&ckpt)
+                    } else {
+                        let r = run_persona(pr, o, &stores, embedder.clone(), verifier.clone(), curator.clone());
+                        if let Ok(ref ok) = r {
+                            if let Err(e) = ok.save(&ckpt) {
+                                eprintln!("memora: checkpoint save failed: {e}");
+                            }
+                        }
+                        r
+                    };
                     if let Ok(ref r) = res {
                         eprintln!(
                             "memora: [{}/{}] {}/{} sess={} turns={} rem={} ingest={:.1}s settle={:.1}s",
@@ -402,7 +352,7 @@ fn run_persona(
     if !reused && root.exists() {
         std::fs::remove_dir_all(&root).map_err(|e| format!("{}: {e}", root.display()))?;
     }
-    let mut scfg = SqliteConfig::new(root);
+    let mut scfg = SqliteConfig::new(root.clone());
     scfg.durability = Durability::Normal;
     let backend = Arc::new(SqliteBackend::open(scfg).map_err(|e| e.to_string())?);
     let clock = Arc::new(VirtualClock::new(0));
@@ -496,7 +446,7 @@ fn run_persona(
                             hook: None,
                         }),
                     };
-                    let reply = engine.handle(&user, "Capture", &req.encode_to_vec());
+                    let reply = engine.handle(&admin, "Capture", &req.encode_to_vec());
                     if !reply.ok() {
                         return Err(format!("{agent}: Capture session {sid} failed: {:?}", reply.raw().error));
                     }
@@ -653,6 +603,11 @@ fn run_persona(
             })
             .to_string(),
         );
+    }
+
+    drop(engine);
+    if !o.reuse {
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     Ok(PersonaResult {

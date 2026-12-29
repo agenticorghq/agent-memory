@@ -25,24 +25,46 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use agent_memory_core::pipeline::PipelineControl;
-use agent_memory_core::ports::{Embedder, SeqIds, Verifier, VirtualClock};
+use agent_memory_core::pipeline::{distill, PipelineControl};
+use agent_memory_core::ports::{Embedder, MemoryCurator, SeqIds, Verifier, VirtualClock};
 use agent_memory_core::proto::time::ms_timestamp;
 use agent_memory_core::proto::v1::{
-    AgentCreateInput, AgentCreateRequest, MemoryKind, RecallInput, RecallRequest, RecallResponse, RememberInput, RememberRequest,
-    RequestMeta, Session as WireSession, Trust,
+    capture_event, AgentCreateInput, AgentCreateRequest, CaptureEvent, CaptureInput, CaptureRequest, CapturedMessage,
+    EpisodeEvent, MemoryKind, RecallInput, RecallRequest, RecallResponse, RememberInput, RememberRequest, RequestMeta,
+    Session as WireSession, Trust,
 };
 use agent_memory_core::{Caller, Engine, EngineConfig};
+use agent_memory_embed::curator::{LocalSlmCurator, DEFAULT_MAX_NEW_TOKENS};
 use agent_memory_embed::managed_verifier::ManagedVerifier;
 use agent_memory_embed::quant::WeightQuant;
 use agent_memory_embed::{EmbedConfig, GraniteEmbedder};
 use agent_memory_store_sqlite::{Durability, SqliteBackend, SqliteConfig};
 use prost::Message;
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub mod dataset;
+mod stats;
 pub use dataset::{load_chats, parse_time_anchor, BeamChat, ChatMessage, ProbingQuestion};
-use dataset::{all_in, any_in, msg_tag, ndcg_at, percentiles, split_utf8};
+use dataset::{all_in, any_in, exch_tag, msg_tag, ndcg_at, percentiles, split_utf8};
+use stats::{BucketStats, ChatRunResult};
+
+/// How BEAM conversations are ingested before querying.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IngestMode {
+    /// Background learning via `Capture` + `curator` distillation + `verifier`/`curator` comparison.
+    Learn,
+    /// Raw `Remember` saving of all message chunks.
+    Raw,
+}
+
+impl IngestMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Learn => "learn",
+            Self::Raw => "raw",
+        }
+    }
+}
 
 const MAX_CHUNK_BYTES: usize = 2_000;
 const SETTLE_DEADLINE: Duration = Duration::from_secs(1_800);
@@ -56,6 +78,10 @@ pub struct Options {
     pub model_dir: PathBuf,
     pub verifier_dir: Option<PathBuf>,
     pub deep_verifier_dir: Option<PathBuf>,
+    pub curator_dir: Option<PathBuf>,
+    pub curator_threads: usize,
+    pub mode: IngestMode,
+    pub compare_on_ingest: bool,
     pub limit_chats: Option<usize>,
     pub workers: usize,
     pub embed_threads: usize,
@@ -66,104 +92,24 @@ pub struct Options {
     pub reader_max_tokens: u32,
 }
 
-#[derive(Debug, Default, Clone)]
-struct BucketStats {
-    total: usize,
-    with_evidence: usize,
-    def_any: usize,
-    def_all: usize,
-    def_ndcg10_sum: f64,
-    def_abstained: usize,
-    def_conflict: usize,
-    def_answered: usize,
-    rdr_any_5: usize,
-    rdr_any_10: usize,
-    rdr_any_20: usize,
-    rdr_any_50: usize,
-    rdr_any_200: usize,
-    rdr_all_10: usize,
-    rdr_all_20: usize,
-    rdr_all_50: usize,
-    rdr_all_200: usize,
-    rdr_ndcg10_sum: f64,
-}
-
-impl BucketStats {
-    fn merge(&mut self, other: &BucketStats) {
-        self.total += other.total;
-        self.with_evidence += other.with_evidence;
-        self.def_any += other.def_any;
-        self.def_all += other.def_all;
-        self.def_ndcg10_sum += other.def_ndcg10_sum;
-        self.def_abstained += other.def_abstained;
-        self.def_conflict += other.def_conflict;
-        self.def_answered += other.def_answered;
-        self.rdr_any_5 += other.rdr_any_5;
-        self.rdr_any_10 += other.rdr_any_10;
-        self.rdr_any_20 += other.rdr_any_20;
-        self.rdr_any_50 += other.rdr_any_50;
-        self.rdr_any_200 += other.rdr_any_200;
-        self.rdr_all_10 += other.rdr_all_10;
-        self.rdr_all_20 += other.rdr_all_20;
-        self.rdr_all_50 += other.rdr_all_50;
-        self.rdr_all_200 += other.rdr_all_200;
-        self.rdr_ndcg10_sum += other.rdr_ndcg10_sum;
-    }
-
-    fn to_json(&self) -> Value {
-        let pct = |n: usize, d: usize| if d == 0 { 0.0 } else { (n as f64) * 100.0 / (d as f64) };
-        let mean = |s: f64, d: usize| if d == 0 { 0.0 } else { s / (d as f64) };
-        json!({
-            "total_questions": self.total,
-            "questions_with_source_ids": self.with_evidence,
-            "default_recall": {
-                "any_evidence_pct": pct(self.def_any, self.with_evidence),
-                "all_evidence_pct": pct(self.def_all, self.with_evidence),
-                "ndcg10": mean(self.def_ndcg10_sum, self.with_evidence),
-                "abstain_pct": pct(self.def_abstained, self.total),
-                "conflict_pct": pct(self.def_conflict, self.total),
-                "answered_pct": pct(self.def_answered, self.total),
-            },
-            "reader_recall": {
-                "any_at_5_pct": pct(self.rdr_any_5, self.with_evidence),
-                "any_at_10_pct": pct(self.rdr_any_10, self.with_evidence),
-                "any_at_20_pct": pct(self.rdr_any_20, self.with_evidence),
-                "any_at_50_pct": pct(self.rdr_any_50, self.with_evidence),
-                "any_at_200_pct": pct(self.rdr_any_200, self.with_evidence),
-                "all_at_10_pct": pct(self.rdr_all_10, self.with_evidence),
-                "all_at_20_pct": pct(self.rdr_all_20, self.with_evidence),
-                "all_at_50_pct": pct(self.rdr_all_50, self.with_evidence),
-                "all_at_200_pct": pct(self.rdr_all_200, self.with_evidence),
-                "ndcg10": mean(self.rdr_ndcg10_sum, self.with_evidence),
-            }
-        })
-    }
-}
-
-struct ChatRunResult {
-    tier: String,
-    chat_id: String,
-    messages: usize,
-    remembers: usize,
-    ingest_ms: f64,
-    settle_ms: f64,
-    def_lat_ms: Vec<f64>,
-    rdr_lat_ms: Vec<f64>,
-    by_cat: BTreeMap<String, BucketStats>,
-    per_q_lines: Vec<String>,
-}
-
 /// Runs the BEAM retrieval & verifier evaluation and writes `summary.json`, `per_question.jsonl`,
 /// and `report.md` into `o.out`.
 pub fn run(o: &Options) -> Result<String, String> {
+    if o.mode == IngestMode::Learn && o.curator_dir.is_none() {
+        return Err("beam --mode learn requires --curator <dir> for background learning".into());
+    }
     std::fs::create_dir_all(&o.out).map_err(|e| format!("{}: {e}", o.out.display()))?;
     let chats = load_chats(&o.data, &o.tiers, o.limit_chats)?;
     if chats.is_empty() {
         return Err(format!("no BEAM chats found under {} for tiers {:?}", o.data.display(), o.tiers));
     }
-    eprintln!("beam: loaded {} chats across tiers {:?}", chats.len(), o.tiers);
+    let compare_on_ingest = o.mode == IngestMode::Learn || o.compare_on_ingest;
+    eprintln!("beam: loaded {} chats across tiers {:?} (mode={}, compare_on_ingest={})", chats.len(), o.tiers, o.mode.as_str(), compare_on_ingest);
     let embedder = load_embedder(&o.model_dir, o.embed_threads)?;
+    let curator = load_curator(o)?;
     let stores = o.out.join("stores");
+    let ckpt_dir = o.out.join("results");
+    std::fs::create_dir_all(&ckpt_dir).map_err(|e| format!("{}: {e}", ckpt_dir.display()))?;
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Result<ChatRunResult, String>>>> = Mutex::new((0..chats.len()).map(|_| None).collect());
     let wall = Instant::now();
@@ -184,7 +130,19 @@ pub fn run(o: &Options) -> Result<String, String> {
                         break;
                     }
                     let c = &chats[i];
-                    let res = run_chat(c, o, &stores, embedder.clone(), verifier.clone());
+                    let ckpt = ckpt_dir.join(format!("{}_{}_{}.json", o.mode.as_str(), c.tier, c.chat_id));
+                    let res = if ckpt.is_file() {
+                        eprintln!("beam: [{}/{}] {}/{} loaded from checkpoint", i + 1, chats.len(), c.tier, c.chat_id);
+                        ChatRunResult::load(&ckpt)
+                    } else {
+                        let r = run_chat(c, o, &stores, embedder.clone(), verifier.clone(), curator.clone());
+                        if let Ok(ref ok) = r {
+                            if let Err(e) = ok.save(&ckpt) {
+                                eprintln!("beam: checkpoint save failed: {e}");
+                            }
+                        }
+                        r
+                    };
                     if let Ok(ref r) = res {
                         eprintln!(
                             "beam: [{}/{}] {}/{} msgs={} rem={} ingest={:.1}s settle={:.1}s",
@@ -247,9 +205,12 @@ pub fn run(o: &Options) -> Result<String, String> {
         o.reader_max_tokens
     ));
     md.push_str(&format!(
-        "- Verifier: {} | Deep Verifier: {}\n\n",
+        "- Mode: `{}` (compare_on_ingest={}) | Verifier: {} | Deep Verifier: {} | Curator: {}\n\n",
+        o.mode.as_str(),
+        compare_on_ingest,
         o.verifier_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string()),
-        o.deep_verifier_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string())
+        o.deep_verifier_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string()),
+        o.curator_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string())
     ));
 
     for (tier, cats) in &by_tier {
@@ -335,6 +296,8 @@ pub fn run(o: &Options) -> Result<String, String> {
 
     let summary = json!({
         "benchmark": "BEAM",
+        "mode": o.mode.as_str(),
+        "compare_on_ingest": compare_on_ingest,
         "wall_s": wall_s,
         "default_k": o.default_k,
         "default_max_tokens": o.default_max_tokens,
@@ -342,6 +305,7 @@ pub fn run(o: &Options) -> Result<String, String> {
         "reader_max_tokens": o.reader_max_tokens,
         "verifier": o.verifier_dir.as_ref().map(|p| p.display().to_string()),
         "deep_verifier": o.deep_verifier_dir.as_ref().map(|p| p.display().to_string()),
+        "curator": o.curator_dir.as_ref().map(|p| p.display().to_string()),
         "tiers": tiers_json,
     });
     std::fs::write(
@@ -378,15 +342,26 @@ fn load_verifier(o: &Options) -> Result<Option<Arc<dyn Verifier>>, String> {
     Ok(Some(Arc::new(mv)))
 }
 
+fn load_curator(o: &Options) -> Result<Option<Arc<dyn MemoryCurator>>, String> {
+    let Some(dir) = &o.curator_dir else {
+        return Ok(None);
+    };
+    let c = LocalSlmCurator::load(dir, DEFAULT_MAX_NEW_TOKENS, o.curator_threads.max(1))
+        .map_err(|e| format!("load curator {}: {e}", dir.display()))?;
+    Ok(Some(Arc::new(c)))
+}
+
 fn run_chat(
     chat: &BeamChat,
     o: &Options,
     stores: &Path,
     embedder: Arc<dyn Embedder>,
     verifier: Option<Arc<dyn Verifier>>,
+    curator: Option<Arc<dyn MemoryCurator>>,
 ) -> Result<ChatRunResult, String> {
-    let agent = format!("beam-{}-{}", chat.tier.to_lowercase(), chat.chat_id);
-    let root = stores.join(&chat.tier).join(&chat.chat_id);
+    let compare_on_ingest = o.mode == IngestMode::Learn || o.compare_on_ingest;
+    let agent = format!("beam-{}-{}-{}", o.mode.as_str(), chat.tier.to_lowercase(), chat.chat_id);
+    let root = stores.join(o.mode.as_str()).join(&chat.tier).join(&chat.chat_id);
     let marker = root.join(".ingested");
     let reused = o.reuse && marker.is_file();
     if !reused && root.exists() {
@@ -402,6 +377,8 @@ fn run_chat(
     let cfg = EngineConfig {
         commit_threads: 2,
         max_open_stores: 4,
+        extract_jobs: o.mode == IngestMode::Learn,
+        check_saved_facts: o.mode == IngestMode::Raw && o.compare_on_ingest && curator.is_some(),
         recall: agent_memory_core::config::RecallConfig {
             deadline_ms: 10_000,
             verify_on_read: verifier.is_some(),
@@ -410,15 +387,39 @@ fn run_chat(
         ..EngineConfig::default()
     };
     let mut engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(embedder);
+    if compare_on_ingest {
+        if let Some(v) = verifier.clone() {
+            engine = engine.with_verifier(v);
+        }
+        if let Some(c) = curator.clone() {
+            engine = engine.with_curator(c);
+        }
+    }
     let admin = Caller::admin("adm_beam");
-    let mut tag_to_id: HashMap<String, i64> = HashMap::new();
+    let mut tag_to_ids: HashMap<String, Vec<i64>> = HashMap::new();
     for m in &chat.messages {
-        tag_to_id.insert(msg_tag(m.id), m.id);
+        tag_to_ids.insert(msg_tag(m.id), vec![m.id]);
     }
 
     let mut last_at = 1_704_067_200_000i64; // 2024-01-01T00:00:00Z
     let mut remembers = 0usize;
     let (mut ingest_ms, mut settle_ms) = (0.0, 0.0);
+    // Group messages into 1-2 turn exchanges for Learn mode so provenance maps tightly to message IDs.
+    let mut exchanges: Vec<(String, Vec<&ChatMessage>)> = Vec::new();
+    let mut idx = 0;
+    while idx < chat.messages.len() {
+        let mut group = vec![&chat.messages[idx]];
+        idx += 1;
+        if group[0].role == "user" && idx < chat.messages.len() && chat.messages[idx].role != "user" {
+            group.push(&chat.messages[idx]);
+            idx += 1;
+        }
+        let ids: Vec<i64> = group.iter().map(|m| m.id).collect();
+        let tag = exch_tag(ids[0], *ids.last().unwrap());
+        tag_to_ids.insert(tag.clone(), ids);
+        exchanges.push((tag, group));
+    }
+
     if !reused {
         let t0 = Instant::now();
         let create = AgentCreateRequest {
@@ -433,57 +434,112 @@ fn run_chat(
         if !r.ok() {
             return Err(format!("{agent}: AgentCreate failed: {:?}", r.raw().error));
         }
-        for m in &chat.messages {
-            let text = format!("{}: {}", m.role, m.content.trim());
-            let chunks = split_utf8(&text, MAX_CHUNK_BYTES);
-            let tag = msg_tag(m.id);
-            for chunk in chunks {
-                if chunk.len() < 8 {
-                    continue;
-                }
-                let at = m.time_anchor_ms.max(last_at + 1);
-                last_at = at;
-                clock.set(at)?;
-                let req = RememberRequest {
-                    meta: Some(RequestMeta {
-                        agent: agent.clone(),
-                        session: Some(WireSession {
-                            id: format!("beam-s-{}", m.id / 20),
+        match o.mode {
+            IngestMode::Learn => {
+                for (tag, group) in &exchanges {
+                    let at = group.iter().map(|m| m.time_anchor_ms).max().unwrap_or(last_at).max(last_at + 1);
+                    last_at = at;
+                    clock.set(at)?;
+                    let msgs = group.iter().map(|m| CapturedMessage {
+                        role: m.role.clone(),
+                        text: m.content.trim().to_string(),
+                        ..Default::default()
+                    }).collect();
+                    let req = CaptureRequest {
+                        meta: Some(RequestMeta {
+                            agent: agent.clone(),
+                            session: Some(WireSession { id: tag.clone(), ..Default::default() }),
+                            content_trust: Some(Trust::Person as i32),
                             ..Default::default()
                         }),
-                        content_trust: Some(Trust::Person as i32),
-                        ..Default::default()
-                    }),
-                    input: Some(RememberInput {
-                        text: chunk,
-                        kind: Some(MemoryKind::Event as i32),
-                        valid_from: Some(ms_timestamp(at)),
-                        tags: vec![tag.clone()],
-                        ..Default::default()
-                    }),
-                };
-                let reply = engine.handle(&admin, "Remember", &req.encode_to_vec());
-                if reply.ok() {
+                        input: Some(CaptureInput {
+                            events: vec![CaptureEvent {
+                                at: Some(ms_timestamp(at)),
+                                event: Some(capture_event::Event::Episode(EpisodeEvent { messages: msgs })),
+                            }],
+                            hook: None,
+                        }),
+                    };
+                    let reply = engine.handle(&admin, "Capture", &req.encode_to_vec());
+                    if !reply.ok() {
+                        return Err(format!("{agent}: Capture failed: {:?}", reply.raw().error));
+                    }
                     remembers += 1;
+                    let ts = Instant::now();
+                    while distill::distill_pending(&engine, &agent).map_err(|e| format!("{agent}: distill: {e}"))? > 0 {}
+                    let rep = engine.drain(Some(&agent), Instant::now() + SETTLE_DEADLINE).map_err(|e| format!("{agent}: settle: {e}"))?;
+                    settle_ms += ts.elapsed().as_secs_f64() * 1e3;
+                    if !rep.pending.is_empty() {
+                        return Err(format!("{agent}: pending after settle: {:?}", rep.pending));
+                    }
+                }
+                ingest_ms = (t0.elapsed().as_secs_f64() * 1e3 - settle_ms).max(0.0);
+                last_at += 3_600_000;
+                clock.set(last_at)?;
+                let ts = Instant::now();
+                while distill::distill_pending(&engine, &agent).map_err(|e| format!("{agent}: final distill: {e}"))? > 0 {}
+                let rep = engine.drain(Some(&agent), Instant::now() + SETTLE_DEADLINE).map_err(|e| format!("{agent}: final settle: {e}"))?;
+                settle_ms += ts.elapsed().as_secs_f64() * 1e3;
+                if !rep.pending.is_empty() {
+                    return Err(format!("{agent}: pending after final settle: {:?}", rep.pending));
                 }
             }
-        }
-        ingest_ms = t0.elapsed().as_secs_f64() * 1e3;
-        let t1 = Instant::now();
-        let rep = engine
-            .drain(Some(&agent), Instant::now() + SETTLE_DEADLINE)
-            .map_err(|e| format!("{agent}: settle: {e}"))?;
-        settle_ms = t1.elapsed().as_secs_f64() * 1e3;
-        if !rep.pending.is_empty() {
-            return Err(format!("{agent}: pending after settle: {:?}", rep.pending));
+            IngestMode::Raw => {
+                for m in &chat.messages {
+                    let text = format!("{}: {}", m.role, m.content.trim());
+                    let chunks = split_utf8(&text, MAX_CHUNK_BYTES);
+                    let tag = msg_tag(m.id);
+                    for chunk in chunks {
+                        if chunk.len() < 8 {
+                            continue;
+                        }
+                        let at = m.time_anchor_ms.max(last_at + 1);
+                        last_at = at;
+                        clock.set(at)?;
+                        let req = RememberRequest {
+                            meta: Some(RequestMeta {
+                                agent: agent.clone(),
+                                session: Some(WireSession {
+                                    id: format!("beam-s-{}", m.id / 20),
+                                    ..Default::default()
+                                }),
+                                content_trust: Some(Trust::Person as i32),
+                                ..Default::default()
+                            }),
+                            input: Some(RememberInput {
+                                text: chunk,
+                                kind: Some(MemoryKind::Event as i32),
+                                valid_from: Some(ms_timestamp(at)),
+                                tags: vec![tag.clone()],
+                                ..Default::default()
+                            }),
+                        };
+                        let reply = engine.handle(&admin, "Remember", &req.encode_to_vec());
+                        if reply.ok() {
+                            remembers += 1;
+                        }
+                    }
+                }
+                ingest_ms = t0.elapsed().as_secs_f64() * 1e3;
+                let t1 = Instant::now();
+                let rep = engine
+                    .drain(Some(&agent), Instant::now() + SETTLE_DEADLINE)
+                    .map_err(|e| format!("{agent}: settle: {e}"))?;
+                settle_ms = t1.elapsed().as_secs_f64() * 1e3;
+                if !rep.pending.is_empty() {
+                    return Err(format!("{agent}: pending after settle: {:?}", rep.pending));
+                }
+            }
         }
         std::fs::write(&marker, format!("{remembers}\n")).map_err(|e| format!("{}: {e}", marker.display()))?;
     } else if let Some(last) = chat.messages.last() {
         last_at = last.time_anchor_ms.max(last_at);
     }
 
-    if let Some(v) = verifier {
-        engine = engine.with_verifier(v);
+    if !compare_on_ingest {
+        if let Some(v) = verifier {
+            engine = engine.with_verifier(v);
+        }
     }
     clock.set(last_at + 86_400_000)?;
     let user = Caller::agent(agent.clone(), format!("dev_{agent}"));
@@ -494,8 +550,8 @@ fn run_chat(
     let mut per_q_lines = Vec::with_capacity(chat.questions.len());
 
     for q in &chat.questions {
-        let (def_ids, def_status, def_ms) = do_recall(&engine, &user, &agent, &q.question, o.default_k, o.default_max_tokens, &tag_to_id)?;
-        let (rdr_ids, _rdr_status, rdr_ms) = do_recall(&engine, &user, &agent, &q.question, o.reader_k, o.reader_max_tokens, &tag_to_id)?;
+        let (def_ids, def_status, def_ms) = do_recall(&engine, &user, &agent, &q.question, o.default_k, o.default_max_tokens, &tag_to_ids)?;
+        let (rdr_ids, _rdr_status, rdr_ms) = do_recall(&engine, &user, &agent, &q.question, o.reader_k, o.reader_max_tokens, &tag_to_ids)?;
         def_lat_ms.push(def_ms);
         rdr_lat_ms.push(rdr_ms);
 
@@ -586,6 +642,11 @@ fn run_chat(
         );
     }
 
+    drop(engine);
+    if !o.reuse {
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     Ok(ChatRunResult {
         tier: chat.tier.clone(),
         chat_id: chat.chat_id.clone(),
@@ -607,7 +668,7 @@ fn do_recall(
     query: &str,
     k: u32,
     max_tokens: u32,
-    tag_to_id: &HashMap<String, i64>,
+    tag_to_ids: &HashMap<String, Vec<i64>>,
 ) -> Result<(Vec<i64>, Option<String>, f64), String> {
     let req = RecallRequest {
         meta: Some(RequestMeta {
@@ -633,10 +694,21 @@ fn do_recall(
     let mut ranked = Vec::new();
     let mut seen = HashSet::new();
     for mem in &data.memories {
+        if let Some(sess) = &mem.session {
+            if let Some(ids) = tag_to_ids.get(sess) {
+                for &id in ids {
+                    if seen.insert(id) {
+                        ranked.push(id);
+                    }
+                }
+            }
+        }
         for tag in &mem.tags {
-            if let Some(&id) = tag_to_id.get(tag) {
-                if seen.insert(id) {
-                    ranked.push(id);
+            if let Some(ids) = tag_to_ids.get(tag) {
+                for &id in ids {
+                    if seen.insert(id) {
+                        ranked.push(id);
+                    }
                 }
             }
         }

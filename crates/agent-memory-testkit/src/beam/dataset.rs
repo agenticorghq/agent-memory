@@ -38,6 +38,14 @@ pub(crate) fn msg_tag(id: i64) -> String {
     format!("beamm:{letters}")
 }
 
+pub(crate) fn exch_tag(first_id: i64, last_id: i64) -> String {
+    let letters: String = blake3::hash(format!("beam-exch-{first_id}-{last_id}").as_bytes()).as_bytes()[..16]
+        .iter()
+        .map(|b| char::from(b'a' + b % 26))
+        .collect();
+    format!("beame:{letters}")
+}
+
 pub(crate) fn split_utf8(s: &str, max_bytes: usize) -> Vec<String> {
     if s.len() <= max_bytes {
         return vec![s.to_string()];
