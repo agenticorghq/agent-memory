@@ -36,8 +36,9 @@
   once are no longer refused ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
 - **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
   out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same.
-  A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. **Still open:** 8 clients at once on 1M
-  memories (40 of 95 unchecked), and reading long conversations, which is most of a busy agent's bill.
+  A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. Since then most sentences
+  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts are lost as quotes: 4.5 s for that day, half the time for a short talk, and 19 instead of 13 memories
+  from a long agent turn. **Still open:** 8 clients at once on 1M memories (40 of 95 unchecked), and long reports.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
@@ -87,7 +88,7 @@
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
   agent turn, from 60 to 129, and about 1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
-  after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly reading: each sentence once alone and once in its place.
+  after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly reading.
 - **The small curator writes no memories any more** ([cause and numbers](docs/plans/v2.2-made-up-notes.md)): asked to write, it made up "Procedure: …" entries and closed true memories. Learning from conversations
   has quoted since `v2.2`; since #73 `Reconcile` and `auto_curate_writes` keep the caller's words too (not in `v2.2.0-alpha.4`). **Banks that learned with `v2.1.0-alpha.8` or older still hold such entries**:
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.

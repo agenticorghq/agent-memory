@@ -7,11 +7,14 @@ remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does 
 - `sentences.txt`: invented, labelled sentences in English, Spanish and Portuguese. None comes from an
   evaluation set of this repository. Its header explains the marks.
 - `turns.txt`: the same for stretches of speech, some of which quote, forward or paste somebody else's text.
+- `work.txt`: the same for the work of an agent: reports, reviews, tickets and logs.
+- `own.txt`: parts of this repository's documentation without a quote. Only "may be quoted" is trained on it, as examples of no.
 - `fit.py`: fits the read-outs and prints how well they do in cross-validation. How to run it is at the top.
 
 Each read-out belongs to one model file: for other weights, write the states again and fit again.
-Cross-validated: "keep" finds 96% with 3% false, "leans" finds 63% with 3% false, "quoted" finds 92% with 3% false.
-Read with all 24 layers, as before, it was 92% with 9%, 44% with 3% and 83% with 4%.
+Cross-validated: "keep" finds 96% with 3% false, "leans" finds 64% with 3% false, "quoted" finds 93% with 5% false. "May be
+quoted" lets 97% of the quotes through to it, and 27% of the rest.
+Read with all 24 layers "keep" was 92% with 9% and "leans" 44% with 3%.
 
 ## Does an older memory still hold?
 

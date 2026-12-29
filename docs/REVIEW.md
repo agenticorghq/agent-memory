@@ -152,6 +152,15 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 67 (2026-12-29): a conversation is read once
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-154 | **A sentence is read in its place only if it may be a quote.** Reading each sentence alone tells whether to keep it. Reading it again after what came before told whether it is somebody else's text, and cost more than the first reading. A read-out on the first reading, of the sentence and its neighbours, now says where a quote may be, from a doubt of 5 % on. Only a doubtful sentence that is kept, or that a later kept one may lean on, is read in its place, with 6 before it and one after it. What it says there still decides. "Quoted" was trained again with invented reports, reviews and tickets of agents, because it lost facts there. It now says yes from 30 % on: a quote that becomes the speaker's own fact does more harm than a lost fact. Tool calls (`[tool_use …]`) are left out of what is read, as tool results always were ([numbers](plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote)). A new curator needs all of these read-outs. |
+
+Rejected: one reading in place for everything ("keep" fitted on it agrees with today's in 86 % of the sentences), to stay with the first reading alone (it cannot tell a quote well enough), and a wider doubt than 5 % for less time (2 of 299 more quotes
+missed at 10 %).
+
 ## Round 66 (2026-12-29): the later of two facts
 
 | Id | Decision |

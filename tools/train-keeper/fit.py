@@ -4,6 +4,8 @@
       cargo test --release -p agent-memory-embed --test curator_gguf write_the_states -- --ignored
     python fit.py /tmp/states ../../crates/agent-memory-embed/src/readout_curator_0_5b_v3.bin
 
+With names behind it ("quoted" "may be quoted") only these are fitted, and the others stay as they are in the file.
+
 Needs numpy and scikit-learn. The strength of the regularization is chosen by cross-validation on
 the labelled sentences alone; no evaluation set of this repository is read here.
 """
@@ -18,11 +20,14 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss, roc_auc_score
 from sklearn.model_selection import GroupKFold, StratifiedKFold
 
+
 def states(name):
     lines = open(pathlib.Path(sys.argv[1], name), encoding="utf-8")
     return [(marks, json.loads(state)) for marks, state in (line.rstrip("\n").split("\t") for line in lines)]
 
 
+wanted = sys.argv[3:]
+before = np.fromfile(sys.argv[2], dtype="<f4") if wanted else None
 out = []
 
 
@@ -37,6 +42,9 @@ def model(x, y, weight, c):
 def fit(name, x, y, folds, groups=None, sure=0.5, others=None, others_weight=0.3):
     """`sure`: from which probability on it says yes. `others`: more examples of no, which are only trained on."""
     x, y = np.array(x), np.array(y).astype(int)
+    if wanted and name not in wanted:
+        out.extend(before[len(out) : len(out) + x.shape[1] + 1])
+        return
     none = np.zeros((0, x.shape[1])) if others is None else np.array(others)
 
     def train(rows, c):
