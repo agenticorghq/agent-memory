@@ -272,11 +272,9 @@ impl EmbeddingSpaceSpec {
         {
             return Some(s);
         }
-        spaces.iter().find(|s| {
-            s.state == crate::model::vectors::SpaceState::Active
-                && s.name.ends_with(suffix) == aside
-                && self.matches_model(s)
-        })
+        spaces
+            .iter()
+            .find(|s| s.state == crate::model::vectors::SpaceState::Active && s.name.ends_with(suffix) == aside && self.matches_model(s))
     }
 
     /// Resolves the bank's active base space name (without `#aside`) for vector search.

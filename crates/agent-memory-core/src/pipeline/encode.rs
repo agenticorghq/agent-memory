@@ -159,9 +159,11 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     let now = engine.now();
     let encoding: std::collections::HashSet<JobRid> = leases.iter().filter(|l| l.kind == JobKind::Encode).map(|l| l.job).collect();
     let spec = space_spec(engine);
-    let active_space = spec
-        .as_ref()
-        .and_then(|s| snap.spaces().ok().and_then(|spaces| s.find_space(&spaces, false).map(|x| x.name.clone())));
+    let active_space = spec.as_ref().and_then(|s| {
+        snap.spaces()
+            .ok()
+            .and_then(|spaces| s.find_space(&spaces, false).map(|x| x.name.clone()))
+    });
     Ok(wanted
         .into_iter()
         .filter_map(|(job, rid)| {

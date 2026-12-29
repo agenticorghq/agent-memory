@@ -459,10 +459,8 @@ fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
     assert_ne!(old_space_name, new_space_name);
 
     let open = |emb: Arc<FakeEmbedder>| {
-        let backend = agent_memory_store_sqlite::SqliteBackend::open(agent_memory_store_sqlite::SqliteConfig::new(
-            dir.path.clone(),
-        ))
-        .unwrap();
+        let backend =
+            agent_memory_store_sqlite::SqliteBackend::open(agent_memory_store_sqlite::SqliteConfig::new(dir.path.clone())).unwrap();
         let engine = Engine::open(
             EngineConfig::default(),
             Arc::new(backend),
