@@ -24,6 +24,7 @@ pub mod outcomes;
 pub mod reconcile;
 pub mod reconcile_call;
 pub mod reflect;
+pub(crate) mod relearn;
 pub mod remember;
 pub mod revise;
 pub mod rule_keys;

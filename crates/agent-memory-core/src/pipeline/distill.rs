@@ -27,7 +27,7 @@ use crate::write::reconcile::{self, Author, ReconcileReport};
 use agent_memory_proto::v1::ErrorCode;
 
 /// `created_by` of what a conversation taught.
-pub(super) const ACTOR: &str = "curator:episode";
+pub(crate) const ACTOR: &str = "curator:episode";
 pub(crate) const WORKER_ID: &str = "curator-distill";
 const LEASE_MS: i64 = 120_000;
 const MAX_TRANSCRIPT_CHARS: usize = 4_096;
@@ -55,10 +55,10 @@ fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
 }
 
 /// A turn the curator read: its number and its words.
-type Turn = (u32, BTreeSet<String>);
+pub(crate) type Turn = (u32, BTreeSet<String>);
 
 /// What the curator reads, whole and in sentences, and the turns it holds.
-fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>, Vec<Sentence>) {
+pub(crate) fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>, Vec<Sentence>) {
     let mut out = String::new();
     let (mut turns, mut said) = (vec![], vec![]);
     for m in messages {
@@ -104,7 +104,7 @@ fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>, Vec<Sen
     (out, turns, said)
 }
 
-fn words(text: &str) -> BTreeSet<String> {
+pub(crate) fn words(text: &str) -> BTreeSet<String> {
     crate::text::fts::terms(text).into_iter().collect()
 }
 
