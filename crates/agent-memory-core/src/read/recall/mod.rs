@@ -34,7 +34,7 @@ use agent_memory_proto::v1::{RecallInput, RecallOutput};
 
 use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
-use crate::model::enums::{Kind, RuleScope, Status, Trust};
+use crate::model::enums::{RuleScope, Status, Trust};
 use crate::model::memory_to_wire;
 use crate::read::lexical;
 use crate::read::walk::{self, Key};
@@ -511,18 +511,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let reading = !historical && k as usize > GENERATOR_SIZE;
     let checker = ctx.engine.verifier.as_deref().filter(|_| !reading);
     let plan = decision::plan(&query, checker, &rc, verify_deadline);
-    // A sole spotted identity can bind a question. Never use session
-    // focus, touched resources or a current alias to bind a past snapshot.
-    let named = if named.is_empty()
-        && input.about.is_empty()
-        && !historical
-        && !reading
-        && (plan.question() || ranked.iter().take(24).any(|(m, _)| m.kind() == Kind::Event))
-    {
-        set.mentioned.as_slice()
-    } else {
-        named.as_slice()
-    };
     // A suppressed output cannot constitute evidence or a visible exposure.
     if !inc_memories && !ctx.render_text() {
         ranked.clear();
