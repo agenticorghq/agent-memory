@@ -1,6 +1,6 @@
 # Agent Memory v1 — Release Notes (Draft)
 
-> **Draft:** Covers everything merged on `main` since `v2.2.0-alpha.5` (through `d1705f4`). More changes are expected before the v1 tag; sections marked *Pending* are placeholders for work still in progress and are **not** in `main` yet.
+> **Draft:** Covers everything merged on `main` since `v2.2.0-alpha.5` (through `d779138`). More changes are expected before the v1 tag; sections marked *Pending* are placeholders for work still in progress and are **not** in `main` yet.
 
 This release is the first non-alpha version of `agent-memory`. Everything runs locally on CPU with Apache-2.0-compatible code, models, and built-in data.
 
@@ -10,8 +10,7 @@ This release is the first non-alpha version of `agent-memory`. Everything runs l
 
 *Leave room here as each item lands on `main`; none of the items below are included yet.*
 
-- **[Pending] Fewer false conflicts between different people:** stopping background learning from linking the same kind of fact about two different people as a conflict.
-- **[Pending] Indirect fact changes:** closing an older fact when a change is told indirectly in other words.
+- **[Pending] Indirect fact changes:** closing an older fact when a change is told indirectly in other words (model retraining in progress; numbers to follow).
 - **[Pending] Improved second-stage answer check:** declining fewer known preferences and giving fewer wrong answers, to be scored on the sixth blind recall set.
 
 ---
@@ -52,6 +51,17 @@ Previously, two plain statements with different values (`"The server is in Oslo"
 - **Combined verifier + curator rule:** When the verifier is at least 90% sure two non-event facts disagree and both come from the same speaker (or no known speaker), the local curator is asked whether the older fact is over. If the curator finds it likelier than not (`> 50%`), the older fact's `valid_to` is closed (it stays available for `as_of` historical queries). What another known person said, less-trusted sources, and events are not closed by this rule.
 - **Measured impact (non-blind labelled sets with curator):** `44 of 64` same-sentence value changes now close (up from `0 of 64`), other outdated memories closed rose from `93` to `95 of 134`, and true memories still current stayed `849 of 858`. Trade-offs: disputes between two named sources kept as conflicts went from `71` to `68 of 80` (3 more close one side, still kept in history) and wrongly linked/closed pairs went from `49` to `52`. Over one year in the multi-year test, changed facts keeping an old value dropped from `82` to `73 of 114` and clean answers rose from `179` (`64%`) to `186 of 279` (`67%`).
 - **Scoped curator cost on `remember`:** Agent-saved facts are now sent to the curator only when the verifier is sure they disagree with another fact (unless `[curator] check_saved_facts = true` is set), taking about `0.3 s` CPU per check (plus ~`0.9 s` if the curator has to load).
+
+### Fewer false conflicts between different people and repeated events
+
+Previously, background learning linked facts of the same kind about two different people (for example, two people's desk numbers) as a conflict and could treat repeated events as conflicting.
+
+- **Cleaner multi-person and event links:** Facts of the same kind about two different people are no longer taken for a conflict, and repeated events stay apart. Updating requires a new server build; no new model files are needed.
+- **Measured impact:**
+  - False links in new multi-person banks dropped from `11` to **`3`** (none on a real server).
+  - Simulated year (`verifier-v5-multilingual`): **`75%`** right (up from `67%`), changed facts keeping an old value dropped from `73` to **`49 of 114`**, pairs counted as a conflict dropped from `357` to **`294`**, and `1 of 338` true facts was closed (was `0`).
+  - Repeated events stay apart.
+- **Trade-offs (what got worse):** A task that moves to another person is closed in **`21 of 112`** cases (down from `25` with the multilingual checker; English: **`39`** from `51`). Temporary changes (changes that hold only for a while) remain open.
 
 ### Relationship and identity provenance
 
@@ -131,9 +141,9 @@ Follow [Section 5 of the deployment guide](deployment-guide.md#5-updating-and-go
 
 ## Current limitations (what it still can't do)
 
-- **Repeated and indirect fact changes:** In the multi-year test, `73 of 114` changed facts still keep an older value as current after one year (and `214 of 264` after three years before the later-wins rule). Facts that change several times in a row (`"moved to Oslo"`, then `"moved to Turin"`) or are told indirectly in other words often leave old values open. Temporary changes (`"until Friday"`) can occasionally close a standing fact.
+- **Repeated, indirect, and temporary fact changes:** In the simulated year, `49 of 114` changed facts still keep an older value as current (down from `73`, and `214 of 264` after three years before the later-wins rule). Facts told indirectly in other words or changes that hold only for a while remain open, and a task moving to another person is closed less often (`21 of 112` multilingual, `39 of 112` English).
 - **Unanswerable questions and declined preferences:** With `verifier-v5-multilingual` + `verifier-deep-v1`, `33` and `12` of `128` unanswerable questions still get an answer on the fourth and fifth blind sets, and `25` and `17` of `208` known ones are declined (including known preferences). In the multi-year test, `24 of 60` never-told questions still return memories.
-- **False conflicts and clutter over years:** Similar facts of the same kind about two different people can still be linked as conflicts, and duplicate current memories (`552`) and conflict pairs (`1,652`) accumulate over three years in the benchmark.
+- **Remaining false links and clutter over years:** False links between similar facts about different people are much lower (`3` in new multi-person banks, down from `11`), but duplicate current memories and conflict pairs still accumulate over three years in the benchmark.
 - **Permanent delete (`forget --purge`):** Deletes whole sentences; reworded matching can miss paraphrases or remove a neighboring fact — always check `--dry-run` (or the first MCP call) and re-save any unrelated fact if needed. Does not search notes, reminders, identity, entity names, exports, backups, or harness logs. Sentences over 400 characters match exact words only; deleting a single conversation by `e-` ref is not supported yet; facts stated again more than an hour later are learned again.
 - **Speaker attribution:** Requires the host to send speaker `author` metadata (Claude Code and Codex hooks do not name speakers). Memories learned before this release have no speaker. Two people with the same name merge unless an admin sends identities. A shared fact told by one named speaker and corrected by another is still flagged as a conflict rather than closed.
 - **High-concurrency and long-report costs:** `8` non-stop clients on `1M` memories saturate 4 CPU cores (`40 of 95` answers unchecked at the `250 ms` default deadline). Long reports without tool calls still take ~`14 s` CPU to distill, and roughly two-fifths of a long pasted quote can still be learned as the speaker's own words.
