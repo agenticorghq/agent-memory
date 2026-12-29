@@ -98,6 +98,11 @@ impl Choice {
         }
     }
 
+    /// Whether no memory answers. Related ones may have been found.
+    pub(super) fn answers_nothing(&self) -> bool {
+        matches!(self.decision, Decision::Abstain(_) | Decision::Context(_))
+    }
+
     /// What the reader of the text has to know about it.
     pub(in crate::read::recall) fn finding(&self) -> Finding {
         match (&self.decision, self.check) {
