@@ -20,8 +20,10 @@ type Scored<T> = std::result::Result<T, EmbedError>;
 struct First {
     deeper: Option<Second>,
     takes: Duration,
-    /// Says that the question compares two dates.
-    dates: bool,
+    /// Whether the question compares two dates or gives keywords.
+    intent: Option<QueryIntent>,
+    /// How many texts it read each time.
+    read: Mutex<Vec<usize>>,
 }
 
 /// The deeper model, and how many texts it read each time. It is busy with "second busy" and fails on "second broken".
@@ -49,9 +51,11 @@ impl Verifier for First {
     }
     fn verify(&self, pairs: &[(&str, &str)]) -> Scored<Vec<VerifierScores>> {
         std::thread::sleep(self.takes);
+        self.read.lock().unwrap().push(pairs.len());
         let one = |&(question, text): &(&str, &str)| match question.starts_with(ABOUT) {
             _ if text == QueryIntent::PAIR => VerifierScores {
-                context_only: 1.0,
+                context_only: f32::from(self.intent == Some(QueryIntent::Comparison)),
+                support: f32::from(self.intent == Some(QueryIntent::Label)),
                 ..Default::default()
             },
             true => VerifierScores {
@@ -67,7 +71,7 @@ impl Verifier for First {
         Ok(pairs.iter().map(one).collect())
     }
     fn reads_intent(&self) -> bool {
-        self.dates
+        self.intent.is_some()
     }
     fn deeper(&self) -> Option<&dyn Verifier> {
         self.deeper.as_ref().map(|v| v as &dyn Verifier)
@@ -122,6 +126,7 @@ fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I, de
 /// A bank of memories and of messages that were captured, and how it is asked.
 struct Bank {
     question: &'static str,
+    intent: Option<QueryIntent>,
     kind: MemoryKind,
     memories: &'static [&'static str],
     messages: &'static [&'static str],
@@ -135,6 +140,7 @@ impl Default for Bank {
     fn default() -> Self {
         Self {
             question: "Where are the spare keys of the workshop kept?",
+            intent: None,
             kind: MemoryKind::Fact,
             memories: &[],
             messages: &[],
@@ -154,8 +160,9 @@ struct Answer {
     /// How many of them the reply names as the answer.
     answers: usize,
     messages: usize,
-    /// How many texts the deeper model read each time.
+    /// How many texts the deeper model read each time, and the first one.
     read: Vec<usize>,
+    first_read: Vec<usize>,
     degraded: Vec<String>,
 }
 
@@ -163,7 +170,8 @@ fn ask(bank: Bank) -> Answer {
     let verifier = Arc::new(First {
         deeper: bank.deeper.then(Second::default),
         takes: Duration::from_millis(bank.first_takes),
-        dates: matches!(bank.kind, MemoryKind::Event),
+        intent: bank.intent,
+        read: Mutex::default(),
     });
     let mut config = EngineConfig::default();
     config.recall.second_stage_check = bank.adapter;
@@ -217,6 +225,7 @@ fn ask(bank: Bank) -> Answer {
     let raw = reply.raw();
     let out = RecallOutput::decode(raw.data.unwrap_or_default().as_slice()).unwrap();
     let read = verifier.deeper.as_ref().map(|v| v.read.lock().unwrap().clone());
+    let first_read = verifier.read.lock().unwrap().clone();
     Answer {
         status: out.answer_status.unwrap_or_default(),
         first: out.memories.first().and_then(|m| m.text.strip_prefix(ABOUT).map(str::to_string)),
@@ -228,6 +237,7 @@ fn ask(bank: Bank) -> Answer {
             .map_or(0, |l| l.matches("m-").count()),
         messages: out.evidence.len(),
         read: read.unwrap_or_default(),
+        first_read,
         degraded: raw.meta.map(|m| m.degraded).unwrap_or_default(),
     }
 }
@@ -375,6 +385,43 @@ fn what_is_read_on_counts_only_if_the_deeper_model_read_it() {
     }
 }
 
+/// Reading on is left out when it can't change anything or would be cut short.
+#[test]
+fn nothing_is_read_on_in_vain() {
+    let seven = |question, intent, first_takes| {
+        ask(Bank {
+            question,
+            intent,
+            memories: &[
+                "first 0.11, second 0.1",
+                "first 0.12, second 0.1",
+                "first 0.13, second 0.1",
+                "first 0.14, second 0.1",
+                "first 0.15, second 0.1",
+                "first 0.16, second 0.1",
+                "first 0.17, second 0.1",
+            ],
+            first_takes,
+            ..Default::default()
+        })
+    };
+    let question = "Where are the spare keys of the workshop kept?";
+    for (question, intent, first_takes, first_read) in [
+        (question, None, 0, &[6, 1][..]),
+        // Less time is left than both models need.
+        (question, None, 455, &[6]),
+        // Keywords of which no memory has two. That is only known when the first six and the question's kind are read.
+        ("Porto keys?", Some(QueryIntent::Label), 0, &[7]),
+    ] {
+        let a = seven(question, intent, first_takes);
+        assert_eq!(
+            (a.status.as_str(), a.first_read.as_slice()),
+            ("abstain", first_read),
+            "{question}: {a:?}"
+        );
+    }
+}
+
 /// When the deeper model didn't read the first six, its first verdict on them stands and nothing else is read.
 #[test]
 fn nothing_is_read_on_while_the_deeper_model_is_busy() {
@@ -400,6 +447,7 @@ fn dates_behind_the_first_six_are_not_compared() {
     let compared = |memories: &'static [&'static str]| {
         ask(Bank {
             question: "How many days passed between the first and the second change of the spare keys of the workshop?",
+            intent: Some(QueryIntent::Comparison),
             kind: MemoryKind::Event,
             memories,
             ..Default::default()

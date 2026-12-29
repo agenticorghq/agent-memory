@@ -1,9 +1,12 @@
 //! How the verifier is shown memories and messages.
 
+use std::collections::HashSet;
+
 use super::Snippet;
-use crate::model::enums::Kind;
+use crate::model::{enums::Kind, feedback};
 use crate::read::said_by::SaidBy;
 use crate::storage::Memory;
+use crate::text::fts;
 
 /// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
 fn iso_date(ms: i64) -> String {
@@ -43,6 +46,18 @@ pub(super) fn format_snippet(s: &Snippet) -> String {
     spoken(s.author_name.as_deref(), &s.text)
 }
 
+/// Whether a message is only a question that adds no word to the one asked now. It cannot answer it, but the verifier takes a
+/// question that somebody asked before for the closest thing to an answer.
+pub(super) fn asks_the_same(query: &str, message: &str) -> bool {
+    let words = |text: &str| -> HashSet<String> {
+        let told = fts::unicode61(text)
+            .into_iter()
+            .filter(|t| !feedback::STOP.contains(&t.text.as_str()));
+        told.map(|t| fts::stem(&t.text)).collect()
+    };
+    message.trim_end().ends_with(['?', '？', '؟']) && words(message).is_subset(&words(query))
+}
+
 /// Words with who said them, as the verifier reads both memories and messages.
 fn spoken(speaker: Option<&str>, text: &str) -> String {
     match speaker {
@@ -54,6 +69,27 @@ fn spoken(speaker: Option<&str>, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_question_that_adds_nothing_asks_the_same() {
+        let asked = "When does the office in Porto close?";
+        for same in [
+            asked,
+            "when does the Porto office close?",
+            "The Porto office closes when?",
+            "¿Porto office?",
+        ] {
+            assert!(asks_the_same(asked, same), "{same}");
+        }
+        for more in [
+            "The office in Porto closes at 6?",
+            "The office in Porto closes.",
+            "I'm back from the office in Porto, when does it close?",
+            "Does the office in Lisbon close?",
+        ] {
+            assert!(!asks_the_same(asked, more), "{more}");
+        }
+    }
 
     #[test]
     fn iso_date_formats_known_epochs() {

@@ -71,6 +71,13 @@ pub struct EpisodeMessage {
     pub injected: bool,
 }
 
+impl EpisodeMessage {
+    /// What the agent asked of a tool, as the hooks write it down. Nobody said it.
+    pub fn is_tool_call(&self) -> bool {
+        self.role == "assistant" && self.text.starts_with("[tool_use ")
+    }
+}
+
 /// An episode to insert: the store assigns `rid`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewEpisode {

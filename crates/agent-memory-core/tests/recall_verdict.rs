@@ -459,10 +459,31 @@ fn memories_that_match_keywords_are_not_called_an_answer() {
     // A message that has them all may only have asked the same, so it changes nothing.
     bank.hear("Do we have hinges for the Porto office?");
     assert!(verdict(&bank.ask("Porto office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
+    // One word alone lacks nothing, so a message is enough.
+    bank.hear("The heron stood on the roof again.");
+    let out = bank.ask("heron");
+    assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{}", out.text);
     // On a server that doesn't check, the words alone decide.
     let unchecked = Bank::new(false);
     unchecked.save("The office plants need water.", MemoryKind::Fact);
     assert!(verdict(&unchecked.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
+}
+
+/// The stub finds an answer in everything with "closes", as the real verifier does in a question that was asked before.
+#[test]
+fn a_question_that_was_asked_before_is_no_answer() {
+    let bank = Bank::new(true);
+    bank.hear("The office in Porto closes when?");
+    let out = bank.ask(QUESTION);
+    assert_eq!(
+        (out.answer_status.as_deref(), out.evidence.len()),
+        (Some("abstain"), 0),
+        "{}",
+        out.text
+    );
+    bank.hear("The office in Porto closes at 6, or not?");
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"), "{}", out.text);
 }
 
 #[test]

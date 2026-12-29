@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use agent_memory_core::model::enums::Kind;
 use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Said};
-use agent_memory_embed::curator::{LocalSlmCurator, CURATOR_DIR_ENV};
+use agent_memory_embed::curator::{with_neighbours, LocalSlmCurator, CURATOR_DIR_ENV};
 use agent_memory_embed::managed_curator::ManagedCurator;
 use agent_memory_embed::qwen_gguf::quantize_hf_dir_to_gguf;
 use candle_core::quantized::GgmlDType;
@@ -115,6 +115,88 @@ fn a_reloaded_curator_reads_the_same() {
         }
     });
     assert_eq!(curator.loads(), 2);
+}
+
+/// Only what is near a doubtful sentence is read in its place, so a quote has to be found wherever it stands.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn a_quote_is_found_anywhere_in_a_long_turn() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let curator = LocalSlmCurator::load(&dir, 192, 2).expect("load LocalSlmCurator");
+    let own = [
+        "I moved the invoice job to the new server.",
+        "It runs every night at two.",
+        "The old server is switched off on Friday.",
+        "Ines has the key to the server room.",
+    ];
+    let quote = [
+        "The customer wrote in the ticket:",
+        "\"Our office moved to Leeds last week.",
+        "Our opening hours are now nine to five.\"",
+    ];
+    for before in [0, 3, 12] {
+        let mut texts: Vec<&str> = own.iter().cycle().take(before).copied().collect();
+        texts.extend(quote);
+        texts.extend(own.iter().cycle().take(12));
+        let said: Vec<Said<'_>> = texts
+            .iter()
+            .map(|text| Said {
+                speaker: "assistant",
+                text,
+            })
+            .collect();
+        let readings = curator.read(&said).unwrap().unwrap();
+        assert!(
+            readings[before + 1].quoted && readings[before + 2].quoted,
+            "after {before} sentences"
+        );
+        assert!(!readings[before + 3].quoted, "the sentence after it, after {before} sentences");
+    }
+}
+
+/// Of the sentences worth keeping: how many quotes are recognized, and how many of the speaker's own are taken for one.
+/// Everything is read four times: from a user and from an agent, and with quotation marks around each quote and without.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn quotes_it_was_not_fitted_on() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let curator = LocalSlmCurator::load(&dir, 192, 2).expect("load LocalSlmCurator");
+    let text = include_str!("../../../tools/train-keeper/quotes-unseen.txt");
+    // [recognized, quotes, taken for one, own]
+    let count = |part: &str| {
+        let lines: Vec<&str> = part.lines().skip(1).collect();
+        let mut seen = [0; 4];
+        for stretch in lines.split(|l| l.is_empty()).filter(|s| !s.is_empty()) {
+            let marked: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
+            let quoted = |i: usize| marked.get(i).is_some_and(|m| m.0 == "\"");
+            for (speaker, marks) in [("user", false), ("user", true), ("assistant", false), ("assistant", true)] {
+                let one = |(i, (_, text)): (usize, &(&str, &str))| {
+                    let opens = marks && quoted(i) && (i == 0 || !quoted(i - 1));
+                    let closes = marks && quoted(i) && !quoted(i + 1);
+                    format!("{}{text}{}", if opens { "\"" } else { "" }, if closes { "\"" } else { "" })
+                };
+                let texts: Vec<String> = marked.iter().enumerate().map(one).collect();
+                let said: Vec<Said<'_>> = texts.iter().map(|text| Said { speaker, text }).collect();
+                for (i, r) in curator.read(&said).unwrap().unwrap().iter().enumerate().filter(|(_, r)| r.keep) {
+                    let at = if quoted(i) { 0 } else { 2 };
+                    seen[at] += usize::from(r.quoted);
+                    seen[at + 1] += 1;
+                }
+            }
+        }
+        seen
+    };
+    for (part, least, most) in text
+        .split("\n## ")
+        .skip(1)
+        .zip([95, 55, 70])
+        .zip([20, 30, 10])
+        .map(|((p, l), m)| (p, l, m))
+    {
+        let [found, quotes, wrong, own] = count(part);
+        eprintln!("{}: {found} of {quotes} quotes, {wrong} of {own} own", part.lines().next().unwrap());
+        assert!(found * 100 >= quotes * least && wrong * 100 <= own * most, "{part}");
+    }
 }
 
 /// Evaluates the pure-Rust CPU quantized GGUF Curator on disjoint held-out scenarios, measuring
@@ -345,19 +427,31 @@ fn write_the_states_of_sentences() {
     }
 }
 
-/// The marks come after the number of the stretch.
+/// The marks come after the number of the stretch. Two vectors for each sentence: read alone, for "may be
+/// quoted", and in its place, for "quoted". Users and agents both quote, so each speaker says all of it.
 #[test]
 #[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
 fn write_the_states_of_turns() {
-    let (curator, mut out) = states_out("turns.tsv");
-    let turns = include_str!("../../../tools/train-keeper/turns.txt");
-    let lines: Vec<&str> = turns.lines().filter(|l| !l.starts_with('#')).collect();
-    for (n, stretch) in lines.split(|l| l.is_empty()).enumerate() {
-        let said: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
-        let texts: Vec<&str> = said.iter().map(|s| s.1).collect();
-        let states = curator.stretch_states("user", &texts).unwrap();
-        for ((mark, _), state) in said.iter().zip(states).filter(|((mark, _), _)| *mark != "~") {
-            writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+    let files = [
+        ("turns", include_str!("../../../tools/train-keeper/turns.txt")),
+        ("work", include_str!("../../../tools/train-keeper/work.txt")),
+        ("own", include_str!("../../../tools/train-keeper/own.txt")),
+    ];
+    for (name, text) in files {
+        let (curator, mut out) = states_out(&format!("{name}.tsv"));
+        let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+        let stretches = lines.split(|l| l.is_empty()).filter(|s| !s.is_empty());
+        for (n, stretch) in stretches.enumerate() {
+            let said: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
+            let texts: Vec<&str> = said.iter().map(|s| s.1).collect();
+            for speaker in ["user", "assistant"] {
+                let heard: Vec<Said<'_>> = texts.iter().map(|text| Said { speaker, text }).collect();
+                let alone = with_neighbours(&curator.sentence_states(&heard).unwrap());
+                let placed = curator.stretch_states(speaker, &texts).unwrap();
+                for ((mark, _), states) in said.iter().zip(alone.iter().zip(&placed)).filter(|(s, _)| s.0 != "~") {
+                    writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&states).unwrap()).unwrap();
+                }
+            }
         }
     }
 }
