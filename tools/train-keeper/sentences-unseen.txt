@@ -168,3 +168,17 @@ a+. Your insurance letter gives 14 February as the deadline.
 a+. The log server drops lines longer than 8 KB.
 a+. The sales sheet adds the tax twice.
 a+. He subido el límite de la cola a quinientos.
+
+## facts with a lead-in
+u+. For the files: the boat is insured with Meridian.
+u+. Remember this: the alarm company is called Vektor.
+u+. Oh, and one detail, the Riga office has moved to the harbour.
+u+. Worth knowing: Ms Aalto works part-time.
+u+. Que no se me olvide: el proveedor es Garmendia.
+
+## more findings of the agent
+a+. The crash was down to a wrong file permission.
+a+. If the camera stops, unplug the hub first.
+a+. Incident 88 was a duplicate of incident 81.
+a+. I went through the backup script with Jonas, it skips hidden folders.
+a+. O atraso vinha de um índice em falta.

@@ -1193,3 +1193,41 @@ u+. I love rosemary, does it grow indoors?
 u+. I have to fetch the twins at four, is there a faster way?
 u+. Y me gustan mucho las alcachofas, ¿cuándo es la temporada?
 u+. E adoro castanhas, dá para as assar no forno?
+u+. One more thing you should know: the sauna closes at nine.
+u+. While I remember: Mr Falk is our new caretaker.
+u+. Just for the record, the lease is in my wife's name.
+u+. Note this down: the supplier number is 40817.
+u+. So that you know, our shop is on the premium tariff.
+u+. Quick note: Harlow Foods pays within fourteen days.
+u+. FYI the archive room is locked at five
+u+. Keep in mind that Mrs Dietz only reads letters on paper.
+u+. Something else: the Kestrel account belongs to Amir's team.
+u+. And another point, the Lisbon branch has nine employees.
+u+. In case it matters, Nordlicht GmbH is a customer since 2015.
+u+. Para que conste, el alquiler está a nombre de mi mujer.
+u+. Apunta esto: el almacén cierra a las seis.
+u+. Só para saberes, a loja abre aos domingos.
+u+. Anota: o fornecedor chama-se Peixoto.
+u+. Nur zur Info: Frau Dietz hat jetzt eine neue Nummer.
+u+. Pour info, le bureau ferme à dix-huit heures.
+a+. The outage was caused by a full disk.
+a+. The error came from a missing comma in the settings.
+a+. The delay came from an expired token.
+a+. If the printer queue hangs, restart the spooler before anything else.
+a+. When the sync stops, check the free space on the NAS first.
+a+. Case 2217 turned out to be a wrong time zone.
+a+. I reviewed the change to the login form and asked for a test.
+a+. I spoke with Renate about the delivery dates, she wants them in the footer.
+a+. The memory leak goes away when the image cache is off.
+a+. A restart with an empty queue fixes the stuck import.
+a+. Rolled the price service back to version 7.
+a+. The nightly export failed because the target folder was renamed.
+a+. I found out that the scanner needs the older driver.
+a+. The slow start comes from the virus scanner.
+a+. The customer wants the invoice in two parts.
+a+. La caída vino de un cable suelto.
+a+. Si la cola se atasca, reinicia primero el servicio de correo.
+a+. A falha veio de uma senha vencida.
+a+. Falei com o Duarte sobre as datas, ele prefere maio.
+a+. Der Ausfall kam von einer vollen Festplatte.
+a+. La panne venait d'un certificat expiré.

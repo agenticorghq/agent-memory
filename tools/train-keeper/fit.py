@@ -78,7 +78,8 @@ def fit(name, x, y, folds, groups=None, sure=0.5, others=None, others_weight=0.0
 
 sentences = states("sentences.tsv")
 shuffled = StratifiedKFold(10, shuffle=True, random_state=0)
-fit("keep", [v for _, v in sentences], [m[1] == "+" for m, _ in sentences], shuffled)
+# At this doubt as much small talk is kept in the test `conversation_learning` as before the to-dos and likes came in.
+fit("keep", [v for _, v in sentences], [m[1] == "+" for m, _ in sentences], shuffled, sure=0.42)
 fit("leans", [v for _, v in sentences], [m[2] == "<" for m, _ in sentences], shuffled)
 # `<number of the stretch><mark>`, and the states read alone and in place. Whole stretches stay together, also
 # when both speakers say them.
