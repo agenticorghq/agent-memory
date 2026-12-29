@@ -236,7 +236,7 @@ fn saving(o: &Options, embedder: &Arc<dyn Embedder>, out: &mut String) -> Result
 }
 
 /// `VmRSS` or `VmHWM` of this process, in MiB.
-fn memory(field: &str) -> f64 {
+pub(crate) fn memory(field: &str) -> f64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let line = status.lines().find_map(|l| l.strip_prefix(field)).unwrap_or_default();
     let kib = line

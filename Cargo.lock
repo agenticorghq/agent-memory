@@ -20,6 +20,7 @@ name = "agent-memory-bench"
 version = "2.2.0-alpha.5"
 dependencies = [
  "agent-memory-core",
+ "agent-memory-embed",
  "agent-memory-extract",
  "agent-memory-platform",
  "agent-memory-store-sqlite",
