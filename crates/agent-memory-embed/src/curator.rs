@@ -14,10 +14,10 @@ use agent_memory_core::write::curator_protocol::{format_user_prompt, parse_actio
 use candle_core::Tensor;
 use tokenizers::Tokenizer;
 
-use crate::hash_file;
 use crate::outdated::{self, Outdated};
 use crate::qwen_gguf::{KvCache, Part, QwenGguf};
 use crate::readout::{self, ReadOut};
+use crate::{hash_file, read_tokenizer, stamp, Stamp};
 
 /// Environment variable pointing at a local quantized Curator GGUF model directory.
 pub const CURATOR_DIR_ENV: &str = "AGENT_MEMORY_CURATOR_DIR";
@@ -78,6 +78,10 @@ struct Run {
     kv: KvCache,
 }
 
+/// What the first load of a model finds out and the later ones need not, as long as its two files stay the same.
+#[derive(Default)]
+pub(crate) struct Kept(Mutex<Option<([Stamp; 2], blake3::Hash, KvCache)>>);
+
 /// Pure-Rust CPU local SLM implementing [`MemoryCurator`] with system-prompt KV prefix caching.
 pub struct LocalSlmCurator {
     model: QwenGguf,
@@ -105,13 +109,15 @@ pub struct LocalSlmCurator {
 impl LocalSlmCurator {
     /// Loads a quantized Qwen2.5 Curator directory (`model.gguf` + `tokenizer.json`) onto CPU.
     pub fn load(dir: &Path, max_new_tokens: usize, threads: usize) -> Result<Self, EmbedError> {
-        Self::load_with(dir, max_new_tokens, threads, || ())
+        Self::load_with(dir, max_new_tokens, threads, || (), &Kept::default())
     }
 
     /// As [`Self::load`]. The threads that work in the background call `yields` first.
-    pub(crate) fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn()) -> Result<Self, EmbedError> {
+    pub(crate) fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn(), kept: &Kept) -> Result<Self, EmbedError> {
         let gguf = find_gguf(dir)?;
-        let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| ce("tokenizer.json", e))?;
+        let words = stamp(&dir.join("tokenizer.json")).map_err(|e| ce("tokenizer.json", e))?;
+        let stamps = [stamp(&gguf).map_err(|e| ce("gguf", e))?, words];
+        let tokenizer = read_tokenizer(dir)?;
         let threads = |name: &'static str, on_start: fn()| {
             rayon::ThreadPoolBuilder::new()
                 .num_threads(threads.clamp(1, 8))
@@ -135,8 +141,19 @@ impl LocalSlmCurator {
             }
         }
 
-        let reader_kv = prefix(&model, &tokenizer, &pool, readout::SYSTEM, readout::LAYERS)?;
-        let hash = pool.install(|| hash_file(&gguf)).map_err(|e| ce("hash", e))?;
+        // Every conversation needs these. A file that can't be read is found out here, where the load is tried again.
+        quiet.install(|| model.prepare(readout::LAYERS)).map_err(|e| ce("gguf load", e))?;
+        let mut kept = kept.0.lock().unwrap_or_else(|e| e.into_inner());
+        let (hash, reader_kv) = match &*kept {
+            Some((of, hash, kv)) if *of == stamps => (*hash, kv.clone()),
+            _ => {
+                let kv = prefix(&model, &tokenizer, &quiet, readout::SYSTEM, readout::LAYERS)?;
+                let hash = quiet.install(|| hash_file(&gguf)).map_err(|e| ce("hash", e))?;
+                *kept = Some((stamps, hash, kv.clone()));
+                (hash, kv)
+            }
+        };
+        drop(kept);
         let readout = ReadOut::of(&hash, model.config().hidden_size);
         let outdated = Outdated::of(&hash, model.config());
 
@@ -498,6 +515,11 @@ impl MemoryCurator for LocalSlmCurator {
 
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
         self.odds_outdated(said, older).map_err(|e| e.to_string())
+    }
+
+    fn warm(&self) {
+        // The call that needs it reports the error.
+        let _ = self.system_kv();
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {

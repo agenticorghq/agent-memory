@@ -26,7 +26,7 @@ use crate::quant::WeightQuant;
 use crate::relation::{Addition, ReadOut};
 use crate::stfile::StFile;
 use crate::word_emb::err;
-use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS};
+use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS, read_tokenizer};
 
 mod bert;
 use bert::{BertConfig, Encoded, FastBert, Layers};
@@ -155,7 +155,7 @@ impl BertVerifier {
         let file = StFile::open(&weights).map_err(|e| err("weights", e))?;
         let model = FastBert::load(file, &cfg, is_roberta, labels, quant)?;
         let pos_cap = cfg.max_position_embeddings.saturating_sub(model.pos_offset).max(32);
-        let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
+        let mut tokenizer = read_tokenizer(dir)?;
         tokenizer
             .with_truncation(Some(TruncationParams {
                 max_length: max_len.clamp(32, pos_cap),

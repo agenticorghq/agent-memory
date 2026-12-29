@@ -1,19 +1,49 @@
-# Deploying `agent-memory` to Agents (v2.1 Production Guide)
+# Deploying `agent-memory`
 
-This guide covers deploying `agent-memory` on pure CPU using the **3-layer agent integration stack**:
-1. **Layer 1 · Light CLI + Portable Skill (`agent-memory` + `skills/agent-memory/SKILL.md`)** — works in any terminal, SSH box, CI job, or container (`1.2 MB` binary, zero ML runtime in the CLI).
+This guide covers installing `agent-memory` on pure CPU, installing and enabling the local models (`granite-embedding-97m-multilingual-r2`, `verifier-v5-multilingual`, `verifier-deep-v1`, and `curator-0.5b-v3-q8`), connecting agents, backing up and restoring data, updating a server, and going back to a previous version.
+
+Agents connect through the **3-layer integration stack**:
+1. **Layer 1 · Light CLI + Portable Skill (`agent-memory` + `skills/agent-memory/SKILL.md`)** — works in any terminal, SSH box, CI job, or container (`~1.2–1.7 MB` binary, zero ML runtime in the CLI).
 2. **Layer 2 · Passive Harness Hooks (`agent-memoryd setup --harness claude-code|codex`)** — automatically captures tool outcomes and turn transcripts in the background and distills them subconsciously via the local CPU Curator.
-3. **Layer 3 · Thin Stdio MCP Server (`agent-memory mcp`)** — plug-and-play MCP integration for Claude Desktop, Cursor, Windsurf, Antigravity, and MCP-native agent frameworks.
+3. **Layer 3 · MCP (`agent-memory mcp` over stdio, or `POST /mcp` over HTTPS)** — plug-and-play MCP integration for Claude Desktop, Cursor, Windsurf, Antigravity, and remote MCP clients.
 
 ---
 
-## 1. Build the Two Binaries
+## 1. Install the Two Binaries
+
+### Option A · Pre-built Linux Binaries *(Recommended)*
+
+Download the matching architecture (`x86_64` or `aarch64`) and `SHA256SUMS` from [GitHub Releases](https://github.com/agenticorghq/agent-memory/releases), verify the checksums, and unpack both binaries onto your `PATH`:
 
 ```sh
-# 1. Server daemon with pure-Rust CPU SIMD embedder, System-1 5-class verifier, and System-2 GGUF curator
+VERSION=v2.2.0-alpha.5
+ARCH=x86_64   # or aarch64
+BASE="https://github.com/agenticorghq/agent-memory/releases/download/${VERSION}"
+
+curl -fLO "${BASE}/SHA256SUMS"
+curl -fLO "${BASE}/agent-memory-${ARCH}-unknown-linux-gnu.tar.gz"
+curl -fLO "${BASE}/agent-memoryd-${ARCH}-unknown-linux-gnu.tar.gz"
+sha256sum -c --ignore-missing SHA256SUMS
+
+mkdir -p /opt/agent-memory/"${VERSION}"
+tar -xzf "agent-memory-${ARCH}-unknown-linux-gnu.tar.gz" -C /opt/agent-memory/"${VERSION}"
+tar -xzf "agent-memoryd-${ARCH}-unknown-linux-gnu.tar.gz" -C /opt/agent-memory/"${VERSION}"
+```
+
+Keep versioned folders (or symlinks such as `/usr/local/bin/agent-memoryd -> /opt/agent-memory/v2.2.0-alpha.5/agent-memoryd`) so updating and going back only switch a path. Verify with:
+
+```sh
+agent-memoryd --version
+agent-memory --version
+```
+
+### Option B · Build from Source
+
+```sh
+# 1. Server daemon with pure-Rust CPU SIMD embedder, 5-class verifier, deep verifier, and GGUF curator
 cargo build --locked --release -p agent-memoryd --features agent-memoryd/embed
 
-# 2. Tiny light CLI (~1.2 MB stripped; zero SQLite/ML/async bloat) — also serves `agent-memory mcp`
+# 2. Tiny light CLI (zero SQLite/ML/async bloat) — also serves `agent-memory mcp`
 cargo build --locked --profile cli -p agent-memory
 ```
 
@@ -23,50 +53,87 @@ Place `target/release/agent-memoryd` on your server/host `PATH` and `target/cli/
 
 ## 2. Initialize the Daemon & Install Models
 
+### 2.1 Initialize the data root and keys
+
 ```sh
-# Create data root, server identity, TLS cert, and owner admin key
+# Create data root (~/.local/share/agent-memory), server identity, TLS cert, and owner admin key
 agent-memoryd init
 ```
 
-Install the pinned local CPU models into the server's content-addressed cache (`<data_root>/models/<blake3>`) using `agent-memoryd model install` (either from local directories/tarballs produced by `tools/package-models.sh` or from a configured mirror):
+`init` writes the owner admin key (`0600`) under `~/.config/agent-memory/keys/<server_id>/` and prints the server ID, TLS certificate pins, Unix socket path, and TLS address (`tls://127.0.0.1:7720`).
+
+> **Custom socket path:** By default the Unix socket lives under `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (or `/tmp/agent-memory-<uid>/agent-memoryd.sock`). If you pass `--socket <path>` to `init` and `serve`, keep the path under ~100 bytes (Linux `SUN_LEN` limit) and pass `--server unix:<path>` (or set `AGENT_MEMORY_SERVER=unix:<path>`) on client commands.
+
+### 2.2 Download the model archives
+
+The daemon can download the embedder from Hugging Face automatically (`--download auto`, the default), or you can install every model offline from the [`models-v2.2-alpha`](https://github.com/agenticorghq/agent-memory/releases/tag/models-v2.2-alpha) release (or tarballs built with `tools/package-models.sh`):
 
 ```sh
-# Embedder (auto-downloads by default when embedding.download = "auto")
-agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from ~/.cache/agent-memory/models/granite-r2
+MBASE="https://github.com/agenticorghq/agent-memory/releases/download/models-v2.2-alpha"
+mkdir -p ./models-download && cd ./models-download
 
-# The verifier, which tells which memories answer a question. Take one of these:
-# - `verifier-v5-multilingual` (229 MB tar): English, Spanish, Portuguese and, less well tested, other languages, also a question in another language than the memory
-# - `verifier-v5` (68 MB tar): English only
-# Both may be used commercially (Apache 2.0). The older ones could not.
-# What they are made of, and how well they do: docs/plans/v2.2-open-checkers.md
-agent-memoryd model install --name verifier-v5-multilingual --from ~/.cache/agent-memory/models/verifier-v5-multilingual
-
-# Optional, with `verify_on_read = true`: a deeper verifier (24 MB) that reads the best memories again before Recall answers with them, so that fewer
-# questions that memory cannot answer get an answer. It needs the embedder above, whose word vectors it shares. See "A second reading of the best memories" below.
-agent-memoryd model install --name verifier-deep-v1 --from ~/.cache/agent-memory/models/verifier-deep-v1
-
-# Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
-agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
+curl -fLO "${MBASE}/SHA256SUMS"
+curl -fLO "${MBASE}/granite-embedding-97m-multilingual-r2.tar"
+curl -fLO "${MBASE}/verifier-v5-multilingual.tar"
+curl -fLO "${MBASE}/verifier-deep-v1.tar"          # optional second reader (24 MB)
+curl -fLO "${MBASE}/curator-0.5b-v3-q8.tar"         # optional local curator (512 MB)
+sha256sum -c --ignore-missing SHA256SUMS
 ```
 
-**Where the files come from.** The daemon downloads the embedder by itself, from Hugging Face. The verifiers and the curator are files of the release
-[`models-v2.2-alpha`](https://github.com/agenticorghq/agent-memory/releases/tag/models-v2.2-alpha), or you build the tarballs with `tools/package-models.sh`.
+### 2.3 Start the server, install models, and restart
 
-**Program and verifier belong together.** The verifiers of that release need `v2.2.0-alpha.3` or newer. `v2.2.0-alpha.1` and `v2.2.0-alpha.2` were built for
-the ones before them, which were never published, and refuse these ("blake3 does not match the manifest").
+`agent-memoryd model install` sends an admin request to the **running** daemon, which verifies every file's size and `blake3` hash before placing it in `<data_root>/models/<blake3>`. Because `--from` is resolved by the **daemon** (not the CLI), always pass an absolute path readable by the daemon process. Start the daemon first (use `--download manual` if you are installing the embedder from the `.tar` offline):
+
+```sh
+# 1. Start the daemon for initial model installation (in another terminal, or temporarily in the background)
+agent-memoryd serve --download manual &
+DAEMON_PID=$!
+sleep 1   # wait for the local socket to bind
+
+# 2. Install the embedder (skip if using --download auto from Hugging Face)
+agent-memoryd model install --name granite-embedding-97m-multilingual-r2 \
+  --from "$PWD/granite-embedding-97m-multilingual-r2.tar"
+
+# 3. Install the verifier (checks which memories answer a question, and finds outdated facts & conflicts):
+#    - `verifier-v5-multilingual` (229 MB tar, recommended): English, Spanish, Portuguese and other languages
+#    - `verifier-v5` (68 MB tar): English only, when disk/RAM is tight
+#    Both are Apache 2.0 (see docs/plans/v2.2-open-checkers.md).
+agent-memoryd model install --name verifier-v5-multilingual \
+  --from "$PWD/verifier-v5-multilingual.tar"
+
+# 4. Optional, with `verify_on_read = true`: `verifier-deep-v1` (24 MB tar) reads the best memories again
+#    before Recall answers with them, cutting wrong answers on unanswerable questions. It shares the embedder's
+#    word vectors and turns on automatically once installed.
+agent-memoryd model install --name verifier-deep-v1 \
+  --from "$PWD/verifier-deep-v1.tar"
+
+# 5. Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab)
+agent-memoryd model install --name curator-0.5b-v3-q8 \
+  --from "$PWD/curator-0.5b-v3-q8.tar"
+
+# 6. Verify all installed models and stop the bootstrap daemon before writing config.toml
+agent-memoryd model list
+kill -TERM "$DAEMON_PID"
+```
+
+After writing `config.toml` in Section 3, start `agent-memoryd serve` normally. On startup, `agent-memoryd` **auto-discovers** `verifier-v5-multilingual` (falling back to `verifier-v5`), `verifier-deep-v1`, and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) from `<data_root>/models/` with zero manual file paths. Check the startup log to confirm:
+
+- `Recall has the best memories read again by ...` confirms `verifier-deep-v1` is active.
+- `runtime ... verify_on_read=true curator=local` confirms your active profile.
+- If no verifier is installed, the startup log warns: `no verifier is installed: Recall does not check its answers...`.
+
+**Program and verifier belong together.** The verifiers of `models-v2.2-alpha` need `v2.2.0-alpha.3` or newer (`verifier-deep-v1` needs `v2.2.0-alpha.4` or newer). Earlier alphas refuse them (`blake3 does not match the manifest`).
 
 **Coming from an older version?** The verifiers up to `v4.5` are no longer in the code: they descend from data that allows non-commercial use only
 ([details](plans/v2.2-open-checkers.md)). The daemon does not use one that is still installed. Until `verifier-v5` or `verifier-v5-multilingual` is
 installed, Recall answers without checking, and outdated facts and conflicts are not found by meaning. So:
 
-1. Install one right after the update.
+1. Install `verifier-v5-multilingual` (and optionally `verifier-deep-v1`) right after the update.
 2. If `recall.verifier_model_dir` or `AGENT_MEMORY_VERIFIER_DIR` names the folder of an older one, remove that setting. Such a verifier still checks answers, but it no longer compares memories by meaning.
 3. Restart the daemon. `agent-memoryd model gc` then removes the older one, and the two cross-encoders (`ms-marco-*`) that earlier versions downloaded for
    recall. They are no longer used either, and settings that begin with `recall.rerank` can go from the configuration file.
 
 A correction that was saved in between leaves both facts current, and Recall calls them ambiguous. The [background review](#background-review-of-older-memories-off-by-default) finds them, if it is on, as soon as a verifier is there.
-
-When installed into `<data_root>/models/`, `agent-memoryd` **auto-discovers** `verifier-v5-multilingual` (falling back to `verifier-v5`) and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) automatically with zero manual file paths.
 
 ---
 
@@ -131,23 +198,33 @@ already held. Rules, external and pinned memories, events and forgotten people a
   them in memory.
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
-### Profile B · Recall That Checks Every Answer
-- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with either verifier. The verifier reads each candidate before Recall answers, so fewer questions that
+### Profile B · Recall That Checks Every Answer *(Recommended Default)*
+- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with `verifier-v5-multilingual` (plus ~`3 ms` with `verifier-deep-v1`). The verifier reads each candidate before Recall answers, so fewer questions that
   memory cannot answer get an answer: on a blind set 50 of 128 with `verifier-v5-multilingual` and 65 with `verifier-v5`, all 128 without `verify_on_read`.
   They also decline 15 and 25 of 208 that memory can answer. [Results](plans/v2.2-open-checkers.md).
-- **Take the multilingual one unless the size counts.** On English it is as good as the English one, and only it can answer a question in another language than the memory.
+- **Take `verifier-v5-multilingual` unless size counts.** On English it is as good as `verifier-v5`, and only it can answer a question in another language than the memory.
+- **How to turn on both answer checks:**
+  1. Install `verifier-v5-multilingual` and `verifier-deep-v1` (Section 2.3).
+  2. Set `verify_on_read = true` under `[recall]` (also the daemon default). Both models are auto-discovered from `<data_root>/models/` on startup — or point `verifier_model_dir` and `deep_verifier_model_dir` at unpacked folders when running with `--model-dir`.
+  3. Confirm in the startup log: `Recall has the best memories read again by ...` and `verify_on_read=true`.
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
   order events. A smaller call returns the memories that answer first and related ones after them, up to `k` (default 20)
   and `max_tokens` (default 1,000), or nothing when no memory answers.
 
 ```toml
+[embedding]
+unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~90 MiB with INT8 weights)
+quant = "int8"
+
 [recall]
-verify_on_read = true
+verify_on_read = true        # Default; uses verifier-v5-multilingual (+ verifier-deep-v1 when installed)
 
 [curator]
 mode = "local"
+threads = 1
 auto_curate_writes = false
+unload_after_minutes = 15
 
 [worker]
 extractor = "curator"
@@ -214,50 +291,6 @@ Don't lower the priority of the whole daemon with `nice`: on four cores with twe
 about 150 to 1,140 ms. The thread that learns from conversations lowers its own. Linux compares priorities only inside one
 control group, so with `CPUWeight` that thread steps back for Recall, but not for programs outside the service.
 
-### Update a server
-
-1. Copy the new binaries and models next to the old ones, so that the way back is only a path.
-2. Stop the service. It answers the calls in flight and waits up to 2 s for background work; a conversation that was being
-   read is read again after the start. **`v2.1.0-alpha.8` waits for the model instead, for a minute and more.** Send it a second
-   SIGTERM after six seconds: it then exits at once. What was saved is safe, and the interrupted conversation is read again
-   after at most two minutes. With systemd:
-
-   ```sh
-   systemctl stop --no-block <service>; sleep 6; systemctl kill --signal=TERM <service>
-   ```
-3. Start the new binary on the same data. From `v2.1.0-alpha.8` nothing in the data has to be converted, and that version can open it
-   again if you go back. Its verifiers don't fit any more: install `verifier-v5-multilingual` and point
-   `AGENT_MEMORY_VERIFIER_DIR` or `[recall] verifier_model_dir` to it, if you use one of them. With an old one memory works, but memories are not compared by
-   meaning in the background, and the start-up log says so.
-
-### After an update: conversations that could not be learned from
-
-`agent-memoryd status --agent <id>` counts jobs that failed for good as `dead` and warns with `dead_jobs`. Up to
-`v2.1.0-alpha.8` most long agent turns ended there ([why](plans/v2.2-capture-cost.md#why-an-office-server-paid-minutes)). They stay
-untouched until you ask for another try, for one agent or with `--all`:
-
-```sh
-agent-memoryd maintain requeue --agent-id <id>
-```
-
-They are read one after the other in the background, on the same single thread. What they teach counts from the day it was said, so it does not close
-anything that was saved since. Dead jobs are deleted after 30 days.
-
-### After an update: memories that nobody said
-
-Up to `v2.1.0-alpha.8` the local curator wrote what it learned from conversations in its own words. It made up entries such as "Procedure: Upsert-procedure. Steps: …"
-and closed true memories in favor of them ([why](plans/v2.2-made-up-notes.md)). Such a server takes them back per agent, or with `--all`:
-
-```sh
-agent-memoryd maintain backup --agent-id <id>              # a copy first
-agent-memoryd maintain relearn --agent-id <id> --dry-run   # counts, changes nothing
-agent-memoryd maintain relearn --agent-id <id>
-```
-
-It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: about 1 s of processor time for a
-short talk and 3 to 16 s for a long agent turn. Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
-earlier state back, except where something has changed since. Don't delete conversations or closed memories before you run it: it needs both.
-
 ### Many clients on one agent
 
 An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
@@ -277,7 +310,119 @@ On a million memories and 4 cores, 4 clients that never pause get all answers ch
 
 ---
 
-## 4. Connect Agents (3-Layer Integration Stack)
+## 4. Backup and Restore
+
+Choose the backup method that fits your operation: live per-agent SQLite snapshots for routine backups, portable JSONL exports for moving or cloning an agent bank, or a cold archive of the whole server before a major upgrade.
+
+### 4.1 Live per-agent SQLite backup (no downtime)
+
+Take a consistent SQLite snapshot of one agent or every agent while the daemon is running:
+
+```sh
+# List agent IDs
+agent-memoryd agent list
+
+# Back up one agent, or every agent
+agent-memoryd maintain backup --agent-id <agent_id>
+agent-memoryd maintain backup --all
+```
+
+Each snapshot is written to `<data_root>/backups/<agent_id>-<timestamp_ms>.db` under the `0700` `<data_root>` directory. Keep restricted permissions (`0600`) when copying snapshot files to off-host storage on your backup schedule.
+
+**Restore an agent from a SQLite backup:**
+1. Stop `agent-memoryd`.
+2. Find the agent's store folder under `<data_root>/agents/` (named `<name-slug>--<hash>/memory.db`, where `<hash>` is the first 12 hex characters of `blake3(agent_id)`).
+3. Replace `memory.db` with the backup `.db` file and remove any stale `memory.db-wal` and `memory.db-shm` files beside it:
+   ```sh
+   cp <data_root>/backups/<agent_id>-<timestamp>.db <data_root>/agents/<agent_dir>/memory.db
+   rm -f <data_root>/agents/<agent_dir>/memory.db-wal <data_root>/agents/<agent_dir>/memory.db-shm
+   ```
+4. Start `agent-memoryd` and verify with `agent-memory recall`.
+
+### 4.2 Portable bank export & import (verified by `blake3`)
+
+Export an agent's bank as a self-checking `agent-memory-export/1` JSONL stream (`--out` writes a `0600` file directly; without `--out`, data and the `blake3` footer go to `stdout` and status prints to `stderr`). Because `agent import --path` is resolved by the **daemon** on the server side, pass an absolute server-local path; to import onto another server, copy the file to that server first or upload it with `agent-memoryd agent upload` and pass `--upload <id>`:
+
+```sh
+# Export active + historical memories (add --episodes --vectors --events to include raw episodes/vectors)
+agent-memoryd agent export <agent_id> --out "$PWD/agent-backup.export"
+
+# Restore into a new bank on the same server (non-destructive clone)
+agent-memoryd agent import --path "$PWD/agent-backup.export" --as-agent <new_agent_id>
+```
+
+### 4.3 Full server cold backup (data root + keys & config)
+
+Before a major upgrade or host migration, stop `agent-memoryd` and archive both `<data_root>` and your config/keys directory. **Exclude `<data_root>/models`** — models are immutable, `blake3`-verified, and ~1 GB, so excluding them keeps the backup small and fast:
+
+```sh
+# Stop the daemon first, then archive data root (without models/) and config/keys
+tar -czf agent-memory-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz \
+  --exclude='.local/share/agent-memory/models' \
+  -C "$HOME" .local/share/agent-memory .config/agent-memory
+```
+
+To restore onto a clean host, unpack the archive into `$HOME`, reinstall the models (Section 2.3), and start `agent-memoryd serve`.
+
+---
+
+## 5. Updating and Going Back (Rollback)
+
+### 5.1 Update a server
+
+1. **Back up first:** Run `agent-memoryd maintain backup --all` (or take a cold backup after stopping the daemon in step 3).
+2. **Stage the new files side by side:** Download and verify (`sha256sum -c --ignore-missing SHA256SUMS`) the new binaries and any new model tarballs into a separate versioned folder next to the old ones, so going back is only a path switch.
+3. **Stop the service:**
+   - Current versions answer in-flight calls and wait up to 2 s for background work before exiting; an interrupted conversation is read again after restart.
+   - **`v2.1.0-alpha.8` waits for the model instead, for a minute and more.** Send a second `SIGTERM` after 6 seconds so it exits at once. What was saved is safe, and the interrupted conversation is read again after at most two minutes. With systemd:
+     ```sh
+     systemctl stop --no-block <service>; sleep 6; systemctl kill --signal=TERM <service>
+     ```
+4. **Switch the binary path and start the new server** on the same `<data_root>`. From `v2.1.0-alpha.8` onward, nothing in the data has to be converted.
+5. **Install any new models and restart:** If upgrading from `v2.1.x` or `v2.2.0-alpha.1/.2`, install `verifier-v5-multilingual` (and optionally `verifier-deep-v1`), remove any `recall.verifier_model_dir` / `AGENT_MEMORY_VERIFIER_DIR` pointing at an old verifier, restart `agent-memoryd`, and run `agent-memoryd model gc` to remove unused old models.
+6. **Verify:** Check the startup log, run `agent-memoryd model list`, and test `agent-memory recall` on a known memory.
+
+### 5.2 Going back (rollback)
+
+Because `v2.1.0-alpha.8` through `v2.2.0-alpha.5` share the same on-disk SQLite schema, rolling back the binary is straightforward:
+
+1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
+2. Switch the binary path (or symlink) back to the previous version's folder.
+3. If you changed `config.toml` for settings the older binary does not support (for example `verifier-deep-v1` when rolling back to `v2.2.0-alpha.3` or earlier, or `verifier-v5-*` when rolling back to `v2.1.0-alpha.8`), restore the previous `config.toml` and model paths.
+4. If you also need to undo data changes made while on the new version, restore the pre-update backup from Section 4 (`maintain backup` `.db` or cold archive) before starting.
+5. Start the previous `agent-memoryd` binary and verify with `agent-memory recall` and `agent-memory status --format json`.
+
+### 5.3 After an update: conversations that could not be learned from
+
+`agent-memoryd status --agent <id>` counts jobs that failed for good as `dead` and warns with `dead_jobs`. Up to
+`v2.1.0-alpha.8` most long agent turns ended there ([why](plans/v2.2-capture-cost.md#why-an-office-server-paid-minutes)). They stay
+untouched until you ask for another try, for one agent or with `--all`:
+
+```sh
+agent-memoryd maintain requeue --agent-id <id>
+```
+
+They are read one after the other in the background, on the same single thread. What they teach counts from the day it was said, so it does not close
+anything that was saved since. Dead jobs are deleted after 30 days.
+
+### 5.4 After an update: memories that nobody said
+
+Up to `v2.1.0-alpha.8` the local curator wrote what it learned from conversations in its own words. It made up entries such as "Procedure: Upsert-procedure. Steps: …"
+and closed true memories in favor of them ([why](plans/v2.2-made-up-notes.md)). Such a server takes them back per agent, or with `--all`:
+
+```sh
+agent-memoryd maintain backup --agent-id <id>              # a copy first
+agent-memoryd maintain relearn --agent-id <id> --dry-run   # counts, changes nothing
+agent-memoryd maintain relearn --agent-id <id>
+```
+
+It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: about 1 s of processor time for a
+short talk and 3 to 16 s for a long agent turn. Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
+earlier state back, except where something has changed since. Don't delete conversations or closed memories before you run it: it needs both.
+
+---
+
+## 6. Connect Agents (3-Layer Integration Stack)
 
 ### Layer 1 · Enroll Agent + CLI + Portable Skill
 In any project repository:
@@ -330,7 +475,7 @@ Outputs:
   }
 }
 ```
-Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing.
+Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing. An agent can also [delete for good](#deleting-for-good) over MCP.
 
 ### Layer 3b · Standalone Remote HTTPS Streamable HTTP MCP (`POST /mcp`)
 For remote or web agents (or hosting behind a `cloudflared` tunnel, Caddy, or Tailscale Serve) that cannot spawn the local CLI binary, enable `agent-memoryd`'s opt-in Streamable HTTP MCP listener (separate from AMP v1, off by default, zero new dependencies):
@@ -353,9 +498,36 @@ agent-memoryd mcp-key revoke <key_id>                      # takes effect immedi
 ```
 Or issue a short-lived (up to 24h) AMP token via `agent-memoryd token issue <agent_id>`. Point any Streamable HTTP MCP client (`2024-11-05` through `2026-07-28`) at `https://memory.example.com/mcp` with `Authorization: Bearer <amk_key_or_amt_token>`. The server automatically delivers MCP-native `instructions` on `initialize` (zero extra skills required), refuses admin tokens (`403`), binds `mcp-session-id` per principal, and scopes strictly to the key's bank.
 
+### Deleting for good
+
+`forget` retracts a memory: it no longer comes up, and `agent-memory revise m-... --action restore` brings it back. The conversation it came from stays, and Recall can still quote it. When something has to be gone, delete it for good. **There is no way back** except a backup.
+
+| | First, only look | Then delete |
+| --- | --- | --- |
+| Command line | `agent-memory forget m-... --purge --dry-run` | `agent-memory forget m-... --purge` |
+| MCP (stdio and HTTP) | `memory_forget` with `refs` and `purge: true` | the same call with the `confirm` code from the first answer |
+
+Over MCP the first call never deletes anything. It shows every sentence that would go and gives the code. The second call looks again before it deletes. If it finds something that was not shown, it deletes nothing either, marks the new lines and gives a new code. A conversation about the delete can cause that, when it is captured between the two calls.
+
+Rarely the delete still finds a sentence that was not shown: when the server had no time to compare every stored message, which the answers before say if it happened then ("not every stored message could be compared"), or when something was captured just before the delete. The last answer quotes that sentence with "(not shown before)", so that it can be saved again.
+
+**What it removes**
+- the memory with its details, and its place in search and in the graph,
+- every sentence in the stored conversations that says the same, also in other words. It becomes `[…]`, and the rest of the message stays,
+- what background learning made of those sentences.
+
+**What it can miss, or take by mistake**
+- **Other words.** In our tests 119 of 138 sentences that said the same in other words were found, and 6 of 179 about something else in the same conversation went by mistake. On memories that the comparison was not fitted on it was 22 of 25 and 3 of 36. So read what the first call shows. If a sentence is another fact, save it again after the delete. Without the embedder and a verifier only the same words are found. The answer says when not everything could be compared.
+- **What stays on purpose:** memories that somebody saved, a newer value for the same thing, and what another person said about themselves. The first answer names their refs, so that you can add them to the same delete if they still say it. A message of another person that has no memory is only quoted: to delete it, save its sentence with `remember` and delete that new memory.
+- **Messages of a more trusted source**, such as what the admin recorded. They stay, and the answer counts them. The admin can delete them.
+- **Places it doesn't search:** notes, reminders, the agent's identity, the names of people and things, exports, backups, and whatever the harness itself keeps of the conversation.
+- **What is said again** more than an hour later is learned again.
+
+**Who may delete:** an agent only in its own bank, and only what is not from a more trusted source than itself. A rule of the admin, for example, is refused with the reason, and nothing changes. There is no switch that takes the permanent delete away from one agent: whoever can retract a memory can also delete it. An admin can delete in every bank. All rules are in [ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory).
+
 ---
 
-## 5. Observability, Pilot vs Release Telemetry & Direct AMP v1 Hosts
+## 7. Observability, Pilot vs Release Telemetry & Direct AMP v1 Hosts
 
 ### Privacy-Safe Runtime Metrics (`StatusOutput.metrics`)
 `agent-memory status --format json` (and AMP `Status`) exposes structured `metrics` with **zero raw memory text or secrets**:

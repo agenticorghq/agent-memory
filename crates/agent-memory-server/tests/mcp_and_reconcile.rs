@@ -93,6 +93,35 @@ fn mcp_stdio_round_trips_remember_recall_context_about_and_fencing() {
 }
 
 #[test]
+fn mcp_stdio_deletes_for_good_in_two_calls() {
+    let w = World::new();
+    assert_eq!(w.init_agent("copilot").code, 0);
+    let saved = w.cli(&["remember", "Livia goes to Hill School."]).written_ref();
+    for args in [&["mcp"][..], &["mcp", "--format", "json"]] {
+        let forget = |more: &str| {
+            let call = format!(r#""name":"memory_forget","arguments":{{"refs":["{saved}"],"purge":true{more}}}"#);
+            let line = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{{call}}}}}"#);
+            let out = run_cli_with_input(&w.env, args, &format!("{line}\n")).out;
+            let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+            let text = v["result"]["content"][0]["text"].as_str().unwrap().to_string();
+            (text, v["result"]["isError"].as_bool().unwrap())
+        };
+        let (shown, is_err) = forget("");
+        assert!(!is_err && shown.starts_with("NOTHING IS DELETED YET"), "{shown}");
+        assert!(shown.contains(&format!("- {saved}: Livia goes to Hill School.\n")), "{shown}");
+        let (text, is_err) = forget(r#","confirm":"yes""#);
+        assert!(is_err && text.starts_with("NOTHING WAS DELETED"), "{text}");
+        if args.len() > 1 {
+            // Another process, as after a restart, takes the code too.
+            let code = shown.trim_end().rsplit('"').nth(1).unwrap();
+            let (text, is_err) = forget(&format!(r#","confirm":"{code}""#));
+            assert!(!is_err && text.starts_with("ok retracted 0 purged 1"), "{text}");
+            assert_ne!(w.cli(&["get", &saved]).code, 0);
+        }
+    }
+}
+
+#[test]
 fn reconcile_rpc_and_subconscious_episode_distillation_work_through_live_server() {
     let root = temp_root("reconcile-distill");
     let data = root.join("data");

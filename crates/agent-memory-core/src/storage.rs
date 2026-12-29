@@ -454,6 +454,8 @@ pub trait ReadTxn {
     fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError>;
     /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
+    /// The `seq` and row id of the episode's messages.
+    fn message_rows(&self, episode: EpisodeRid) -> Result<Vec<(u32, u64)>, StoreError>;
     /// The authors of an episode's messages that have one: `(seq, node)`, by seq.
     fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError>;
     // T1 (round 27): threads and provenance
@@ -510,11 +512,9 @@ pub trait ReadTxn {
     fn forget_logs(&self) -> Result<Vec<ForgetLogEntry>, StoreError>;
     // P1b-B7 end
     // P1b-B2: appraisal (model §4)
-    /// The calibration statistics of one `(model, dimension)` (model §4.3); `None` before the
-    /// first report.
+    /// The calibration statistics of one `(model, dimension)` (model §4.3), once it reported any.
     fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError>;
-    /// Memories of one trajectory recorded in `[from, to]`, oldest first, at most `limit`: the
-    /// window of behavioural tagging (model §4.4).
+    /// Memories of one trajectory recorded in `[from, to]`, oldest first, at most `limit`: what tagging looks at (model §4.4).
     fn trajectory_window(&self, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
     /// A `store_meta` value (the backfill's cursor); no migration, the table is key-value.
     fn meta_value(&self, key: &str) -> Result<Option<String>, StoreError>;

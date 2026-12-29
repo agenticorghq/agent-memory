@@ -84,9 +84,13 @@ impl From<Decision> for Choice {
 impl Choice {
     /// Memories that were found, not judged.
     pub(super) fn unchecked(decision: Decision) -> Self {
+        Self::from(decision).not_checked()
+    }
+
+    pub(super) fn not_checked(self) -> Self {
         Self {
             check: Check::Nothing,
-            ..decision.into()
+            ..self
         }
     }
 

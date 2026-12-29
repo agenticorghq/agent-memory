@@ -140,13 +140,11 @@ pub(super) fn run(
     // may be just what is looked for ("walnut bench price"), so the verifier judges them like a question.
     let label = plan.intent == Intent::Label;
     if label {
-        if let Some(decision) = label_match(plan.query, scoped, snippets, Words::All, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, Words::All, operator) {
             // Without a verifier even that it is a label is a guess from its length.
-            let checked = verifier.is_some_and(|v| v.ready());
-            return if checked {
-                Choice::by_words(decision)
-            } else {
-                Choice::unchecked(decision)
+            return match verifier {
+                Some(v) if v.ready() => choice,
+                _ => choice.not_checked(),
             };
         }
     }
@@ -174,14 +172,16 @@ pub(super) fn run(
     };
 
     let fallback = |operator: &mut Operator| {
-        if label {
-            label_match(plan.query, scoped, snippets, Words::Two, operator).unwrap_or_else(|| semantic_label(scoped, v_hits, operator))
+        let guess = if label {
+            label_match(plan.query, scoped, snippets, Words::Two, operator)
+                .unwrap_or_else(|| semantic_label(scoped, v_hits, operator).into())
         } else {
-            offline_fallback(plan, scoped, snippets, lex, operator)
-        }
+            offline_fallback(plan, scoped, snippets, lex, operator).into()
+        };
+        guess.not_checked()
     };
     let Some(v) = ready_verifier else {
-        return Choice::unchecked(fallback(operator));
+        return fallback(operator);
     };
 
     let top = verifier_top.clamp(2, 16);
@@ -214,7 +214,7 @@ pub(super) fn run(
     }
     choice.unwrap_or_else(|why| {
         degraded.push(why.to_string());
-        Choice::unchecked(fallback(operator))
+        fallback(operator)
     })
 }
 
@@ -346,8 +346,8 @@ fn neural_verify(
     };
     proof.review.scored += scores.len();
     if settles && intent == Intent::Label {
-        if let Some(decision) = label_match(plan.query, scoped, snippets, Words::All, operator) {
-            return Ok(Choice::by_words(decision));
+        if let Some(choice) = label_match(plan.query, scoped, snippets, Words::All, operator) {
+            return Ok(choice);
         }
     }
     let best_cmp = match intent {

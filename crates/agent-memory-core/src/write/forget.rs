@@ -3,10 +3,12 @@
 //! `subject` retracts or purges every memory whose subject is the entity (a claim about it).
 //! `agent_wide` needs an admin and purges all of the agent's content: memories, episodes and their
 //! messages, entities but the self node, notes, watchpoints and jobs (tombstones keep the ids of
-//! forgotten memories). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
+//! forgotten memories). A purge also takes out what the conversations say about the memories and what was
+//! learned of it (`forget_said`). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
 //! to a document, within the writer's trust; the source row stays.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
 use prost::Message;
@@ -19,10 +21,12 @@ use crate::model::forget::{next_privacy_epoch, PRIVACY_EPOCH_KEY};
 use crate::model::query::{MemoryFilter, MemoryQuery, TimeSel};
 use crate::read::entities::{ambiguous, resolve as resolve_entity, Resolved};
 use crate::runtime::lanes::Priority;
-use crate::sanitize::for_render;
+use crate::sanitize::{for_render, FENCE_CLOSE, FENCE_OPEN};
 use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tombstone, WriteTxn};
 
+use super::forget_said::{look, statements, Plan, Quote};
 use super::intake::resolve;
+use super::said::Statements;
 
 /// The most refs one call forgets.
 pub const MAX_REFS: usize = 100;
@@ -68,23 +72,46 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             None
         }
     };
-    let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
+    let select = move |txn: &dyn ReadTxn| match (&refs, &subject, &source) {
+        (Some(refs), _, _) => resolve_refs(txn, refs, trust),
+        (None, Some(name), _) => resolve_subject(txn, name, trust, now),
+        (None, None, Some(name)) => resolve_source(txn, name, trust, now),
+        (None, None, None) => Err(ApiError::internal("forget is missing a target")),
+    };
+    let said = if purge && !all_content && !idempotency::answered(ctx)? {
+        said(ctx, &select)?
+    } else {
+        None
+    };
+    let kept_in_mind = said.as_ref().map(|s| s.0.clone()).unwrap_or_default();
+    let statements = kept_in_mind.clone();
+    // What was done, once it is.
+    let plan = Arc::new(Mutex::new(said.map(|s| s.1)));
+    let doing = plan.clone();
+    let written = idempotency::write(ctx, Priority::Foreground, move |txn| {
         let (out, affected) = if all_content {
             purge_all(txn, &reason, now, dry_run)?
         } else {
-            let memories = match (refs, subject, source) {
-                (Some(refs), _, _) => resolve_refs(txn, &refs, trust)?,
-                (None, Some(name), _) => resolve_subject(txn, &name, trust, now)?,
-                (None, None, Some(name)) => resolve_source(txn, &name, trust, now)?,
-                (None, None, None) => return Err(ApiError::internal("forget is missing a target")),
-            };
+            let mut memories = select(txn)?;
+            if let Some(plan) = doing.lock().ok().as_mut().and_then(|p| p.as_mut()) {
+                let rids = memories.iter().map(|m| m.rid).collect();
+                plan.catch_up(txn, &statements[0], trust)?;
+                memories.extend(plan.apply(txn, &rids, now)?);
+                if dry_run {
+                    plan.going = going(txn, &memories)?;
+                }
+            }
             apply_memories(txn, &memories, purge, &reason, now)?
         };
         Ok(Done {
             data: out.encode_to_vec(),
             affected,
         })
-    })?;
+    });
+    if written.is_err() {
+        ctx.engine.recently_deleted.remove(ctx.agent()?, &kept_in_mind);
+    }
+    let (applied, revision) = written?;
     if !dry_run {
         let agent = ctx.agent()?;
         ctx.engine.brief_cache.forget(agent);
@@ -97,8 +124,147 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let mut out = applied.output(revision);
     let o = ForgetOutput::decode(out.data.as_slice()).unwrap_or_default();
-    out.text = Some(format!("ok retracted {} purged {}\n", o.retracted, o.purged));
+    let mut text = match dry_run {
+        true => format!("dry run: would retract {} and purge {}\n", o.retracted, o.purged),
+        false => format!("ok retracted {} purged {}\n", o.retracted, o.purged),
+    };
+    let (agent, key) = (ctx.agent()?, format!("{} {}", ctx.caller.credential, ctx.meta.idempotency_key));
+    let recent = &ctx.engine.recently_deleted;
+    let plan = match plan.lock().ok().and_then(|mut p| p.take()) {
+        Some(plan) => {
+            let plan = Arc::new(plan.told());
+            if !dry_run && !ctx.meta.idempotency_key.is_empty() {
+                recent.answered(agent, now, key, plan.clone());
+            }
+            plan
+        }
+        None => recent.answer(agent, now, &key).unwrap_or_default(),
+    };
+    let told = tell(&plan, dry_run, ctx.render_text());
+    text.push_str(&told.0);
+    out.warnings.extend(told.1);
+    out.text = Some(text);
     Ok(out)
+}
+
+/// What else a purge did or would do, and what it leaves for the caller to decide: as text and as warnings. A caller that gets
+/// no text finds the sentences and refs in the warnings, since nothing may go unseen.
+fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
+    let (mut text, mut warnings) = (String::new(), vec![]);
+    let mut warn = |code: &str, detail: String| {
+        warnings.push(if as_text { code.to_string() } else { format!("{code}: {detail}") });
+    };
+    // I-13: whatever was stored is shown inside a fence.
+    let fenced = |lines: Vec<String>| format!("{FENCE_OPEN}\n{}{FENCE_CLOSE}\n", lines.concat());
+    let list = |bullet: &str, quotes: &[Quote]| fenced(quotes.iter().map(|q| format!("{bullet} {q}\n")).collect());
+    if !plan.going.is_empty() {
+        let lines = plan.going.iter().map(|m| format!("- {m}\n")).collect();
+        text.push_str("these memories would be deleted for good, and the same words in stored messages:\n");
+        text.push_str(&fenced(lines));
+    }
+    let goes = if dry_run { "to be taken" } else { "taken" };
+    match plan.taken_out {
+        (0, 0) => {}
+        (n, 0) => text.push_str(&format!("{goes} out of {n} stored messages\n")),
+        (n, m) => text.push_str(&format!("{goes} out of {n} stored messages and {m} memories\n")),
+    }
+    if !plan.quotes.is_empty() {
+        text.push_str(match dry_run {
+            true => {
+                "these sentences would go too, because they seem to say the same or stand in a memory that does. If one is another fact, save it again after the delete:\n"
+            }
+            false => "these sentences went too, because they seem to say the same or stood in a memory that did. If one is another fact, save it again:\n",
+        });
+        text.push_str(&list("-", &plan.quotes));
+        match as_text {
+            true => warn("reworded_deleted", String::new()),
+            false => plan.quotes.iter().for_each(|q| warn("reworded_deleted", q.to_string())),
+        }
+    }
+    let mut stays = vec![];
+    if !plan.left.is_empty() {
+        let refs = plan.left.join(" ");
+        let too = if dry_run { "in the same call" } else { "too" };
+        text.push_str(&format!("these memories stay. Delete them {too} if they still say it: {refs}\n"));
+        stays.push(refs);
+    }
+    if !plan.theirs.is_empty() {
+        text.push_str(
+            "another person said the same, which stays, since it can be about themselves. If it is the same fact, delete the memory of it. To delete a message that has no memory, save its sentence with Remember and purge that new memory:\n",
+        );
+        // Another bullet, since these stay.
+        text.push_str(&list("*", &plan.theirs));
+        stays.extend(plan.theirs.iter().map(Quote::to_string));
+    }
+    if plan.trusted > 0 {
+        let n = plan.trusted;
+        text.push_str(&format!("{n} messages of a more trusted source stay and still say it\n"));
+        stays.push(format!("{n} messages of a more trusted source"));
+    }
+    if as_text {
+        stays.truncate(1);
+    }
+    for detail in stays {
+        warn("said_elsewhere", detail);
+    }
+    if plan.unread > 0 {
+        text.push_str("not every stored message could be compared, so one may still say it in other words\n");
+        if dry_run {
+            text.push_str("the delete compares them again, so it can take a sentence that is not shown here, and quotes it then\n");
+        }
+        warnings.push("reworded_unchecked".into());
+    }
+    (text, warnings)
+}
+
+/// What is deleted and kept in mind, and what goes with it.
+type Said = (Vec<Arc<Statements>>, Plan);
+
+/// What goes with the memories that `select` finds, and what to keep in mind of it; `None` when it finds none or refuses,
+/// which the write then says. From here on what is captured is searched too, so that nothing slips in while the models read.
+fn said(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError>) -> Result<Option<Said>, ApiError> {
+    let (memories, statements) = {
+        let txn = ctx.store()?.read()?;
+        let Ok(memories) = select(&*txn) else { return Ok(None) };
+        let statements = statements(&*txn, &memories)?;
+        (memories, statements)
+    };
+    if statements.is_empty() && !ctx.meta.dry_run {
+        return Ok(None);
+    }
+    let (recent, agent) = (&ctx.engine.recently_deleted, ctx.agent()?);
+    let mut all = vec![Arc::new(statements)];
+    if !ctx.meta.dry_run {
+        recent.add(agent, ctx.now, &all[0]);
+    }
+    let plan = look(ctx, &memories, &all[0]).inspect_err(|_| recent.remove(agent, &all))?;
+    // The answer quotes these, so they can be captured with it.
+    let reworded = Statements::said_by(plan.reworded());
+    if !ctx.meta.dry_run && !reworded.is_empty() {
+        all.push(Arc::new(reworded));
+        recent.add(agent, ctx.now, &all[1]);
+    }
+    Ok(Some((all, plan)))
+}
+
+/// The memories that a delete takes, in words, for a dry run.
+fn going(txn: &dyn ReadTxn, memories: &[Memory]) -> Result<Vec<String>, ApiError> {
+    let rids: Vec<_> = memories.iter().map(|m| m.rid).collect();
+    let details: HashMap<_, _> = txn.details(&rids)?.into_iter().collect();
+    let line = |m: &Memory| {
+        let detail = details.get(&m.rid).map(|d| format!(" / {}", for_render(d))).unwrap_or_default();
+        format!("{}: {}{detail}", m.r#ref, for_render(&m.text))
+    };
+    Ok(memories.iter().map(line).collect())
+}
+
+/// Why a writer can't forget a memory.
+fn refused(m: &Memory, field: String) -> ApiError {
+    let why = match m.is_rule() {
+        true => "is a rule of your admin, and only the admin can remove it".into(),
+        false => format!("comes from a more trusted source ({}) than you, so ask your admin", m.trust.word()),
+    };
+    ApiError::forbidden(format!("you may not forget {}: it {why}", m.r#ref)).field(field)
 }
 
 fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<Memory>, ApiError> {
@@ -108,19 +274,14 @@ fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<
         let field = format!("refs.refs[{i}]");
         let m = resolve(txn, r, &field)?;
         if !trust.may_supersede(m.trust) {
-            let what = if m.is_rule() {
-                "an admin rule is retracted only by the admin"
-            } else {
-                "a writer cannot forget a memory of higher trust"
-            };
-            return Err(ApiError::forbidden(what).field(field));
+            return Err(refused(&m, field));
         }
         if seen.contains(&m.rid) {
             continue;
         }
         for fragment in super::interval::fragments(txn, &m)? {
             if !trust.may_supersede(fragment.trust) {
-                return Err(ApiError::forbidden("a writer cannot forget a fragment of higher trust").field(field));
+                return Err(refused(&fragment, field));
             }
             if seen.insert(fragment.rid) {
                 selected.push(fragment);
@@ -250,7 +411,7 @@ fn resolve_source(txn: &dyn ReadTxn, name: &str, trust: Trust, now: i64) -> Resu
 }
 
 /// Every status, at any time: what `forget` by subject or source reaches.
-fn any_status(now: i64) -> MemoryFilter {
+pub(super) fn any_status(now: i64) -> MemoryFilter {
     let mut filter = MemoryFilter::current(now);
     filter.at = TimeSel::Any;
     filter.statuses = [

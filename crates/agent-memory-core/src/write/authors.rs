@@ -79,16 +79,22 @@ pub fn announce(ctx: &Ctx, authors: &[&AuthorRef]) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// The node of the author, if the memory has one.
+pub fn known(txn: &dyn ReadTxn, a: &AuthorRef) -> Result<Option<NodeRid>, ApiError> {
+    if let Some(i) = &a.identity {
+        return Ok(txn.node_by_identity(i)?.map(|n| n.rid));
+    }
+    let key = name_key(&a.name);
+    let mut same = txn.nodes_by_key(std::slice::from_ref(&key))?;
+    same.retain(|n| n.name_key == key && n.kind == a.kind && !n.is_self);
+    Ok(if same.len() == 1 { Some(same.remove(0).rid) } else { None })
+}
+
 /// In the lane: the node of the author, created when `may_create` and nothing holds the identity.
 pub fn ensure(txn: &mut dyn WriteTxn, a: &AuthorRef, may_create: bool, by: Asserter<'_>, now: Millis) -> Result<Option<NodeRid>, ApiError> {
+    let known = known(txn, a)?;
     match &a.identity {
-        Some(i) => {
-            if let Some(n) = txn.node_by_identity(i)? {
-                return Ok(Some(n.rid));
-            }
-            if !may_create {
-                return Ok(None);
-            }
+        Some(i) if known.is_none() && may_create => {
             let node = create(txn, a.new_id, Some(&a.name), Some(a.kind), &[], Some(i), by, now)?;
             if node.id == a.new_id {
                 created_event(txn, &node, now)?;
@@ -98,15 +104,7 @@ pub fn ensure(txn: &mut dyn WriteTxn, a: &AuthorRef, may_create: bool, by: Asser
             }
             Ok(Some(node.rid))
         }
-        None => {
-            let key = name_key(&a.name);
-            let mut same: Vec<Node> = txn
-                .nodes_by_key(std::slice::from_ref(&key))?
-                .into_iter()
-                .filter(|n| n.name_key == key && n.kind == a.kind && !n.is_self)
-                .collect();
-            Ok(if same.len() == 1 { Some(same.remove(0).rid) } else { None })
-        }
+        _ => Ok(known),
     }
 }
 
