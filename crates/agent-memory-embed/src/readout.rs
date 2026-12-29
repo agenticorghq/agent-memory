@@ -18,8 +18,7 @@ const CURATOR_0_5B_V3: &[u8] = include_bytes!("readout_curator_0_5b_v3.bin");
 /// end, where they are about the next word.
 pub(crate) const LAYERS: usize = 12;
 
-/// How many sentences before a doubtful one are read with it. The stretches that "quoted" is fitted on are about as
-/// long.
+/// How many sentences before a doubtful one are read with it.
 pub(crate) const NEAR: usize = 6;
 
 /// What the model reads first.

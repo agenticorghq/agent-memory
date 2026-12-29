@@ -1,4 +1,4 @@
-# Labelled stretches from the work of an agent: reports, reviews, tickets and logs. Invented; none of them comes
+# Labelled stretches from the work of an agent (reports, reviews, tickets, logs) and long mails. Invented; none of them comes
 # from an evaluation set of this repository. The marks are those of `turns.txt`.
 
 . I checked the failed deployment.

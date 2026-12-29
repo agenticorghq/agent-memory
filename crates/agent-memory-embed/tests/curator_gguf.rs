@@ -155,31 +155,48 @@ fn a_quote_is_found_anywhere_in_a_long_turn() {
 }
 
 /// Of the sentences worth keeping: how many quotes are recognized, and how many of the speaker's own are taken for one.
+/// Everything is read four times: from a user and from an agent, and with quotation marks around each quote and without.
 #[test]
 #[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
 fn quotes_it_was_not_fitted_on() {
     let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
     let curator = LocalSlmCurator::load(&dir, 192, 2).expect("load LocalSlmCurator");
     let text = include_str!("../../../tools/train-keeper/quotes-unseen.txt");
-    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     // [recognized, quotes, taken for one, own]
-    let mut seen = [0; 4];
-    for speaker in ["user", "assistant"] {
+    let count = |part: &str| {
+        let lines: Vec<&str> = part.lines().skip(1).collect();
+        let mut seen = [0; 4];
         for stretch in lines.split(|l| l.is_empty()).filter(|s| !s.is_empty()) {
             let marked: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
-            let said: Vec<Said<'_>> = marked.iter().map(|(_, text)| Said { speaker, text }).collect();
-            let readings = curator.read(&said).unwrap().unwrap();
-            for ((mark, _), r) in marked.iter().zip(readings).filter(|(_, r)| r.keep) {
-                let at = if *mark == "\"" { 0 } else { 2 };
-                seen[at] += usize::from(r.quoted);
-                seen[at + 1] += 1;
+            let quoted = |i: usize| marked.get(i).is_some_and(|m| m.0 == "\"");
+            for (speaker, marks) in [("user", false), ("user", true), ("assistant", false), ("assistant", true)] {
+                let one = |(i, (_, text)): (usize, &(&str, &str))| {
+                    let opens = marks && quoted(i) && (i == 0 || !quoted(i - 1));
+                    let closes = marks && quoted(i) && !quoted(i + 1);
+                    format!("{}{text}{}", if opens { "\"" } else { "" }, if closes { "\"" } else { "" })
+                };
+                let texts: Vec<String> = marked.iter().enumerate().map(one).collect();
+                let said: Vec<Said<'_>> = texts.iter().map(|text| Said { speaker, text }).collect();
+                for (i, r) in curator.read(&said).unwrap().unwrap().iter().enumerate().filter(|(_, r)| r.keep) {
+                    let at = if quoted(i) { 0 } else { 2 };
+                    seen[at] += usize::from(r.quoted);
+                    seen[at + 1] += 1;
+                }
             }
         }
+        seen
+    };
+    for (part, least, most) in text
+        .split("\n## ")
+        .skip(1)
+        .zip([95, 60, 70])
+        .zip([20, 30, 10])
+        .map(|((p, l), m)| (p, l, m))
+    {
+        let [found, quotes, wrong, own] = count(part);
+        eprintln!("{}: {found} of {quotes} quotes, {wrong} of {own} own", part.lines().next().unwrap());
+        assert!(found * 100 >= quotes * least && wrong * 100 <= own * most, "{part}");
     }
-    let [found, quotes, wrong, own] = seen;
-    eprintln!("quotes recognized {found} of {quotes}, own words taken for one {wrong} of {own}");
-    // The read-outs before these: 41 of 107 and 19 of 65.
-    assert!(found * 100 >= quotes * 55 && wrong * 100 <= own * 20, "{seen:?}");
 }
 
 /// Evaluates the pure-Rust CPU quantized GGUF Curator on disjoint held-out scenarios, measuring

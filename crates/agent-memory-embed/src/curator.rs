@@ -505,12 +505,8 @@ impl MemoryCurator for LocalSlmCurator {
                 let doubtful: Vec<usize> = (0..=end).filter(|i| matters(i) && readout.may_be_quoted(&alone[*i])).collect();
                 // Reading a sentence in its place costs as much as reading it alone, so only what is near a doubtful
                 // one is read again.
-                let mut done = 0;
                 for near in doubtful.chunk_by(|a, b| b - a <= readout::NEAR) {
-                    let (first, mut last) = (near[0].max(done), near[near.len() - 1]);
-                    if last < done {
-                        continue;
-                    }
+                    let (first, last) = (near[0], near[near.len() - 1]);
                     let from = first.saturating_sub(readout::NEAR);
                     let mut judge = |last: usize| -> Result<bool, EmbedError> {
                         // The one after it helps to judge.
@@ -524,10 +520,9 @@ impl MemoryCurator for LocalSlmCurator {
                     };
                     // In the middle of a long quote nothing looks like one, so the rest is read as well.
                     if judge(last)? && last < end {
-                        last = end;
-                        judge(last)?;
+                        judge(end)?;
+                        break;
                     }
-                    done = last + 1;
                 }
             }
             Ok(readings)
