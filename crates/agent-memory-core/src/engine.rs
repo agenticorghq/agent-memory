@@ -82,7 +82,7 @@ pub struct EngineConfig {
     /// Whether a fact that an agent stores with `Remember` is put to the curator too, to see which older facts it
     /// ends without repeating them ("he left the bakery"). What a conversation taught always is. Default `false`:
     /// each save would load the curator's model and take it one to three seconds of processor time.
-    /// `auto_curate_writes` includes it.
+    /// `auto_curate_writes` includes it. Off, only one that surely disagrees with another memory is.
     pub check_saved_facts: bool,
     /// Pipeline threads that may embed at once (`embedding.background_threads`, ingestion §3.3).
     pub embed_background_threads: usize,

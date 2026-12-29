@@ -159,8 +159,8 @@ verifier_unload_after_minutes = 15  # Load on the first background check, unload
 mode = "local"
 threads = 1                  # The default. More threads need more processor time for the same work
 auto_curate_writes = false   # true: a `command` or API curator also says what a Remember replaces or contradicts. With `mode = "local"` it does what `check_saved_facts` does
-# check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each
-unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle; 0 = always warm
+# check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each. Off, it is asked only about facts that the verifier is sure disagree with another
+unload_after_minutes = 15    # Load for the first conversation or saved fact it has to read, unload after 15m idle; 0 = always warm
 
 [worker]
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
