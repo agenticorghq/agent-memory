@@ -1,16 +1,16 @@
 use super::*;
 
-/// How many of its content terms a label must share with a candidate.
+/// How many of its content terms a label must share with a candidate to match it.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Words {
-    /// All of them. Without such a candidate the verifier judges the label.
+    /// All of them. If a candidate has only some, the verifier judges the label.
     All,
     /// Two, or its only one: the guess when no verifier runs.
     Two,
 }
 
-/// Matches a label by its words. `None`: it has to be judged by its meaning, because no candidate has all of its words, or, for
-/// [`Words::Two`], because a phrase of at least [`PHRASE_TERMS`] content terms shares too few with any.
+/// Matches a label by its words. `None`: it has to be judged by its meaning, because the closest candidate has only
+/// some of its words, or because a phrase of at least [`PHRASE_TERMS`] content terms has too few of them anywhere.
 pub(super) fn label_match(
     query: &str,
     scoped: &Scoped<'_>,
@@ -23,29 +23,21 @@ pub(super) fn label_match(
         return Some(Decision::Answerable);
     }
     let needed = if words == Words::All { q_terms.len() } else { q_terms.len().min(2) };
-    let mems: Vec<MemRid> = scoped
-        .eligible
-        .iter()
-        .filter(|m| {
-            let mut terms = content_terms(&m.text);
-            if !m.search_extra.is_empty() {
-                terms.extend(content_terms(&m.search_extra));
-            }
-            q_terms.iter().filter(|t| terms.contains(*t)).count() >= needed
-        })
-        .map(|m| m.rid)
-        .collect();
-    let snips: Vec<usize> = snippets
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| {
-            let terms = content_terms(&s.text);
-            q_terms.iter().filter(|t| terms.contains(*t)).count() >= needed
-        })
-        .map(|(i, _)| i)
-        .collect();
+    let mut most = 0;
+    let mut matches = |text: &str, extra: &str| {
+        let mut terms = content_terms(text);
+        if !extra.is_empty() {
+            terms.extend(content_terms(extra));
+        }
+        let shared = q_terms.intersection(&terms).count();
+        most = most.max(shared);
+        shared >= needed
+    };
+    let mems: Vec<MemRid> = scoped.eligible.iter().filter(|m| matches(&m.text, &m.search_extra)).map(|m| m.rid).collect();
+    let snips: Vec<usize> = (0..snippets.len()).filter(|&i| matches(&snippets[i].text, "")).collect();
     if mems.is_empty() && snips.is_empty() {
-        return (words == Words::Two && q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain(AbstainReason::LabelLexicalMiss));
+        let judge = q_terms.len() >= PHRASE_TERMS || (words == Words::All && most > 0);
+        return (!judge).then_some(Decision::Abstain(AbstainReason::LabelLexicalMiss));
     }
     if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
         let matched: HashSet<MemRid> = mems.iter().copied().collect();

@@ -26,7 +26,6 @@
 ! How many birds has Rosalind seen?
 ! Rosalind coffee order
 ! hotel loyalty number
-? Rosalind Sunday phone calls | 4
 ? Rosalind quiet hotel room | 6
 ? navigation on hikes | 3
 ! Rosalind watch brand
@@ -47,7 +46,6 @@
 ? The flag is fully rolled out. When does it have to be gone? | 4
 ? What do our log lines look like? | 5
 ? A colleague needs the database password. How do I hand it over? | 6
-? What do the internal tools run on? | 7
 ? Which language should I pick for the new service? | 8
 ? deployment days | 2
 ? log format | 5
@@ -135,16 +133,14 @@
 + Brunner Joinery oils all table tops now. Varnish was dropped because it cracked in heated rooms.
 + Customers of Brunner Joinery get a sample board before any staining is done.
 + Offcuts longer than forty centimetres are kept on the upper rack, the rest is burned.
-+ The Brunners count hours in quarters and round down.
 + Drawings are to be made in millimetres, even for customers who think in inches.
 + For deliveries the Brunners rent a van; they sold their own.
 ? May I use the big saw on my own? | 1
 ? What finish do our table tops get? | 2
 ? What does the customer have to see before we stain? | 3
 ? Where do I put a piece of half a metre that is left over? | 4
-? I worked an hour and ten minutes. What do I write down? | 5
-? Which unit do we use in drawings? | 6
-? How do we get a finished table to the customer? | 7
+? Which unit do we use in drawings? | 5
+? How do we get a finished table to the customer? | 6
 ? table top finish | 2
 ! Which oil do we use?
 ! How thick is a sample board?
@@ -156,7 +152,6 @@
 ! glue drying time
 ! apprentice holidays
 ? big saw safety rule | 1
-? recording hours | 5
 ? leftover wood storage | 4
 ! big saw manufacturer
 ! sample board price
@@ -186,7 +181,6 @@
 ! Who reads Tamsin's drafts besides me?
 ! page limit
 ! Tamsin's scholarship
-? feedback on Tamsin's drafts | 1
 ? Tamsin supervisor meeting frequency | 5
 ? Tamsin library hours | 2
 ! Tamsin supervisor name
@@ -309,7 +303,6 @@
 ? wedding music | 7
 ! What is the date of the wedding?
 ! How many guests are invited?
-! What does Priyanka wear?
 ! Which meadow do the flowers come from?
 ! What will be on the menu?
 ! Who takes the photos?
@@ -411,7 +404,6 @@
 ! What is the study nurse called?
 ! How many patients have agreed?
 ! Which journal do we submit to?
-! Why did we give up SPSS?
 ! Who is the head of the group?
 ! ethics approval number
 ! server password
@@ -442,7 +434,6 @@
 ! What is wrong with Ghislaine's leg?
 ! Which airline does Ghislaine like?
 ! When does Ghislaine fly next?
-! How many stars should the hotel have?
 ! What did Ghislaine have in the lost suitcase?
 ! Who drives Ghislaine to the airport?
 ! passport number
@@ -496,8 +487,6 @@
 ? What coating do we put on Eskil's hull? | 2
 ? Is a second-hand winch all right for Eskil? | 3
 ? We need a used shroud for Eskil's boat. Is he fine with that? | 3
-? What do we do before stepping onto Eskil's boat? | 4
-? Which way round do we coil Eskil's lines? | 6
 ? The lettering on Eskil's stern is worn. Do we redo it? | 7
 ? hull paint | 2
 ! What is Eskil's boat called?

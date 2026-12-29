@@ -172,8 +172,8 @@ pub(super) fn run(
         return Decision::Abstain(AbstainReason::EntityScopedEmpty).into();
     }
 
-    // Search words that all stand in one memory ("kingfisher", "walnut bench") need no model: they match
-    // directly, and pre-computed `Contradicts` conflicts surface in any language. If a word is missing, that word
+    // Search words need no model when one memory has them all ("kingfisher", "walnut bench"), which also surfaces
+    // pre-computed `Contradicts` conflicts in any language, or when no memory has any. In between, the missing word
     // may be just what is looked for ("walnut bench price"), so the verifier judges them like a question.
     let label = plan.intent == Intent::Label;
     if label {

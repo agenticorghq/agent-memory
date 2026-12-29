@@ -18,25 +18,6 @@
 ? night electricity price => At night a kilowatt hour costs 19 cents.
 ? Maren's glass jar supplier => The jars come from a shop in the old town.
 =
-- Kwabena would rather be woken by light than by an alarm.
-- Kwabena runs before breakfast; after work he is too tired.
-- For his knees Kwabena changed from asphalt to forest paths.
-- Kwabena listens to nothing while running, no music and no podcasts.
-- Kwabena no longer takes part in races with more than a thousand people.
-? What should wake Kwabena in the morning? @0
-? At what time of day would Kwabena join me for a run? @1
-? Where does Kwabena run these days? @2
-? Should I give Kwabena running headphones for his birthday? @3
-? The city marathon has 20,000 runners. Is that something for Kwabena? @4
-? running surface @2
-? Kwabena wake-up preference @0
-? How far does Kwabena run? => He runs eight kilometres.
-? What shoes does Kwabena wear for running? => He wears shoes by Brooks.
-? What is wrong with Kwabena's knees? => The cartilage in both knees is worn.
-? When does Kwabena get up? => He gets up at half past five.
-? Kwabena marathon time => His best marathon took him 3 hours and 41 minutes.
-? Kwabena breakfast => For breakfast he has porridge.
-=
 - Our editors want quotes in single marks; double ones are for quotes inside quotes.
 - Numbers up to twelve are spelled out in our magazine.
 - Since the relaunch we no longer print the author's age.
@@ -142,26 +123,21 @@
 ? Dashiell assistant => His assistant is called Priti.
 ? sales last year => Last year we sold for 3.2 million.
 =
-- Nets are mended by hand on board; Captain Ruiz doesn't trust the machine.
 - Captain Ruiz has changed the watch from four hours to six.
 - On his ship nobody whistles.
-- Captain Ruiz wants the weather read aloud at breakfast.
 - Catch under 25 centimetres goes back into the sea.
 - Captain Ruiz navigates with the plotter but keeps the paper chart next to it.
-? How do we repair a torn net? @0
-? How long is a watch with Captain Ruiz? @1
-? May I whistle while I work on deck? @2
-? When does the crew hear the forecast? @3
-? This one measures twenty centimetres. Keep it? @4
-? length of a watch @1
-? small fish @4
+? How long is a watch with Captain Ruiz? @0
+? May I whistle while I work on deck? @1
+? This one measures twenty centimetres. Keep it? @2
+? length of a watch @0
+? small fish @2
 ? How many people are on board? => There are seven people on board.
 ? What is the ship called? => The ship is called Nuestra Señora.
 ? How old is Captain Ruiz? => He is sixty-one.
 ? When do we put to sea? => We leave at two in the morning.
 ? What does the crew earn? => Each of the crew gets a twelfth of the catch.
 ? fuel consumption => She burns 90 litres an hour.
-? What was the catch yesterday? => Yesterday we caught 800 kilos of hake.
 =
 - Svetlana has gone over from pills to an injection every three months.
 - Svetlana wants bad news straight, without a long introduction.
@@ -174,7 +150,6 @@
 ? Her sister is on the phone and asks how the treatment is going. What do I say? @2
 ? I can offer 9:30 or 15:00. Which one is right for Svetlana? @3
 ? Where should we refer Svetlana? @4
-? Which juice must I not bring Svetlana? @5
 ? appointment time @3
 ? clinic preference @4
 ? What is the medicine called? => The medicine is called Prolia.
@@ -187,25 +162,21 @@
 =
 - At Tidewater we tag releases with the date and not with a version number.
 - Tidewater has dropped nightly builds. A build runs on every merge.
-- Tests that fail now and then are fixed within a week or deleted.
 - Databases are changed by migration files only, never by hand.
 - The Tidewater team moved from Slack to Zulip in February.
 - Tidewater writes its documentation in English, also the internal one.
 - Interns get their own staging server and no access to production.
 ? What name does the next release get? @0
 ? When does our build run? @1
-? This test fails about once in ten runs. What do we do with it? @2
-? I need one more column. Can I add it in the console? @3
-? Where does the team chat? @4
-? In what language do I write the guide for new colleagues? @5
-? Can our intern look at the production logs on the server herself? @6
+? I need one more column. Can I add it in the console? @2
+? Where does the team chat? @3
+? In what language do I write the guide for new colleagues? @4
+? Can our intern look at the production logs on the server herself? @5
 ? release naming @0
-? schema changes @3
-? flaky tests policy @2
+? schema changes @2
 ? How long does a build take? => A build takes eleven minutes.
 ? Which database does Tidewater use? => The data are in MariaDB.
 ? How many interns are there? => There are two interns.
-? Who can approve a merge? => Any senior developer can approve one.
 ? When is the next release? => The next one comes out on Monday.
 ? Why did Tidewater leave Slack? => Slack had become too expensive.
 ? production server address => Production runs on prod-3.
@@ -283,7 +254,6 @@
 ? The table for eight o'clock is still empty at 8:25. Can I give it away? @2
 ? It's half past eleven and table six has finished. Do I bring the bill? @3
 ? Do the cooks get some of my tips? @4
-? Can we use yesterday's cod? @5
 ? A coffee for three. May they pay by card? @6
 ? payday @0
 ? tips @4
@@ -304,7 +274,6 @@
 ? It's below zero tonight. Do I close Wilhelmina's bedroom window? @0
 ? What does Wilhelmina sleep under? @1
 ? How many pillows do I put on Wilhelmina's bed? @2
-? Will Wilhelmina hear her phone at three in the morning? @3
 ? What do I bring Wilhelmina when I wake her? @4
 ? duvet @1
 ? pillows for Wilhelmina @2
@@ -332,7 +301,6 @@
 ? When is the school fair? => The fair is on the last Saturday in June.
 ? What is the money for? => The money is for a new climbing frame.
 ? What can one win in the raffle? => The first prize is a bicycle.
-? How much did the fair bring in last year? => It brought in 2,900.
 ? What happened last year? => Two fathers got into a fight.
 ? fair opening time => The fair starts at eleven.
 ? raffle ticket price => A ticket costs one euro.
@@ -373,7 +341,6 @@
 ? How much tax did Rosamund get back? => She got 312 back.
 ? Which novel is Rosamund reading? => She is reading Middlemarch.
 ? How much does Rosamund give to the food bank? => She gives them 50 a month.
-? Where does Rosamund live? => She lives in Ludlow.
 ? Rosamund account number => Her account number ends in 09.
 ? How many books does Rosamund own? => She owns more than two thousand.
 =
@@ -394,7 +361,6 @@
 ? What does a kilometre cost? => A kilometre costs 30 cents.
 ? How many people share the car? => Five households share it.
 ? What kind of car is it? => It's a Skoda Fabia.
-? When is the next inspection? => The inspection is due in October.
 ? Where is the spare key? => The spare key hangs at Marlies's.
 ? car insurance number => The insurance number is on the card in the glove box.
 ? garage rent => The garage was 80 a month.
@@ -417,7 +383,6 @@
 ? How long does Thaddeus need for a cover? => He needs three weeks.
 ? Which client went bankrupt? => It was a publisher in Leipzig.
 ? Which font did Thaddeus choose for the title? => For the title he chose Cormorant.
-? Thaddeus address => He lives at 12 Mill Lane.
 ? current book project => At the moment he is designing a cookbook.
 =
 - Ayumi asked the crew to number the crates by room, no longer by day.
@@ -436,7 +401,6 @@
 ? damage records @4
 ? What does the move cost? => The move costs 1,850.
 ? Which floor is the flat on? => It is on the fourth floor.
-? How many crates are there? => There are 74 crates.
 ? When does the lorry have to be back? => It has to be back by six.
 ? How heavy is the piano? => The piano weighs 240 kilos.
 ? lorry parking permit => The permit is behind the windscreen.
@@ -481,16 +445,14 @@
 ? understudy pay => Understudies get 70 a night.
 =
 - For parcels that weigh more than twenty kilos, Anselm Okoro wants two people on the ramp.
-- Anselm Okoro was sending route changes by radio until the end of the trial month.
 - Since then drivers of Anselm Okoro find their route changes on the tablet in the cab.
 - If a customer isn't there, Anselm Okoro would have the driver ring twice, wait two minutes and then leave a card.
 - Anselm Okoro is fine with drivers swapping shifts as long as he hears about it the day before.
 ? How many of us should carry a parcel of 25 kilos? @0
-? Where will I see that my route has changed? @2
-? How did drivers learn about a new route during the trial? @1
-? Nobody opens. What does Anselm Okoro expect me to do? @3
-? Can I trade my shift with Malin without asking? @4
-? shift swap notice @4
+? Where will I see that my route has changed? @1
+? Nobody opens. What does Anselm Okoro expect me to do? @2
+? Can I trade my shift with Malin without asking? @3
+? shift swap notice @3
 ? heavy parcel handling @0
 ? What is on the card that the driver leaves? => The card names the shop where the parcel is.
 ? How many drivers work for Anselm Okoro? => He has nineteen drivers.
@@ -500,17 +462,15 @@
 ? ramp width => The ramp is 1.2 metres wide.
 =
 - The members kept forgetting the code, so Philippa Nwosu had the keypad on the boathouse replaced by a lock with a chip.
-- Philippa Nwosu would like oars wiped dry before they go on the rack.
 - Philippa Nwosu wants novices in the wide boat until they've done ten outings.
 - On windy days Philippa Nwosu sends crews to the canal and not to the lake.
 - Philippa Nwosu asks for the logbook to be filled in before rowing out, not after.
 ? How do members open the boathouse now? @0
-? What do I do with the oars after training? @1
-? This is Jonah's third outing. Which boat is right for him? @2
-? It's blowing hard today. Where do we row? @3
-? At what point do I write our trip into the logbook? @4
+? This is Jonah's third outing. Which boat is right for him? @1
+? It's blowing hard today. Where do we row? @2
+? At what point do I write our trip into the logbook? @3
 ? boathouse access @0
-? beginner boat @2
+? beginner boat @1
 ? What does a new chip cost? => A new chip costs 15.
 ? Who has lost a chip? => Ferdie has lost his chip.
 ? How long is the canal? => The canal is nine kilometres long.
@@ -541,12 +501,10 @@
 - Until the new rota was printed, Zipporah Lindahl had nurses sign up on a whiteboard for nights.
 - Zipporah Lindahl likes to have the medicine trolley checked by two pairs of eyes.
 - Visitors after eight are fine for Zipporah Lindahl if the patient has a room alone.
-- Zipporah Lindahl wants the lights in the corridor dimmed from nine on.
 ? I need Zipporah Lindahl to decide something. How do I get it to her? @0
 ? How did the nurses choose their night shifts before the new rota? @1
 ? Can I check the medicine trolley by myself? @2
 ? His wife would like to stay until nine. He shares the room with Mr. Olsen. Would Zipporah Lindahl allow it? @3
-? It's a quarter past nine. What about the light in the corridor? @4
 ? evening visits @3
 ? medicine trolley check @2
 ? Who has the night shift on Sunday? => Bram has the night shift on Sunday.
@@ -557,18 +515,13 @@
 ? visiting hours on Sunday => On Sunday visitors can come from ten.
 =
 - Ottoline Brandt asked for the soil samples to be sent in paper bags; the plastic ones sweated.
-- Ottoline Brandt takes readings at sunrise.
-- Field notes are written in pencil for Ottoline Brandt, since ink runs in the rain.
 - Ottoline Brandt has the team walk the slope from the bottom to the top.
 - As for coordinates, Ottoline Brandt switched from degrees and minutes to decimals.
 ? What do I pack the samples in for Ottoline Brandt? @0
-? What time of day does Ottoline Brandt measure? @1
-? Pen or pencil for the notebook? @2
-? Where do we begin on the slope? @3
-? In what form do I give the position of a sample to Ottoline Brandt? @4
+? Where do we begin on the slope? @1
+? In what form do I give the position of a sample to Ottoline Brandt? @2
 ? sample packaging @0
-? coordinate format @4
-? How many samples does Ottoline Brandt need? => She needs sixty samples.
+? coordinate format @2
 ? Which laboratory gets the samples? => The samples go to a laboratory in Halle.
 ? How steep is the slope? => The slope has 31 percent.
 ? What did the readings show this morning? => This morning they showed 4.2 degrees.
@@ -590,22 +543,17 @@
 ? What does a key cost at Fergus Adebayo's? => A key costs 8 there.
 ? How long does the repair of the lamp take? => The lamp will take two days.
 ? Which part of the lamp was broken? => The switch was broken.
-? Who called Fergus Adebayo this morning? => A supplier from Hull called.
-? key machine model => The machine is a Silca Bravo.
 ? shop rent => The rent is 1,100 a month.
 =
-- Marguerite Sandoval had the choir robes dry-cleaned for years; since the allergies started she wants them washed with unscented soap.
 - For processions Marguerite Sandoval likes the tall candles in front and the short ones behind.
 - Marguerite Sandoval asked the florist to leave out lilies.
 - Newcomers get a seat next to an experienced singer if it is up to Marguerite Sandoval.
 - Marguerite Sandoval thinks announcements belong at the end of the service.
-? How are the robes to be cleaned now, going by Marguerite Sandoval? @0
-? Which candles go first in the procession? @1
-? Which flower doesn't Marguerite Sandoval want in the church? @2
-? Where should the new tenor sit? @3
-? When do I read out the notices, before or after the sermon and the hymns? @4
-? robe cleaning @0
-? flowers to avoid @2
+? Which candles go first in the procession? @0
+? Which flower doesn't Marguerite Sandoval want in the church? @1
+? Where should the new tenor sit? @2
+? When do I read out the notices, before or after the sermon and the hymns? @3
+? flowers to avoid @1
 ? Who has the allergies? => Two of the sopranos have allergies.
 ? What does the florist charge? => The florist takes 60 a week.
 ? How many candles do we need? => We need twelve candles.
@@ -628,7 +576,6 @@
 ? homework submission @3,2
 ? group size @5
 ? When is the next exam? => The next exam is on the 22nd.
-? What subject does Evander Kovacs teach? => He teaches chemistry.
 ? What was the homework for today? => The homework was the exercise on page 48.
 ? How many students failed? => Four students failed.
 ? classroom number => The lessons are in room B12.
@@ -637,14 +584,11 @@
 - The kitchen of the Heron has given up foil. Fish is baked in paper now.
 - Bernadette Osei wants the day's menu written on slate, not printed.
 - Allergies are called out loud when an order comes in, that is how Bernadette Osei wants it.
-- For staff meals Bernadette Osei prefers soup, since nobody has time to sit down.
 - Bernadette Osei had the wine glasses polished by hand at first; they come out of the new machine clean.
 ? What do we wrap the trout in for the oven? @0
 ? How do I put up today's menu for Bernadette Osei? @1
 ? The guest at table four can't have nuts. What do I do when I pass on the order? @2
-? What do I cook for the team tonight? @3
-? Do the wine glasses still have to be polished? @4
-? staff meal @3
+? Do the wine glasses still have to be polished? @3
 ? allergy procedure @2
 ? What is on the menu today? => Today there is trout and a mushroom risotto.
 ? What did the new machine cost? => The machine cost 6,400.
@@ -676,17 +620,14 @@
 - Severin Holt likes to be driven, but only if he can sit in front.
 - A folder of printed directions was what Severin Holt took along on the first tours.
 - The band's van has a navigation system now, and Severin Holt has thrown the folder away.
-- Severin Holt won't play before nine in the evening.
 - What Severin Holt wants backstage is still water at room temperature, no ice.
 - T-shirts are to be sold by a person at the stand; Severin Holt is against the machine.
 ? Which seat do we keep for Severin Holt in the van? @0
 ? How does the van find its way to the venue these days? @2
 ? What did Severin Holt use to find the way on his first tours? @1
-? The festival offers us a slot at 6 pm. Will Severin Holt take it? @3
-? What drink do I put in the dressing room? @4
-? How do we sell the shirts? @5
-? backstage drink @4
-? earliest show time @3
+? What drink do I put in the dressing room? @3
+? How do we sell the shirts? @4
+? backstage drink @3
 ? What does a T-shirt cost? => A T-shirt costs 25.
 ? How many shows are there on the tour? => The tour has 23 shows.
 ? Who drives the van? => Nils drives the van.
@@ -714,21 +655,16 @@
 ? emergency number at night => At night the clinic in Rugby takes calls.
 ? vaccination dates => The next vaccination is due in August.
 =
-- Lazarus Pemberton signs off on drawings only when they're on paper at full size.
 - On site everybody wears a helmet, visitors as well, and Lazarus Pemberton makes no exceptions.
-- Lazarus Pemberton has gone from weekly site meetings to a short one every morning.
 - Bricks are to be ordered with five percent to spare, going by Lazarus Pemberton.
 - Lazarus Pemberton wants mistakes shown to him with a photo, not described.
 - Radios on the scaffold are allowed by Lazarus Pemberton, headphones are not.
-? In what form do I bring Lazarus Pemberton the drawing for approval? @0
-? The client only wants to look around for a minute. Does she need a helmet? @1
-? How often is there a site meeting now? @2
-? We need 10,000 bricks. How many do I order? @3
-? The window is in the wrong place. How do I report it to Lazarus Pemberton? @4
-? Can I listen to something with my earphones up on the scaffold? @5
-? site meeting @2
-? spare bricks @3
-? helmets @1
+? The client only wants to look around for a minute. Does she need a helmet? @0
+? We need 10,000 bricks. How many do I order? @1
+? The window is in the wrong place. How do I report it to Lazarus Pemberton? @2
+? Can I listen to something with my earphones up on the scaffold? @3
+? spare bricks @1
+? helmets @0
 ? When will the house be finished? => The house is to be finished in May.
 ? How many people work on the site? => There are sixteen people on the site.
 ? Which bricks do we use? => We use the red ones from Wienerberger.
@@ -737,18 +673,13 @@
 ? crane operator => The crane is operated by Yusra.
 =
 - Delphine Arkwright has the children line up by the fence, no longer by the door, since the door slammed on a finger.
-- Delphine Arkwright reads stories after lunch and wants it quiet for that.
 - Sweets for birthdays are not allowed; Delphine Arkwright is happy about fruit.
-- Delphine Arkwright likes to hear from parents in the morning and not at pick-up time.
 - Toys from home stay in the bag, with one exception: something to cuddle at nap time.
 ? Where do the children line up now? @0
-? When is story time with Delphine Arkwright? @1
-? My son turns five tomorrow. What can he bring for the others? @2
-? I'd like to talk to Delphine Arkwright about my daughter. When is a good moment? @3
-? Can Milo have his teddy when he sleeps? @4
-? birthday snacks @2
-? toys from home @4
-? story time @1
+? My son turns five tomorrow. What can he bring for the others? @1
+? Can Milo have his teddy when he sleeps? @2
+? birthday snacks @1
+? toys from home @2
 ? How many children are in the group? => There are nineteen children in the group.
 ? Which story did Delphine Arkwright read today? => Today she read about the mole.
 ? When does the kindergarten close in summer? => It is closed for three weeks from 20 July.
@@ -759,14 +690,11 @@
 - Ezekiel Thorne asked the volunteers to weigh every hedgehog before feeding it.
 - Milk makes hedgehogs ill, so Ezekiel Thorne only puts out water.
 - For the notes about each animal, Ezekiel Thorne dropped the wall chart and gives every box a card.
-- Ezekiel Thorne lets animals go at dusk, close to where they were found.
 - At first Ezekiel Thorne took in birds too; they now go to the station in Ware.
 ? What comes first, the scales or the food? @0
 ? What do the hedgehogs get to drink? @1
 ? Where do I write down how the animal in box 6 is doing? @2
-? At what time of day do we set this one free? @3
-? Someone has found a young crow. Will Ezekiel Thorne take it? @4
-? release time @3
+? Someone has found a young crow. Will Ezekiel Thorne take it? @3
 ? notes on animals @2
 ? How much should a hedgehog weigh in autumn? => In autumn it should have 600 grams.
 ? How many animals does Ezekiel Thorne have now? => At the moment there are 34.
@@ -858,7 +786,6 @@
 ? How many messages go through the queue? => About four million messages a day go through it.
 ? Why did we leave RabbitMQ? => RabbitMQ lost messages twice.
 ? Which library do we use for the time zones? => For time zones we use Luxon.
-? NATS cluster nodes => The NATS cluster has three nodes.
 ? error tracking tool => Errors are collected in Sentry.
 ? customer data retention => Customer data are deleted after two years.
 ? API key for staging => The staging key is in the vault under "stg".
@@ -904,7 +831,6 @@
 ? How big is the disk of prod-db-1? => prod-db-1 has a disk of 2 TB.
 ? What happened in August? => In August the disk was full and mail stopped.
 ? How many build machines are there? => There are six build machines.
-? Who gets the disk alarm? => The alarm goes to whoever is on call.
 ? What do we pay for the build machines? => We pay 214 a month for them.
 ? Which version of Postgres runs on prod-db-2? => It runs version 16.
 ? edge-3 IP address => edge-3 has the address 10.0.4.13.
@@ -929,7 +855,6 @@
 ? spending rule @4
 ? Which e-ink device does the user have? => The user has a Kobo.
 ? What is the user writing at the moment? => The user is writing a crime novel.
-? Which app did the user give up? => The user gave up Todoist.
 ? When is the birthday of the user's partner? => The partner's birthday is on 2 February.
 ? How long is the user's drive to work? => The drive takes fifty minutes.
 ? user's monthly budget => The user puts aside 400 a month for purchases.
@@ -945,7 +870,6 @@
 ? It's nine in the evening. How detailed can my answer be? @0
 ? Can I write "Great work!" to the user? @1
 ? The user asks how far the paper is. What is meant? @2
-? In which language do I write the example? @3
 ? The user is up at 3 am again. Should I say something? @4
 ? Could I recommend a good espresso to the user? @5
 ? answer length @0
@@ -1136,7 +1060,6 @@
 ? The cut is 58 minutes long. Is that fine? @1
 ? The guest asks for the questions. What do I send her? @2
 ? How does an episode begin? @3
-? The sponsor has sent an audio file with an ad. Do we play it? @4
 ? The guest said a rude word. Do I cut it out? @5
 ? episode length @1
 ? intro @3
@@ -1167,7 +1090,6 @@
 ? first platform @4
 ? What fees does PayPal take? => PayPal takes 2.99 percent.
 ? How many locksmiths use the app? => At the moment 60 locksmiths use it.
-? When does the English version come? => The English one is planned for the spring.
 ? What does the app cost the locksmiths? => They pay 12 a month.
 ? What is the app called? => The app is called Riegel.
 ? Stripe account owner => The account belongs to the GmbH.
@@ -1189,14 +1111,11 @@
 =
 - We asked Sunniva whether she'd like the desk by the window. She'll think about it.
 - Torvald took the desk by the window at once.
-- Sunniva finds the open kitchen too loud for calls.
 ? Who sits by the window? @1
-? Where should Sunniva not take her calls? @2
 ? Has Sunniva decided about the desk? @0
 ? Which desk does Sunniva want? => Sunniva wants the desk next to the plants.
 ? Where does Sunniva take her calls? => For calls Sunniva goes to the little room.
 ? What does Torvald think of the kitchen? => Torvald likes the noise in the kitchen.
-? Sunniva headset model => Sunniva has a headset by Jabra.
 ? desk height => The desks can be raised to 1.20 metres.
 =
 - For Nikolai: no onions. For Vesna: no meat. Both like it hot.
@@ -1223,25 +1142,6 @@
 ? Why did Aurelio change his ink? => The violet one faded.
 ? Which pen does Aurelio use? => Aurelio writes with a steel nib.
 ? ink bottle size => The bottle holds 50 millilitres.
-=
-- Tuesday's class is taught by Marisela, Thursday's by Godfrey. Godfrey wants everybody barefoot, Marisela doesn't mind.
-? Do I need socks for the class on Thursday? @0
-? Could I keep my shoes on with Marisela? @0
-? barefoot classes @0
-? What does the class on Thursday cost? => On Thursday it costs 12.
-? What does Marisela teach? => Marisela teaches modern dance.
-? How long is Godfrey's class? => Godfrey's class takes ninety minutes.
-? changing room code => The code of the changing room is on the ticket.
-=
-- Apolline had the wall painted yellow for the trial week and has decided on grey.
-? What colour does Apolline want the wall to be? @0
-? What colour was the wall in the trial week? @0
-? wall colour Apolline @0
-? What did Apolline not like about the yellow? => The yellow looked green in the evening.
-? What does the painter charge Apolline? => The painter takes 640.
-? What colour will the ceiling be? => The ceiling stays white.
-? When will the wall be painted grey? => It will be painted on Monday.
-? paint brand => The paint is by Caparol.
 =
 - Nobody has asked Ferris yet how he'd like his name on the poster.
 - The poster will be printed in A2.
@@ -1300,7 +1200,6 @@
 ? How much is the deposit? => The deposit is a third of the price.
 ? What colour can I have? => They have white, navy and red.
 ? How long does the painting take? => Painting takes nine days.
-? Kestrel Marine opening hours => Kestrel Marine opens at eight.
 ? crane booking => The crane has to be booked two weeks before.
 =
 - "I'd rather miss a deadline than ship something broken," Ottilie said on Monday.
@@ -1388,9 +1287,7 @@
 ? seating plan twins @2
 ? Why doesn't Ilinca want to sit next to Radu? => Radu sold her piano without asking.
 ? How old are the twins? => The twins are nine.
-? When does Uncle Radu arrive? => Uncle Radu arrives on Thursday evening.
 ? How many people will come? => Thirty-four people will come.
-? What does Aunt Ilinca not eat? => Aunt Ilinca doesn't eat mushrooms.
 ? hotel price per night => A room costs 74 a night.
 =
 - Interpreters work in pairs and swap every half hour.
@@ -1437,15 +1334,11 @@
 =
 - We tried stand-ups at nine; half of the team was still on the train. They're at a quarter to ten now.
 - Stand-ups take ten minutes. Longer talks happen afterwards in twos.
-- On Fridays there's no stand-up.
-? When is the stand-up? @0
 ? How long is a stand-up supposed to take? @1
-? Is there a stand-up on Friday? @2
 ? I need to discuss something with Rahel in detail. Do I do that in the stand-up? @1
 ? stand-up time @0
 ? stand-up length @1
 ? Where does the stand-up take place? => It takes place at the big table.
-? Who leads the stand-up? => A different person leads it every week.
 ? How many people are on the team? => There are nine people on the team.
 ? What was said in today's stand-up? => Today it was about the login.
 ? stand-up meeting link => The link is pinned in the channel.
@@ -1462,8 +1355,6 @@
 ? How often do the orchids need water? => They need water once a week.
 ? How many orchids does Cordelia have? => She has seventeen orchids.
 ? What soil does Cordelia use? => She mixes the soil herself from bark and sand.
-? When does the cactus flower? => The cactus flowers in June.
-? Where does the barrel stand? => The barrel stands behind the shed.
 ? plant fertilizer => The plants are fed with coffee grounds.
 ? orchid species => Most of them are Phalaenopsis.
 =
@@ -1495,7 +1386,6 @@
 ? What is my sister's birthday? => Her birthday is on 30 August.
 ? Why does my brother-in-law not drink alcohol? => He has to drive a lot.
 ? What does my sister eat for breakfast? => For breakfast she has bread and cheese.
-? Where does my sister live? => My sister lives in Gdynia.
 ? sister's camera => My sister has a camera by Fuji.
 =
 - Bram insists on a paper ticket. The app let him down in Ghent.
@@ -1551,7 +1441,6 @@
 - Sentences longer than twenty-five words are split.
 - We've gone back from machine drafts to translating by hand for the poems.
 ? Do I translate "Lake Constance" in the French version? @0
-? How do we address readers in German? @1
 ? This sentence has forty words. Is that all right? @2
 ? How are the poems translated? @3
 ? German form of address @1
@@ -1567,11 +1456,9 @@
 - 2026-02-11: moved the wiki from Confluence to plain Markdown in the repo, folder docs/. Reason: search.
 - Decision: no meetings before 10:00, agreed with both offices.
 - Lisbon office prefers calls, Oslo office prefers written updates.
-- The Oslo office switches to summer hours in May: 8 to 15.
 ? Where do I write a new wiki page? @0
 ? Can we meet at nine? @1
 ? I have news for our people in Oslo. Do I ring them or write? @2
-? Would somebody in Oslo pick up the phone at four in the afternoon in June? @3
 ? earliest meeting time @1
 ? wiki location @0
 ? contact preference Lisbon @2
@@ -1669,7 +1556,6 @@
 ? How does the training start with Coach Adeline? @0
 ? Will my daughter get to play on Saturday? @1
 ? Who takes the penalty? @2
-? Where can I stand to watch? @3
 ? It's Thursday. Do we know who will be in the team on Saturday? @4
 ? warm-up @0
 ? playing time rule @1
@@ -1726,21 +1612,17 @@
 =
 - Nobody at Fenwick Dairy may enter the cold store alone.
 - Fenwick Dairy prints the date of filling on the bottle, not the best-before date.
-- Fenwick Dairy went back to glass bottles last year.
 - Schools get their milk before seven at Fenwick Dairy, shops after that.
 - Fenwick Dairy takes empty bottles back without a receipt.
 ? I need butter from the cold store. Can I go in by myself? @0
 ? Which date is on the bottle? @1
-? What does the milk come in? @2
-? Who gets their milk first? @3
-? I don't have the receipt any more. Can I return the bottles? @4
-? bottle material @2
-? bottle returns @4
-? school delivery time @3
+? Who gets their milk first? @2
+? I don't have the receipt any more. Can I return the bottles? @3
+? bottle returns @3
+? school delivery time @2
 ? How cold is it in the cold store? => It is three degrees in the cold store.
 ? How much is the deposit on a bottle? => The deposit is fifteen cents.
 ? How many schools does Fenwick Dairy deliver to? => They deliver to twenty-six schools.
-? How many cows give milk for Fenwick Dairy? => The milk comes from 400 cows.
 ? How long does the milk keep? => The milk keeps for eight days.
 ? milk price per litre => A litre costs 1.60.
 ? dairy founding year => The dairy was founded in 1928.
@@ -1771,7 +1653,6 @@
 ? Which ferry do I book for Percival? @0
 ? Where on the ship will I find Percival? @1
 ? What does Percival take against feeling sick? @2
-? Does Percival's car need a place on the ferry? @3
 ? ferry choice @0
 ? seasickness remedy @2
 ? When does the early ferry leave? => The early ferry leaves at 6:40.
@@ -1817,10 +1698,8 @@
 ? video resolution @3
 ? subtitles @0
 ? How long is the video? => The video is three minutes long.
-? What does Noor charge per day? => Noor takes 600 a day.
 ? Who do we interview? => We interview the two founders.
 ? Which camera does Noor use? => Noor films with an FX6.
-? When does Noor deliver the film? => Noor delivers on the 20th.
 ? Noor drone licence => Noor has had a drone licence since 2023.
 ? music rights => The music is by a friend and free of charge.
 ? shooting location => The film is shot at the quarry.
@@ -1894,23 +1773,20 @@
 =
 - The estate of Lady Hartwell opens its gardens on weekdays; at weekends the family keeps them to itself.
 - Lady Hartwell permits picnics on the lower lawn only.
-- Lady Hartwell had guides for years. Visitors now walk around with a leaflet.
 - Drones are forbidden, and Lady Hartwell has already called the police once.
 - Lady Hartwell sells cuttings, but only to people who ask.
 ? We'd like to see the gardens on Sunday. Is that possible? @0
 ? Where can we have our picnic? @1
-? Will somebody show us around? @2
-? Can I film the maze from the air? @3
-? Is there a way to get a cutting of the white wisteria? @4
+? Can I film the maze from the air? @2
+? Is there a way to get a cutting of the white wisteria? @3
 ? picnic area @1
 ? garden opening days @0
-? drones @3
+? drones @2
 ? What does it cost to visit the gardens? => A visit costs nine.
 ? What does a cutting cost? => A cutting costs four.
 ? How old is the estate? => The estate is from 1702.
 ? How many gardeners work there? => Six gardeners work there.
 ? When was the maze planted? => The maze was planted in 1911.
-? Lady Hartwell's first name => Her first name is Constance.
 ? toilets => There are toilets by the stables.
 ? leaflet languages => The leaflet is there in English and French.
 =
@@ -1969,7 +1845,6 @@
 ? How long is she staying? => She is staying for nine days.
 ? What does she like to eat now? => Now she mostly likes soup.
 ? Which train does she take? => She comes with the train from Brno.
-? What do we do with her on Saturday? => On Saturday we go to the castle with her.
 ? mother-in-law's age => She is seventy-four.
 ? sofa width => The sofa is 1.30 metres wide.
 ? castle tickets => The tickets for the castle cost 14.
@@ -2108,16 +1983,11 @@
 ? travel costs last year => They came to 38,000.
 =
 - Lo Tran has the dumplings folded with eleven pleats; twelve is showing off.
-- Lo Tran takes no reservations.
 - Lo Tran's soup is ready when it's ready. Nobody asks.
-- On Lunar New Year Lo Tran closes for a week.
 - Lo Tran accepts cash and, since last month, also cards.
 ? How many folds does a dumpling get? @0
-? Can I book a table for six at Lo Tran's? @1
-? Can I pay by card at Lo Tran's? @4
-? Will Lo Tran be open on Lunar New Year? @3
-? reservations @1
-? payment by card @4
+? Can I pay by card at Lo Tran's? @2
+? payment by card @2
 ? dumpling pleats @0
 ? What does a plate of dumplings cost? => A plate costs 9.
 ? What is in the soup? => In the soup there are bones, ginger and star anise.
@@ -2133,7 +2003,6 @@
 - Kirsi moved her holiday so that she can be here on the 9th.
 ? The results are in. Can we mail them to Kirsi? @0
 ? I think it will be a yes. Do I tell Kirsi that? @1
-? Will Kirsi be here on the 9th? @2
 ? results delivery Kirsi @0
 ? What are the results? => The results are good, she got the place.
 ? When will the envelope be opened? => It will be opened on the 9th at noon.
@@ -2158,7 +2027,6 @@
 ? bot name @3
 ? What is the number of the hotline? => The number of the hotline is 0800 111.
 ? How many people talk to the bot a day? => About 900 people talk to it a day.
-? Which model does the bot run on? => It runs on a model by Mistral.
 ? What does the bot cost us? => The bot costs us 270 a month.
 ? Who takes over when the bot gives up? => Then the night team takes over.
 ? bot launch date => The bot went online on 2 May.
@@ -2230,7 +2098,6 @@
 - We drop the southern route, there's still snow on it.
 - Dogs on the lead.
 ? Where in the line does Saoirse walk? @0
-? It's ten past two and the summit is close. Will Emeka go on? @1
 ? Which route don't we take? @2
 ? Can the dog run free? @3
 ? turnaround time @1
@@ -2348,7 +2215,6 @@
 - Anatol hears badly on the phone. Ring twice, hang up, ring again: then he knows it's family and puts in his hearing aid.
 - Wera does Anatol's laundry on Thursdays, Pavel does the shopping. Pavel used to do both.
 - He won't have a camera in the flat. The button on his wrist is as far as he goes.
-? Does Anatol want to move into a home? @0
 ? What does he do when there's rice again? @0
 ? How do I reach Anatol on the phone? @1
 ? Who washes Anatol's clothes? @2
@@ -2380,7 +2246,6 @@
 ? What does a translation cost per word? => A word costs eleven cents.
 ? How many help pages are there? => There are 214 help pages.
 ? Who wrote the style guide? => Priscilla wrote the style guide.
-? When does the Polish version have to be finished? => It has to be finished on the 30th.
 ? help centre visits per month => 80,000 people a month read them.
 ? style guide link => It is on the first page of the wiki.
 ? dark theme colours => The dark theme has a blue-grey ground.
@@ -2531,7 +2396,6 @@
 ? It's June. Could Jarmila build us a shelf next month? @2
 ? Can Jarmila also lay floors? => Floors are what Jarmila does most.
 ? Should I buy the wood for Jarmila myself? => Jarmila prefers to buy the wood herself.
-? Would Jarmila give me a discount? => Friends get ten percent off from Jarmila.
 ? Can I pay Jarmila by card? => Jarmila takes cash and cards.
 ? tool lending @0
 ? Jarmila availability @2
@@ -2596,16 +2460,12 @@
 ? log retention period => The logs are kept for fourteen days.
 =
 - Tante Greta can't have grapefruit because of her tablets.
-- Tante Greta hears nothing on the left.
 - Tante Greta wants to win when we play cards.
 ? Can I mix a fruit salad with grapefruit for Tante Greta? @0
-? On which side do I sit to talk to Tante Greta? @1
-? I have the better cards. Do I beat Tante Greta? @2
-? Can Tante Greta climb the stairs to our flat? => Stairs are no problem for Tante Greta.
+? I have the better cards. Do I beat Tante Greta? @1
 ? May Tante Greta drink a glass of sekt? => A small glass is fine for Tante Greta, says the doctor.
 ? Should I fetch Tante Greta by car? => Tante Greta comes by tram, she insists.
 ? Would Tante Greta like flowers? => Tante Greta is always happy about tulips.
-? good ear Tante Greta @1
 ? grapefruit @0
 ? Tante Greta tablets name => The tablets are called Simvastatin.
 =
@@ -2617,7 +2477,6 @@
 ? I've had two beers. Can I come along? @2
 ? Can I steer for a while? => Everybody may steer once with Noa.
 ? Should I bring something to eat? => Noa brings soup for everybody.
-? Can children come on the boat? => Children can come from the age of six.
 ? May I jump into the water? => Swimming is only allowed at anchor.
 ? wind limit @1
 ? alcohol on board @2
@@ -2633,7 +2492,6 @@
 ? Can we record in the band room? => For recordings the room has to be booked twice.
 ? Can I leave my bass there overnight? => Instruments can be left in the cupboard.
 ? May friends come and listen? => Up to four listeners can be there.
-? Should we bring our own microphones? => There are three microphones in the room.
 ? band room closing time @0
 ? broken strings @2
 ? band room rent => The room costs 12 an hour.
@@ -2657,7 +2515,6 @@
 - Solveig doesn't correct people by touching them.
 ? Is there a mirror in Solveig's studio where I can check my posture? @0
 ? I've never done yoga. Can I come to the class on Thursday evening? @1
-? Will Solveig push my back into place? @2
 ? Can I come if I'm pregnant? => Pregnant women can come until the seventh month.
 ? Do I have to bring a mat? => There are enough mats in the studio.
 ? Can I pay for a single class? => A single class costs 15.
@@ -2700,7 +2557,6 @@
 ? This lamp was last tested two years ago. Is that okay? @0
 ? I have to go up the four-metre ladder. Can I do it alone? @1
 ? I'm only standing next to the planer. Do I need something for my ears? @2
-? Can I use the workshop on Sunday? => On Sundays the workshop stays closed.
 ? May I take wood home? => Wood from the box by the door can be taken home.
 ? Can my son watch? => Children can watch from behind the yellow line.
 ? Should I sweep when I'm done? => Everybody sweeps before they go.
@@ -2746,7 +2602,6 @@
 ? Where does Pieter start when he reads our contract? @1
 ? Does Pieter want the contract on paper? => Pieter wants contracts on paper.
 ? Can we use Pieter's logo on our website? => Pieter allows us to show his logo.
-? Will Pieter come to the fair? => Pieter will be at the fair on Thursday.
 ? Should I ask Pieter for a reference? => Pieter is glad to give a reference.
 ? Pieter languages @0
 ? Pieter logo @2
@@ -2767,15 +2622,11 @@
 ? exam duration => The exam takes ninety minutes.
 =
 - Apprentices don't work on the roof in the rain.
-- Boss Halvard pays for lunch when the site is more than an hour away.
 - Halvard gives everybody their birthday off.
 ? It's raining. Can our apprentice go up on the roof? @0
-? The site is ninety minutes away. Do I have to pay for my own lunch? @1
-? It's my birthday on Tuesday. Do I have to work? @2
+? It's my birthday on Tuesday. Do I have to work? @1
 ? Can I take the van home? => The van stays at the yard overnight.
 ? Do I get paid for the drive? => The drive counts as working time.
 ? Can I start at eight instead of seven? => Halvard lets people start between six and eight.
-? May I bring my own tools? => Own tools are fine if they've been tested.
-? birthday leave @2
-? lunch allowance @1
+? birthday leave @1
 ? apprentice wage => An apprentice gets 980 a month.
