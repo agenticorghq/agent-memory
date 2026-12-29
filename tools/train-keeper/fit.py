@@ -90,5 +90,5 @@ alone, placed = zip(*[v for _, v in states("own.tsv")])
 # What this one passes over is not looked at again, so a small doubt is enough.
 fit("may be quoted", [v[0] for _, _, v in turns], quoted, whole, groups, sure=0.05, others=alone, others_weight=0.3)
 # A quote that ends up as the speaker's own fact does more harm than a fact that is lost.
-fit("quoted", [v[1] for _, _, v in turns], quoted, whole, groups, sure=0.3, others=placed, others_weight=0.1)
+fit("quoted", [v[1] for _, _, v in turns], quoted, whole, groups, sure=0.4, others=placed, others_weight=0.1)
 np.array(out, dtype="<f4").tofile(sys.argv[2])
