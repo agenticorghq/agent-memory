@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 63](#round-63-2026-12-29-the-curator-loads-for-a-quarter-of-the-price) (the model that learns from
-conversations loads only what it uses), comes first. After rounds 62 to 56 below comes
+[round 64](#round-64-2026-12-29-the-curator-loads-for-a-quarter-of-the-price) (the model that learns from
+conversations loads only what it uses), comes first. After rounds 63 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -152,14 +152,24 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 63 (2026-12-29): the curator loads for a quarter of the price
+## Round 64 (2026-12-29): the curator loads for a quarter of the price
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-150 | **The curator loads only what it uses, when it uses it.** For an agent with two conversations a day, loading the model was more than half of all processor time ([numbers](plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-quarter-of-the-price)). A layer is read from the file when a pass first needs it, the table for writing when something is written, and the rows of the word table each time. So the model's file stays open while the model is in memory: a replaced file is noticed at the next load, and a file that is changed in place while in use is not supported. The hash and the state after the fixed instructions are kept between loads and count as long as size, time of change and inode of the file stay the same, as for the embedder. |
+| AM-ADR-151 | **The curator loads only what it uses, when it uses it.** For an agent with two conversations a day, loading the model was more than half of all processor time ([numbers](plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-quarter-of-the-price)). A layer is read from the file when a pass first needs it, the table for writing when something is written, and the rows of the word table each time. So the model's file stays open while the model is in memory: a replaced file is noticed at the next load, and a file that is changed in place while in use is not supported. The hash and the state after the fixed instructions are kept between loads and count as long as size, time of change and inode of the file stay the same, as for the embedder. |
 
 Rejected: collecting talks before one load (what was said would be known later, and a load now costs less than a short talk), keeping the model loaded (250 MB more for every server, all day), and a second file with the
 packed weights (about 0.3 s less by estimate, for another 300 MB on disk that has to fit the processor).
+
+## Round 63 (2026-12-29): keywords that meet a conflict
+
+A query that is only keywords is settled by its words, without the verifier. "Porto office parking" gave the two closing times that disagree and nothing about parking.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-150 | **Keywords show the conflict that they are about, and hide no other memory.** Any known conflict among the memories that match the words used to be the whole reply. It is now `conflict` when no other memory has more of the words than its sides, and the other memories that match follow as related ones. Messages of conversations are left out next to a conflict, as for a question. The rank doesn't decide this, as it does for a question (AM-ADR-138): a memory can owe its place to its tags, and no verifier corrects that for keywords. |
+
+Rejected: to show the conflict when the first memory in rank order is part of it, as for a question. With "staging server postgres", a memory that its tag had put first hid that two versions were saved.
 
 ## Round 62 (2026-12-29): a deleted fact is gone from its conversation too
 

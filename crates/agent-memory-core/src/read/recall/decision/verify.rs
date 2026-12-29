@@ -181,13 +181,11 @@ pub(super) fn run(
     // words with memory goes on to the verifier like a question.
     let label = plan.intent == Intent::Label;
     if label {
-        if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
             // Without a verifier even that it is a label is a guess from its length.
-            let checked = verifier.is_some_and(|v| v.ready());
-            return if checked {
-                Choice::by_words(decision)
-            } else {
-                Choice::unchecked(decision)
+            return match verifier {
+                Some(v) if v.ready() => choice,
+                _ => choice.not_checked(),
             };
         }
     }
@@ -376,8 +374,8 @@ fn neural_verify(
     };
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
-        if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
-            return Ok(Choice::by_words(decision));
+        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
+            return Ok(choice);
         }
     }
     let best_cmp = match intent {

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_memory_core::ports::{EmbedError, QueryIntent, SeqIds, Verifier, VerifierScores, VirtualClock};
+use agent_memory_core::ports::{EmbedError, QueryIntent, Relation, SeqIds, Verifier, VerifierScores, VirtualClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig};
 use agent_memory_store_memory::MemoryBackend;
@@ -26,6 +26,13 @@ impl Verifier for Closes {
     /// Reads up to three words as keywords, with or without a question mark.
     fn reads_intent(&self) -> bool {
         true
+    }
+    fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
+        let one = |(a, b): &(&str, &str)| Relation {
+            conflicts: f32::from(a.contains("disputed") && b.contains("closes")),
+            ..Default::default()
+        };
+        Ok(Some(pairs.iter().map(one).collect()))
     }
     fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
         let yes = |support, contradict, absent| VerifierScores {
@@ -380,6 +387,39 @@ fn a_query_that_nothing_read_is_not_called_answered() {
     let (out, meta) = bank.recall(asked("door"));
     assert_eq!(out.answer_status.as_deref(), Some("answerable"));
     assert!(late(&meta) == 0 && verdict(&out).starts_with("MATCHED BY WORDS"), "{}", out.text);
+}
+
+/// Keywords that meet a conflict found in the background are about it, unless another memory has more
+/// of them. No memory that matches is hidden.
+#[test]
+fn a_conflict_among_keyword_matches_hides_no_memory() {
+    let bank = Bank::new(true);
+    bank.save("The Porto office closes at six.", MemoryKind::Fact);
+    bank.save("The Porto office closes at seven, which is disputed.", MemoryKind::Fact);
+    let parking = bank.save("Parking near the Porto office is free.", MemoryKind::Fact);
+    // Its tag puts this one first, also for keywords that it doesn't have.
+    let input = RememberInput {
+        text: "The Porto office has a new door.".into(),
+        kind: Some(MemoryKind::Fact as i32),
+        about: vec!["Porto office".into()],
+        ..Default::default()
+    };
+    bank.call::<_, RememberOutput>(&Caller::agent(AGENT, "tok"), "Remember", AGENT, input);
+    agent_memory_core::pipeline::run_pending(&bank.0, &AGENT.to_string(), true).unwrap();
+    for (keywords, status) in [
+        ("Porto office closes", "conflict"),
+        ("Porto office", "conflict"),
+        ("Porto office parking", "answerable"),
+    ] {
+        let out = bank.ask(keywords);
+        assert_eq!(out.answer_status.as_deref(), Some(status), "{keywords}: {}", out.text);
+        assert_eq!(out.memories.len(), 4, "{keywords}: {}", out.text);
+        if status == "conflict" {
+            assert!(verdict(&out).starts_with("THESE DISAGREE: "), "{}", out.text);
+            assert!(out.memories[..2].iter().all(|m| m.text.contains("closes")), "{}", out.text);
+        }
+    }
+    assert!(bank.ask("Porto office parking").text.contains(&parking));
 }
 
 /// Every query gets one try. A mark in the middle is as good as one at the end, so there the first
