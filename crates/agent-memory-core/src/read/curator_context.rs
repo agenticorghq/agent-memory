@@ -64,7 +64,7 @@ fn strip_generic_speaker_tags(text: &str) -> String {
 }
 
 /// Computes a best-effort query embedding **outside** any read or write transaction.
-fn embed_query_off_txn(engine: &Engine, query_text: &str) -> Option<(String, Vec<f32>)> {
+fn embed_query_off_txn(engine: &Engine, query_text: &str) -> Option<(crate::ports::EmbeddingSpaceSpec, Vec<f32>)> {
     let embedder = engine.embedder.as_ref().filter(|e| e.state() == EmbedderState::Ready)?;
     let trimmed = query_text.trim();
     if trimmed.is_empty() {
@@ -73,7 +73,7 @@ fn embed_query_off_txn(engine: &Engine, query_text: &str) -> Option<(String, Vec
     let cap = engine.recall_config().query_embed_max_tokens;
     let cut = embedder.query_cut(trimmed, cap);
     let vec = embedder.embed(Purpose::Query, &[cut.text.as_str()]).ok()?.into_iter().next()?;
-    Some((embedder.space().space_name(), vec))
+    Some((embedder.space().clone(), vec))
 }
 
 /// Extracts up to `MAX_UNIQUE_TERMS` unique stemmed tokens (`len >= 2`) from `text`.
@@ -149,20 +149,23 @@ pub(crate) fn gather(
     let mut scores: HashMap<MemRid, f64> = HashMap::new();
 
     // Channel 1: Semantic vector KNN (deep=true so older warm/archival facts can be updated).
-    if let Some((ref space, ref vec)) = query_vec {
-        let vq = VectorQuery {
-            space,
-            vector: vec,
-            k: fetch_k,
-            filter: &filter,
-            deep: true,
-            max_candidates: fetch_k.saturating_mul(CODE_CANDIDATES),
-        };
-        if let Some(hits) = engine.codes.search_keys(agent, txn.as_ref(), &vq)? {
-            for (rank, (rid, cosine)) in hits.into_iter().enumerate() {
-                if cosine >= MIN_VECTOR_COSINE {
-                    let rrf = WEIGHT_VECTOR / (RRF_K + rank as f64 + 1.0) + 0.05 * f64::from(cosine);
-                    *scores.entry(rid).or_insert(0.0) += rrf;
+    if let Some((ref spec, ref vec)) = query_vec {
+        let spaces = txn.spaces()?;
+        if let Some(space) = spec.resolve_space_name(&spaces) {
+            let vq = VectorQuery {
+                space: &space,
+                vector: vec,
+                k: fetch_k,
+                filter: &filter,
+                deep: true,
+                max_candidates: fetch_k.saturating_mul(CODE_CANDIDATES),
+            };
+            if let Some(hits) = engine.codes.search_keys(agent, txn.as_ref(), &vq)? {
+                for (rank, (rid, cosine)) in hits.into_iter().enumerate() {
+                    if cosine >= MIN_VECTOR_COSINE {
+                        let rrf = WEIGHT_VECTOR / (RRF_K + rank as f64 + 1.0) + 0.05 * f64::from(cosine);
+                        *scores.entry(rid).or_insert(0.0) += rrf;
+                    }
                 }
             }
         }

@@ -100,12 +100,11 @@ fn start_vector(
     let agent = ctx.agent()?.clone();
     let store_id = ctx.store()?.id();
     let spec = e.space();
-    let space = spec.space_name();
-    let aside = format!("{space}{}", crate::model::vectors::ASIDE_SUFFIX);
-    if !txn.spaces()?.iter().any(|s| s.name == space || s.name == aside) {
+    let spaces = txn.spaces()?;
+    let Some(space) = spec.resolve_space_name(&spaces) else {
         degraded.push("vector_unavailable".into());
         return Ok(VectorBranch::off());
-    }
+    };
     let cap = ctx.engine.recall_config().query_embed_max_tokens;
     let cut_started = Instant::now();
     let cut = e.query_cut(query, cap);
