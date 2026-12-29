@@ -30,8 +30,8 @@ pub fn texts_containing(c: &Connection, forms: &[String], kind: TextKind, after:
             false,
         ),
         TextKind::Message => (
-            "SELECT rid, text, NULL FROM episode_messages WHERE rid > ?1 ORDER BY rid",
-            false,
+            "SELECT rid, text, name FROM episode_messages WHERE rid > ?1 ORDER BY rid",
+            true,
             false,
         ),
         TextKind::Note => (
@@ -106,8 +106,11 @@ pub fn rewrite_texts(c: &Connection, t: &[TextRewrite]) -> Result<u64, StoreErro
             }
             TextKind::Message => {
                 crate::history::invalidate_message(c, rid)?;
-                c.execute("UPDATE episode_messages SET text = ? WHERE rid = ?", params![w.text, rid])
-                    .map_err(|e| err("rewrite_texts", e))?
+                c.execute(
+                    "UPDATE episode_messages SET text = ?1, name = coalesce(?2, name) WHERE rid = ?3",
+                    params![w.text, w.extra, rid],
+                )
+                .map_err(|e| err("rewrite_texts", e))?
             }
             TextKind::Note => c
                 .execute(

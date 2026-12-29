@@ -1,0 +1,2576 @@
+[
+ {
+  "agent": "Assistant taking bookings and keeping bird health records at Gorsefold Falconry Centre",
+  "memories": [
+   {
+    "text": "Bramble (female Harris hawk) flies best at 940-960 g. Over 980 she sits in the big oak by the lane and ignores the glove, so on walk days Morwenna wants her on the scales at 8:00 and swapped out if she is heavy.",
+    "kind": "fact",
+    "about": [
+     "Bramble",
+     "Morwenna"
+    ],
+    "tags": [
+     "bramble",
+     "weights",
+     "walks"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Hawk walks: no fur and no bobble hats, the birds strike at them. Owl handling in the barn: photos are fine, flash isn't, it leaves them blind for minutes.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "bookings",
+     "walks",
+     "owls"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Idris (saker) has a small pink shiny patch under his left foot, early bumblefoot. Dr. Anand Rell: fresh astroturf on the block, no flying for 10 days, photo of the sole every other morning.",
+    "kind": "observation",
+    "about": [
+     "Idris",
+     "Anand Rell"
+    ],
+    "tags": [
+     "idris",
+     "health",
+     "feet"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Lesson: thaw the quail overnight in the fridge, never in a bucket of warm water. The lot we rushed that way had turned, and by evening three of the birds had sour crop.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "food",
+     "health"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Morwenna's rule for wedding ring deliveries: Pickle only, never Moss (he mantles over the cushion and won't give it up). Offer a rehearsal at the venue the week before.",
+    "kind": "preference",
+    "about": [
+     "Morwenna",
+     "Pickle",
+     "Moss"
+    ],
+    "tags": [
+     "weddings",
+     "owls",
+     "bookings"
+    ],
+    "day": 17
+   }
+  ],
+  "searches": [
+   {
+    "query": "How heavy can the Harris hawk be before she stops coming back to the glove?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "A lady with a booking for the hawk walk asks if she can wear her fur hat. What do I tell her?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Idris foot treatment",
+    "style": "keywords",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How long is the saker grounded for?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which bird should carry the rings up the aisle?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "safe way to defrost quail",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What has to be checked first thing before Bramble takes guests out?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Are visitors allowed to use the flash when they photograph the owls?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What is Idris's flying weight?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 2
+   },
+   {
+    "query": "At which venues has Pickle already done a ring delivery?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "Bramble moult start date",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 0
+   },
+   {
+    "query": "When is the council's next licence inspection of the aviaries?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Agent looking after the control software of the Calder Ridge university radio telescope",
+  "memories": [
+   {
+    "text": "Control stack: the scheduler skyq runs on ctl-perseus and drives the 12 m alt-az dish through driveserver on the PLC gateway (TCP 4510). Azimuth wraps at -90/+450.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "control",
+     "hosts"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Wind stow: gusts above 55 km/h for 30 s send the dish to el 88 and hold the queue until there have been 10 calm minutes.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "safety",
+     "drive"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Ilse Maarten wants observing logs in UTC only, plus an LST column for anything pulsar-related. No local time anywhere, filenames included.",
+    "kind": "preference",
+    "about": [
+     "Ilse Maarten"
+    ],
+    "tags": [],
+    "day": 3
+   },
+   {
+    "text": "After the storm, pointing was off by 0.3 deg in azimuth. It was not the model: the coupler on the az encoder had slipped. Check the encoder against the stow-pin mark BEFORE refitting anything.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 5
+   },
+   {
+    "text": "Pointing model pm-7 (84 continuum sources, rms 42 arcsec) is the one driveserver loads. Refits are Tobiah Kwan's job.",
+    "kind": "fact",
+    "about": [
+     "Tobiah Kwan",
+     "driveserver"
+    ],
+    "tags": [
+     "pointing"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Moved skyq off ctl-perseus today, its system disk was throwing read errors. It now runs on ctl-lyra with the same config; perseus goes for scrap.",
+    "kind": "event",
+    "about": [
+     "skyq",
+     "ctl-lyra"
+    ],
+    "tags": [
+     "hosts"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Cryocooler on the L-band receiver is cycling about every 4 h. Cold head sits at 24 K instead of 18 K and Tsys is up roughly 9 K. Compressor gauge reads low, helium leak?",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 12
+   },
+   {
+    "text": "Sun avoidance radius is 15 deg, enforced in skyq and again in the PLC. For solar calibration Ilse Maarten has to enable the override by hand; it expires after 2 h.",
+    "kind": "fact",
+    "about": [
+     "Ilse Maarten"
+    ],
+    "tags": [
+     "safety",
+     "solar"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Ruxandra's overnight pulsar run was useless: the spectrometer was still in hydrogen-line mode (narrowband, 1 s dumps) from the afternoon. Every block in a queue file must set the backend mode explicitly.",
+    "kind": "lesson",
+    "about": [
+     "Ruxandra"
+    ],
+    "tags": [],
+    "day": 19
+   }
+  ],
+  "searches": [
+   {
+    "query": "What gust speed makes the antenna park itself?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Is it OK to put local time in observation filenames?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "azimuth offset after storm",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Who is responsible for redoing the pointing fit?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which machine is the observation scheduler running on?",
+    "style": "question",
+    "answer": 5,
+    "outdated": 0,
+    "near": null
+   },
+   {
+    "query": "receiver Tsys rise",
+    "style": "keywords",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How close to the Sun can the dish normally be pointed?",
+    "style": "question",
+    "answer": 7,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why did the night's pulsar observation come out unusable?",
+    "style": "question",
+    "answer": 8,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "When was the cryocooler compressor last topped up with helium?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 6
+   },
+   {
+    "query": "What is the lowest elevation we are allowed to observe at?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 1
+   },
+   {
+    "query": "hydrogen-line survey sky coverage",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 8
+   },
+   {
+    "query": "Do we hold any licence that protects our band from mobile transmitters?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Asistente de la Almazara Los Tres Cantones durante la recolección y el envasado",
+  "memories": [
+   {
+    "text": "Arranca la campaña: primero la arbequina de El Hondillo (cosecha temprana, la de la botella verde); la picual no entra hasta noviembre.",
+    "kind": "fact",
+    "about": [
+     "El Hondillo"
+    ],
+    "tags": [
+     "campana",
+     "variedades"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Batidora para el verde temprano: nunca pasar de 25 °C ni de 35 minutos. Rosario prefiere perder algo de rendimiento antes que aroma.",
+    "kind": "preference",
+    "about": [
+     "Rosario"
+    ],
+    "tags": [
+     "batido",
+     "temprano"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Lección: la aceituna de suelo no se junta con la de vuelo ni «un ratito». Un remolque de Benito Salcedo ensució la tolva 2 y el lote salió con moho.",
+    "kind": "lesson",
+    "about": [
+     "Benito Salcedo"
+    ],
+    "tags": [
+     "recepcion",
+     "calidad"
+    ],
+    "day": 2
+   },
+   {
+    "text": "El depósito 4 (15.000 l) queda reservado para el ecológico certificado. Nada convencional, ni siquiera de paso en un trasiego.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "bodega",
+     "depositos",
+     "ecologico"
+    ],
+    "day": 4
+   },
+   {
+    "text": "El decánter vibra desde el arranque de esta mañana y el orujo sale más húmedo de lo normal. Rosario sospecha del sinfín gastado; avisado el técnico de Oleotec Sur.",
+    "kind": "observation",
+    "about": [
+     "Rosario",
+     "Oleotec Sur"
+    ],
+    "tags": [
+     "decanter",
+     "averias"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Evaristo quiere la orden de envasado la víspera antes de las 13:00, con formato, lote y número de palés. Si le llega más tarde, no cambia la línea hasta el día siguiente.",
+    "kind": "preference",
+    "about": [
+     "Evaristo"
+    ],
+    "tags": [
+     "envasado"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Depósitos llenos siempre inertizados con nitrógeno a 30 mbar. Revisar el manorreductor los lunes.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "bodega",
+     "nitrogeno"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Pedido confirmado de Gourmet Nórdica: 1.800 botellas de 500 ml de arbequina temprana con contraetiqueta en sueco. El camión recoge el 3 de diciembre.",
+    "kind": "event",
+    "about": [
+     "Gourmet Nórdica"
+    ],
+    "tags": [
+     "pedidos",
+     "exportacion"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Al pasar del aceite al limón al virgen extra hay que desmontar las boquillas de la llenadora. Con enjuagar no basta: las primeras 40 botellas olían a limón y hubo que apartarlas.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "limpieza",
+     "envasado"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Filtrado: la arbequina pasa por placas de celulosa. La picual a granel va sin filtrar, solo decantada, porque así la pide la envasadora de Jaén.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "filtrado",
+     "granel"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Nuria ha catado el depósito 6 y nota atrojado leve. La acidez sigue en 0,4, pero hasta que no lo confirme el panel no se vende como virgen extra.",
+    "kind": "observation",
+    "about": [
+     "Nuria"
+    ],
+    "tags": [
+     "cata",
+     "calidad",
+     "depositos"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Cambio de Gourmet Nórdica: el camión ya no viene el 3 de diciembre, pasa al 12 de diciembre. La cantidad no cambia.",
+    "kind": "event",
+    "about": [
+     "Gourmet Nórdica"
+    ],
+    "tags": [
+     "pedidos",
+     "transporte"
+    ],
+    "day": 17
+   },
+   {
+    "text": "El orujo se carga para la extractora solo de madrugada, antes de las 7:00. A media mañana la bañera se cruza con los remolques en el patio y se atasca todo.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "orujo",
+     "transporte",
+     "patio"
+    ],
+    "day": 19
+   }
+  ],
+  "searches": [
+   {
+    "query": "¿Hasta qué temperatura puede batirse la masa de la aceituna temprana?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Por qué salió enmohecido aquel lote?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "depósito aceite ecológico",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Con cuánta antelación hay que decirle a Evaristo lo que se va a embotellar?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Vale con un aclarado de la llenadora después de envasar el de limón?",
+    "style": "question",
+    "answer": 8,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "defecto cata depósito 6",
+    "style": "keywords",
+    "answer": 10,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Qué día viene al final el camión de Gourmet Nórdica?",
+    "style": "question",
+    "answer": 11,
+    "outdated": 7,
+    "near": null
+   },
+   {
+    "query": "¿A qué hora hay que tener cargado el subproducto que va a la extractora?",
+    "style": "question",
+    "answer": 12,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Cómo se llama el técnico de Oleotec Sur que atiende el decánter?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "rendimiento graso de la picual",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 9
+   },
+   {
+    "query": "¿Cuántas botellas van en cada palé para Gourmet Nórdica?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 7
+   },
+   {
+    "query": "¿Cuánta agua gasta al día la lavadora de aceituna?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Firmware agent for the hearing aids of a small maker",
+  "memories": [
+   {
+    "text": "Audio path budget on Wren 3 is 8 ms mic to receiver. Beyond that, open-fit wearers hear their own voice comb-filtered and call it \"the tunnel\".",
+    "kind": "fact",
+    "about": [
+     "Wren 3"
+    ],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "Priyanka only reviews DSP changes that come with before/after gain curves at 50, 65 and 80 dB SPL. No plot, she bounces the patch unread.",
+    "kind": "preference",
+    "about": [
+     "Priyanka"
+    ],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "MPO limiter is last in the chain and never bypassed, factory test mode included. Ceiling comes from the fitting record; 110 dB SPL if the record fails CRC.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "safety",
+     "dsp"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Don't write the volume step to flash on every button press: a fidgety wearer would wear the sector out in about a year. Keep it in RAM, commit at power-down or when the low-battery warning fires.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "nvm"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Finch has the Li-ion rechargeable, Wren 3 takes a size 312 zinc-air. Separate low-battery threshold tables, never copy one onto the other.",
+    "kind": "fact",
+    "about": [
+     "Finch",
+     "Wren 3"
+    ],
+    "tags": [],
+    "day": 3
+   },
+   {
+    "text": "Tormod owns the radio stack: pairing, LE Audio, antenna detuning, all of it goes to him.",
+    "kind": "fact",
+    "about": [
+     "Tormod"
+    ],
+    "tags": [],
+    "day": 4
+   },
+   {
+    "text": "Dario hears a faint 1 kHz whine on two Finch units while BLE is advertising. Gone with the radio off. Smells like supply ripple getting into mic bias.",
+    "kind": "observation",
+    "about": [
+     "Dario",
+     "Finch"
+    ],
+    "tags": [],
+    "day": 4
+   },
+   {
+    "text": "Feedback canceller is a 64-tap NLMS. Step size drops to a quarter when the tonality detector fires, otherwise it eats flutes and microwave beeps.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "feedback",
+     "dsp"
+    ],
+    "day": 5
+   },
+   {
+    "text": "4.2.0 released to TuneBench today for Finch only. Wren 3 stays on 4.1.3 until the zinc-air brownout is sorted.",
+    "kind": "event",
+    "about": [
+     "TuneBench",
+     "Finch",
+     "Wren 3"
+    ],
+    "tags": [
+     "release"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Brownout root cause on Wren 3: a cold zinc-air cell sags under 1.05 V when radio TX overlaps the loud power-on jingle. Holding off advertising until 2 s after the jingle stops the resets.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 7
+   },
+   {
+    "text": "Audiologist panel wants the melodies gone. Plain tones only: one beep = program 1, two = program 2, a falling triple = battery nearly empty.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "prompts",
+     "ux"
+    ],
+    "day": 8
+   },
+   {
+    "text": "DFU: A/B slots, signed images. Bootloader reverts to the old slot if the new one misses three watchdog check-ins.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "ota"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Wanjiru: anything touching MPO, compression ratios or limiter release time needs a risk-file entry and a rerun of the IEC 60118 bench set before merge.",
+    "kind": "fact",
+    "about": [
+     "Wanjiru"
+    ],
+    "tags": [
+     "regulatory"
+    ],
+    "day": 10
+   },
+   {
+    "text": "Wind noise reduction also kicks in next to a desk fan indoors and thins out speech. Two-mic coherence threshold of 0.35 is probably too generous.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 11
+   },
+   {
+    "text": "Telecoil program mutes both mics by default. For church loop users who want to hear their neighbours, program 4 is M+T with mics at -6 dB.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 12
+   },
+   {
+    "text": "Tormod has moved over to the implant team. From this week radio and pairing bugs go to Anneliese.",
+    "kind": "event",
+    "about": [
+     "Tormod",
+     "Anneliese"
+    ],
+    "tags": [],
+    "day": 14
+   },
+   {
+    "text": "A coupler run with noise reduction on looks like 10 dB of missing gain. Put the test program flat, NR and feedback canceller off, before anybody files a bug.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "testing",
+     "bench"
+    ],
+    "day": 16
+   },
+   {
+    "text": "Tinnitus masker is shaped white noise capped at 80 dB SPL, and steps itself down after 8 h cumulative use in a day (clinical advice).",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "tinnitus",
+     "safety"
+    ],
+    "day": 18
+   },
+   {
+    "text": "Finch tap control fires when people put their glasses on. A higher accelerometer threshold helps, but then gentle double taps from older users get lost.",
+    "kind": "observation",
+    "about": [
+     "Finch"
+    ],
+    "tags": [],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "What does Priyanka need attached before she will look at a signal processing patch?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why isn't the loudness setting stored to flash every time the wearer changes it?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "cold cell resets at power-on",
+    "style": "keywords",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which sound should tell the wearer the battery is about to run out?",
+    "style": "question",
+    "answer": 10,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "MPO change paperwork before merge",
+    "style": "keywords",
+    "answer": 12,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Who should get a new report that an aid won't pair with a phone?",
+    "style": "question",
+    "answer": 15,
+    "outdated": 5,
+    "near": null
+   },
+   {
+    "query": "The test box shows far too little gain, what was probably left switched on?",
+    "style": "question",
+    "answer": 16,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why would a Finch react to someone putting on spectacles?",
+    "style": "question",
+    "answer": 18,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which board revision are the two whining units?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 6
+   },
+   {
+    "query": "Auracast broadcast support release date",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 5
+   },
+   {
+    "query": "How many hours does a Finch last on a full charge?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "What did our distributors report about earmould returns?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "Right hand of Mairead, harbour master of the fishing port of Skellan Quay",
+  "memories": [
+   {
+    "text": "Berths 1-4 on the north quay are the crabbers', 5-9 the netters'. Visiting yachts lie on the outer face of the pontoon, never alongside the ice plant.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "berths",
+     "visitors"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Mairead wants the morning brief in five lines or less: tides, wind, boats out, anything broken, anything due. She reads it on her phone walking down the brae.",
+    "kind": "preference",
+    "about": [
+     "Mairead"
+    ],
+    "tags": [
+     "reports",
+     "comms"
+    ],
+    "day": 0
+   },
+   {
+    "text": "The entrance sill is the pinch point. Anything drawing over 2 m, Silver Gannet for one, should not try it with less than 2.6 m on the tide gauge when there's a swell running.",
+    "kind": "fact",
+    "about": [
+     "Silver Gannet"
+    ],
+    "tags": [
+     "tides",
+     "safety"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Ice plant makes 4 t a day. Anyone wanting more than 500 kg has to ring Padraig the evening before.",
+    "kind": "fact",
+    "about": [
+     "Padraig"
+    ],
+    "tags": [
+     "ice"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Quay crane weeping hydraulic oil at the slew ring. Topped up 2 litres, keep an eye on it.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "crane",
+     "maintenance"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Card reader at the fuel berth is dead again. Until Norpetro swap it, sales go in the blue book and get invoiced on Fridays.",
+    "kind": "fact",
+    "about": [
+     "Norpetro"
+    ],
+    "tags": [
+     "fuel"
+    ],
+    "day": 3
+   },
+   {
+    "text": "After last night's easterly: doubled springs on the outer pontoon are not enough above force 8. Bring visitors inside before the blow arrives, not during it.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "moorings",
+     "weather"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Working channel is VHF 12, keep 16 for distress and first call. The office set is manned 06:00-18:00 only.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "vhf",
+     "comms"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Dredging contract signed with Harkin Marine. Spoil goes to the licensed ground off the Stack; they start on 14 April.",
+    "kind": "event",
+    "about": [
+     "Harkin Marine"
+    ],
+    "tags": [
+     "dredging"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Eoin Farragher and late dues: Mairead wants him phoned before anything goes on paper. A letter out of the blue and he stops speaking to the office for a month.",
+    "kind": "preference",
+    "about": [
+     "Mairead",
+     "Eoin Farragher"
+    ],
+    "tags": [
+     "dues"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Leading lights: front fixed green on the pier head, rear fixed white on the old chapel gable. Spare bulbs are in the net store, second shelf.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "lights",
+     "navigation"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Third finger of the pontoon is sitting low at the outboard end. Split float, I'd guess.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "pontoon",
+     "maintenance"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Crane is derated to 1.5 t (the plate says 3 t) until the slew ring has been inspected. Tape and sign are up.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "crane",
+     "safety"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Kittiwake has changed hands. Shona Breck now owns and skippers her, same registration, keeps berth 6.",
+    "kind": "event",
+    "about": [
+     "Kittiwake",
+     "Shona Breck"
+    ],
+    "tags": [
+     "boats",
+     "berths"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Check landing declarations against the auction weigh slips the same day. The Dawn Harvest monkfish figure was 200 kg out and it took three weeks and the fishery officer to untangle.",
+    "kind": "lesson",
+    "about": [
+     "Dawn Harvest"
+    ],
+    "tags": [
+     "landings",
+     "paperwork"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Oily bilge water goes into the black tank behind the ice plant; Clearwell collect when it reaches the red mark. Nothing down the slip drain, ever.",
+    "kind": "fact",
+    "about": [
+     "Clearwell"
+    ],
+    "tags": [
+     "waste",
+     "environment"
+    ],
+    "day": 10
+   },
+   {
+    "text": "Slipway: two hulls at most, winch run by Padraig or Colm and nobody else. Anti-foul scrapings get sheeted and bagged.",
+    "kind": "fact",
+    "about": [
+     "Padraig",
+     "Colm"
+    ],
+    "tags": [
+     "slip",
+     "safety"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Ladder at berth 3 has lost the second rung from the bottom. Roped off.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "safety",
+     "maintenance"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Harkin Marine rang: their barge is held on another job, so no dredging on 14 April. New start date is 6 May.",
+    "kind": "event",
+    "about": [
+     "Harkin Marine"
+    ],
+    "tags": [
+     "dredging"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Honesty box by the toilets was forced and is gone. Visiting boats now pay at the office or with the QR code on the pontoon gate.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "visitors",
+     "dues"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Local notices to mariners: Mairead likes them on the harbour board and in the skippers' group chat at the same time, in plain words, no chart-datum talk.",
+    "kind": "preference",
+    "about": [
+     "Mairead"
+    ],
+    "tags": [
+     "notices",
+     "comms"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Breakwater fog signal is manual now. Whoever is in the office starts it once the end of the north quay can't be seen from the window.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "fog",
+     "safety"
+    ],
+    "day": 16
+   },
+   {
+    "text": "A grey seal has taken to hauling out on the lower slip at low water. Colm says leave it be, ring the seal rescue only if it has netting on it.",
+    "kind": "observation",
+    "about": [
+     "Colm"
+    ],
+    "tags": [
+     "wildlife",
+     "slip"
+    ],
+    "day": 17
+   },
+   {
+    "text": "Recovered ghost nets are stacked at the far end of the north car park for the recycling lorry. Log weight and where found, the grant claim needs both.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "ghost-gear",
+     "waste"
+    ],
+    "day": 18
+   },
+   {
+    "text": "Rear leading light was out last night, Colm changed the bulb at first light. One spare left, reorder.",
+    "kind": "event",
+    "about": [
+     "Colm"
+    ],
+    "tags": [
+     "lights",
+     "maintenance"
+    ],
+    "day": 19
+   },
+   {
+    "text": "No more rafting up at the fuel berth. On Friday the Marit Ann lay outside the Bonny Lass while her skipper went to the pub, and the Bonny Lass missed her tide.",
+    "kind": "lesson",
+    "about": [
+     "Marit Ann",
+     "Bonny Lass"
+    ],
+    "tags": [
+     "fuel",
+     "berths"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "How much water should the gauge show before a deep-draughted boat comes over the entrance in a swell?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "office radio watch hours",
+    "style": "keywords",
+    "answer": 7,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Should I post Eoin a reminder about what he owes?",
+    "style": "question",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What is the most we can lift with the quay crane at the moment?",
+    "style": "question",
+    "answer": 12,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "bilge water disposal",
+    "style": "keywords",
+    "answer": 15,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "When are the dredgers due to begin?",
+    "style": "question",
+    "answer": 18,
+    "outdated": 8,
+    "near": null
+   },
+   {
+    "query": "Who sets off the horn in thick weather, and how do they decide it is time?",
+    "style": "question",
+    "answer": 21,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why did the Bonny Lass lose a tide?",
+    "style": "question",
+    "answer": 25,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Has the float under the low pontoon finger been replaced yet?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 11
+   },
+   {
+    "query": "ice plant service engineer contact",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 3
+   },
+   {
+    "query": "Who is coming to fix the broken rung at berth 3?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 17
+   },
+   {
+    "query": "What is planned for this year's blessing of the fleet?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "automates the layout of the Wenderby Model Railway Club",
+  "memories": [
+   {
+    "text": "JMRI runs on signalbox-pi, the little computer screwed under the fiddle yard, and talks LocoNet to the command station. Start it before track power goes on, otherwise every block sensor stays at 'unknown' until I reload the panel.",
+    "kind": "fact",
+    "about": [
+     "JMRI",
+     "signalbox-pi"
+    ],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "Turnouts 14 and 15 at Wenderby Junction hang on one servo output and always throw as a pair. Derek wired it so on purpose, that way the crossover can't end up half set. Don't give 15 its own address.",
+    "kind": "fact",
+    "about": [
+     "Derek",
+     "Wenderby Junction"
+    ],
+    "tags": [
+     "wiring",
+     "turnouts"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Block 7 (tunnel) shows occupied with nothing in it, but only on damp evenings. Detector tested fine on the bench. My suspicion: ballast glue bridging the rail gap.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "wiring",
+     "detection"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Reversing loop at Cold Aston: the auto-reverser can only flip polarity while the whole train sits between the two gaps, anything longer shorts out. The loop is 2.9 m, so automated trains there are capped at 9 coaches.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "wiring",
+     "automation"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Marjorie wants the branch railcar to stand at Cold Aston for at least 40 seconds on open days. The children at the barrier miss it otherwise.",
+    "kind": "preference",
+    "about": [
+     "Marjorie",
+     "Cold Aston"
+    ],
+    "tags": [],
+    "day": 11
+   },
+   {
+    "text": "Class 37 ran away at Thursday's running night, straight through two reds. Put in a new decoder: address 3712, CV3 and CV4 at 12, analogue conversion off. Leaving that last one on is what had set it going.",
+    "kind": "event",
+    "about": [
+     "Class 37"
+    ],
+    "tags": [
+     "locos",
+     "automation"
+    ],
+    "day": 14
+   },
+   {
+    "text": "For the show at Pellam village hall we take the junction boards and the fiddle yard only, Cold Aston stays in the clubroom. show_loop.py therefore sends the railcar as far as block 5 and back.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 18
+   }
+  ],
+  "searches": [
+   {
+    "query": "What made the diesel take off by itself on running night?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What do I switch on first so that the block sensors come up properly?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How long may a train be if the computer drives it round the reversing loop?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which part of the layout do we leave behind when we go to Pellam?",
+    "style": "question",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Can I set turnout 15 without moving 14?",
+    "style": "question",
+    "answer": 1,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How long should the railcar wait at the platform when we have visitors?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "phantom train in tunnel",
+    "style": "keywords",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "decoder address Class 37",
+    "style": "keywords",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which make of block detector is fitted under the boards?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 2
+   },
+   {
+    "query": "How many members have signed up to run trains at the Pellam show?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 6
+   },
+   {
+    "query": "servo type junction turnouts",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 1
+   },
+   {
+    "query": "What shade of blue did we settle on for the sky on the backscene?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "trabalha para a Cooperativa Três Grotas, que torra e despacha café",
+  "memories": [
+   {
+    "text": "Tambor 2 é o torrador principal, 15 kg nominais. Na prática carregamos no máximo 12: acima disso o primeiro estalo sai desigual e a Iracema percebe na xícara.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "torra",
+     "equipamento"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Lote GR-118, sítio da Dona Zulmira. Processo honey, chegou com 11,4 % de umidade. Está no palete do fundo, longe da parede que sua.",
+    "kind": "fact",
+    "about": [
+     "GR-118",
+     "Dona Zulmira"
+    ],
+    "tags": [
+     "lotes",
+     "estoque"
+    ],
+    "day": 1
+   },
+   {
+    "text": "O Hotel Miramonte quer o blend Grota Funda sempre moído para coador de pano, nunca em grão. Sacos de 2 kg, com a data da torra escrita à mão bem grande.",
+    "kind": "preference",
+    "about": [
+     "Hotel Miramonte",
+     "Grota Funda"
+    ],
+    "tags": [
+     "clientes",
+     "moagem"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Etiquetas de envio saem pelo sistema da Veloz Sul, que fecha o lote às 14h. O que entra depois só embarca no dia útil seguinte.",
+    "kind": "fact",
+    "about": [
+     "Veloz Sul"
+    ],
+    "tags": [
+     "envio"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Prova de hoje: GR-118 com 86,5 pontos, limpo e doce. GR-121 ficou em 82, com fundo de fermentado. A Iracema decidiu que o 121 entra só em blend, não vai para a prateleira como microlote.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "prova",
+     "lotes"
+    ],
+    "day": 6
+   },
+   {
+    "text": "Perfil do Tambor 1 copiado direto para o Tambor 2 queima a ponta do grão, perdi uma batelada assim. O 2 segura mais calor: baixar a temperatura de entrada uns 15 graus e só depois acertar o resto da curva.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "torra",
+     "equipamento"
+    ],
+    "day": 8
+   },
+   {
+    "text": "Nove reclamações na semana, todas do Nordeste: a válvula do pacote de 250 g descola quando a caixa viaja deitada. Nas entregas aqui perto não aconteceu nenhuma vez.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "embalagem",
+     "envio",
+     "reclamacoes"
+    ],
+    "day": 10
+   },
+   {
+    "text": "A Veloz Sul saiu de vez, eram atrasos demais. Quem leva tudo agora é a Rota Clara, e o corte passou para as 16h30: pedido que entra até essa hora ainda embarca no dia.",
+    "kind": "fact",
+    "about": [
+     "Veloz Sul",
+     "Rota Clara"
+    ],
+    "tags": [
+     "envio"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Clube de assinatura: torra na primeira terça do mês, despacho na quinta. Os dois dias parados são para o grão soltar o gás antes de fecharmos os pacotes, não é folga na agenda.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "assinatura",
+     "torra",
+     "envio"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Dona Zulmira ligou: a próxima entrega dela atrasa três semanas, choveu e o café não seca no terreiro. Falar com o Caio, que já prometeu esse microlote à loja Pátio 9.",
+    "kind": "event",
+    "about": [
+     "Dona Zulmira",
+     "Caio",
+     "Pátio 9"
+    ],
+    "tags": [
+     "lotes",
+     "clientes"
+    ],
+    "day": 17
+   },
+   {
+    "text": "O Caio gosta que o dia comece pelas torras claras e termine nas escuras. O óleo que a escura deixa no tambor passa gosto para a batelada seguinte.",
+    "kind": "preference",
+    "about": [
+     "Caio"
+    ],
+    "tags": [
+     "torra"
+    ],
+    "day": 19
+   }
+  ],
+  "searches": [
+   {
+    "query": "Até que horas o cliente pode comprar para a encomenda ainda sair hoje?",
+    "style": "question",
+    "answer": 7,
+    "outdated": 3,
+    "near": null
+   },
+   {
+    "query": "Por que não enchemos o torrador até a capacidade do fabricante?",
+    "style": "question",
+    "answer": 0,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "O que preciso mudar numa curva do torrador 1 antes de usar no 2?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "O pedido do hotel vai em grão ou já em pó?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Dá para vender o GR-121 sozinho na loja?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Por que os assinantes não recebem o café logo no dia em que é torrado?",
+    "style": "question",
+    "answer": 8,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "sequência das torras do dia",
+    "style": "keywords",
+    "answer": 10,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "defeito pacote pequeno viagem longa",
+    "style": "keywords",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "A que altitude fica o sítio da Dona Zulmira?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 1
+   },
+   {
+    "query": "Quantos quilos o Caio prometeu à Pátio 9?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 9
+   },
+   {
+    "query": "fabricante dos pacotes com válvula",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 6
+   },
+   {
+    "query": "Para onde a gente manda a película que o grão solta na torra?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "assists the processing crew of Corvane Geophysical, which turns seismic survey data into images",
+  "memories": [
+   {
+    "text": "Lomvann 3D = the marine job. 42 sail lines, 10 streamers, 12.5 m group interval. Raw SEG-D sits in /seis/raw/lomvann on gneiss, read-only; sort into /seis/work, never in place.",
+    "kind": "fact",
+    "about": [
+     "Lomvann 3D",
+     "gneiss"
+    ],
+    "tags": [
+     "lomvann",
+     "data"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Dunmarrow 2D = the land job. Vibroseis, 5 lines, farm tracks everywhere and a gravel pit in the middle of line 2. Statics will be the whole battle.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 0
+   },
+   {
+    "text": "Tamsin goes through QC on a projector. Variable density in grey for her, no rainbow palettes, and identical gain on the before and the after panel.",
+    "kind": "preference",
+    "about": [
+     "Tamsin"
+    ],
+    "tags": [],
+    "day": 1
+   },
+   {
+    "text": "Lomvann sequence: deghosting first, SRME second. Ran line 1017 both ways round and the residual multiples were clearly weaker like this, the wavelet steadier too.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "lomvann",
+     "sequence"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Navigation SEG-Y from the contractor lies about its units. The headers carry coordinate scalar -100 although the values are already whole metres, so a normal merge puts every shot 100 times too close to the origin. Force the scalar to 1.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "navigation",
+     "data"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Lomvann sail line 1031 was shot again, on the first pass the tail buoy was lost and two streamers tangled. 1031A is the good one. Leave plain 1031 out of everything.",
+    "kind": "event",
+    "about": [],
+    "tags": [],
+    "day": 5
+   },
+   {
+    "text": "Lomvann source: two airgun arrays fired in turn, 4,130 cubic inches each, towed at 6 m. The signature the contractor sent is a modelled one, nobody recorded it at sea.",
+    "kind": "fact",
+    "about": [
+     "Lomvann"
+    ],
+    "tags": [
+     "lomvann",
+     "source"
+    ],
+    "day": 7
+   },
+   {
+    "text": "n19 and n44 on basalt give back migrated panels with a faint vertical stripe; same input on any other node is clean. Submitting with --exclude=n19,n44 until somebody has had a look at them.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "cluster",
+     "qc"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Bertil picks the Lomvann velocities on a 500 m grid. Norrholm Energi, the client, approves the picks before we migrate anything.",
+    "kind": "fact",
+    "about": [
+     "Bertil",
+     "Norrholm Energi"
+    ],
+    "tags": [],
+    "day": 9
+   },
+   {
+    "text": "Dunmarrow first breaks: the automatic picker skips a cycle wherever the vibrators stood on loose gravel. Stations 310 to 365 on line 2 have to be done by hand, the rest is fine as it comes.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [
+     "dunmarrow",
+     "statics"
+    ],
+    "day": 11
+   },
+   {
+    "text": "Call with Norrholm Energi. Besides the full stack they now want angle stacks: 5-15, 15-25 and 25-35 degrees. Oyelaran said yes on the spot and did not ask for more time.",
+    "kind": "event",
+    "about": [
+     "Norrholm Energi",
+     "Oyelaran"
+    ],
+    "tags": [],
+    "day": 12
+   },
+   {
+    "text": "Lomvann velocities are being picked again from scratch, on a 250 m grid this time. The 500 m picks smeared the buried channel on the east flank, so Bertil has thrown them away.",
+    "kind": "fact",
+    "about": [
+     "Bertil"
+    ],
+    "tags": [
+     "lomvann",
+     "velocities"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Dunmarrow line 3 has two kinds of noise: 50 Hz from the overhead line, which a notch takes care of, and an irrigation pump that runs from six to nine in the morning. The pump survives every filter I tried, those records get muted.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 15
+   },
+   {
+    "text": "Oyelaran reads the daily status on the boat over a thin link. Five lines of plain text before 07:30, worst problem on top, nothing attached.",
+    "kind": "preference",
+    "about": [],
+    "tags": [],
+    "day": 16
+   },
+   {
+    "text": "Delivery format for Norrholm Energi: SEG-Y rev 1, IEEE float, inline number in bytes 189-192 and crossline in 193-196. A test file in IBM float bounced off their loader.",
+    "kind": "fact",
+    "about": [
+     "Norrholm Energi"
+    ],
+    "tags": [],
+    "day": 18
+   },
+   {
+    "text": "Tamsin signed off the refraction statics on Dunmarrow, weathering layer at 650 m/s. Residual statics come next, two passes.",
+    "kind": "event",
+    "about": [
+     "Tamsin",
+     "Dunmarrow"
+    ],
+    "tags": [
+     "dunmarrow",
+     "statics"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "How closely spaced should the velocity picks on the marine survey be?",
+    "style": "question",
+    "answer": 11,
+    "outdated": 8,
+    "near": null
+   },
+   {
+    "query": "Two versions of line 1031 are on disk, which one do I process?",
+    "style": "question",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why do all the shot points land next to zero after I merge the navigation?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which cluster nodes should I keep out of a migration run?",
+    "style": "question",
+    "answer": 7,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How do I prepare comparison plots for Tamsin's review?",
+    "style": "question",
+    "answer": 2,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Would the client be able to load a volume written in IBM floating point?",
+    "style": "question",
+    "answer": 14,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "ghost or multiple removal first",
+    "style": "keywords",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "manual first break picking range",
+    "style": "keywords",
+    "answer": 9,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "By when do the residual statics for Dunmarrow have to be done?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 15
+   },
+   {
+    "query": "Who at Norrholm will be checking the angle stacks?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 10
+   },
+   {
+    "query": "Lomvann airgun firing pressure",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 6
+   },
+   {
+    "query": "Which agency books the flights for the crew change?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "plans the tour of the Circo Marabunta through Argentina, Uruguay and Brazil",
+  "memories": [
+   {
+    "text": "Rule agreed with Renata for the whole route: no jump longer than 450 km, and one full day without work after every teardown. Last year the riggers were falling asleep at the wheel.",
+    "kind": "fact",
+    "about": [
+     "Renata"
+    ],
+    "tags": [
+     "route",
+     "crew"
+    ],
+    "day": 0
+   },
+   {
+    "text": "La carpa grande pide un círculo libre de 52 m: 38 de lona y el resto para los vientos. Si el predio da menos, Tibor no la monta y punto.",
+    "kind": "fact",
+    "about": [
+     "Tibor"
+    ],
+    "tags": [
+     "tent",
+     "ground"
+    ],
+    "day": 0
+   },
+   {
+    "text": "O gerador grande é do Quintino e viaja sempre no primeiro caminhão. Chegamos de madrugada e sem luz ninguém levanta mastro.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "power",
+     "transport"
+    ],
+    "day": 1
+   },
+   {
+    "text": "Never drive a stake before the town has sent the plan of its buried pipes and cables. In Concordia the third one went straight through an irrigation main and we lost half a day pumping out the ring.",
+    "kind": "lesson",
+    "about": [
+     "Concordia"
+    ],
+    "tags": [
+     "tent",
+     "ground"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Salto, predio del hipódromo viejo: hay agua, pero no hay desagüe. Pedir la barométrica cada dos días para los baños y las duchas.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "ground",
+     "salto"
+    ],
+    "day": 3
+   },
+   {
+    "text": "A Aurélia só sobe numa barra de trapézio enrolada em gaze de algodão, e a gaze é nova em cada cidade. Fita esportiva ela não quer nem ver: com o suor, escorrega.",
+    "kind": "preference",
+    "about": [
+     "Aurélia"
+    ],
+    "tags": [
+     "acts",
+     "safety"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Cruce Concordia-Salto: vamos por la represa. La aduana de carga cierra a las 18 h, y el camión que no llegó a esa hora duerme del lado argentino.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "border",
+     "transport"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Our ATA carnet lists 214 items, wheel of death and sound desk included. Anything we buy on the road can't be added to it later and needs its own declaration at each border.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "border",
+     "papers"
+    ],
+    "day": 5
+   },
+   {
+    "text": "Conversa com os irmãos Baptista: a roda da morte fica fora do programa em Pelotas. O terreno de lá é aterro mole e não segura os quatro pontos de ancoragem dela. No lugar entra o número de báscula.",
+    "kind": "event",
+    "about": [],
+    "tags": [
+     "acts",
+     "pelotas"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Paysandú confirmado del 14 al 23 de marzo, predio de la costanera. Trata con nosotros Graciela Oddone, de la intendencia.",
+    "kind": "event",
+    "about": [
+     "Paysandú",
+     "Graciela Oddone"
+    ],
+    "tags": [
+     "route",
+     "permits"
+    ],
+    "day": 8
+   },
+   {
+    "text": "The old canvas leaks along the seam above entrance B whenever the wind is in the south. Buckets are not a plan. Patching kit is in the blue trailer.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "tent"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Para entrar no Brasil, cada um dos seis cavalos precisa de exame negativo de anemia infecciosa com menos de 60 dias. A Dra. Noêmia colhe o sangue, o laboratório leva uma semana.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "animals",
+     "border",
+     "papers"
+    ],
+    "day": 10
+   },
+   {
+    "text": "Se cayó Paysandú: el río tapó la costanera y la intendencia retiró el permiso. Del 14 al 23 de marzo estamos en Tacuarembó, en el predio de la feria rural. Contacto: Wilmar Techera.",
+    "kind": "event",
+    "about": [
+     "Paysandú",
+     "Tacuarembó",
+     "Wilmar Techera"
+    ],
+    "tags": [
+     "route",
+     "permits"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Renata wants the posters up twelve days before opening night and not a day sooner. In small towns they get pasted over.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "publicity"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Na alfândega de Rivera, entregar primeiro a lista da lona e das estruturas e só depois os papéis dos cavalos. Da outra vez fizemos ao contrário, o fiscal mandou abrir tudo e ficamos quatro horas parados.",
+    "kind": "lesson",
+    "about": [
+     "Rivera"
+    ],
+    "tags": [
+     "border",
+     "papers",
+     "animals"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Rivera: a 40 cm hay piedra, las estacas largas no entran. Atamos los vientos a lastres de hormigón; el corralón de los Duarte nos presta 30 bloques.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "tent",
+     "ground"
+    ],
+    "day": 14
+   },
+   {
+    "text": "Pelotas exige laudo de flamabilidade da lona com menos de um ano. O nosso vale até maio, então serve. O tenente Adilson, dos bombeiros, quer ver o original e não a cópia.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "permits",
+     "tent",
+     "pelotas"
+    ],
+    "day": 15
+   },
+   {
+    "text": "Measured with Quintino: the big generator drinks 38 litres of diesel an hour with the heaters on and 22 without. Ordered a second tank for the cold week.",
+    "kind": "observation",
+    "about": [
+     "Quintino"
+    ],
+    "tags": [
+     "power"
+    ],
+    "day": 16
+   },
+   {
+    "text": "Los hermanos Baptista van siempre justo antes del intervalo. La rueda tarda 25 minutos en desarmarse y así se hace con la gente afuera, comprando pochoclo.",
+    "kind": "preference",
+    "about": [],
+    "tags": [
+     "acts",
+     "schedule"
+    ],
+    "day": 17
+   },
+   {
+    "text": "A professora Lídia dá aula às crianças da companhia no vagão verde, das 8h ao meio-dia. Nada de martelo nem teste de som ali ao lado nesse horário.",
+    "kind": "fact",
+    "about": [
+     "Lídia"
+    ],
+    "tags": [
+     "crew",
+     "schedule"
+    ],
+    "day": 18
+   },
+   {
+    "text": "Wind limits for the big top, straight from Tibor: at 45 km/h the side walls get laced shut, at 60 nobody else is let in, at 70 we clear the tent.",
+    "kind": "fact",
+    "about": [
+     "Tibor"
+    ],
+    "tags": [
+     "tent",
+     "safety"
+    ],
+    "day": 19
+   },
+   {
+    "text": "Pelotas pidió una función más, domingo a las 11, para escuelas. Acordado: sin caballos, música baja y la mitad de duración.",
+    "kind": "event",
+    "about": [
+     "Pelotas"
+    ],
+    "tags": [
+     "schedule",
+     "pelotas"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "Which town are we playing from 14 to 23 March?",
+    "style": "question",
+    "answer": 12,
+    "outdated": 9,
+    "near": null
+   },
+   {
+    "query": "¿Con cuánto viento hay que sacar al público de la carpa?",
+    "style": "question",
+    "answer": 20,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Por que o número dos Baptista tem de vir logo antes do intervalo?",
+    "style": "question",
+    "answer": 18,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How recent must the horses' blood test be when we cross into Brazil?",
+    "style": "question",
+    "answer": 11,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "¿Cómo sujetamos la carpa en Rivera?",
+    "style": "question",
+    "answer": 15,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "How do we keep from hitting a buried pipe with the tent stakes again?",
+    "style": "question",
+    "answer": 3,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "revestimento da barra do trapézio",
+    "style": "keywords",
+    "answer": 5,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "consumo del generador con calefacción",
+    "style": "keywords",
+    "answer": 17,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Em que ano foi comprada a lona velha?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 10
+   },
+   {
+    "query": "¿Qué día se vence el carnet ATA?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 7
+   },
+   {
+    "query": "dueño del hipódromo viejo Salto",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 4
+   },
+   {
+    "query": "Which march does the band play for the opening parade?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ },
+ {
+  "agent": "keeps the rendering farm of the animation studio Pockmarch running",
+  "memories": [
+   {
+    "text": "Farm: ember01-32 are the CPU nodes (64 cores, 256 GB), kiln01-16 the GPU nodes with two cards each. Scheduler is Deadline, its repository lives on stoker.",
+    "kind": "fact",
+    "about": [
+     "Deadline",
+     "stoker"
+    ],
+    "tags": [
+     "nodes",
+     "deadline"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Two shows share the farm. Tin Orchard is the feature, Moth & Ladle the series with an episode every second Friday. In the last two days before an episode the series goes first, the rest of the time the feature does.",
+    "kind": "fact",
+    "about": [
+     "Tin Orchard",
+     "Moth & Ladle"
+    ],
+    "tags": [
+     "priorities",
+     "tin-orchard",
+     "moth-ladle"
+    ],
+    "day": 0
+   },
+   {
+    "text": "Priyanka (lighting) wants first, middle and last frame of a shot rendered before the full range goes out. If one of the three fails: hold the shot and ping her, no automatic retry.",
+    "kind": "preference",
+    "about": [
+     "Priyanka"
+    ],
+    "tags": [],
+    "day": 1
+   },
+   {
+    "text": "Textures come from hayloft:/tex. Every node keeps its own copy in /scratch/texcache, 400 GB, oldest out first.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "storage",
+     "nodes"
+    ],
+    "day": 1
+   },
+   {
+    "text": "A Tin Orchard frame that is done in under 40 s is not a lucky one. Nearly always the textures were missing and it's mostly black. Compare its file size with the neighbouring frames before the job gets marked complete.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 2
+   },
+   {
+    "text": "ember07 runs 8 to 10 degrees hotter than the nodes around it and throttles after an hour or so. New fan made no difference. OK for short comp jobs.",
+    "kind": "observation",
+    "about": [
+     "ember07"
+    ],
+    "tags": [
+     "nodes",
+     "hardware"
+    ],
+    "day": 2
+   },
+   {
+    "text": "Osric's fluid sims go out as one single task to pool sim (ember25-32). Each frame starts from the state of the previous one, so chopping the range up over several nodes gives garbage at every seam.",
+    "kind": "fact",
+    "about": [
+     "Osric"
+    ],
+    "tags": [
+     "fx",
+     "nodes"
+    ],
+    "day": 3
+   },
+   {
+    "text": "Moth & Ladle ep. 4 left the building at 23:10, fifty minutes to spare. The fog in sequence 30 ate the evening: 3 h a frame, until we raised the volume step size from 0.1 to 0.4.",
+    "kind": "event",
+    "about": [],
+    "tags": [],
+    "day": 4
+   },
+   {
+    "text": "Artists' workstations join the farm at 20:00 and drop out at 07:30. Only interruptible jobs on them, somebody always comes in early.",
+    "kind": "fact",
+    "about": [],
+    "tags": [
+     "schedule",
+     "nodes"
+    ],
+    "day": 4
+   },
+   {
+    "text": "Teodora (comp) wants EXR half float with zips compression, one scanline per block. Tiled or DWA files make Nuke crawl on her machine.",
+    "kind": "preference",
+    "about": [],
+    "tags": [],
+    "day": 5
+   },
+   {
+    "text": "Arnold stays at 7.2.4 until Tin Orchard is delivered. 7.3 changes the look of the fur, Priyanka compared the two on the badger and said no.",
+    "kind": "fact",
+    "about": [
+     "Arnold",
+     "Tin Orchard",
+     "Priyanka"
+    ],
+    "tags": [
+     "software",
+     "tin-orchard"
+    ],
+    "day": 5
+   },
+   {
+    "text": "The breaker for the server room is good for 52 kW. With every node busy we draw 49. No extra machine goes in there without Jorn.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 6
+   },
+   {
+    "text": "GPU renders of the big orchard set run out of memory on kiln01-08, those are 16 GB cards. kiln09-16 have 24 GB and get through.",
+    "kind": "observation",
+    "about": [],
+    "tags": [
+     "nodes",
+     "gpu",
+     "tin-orchard"
+    ],
+    "day": 7
+   },
+   {
+    "text": "After a Deadline update the workers keep loading the old plugins, and restarting the service does not help. Empty /opt/render/plugins_cache on each node, then restart.",
+    "kind": "lesson",
+    "about": [
+     "Deadline"
+    ],
+    "tags": [
+     "software",
+     "deadline"
+    ],
+    "day": 7
+   },
+   {
+    "text": "Finished frames land in hayloft:/out/<show>/<seq>/<shot>/v###. Never write over an existing version, the edit suite links straight to those files.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 8
+   },
+   {
+    "text": "kiln03 is out, one of its cards died. Jorn sent the whole machine in under warranty and reckons with three weeks.",
+    "kind": "event",
+    "about": [
+     "kiln03",
+     "Jorn"
+    ],
+    "tags": [
+     "hardware",
+     "gpu"
+    ],
+    "day": 9
+   },
+   {
+    "text": "Renting cloud nodes: up to 200 node hours a week I may decide alone, beyond that Mina has to say yes first.",
+    "kind": "fact",
+    "about": [
+     "Mina"
+    ],
+    "tags": [],
+    "day": 9
+   },
+   {
+    "text": "Cloud nodes can't see hayloft. Run push_tex.sh before sending anything there; two hours for the complete orchard set, ten minutes when only a few maps changed.",
+    "kind": "fact",
+    "about": [
+     "hayloft"
+    ],
+    "tags": [
+     "cloud",
+     "storage"
+    ],
+    "day": 10
+   },
+   {
+    "text": "Everybody had started typing priority 95, and Osric's sims sat in the queue for two days. Artists are now capped at 70. 80 to 100 is for deliveries, and only I set it.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 11
+   },
+   {
+    "text": "Moved the Deadline repository over to bellows. stoker is switched off and goes to the recycler; all workers already point to the new machine.",
+    "kind": "event",
+    "about": [
+     "Deadline",
+     "bellows",
+     "stoker"
+    ],
+    "tags": [
+     "deadline",
+     "hardware"
+    ],
+    "day": 12
+   },
+   {
+    "text": "Sequence 110 takes twice as long per frame since Thursday, same nodes, same settings. FX swapped the instanced raindrops for real geometry, that is the entire difference.",
+    "kind": "observation",
+    "about": [],
+    "tags": [],
+    "day": 12
+   },
+   {
+    "text": "Jorn does not want to hear about single failed frames. Tell him when one node fails five different jobs in a row, or when a whole pool stands still.",
+    "kind": "preference",
+    "about": [
+     "Jorn"
+    ],
+    "tags": [
+     "alerts",
+     "nodes"
+    ],
+    "day": 13
+   },
+   {
+    "text": "Denoising on Tin Orchard: OptiX for previews only. Finals go through noice over a window of 5 frames, because OptiX flickers in the grass.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 14
+   },
+   {
+    "text": "Sunday clean-up removes everything in /out except the newest three versions of a shot. A folder with a file called KEEP in it is left alone.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 14
+   },
+   {
+    "text": "hayloft hit 96 % on Tuesday. 11 TB of it were sim caches from sequence 060. Osric keeps the approved ones and wipes the others himself.",
+    "kind": "event",
+    "about": [],
+    "tags": [],
+    "day": 15
+   },
+   {
+    "text": "Colour shift on some frames of a shot, the others fine: those frames ran on workstations in the night pool, which picked up OCIO from the artist's own profile. The variable is now set in the job itself.",
+    "kind": "lesson",
+    "about": [],
+    "tags": [],
+    "day": 16
+   },
+   {
+    "text": "Crowd shots for Moth & Ladle ep. 6 can only go to ember, the crowd plugin has no GPU version. Count on 50 min a frame.",
+    "kind": "fact",
+    "about": [
+     "Moth & Ladle"
+    ],
+    "tags": [
+     "moth-ladle",
+     "software"
+    ],
+    "day": 17
+   },
+   {
+    "text": "Teodora is on leave for two weeks. Hollis approves comps in the meantime, he wants contact sheets instead of single frames.",
+    "kind": "event",
+    "about": [
+     "Teodora",
+     "Hollis"
+    ],
+    "tags": [],
+    "day": 18
+   },
+   {
+    "text": "Air conditioning gets serviced on the second Wednesday of each month, 06:00 to 10:00. The room climbs to 31 degrees, so I put half of the ember nodes to sleep the evening before.",
+    "kind": "fact",
+    "about": [],
+    "tags": [],
+    "day": 19
+   },
+   {
+    "text": "Trailer shots of Tin Orchard have their own pool, trailer, with kiln09-12 reserved for it. Mina wants a count of finished frames every evening until it is out.",
+    "kind": "fact",
+    "about": [
+     "Tin Orchard",
+     "Mina"
+    ],
+    "tags": [
+     "tin-orchard",
+     "gpu"
+    ],
+    "day": 20
+   }
+  ],
+  "searches": [
+   {
+    "query": "Which machine holds the scheduler's repository?",
+    "style": "question",
+    "answer": 19,
+    "outdated": 0,
+    "near": null
+   },
+   {
+    "query": "Why can't I spread a water simulation over several machines to speed it up?",
+    "style": "question",
+    "answer": 6,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "One orchard frame came back after 20 seconds, can I trust it?",
+    "style": "question",
+    "answer": 4,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Is it all right to upgrade the renderer while we are still working on the feature?",
+    "style": "question",
+    "answer": 10,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "What kind of failure should I report to Jorn?",
+    "style": "question",
+    "answer": 21,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Why do a few scattered frames of a shot come out in shifted colours?",
+    "style": "question",
+    "answer": 25,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "cloud rental approval threshold",
+    "style": "keywords",
+    "answer": 16,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "cooling maintenance server room",
+    "style": "keywords",
+    "answer": 28,
+    "outdated": null,
+    "near": null
+   },
+   {
+    "query": "Which company is repairing kiln03?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 15
+   },
+   {
+    "query": "How many camera samples do we use for final frames on Tin Orchard?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": 22
+   },
+   {
+    "query": "hayloft total capacity",
+    "style": "keywords",
+    "answer": null,
+    "outdated": null,
+    "near": 24
+   },
+   {
+    "query": "Where are the voices for the series recorded?",
+    "style": "question",
+    "answer": null,
+    "outdated": null,
+    "near": null
+   }
+  ]
+ }
+]

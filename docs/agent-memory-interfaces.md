@@ -113,7 +113,7 @@ enum values, methods) are allowed. By the E0 exit (the first phase), the IDL of 
 | `act_as` | Admin connections only: `agent` runs the call with the agent's semantics and role (`agent` trust, that store only, the agent's rate limits, and `admin` operations refused with `forbidden`), as a broker does; combined with `content_trust` it answers `forbidden` (`field: meta.content_trust`), since the agent itself could not raise its content's trust; absent: `admin` |
 | `content_trust` | Admin connections only: the trust of content the admin client relays (`system`, `person`, `agent`, `external`); absent: `admin` for the admin's own writes |
 | `attribution` | Admin connections only: `{author?, via}`, who asked through which client. Data for audits, never an access right |
-| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed. A value over 1 hour is clamped to 1 hour (round 19). `recall` also plans to it: it replaces the server's recall deadline (default 80 ms) and the late vector branch is left out with `degraded: ["vector_late"]` rather than the call failing ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) |
+| `deadline_ms` | Optional per-call deadline in milliseconds from receipt, the only deadline on every door (the frame's `Call` has none since round 6); when it passes, the call answers `deadline_exceeded` unless its write already committed. A value over 1 hour is clamped to 1 hour (round 19). `recall` also plans to it: it replaces the server's recall deadline (default 250 ms) and the late vector branch is left out with `degraded: ["vector_late"]` rather than the call failing ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)) |
 
 ### 3.2 Response
 
@@ -149,7 +149,7 @@ version and is documented here first):
 | `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `rerank_late`, `rerank_unavailable` | Only from servers before round 54, whose recall reordered its candidates with a cross-encoder: it did not run, and the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)) |
-| `verifier_unavailable`, `verifier_late` | The answer check is switched on but did not run: no model is ready, or the deadline or another call left it no time. `answer_status` is left out ([§8.2](#82-recall)) |
+| `verifier_unavailable`, `verifier_late` | The answer check is switched on but did not run: no model is ready, or the deadline or another call left it no time. So it is never `answerable`: `answer_status` is left out, or `conflict`, `ambiguous` or `abstain` when that is known without the check ([§8.2](#82-recall)) |
 | `second_stage_unavailable`, `second_stage_late` | The second reading of the best memories (`recall.second_stage_check` or the deep verifier) did not run, for the same reasons. The verdict of the first check counts |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
@@ -493,8 +493,8 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   nothing. A call with `k` above 50 fills a reader's context, so nothing is picked or verified.
   When memories were found and nothing judged whether they answer, `answer_status` is left out (`null` in JSON) and `meta.warnings` has
   `answer_unchecked` (since round 55, AM-ADR-139; `answerable` before). A server with `verify_on_read = false` does that for
-  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why), for `k` above 50, and for
-  a query that asks nothing (none, a path, code). Memory always finds something close, so read the memories before you use
+  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why, but not for keywords and
+  requests on a server that has no verifier), for `k` above 50, and for a query that asks nothing (none, a path, code). Memory always finds something close, so read the memories before you use
   them, and say that you don't know when none of them has the answer. `about` still narrows it to memories about the named entities.
   An explicit request for advice, a previous discussion or the
   attributes of a favorite item may produce

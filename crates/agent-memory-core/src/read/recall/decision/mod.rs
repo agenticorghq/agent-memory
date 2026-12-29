@@ -36,12 +36,27 @@ impl Proof {
 
 /// What the query asks for. Without a question mark it costs one short pair to find out.
 pub(super) fn plan<'a>(query: &'a str, verifier: Option<&dyn Verifier>, rc: &RecallConfig, deadline: Option<Instant>) -> Plan<'a> {
-    let verifier =
-        verifier.filter(|v| rc.verify_on_read && v.ready() && v.reads_intent() && verify::has_budget(rc.verifier_budget_ms, deadline));
-    Plan::compile(query, |q| {
-        let scores = verifier?.verify_within(&[(q, QueryIntent::PAIR)], verify::max_wait(deadline));
-        scores.ok()??.first().map(|s| QueryIntent::from_scores(s, false))
-    })
+    let reader = verifier.filter(|v| rc.verify_on_read && v.ready() && v.reads_intent());
+    let mut unread = None;
+    let mut plan = Plan::compile(query, |q| {
+        let scores = match reader? {
+            v if verify::has_budget(rc.verifier_budget_ms, deadline) => {
+                verify::ask(v, &[(q, QueryIntent::PAIR)], verify::max_wait(deadline))
+            }
+            _ => Err("verifier_late"),
+        };
+        unread = scores.as_ref().err().copied();
+        scores.ok()?.first().map(|s| QueryIntent::from_scores(s, false))
+    });
+    match plan.intent {
+        // A mark inside the query says enough: `run` asks about the memories next.
+        QueryIntent::Question => unread = None,
+        // Keywords are settled by their words. A guess that these are keywords must not do that: it
+        // would find an answer to a question, or nothing, by the words alone.
+        QueryIntent::Label if unread.is_some() => plan.intent = QueryIntent::Question,
+        _ => {}
+    }
+    Plan { unread, ..plan }
 }
 
 /// Decides which already-authorized candidates answer the query, conflict, are ambiguous, or
@@ -108,6 +123,7 @@ pub(super) fn decide(
     }
 
     if !plan.factual() {
+        degraded.extend(plan.unread.map(String::from));
         if !scoped.direct.is_empty() {
             let ids = scoped.eligible.iter().map(|m| m.rid).collect();
             return Ok(Choice::unchecked(Decision::selected(ids, (0..snippets.len()).collect())));

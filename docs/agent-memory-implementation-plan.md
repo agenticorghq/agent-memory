@@ -424,7 +424,7 @@ Scope:
   `auth_log` with the credential id (AC-10, AC-17); automatic enrollment by the CLI's self-approval
   with the owner admin key, replacing P0's peer-uid approval (AC-5); `token issue` for hosts;
   revocation; `login`, `logout`.
-- **Deadline-driven recall** (round 18, RC-72): the recall deadline (`recall.deadline_ms`, 80 ms, or
+- **Deadline-driven recall** (round 18, RC-72): the recall deadline (`recall.deadline_ms`, 80 ms then, or
   `RequestMeta.deadline_ms`) and its cut-off, `vector_late`, the late embedding filling the cache,
   the 32-token query cap ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)); the
   end-to-end sandbox bench (A1a-9).

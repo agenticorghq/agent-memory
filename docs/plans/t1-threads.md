@@ -36,7 +36,7 @@ records the thread it was learned in and a reference to go back for more context
 | T1-A4 | A fact remembered in a thread is recalled in the main conversation on the next recall | Pass, both backends |
 | T1-A5 | `get e-… --around` returns the window; `--trace` returns the cited message with 2 on each side | Pass, both backends |
 | T1-A6 | Source tag in recall without a QA drop | Pass, both backends (round 29, AM-ADR-101). Applied after ranking and the cross-encoder, so ranking is unchanged; LongMemEval and the other bench corpora have no thread fields, so their recall text is byte-identical |
-| T1-A7 | Years fixture: 3 years, 1 main conversation, 200 threads, within the P2 budgets | P2, with the 1M gates |
+| T1-A7 | Years fixture: 3 years, 1 main conversation, 200 threads, within the P2 budgets | The life is built: [`agent-memory-bench years`](years-of-use.md), 3 years with 173 threads opened and 148 used, so fewer than 200. Recall stays as fast over the years. It doesn't check the P2 budgets |
 
 ## Not in T1
 

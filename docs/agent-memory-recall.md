@@ -232,6 +232,11 @@ sessions of the top `k` (at most 32). Ranking is unchanged, and sessions without
 nothing, so a store without threads renders as before. `get --trace m-…` opens the thread and the
 messages. `recall.source_tag = false` turns it off.
 
+**Speaker** (round 60, AM-ADR-145). A memory with an `author` mention, such as a quote from a
+conversation, ends with `(said by Marta)`, before the thread and any feedback note. `about`, `get`,
+`list` and `--oneline` say it too. The embedder and the verifier read the name with the words. A
+memory without an author renders as before.
+
 `R` and `I` are deliberately bounded (together at most ×1.625, at least ×0.75) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
 relevance dominant. The sign of valence does not enter the score; its intensity lifts an evidence-backed memory (§3.2.1). All weights are configuration, calibrated by
@@ -299,12 +304,15 @@ instead of waiting for its slowest branch, which is the query embedding.
   the machine's load (round 19). When every generator is done, recall fuses at once; the deadline
   only bounds the slow case.
 - **The deadline.** `D` is `RequestMeta.deadline_ms` when the call carries one, otherwise
-  `recall.deadline_ms` (default **80 ms**, 20 to 10,000), counted from when the server read the call.
+  `recall.deadline_ms` (default **250 ms**, 20 to 10,000), counted from when the server read the call.
+  It was 80 ms until round 61. Nothing waits for the deadline: a recall answers as soon as its generators and the
+  answer check are done, which at 10k and 100k stays within the 99 ms below while a core is free. A longer deadline only changes a
+  busy server's answers, which now come later but complete (AM-ADR-146).
   As built (round 19): the deadline and the cut-off count on the monotonic clock from the moment the
   engine's dispatcher receives the call (`Ctx.started`), never on the engine's virtual clock, which
   only dates what is written; time a call spends queued for a worker before dispatch is not counted
   (A13's bench measures it).
-- **The cut-off** is `D − R`, where `R` is `recall.fusion_reserve_ms` (default 4 ms, so the cut-off is 76 ms
+- **The cut-off** is `D − R`, where `R` is `recall.fusion_reserve_ms` (default 4 ms, so the cut-off is 246 ms
   at the default deadline: fusion, multipliers, collapse, packing and rendering; A13 measured fuse + pack
   at p50 0.61, p95 0.83, p99 1.11 and **p99.9 2.2 ms** (max 3.4 ms, 300 cold calls per class at 10k and
   100k), and re-set it from 15 ms). At the cut-off
@@ -331,7 +339,7 @@ instead of waiting for its slowest branch, which is the query embedding.
   per-agent cache keeps 1,000 vectors and evicts the least recently used one ([storage §11](agent-memory-storage.md#11-server-side-caches)). Chosen from spike S-2 (candle, 2 threads, p50 / p95): 26.2 / 34.0 ms
   at ≤ 16 tokens and 56.9 / 67.3 ms at 64; about 36 / 45 ms at 32 tokens by interpolation (an
   estimate; A1a-9 measures it; budget p95 ≤ 55 ms). The vector branch is then about 50 ms p95 at
-  100k (V ≤ 5 ms), inside the 76 ms cut-off; a 64-token cap (about 72 ms) leaves little margin for long
+  100k (V ≤ 5 ms), inside the 80 ms that the server has; a 64-token cap (about 72 ms) leaves little margin for long
   queries. With `ort`, about 2× faster ([server and CLI §9.2](agent-memory-server-and-cli.md#92-runtime-decided-by-spike-s-2)),
   the owner can raise the cap to 64. The retrieval suites (E2 and S3, local models only) run with the
   cap, and any loss against the uncut query is reported to the owner, who may raise it.
@@ -340,7 +348,7 @@ instead of waiting for its slowest branch, which is the query embedding.
 | --- | --- | --- | --- |
 | Light CLI: fresh process, identity, `tls://` handshake, `Hello` with the token, the call, printing | ≤ 6 ms | ≤ 6 ms | S-1: 2.83 ms ([server and CLI §11](agent-memory-server-and-cli.md#11-budgets)) |
 | Sandbox network hop (namespace or container; 3 round trips) | ≤ 3 ms | ≤ 3 ms | A1a-9 measures it |
-| Server: the call read to its `Result` written | ≤ 80 ms | ≤ 80 ms | `D`: cut-off 76 ms + fusion reserve 4 ms |
+| Server: the call read to its `Result` written | ≤ 80 ms | ≤ 80 ms | The goal without load. `D` only bounds the slow case |
 | Scheduling margin | 10 ms | 10 ms | |
 | **End to end** | **≤ 99 ms** | **≤ 99 ms** | A1a-9 |
 
@@ -349,7 +357,8 @@ instead of waiting for its slowest branch, which is the query embedding.
 a short query's embedding takes about 26 ms, L and G about 10 to 20 ms, so the end-to-end time is
 about 40 to 50 ms.
 
-- **1M memories: the deadline rule.** L + G take up to 80 ms p95 at 1M (H16), past the cut-off, so
+- **1M memories: the deadline rule** (until round 61; since then L + G are done well before the longer
+  cut-off, and V with them). L + G take up to 80 ms p95 at 1M (H16), past the cut-off, so
   recall waits for them and leaves out a late V: the server's p95 is ≤ 100 ms (from 110 / 130 ms,
   [architecture §8](agent-memory-architecture.md#8-performance-budgets)), about 110 ms end to end.
   The 99 ms target holds at 1M only once L + G fit the cut-off (≤ 76 ms p95): an open item for the
@@ -801,8 +810,8 @@ windows, order and group keys are defined in one table in
 
 Budgets per operation: [architecture §8](agent-memory-architecture.md#8-performance-budgets); per query
 and per store size: [storage §10.1](agent-memory-storage.md#101-complexity-and-budgets-per-agent).
-The deadline (§3.5) bounds the whole recall: at 10k and 100k the server answers within 80 ms p95,
-for any query length, and the end-to-end p95 from a sandboxed light CLI is ≤ 99 ms (A1a-9).
+At 10k and 100k an idle server answers within 80 ms p95,
+for any query length (the deadline of §3.5 only bounds a busy one), and the end-to-end p95 from a sandboxed light CLI is ≤ 99 ms (A1a-9).
 
 **Where the time went** (P1a A14's per-branch trace, round 19; **provisional**: a loaded shared
 4-core VM, not the reference runner). The query embedding's forward pass (47-58 ms p50, 60-75 ms p95
@@ -812,4 +821,4 @@ p50, and the query pool's queue was not the cause; the binary-code scan and rera
 flags, off by default, test remedies without changing the default: `recall.embed_first` (queue the
 embedding before spotting, rules and the walk) and `recall.lexical_max_terms` (keep only the
 highest-IDF terms). A13 re-set `recall.fusion_reserve_ms` from 15 to 4 ms from measurement (fuse + pack p99.9 2.2 ms), so
-the cut-off is 76 ms; the budgets stand.
+the cut-off was 76 ms, and is 246 ms since round 61; the budgets stand.

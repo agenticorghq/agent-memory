@@ -8,7 +8,7 @@ use crate::dispatch::{decode_input, Ctx, Output};
 use crate::error::ApiError;
 use crate::model::enums::Kind;
 use crate::model::{memory_to_wire, node_to_wire, parse_ref, rule_ends, RefInput, RefKind};
-use crate::read::{privacy::Privacy, trace};
+use crate::read::{privacy::Privacy, said_by::SaidBy, trace};
 use crate::render::{memory_line, rule_line, Text};
 use crate::storage::{EpisodeEvidenceScope, Memory, Node, ReadTxn};
 
@@ -166,7 +166,8 @@ fn read(ctx: &mut Ctx, input: &GetInput) -> Result<Option<Output>, ApiError> {
                     text.rule(rule_line(&m.r#ref, m.polarity, &t, a.as_deref(), &m.text));
                 } else {
                     let date = agent_memory_proto::time::format_day(m.valid_from);
-                    text.line("LIST", memory_line(&m.r#ref, Some(&date), &m.text, m.trust));
+                    let line = memory_line(&m.r#ref, Some(&date), &m.text, m.trust);
+                    text.line("LIST", SaidBy::load(&*txn, &[m.rid])?.sign(m.rid, line));
                 }
                 let mut wm = memory_to_wire(&m, &*txn, detail)?;
                 if input.trace {

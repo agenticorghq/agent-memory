@@ -19,6 +19,7 @@ use crate::model::enums::{Status, Trust};
 use crate::ports::{EmbedderState, ExistingMemoryView, Purpose};
 use crate::read::entities::spot_matches;
 use crate::read::privacy::Privacy;
+use crate::read::said_by::SaidBy;
 use crate::runtime::codes::{VectorQuery, CODE_CANDIDATES};
 use crate::storage::*;
 use crate::text::fts;
@@ -313,15 +314,17 @@ pub(crate) fn gather(
         }
     }
 
+    let said_by = SaidBy::load(txn.as_ref(), &chosen)?;
     let out = chosen
         .into_iter()
         .filter_map(|rid| eligible.remove(&rid))
         .map(|m| {
             let kind = m.kind();
+            let text = said_by.voice(&m).into_owned(); // a transcript names its speakers too
             ExistingMemoryView {
                 r#ref: m.r#ref,
                 kind,
-                text: m.text,
+                text,
                 valid_from_ms: m.valid_from,
             }
         })

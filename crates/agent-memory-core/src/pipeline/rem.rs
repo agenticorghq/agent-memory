@@ -28,8 +28,10 @@ use crate::model::memory::PINNED_TAG;
 use crate::model::{short_ref, RefKind};
 use crate::ports::{Choice, IdSource, MemoryCurator};
 use crate::read::privacy::Privacy;
+use crate::read::said_by::SaidBy;
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
+use agent_memory_proto::v1::MentionRole;
 
 use super::consolidate::{self, by_time, matches, may_replace, verdict, view, ConsolidatePlan, Verdict, SURE};
 use super::neighbors::{eligible, Finder, NEIGHBORS};
@@ -110,26 +112,34 @@ fn ask(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, sure: bool, 
 /// Decides about `m`; an empty decision when there is nothing to do, `None` when time ran out.
 fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: &mut Time) -> Result<Option<Decision>, ApiError> {
     let (started, now) = (Instant::now(), engine.now());
-    let found: Option<(Memory, Vec<Memory>)> = {
+    let found: Option<(Memory, Vec<Memory>, SaidBy)> = {
         let txn = store.read()?;
         let Some(m) = txn.memories(&[m])?.into_iter().next() else {
             return Ok(Some(Decision::default()));
         };
         match Finder::open(engine, agent, txn.as_ref(), now)? {
-            Some(f) if f.reviewable(&m, now)? => f.nearest(&m)?.map(|near| (m, near)),
+            Some(f) if f.reviewable(&m, now)? => match f.nearest(&m)? {
+                Some(near) => {
+                    let rids: Vec<MemRid> = std::iter::once(m.rid).chain(near.iter().map(|n| n.rid)).collect();
+                    let said_by = SaidBy::load(txn.as_ref(), &rids)?;
+                    Some((m, near, said_by))
+                }
+                None => None,
+            },
             _ => None,
         }
     };
-    let best = found.and_then(|(m, mut near)| {
+    let best = found.and_then(|(m, mut near, said_by)| {
         // Both members of a pair are visited; the one written later decides.
         near.retain(|n| n.rid < m.rid);
         let v = engine.verifier().filter(|v| v.ready())?;
-        let best = matches(v.as_ref(), &m, &near)?.into_iter().next()?;
-        Some((m, best))
+        let best = matches(v.as_ref(), &m, &near, &said_by)?.into_iter().next()?;
+        let two_people = said_by.differ(&m, &best.memory);
+        Some((m, best, two_people))
     });
     time.step = time.step.max(started.elapsed());
     let mut d = Decision::default();
-    let Some((m, best)) = best else {
+    let Some((m, best, two_people)) = best else {
         return Ok(Some(d));
     };
     let (newer, older) = by_time(&m, &best.memory);
@@ -137,7 +147,8 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
         (v @ Verdict::Replaces(_), _) => {
             d.links.record(newer, older, v);
         }
-        (Verdict::Supports(_), Some(c)) => {
+        // The same from two people is no repetition: it holds for both.
+        (Verdict::Supports(_), Some(c)) if !two_people => {
             let sure = best.relation.covers() >= SURE;
             return Ok(ask(c.as_ref(), newer, older, sure, time));
         }
@@ -168,7 +179,14 @@ fn write_lesson(txn: &mut dyn WriteTxn, ids: &dyn IdSource, (newer, older): (Mem
             ..Default::default()
         });
     }
-    let about: Vec<NodeRid> = txn.mentions_in(&[newer, older])?.into_iter().map(|m| m.node).collect();
+    let mentions = txn.mentions_in(&[newer, older])?;
+    // The words are the newer one's, so whoever said that says this.
+    let speaker = mentions.iter().find(|m| m.memory == newer && m.role == MentionRole::Author as i32);
+    let about: Vec<NodeRid> = mentions
+        .iter()
+        .map(|m| m.node)
+        .filter(|n| speaker.is_none_or(|s| s.node != *n))
+        .collect();
     let about = txn.nodes(&about)?.into_iter().map(|n| n.name).collect();
     let id = ids.uuid_v7(now);
     let (authority, stored_kind) = Kind::Lesson.authority_and_stored();
@@ -196,6 +214,14 @@ fn write_lesson(txn: &mut dyn WriteTxn, ids: &dyn IdSource, (newer, older): (Mem
         entity_kinds: vec![],
     };
     let rid = txn.insert_memories(&[NewMemory { memory, link_hints }])?[0];
+    if let Some(speaker) = speaker {
+        txn.put_mentions(&[MentionWrite {
+            node: speaker.node,
+            memory: rid,
+            role: speaker.role,
+            at: now,
+        }])?;
+    }
     let mut links = Vec::new();
     for source in [newer, older] {
         for kind in [LinkType::Supersedes, LinkType::DerivedFrom] {

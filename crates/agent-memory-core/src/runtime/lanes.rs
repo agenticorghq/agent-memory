@@ -83,6 +83,8 @@ struct LaneState {
     /// from the front only, so acknowledgements leave in commit order.
     syncing: VecDeque<SyncSlot>,
     sync_next: u64,
+    /// Batches committed so far, also those that failed.
+    written: u64,
 }
 
 #[derive(Default)]
@@ -159,6 +161,12 @@ impl Lanes {
                 .map(|s| !s.running && s.queue.is_empty() && s.syncing.is_empty())
                 .unwrap_or(false),
         }
+    }
+
+    /// Changes with every batch that this process commits to the agent's store, once the batch can be read.
+    pub fn written(&self, agent: &AgentId) -> u64 {
+        let lane = self.lanes.read().unwrap_or_else(|e| e.into_inner()).get(agent).cloned();
+        lane.map_or(0, |l| l.state.lock().unwrap_or_else(|e| e.into_inner()).written)
     }
 
     fn lane(&self, agent: &AgentId) -> Result<Arc<Lane>, ApiError> {
@@ -312,6 +320,7 @@ impl Lanes {
                         let mut st = lane.state.lock().map_err(|_| ApiError::internal("lane lock"))?;
                         let id = st.sync_next;
                         st.sync_next += 1;
+                        st.written += 1;
                         st.syncing.push_back(SyncSlot {
                             id,
                             tickets,
@@ -421,6 +430,7 @@ fn release(lane: &Lane, tickets: &[u64], outcome: Result<Revision, ApiError>, le
         st.done.insert(*t, outcome.clone());
     }
     st.queue.extend(leftover);
+    st.written += 1;
     st.running = false;
     lane.cv.notify_all();
 }

@@ -11,6 +11,7 @@ use agent_memory_core::model::predicates::BUILTIN;
 use agent_memory_core::storage::*;
 use rusqlite::{params, Connection, OpenFlags};
 
+use crate::lengths::Lengths;
 use crate::pending::Pending;
 use crate::read::{read_impl, Reads};
 use crate::readers::{ReaderBudget, ReaderKind, ReaderLease, ReaderPool};
@@ -212,6 +213,8 @@ pub struct SqliteStore {
     stage: Option<Arc<WalStage>>,
     /// Memories still in the pipeline, as a counter (ingestion §3.5).
     pending: Pending,
+    /// The row lengths of the full-text indexes, for the readers.
+    lengths: Lengths,
     /// Serializes passive work with explicit checkpoints and physical removal.
     checkpoint_gate: Mutex<checkpoint::State>,
     /// Directory moves and detach exclude auxiliary opens across all store handles.
@@ -248,7 +251,9 @@ impl SqliteStore {
         agent: AgentId,
         now: i64,
     ) -> Result<Self, StoreError> {
-        let w = open_writer(&path, &cfg, &agent, &id, now)?;
+        let mut w = open_writer(&path, &cfg, &agent, &id, now)?;
+        let lengths = Lengths::default();
+        lengths.follow(&mut w)?;
         prefetch(&w, &cfg, &path);
         let version = migrate::user_version(&w)?;
         let pending = Pending::counted(&w)?;
@@ -262,6 +267,7 @@ impl SqliteStore {
         Ok(Self {
             stage,
             pending,
+            lengths,
             id,
             agent,
             path,
@@ -298,7 +304,10 @@ impl SqliteStore {
         c.execute_batch("BEGIN")
             .and_then(|_| c.query_row("SELECT count(*) FROM store_meta", [], |r| r.get::<_, i64>(0)))
             .map_err(|e| err("read", e))?;
-        Ok(SqliteReadTxn { conn: c })
+        Ok(SqliteReadTxn {
+            conn: c,
+            lengths: &self.lengths,
+        })
     }
 
     /// `PRAGMA integrity_check` and `foreign_key_check` of the whole store: the problems found,
@@ -349,11 +358,12 @@ impl SqliteStore {
 /// A read snapshot on a pooled reader.
 pub struct SqliteReadTxn<'s> {
     conn: ReaderLease<'s>,
+    lengths: &'s Lengths,
 }
 
 impl SqliteReadTxn<'_> {
     fn reads(&self) -> Reads<'_> {
-        Reads(&self.conn)
+        Reads(&self.conn, Some(self.lengths))
     }
 }
 

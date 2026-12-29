@@ -22,7 +22,7 @@ use agent_memory_core::{pipeline, Caller, Engine, EngineConfig};
 use serde_json::{json, Value};
 
 use crate::corpus::jsonl;
-use crate::scale::{ask, engine_with, ms, recalls, stats, unchecked, walk, Options, Timed, AGENT, BATCH, RECALL_HEAD};
+use crate::scale::{ask, cpu_ms, engine_with, ms, questions, recalls, stats, unchecked, walk, Options, Timed, AGENT, BATCH, RECALL_HEAD};
 
 /// Messages per captured conversation.
 pub(crate) const PER_EPISODE: usize = 10;
@@ -94,14 +94,62 @@ fn add_messages(o: &Options, texts: &[String], out: &mut String) -> Result<(), S
     std::fs::write(marker, "ok").map_err(|e| e.to_string())
 }
 
-fn open(root: &Path, embedder: &Arc<dyn Embedder>, check: bool) -> Result<Engine, String> {
+fn open(root: &Path, embedder: &Arc<dyn Embedder>, check: bool, deadline_ms: Option<u64>) -> Result<Engine, String> {
     let mut config = EngineConfig::default();
     config.recall.verify_on_read = check;
+    config.recall.deadline_ms = deadline_ms.unwrap_or(config.recall.deadline_ms);
     let eng = engine_with(root, Some(embedder.clone()), config)?;
     Ok(match agent_memory_testkit::load_verifier()? {
         Some(v) => eng.with_verifier(v),
         None => eng,
     })
+}
+
+/// The rows of recall alone (`--recall-only`), on the store that an earlier run built.
+pub(crate) fn recall_only(o: &Options) -> Result<(), String> {
+    if !o.root.join(format!("messages-{}", o.messages)).exists() {
+        return Err("--recall-only needs a store that an earlier run built with --messages".into());
+    }
+    let embedder = agent_memory_testkit::load_embedder()?.ok_or("the model is required (AGENT_MEMORY_MODEL_DIR)")?;
+    let (mut out, mut answers) = (String::new(), String::new());
+    recall_rows(o, &questions(o)?, &embedder, &mut out, &mut Vec::new(), &mut answers)?;
+    print!("{out}");
+    match &o.answers {
+        Some(p) => std::fs::write(p, &answers).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+fn recall_rows(
+    o: &Options,
+    nq: &[String],
+    embedder: &Arc<dyn Embedder>,
+    out: &mut String,
+    gates: &mut Vec<(String, String, bool)>,
+    answers: &mut String,
+) -> Result<(), String> {
+    // With their question mark: that is what sends a question to the answer check.
+    let asked: Vec<String> = nq.iter().map(|q| format!("{q}?")).collect();
+    let checks = std::env::var_os("AGENT_MEMORY_VERIFIER_DIR").is_some();
+    out.push_str(&format!("\nWith {} captured messages in the store:\n\n{RECALL_HEAD}", o.messages));
+    for (name, check) in [("with messages, no answer check", false), ("with messages, answer check", true)] {
+        if check && !checks {
+            continue;
+        }
+        let eng = open(&o.root, embedder, check, o.deadline_ms)?;
+        let t = recalls(&eng, &asked, &json!({}))?;
+        out.push_str(&t.rows(name));
+        t.keep_answers(name, answers);
+        let p95 = stats(t.ms).1;
+        gates.push((format!("recall, {name}"), format!("p95 {p95:.1} ms (<= 100)"), p95 <= 100.0));
+        for &clients in &o.clients {
+            // A fresh engine, which remembers no question.
+            let eng = open(&o.root, embedder, check, o.deadline_ms)?;
+            let (t, refused) = crowd(&eng, &asked, clients)?;
+            out.push_str(&t.rows(&format!("{name}, {clients} clients at once ({refused} calls refused)")));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn measure(
@@ -114,27 +162,7 @@ pub(crate) fn measure(
     answers: &mut String,
 ) -> Result<(), String> {
     add_messages(o, texts, out)?;
-    // With their question mark: that is what sends a question to the answer check.
-    let asked: Vec<String> = nq.iter().map(|q| format!("{q}?")).collect();
-    let checks = std::env::var_os("AGENT_MEMORY_VERIFIER_DIR").is_some();
-    out.push_str(&format!("\nWith {} captured messages in the store:\n\n{RECALL_HEAD}", o.messages));
-    for (name, check) in [("with messages, no answer check", false), ("with messages, answer check", true)] {
-        if check && !checks {
-            continue;
-        }
-        let eng = open(&o.root, embedder, check)?;
-        let t = recalls(&eng, &asked, &json!({}))?;
-        out.push_str(&t.rows(name));
-        t.keep_answers(name, answers);
-        let p95 = stats(t.ms).1;
-        gates.push((format!("recall, {name}"), format!("p95 {p95:.1} ms (<= 100)"), p95 <= 100.0));
-        for &clients in &o.clients {
-            // A fresh engine, which remembers no question.
-            let eng = open(&o.root, embedder, check)?;
-            let (t, refused) = crowd(&eng, &asked, clients)?;
-            out.push_str(&t.rows(&format!("{name}, {clients} clients at once ({refused} calls refused)")));
-        }
-    }
+    recall_rows(o, nq, embedder, out, gates, answers)?;
     saving(o, embedder, out)?;
     startup(o, out)
 }
@@ -146,6 +174,7 @@ fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<(Timed, usize), 
     for q in qs.iter().take(5) {
         ask(eng, q, &none)?;
     }
+    let cpu = cpu_ms();
     let next = AtomicUsize::new(5);
     let client = || -> Result<Vec<_>, String> {
         let mine = std::iter::from_fn(|| qs.get(next.fetch_add(1, Ordering::Relaxed)));
@@ -171,6 +200,7 @@ fn crowd(eng: &Engine, qs: &[String], clients: usize) -> Result<(Timed, usize), 
         unchecked: calls.iter().filter(|c| c.2).count(),
         branches: Vec::new(),
         answers: Vec::new(),
+        cpu: cpu_ms() - cpu,
     };
     Ok((timed, asked - calls.len()))
 }
@@ -202,7 +232,7 @@ fn saving(o: &Options, embedder: &Arc<dyn Embedder>, out: &mut String) -> Result
         .filter_map(|r| r.get("text").and_then(Value::as_str).map(str::to_string))
         .collect();
     let agent = AgentId::from(AGENT);
-    let eng = open(&copy, embedder, false)?;
+    let eng = open(&copy, embedder, false, None)?;
     let work = |eng: &Engine| pipeline::run_pending(eng, &agent, true).map_err(|e| e.to_string());
     work(&eng)?;
     call(&eng, "Recall", json!({"query": "warm the code index"}))?;
@@ -236,7 +266,7 @@ fn saving(o: &Options, embedder: &Arc<dyn Embedder>, out: &mut String) -> Result
 }
 
 /// `VmRSS` or `VmHWM` of this process, in MiB.
-fn memory(field: &str) -> f64 {
+pub(crate) fn memory(field: &str) -> f64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let line = status.lines().find_map(|l| l.strip_prefix(field)).unwrap_or_default();
     let kib = line

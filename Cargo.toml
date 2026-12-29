@@ -54,7 +54,7 @@ unicode-normalization = { version = "=0.1.26", default-features = false, feature
 # contentless_delete, STRICT), as in spikes S-3, S-7 and S-8; no extension is loaded. Adds
 # rusqlite, libsqlite3-sys (C, built by cc), hashlink, fallible-iterator/-streaming-iterator,
 # bitflags, smallvec to agent-memory-store-sqlite only (never to the light CLI or proto closures).
-rusqlite = { version = "=0.43.0", features = ["bundled"] }
+rusqlite = { version = "=0.43.0", features = ["bundled", "hooks"] }
 # Budget note (E1a): the embedder, agent-memory-embed only (plan §3's dependency exception): our
 # ModernBERT port on candle f32 (no candle-transformers), the HF tokenizer with the spike's
 # features (fancy-regex for the pre-tokenizer; no onig, no HTTP), as measured by S-2.
@@ -92,6 +92,12 @@ tss-esapi = { version = "=7.7.0", default-features = false }
 lexopt = "=0.3.2"
 # rcgen: the server's self-signed ECDSA P-256 certificate at `agentmemoryd init`; never in the CLI.
 rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "ring"] }
+
+# The models' kernels are inlined into each other for the CPU found at run time. Split over several units, some of
+# them became calls that the compiler could not see through, and which ones changed with every edit: the same
+# recall took between 1 and 1.7 times the processor time.
+[profile.release.package.agent-memory-embed]
+codegen-units = 1
 
 # The light CLI's size profile (S-1: z, s and 3 have the same latency; z is the smallest). Build it
 # with `cargo build --profile cli -p agent-memory`; the budgets test measures that binary.

@@ -12,7 +12,7 @@ use crate::model::identity::CoreStatus;
 use crate::model::predicates;
 use crate::read::about::{admitted_cores, admitted_memories};
 use crate::read::entities::{resolve, Resolved};
-use crate::read::{lexical, privacy::Privacy, trace};
+use crate::read::{lexical, privacy::Privacy, recall::pack::cut_gist, said_by::SaidBy, trace};
 use crate::storage::*;
 use crate::text::fts;
 use crate::write::entities::{is_user_selector, matches_user_binding};
@@ -87,6 +87,7 @@ pub(super) fn select(ctx: &Ctx, txn: &dyn ReadTxn, privacy: &Privacy, input: &Co
     let mentions = mentions_by_memory(txn, &rows)?;
     let nodes = mentioned_nodes(txn, &rows, &mentions, privacy, ctx.now)?;
     let mut cited = Citations::load(txn, &rows)?;
+    let said_by = SaidBy::of(txn, &mentions.values().flatten().cloned().collect::<Vec<_>>())?;
     let mut personalized = Vec::new();
     let mut topical = Vec::new();
     for m in &rows {
@@ -108,9 +109,13 @@ pub(super) fn select(ctx: &Ctx, txn: &dyn ReadTxn, privacy: &Privacy, input: &Co
             continue;
         };
         if let Some((section, text)) = classification {
-            personalized.push((m, entry(m, section, &text, sources, support)));
+            personalized.push((m, entry(m, section, cut_gist(&text, &m.r#ref), sources, support)));
         } else {
-            topical.push((overlap, m, entry(m, "task", &m.text, sources, support)));
+            topical.push((
+                overlap,
+                m,
+                entry(m, "task", said_by.sign(m.rid, cut_gist(&m.text, &m.r#ref)), sources, support),
+            ));
         }
     }
     personalized.sort_by(|(a, x), (b, y)| x.section.cmp(&y.section).reverse().then_with(|| priority(a, b)));
@@ -208,6 +213,8 @@ fn mentioned_nodes(
         .collect())
 }
 
+/// Whether it is about another person whom somebody has identified. Who is known only by name is no other user: they
+/// are a person since they spoke, and the notes about them must not go with that.
 fn foreign_person(m: &Memory, refs: &[Mention], nodes: &BTreeMap<NodeRid, Node>, owner: Option<NodeRid>, contact: Option<NodeRid>) -> bool {
     refs.iter()
         .map(|r| r.node)
@@ -215,7 +222,7 @@ fn foreign_person(m: &Memory, refs: &[Mention], nodes: &BTreeMap<NodeRid, Node>,
         .any(|n| {
             nodes
                 .get(&n)
-                .is_none_or(|node| node.kind == "person" && Some(n) != owner && Some(n) != contact)
+                .is_none_or(|node| node.kind == "person" && !node.identities.is_empty() && Some(n) != owner && Some(n) != contact)
         })
 }
 
@@ -339,7 +346,7 @@ impl Citations {
 }
 
 /// The turns of an episode that may be read now, without those of a person who is not `owner`.
-/// The value tells whether the turn may be cited: a user nobody identified may not.
+/// The value tells whether the turn may be cited: a user nobody identified may not, also if they gave a name.
 fn episode_citations(
     txn: &dyn ReadTxn,
     privacy: &Privacy,
@@ -352,18 +359,18 @@ fn episode_citations(
     };
     let hidden = privacy.hidden_episode_messages(txn, rid, &messages)?;
     let authors: BTreeMap<_, _> = txn.message_authors(rid)?.into_iter().collect();
-    let non_people: BTreeSet<_> = txn
+    let unidentified: BTreeSet<_> = txn
         .nodes(&authors.values().copied().collect::<Vec<_>>())?
         .into_iter()
-        .filter(|n| n.kind != "person" && n.updated_at <= scope.effective_at && !privacy.hides_node(n.rid))
+        .filter(|n| (n.kind != "person" || n.identities.is_empty()) && n.updated_at <= scope.effective_at && !privacy.hides_node(n.rid))
         .map(|n| n.rid)
         .collect();
     let eligible = messages
         .iter()
         .filter(|m| scope.admits_message(m) && !hidden.contains(&m.seq))
         .filter_map(|m| match authors.get(&m.seq) {
-            Some(n) if non_people.contains(n) => Some((m.seq, m.role != "user")),
-            Some(n) => (owner == Some(*n)).then_some((m.seq, true)),
+            Some(n) if owner == Some(*n) => Some((m.seq, true)),
+            Some(n) => unidentified.contains(n).then_some((m.seq, m.role != "user")),
             None => Some((m.seq, m.role != "user")),
         })
         .collect();
@@ -392,11 +399,16 @@ fn relationship(
     if m.origin != Origin::Admin || m.trust != Trust::Admin || m.recorded_at > scope.effective_at {
         return Ok(None);
     }
-    Ok(Some(entry(&m, "relationship", &m.text, vec![m.r#ref.clone()], "approved")))
+    Ok(Some(entry(
+        &m,
+        "relationship",
+        cut_gist(&m.text, &m.r#ref),
+        vec![m.r#ref.clone()],
+        "approved",
+    )))
 }
 
-fn entry(m: &Memory, section: &str, text: &str, sources: Vec<String>, support: &str) -> BriefEntry {
-    let text = crate::read::recall::pack::cut_gist(text, &m.r#ref);
+fn entry(m: &Memory, section: &str, text: String, sources: Vec<String>, support: &str) -> BriefEntry {
     let mut hash = blake3::Hasher::new_derive_key("agent-memory M3 brief entry version");
     hash.update(&m.id.0);
     hash.update(&m.valid_from.to_be_bytes());
