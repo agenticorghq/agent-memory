@@ -150,6 +150,20 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 58 (2026-12-29): a deleted fact is gone from its conversation too
+
+`forget --purge` deleted the memory and left the conversation it came from. Recall then answered from that, and called it
+`answerable`, and background learning could make the memory again
+([cause, results and limits](plans/v2.2-really-forget.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-143 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. What somebody saved on purpose is never deleted on a model's word: the answer names it. For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
+
+Rejected: deleting the whole message or conversation (it takes other facts along), hiding the messages from Recall only (the
+words stay on disk, and learning would need the same rule), a stored list of deleted facts to filter with (it would keep
+what was to be forgotten), and letting a retraction do the same (it can be taken back).
+
 ## Round 57 (2026-12-29): a name in the question hides nothing
 
 | Id | Decision |

@@ -3,10 +3,13 @@
 //! `subject` retracts or purges every memory whose subject is the entity (a claim about it).
 //! `agent_wide` needs an admin and purges all of the agent's content: memories, episodes and their
 //! messages, entities but the self node, notes, watchpoints and jobs (tombstones keep the ids of
-//! forgotten memories). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
+//! forgotten memories). A purge also takes out what the conversations say about the memories and what was
+//! learned of it (`forget_said`). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
 //! to a document, within the writer's trust; the source row stays.
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
 use prost::Message;
@@ -22,6 +25,7 @@ use crate::runtime::lanes::Priority;
 use crate::sanitize::for_render;
 use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tombstone, WriteTxn};
 
+use super::forget_said::{look, statements, Plan};
 use super::intake::resolve;
 
 /// The most refs one call forgets.
@@ -68,23 +72,41 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             None
         }
     };
-    let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
+    let select = move |txn: &dyn ReadTxn| match (&refs, &subject, &source) {
+        (Some(refs), _, _) => resolve_refs(txn, refs, trust),
+        (None, Some(name), _) => resolve_subject(txn, name, trust, now),
+        (None, None, Some(name)) => resolve_source(txn, name, trust, now),
+        (None, None, None) => Err(ApiError::internal("forget is missing a target")),
+    };
+    let plan = if purge && !all_content && !idempotency::answered(ctx)? {
+        plan(ctx, &select)?.map(Arc::new)
+    } else {
+        None
+    };
+    let (said, ids) = (plan.clone(), ctx.engine.ids().clone());
+    let erased = Arc::new(AtomicUsize::new(0));
+    let count = erased.clone();
+    let written = idempotency::write(ctx, Priority::Foreground, move |txn| {
         let (out, affected) = if all_content {
             purge_all(txn, &reason, now, dry_run)?
         } else {
-            let memories = match (refs, subject, source) {
-                (Some(refs), _, _) => resolve_refs(txn, &refs, trust)?,
-                (None, Some(name), _) => resolve_subject(txn, &name, trust, now)?,
-                (None, None, Some(name)) => resolve_source(txn, &name, trust, now)?,
-                (None, None, None) => return Err(ApiError::internal("forget is missing a target")),
-            };
+            let mut memories = select(txn)?;
+            if let Some(said) = &said {
+                let rids = memories.iter().map(|m| m.rid).collect();
+                memories.extend(said.copies(txn, &rids, &ids, now)?);
+                count.store(said.erase(txn)?, Ordering::Relaxed);
+            }
             apply_memories(txn, &memories, purge, &reason, now)?
         };
         Ok(Done {
             data: out.encode_to_vec(),
             affected,
         })
-    })?;
+    });
+    if let (Err(_), Some(plan)) = (&written, &plan) {
+        ctx.engine.recently_deleted.remove(ctx.agent()?, &plan.statements);
+    }
+    let (applied, revision) = written?;
     if !dry_run {
         let agent = ctx.agent()?;
         ctx.engine.brief_cache.forget(agent);
@@ -97,8 +119,45 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let mut out = applied.output(revision);
     let o = ForgetOutput::decode(out.data.as_slice()).unwrap_or_default();
-    out.text = Some(format!("ok retracted {} purged {}\n", o.retracted, o.purged));
+    let mut text = format!("ok retracted {} purged {}\n", o.retracted, o.purged);
+    if let Some(plan) = plan {
+        match erased.load(Ordering::Relaxed) {
+            0 => {}
+            n => text.push_str(&format!("taken out of {n} stored messages\n")),
+        }
+        if !plan.left.is_empty() {
+            text.push_str(&format!("these memories stay and may still say it: {}\n", plan.left.join(" ")));
+            out.warnings.push("said_elsewhere".into());
+        }
+        if plan.unread > 0 {
+            out.warnings.push("reworded_unchecked".into());
+        }
+    }
+    out.text = Some(text);
     Ok(out)
+}
+
+/// What goes with the memories that `select` finds; `None` when it finds none or refuses, which the write then says.
+/// From here on what is captured is searched too, so that nothing slips in while the models read.
+fn plan(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError>) -> Result<Option<Plan>, ApiError> {
+    let (memories, statements) = {
+        let txn = ctx.store()?.read()?;
+        let Ok(memories) = select(&*txn) else { return Ok(None) };
+        let statements = Arc::new(statements(&*txn, &memories)?);
+        (memories, statements)
+    };
+    if statements.is_empty() {
+        return Ok(None);
+    }
+    let (recent, agent) = (&ctx.engine.recently_deleted, ctx.agent()?);
+    if !ctx.meta.dry_run {
+        recent.add(agent, ctx.now, &statements);
+    }
+    let plan = look(ctx, &memories, statements.clone());
+    if plan.is_err() {
+        recent.remove(agent, &statements);
+    }
+    plan.map(Some)
 }
 
 fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<Memory>, ApiError> {
@@ -250,7 +309,7 @@ fn resolve_source(txn: &dyn ReadTxn, name: &str, trust: Trust, now: i64) -> Resu
 }
 
 /// Every status, at any time: what `forget` by subject or source reaches.
-fn any_status(now: i64) -> MemoryFilter {
+pub(super) fn any_status(now: i64) -> MemoryFilter {
     let mut filter = MemoryFilter::current(now);
     filter.at = TimeSel::Any;
     filter.statuses = [

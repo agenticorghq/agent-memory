@@ -8,6 +8,9 @@
 //! lowered to it. A message that a host also wrote as a memory (same session, same text) is tied
 //! to it, so extraction evidence reaches the raw turn.
 
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
 use agent_memory_proto::time::timestamp_ms;
 use agent_memory_proto::v1::capture_event::Event;
 use agent_memory_proto::v1::{CaptureAccepted, CaptureInput, CaptureOutput};
@@ -27,6 +30,8 @@ use crate::text::{normalize_gist, text_hash};
 use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
+use crate::write::forget_said::{self, Edit};
+use crate::write::said::{cut, Limits, Passage, GAP};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -184,6 +189,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         })
         .collect();
     authors::announce(ctx, &named)?;
+    let mut deleted = said_again(ctx, &prepared)?;
     let may_create = ctx.is_admin();
     let credential = ctx.caller.credential.clone();
     let trust = ctx.grant.trust;
@@ -229,6 +235,14 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             tie_to_memories(txn, &mut ep.0);
             let r#ref = ep.0.episode.r#ref.clone();
             let rid = txn.put_episode(&ep.0)?;
+            // Stored as it came first, so that the same message is still known when it comes again.
+            if let Some(edits) = deleted.remove(&i) {
+                let kept = edits.into_iter().filter(|e| e.seq >= inherited).map(|e| Edit {
+                    seq: e.seq - inherited,
+                    ..e
+                });
+                forget_said::erase(txn, rid, &kept.collect::<Vec<_>>())?;
+            }
             let by = Asserter { by: &credential, trust };
             // Who said which message: the boost of the episode generator reads it (recall §3.1).
             let mut said = Vec::new();
@@ -289,6 +303,49 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             .collect::<Vec<_>>()
             .join(" ")
     ));
+    Ok(out)
+}
+
+/// What the models may read of a capture that comes soon after a deletion.
+const SAID_AGAIN: Limits = Limits {
+    sentences: 32,
+    time: Duration::from_secs(1),
+};
+
+/// By event, the messages that say what was deleted for good within the last hour, without those sentences.
+fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>, ApiError> {
+    let mut out: HashMap<usize, Vec<Edit>> = HashMap::new();
+    let deleted = ctx.engine.recently_deleted.of(ctx.agent()?, ctx.now);
+    if deleted.is_empty() {
+        return Ok(out);
+    }
+    let started = Instant::now();
+    for (i, item) in prepared.iter().enumerate() {
+        let Item::Episode(e) = item else { continue };
+        let passages: Vec<Passage> =
+            e.0.messages
+                .iter()
+                .map(|m| Passage {
+                    text: &m.text,
+                    cited: false,
+                })
+                .collect();
+        let mut gone = vec![vec![]; passages.len()];
+        for statements in &deleted {
+            let limits = Limits {
+                time: SAID_AGAIN.time.saturating_sub(started.elapsed()),
+                ..SAID_AGAIN
+            };
+            let found = statements.find(ctx.engine, &passages, limits).parts;
+            gone.iter_mut().zip(found).for_each(|(all, more)| all.extend(more));
+        }
+        let edits = e.0.messages.iter().zip(&gone).filter(|x| !x.1.is_empty()).map(|(m, gone)| Edit {
+            seq: m.seq,
+            before: m.text.clone(),
+            after: cut(&m.text, gone, GAP),
+        });
+        out.insert(i, edits.collect());
+    }
     Ok(out)
 }
 

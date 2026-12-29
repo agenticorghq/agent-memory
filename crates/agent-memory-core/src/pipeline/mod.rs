@@ -16,8 +16,8 @@ pub mod distill;
 pub mod encode;
 pub mod jobs;
 pub mod link;
-mod listen;
-mod neighbors;
+pub(crate) mod listen;
+pub(crate) mod neighbors;
 pub mod rem;
 pub mod replay;
 

@@ -243,6 +243,9 @@ macro_rules! read_impl {
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 crate::episodes::evidence_in(self.reads().0, episode)
             }
+            fn message_rows(&self, episode: EpisodeRid) -> Result<Vec<(u32, u64)>, StoreError> {
+                crate::episodes::message_rows(self.reads().0, episode)
+            }
             fn message_authors(&self, episode: EpisodeRid) -> Result<Vec<(u32, NodeRid)>, StoreError> {
                 crate::episode_search::message_authors(self.reads().0, episode)
             }

@@ -161,6 +161,8 @@ version and is documented here first):
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
 | `answer_unchecked` | Recall found memories, but nothing judged whether they answer the question, and `answer_status` is left out ([§8.2](#82-recall)) |
+| `said_elsewhere` | `forget` with `purge`: other memories say the same as the deleted ones, or may, and stay. The text names them ([§8.6](#86-forget)) |
+| `reworded_unchecked` | `forget` with `purge`: no model read some of the stored conversations, so the fact may still be there in other words |
 | `event_span_unverified` | Since protocol 1.3, Recall packed two relevant observations but cannot verify the requested comparison. Do not infer the order or duration from these timestamps. |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
 | `pipeline_backlog` | More than 10,000 of this agent's memories are still in the pipeline (`meta.pending`; round 19: memories, not jobs, [ingestion §3.5](agent-memory-ingestion.md#35-back-pressure-and-rate-limits)) |
@@ -707,7 +709,7 @@ admin can fan out.
 
 | Target | Who | Effect |
 | --- | --- | --- |
-| `refs` | The agent (its own store), an admin | Default **retract**: never returned by `recall`, `about`, `relations`, `check` or `context`; `get` by ref returns it with `status: retired` and `retired_reason: retracted`; `list` shows it only when `statuses` asks for `retired`; reversible with `revise restore`. `purge`: content and derived rows deleted, tombstone kept. The trust rule still applies: a writer cannot remove a memory of higher trust (an agent cannot forget an admin rule) |
+| `refs` | The agent (its own store), an admin | Default **retract**: never returned by `recall`, `about`, `relations`, `check` or `context`; `get` by ref returns it with `status: retired` and `retired_reason: retracted`; `list` shows it only when `statuses` asks for `retired`; reversible with `revise restore`. `purge`: content and derived rows deleted, tombstone kept, and what the stored conversations say about it taken out ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). The trust rule still applies: a writer cannot remove a memory of higher trust (an agent cannot forget an admin rule) |
 | `subject` | The agent (its own store), an admin | Retract or purge every memory whose subject is the entity |
 | `source` | The agent (its own store), an admin | Retract every projection of a source (`purge` to delete) |
 | `person` | The agent (its own store), an admin (any store; fan-out by identity) | **Pseudonymise** the person: replace them with a stable placeholder ("Person A (forgotten)", unique per agent), remove names, aliases, identity links and identifying attributes, redact name and alias mentions in memory and episode text through mention spans, then re-embed and re-index the affected rows. Every memory, lesson and relationship that resulted from the interactions is kept ([ingestion §14.1](agent-memory-ingestion.md#141-forgetting-a-person-pseudonymisation)) |
@@ -721,6 +723,8 @@ admin can fan out.
 - Pseudonymisation runs as a background job per store (`meta.status = "queued"`, one
   `PersonForgotten` result per store) and emits `person_forgotten` when complete; `dry_run` returns
   the counts it would change.
+- `purged` also counts the memories of background learning that said the same. The rendered text says how many messages
+  changed and names the memories that stay although they say the same, or may.
 - Purges write tombstones (id, kind, time, reason), so imports cannot resurrect forgotten memories.
 - **As built in P1b** (B7, round 21, AM-ADR-87): only the resolved node is forgotten (merges are
   P2); a stored idempotent response that holds the person's name is dropped with its key, so a

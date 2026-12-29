@@ -8,12 +8,14 @@
 //! Somebody else's text that a speaker passes on (a forwarded mail, a pasted notice) is not something
 //! the speaker stated, so it makes no memory. It stays in the episode it came in.
 
+use std::ops::Range;
+
 use crate::ports::{Reading, Said};
 
 /// How many sentences back, by the same speaker, a quote may reach for what it leans on.
 const REACH: usize = 3;
 /// Longer than this is pasted text, not a sentence somebody said.
-const MAX_SENTENCE_CHARS: usize = 400;
+pub(crate) const MAX_SENTENCE_CHARS: usize = 400;
 /// A quote stops growing here.
 pub(super) const MAX_QUOTE_CHARS: usize = 600;
 
@@ -37,25 +39,23 @@ pub struct Quote {
     last: usize,
 }
 
-/// Splits a turn after `.`, `!`, `?` or `…` and a space, and at line ends. A full stop does not split
+/// Splits a text after `.`, `!`, `?` or `…` and a space, and at line ends. A full stop does not split
 /// after an initial, a short title (`Dr.`) or the number of a list item. A colon splits before a quote:
-/// from there on somebody else may be speaking.
-pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
+/// from there on somebody else may be speaking. Every part has a word in it.
+pub(crate) fn parts(text: &str) -> Vec<Range<usize>> {
     let mut out = Vec::new();
-    for line in text.lines() {
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
         let mut start = 0;
-        let mut add = |part: &str| {
-            let part = part.trim();
-            if part.chars().any(char::is_alphanumeric) && part.chars().count() <= MAX_SENTENCE_CHARS {
-                out.push(Sentence {
-                    turn,
-                    speaker: speaker.into(),
-                    text: part.into(),
-                });
+        let mut add = |start: usize, end: usize| {
+            let part = &line[start..end];
+            let from = at + start + part.len() - part.trim_start().len();
+            if part.chars().any(char::is_alphanumeric) {
+                out.push(from..from + part.trim().len());
             }
         };
         for (i, space) in line.match_indices(char::is_whitespace) {
-            let before = line[..i].trim_end_matches(['"', '\'', ')', '”', '’', '»']);
+            let before = line[..i].trim_end_matches(['"', '\'', ')', ']', '”', '’', '»']);
             let ends = match before.chars().next_back() {
                 Some('!' | '?' | '…' | '。' | '！' | '？') => true,
                 Some('.') => {
@@ -75,13 +75,26 @@ pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
                 _ => false,
             };
             if ends {
-                add(&line[start..i]);
+                add(start, i);
                 start = i + space.len();
             }
         }
-        add(&line[start..]);
+        add(start, line.len());
+        at += line.len();
     }
     out
+}
+
+/// The sentences of a turn ([`parts`]), without pasted text.
+pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
+    let said = parts(text).into_iter().map(|part| &text[part]);
+    said.filter(|part| part.chars().count() <= MAX_SENTENCE_CHARS)
+        .map(|part| Sentence {
+            turn,
+            speaker: speaker.into(),
+            text: part.into(),
+        })
+        .collect()
 }
 
 /// The sentences as the curator reads them.
@@ -200,6 +213,8 @@ mod tests {
             ],
             "somebody else begins to speak"
         );
+        // A deleted sentence is no part of the next one.
+        assert_eq!(split("[…] She turns 30. […] ok"), ["She turns 30.", "ok"]);
         assert!(split(" ... \n!! ").is_empty());
         assert!(split(&"x".repeat(500)).is_empty(), "pasted text");
     }

@@ -1,0 +1,16 @@
+# When does a sentence say the same as a deleted memory?
+
+`forget --purge` takes what a deleted memory says out of the stored conversations. The same words are found without a
+model. For other words, the embedder says how alike two sentences are and the verifier compares them in both orders,
+and a small logistic formula turns that into yes or no (`same_odds` in `crates/agent-memory-core/src/write/said.rs`).
+
+- `sentences.txt`: invented conversations around one memory each, with every sentence marked: it says the same, or stays.
+- `unseen.txt`: more of them, never used for fitting. Don't add their sentences to the first file.
+- `fit.py`: fits the formula. How to run it is at the top.
+- `crates/agent-memory-testkit/tests/forget_quality.rs`: deletes each memory from a bank that holds all the conversations,
+  and counts what goes with it. Run it after every change here.
+
+**A new embedder or verifier needs the formula fitted again**: copy the printed weights into `same_odds`. If the lowest
+likeness is below `ALIKE`, lower that too.
+
+Results: [docs/plans/v2.2-really-forget.md](../../docs/plans/v2.2-really-forget.md).

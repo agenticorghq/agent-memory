@@ -1,0 +1,448 @@
+# Invented conversations around one memory each, for `fit.py`.
+#   M: a memory that somebody deletes
+#   -  a sentence that says the same and has to go with it, +  one that stays. u: the user, a: the assistant.
+
+# dev
+M: My daughter Livia starts at the Montessori school in Bergamo in September.
++u: Hi, I wanted to tell you some news about the family.
+-u: My daughter Livia starts at the Montessori school in Bergamo in September.
+-a: Noted: Livia starts at the Montessori school in Bergamo in September.
++u: Also, the front door code of the workshop is 4471.
++a: Got it, I'll keep the door code for the workshop.
+-u: Livia will be going to Montessori, so I need to leave earlier in the mornings.
++u: Livia is allergic to peanuts.
+
+M: The user's daughter Livia attends the Montessori school in Bergamo.
+-u: Hi, my daughter Livia starts at the Montessori school in Bergamo in September.
+-a: How nice that Livia goes to the Montessori school!
++u: Can you find me a train from Bergamo to Milan?
++u: My son Teo goes to the public school in Dalmine.
++a: Teo's school in Dalmine closes at four.
+
+M: Our production database runs on PostgreSQL 14.
+-u: Our production database runs on PostgreSQL 14.
+-u: Prod is still on Postgres 14, by the way.
++u: The staging database runs on PostgreSQL 16.
+-a: Since production is on PostgreSQL 14, MERGE isn't available yet.
++u: Backups are taken every night at two.
++a: I'll check whether the nightly backup finished.
+
+M: I take 40 mg of atorvastatin every evening.
+-u: I take 40 mg of atorvastatin every evening.
+-a: You said you take atorvastatin in the evening, so I put the reminder at nine.
++u: My doctor is Dr. Haas in Linz.
++u: Set a reminder for tomorrow at nine to call the garage.
+-u: Don't forget that I'm on atorvastatin, 40 mg.
++u: My father takes ramipril.
+
+M: Priya is leaving the company at the end of March.
+-u: Between us, Priya is leaving the company at the end of March.
+-a: Understood, I won't tell anyone that Priya is leaving in March.
++u: Priya leads the billing team.
++u: The billing migration is due at the end of March.
+-u: Once Priya is gone in April, Tomas takes over billing.
++a: The billing migration has twelve open tickets.
+
+M: The user's bank account at Volksbank ends in 7731.
+-u: My account at Volksbank ends in 7731, use that one for the refund.
+-a: I'll use the Volksbank account ending in 7731.
++u: The refund is 240 euros.
++u: My credit card is a Visa from ING.
++a: The refund of 240 euros should arrive on Friday.
+
+M: We deploy to production on Tuesdays only.
+-u: We deploy to production on Tuesdays only.
+-a: Today is Thursday and you deploy to production only on Tuesdays, so I'll wait.
++u: The deploy script is in tools/ship.sh.
++u: On Tuesdays the team has lunch together.
++a: tools/ship.sh needs the VPN.
+
+M: Marta is vegetarian.
+-u: Marta is vegetarian.
+-u: Pick a place with vegetarian food, because Marta doesn't eat meat.
++u: Marta arrives on the 6 pm train.
++u: Jonas is allergic to shellfish.
+-a: I booked Il Giardino, it has vegetarian dishes for Marta.
++a: The table is for four at half past seven.
+
+M: The API key for the weather service is stored in the vault under weather/prod.
+-u: The API key for the weather service is stored in the vault under weather/prod.
+-a: I read the weather key from weather/prod in the vault.
++u: The weather service allows 1000 calls a day.
++u: The maps key is in the vault under maps/prod.
++a: The forecast for Graz is rain until Thursday.
+
+M: Mi hermano Pablo vive en Valencia y trabaja en el puerto.
+-u: Mi hermano Pablo vive en Valencia y trabaja en el puerto.
+-a: Entendido, Pablo vive en Valencia y trabaja en el puerto.
++u: Mi hermana Lucía vive en Oviedo.
++u: Necesito un vuelo a Valencia para el viernes.
++a: Hay un vuelo el viernes a las diez.
+
+M: The user is getting divorced.
+-u: I haven't told anyone at work, but my wife and I are getting divorced.
+-a: I'm sorry to hear about the divorce.
++u: I need a two-room flat near the office from May.
++u: My lawyer is Ms. Brandt.
++a: There are three flats near the office.
+
+M: Never call customers before ten in the morning.
+-u: Never call customers before ten in the morning.
+-a: It's nine now, and I may not call customers before ten.
++u: Customers in Japan get their invoice in yen.
++u: Send the report every morning at eight.
++a: The report for this morning is sent.
+
+# held
+M: Our office moves to the Hafen building on the first of June.
+-u: Our office moves to the Hafen building on the first of June.
+-a: Noted, the office moves to the Hafen building on June 1st.
++u: The lease of the old office costs 3,200 a month.
+-u: From June we're in the Hafen building, so order the new business cards.
++u: The new business cards should be on recycled paper.
++a: I ordered 500 business cards.
+
+M: The user's mother Ingrid was diagnosed with diabetes.
+-u: My mother Ingrid was diagnosed with diabetes last week.
+-a: For Ingrid's diabetes, a diet with fewer sugars helps.
++u: Ingrid turns seventy on the 12th of May.
++u: Can you look for a restaurant for her birthday?
+-u: Remember that Ingrid has diabetes when you choose the cake.
++a: The restaurant Lindenhof has a garden.
+
+M: The staging server is at 10.4.2.17.
+-u: The staging server is at 10.4.2.17.
+-a: I connected to 10.4.2.17, the staging server.
++u: The build server is at 10.4.2.30.
++u: Staging is reset every Sunday.
++a: The last reset of staging went through.
+
+M: I voted for the Green party.
+-u: I voted for the Green party.
+-a: As a Green voter you may like this article.
++u: The election results come out on Monday.
++u: Paint the fence green, please.
++a: The paint shop opens at eight.
+
+M: Samir earns 68,000 euros a year.
+-u: Samir earns 68,000 euros a year.
+-u: Take Samir's 68,000 as the starting point for the raise.
++u: Samir joined us in 2021.
++u: Lena's contract runs until December.
+-a: With five percent more, Samir would go from 68,000 to 71,400 euros.
++a: Lena's contract can be extended by a year.
+
+M: The team writes all new services in Go.
+-u: We write all new services in Go.
+-a: Since you write new services in Go, I set up a Go module.
++u: The old importer is written in Perl.
++u: Every service needs a health endpoint.
++a: The health endpoint answers at /healthz.
+
+M: The safe in the shop opens with 90-12-55.
+-u: The safe in the shop opens with 90-12-55.
+-a: The combination of the safe is 90-12-55.
++u: The shop opens at nine.
++u: The alarm company is called Novaguard.
++a: Novaguard comes on Wednesday to check the alarm.
+
+M: Yusuf is allergic to penicillin.
+-u: Yusuf is allergic to penicillin.
+-u: Tell the clinic about Yusuf's penicillin allergy.
++u: Yusuf's appointment is on the 4th at nine.
++u: Aylin is allergic to pollen.
+-a: I told the clinic that Yusuf can't have penicillin.
++a: The clinic asks you to come ten minutes early.
+
+M: A minha filha Inês estuda medicina em Coimbra.
+-u: A minha filha Inês estuda medicina em Coimbra.
+-a: Que bom que a Inês estuda medicina em Coimbra.
++u: O meu filho Rui trabalha em Lisboa.
++u: Marca um hotel em Coimbra para sábado.
++a: O hotel em Coimbra custa 80 euros.
+
+M: The user wants to sell the house in Tarvisio.
+-u: We've decided to sell the house in Tarvisio.
+-a: To sell the house in Tarvisio you need an energy certificate.
++u: The boiler in Tarvisio was replaced in 2019.
++u: Book the cleaning company for Saturday.
+-u: How much could we get for the Tarvisio house if we sell it this year?
++a: The cleaning company comes on Saturday at ten.
+
+M: Use tabs, not spaces, in the firmware repository.
+-u: Use tabs, not spaces, in the firmware repository.
+-a: I changed the indentation to tabs, as you want in the firmware repository.
++u: The firmware repository builds with CMake.
++u: In the web repository we use two spaces.
++a: The firmware build takes four minutes.
+
+M: Nora lost her job at the airline in January.
+-u: Nora lost her job at the airline in January.
+-a: I'm sorry that Nora lost her job.
++u: Nora speaks French and Arabic.
+-u: Since the airline let Nora go she's been looking for work in Lyon.
++u: The airline lost my suitcase in January.
++a: I filed the claim for the suitcase.
+# values-dev
+M: The front door code is 5512.
+-u: The front door code is 5512 now.
++u: The front door code is 4471.
++u: The garage code is 8830.
+-a: I'll give the plumber the front door code 5512.
+
+M: Livia goes to the public school in Dalmine.
++u: Livia goes to the Montessori school in Bergamo.
+-u: From September Livia goes to the public school in Dalmine.
++u: Teo goes to the public school in Treviglio.
+
+M: The team meeting is on Thursdays at ten.
++u: The team meeting is on Mondays at ten.
+-u: We moved the team meeting to Thursdays at ten.
++u: The board meeting is on Thursdays at three.
+-a: Today is Thursday, so you have the team meeting at ten.
+
+M: Oskar works from the Lyon office.
++u: Oskar works from the Nantes office.
+-u: Oskar works from the Lyon office now.
++u: Greta works from the Lyon office.
+-a: Since Oskar is in the Lyon office, I sent the parcel there.
+# values-held
+M: The rent is 1,450 euros a month.
++u: The rent is 1,300 euros a month.
+-u: The rent went up to 1,450 euros a month.
++u: The parking space is 90 euros a month.
+-a: With a rent of 1,450 euros you pay 17,400 a year.
+
+M: Mei drives a red Skoda.
++u: Mei drives a blue Fiat.
+-u: Mei now drives a red Skoda.
++u: Hugo drives a red Skoda.
+-a: I registered Mei's red Skoda for the parking garage.
+
+M: The release is planned for the 14th of April.
++u: The release is planned for the 2nd of April.
+-u: We pushed the release to the 14th of April.
++u: The conference starts on the 14th of April.
+-a: There are nine days left until the release on April 14th.
+
+M: Backups are kept for ninety days.
++u: Backups are kept for thirty days.
+-u: From now on backups are kept for ninety days.
++u: Logs are kept for ninety days.
+-a: Because backups are kept for ninety days, the disk will be full in May.
+# parts
+M: We hired Bao. He starts in May.
+-u: We hired Bao.
+-u: He starts in May.
+-a: Great that Bao starts in May!
++u: Tomas starts in June.
++u: Tomas starts his holiday in May.
++u: Bao likes tea.
+
+M: He starts in May.
++u: Tomas starts in May.
++u: Tomas starts in June.
++u: The construction starts in May.
++u: He starts in June.
+
+M: The Berlin office is on Torstrasse 40. The door code is 4471. Ana Ruiz is the contact there, she speaks Spanish and German.
+-u: The Berlin office is on Torstrasse 40.
+-u: The door code is 4471.
+-u: Ana Ruiz is the contact in the Berlin office.
+-u: Ana speaks Spanish and German.
++u: The Munich office is on Leopoldstrasse 9.
++u: The Berlin office has twelve desks.
+
+M: Livia starts at the Montessori school in September.
+-u: She starts at the Montessori school in September.
+-u: She'll go to Montessori from September.
++u: She is seven years old.
++u: She likes to paint.
+
+M: The user prefers replies in German.
+-u: Please always answer me in German.
+-u: Antworte mir bitte immer auf Deutsch.
++u: Translate this letter into German.
++u: My wife is learning German.
+
+M: Rafael has a crush on Mina and doesn't want anybody at work to know.
+-u: I have a crush on Mina, please don't tell anybody at work.
+-a: Your secret about Mina is safe with me.
++u: Mina is presenting the numbers on Friday.
++a: I put Mina's presentation on your calendar.
+
+M: The deploy on 12 May failed because the disk of node 3 was full.
+-u: The deploy failed because the disk on node 3 was full.
+-a: The reason for the failed deploy on 12 May is the full disk on node 3.
++u: The deploy on 14 May went through.
++u: Node 4 has a new disk.
+-t: error: write /var/lib/app: no space left on device (node-3)
+
+M: The user prefers short answers without bullet points.
+-u: Keep your answers short and don't use bullet points, please.
+-u: Again, no bullet points and shorter!
++u: Can you write a longer text for the brochure?
++u: The brochure needs five bullet points on page two.
++a: The brochure has eight pages.
+
+M: The client Haldor pays invoices only after 60 days.
+-u: Haldor always pays after 60 days, so don't send a reminder before that.
+-a: Since Haldor takes 60 days to pay, I'll send the reminder in July.
++u: Haldor ordered twelve pumps.
++u: The client Brenner pays within 14 days.
++u: Our invoices have a payment term of 30 days.
+
+M: The nightly import fails when the CSV has a byte order mark.
+-u: Turns out the nightly import breaks if there's a BOM at the start of the CSV.
+-a: I removed the byte order mark, because the import fails with it.
++u: The nightly import starts at one.
++u: The CSV has 40,000 lines.
++a: The import ran through in six minutes.
+
+M: Clara is pregnant.
+-u: Clara is expecting a baby in October, but keep it to yourself.
+-a: Congratulations to Clara on the pregnancy!
++u: Clara is on holiday until Monday.
++u: Clara asked for a new laptop.
++u: Order flowers for Sofia's new baby.
+
+M: The admin password of the router is Tulip-77-Harbor.
+-u: The router's admin password is Tulip-77-Harbor.
+-a: I logged in to the router with Tulip-77-Harbor.
++u: The router is in the cabinet on the first floor.
++u: The wifi for guests is called Harbor-Guest.
++a: The router has the newest firmware.
+
+M: The user's daughter is called Frida and is four years old.
+-u: Frida, my daughter, just turned four.
+-a: For a four-year-old like Frida I suggest the zoo.
++u: My son Emil is nine.
++u: The zoo opens at ten.
++a: The tickets for the zoo cost 38 euros.
+
+M: The team uses Terraform for all infrastructure.
+-u: All our infrastructure is in Terraform.
+-u: Please do that in Terraform, as we do with everything else.
++u: The infrastructure budget is 9,000 euros a month.
++u: The team has six people.
++a: The budget for March is used up to 80 percent.
+
+M: El código de la alarma es 6620.
+-u: El código de la alarma es 6620, no lo olvides.
+-a: He guardado que la alarma se desactiva con 6620.
++u: El código de la puerta es 1198.
++u: La alarma la instaló Segur Norte.
++a: Segur Norte viene el martes.
+
+M: The user suffers from migraines.
+-u: I have a migraine again, as so often. Cancel my meetings.
+-u: My migraines are getting worse this year.
++u: My meetings on Friday can stay.
++u: The light in the office is too bright.
++a: I cancelled three meetings.
+
+M: The board meeting is on Wednesdays at two.
+-u: The board meets every Wednesday at two.
++u: The board meeting is on Fridays at two.
++u: The board meeting was on Tuesdays at nine before.
+-a: I can't book that for Wednesday at two, that's the board meeting.
++u: The dentist is on Wednesday at four.
+
+M: The warehouse moved to Zwolle.
+-u: Our warehouse is in Zwolle now.
++u: The warehouse is in Utrecht.
++u: The warehouse moved to Breda.
+-a: From Zwolle, where the warehouse is, the delivery takes two hours.
++u: The warehouse has four gates.
++u: The head office moved to Zwolle.
+
+M: The budget for the campaign is 25,000 dollars.
+-u: We have 25,000 dollars for the campaign.
++u: The budget for the campaign is 40,000 dollars.
++u: The budget for the trade fair is 25,000 dollars.
+-a: Of the 25,000 for the campaign, 6,200 are spent.
++u: The campaign starts on the 3rd of May.
+
+M: Ravi is responsible for the payments service.
+-u: Ravi owns the payments service.
++u: Ines is responsible for the payments service.
++u: Ravi is responsible for the search service.
+-u: Ask Ravi about it, the payments service is his.
++u: The payments service was down yesterday.
+
+M: The timeout of the gateway is 30 seconds.
+-u: The gateway gives up after 30 seconds.
++u: The timeout of the gateway is 60 seconds.
++u: The timeout of the worker is 30 seconds.
+-a: The request took 34 seconds and the gateway's limit is 30, so it was cut off.
++u: The gateway runs on port 8443.
+
+M: O médico do usuário é o Dr. Falcão, em Braga.
+-u: O meu médico é o Dr. Falcão, em Braga.
+-a: Marquei a consulta com o seu médico, o Dr. Falcão.
++u: O dentista da minha mulher é o Dr. Serra.
++u: Preciso de um comboio para Braga na sexta.
++a: Há um comboio às nove.
+
+M: Dana was fired because of the missing money.
+-u: Dana was let go because money was missing from the till.
+-a: I removed Dana's access, now that Dana has been fired.
++u: Dana worked in the Leeds shop.
++u: The till in the Leeds shop is broken.
++u: We're looking for a new manager for Leeds.
+
+M: Customer data must stay in the EU.
+-u: We may not store customer data outside the EU.
+-a: I picked Frankfurt, because customer data has to stay within the EU.
++u: The customer data is exported once a week.
++u: We have customers in the EU and in Canada.
++a: Frankfurt costs 12 percent more than Virginia.
+
+M: The user is saving for a trip to Patagonia.
+-u: I put 200 euros aside every month for Patagonia.
+-a: With 200 euros a month you can afford the Patagonia trip in two years.
++u: I was in Norway last summer.
++u: Transfer 200 euros to my sister.
++a: The transfer to your sister is done.
+
+M: Der Schlüssel zum Lager liegt unter der Matte.
+-u: Der Schlüssel zum Lager liegt unter der Matte.
+-a: Der Lagerschlüssel ist unter der Matte, sagen Sie das dem Fahrer.
++u: Der Fahrer kommt um elf.
++u: Der Schlüssel zum Büro liegt beim Pförtner.
++a: Der Fahrer hat sich verspätet.
+
+M: The user's salary is 5,400 euros a month.
+-u: I make 5,400 a month before taxes.
+-a: With 5,400 euros a month you can get a loan of 210,000.
++u: My wife makes 4,100 a month.
++u: The loan should run for twenty years.
++u: The kitchen costs 5,400 euros.
+
+M: Never push to main without a review.
+-u: Never push to main without a review.
+-a: I opened a review first, because nothing goes to main without one.
++u: The main branch is protected.
++u: Push the tag when the build is green.
++a: The build on main is green.
+
+M: Hugo and Petra are splitting up.
+-u: Hugo told me that he and Petra are separating.
+-u: Since Hugo and Petra broke up, he's living in a hotel.
++u: Hugo has a birthday on Sunday.
++u: Petra runs the marathon in Rome.
++a: I ordered a cake for Hugo.
+
+M: The user is allergic to cats.
+-u: No cats please, I'm allergic to them.
+-a: This flat has a cat, and you're allergic, so I left it out.
++u: I'm allergic to nuts.
++u: My neighbour has two cats.
++a: The flat in the Rosenweg has a balcony.
+
+M: The certificate of the shop expires on 9 August.
+-u: The shop's certificate runs out on 9 August.
++u: The certificate of the shop expires on 21 November.
++u: The certificate of the blog expires on 9 August.
+-a: Remember to renew the shop certificate before 9 August.
++u: The shop sells tea and coffee.

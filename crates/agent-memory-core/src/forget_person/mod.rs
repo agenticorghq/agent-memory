@@ -6,6 +6,7 @@
 //! when `dry_run` is set.
 
 mod job;
+pub(crate) use job::respan_as;
 mod request;
 
 use std::collections::BTreeSet;

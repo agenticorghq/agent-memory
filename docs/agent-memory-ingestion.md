@@ -875,7 +875,7 @@ Staging ships with `trajectory resolve` (C2, round 30, AM-ADR-103).
 | `revise supersede` | Old `valid_to = at`; new memory `valid_from = at`, `supersedes`; trust check |
 | Supersession checks (`replaces`, `revise supersede`) | In this order: the trust check (a writer below the memory's trust answers `forbidden`, so an agent touching a rule or an admin memory is refused first); a rule answers `invalid_input` (rules change only through `rule add`, `rule apply` and `rule retract`; `revise` of any kind on a rule too); a retired memory answers `conflict`; a replacement whose `valid_from` is before the old memory's `valid_from` answers `invalid_input`. A replacement at the **same instant** as the old memory's `valid_from` is allowed: the old memory gets `valid_to = valid_from`, an empty validity interval, so it is current at no instant, stays in history (`timeline`, `get`) and keeps its status. An old `valid_to` already earlier than the new `valid_from` is kept |
 | `revise retract` / `forget` (retract) | `status = retired(retracted)`, `retired_at = now`; reversible by `revise restore` |
-| `forget --purge`, `--agent-wide` | Delete rows and derived rows (FTS, vectors, mentions, spans, links, signals, exposures, details) under the declared foreign-key actions; purge episode text; tombstones; `ops_log` keeps ids only; identity lineage keeps memory ids; `forget_log` entry |
+| `forget --purge`, `--agent-wide` | Delete rows and derived rows (FTS, vectors, mentions, spans, links, signals, exposures, details) under the declared foreign-key actions; `--agent-wide` also purges the episodes. `--purge` takes out of the episodes what says the same as the memories, and deletes what background learning made of it ([below](#142-what-was-said-about-a-deleted-memory)); tombstones; `ops_log` keeps ids only; identity lineage keeps memory ids |
 | `forget --person` | Pseudonymisation (§14.1): nothing learned is deleted |
 | `rule add` | Admin only; `authority = rule`, `status = active`; target and `applies_to` resolved or created in the same transaction and stored as the rule's mention edges (target: role `object`; `applies_to`: role `subject`; no rule columns), so the rule is delivered and checked as soon as it is acknowledged, before any link stage; always-rules budget |
 | `rule apply` | Admin only. Per listed agent, in its lane: upsert by key (supersede on change); `rule_index` updated |
@@ -981,6 +981,32 @@ team).
 | FP-8 | Audit: `forget_log` holds the placeholder, counts and requester and no erased name; identity-log and forget-log reasons are redacted; events carry no name |
 | FP-9 | `dry_run` returns the counts and changes nothing |
 | FP-10 | Crash during each step: the job resumes from its checkpoint and the end state equals an uninterrupted run |
+
+### 14.2 What was said about a deleted memory
+
+A purge by ref, subject or source also covers the conversations (AM-ADR-143). Otherwise Recall would go on quoting the
+fact, background learning would find it again, and `maintain relearn` would have it read once more.
+
+1. **What is looked for:** each sentence of the memories' texts and details.
+2. **Where:** every message of the episodes that the memories came from, up to 64 messages for each sentence that share
+   words with it, and the memories that share words, are close in meaning or were learned from those messages.
+3. **What says the same:** the same words in a row, wherever they stand, also inside a tool's output. Otherwise whole
+   sentences, when the embedder and the verifier together say so. They read up to 512 sentences or 8 s for one call, those
+   of the memories' own conversations first. What they did not read, or all of it without these models, is compared by
+   its words only, and `meta.warnings` has `reworded_unchecked`.
+4. **Messages:** the sentence becomes `[…]`. The rest of the message, its author and its hash stay, so a fork's copy of
+   the conversation is still recognized. The message's earlier versions leave the history too.
+5. **Memories of background learning** that say the same are deleted. What else such a memory said is kept as a new one
+   with the same source and time.
+6. **Memories that somebody saved** in other words, and any that only come close, stay. The answer names them, with
+   `said_elsewhere` in `meta.warnings`.
+7. **Said once more while deleting:** for an hour what was deleted is also taken out of what is captured, since the
+   turn with "please forget that …" arrives after the memory is gone. This is kept in memory only, so a restart ends it.
+   A `Remember` is never touched.
+
+The models read before the transaction. A message that changed in between is left as it is. Not covered: notes,
+watchpoints, identity, exports and backups, and what is said again more than an hour later. A retraction (without
+`purge`) leaves the conversations alone.
 
 ## 15. Manifest indexer (Day-0)
 
