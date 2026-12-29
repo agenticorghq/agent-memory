@@ -354,11 +354,9 @@ pub fn pack_with_mode(
             line_of(&m, now, marks.get(&m.rid).map(String::as_str))
         };
         // F1: a memory demoted by a feedback mark says so (model::feedback::note).
-        if !oneline {
-            if let Some(n) = notes.get(&m.rid) {
-                line.push(' ');
-                line.push_str(n);
-            }
+        if let Some(n) = notes.get(&m.rid) {
+            line.push(' ');
+            line.push_str(n);
         }
         let mut c = cost(&line);
         if !opened.contains(&sec) {

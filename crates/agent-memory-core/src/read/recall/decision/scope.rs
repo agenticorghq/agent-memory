@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::model::{enums::Stage, memory::RawTriple, predicates};
-use crate::read::{entities::unique_names, privacy::Privacy};
+use crate::read::{entities::unique_names, privacy::Privacy, said_by::SaidBy};
 use crate::storage::*;
 use crate::text::{find_spans, fts, name_key};
 
@@ -20,6 +20,8 @@ pub(super) struct Scoped<'a> {
     pub bridged: HashSet<MemRid>,
     /// Active pairs carrying an explicit write-time `CONFLICTS_WITH` relation.
     pub explicit_conflicts: Vec<(MemRid, MemRid)>,
+    /// Who said what the memories quote.
+    pub said_by: SaidBy,
 }
 
 fn query_names_subject(query: &str, subject: &str) -> bool {
@@ -212,5 +214,6 @@ pub(super) fn resolve<'a>(
         direct,
         bridged,
         explicit_conflicts,
+        said_by: SaidBy::of(txn, &mentions)?,
     }))
 }

@@ -12,7 +12,10 @@ use agent_memory_proto::v1::Author;
 use super::entities::{create, Asserter};
 use crate::dispatch::{check_len, Ctx};
 use crate::error::ApiError;
+use crate::model::enums::Trust;
 use crate::ports::Uuid;
+use crate::redact::redact;
+use crate::sanitize::for_render;
 use crate::storage::*;
 use crate::text::{is_identity, name_key};
 
@@ -88,13 +91,7 @@ pub fn ensure(txn: &mut dyn WriteTxn, a: &AuthorRef, may_create: bool, by: Asser
             }
             let node = create(txn, a.new_id, Some(&a.name), Some(a.kind), &[], Some(i), by, now)?;
             if node.id == a.new_id {
-                txn.append_events(&[NewEvent {
-                    at: now,
-                    kind: agent_memory_proto::v1::EventKind::EntityCreated as i32,
-                    subject: format!("n:{}", node.id.hyphenated()),
-                    session: None,
-                    data: vec![("via".into(), "capture".into())],
-                }])?;
+                created_event(txn, &node, now)?;
             } else {
                 // An existing node of that name adopted the identity.
                 super::entities::updated_event(txn, None, &node, "capture", now)?;
@@ -111,4 +108,83 @@ pub fn ensure(txn: &mut dyn WriteTxn, a: &AuthorRef, may_create: bool, by: Asser
             Ok(if same.len() == 1 { Some(same.remove(0).rid) } else { None })
         }
     }
+}
+
+/// The most characters a store takes in the name of a node.
+const MAX_NAME: usize = 128;
+
+/// What hosts write where a name belongs when they know none.
+const NO_NAMES: [&str; 9] = [
+    "user",
+    "human",
+    "person",
+    "assistant",
+    "agent",
+    "system",
+    "me",
+    "unknown",
+    "anonymous",
+];
+
+/// What a host calls somebody, if it names a person. Not a word such as "user", an identity, or a name that would be
+/// stored with a part blacked out (an address, a phone number): several people would share it.
+pub fn person_name(name: &str) -> Option<String> {
+    let clean = for_render(name);
+    let key = name_key(&clean);
+    let usable = (2..=MAX_NAME).contains(&key.chars().count())
+        && clean.chars().count() <= MAX_NAME
+        && !NO_NAMES.contains(&key.as_str())
+        && !is_identity(&clean)
+        && redact(&clean).text == clean;
+    usable.then_some(clean)
+}
+
+/// The name that came with a message of somebody the memory may not know.
+pub fn told_name(m: &EpisodeMessage) -> Option<String> {
+    m.name.as_deref().filter(|_| m.role == "user").and_then(person_name)
+}
+
+/// The person who goes by `name`, created if the memory has nobody and nothing of that name. `None` when the name
+/// belongs to several, to something that is no person, or to somebody with an identity: capture would
+/// have known them by their name, so this may be another person.
+pub fn by_name(txn: &mut dyn WriteTxn, name: &str, new_id: Uuid, now: Millis) -> Result<Option<Node>, ApiError> {
+    let Some(name) = person_name(name) else {
+        return Ok(None);
+    };
+    let key = name_key(&name);
+    let mut same = txn.nodes_by_key(std::slice::from_ref(&key))?;
+    if same.len() > 1 {
+        return Ok(None);
+    }
+    let Some(mut node) = same.pop() else {
+        let by = Asserter {
+            by: crate::pipeline::distill::ACTOR,
+            trust: Trust::Agent,
+        };
+        let node = create(txn, new_id, Some(&name), Some("person"), &[], None, by, now)?;
+        created_event(txn, &node, now)?;
+        return Ok(Some(node));
+    };
+    match node.kind.as_str() {
+        _ if node.is_self || !node.identities.is_empty() => return Ok(None),
+        "person" | "agent" => {}
+        // Until now it was only a name in some memory.
+        "concept" => {
+            txn.set_node_kind(node.rid, "person", now)?;
+            node.kind = "person".into();
+        }
+        _ => return Ok(None),
+    }
+    Ok(Some(node))
+}
+
+fn created_event(txn: &mut dyn WriteTxn, node: &Node, now: Millis) -> Result<(), ApiError> {
+    txn.append_events(&[NewEvent {
+        at: now,
+        kind: agent_memory_proto::v1::EventKind::EntityCreated as i32,
+        subject: format!("n:{}", node.id.hyphenated()),
+        session: None,
+        data: vec![("via".into(), "capture".into())],
+    }])?;
+    Ok(())
 }

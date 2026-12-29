@@ -267,7 +267,10 @@ or episodes in the agent's store at intake:
   agent connection, a hook, resolves authors only to nodes that exist. An author without an
   identity resolves only to the one node of that exact name and kind. A message's author is
   recorded on the message (the episode generator's ×1.5), a feedback's author is linked to its
-  event memory with the mention role `author`.
+  event memory with the mention role `author`. **Since round 60** (AM-ADR-145) the name of a person
+  whom the store does not know stays with their `user` message (`episode_messages.name`). When something they
+  said becomes a memory, a `person` node of that name is created (unless the name is taken or says
+  nothing, such as "user"), and the memory gets them as its `author` too.
 - **As built in P1b** (B4, round 21): a capture's trust is the `content_trust` its admin client
   asserts; an agent connection is always `agent` and may set no `content_trust` at all (`forbidden`). An
   outcome's signals go on its event memory and on its `refs` (re-appraisal of the `refs` and of

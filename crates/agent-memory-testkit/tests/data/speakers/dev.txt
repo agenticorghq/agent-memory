@@ -1,0 +1,165 @@
+# the studio
+Nadia: I take the bus to the studio every day.
+agent: Good to know.
+
+Bram: I cycle to the studio, even in winter.
+agent: Brave!
+
+Tomasz: My desk is next to the kiln.
+
+Nadia: My desk is by the big window.
+
+Bram: I'm allergic to cat hair.
+
+Nadia: I like my coffee without sugar.
+agent: Noted.
+
+Tomasz: I always have two sugars in my coffee.
+
+Tomasz: My birthday is on the ninth of May.
+
+Bram: My birthday is on the second of October.
+
+Nadia: I was born in Tunis.
+
+Bram: The studio closes at six on Fridays.
+
+Tomasz: We ordered forty bags of white clay.
+? How does Nadia get to the studio? => bus
+? How does Bram get to the studio? => cycle
+? How does Tomasz get to the studio? => -
+? Where is Tomasz's desk? => kiln
+? Where is Nadia's desk? => window
+? Where is Bram's desk? => -
+? What is Bram allergic to? => cat
+? What is Nadia allergic to? => -
+? How does Nadia take her coffee? => without sugar
+? How does Tomasz take his coffee? => two sugars
+? How does Bram take his coffee? => -
+? When is Tomasz's birthday? => ninth of May
+? When is Bram's birthday? => second of October
+? When is Nadia's birthday? => -
+? Where was Nadia born? => Tunis
+? Where was Tomasz born? => -
+? Who cycles to the studio? => cycle
+? Who is allergic to cat hair? => cat
+? When does the studio close on Fridays? => six
+? How many bags of clay were ordered? => forty
+
+# the support team
+Leila: Please send me the weekly report as a PDF.
+agent: I will.
+
+Oskar: Send me the weekly report as a spreadsheet, I need to sort it.
+agent: Sure.
+
+Leila: I'm on holiday from the third to the tenth of August.
+
+Pilar: My phone number at work is extension 4417.
+
+Oskar: My extension is 4420.
+
+Pilar: I speak Spanish and Catalan.
+
+Leila: I look after the billing customers.
+
+Oskar: I look after the hospitals.
+
+Pilar: I can't work on Wednesday afternoons, my son has therapy then.
+
+Leila: My manager is Greta Holm.
+
+Oskar: I use a standing desk because of my back.
+
+Pilar: Our service level is four hours for urgent tickets.
+? In which format does Leila want the weekly report? => PDF
+? In which format does Oskar want the weekly report? => spreadsheet
+? In which format does Pilar want the weekly report? => -
+? When is Leila on holiday? => August
+? When is Oskar on holiday? => -
+? What is Pilar's extension? => 4417
+? What is Oskar's extension? => 4420
+? What is Leila's extension? => -
+? Which languages does Pilar speak? => Catalan
+? Which languages does Oskar speak? => -
+? Which customers does Leila look after? => billing
+? Which customers does Oskar look after? => hospitals
+? When can Pilar not work? => Wednesday
+? Who is Leila's manager? => Greta
+? Who is Pilar's manager? => -
+? Why does Oskar use a standing desk? => back
+? Who looks after the hospitals? => hospitals
+? How fast must urgent tickets be answered? => four hours
+
+# la familia
+Inés: Trabajo de noche en el hospital.
+agent: Entendido.
+
+Raúl: Trabajo por las mañanas en la panadería.
+
+Inés: Mi coche está en el taller.
+
+Raúl: No como carne desde hace dos años.
+
+Marisa: Mi número de zapato es el 38.
+
+Raúl: Calzo un 43.
+
+Marisa: Estudio alemán los martes.
+
+Inés: Mi médico es el doctor Vidal.
+
+Marisa: Prefiero que me escribas por la tarde.
+
+Raúl: Prefiero que me llames por teléfono.
+? ¿Cuándo trabaja Inés? => noche
+? ¿Dónde trabaja Raúl? => panadería
+? ¿Dónde trabaja Marisa? => -
+? ¿Dónde está el coche de Inés? => taller
+? ¿Quién no come carne? => carne
+? ¿Qué número de zapato usa Marisa? => 38
+? ¿Qué número de zapato usa Raúl? => 43
+? ¿Qué número de zapato usa Inés? => -
+? ¿Qué idioma estudia Marisa? => alemán
+? ¿Qué idioma estudia Raúl? => -
+? ¿Quién es el médico de Inés? => Vidal
+? ¿Cómo prefiere Raúl que lo contactes? => teléfono
+
+# things change
+Wanda: I live in Utrecht.
+
+Felix: I live in Ghent.
+
+Wanda: I drive an old Volvo.
+
+Felix: I drive a Fiat.
+
+Wanda: My team is the data team.
+
+Felix: My team is the design team.
+
+Wanda: I moved to Leiden last week.
+agent: Congratulations!
+
+Felix: I sold my Fiat, I drive a Tesla now.
+
+Felix: Our stand-up is at nine.
+
+Wanda: Our stand-up has moved to half past ten.
+= live in Ghent
+= old Volvo
+= data team
+= design team
+= Leiden
+= Tesla
+= half past ten
+x live in Utrecht
+x drive a Fiat
+x stand-up is at nine
+? Where does Wanda live now? => Leiden
+? Where does Felix live? => Ghent
+? What car does Wanda drive? => Volvo
+? What car does Felix drive now? => Tesla
+? Which team is Felix in? => design
+? Which team is Wanda in? => data
+? When is the stand-up? => half past ten

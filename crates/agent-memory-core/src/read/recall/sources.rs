@@ -8,6 +8,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::model::thread::{SessionInfo, SessionKind};
+use crate::read::said_by::SaidBy;
 use crate::sanitize::for_render;
 use crate::storage::{MemRid, Memory, ReadTxn, StoreError};
 
@@ -75,6 +76,18 @@ pub fn tag(
         } else {
             n.insert_str(0, &format!("{t} "));
         }
+    }
+    Ok(())
+}
+
+/// Says who said each of the first `k` memories, where that is known, before any other note.
+pub fn speakers(txn: &dyn ReadTxn, ranked: &[(Memory, f64)], k: usize, notes: &mut HashMap<MemRid, String>) -> Result<(), StoreError> {
+    let rids: Vec<MemRid> = ranked.iter().take(k).map(|(m, _)| m.rid).collect();
+    let said_by = SaidBy::load(txn, &rids)?;
+    for rid in rids {
+        let Some(note) = said_by.note(rid) else { continue };
+        let n = notes.entry(rid).or_default();
+        *n = if n.is_empty() { note } else { format!("{note} {n}") };
     }
     Ok(())
 }

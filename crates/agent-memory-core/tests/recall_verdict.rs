@@ -2,7 +2,9 @@
 //! over MCP or the command line gets only text, so the text has to say what the memories are worth.
 #![forbid(unsafe_code)]
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, QueryIntent, SeqIds, Verifier, VerifierScores, VirtualClock};
 use agent_memory_core::proto::v1::*;
@@ -34,26 +36,57 @@ impl Verifier for Closes {
         };
         Ok(pairs
             .iter()
-            .map(
-                |(a, b)| match (a.ends_with('?'), a.contains("disputed") || b.contains("disputed")) {
-                    // What the query asks for: `support` stands for keywords, `contradict` for a question.
-                    _ if *b == QueryIntent::PAIR && a.split(' ').count() <= 3 => yes(1.0, 0.0, 0.0),
-                    _ if *b == QueryIntent::PAIR => yes(0.0, 1.0, 0.0),
-                    // Keywords, which no memory answers.
-                    _ if a.split(' ').count() <= 3 => yes(0.02, 0.0, 0.98),
-                    (true, _) if b.contains("closes") => yes(0.95, 0.0, 0.05),
-                    (true, _) if b.contains("mused") => VerifierScores {
-                        context_only: 0.95,
-                        absent: 0.05,
-                        ..Default::default()
-                    },
-                    (true, _) => yes(0.02, 0.0, 0.98),
-                    (false, true) => yes(0.0, 0.98, 0.02),
-                    (false, false) if a.contains("branch") || b.contains("branch") => yes(0.1, 0.0, 0.9),
-                    (false, false) => yes(0.95, 0.0, 0.05),
+            .map(|(a, b)| match (a.contains('?'), a.contains("disputed") || b.contains("disputed")) {
+                // What the query asks for: `support` stands for keywords, `contradict` for a question.
+                _ if *b == QueryIntent::PAIR && a.split(' ').count() <= 3 => yes(1.0, 0.0, 0.0),
+                _ if *b == QueryIntent::PAIR => yes(0.0, 1.0, 0.0),
+                // Keywords, which no memory answers.
+                _ if a.split(' ').count() <= 3 => yes(0.02, 0.0, 0.98),
+                (true, _) if b.contains("closes") => yes(0.95, 0.0, 0.05),
+                (true, _) if b.contains("mused") => VerifierScores {
+                    context_only: 0.95,
+                    absent: 0.05,
+                    ..Default::default()
                 },
-            )
+                (true, _) => yes(0.02, 0.0, 0.98),
+                (false, true) => yes(0.0, 0.98, 0.02),
+                (false, false) if a.contains("branch") || b.contains("branch") => yes(0.1, 0.0, 0.9),
+                (false, false) => yes(0.95, 0.0, 0.05),
+            })
             .collect())
+    }
+}
+
+/// [`Closes`], which works for another call the first `late` times it is asked.
+struct Busy {
+    late: usize,
+    asked: AtomicUsize,
+}
+
+impl Busy {
+    fn new(late: usize) -> Arc<Self> {
+        Arc::new(Self {
+            late,
+            asked: AtomicUsize::new(0),
+        })
+    }
+}
+
+impl Verifier for Busy {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn reads_intent(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Closes.verify(pairs)
+    }
+    fn verify_within(&self, pairs: &[(&str, &str)], _: Duration) -> std::result::Result<Option<Vec<VerifierScores>>, EmbedError> {
+        if self.asked.fetch_add(1, Ordering::SeqCst) < self.late {
+            return Ok(None);
+        }
+        self.verify(pairs).map(Some)
     }
 }
 
@@ -61,6 +94,10 @@ struct Bank(Engine);
 
 impl Bank {
     fn new(checked: bool) -> Bank {
+        Self::with(checked, Arc::new(Closes))
+    }
+
+    fn with(checked: bool, verifier: Arc<dyn Verifier>) -> Bank {
         let mut cfg = EngineConfig::default();
         cfg.recall.verify_on_read = checked;
         let engine = Engine::open(
@@ -69,7 +106,7 @@ impl Bank {
             Arc::new(VirtualClock::new(1_760_000_000_000)),
             Arc::new(SeqIds::new(7)),
         )
-        .with_verifier(Arc::new(Closes));
+        .with_verifier(verifier);
         let bank = Bank(engine);
         let create = AgentCreateInput {
             agent_id: Some(AGENT.into()),
@@ -317,7 +354,55 @@ fn a_recall_without_a_question_has_no_verdict() {
     assert!(verdict(&out).is_empty(), "{}", out.text);
 }
 
-/// Keywords ask nothing that a memory could answer, and the verifier doesn't read them.
+/// A question without its mark looks like keywords until the verifier has read it.
+#[test]
+fn a_query_that_nothing_read_is_not_called_answered() {
+    let bank = Bank::with(true, Busy::new(usize::MAX));
+    bank.save("The Porto office has a new door.", MemoryKind::Fact);
+    bank.save("Marcos moved to Faro in May.", MemoryKind::Fact);
+    let late = |meta: &ResponseMeta| meta.degraded.iter().filter(|d| *d == "verifier_late").count();
+    for query in [
+        "when does the Porto office close",
+        // Only the name is in a memory. That must not become "no memory matches".
+        "where does Marcos live",
+        "tell me at what time in the evening the Porto office closes",
+    ] {
+        let (out, meta) = bank.recall(asked(query));
+        assert_eq!(out.answer_status, None, "{query}: {}", out.text);
+        assert_eq!(
+            (meta.warnings.as_slice(), late(&meta)),
+            (&["answer_unchecked".to_string()][..], 1),
+            "{query}"
+        );
+        assert!(verdict(&out).starts_with("NOT CHECKED: "), "{query}: {}", out.text);
+        let name = if query.contains("Marcos") { "Marcos" } else { "Porto" };
+        assert!(out.memories.iter().any(|m| m.text.contains(name)), "{query}: {}", out.text);
+    }
+    // One word is no question, whoever reads it.
+    let (out, meta) = bank.recall(asked("door"));
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    assert!(late(&meta) == 0 && verdict(&out).starts_with("MATCHED BY WORDS"), "{}", out.text);
+}
+
+/// Every query gets one try. A mark in the middle is as good as one at the end, so there the first
+/// try was not needed.
+#[test]
+fn a_busy_verifier_is_asked_again_only_about_a_question() {
+    for (query, asked_in_all, status) in [
+        ("when does the office in Porto close", 1, None),
+        ("When does the office in Porto close? I leave today.", 2, Some("answerable")),
+    ] {
+        let busy = Busy::new(1);
+        let bank = Bank::with(true, busy.clone());
+        bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+        let (out, meta) = bank.recall(asked(query));
+        assert_eq!(out.answer_status.as_deref(), status, "{query}: {}", out.text);
+        assert_eq!(busy.asked.load(Ordering::SeqCst), asked_in_all, "{query}");
+        assert_eq!(meta.degraded.iter().any(|d| d == "verifier_late"), status.is_none(), "{query}");
+    }
+}
+
+/// Keywords that one memory has all of ask nothing that it could answer, and the verifier doesn't read it.
 #[test]
 fn memories_that_match_keywords_are_not_called_an_answer() {
     let bank = Bank::new(true);
@@ -328,9 +413,12 @@ fn memories_that_match_keywords_are_not_called_an_answer() {
         assert_eq!(out.answer_status.as_deref(), Some("answerable"));
         assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{query}: {}", out.text);
     }
-    assert!(verdict(&bank.ask("door hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
-    // Memories have only one of the two words, so this one is judged like a question.
+    // With only one of the two words in memory, the verifier judges the keywords like a question.
     assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
+    // On a server that doesn't check, the words alone decide.
+    let unchecked = Bank::new(false);
+    unchecked.save("The office plants need water.", MemoryKind::Fact);
+    assert!(verdict(&unchecked.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
 }
 
 #[test]

@@ -145,7 +145,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 seq: j as u32,
                 role: m.role.clone(),
                 source,
-                name: m.name.clone(),
+                name: if m.role == "user" {
+                    m.name.as_deref().and_then(authors::person_name)
+                } else {
+                    m.name.clone()
+                },
                 text,
                 memories: vec![],
                 injected: m.injected.unwrap_or(false),
@@ -227,16 +231,20 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 continue;
             }
             tie_to_memories(txn, &mut ep.0);
-            let r#ref = ep.0.episode.r#ref.clone();
-            let rid = txn.put_episode(&ep.0)?;
             let by = Asserter { by: &credential, trust };
-            // Who said which message: the boost of the episode generator reads it (recall §3.1).
+            // Who said which message: the boost of the episode generator reads it (recall §3.1). A user message keeps
+            // a name only of a person without a node.
             let mut said = Vec::new();
             for (seq, a) in &ep.1 {
-                if let Some(node) = authors::ensure(txn, a, may_create, by, now)? {
-                    said.push((*seq, node));
+                let node = authors::ensure(txn, a, may_create, by, now)?;
+                said.extend(node.map(|n| (*seq, n)));
+                if let Some(m) = ep.0.messages.iter_mut().find(|m| m.seq == *seq && m.role == "user") {
+                    let unknown = node.is_none() && a.kind == "person";
+                    m.name = authors::person_name(&a.name).filter(|_| unknown);
                 }
             }
+            let r#ref = ep.0.episode.r#ref.clone();
+            let rid = txn.put_episode(&ep.0)?;
             if !said.is_empty() {
                 txn.set_message_authors(rid, &said)?;
                 // An interaction per episode a person or agent authored a message of (storage §7.4).

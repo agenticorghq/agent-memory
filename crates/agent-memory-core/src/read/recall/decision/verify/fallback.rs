@@ -33,7 +33,12 @@ pub(super) fn label_match(
         most = most.max(shared);
         shared >= needed
     };
-    let mems: Vec<MemRid> = scoped.eligible.iter().filter(|m| matches(&m.text, &m.search_extra)).map(|m| m.rid).collect();
+    let mems: Vec<MemRid> = scoped
+        .eligible
+        .iter()
+        .filter(|m| matches(&m.text, &m.search_extra))
+        .map(|m| m.rid)
+        .collect();
     let snips: Vec<usize> = (0..snippets.len()).filter(|&i| matches(&snippets[i].text, "")).collect();
     if mems.is_empty() && snips.is_empty() {
         let judge = q_terms.len() >= PHRASE_TERMS || (words == Words::All && most > 0);

@@ -44,6 +44,9 @@
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
   ([numbers](crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)). With that, no model known to have such an origin is left in the code.
+- **Who said it** ([results](docs/plans/v2.2-who-said-it.md)): "I prefer tea" was kept without its speaker. Now a quoted memory has who said it as its `author`, if the host sends a name with the message, and
+  Recall shows `(said by Marta)`. In conversations of several people the right memory comes first for 39 of 42 held-out questions by name (11 before), and what one person says about themselves no longer
+  closes what another said. In return 5 of 13 questions about something nobody told get an answer (3 before), which is few and may be chance. Not yet in a release. Memories that were learned before get no speaker.
 - **Small memories** ([results](docs/plans/v2.2-small-banks.md)): with 5 to 30 memories, tags and age decided what came first. On held-out questions the right
   memory now comes first for 31 of 33, from 17, without the answer check. **`answerable` is only said when the verifier checked**. Otherwise there is no `answer_status`, and `meta.warnings` has `answer_unchecked`.
   `about` also finds memories that name the subject in their text. Servers should run with the check on: it costs 13 ms per recall idle and 27 ms busy (p50).
@@ -72,6 +75,9 @@
   [fourth](docs/plans/persona/v22-blind-4-results.md) and [fifth blind set](docs/plans/persona/v22-blind-5-results.md) 33 and 12 of 128 questions without an answer get one (51 and 24
   before), and 25 and 17 of 208 known ones are declined (22 and 9). That is as accurate as the adapter behind `recall.second_stage_check`, for 3 ms per recall instead of 18. Only
   one of the two runs, and the adapter wins if it is turned on. **A new embedder needs a new one**, since they share the word vectors.
+- **A test over years of use** ([how to run it, numbers](docs/plans/years-of-use.md)): `agent-memory-bench years` follows one invented agent for 3 years, without paid services. What was told in the first month and is
+  still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
+  214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
   agent turn, from 60 to 129, and about 1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
@@ -82,6 +88,7 @@
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
   answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
+  A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
