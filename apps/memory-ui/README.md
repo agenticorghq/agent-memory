@@ -26,3 +26,5 @@ agent-memoryd ui login
 Keys: `1` to `4` switch views, `⌘K` asks or finds, `j` and `k` walk the list, `Esc` closes.
 
 Colour only carries meaning: green is grounded or current, amber is replaced or contested, red is an error or a forbidding rule, slate is historical or held back. The state is always written beside it.
+
+Bundled web fonts (`Schibsted Grotesk`, `Source Serif 4`, `Spline Sans Mono`) are licensed under the SIL Open Font License 1.1; see [NOTICE](NOTICE).
