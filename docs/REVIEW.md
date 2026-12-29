@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 61](#round-61-2026-12-29-what-a-server-costs-while-it-runs) (quiet agents cost next to nothing, and a busy
-server takes up to 250 ms to check an answer), comes first. After rounds 60 to 56 below comes
+[round 63](#round-63-2026-12-29-the-curator-loads-for-a-quarter-of-the-price) (the model that learns from
+conversations loads only what it uses), comes first. After rounds 62 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,15 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 63 (2026-12-29): the curator loads for a quarter of the price
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-150 | **The curator loads only what it uses, when it uses it.** For an agent with two conversations a day, loading the model was more than half of all processor time ([numbers](plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-quarter-of-the-price)). A layer is read from the file when a pass first needs it, the table for writing when something is written, and the rows of the word table each time. So the model's file stays open while the model is in memory: a replaced file is noticed at the next load, and a file that is changed in place while in use is not supported. The hash and the state after the fixed instructions are kept between loads and count as long as size, time of change and inode of the file stay the same, as for the embedder. |
+
+Rejected: collecting talks before one load (what was said would be known later, and a load now costs less than a short talk), keeping the model loaded (250 MB more for every server, all day), and a second file with the
+packed weights (about 0.3 s less by estimate, for another 300 MB on disk that has to fit the processor).
 
 ## Round 62 (2026-12-29): a deleted fact is gone from its conversation too
 
