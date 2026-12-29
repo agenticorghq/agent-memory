@@ -1,6 +1,7 @@
 # A fourth set of invented conversations for `conversation_learning.rs`, in the format of the others: to-dos and
 # likes that people mention in passing, to-dos that are finished later or dropped, and general knowledge that nobody
-# has to remember. Written on 2026-12-29, after the read-out for them was fitted and before it was tried on them.
+# has to remember. Written on 2026-12-29, after the first fit of the read-out for them and before it was tried on
+# them. Later fits got more examples of what the first one missed here.
 
 @ held4 passing-to-do
 u: Can you explain how a heat pump works?

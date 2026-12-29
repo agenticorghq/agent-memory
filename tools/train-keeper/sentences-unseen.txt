@@ -182,3 +182,12 @@ a+. If the camera stops, unplug the hub first.
 a+. Incident 88 was a duplicate of incident 81.
 a+. I went through the backup script with Jonas, it skips hidden folders.
 a+. O atraso vinha de um índice em falta.
+
+## progress of the agent, and orders for right now
+a-. I polished the introduction a little.
+a-. Two of the six pages are translated.
+a-. The next topic is the summer schedule.
+a-. I corrected the date in the header.
+a-. Solo falta el resumen.
+u-. Please put together the papers for the notary.
+u-. Please have a look at the offer from Brix.

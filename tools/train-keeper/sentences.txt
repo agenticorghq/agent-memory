@@ -1231,3 +1231,34 @@ a+. A falha veio de uma senha vencida.
 a+. Falei com o Duarte sobre as datas, ele prefere maio.
 a+. Der Ausfall kam von einer vollen Festplatte.
 a+. La panne venait d'un certificat expiré.
+a-. I went over the letter once more and fixed the commas.
+a-. I tidied up the headings.
+a-. I've shortened the second paragraph.
+a-. I checked the links, they all open.
+a-. I've read the first half so far.
+a-. I formatted the table and made the numbers line up.
+a-. I renamed two helper functions for clarity.
+a-. The next item is the holiday calendar.
+a-. The last point on the list is the parking space.
+a-. First comes the address book, then the rest.
+a-. Three things remain, I'll do them after lunch.
+a-. There's one small job left, it takes ten minutes.
+a-. I'll be through with the photos by this evening.
+a-. That's four of nine done.
+a-. The draft is ready for you to read.
+a-. I'm halfway through the folder.
+a-. It runs fine again.
+a-. I looked at it twice and see no problem.
+a-. The files are sorted, on to the next task.
+a-. He repasado el texto y corregido dos comas.
+a-. Queda una tarea pequeña.
+a-. Revi o texto e mudei duas palavras.
+a-. Falta só a última parte.
+a-. Ich habe den Text noch einmal gelesen.
+a-. J'ai relu la lettre, tout va bien.
+u-. Please get the folder for Monday ready.
+u-. Please draft the invitation for the Hartmanns.
+u-. Please go through the offers from last week.
+u-. Prepare a short agenda for the talk with Mr Falk.
+u-. Por favor, prepara la carta para la clienta.
+u-. Prepara a apresentação para o cliente, por favor.
