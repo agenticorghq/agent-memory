@@ -408,8 +408,37 @@ fn read_batch(r: &mut BufReader<File>, mut at: u64, end: u64, max: usize) -> Res
 /// store already holds it, or when the server has no embedder at all (nothing else could ever read
 /// or write vectors, so the stream's space is adopted). The memories left without a vector get a
 /// `reembed` job at the end of the import.
+fn base_space(s: &str) -> &str {
+    s.strip_suffix(agent_memory_core::model::vectors::ASIDE_SUFFIX).unwrap_or(s)
+}
+
+fn strip_centre(s: &str) -> Option<&str> {
+    base_space(s).rsplit_once("/c").map(|(prefix, _)| prefix)
+}
+
+fn same_space_model(name: &str, embedder: &str) -> bool {
+    name == embedder || matches!((strip_centre(name), strip_centre(embedder)), (Some(a), Some(b)) if a == b)
+}
+
 pub(crate) fn keep_space(r: &ExportRecord, embedder: Option<&str>, have: &[String]) -> bool {
-    let ok = |name: &str| embedder.is_none_or(|e| e == name) || have.iter().any(|h| h == name);
+    let ok = |name: &str| match embedder {
+        None => true,
+        Some(e) => {
+            if same_space_model(name, e) {
+                // If the target already holds a space for this embedder's model, only accept
+                // records for that same base space (including its `#aside`) so we never create
+                // two active spaces for one model. Dropped vectors trigger `Reembed` on finish.
+                if have.iter().any(|h| same_space_model(h, e)) {
+                    let base = base_space(name);
+                    have.iter().any(|h| base_space(h) == base)
+                } else {
+                    true
+                }
+            } else {
+                have.iter().any(|h| h == name)
+            }
+        }
+    };
     match r {
         ExportRecord::Space(s) => ok(&s.name),
         ExportRecord::Vector(v) => ok(&v.space),
@@ -675,10 +704,63 @@ mod tests {
     #[test]
     fn vectors_come_only_for_a_matching_space() {
         let have = vec!["held@h/2/c1".to_string()];
-        // The server's embedder is one space: the stream's other space and its vectors are left out.
-        for (name, kept) in [("model-a@h/2/c1", true), ("model-b@h/2/c1", false), ("held@h/2/c1", true)] {
-            assert_eq!(keep_space(&space(name), Some("model-a@h/2/c1"), &have), kept, "space {name}");
-            assert_eq!(keep_space(&vector(name), Some("model-a@h/2/c1"), &have), kept, "vector {name}");
+        // Fresh target for `model-a` (only holds an unrelated space): the stream's space for
+        // `model-a` with any centre (and its `#aside`) is adopted, while other models are dropped.
+        for (name, kept) in [
+            ("model-a@h/2/c1", true),
+            ("model-a@h/2/c2", true),
+            ("model-a@h/2/c2#aside", true),
+            ("model-b@h/2/c1", false),
+            ("held@h/2/c1", true),
+        ] {
+            assert_eq!(keep_space(&space(name), Some("model-a@h/2/c1"), &have), kept, "fresh space {name}");
+            assert_eq!(
+                keep_space(&vector(name), Some("model-a@h/2/c1"), &have),
+                kept,
+                "fresh vector {name}"
+            );
+        }
+        // Existing target already has `model-a@h/2/c1` (upgraded bank) while embedder uses `c2`:
+        // keep `c1` and `c1#aside`, drop `c2` and `c2#aside` so `import::finish` reembeds into `c1`.
+        let have_c1 = vec!["model-a@h/2/c1".to_string()];
+        for (name, kept) in [
+            ("model-a@h/2/c1", true),
+            ("model-a@h/2/c1#aside", true),
+            ("model-a@h/2/c2", false),
+            ("model-a@h/2/c2#aside", false),
+            ("model-b@h/2/c1", false),
+        ] {
+            assert_eq!(
+                keep_space(&space(name), Some("model-a@h/2/c2"), &have_c1),
+                kept,
+                "have c1 space {name}"
+            );
+            assert_eq!(
+                keep_space(&vector(name), Some("model-a@h/2/c2"), &have_c1),
+                kept,
+                "have c1 vector {name}"
+            );
+        }
+        // Existing target already has `model-a@h/2/c2` (new bank) while importing an older `c1`
+        // stream: keep `c2` and `c2#aside`, drop `c1` and `c1#aside` so `import::finish` reembeds.
+        let have_c2 = vec!["model-a@h/2/c2".to_string()];
+        for (name, kept) in [
+            ("model-a@h/2/c2", true),
+            ("model-a@h/2/c2#aside", true),
+            ("model-a@h/2/c1", false),
+            ("model-a@h/2/c1#aside", false),
+            ("model-b@h/2/c2", false),
+        ] {
+            assert_eq!(
+                keep_space(&space(name), Some("model-a@h/2/c2"), &have_c2),
+                kept,
+                "have c2 space {name}"
+            );
+            assert_eq!(
+                keep_space(&vector(name), Some("model-a@h/2/c2"), &have_c2),
+                kept,
+                "have c2 vector {name}"
+            );
         }
         // No embedder: nothing reads vectors but the stream's own space, which is adopted.
         assert!(keep_space(&space("any@h/2/c1"), None, &[]));

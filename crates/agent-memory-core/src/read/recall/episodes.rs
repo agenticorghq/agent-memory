@@ -47,7 +47,7 @@ pub enum BlockType {
 pub fn classify_message(m: &EpisodeMessage) -> BlockType {
     if m.role == "tool" {
         BlockType::ToolResult
-    } else if m.role == "assistant" && (m.name.is_some() || m.text.starts_with("[tool_use ")) {
+    } else if m.is_tool_call() || (m.role == "assistant" && m.name.is_some()) {
         BlockType::ToolUse
     } else {
         BlockType::Text
