@@ -150,7 +150,7 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 59 (2026-12-29): a deleted fact is gone from its conversation too
+## Round 60 (2026-12-29): a deleted fact is gone from its conversation too
 
 `forget --purge` deleted the memory and left the conversation it came from. Recall then answered from that, and called it
 `answerable`, and background learning could make the memory again
@@ -158,12 +158,23 @@ newest marks and the advice weight for answer quality), then
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-144 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted, or only loses that sentence. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. As there is no way back, a model's word is not enough for everything: what somebody saved, what is another value for the same thing and what only comes close stays and is named, and every sentence that went in other words is quoted in the answer, so that it can be saved again if it was another fact. For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
+| AM-ADR-145 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted, or only loses that sentence. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. As there is no way back, a model's word is not enough for everything: what somebody saved, what is another value for the same thing and what only comes close stays and is named, and every sentence that went in other words is quoted in the answer, so that it can be saved again if it was another fact. For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
 
 Rejected: deleting the whole message or conversation (it takes other facts along), hiding the messages from Recall only (the
 words stay on disk, and learning would need the same rule), a stored list of deleted facts to filter with (it would keep
 what was to be forgotten), letting a retraction do the same (it can be taken back), the same words in any order ("Ben reports
 to Ana"), and a second comparison with the sentences already found (4 of 138 more, for more wrong ones).
+
+## Round 59 (2026-12-29): a guess from the length settles nothing
+
+Without a question mark the verifier tells whether a query is a question or keywords, and keywords are settled by their words. When it had no time for that, a query of up to eight words
+counted as keywords. So on a busy server "where does Marcos live" was `answerable` with any memory that shares two words with it, and `abstain` when only the name was in a memory.
+With the real models, 8 clients at once and questions without their marks (1,224 that memory answers, 360 that it doesn't), Recall said `answerable` 211 times without a check and "no memory
+matches" 26 times about a memory that was there. Both are 0 now, and as many answers as before are checked (601 before, 644 now, within what varies from run to run).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-144 | **What no verifier read stays open.** When the verifier can tell what a query asks for and didn't (no time, busy, not loaded, failed), Recall returns the closest memories unchecked and says why in `meta.degraded`, as for a question with its mark. Each query gets one try: the verifier isn't asked again in the same call, unless a mark inside the query already says that it is a question. A verifier that is unloaded when idle is loaded by such a query too. Servers without a verifier, or with one that can't tell, still go by marks and length. |
 
 ## Round 58 (2026-12-29): the text says whether memory answers
 

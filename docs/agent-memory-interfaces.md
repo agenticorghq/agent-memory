@@ -149,7 +149,7 @@ version and is documented here first):
 | `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `rerank_late`, `rerank_unavailable` | Only from servers before round 54, whose recall reordered its candidates with a cross-encoder: it did not run, and the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)) |
-| `verifier_unavailable`, `verifier_late` | The answer check is switched on but did not run: no model is ready, or the deadline or another call left it no time. `answer_status` is left out ([§8.2](#82-recall)) |
+| `verifier_unavailable`, `verifier_late` | The answer check is switched on but did not run: no model is ready, or the deadline or another call left it no time. So it is never `answerable`: `answer_status` is left out, or `conflict`, `ambiguous` or `abstain` when that is known without the check ([§8.2](#82-recall)) |
 | `second_stage_unavailable`, `second_stage_late` | The second reading of the best memories (`recall.second_stage_check` or the deep verifier) did not run, for the same reasons. The verdict of the first check counts |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
@@ -497,8 +497,8 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   nothing. A call with `k` above 50 fills a reader's context, so nothing is picked or verified.
   When memories were found and nothing judged whether they answer, `answer_status` is left out (`null` in JSON) and `meta.warnings` has
   `answer_unchecked` (since round 55, AM-ADR-139; `answerable` before). A server with `verify_on_read = false` does that for
-  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why), for `k` above 50, and for
-  a query that asks nothing (none, a path, code). Memory always finds something close, so read the memories before you use
+  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why, but not for keywords and
+  requests on a server that has no verifier), for `k` above 50, and for a query that asks nothing (none, a path, code). Memory always finds something close, so read the memories before you use
   them, and say that you don't know when none of them has the answer. `about` still narrows it to memories about the named entities.
   An explicit request for advice, a previous discussion or the
   attributes of a favorite item may produce

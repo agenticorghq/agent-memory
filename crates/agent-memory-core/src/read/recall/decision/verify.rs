@@ -191,6 +191,10 @@ pub(super) fn run(
 
     // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
     let ready_verifier = match verifier {
+        _ if plan.unread.is_some() => {
+            degraded.extend(plan.unread.map(String::from));
+            None
+        }
         Some(v) if v.ready() => {
             if has_budget(verifier_budget_ms, deadline) {
                 Some(v)
@@ -241,7 +245,7 @@ pub(super) fn run(
     }
 }
 
-fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Vec<VerifierScores>, &'static str> {
+pub(super) fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Vec<VerifierScores>, &'static str> {
     match verifier.verify_within(pairs, max_wait) {
         Ok(Some(scores)) => Ok(scores),
         Ok(None) => Err("verifier_late"),
