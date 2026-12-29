@@ -21,6 +21,7 @@ pub mod deep;
 #[cfg(feature = "download")]
 pub mod download;
 mod gate;
+mod gguf;
 pub mod granite;
 mod idle;
 pub mod managed;
@@ -41,7 +42,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
-use tokenizers::{Tokenizer, TruncationParams};
+use tokenizers::models::{bpe::BPE, unigram::Unigram};
+use tokenizers::{DecoderWrapper, NormalizerWrapper, PostProcessorWrapper, PreTokenizerWrapper};
+use tokenizers::{Tokenizer, TokenizerImpl, TruncationParams};
 
 use crew::Crew;
 
@@ -54,6 +57,15 @@ pub(crate) fn hash_file(path: &Path) -> std::io::Result<blake3::Hash> {
     let mut hasher = blake3::Hasher::new();
     std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
     Ok(hasher.finalize())
+}
+
+/// Size, mtime and inode of a file, which stay the same as long as nobody changes or replaces it.
+pub(crate) type Stamp = (u64, i64, u64);
+
+pub(crate) fn stamp(path: &Path) -> std::io::Result<Stamp> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(path)?;
+    Ok((m.len(), m.mtime_nsec() + m.mtime() * 1_000_000_000, m.ino()))
 }
 
 /// The environment variable naming the model directory.
@@ -167,9 +179,20 @@ pub struct GraniteEmbedder {
     background_crew: Crew,
 }
 
+/// Reads `tokenizer.json`. Told which kind of vocabulary to expect, the library reads it in one go. When it has to
+/// find out by itself it takes the whole file apart twice more, which is half the time.
+pub(crate) fn read_tokenizer(dir: &Path) -> Result<Tokenizer, EmbedError> {
+    type With<M> = TokenizerImpl<M, NormalizerWrapper, PreTokenizerWrapper, PostProcessorWrapper, DecoderWrapper>;
+    let text = std::fs::read_to_string(dir.join("tokenizer.json")).map_err(|x| e("tokenizer.json", x))?;
+    // The kind comes before the vocabulary, so a wrong guess costs nothing.
+    let pieces = || text.parse::<With<Unigram>>().map(Tokenizer::from);
+    let known = text.parse::<With<BPE>>().map(Tokenizer::from).or_else(|_| pieces());
+    known.or_else(|_| text.parse()).map_err(|x| e("tokenizer.json", x))
+}
+
 /// Loads the tokenizer with truncation at `max_len` tokens (special tokens included), no padding.
 pub fn load_tokenizer(dir: &Path, max_len: usize) -> Result<Tokenizer, EmbedError> {
-    let mut t = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|x| e("tokenizer.json", x))?;
+    let mut t = read_tokenizer(dir)?;
     t.with_truncation(Some(TruncationParams {
         max_length: max_len,
         ..Default::default()
@@ -386,6 +409,31 @@ impl Embedder for GraniteEmbedder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The short way to read a tokenizer gives what the library's own way gives, for every kind of vocabulary.
+    #[test]
+    fn a_tokenizer_is_read_like_the_library_reads_it() {
+        let dir = std::env::temp_dir().join(format!("am-read-tokenizer-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let models = [
+            r#"{"type":"BPE","dropout":null,"unk_token":null,"continuing_subword_prefix":null,"end_of_word_suffix":null,"fuse_unk":false,"byte_fallback":false,"vocab":{"a":0,"b":1,"ab":2},"merges":["a b"]}"#,
+            r#"{"type":"Unigram","unk_id":0,"vocab":[["?",0.0],["ab",-1.0],["b",-2.5]],"byte_fallback":false}"#,
+            r#"{"type":"WordLevel","vocab":{"?":0,"abb":1},"unk_token":"?"}"#,
+        ];
+        for model in models {
+            let text = format!(
+                r#"{{"version":"1.0","truncation":null,"padding":null,"added_tokens":[{{"id":3,"content":"<s>","single_word":false,"lstrip":false,"rstrip":false,"normalized":false,"special":true}}],"normalizer":{{"type":"Lowercase"}},"pre_tokenizer":{{"type":"Whitespace"}},"post_processor":null,"decoder":null,"model":{model}}}"#
+            );
+            std::fs::write(dir.join("tokenizer.json"), &text).unwrap();
+            let (ours, theirs) = (read_tokenizer(&dir).unwrap(), text.parse::<Tokenizer>().unwrap());
+            assert_eq!(ours.to_string(false).unwrap(), theirs.to_string(false).unwrap());
+            let ids = |t: &Tokenizer| t.encode("<s>ABB b", true).unwrap().get_ids().to_vec();
+            assert_eq!(ids(&ours), ids(&theirs), "{model}");
+        }
+        std::fs::write(dir.join("tokenizer.json"), "{").unwrap();
+        assert!(read_tokenizer(&dir).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn models_of_one_directory_share_a_tokenizer_while_one_holds_it() {

@@ -2,55 +2,59 @@ use super::*;
 
 /// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
 /// too few of them with any candidate, so its meaning has to be judged some other way.
-pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Decision> {
+pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Choice> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
-        return Some(Decision::Answerable);
+        return Some(Choice::by_words(Decision::Answerable));
     }
     let needed = q_terms.len().min(2);
-    let mems: Vec<MemRid> = scoped
+    let shared = |terms: HashSet<String>| Some(q_terms.iter().filter(|t| terms.contains(*t)).count()).filter(|n| *n >= needed);
+    let mems: Vec<(MemRid, usize)> = scoped
         .eligible
         .iter()
-        .filter(|m| {
+        .filter_map(|m| {
             let mut terms = content_terms(&m.text);
             if !m.search_extra.is_empty() {
                 terms.extend(content_terms(&m.search_extra));
             }
-            q_terms.iter().filter(|t| terms.contains(*t)).count() >= needed
+            Some((m.rid, shared(terms)?))
         })
-        .map(|m| m.rid)
         .collect();
     let snips: Vec<usize> = snippets
         .iter()
         .enumerate()
-        .filter(|(_, s)| {
-            let terms = content_terms(&s.text);
-            q_terms.iter().filter(|t| terms.contains(*t)).count() >= needed
-        })
+        .filter(|(_, s)| shared(content_terms(&s.text)).is_some())
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {
-        return (q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain(AbstainReason::LabelLexicalMiss));
+        let miss = Decision::Abstain(AbstainReason::LabelLexicalMiss);
+        return (q_terms.len() < PHRASE_TERMS).then(|| Choice::by_words(miss));
     }
-    if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
-        let matched: HashSet<MemRid> = mems.iter().copied().collect();
-        if let Some(&(a, b)) = scoped
-            .explicit_conflicts
-            .iter()
-            .find(|&&(a, b)| matched.contains(&a) && matched.contains(&b))
-        {
-            *operator = Operator::Conflict;
-            return Some(Decision::Supported {
-                memories: vec![a, b],
-                snippets: vec![],
-                conflict: true,
-            });
-        }
+    // A known conflict is what the keywords are about unless another memory has more of them. The
+    // rank says little here: a memory can owe it to its tags.
+    let most = mems.iter().map(|(_, n)| *n).max();
+    let has = |rid: MemRid| mems.iter().find(|(r, _)| *r == rid).map(|(_, n)| *n);
+    let about = |&&(a, b): &&(MemRid, MemRid)| has(a).is_some() && has(b).is_some() && has(a).max(has(b)) == most;
+    if let Some(&(a, b)) = scoped.explicit_conflicts.iter().find(about) {
+        *operator = Operator::Conflict;
+        let related = mems.iter().map(|(r, _)| *r).filter(|r| *r != a && *r != b).collect();
+        let conflict = Decision::Supported {
+            memories: vec![a, b],
+            snippets: vec![],
+            conflict: true,
+        };
+        return Some(Choice {
+            related,
+            ..Choice::by_words(conflict)
+        });
     }
     if q_terms.len() >= 2 {
-        return Some(Decision::Answerable);
+        return Some(Choice::by_words(Decision::Answerable));
     }
-    Some(Decision::selected(mems, snips))
+    Some(Choice::by_words(Decision::selected(
+        mems.into_iter().map(|(r, _)| r).collect(),
+        snips,
+    )))
 }
 
 /// A phrase without shared words and without a verifier: the closest memories by cosine, since the

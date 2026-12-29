@@ -5,11 +5,12 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::model::enums::Kind;
-use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator};
+use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Said};
 use agent_memory_embed::curator::{LocalSlmCurator, CURATOR_DIR_ENV};
+use agent_memory_embed::managed_curator::ManagedCurator;
 use agent_memory_embed::qwen_gguf::quantize_hf_dir_to_gguf;
 use candle_core::quantized::GgmlDType;
 
@@ -89,6 +90,31 @@ fn views_from_json(arr: &serde_json::Value) -> Vec<ExistingMemoryView> {
             valid_from_ms: 1_750_000_000_000,
         })
         .collect()
+}
+
+/// A model that was unloaded and loaded again, which skips part of the work, reads as it did before.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn a_reloaded_curator_reads_the_same() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let curator = ManagedCurator::open(dir, 192, 1, || (), Duration::from_secs(900)).unwrap();
+    let said = ["Ines works at the bakery now.", "Thanks, I'll tell the others."].map(|text| Said { speaker: "Marta", text });
+    let read = || {
+        let odds = curator.outdated(said[0].text, &["Ines works at the post office."]).unwrap();
+        (curator.read(&said).unwrap(), odds)
+    };
+    let first = read();
+    assert!(first.0.is_some() && first.1.is_some());
+    assert!(curator.unload_if_idle_for(Duration::from_nanos(1)));
+    // At first four threads want the same layers, and one also those that only writing needs.
+    std::thread::scope(|s| {
+        s.spawn(|| curator.warm());
+        let again: Vec<_> = (0..3).map(|_| s.spawn(read)).collect();
+        for r in again {
+            assert_eq!(r.join().unwrap(), first);
+        }
+    });
+    assert_eq!(curator.loads(), 2);
 }
 
 /// Evaluates the pure-Rust CPU quantized GGUF Curator on disjoint held-out scenarios, measuring

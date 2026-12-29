@@ -23,6 +23,7 @@ const MAX_WEIGHT: f32 = 8191.0;
 
 /// `[outputs / tile_n, ceil(depth / 2), tile_n]` words of two weights: `W[o, k]` in the low half,
 /// `W[o, k + 1]` in the high half.
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Int16Weight {
     data: Vec<u32>,
     scale: Vec<f32>,

@@ -60,7 +60,7 @@ WORKFLOW (follow automatically — no extra skills needed):
 2. Before acting or answering past questions: call `memory_recall` with a specific question, or `memory_about` for one person, project, repo, or service. Call `memory_check` before adopting a new library, tool, or service. The last line of a recall says which memories answer (`ANSWERED BY m-...`); on `NO MEMORY ANSWERS THIS` don't guess.
 3. When you learn something durable (a user preference, decision, architecture fact, mistake/fix, or commitment): call `memory_remember` with one clear statement and exact names, or `memory_reconcile` for multi-fact updates, procedural runbooks, or relationship changes.
 4. After finishing a task: call `memory_reflect` with `outcome`, any reusable `lesson`, and which recalled refs (`m-...`) `helped`, `misled` or were `irrelevant`. Do this whenever recall changed what you did: it moves good lessons up and wrong answers down.
-5. Corrections: call `memory_forget` on wrong `m-...` refs, or pass `replaces: \"m-...\"` to `memory_remember`.
+5. Corrections: call `memory_forget` on wrong `m-...` refs, or pass `replaces: \"m-...\"` to `memory_remember`. Only when somebody asks to delete something for good, add `purge: true`: the first call shows every sentence that would go, and nothing is deleted before you call again with its `confirm` code.
 
 SAFETY RULES:
 - Admin rules returned by `memory_context` or `memory_recall` always win.
@@ -116,10 +116,10 @@ const CURATED: &[Curated] = &[
     Curated {
         cli: "forget",
         purpose: "retract memories that are wrong",
-        use_when: "a memory is wrong or out of date",
+        use_when: "a memory is wrong or out of date. --purge deletes for good, also what was said about it: read its --dry-run first",
         examples: [
             "agent-memory forget m-3f9a1c2b7d",
-            "agent-memory forget m-3f9a1c2b7d m-2d3e4f5a6b --reason \"superseded\"",
+            "agent-memory forget m-3f9a1c2b7d --purge --dry-run",
         ],
     },
     Curated {

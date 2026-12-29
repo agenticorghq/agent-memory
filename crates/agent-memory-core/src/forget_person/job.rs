@@ -163,13 +163,20 @@ fn physical(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>, now: Milli
 /// The spans of a text recomputed for the nodes that are in it (the person's replaced by the
 /// placeholder), after the text was rewritten.
 fn respan(txn: &mut dyn WriteTxn, target: SpanTarget, rid: u64, text: &str, node: NodeRid, ph: NodeRid) -> Result<(), ApiError> {
-    let mut nodes: Vec<NodeRid> = txn
-        .spans_in(target, &[rid])?
-        .into_iter()
-        .map(|s| s.node)
-        .filter(|n| *n != node)
-        .collect();
-    nodes.push(ph);
+    respan_as(txn, target, rid, text, |n| if n == node { ph } else { n }, Some(ph))
+}
+
+/// Finds the names in a rewritten text again: of the entities that it named before, each as `who` says, and of `also`.
+pub(crate) fn respan_as(
+    txn: &mut dyn WriteTxn,
+    target: SpanTarget,
+    rid: u64,
+    text: &str,
+    who: impl Fn(NodeRid) -> NodeRid,
+    also: Option<NodeRid>,
+) -> Result<(), ApiError> {
+    let mut nodes: Vec<NodeRid> = txn.spans_in(target, &[rid])?.into_iter().map(|s| who(s.node)).collect();
+    nodes.extend(also);
     nodes.sort();
     nodes.dedup();
     let mut spans = Vec::new();

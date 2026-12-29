@@ -32,7 +32,8 @@
   Threads that share a model pass no longer wait long for one that Linux has paused (`agent-memory-embed/src/crew.rs`). At 1M memories 8 clients at
   once are no longer refused ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
 - **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
-  out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same. **Still open:** 8 clients at once on 1M
+  out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same.
+  A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. **Still open:** 8 clients at once on 1M
   memories (40 of 95 unchecked), and reading long conversations, which is most of a busy agent's bill.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
@@ -87,10 +88,15 @@
 - **The small curator writes no memories any more** ([cause and numbers](docs/plans/v2.2-made-up-notes.md)): asked to write, it made up "Procedure: …" entries and closed true memories. Learning from conversations
   has quoted since `v2.2`; since #73 `Reconcile` and `auto_curate_writes` keep the caller's words too (not in `v2.2.0-alpha.4`). **Banks that learned with `v2.1.0-alpha.8` or older still hold such entries**:
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.
+- **A permanent delete covers the conversation too** ([cause, results and limits](docs/plans/v2.2-really-forget.md)): after `forget --purge` Recall still answered from the stored conversation, and background
+  learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. In the test over years 0 of 8 deleted secrets show after a year (8 before). The same words said by another known person stay and are named. Not in `v2.2.0-alpha.5`. Told in other words, 119 of 138 are found, and
+  6 of 179 neighboring facts go by mistake (22 of 25 and 3 of 36 on sentences never used for fitting). So the answer quotes what went in other words and names what may still say it: read it, or use `--dry-run` first. **A new embedder or verifier needs its formula fitted again**
+  ([how](tools/train-said/README.md)). Agents on MCP can do it too, in two calls of `memory_forget`: the first shows every sentence that would go, only the second deletes ([guide](docs/deployment-guide.md#deleting-for-good)). Up to `v2.2.0-alpha.5` the tool refused every list of refs, so a retraction failed too.
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
   answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
   A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
+  Keywords that meet a known conflict show it only when it is about them, and the other memories stay in the list (AM-ADR-150).
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the

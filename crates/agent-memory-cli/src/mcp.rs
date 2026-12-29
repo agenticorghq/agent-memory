@@ -12,12 +12,15 @@ use std::io::{BufRead, BufReader};
 use std::time::Duration;
 
 use agent_memory_proto::v1::Render;
+use prost::Message;
 
 use crate::client::{self, CallError, Route};
+use crate::commands::ErrorOnly;
 use crate::env::{Env, Io};
 use crate::help;
 use crate::identity;
 use crate::json::quote;
+use crate::mcp_forget;
 use crate::request::{self, Globals, MetaParts, ThreadFlags};
 use crate::session::{self, Session};
 use crate::tables::{self, Op};
@@ -64,10 +67,10 @@ const TOOLS: &[ToolDef] = &[
         schema: r#"{"type":"object","properties":{"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"lesson":{"type":"string","description":"Actionable lesson learned"},"helped":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that helped"},"misled":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that were wrong and misled you"},"irrelevant":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that recall returned but had nothing to do with the task"}}}"#,
     },
     ToolDef {
-        mcp_name: "memory_forget",
+        mcp_name: mcp_forget::NAME,
         cli_name: "forget",
-        description: "Retract wrong or outdated memory references.",
-        schema: r#"{"type":"object","required":["refs"],"properties":{"refs":{"type":"array","items":{"type":"string"},"description":"One or more m-... refs to retract"},"reason":{"type":"string"}}}"#,
+        description: mcp_forget::DESCRIPTION,
+        schema: mcp_forget::SCHEMA,
     },
     ToolDef {
         mcp_name: "memory_check",
@@ -325,7 +328,11 @@ fn handle_line(env: &Env, globals: &Globals, opts: &McpOpts, cached_session: &mu
             if !args_json.starts_with('{') {
                 return Some(jsonrpc_error(id, -32602, "arguments must be a JSON object"));
             }
-            let (text, is_err) = invoke_tool(env, globals, opts, cached_session, op, args_json);
+            let mut send = |args: &str, how| invoke_tool(env, globals, opts, cached_session, op, args, how);
+            let (text, is_err) = match tool.mcp_name {
+                mcp_forget::NAME => mcp_forget::call(args_json, |args, dry_run| send(args, (Render::Text, dry_run))),
+                _ => send(args_json, (opts.render, false)),
+            };
             let result = format!(
                 "{{\"content\":[{{\"type\":\"text\",\"text\":{}}}],\"isError\":{}}}",
                 quote(&text),
@@ -344,6 +351,7 @@ fn invoke_tool(
     cached_session: &mut Option<Session>,
     op: &'static Op,
     args_json: &str,
+    (render, dry_run): (Render, bool),
 ) -> (String, bool) {
     let strict = session::strict_host_token(env, globals);
     let has_token_file = globals.token_file.is_some() || env.var("AGENT_MEMORY_TOKEN_FILE").is_some();
@@ -367,7 +375,7 @@ fn invoke_tool(
         let meta = MetaParts {
             thread: ThreadFlags::default(),
             agent: &session.agent_id,
-            render: opts.render,
+            render,
             idempotency_key: key.as_deref(),
             session: Some(&opts.session_id),
             parent_session: None,
@@ -375,7 +383,7 @@ fn invoke_tool(
             model: env.var("AGENT_MEMORY_MODEL"),
             trajectory: None,
             workspace: workspace.as_deref(),
-            dry_run: false,
+            dry_run,
             deadline_ms: Some(10_000),
             act_as: None,
             content_trust: None,
@@ -412,6 +420,9 @@ fn invoke_tool(
                         String::from_utf8_lossy(&reply.result.rendered).into_owned()
                     } else if let Some(err) = reply.hello_ok.error {
                         format!("{}: {}", err.code, err.message)
+                    } else if let Some(err) = ErrorOnly::decode(reply.result.response.as_slice()).ok().and_then(|e| e.error) {
+                        // A call that is refused before it is understood has no rendering.
+                        err.message
                     } else {
                         format!("daemon refused call (code={})", reply.result.code)
                     };
@@ -440,11 +451,11 @@ fn jsonrpc_error(id: &str, code: i32, message: &str) -> String {
     )
 }
 
-fn field<'a>(fields: &[(&'a str, &'a str)], name: &str) -> Option<&'a str> {
+pub(crate) fn field<'a>(fields: &[(&'a str, &'a str)], name: &str) -> Option<&'a str> {
     fields.iter().find(|(k, _)| *k == name).map(|(_, v)| *v)
 }
 
-fn parse_json_string(raw: &str) -> Result<String, String> {
+pub(crate) fn parse_json_string(raw: &str) -> Result<String, String> {
     match crate::json::parse(raw)? {
         crate::json::J::Str(s) => Ok(s),
         _ => Err("expected JSON string".into()),
@@ -452,7 +463,7 @@ fn parse_json_string(raw: &str) -> Result<String, String> {
 }
 
 /// Parses a JSON object into `(unescaped_or_raw_key, raw_value_slice)` pairs without external crates.
-fn parse_object_raw(text: &str) -> Result<Vec<(&str, &str)>, String> {
+pub(crate) fn parse_object_raw(text: &str) -> Result<Vec<(&str, &str)>, String> {
     let b = text.as_bytes();
     let mut i = skip_ws(b, 0);
     if b.get(i) != Some(&b'{') {

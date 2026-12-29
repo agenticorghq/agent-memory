@@ -475,7 +475,7 @@ Outputs:
   }
 }
 ```
-Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing.
+Exposes `memory_context`, `memory_recall`, `memory_remember`, `memory_about`, `memory_reflect`, `memory_forget`, `memory_check`, `memory_reconcile`, and the `agent-memory://primer` resource with authoritative server-side `<<<MEMORY ... MEMORY>>>` fencing. An agent can also [delete for good](#deleting-for-good) over MCP.
 
 ### Layer 3b · Standalone Remote HTTPS Streamable HTTP MCP (`POST /mcp`)
 For remote or web agents (or hosting behind a `cloudflared` tunnel, Caddy, or Tailscale Serve) that cannot spawn the local CLI binary, enable `agent-memoryd`'s opt-in Streamable HTTP MCP listener (separate from AMP v1, off by default, zero new dependencies):
@@ -497,6 +497,33 @@ agent-memoryd mcp-key list
 agent-memoryd mcp-key revoke <key_id>                      # takes effect immediately
 ```
 Or issue a short-lived (up to 24h) AMP token via `agent-memoryd token issue <agent_id>`. Point any Streamable HTTP MCP client (`2024-11-05` through `2026-07-28`) at `https://memory.example.com/mcp` with `Authorization: Bearer <amk_key_or_amt_token>`. The server automatically delivers MCP-native `instructions` on `initialize` (zero extra skills required), refuses admin tokens (`403`), binds `mcp-session-id` per principal, and scopes strictly to the key's bank.
+
+### Deleting for good
+
+`forget` retracts a memory: it no longer comes up, and `agent-memory revise m-... --action restore` brings it back. The conversation it came from stays, and Recall can still quote it. When something has to be gone, delete it for good. **There is no way back** except a backup.
+
+| | First, only look | Then delete |
+| --- | --- | --- |
+| Command line | `agent-memory forget m-... --purge --dry-run` | `agent-memory forget m-... --purge` |
+| MCP (stdio and HTTP) | `memory_forget` with `refs` and `purge: true` | the same call with the `confirm` code from the first answer |
+
+Over MCP the first call never deletes anything. It shows every sentence that would go and gives the code. The second call looks again before it deletes. If it finds something that was not shown, it deletes nothing either, marks the new lines and gives a new code. A conversation about the delete can cause that, when it is captured between the two calls.
+
+Rarely the delete still finds a sentence that was not shown: when the server had no time to compare every stored message, which the answers before say if it happened then ("not every stored message could be compared"), or when something was captured just before the delete. The last answer quotes that sentence with "(not shown before)", so that it can be saved again.
+
+**What it removes**
+- the memory with its details, and its place in search and in the graph,
+- every sentence in the stored conversations that says the same, also in other words. It becomes `[…]`, and the rest of the message stays,
+- what background learning made of those sentences.
+
+**What it can miss, or take by mistake**
+- **Other words.** In our tests 119 of 138 sentences that said the same in other words were found, and 6 of 179 about something else in the same conversation went by mistake. On memories that the comparison was not fitted on it was 22 of 25 and 3 of 36. So read what the first call shows. If a sentence is another fact, save it again after the delete. Without the embedder and a verifier only the same words are found. The answer says when not everything could be compared.
+- **What stays on purpose:** memories that somebody saved, a newer value for the same thing, and what another person said about themselves. The first answer names their refs, so that you can add them to the same delete if they still say it. A message of another person that has no memory is only quoted: to delete it, save its sentence with `remember` and delete that new memory.
+- **Messages of a more trusted source**, such as what the admin recorded. They stay, and the answer counts them. The admin can delete them.
+- **Places it doesn't search:** notes, reminders, the agent's identity, the names of people and things, exports, backups, and whatever the harness itself keeps of the conversation.
+- **What is said again** more than an hour later is learned again.
+
+**Who may delete:** an agent only in its own bank, and only what is not from a more trusted source than itself. A rule of the admin, for example, is refused with the reason, and nothing changes. There is no switch that takes the permanent delete away from one agent: whoever can retract a memory can also delete it. An admin can delete in every bank. All rules are in [ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory).
 
 ---
 
