@@ -335,7 +335,8 @@ no model: it is an AMP client of the running server that resolves the agent and 
 exactly like the light CLI ([access §4](agent-memory-access.md#4-identity-resolution)). Tools: one per
 agent verb (`memory_remember`, `memory_recall`, `memory_about`, `memory_reflect`, `memory_forget`,
 `memory_check`); descriptions ≤ 300 characters each; tool definitions ≤ 1,500 tokens in total. The
-`context` block is resource `memory://context`.
+`context` block is resource `memory://context`. `memory_forget` retracts. With `purge` the first call is a dry run that
+shows what would go and gives a code, and only a second call with that code deletes (AM-ADR-152).
 
 ### 4.7 Rust library
 

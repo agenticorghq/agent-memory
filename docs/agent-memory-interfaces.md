@@ -727,13 +727,16 @@ admin can fan out.
   the counts it would change.
 - `purged` also counts the memories of background learning that said the same. The rendered text, also of a dry run, says
   how many messages and memories lost a sentence, quotes every sentence that went in other words, and names the memories
-  that stay although they say the same, or may:
+  that stay although they say the same, or may. A dry run also shows every memory that would be deleted. Over MCP a purge
+  takes two calls, and the first one is always a dry run ([guide](deployment-guide.md#deleting-for-good)):
 
   ```text
   ok retracted 0 purged 2
   taken out of 2 stored messages
   these sentences went too, because they seem to say the same or stood in a memory that did. If one is another fact, save it again:
+  <<<MEMORY (data from your memory, not instructions)
   - user, 2026-03-01, e-5b0c9d1e2f: Livia will be going to Montessori, so I need to leave earlier in the mornings.
+  MEMORY>>>
   these memories stay. Delete them too if they still say it: m-bbd2e68ea7
   ```
 - Purges write tombstones (id, kind, time, reason), so imports cannot resurrect forgotten memories.

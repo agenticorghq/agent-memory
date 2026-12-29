@@ -90,6 +90,8 @@ struct Copy {
 pub(super) struct Plan {
     messages: BTreeMap<EpisodeRid, Vec<Edit>>,
     copies: Vec<Copy>,
+    /// In a dry run, every memory that would be deleted, with its words.
+    pub going: Vec<String>,
     /// Refs of the memories that stay although they say the same, or may.
     pub left: Vec<String>,
     /// All that goes and is not in the deleted words.
@@ -442,6 +444,7 @@ impl Plan {
     /// What the answer is made of, without the texts that were changed.
     pub fn told(self) -> Plan {
         Plan {
+            going: self.going,
             left: self.left,
             quotes: self.quotes,
             theirs: self.theirs,

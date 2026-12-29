@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use agent_memory_cli::mcp_forget;
 use agent_memory_core::Caller;
 use agent_memory_proto::v1::Role;
 use serde_json::{json, Value};
@@ -63,10 +64,10 @@ const TOOLS: &[ToolDef] = &[
         schema: r#"{"type":"object","properties":{"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"lesson":{"type":"string","description":"Actionable lesson learned"},"helped":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that helped"},"misled":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that were wrong and misled you"},"irrelevant":{"type":"array","items":{"type":"string"},"description":"Memory refs (m-...) that recall returned but had nothing to do with the task"}}}"#,
     },
     ToolDef {
-        mcp_name: "memory_forget",
+        mcp_name: mcp_forget::NAME,
         rpc_name: "Forget",
-        description: "Retract wrong or outdated memory references.",
-        schema: r#"{"type":"object","required":["refs"],"properties":{"refs":{"type":"array","items":{"type":"string"},"description":"One or more m-... refs to retract"},"reason":{"type":"string"}}}"#,
+        description: mcp_forget::DESCRIPTION,
+        schema: mcp_forget::SCHEMA,
     },
     ToolDef {
         mcp_name: "memory_check",
@@ -486,7 +487,13 @@ pub(crate) fn handle_jsonrpc(
                 };
             }
             let session_id = header_session.unwrap_or("mcp-http");
-            let (text, is_err) = invoke_tool(gateway, auth, source, session_id, tool.rpc_name, args);
+            let send = |args: &Value, dry_run| invoke_tool(gateway, auth, source, session_id, tool.rpc_name, args, dry_run);
+            let (text, is_err) = match tool.mcp_name {
+                mcp_forget::NAME => mcp_forget::call(&args.to_string(), |args, dry_run| {
+                    send(&serde_json::from_str(args).unwrap_or(Value::Null), dry_run)
+                }),
+                _ => send(&args, false),
+            };
             RpcOutcome {
                 status: 200,
                 body: Some(jsonrpc_ok(
@@ -509,14 +516,23 @@ pub(crate) fn handle_jsonrpc(
     }
 }
 
-fn invoke_tool(gateway: &Gateway, auth: &AgentAuth, source: &str, session_id: &str, rpc_name: &str, args: Value) -> (String, bool) {
+fn invoke_tool(
+    gateway: &Gateway,
+    auth: &AgentAuth,
+    source: &str,
+    session_id: &str,
+    rpc_name: &str,
+    args: &Value,
+    dry_run: bool,
+) -> (String, bool) {
     // Bank identity ALWAYS comes from the verified Bearer token (never from tool arguments).
     let envelope = json!({
         "meta": {
             "agent": auth.agent,
             "render": "text",
             "session": { "id": session_id },
-            "deadline_ms": 10_000
+            "deadline_ms": 10_000,
+            "dry_run": dry_run
         },
         "input": args
     })
