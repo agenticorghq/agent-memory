@@ -80,7 +80,7 @@
   has quoted since `v2.2`; since #73 `Reconcile` and `auto_curate_writes` keep the caller's words too (not in `v2.2.0-alpha.4`). **Banks that learned with `v2.1.0-alpha.8` or older still hold such entries**:
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.
 - **Release `v2.2.0-alpha.5` (`main`):** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
-  older (#74). Same models as `v2.2.0-alpha.4`, and no migration of data.
+  older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
   best memories again before Recall answers (#71). It takes the same verifiers as `v2.2.0-alpha.3`, and needs no migration of data.
 - **Release `v2.2.0-alpha.3`:** bundles four major improvements since `v2.2.0-alpha.2` plus full Rust 1.99 workspace Clippy hygiene (`T-A1238`):

@@ -32,6 +32,8 @@ in the background in a new way, and was taken back on `main` for the false confl
 | Second reading by the adapter, on | 284 | 30 | 24 | 17 | 30, 6 | 50, 9, 7 |
 | Second reading by `verifier-deep-v1`, on | 286 | 33 | 25 | 17 | 28, 6 | 58, 6, 10 |
 | … after its review, on | 286 | 33 | 25 | 17 | 28, 6 | 58, 6, 10 |
+| A name hides nothing, on | 266 | 51 | 22 | 28 | 28, 7 | 56, 4, 16 |
+| A name hides nothing, off | 209 | 128 | 0 | 80 | 32, 16 | 64, 0, 32 |
 
 Small banks as saved, 120 searches (80 known, 40 without an answer):
 
@@ -62,6 +64,7 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
   authors had seen the result of its first version on this set. The training texts of `verifier-deep-v1` were compared with the set before training, by a script that drops what is too close
   and prints counts only. A review then found that a stored message could
   hide a conflict, which was corrected without a look at this set; "after its review" is that code (`c55644d`). Reports: `blind-set-4/adapter-b1adaac`, `deep-b1adaac` and `deep-c55644d`.
+- **A name in the question that hides no memory** ([why](../v2.2-small-banks.md#a-name-in-the-question)) was scored at `20e9eed`. Compare it with **Published**: every check has the same result, in the small banks too. Report: `blind-set-4/unbound-20e9eed`.
 - **In a small bank the memory that answers comes first for about half of the searches** (44 of 80 with the verifier, 38 without), although it is nearly always
   among the first ten without it. This is the weakest point that the older sets did not show.
 - **Half of the searches without an answer get one** (20 of 40): 18 of the 30 with a memory on the same subject, 2 of the 10 without. Keywords are worse than questions: 8 of 10
