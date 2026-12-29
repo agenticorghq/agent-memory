@@ -27,7 +27,7 @@ use crate::model::{node_to_wire, predicates};
 use crate::read::entities::{ambiguous, resolve, Resolved};
 use crate::read::recall::{pack, rank};
 use crate::read::walk::{self, Key};
-use crate::read::{about_sections, about_sources, privacy::Privacy, trace};
+use crate::read::{about_sections, about_sources, privacy::Privacy, said_by::SaidBy, trace};
 use crate::render::Text;
 use crate::sanitize::for_render;
 use crate::storage::*;
@@ -466,11 +466,13 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     // SPEC: recall §5.1 step 4 puts "the other semantic memories" in facts and step 7 episodic
     // ones in episodes, which leaves lessons (procedural) in no section; E1b lists them in facts.
     let claim_rel = |m: &Memory| m.subject_rid.is_some() && m.triple.as_ref().is_some_and(|tr| relation_family(&tr.predicate));
+    let same_words = SaidBy::load(txn, &rank::same_words(mems.iter()))?;
     let mut facts: Vec<Memory> = rank::collapse(
         mems.iter()
             .filter(|m| !claim_rel(m) && !matches!(m.kind(), Kind::Event | Kind::Observation))
             .map(|m| (m.clone(), 0.0))
             .collect(),
+        &same_words,
     )
     .into_iter()
     .map(|x| x.0)
@@ -652,10 +654,16 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         ..Default::default()
     };
     let mut cursor_hint = None;
+    // The lines of a section, those of the page asked for with who said it.
+    let signed = |rows: &[Memory], line: fn(&Memory) -> String, start: usize| -> Result<Vec<String>, StoreError> {
+        let page: Vec<MemRid> = rows.iter().skip(start).take(per).map(|m| m.rid).collect();
+        let said_by = SaidBy::load(txn, &page)?;
+        Ok(rows.iter().map(|m| said_by.sign(m.rid, line(m))).collect())
+    };
     // The memories the answer shows, for the read's side effects (ingestion §3.8).
     let mut shown: Vec<(MemRid, String)> = Vec::new();
     if want(AboutSection::Facts) {
-        let lines: Vec<String> = facts.iter().map(fact_line).collect();
+        let lines = signed(&facts, fact_line, offset(input, "facts", 'f')?)?;
         let (s, n, next) = bud.page(input, ("facts", "FACTS", 'f'), &lines, 20, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("facts", c)));
         shown.extend(facts[s..s + n].iter().map(|m| (m.rid, m.r#ref.clone())));
@@ -695,7 +703,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         }
     }
     if want(AboutSection::Episodes) {
-        let lines: Vec<String> = episodes.iter().map(episode_line).collect();
+        let lines = signed(&episodes, episode_line, offset(input, "episodes", 'e')?)?;
         let (s, n, next) = bud.page(input, ("episodes", "EPISODES", 'e'), &lines, 25, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("episodes", c)));
         shown.extend(episodes[s..s + n].iter().map(|m| (m.rid, m.r#ref.clone())));
@@ -731,7 +739,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         }
     }
     if want(AboutSection::Timeline) {
-        let lines: Vec<String> = timeline.iter().map(timeline_line).collect();
+        let lines = signed(&timeline, timeline_line, offset(input, "timeline", 't')?)?;
         let (s, n, next) = bud.page(input, ("timeline", "TIMELINE", 't'), &lines, 0, &mut text)?;
         cursor_hint = cursor_hint.or(next.clone().map(|c| ("timeline", c)));
         out.timeline = Some(AboutPage {

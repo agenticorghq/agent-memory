@@ -15,6 +15,7 @@ use crate::read::privacy::Privacy;
 use crate::render::Text;
 use crate::sanitize::for_render;
 use crate::storage::{Episode, EpisodeEvidenceScope, EpisodeMessage, EpisodeRid, MemRid, Memory, Origin, ReadTxn, StoreError};
+use crate::write::authors::told_name;
 
 /// Messages shown on each side of a cited message by default.
 pub const DEFAULT_WINDOW: u32 = 3;
@@ -237,7 +238,10 @@ pub fn episode_out_from_visible(
             .get(&m.seq)
             .and_then(|r| author_nodes.get(r))
             .filter(|n| !privacy.hides_text(&n.name) && scope.is_none_or(|s| n.created_at <= s.effective_at));
-        let who = author.map_or_else(|| m.role.clone(), |n| for_render(&n.name));
+        let who = author
+            .map(|n| n.name.clone())
+            .or_else(|| told_name(m))
+            .map_or_else(|| m.role.clone(), |n| for_render(&n));
         let mark = if around.contains(&m.seq) { "*" } else { " " };
         let injected = if m.injected { " (injected)" } else { "" };
         text.line(

@@ -44,6 +44,9 @@
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
   ([numbers](crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)). With that, no model known to have such an origin is left in the code.
+- **Who said it** ([results](docs/plans/v2.2-who-said-it.md)): "I prefer tea" was kept without its speaker. Now a quoted memory has who said it as its `author`, if the host sends a name with the message, and
+  Recall shows `(said by Marta)`. In conversations of several people the right memory comes first for 39 of 42 held-out questions by name (11 before), and what one person says about themselves no longer
+  closes what another said. In return 5 of 13 questions about something nobody told get an answer (3 before), which is few and may be chance. Not yet in a release. Memories that were learned before get no speaker.
 - **Small memories** ([results](docs/plans/v2.2-small-banks.md)): with 5 to 30 memories, tags and age decided what came first. On held-out questions the right
   memory now comes first for 31 of 33, from 17, without the answer check. **`answerable` is only said when the verifier checked**. Otherwise there is no `answer_status`, and `meta.warnings` has `answer_unchecked`.
   `about` also finds memories that name the subject in their text. Servers should run with the check on: it costs 13 ms per recall idle and 27 ms busy (p50).
@@ -82,6 +85,7 @@
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
   answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
+  A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
@@ -91,7 +95,8 @@
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts, plus neighbor pruning under `auto_curate_writes = true`. Since then off by default, because of its cost (`[curator] check_saved_facts`).
-- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it, so a later version needs a new one (score each finished candidate on a blind set once, and don't read its texts).
+- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it. A later version is scored on the [sixth blind set](docs/plans/persona/v22-blind-6/README.md), which nobody has run yet: the same parts as
+  before, and 120 known preferences, people with the same kinds of facts, and messages that repeat one side of a conflict (score each finished candidate once, and don't read its texts).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

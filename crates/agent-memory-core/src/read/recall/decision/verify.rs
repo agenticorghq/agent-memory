@@ -23,6 +23,7 @@ use crate::read::{
         episodes::{Snippet, Speakers},
         trace::{Operator, ReviewResult},
     },
+    said_by::SaidBy,
 };
 use crate::storage::*;
 use crate::text::fts;
@@ -94,7 +95,8 @@ pub(super) fn iso_date(ms: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn format_memory(m: &Memory, clock: i64) -> String {
+fn format_memory(m: &Memory, clock: i64, said_by: &SaidBy) -> String {
+    let text = spoken(said_by.name(m.rid), &m.text);
     if m.kind() == Kind::Event {
         let days_ago = clock.div_euclid(86_400_000) - m.valid_from.div_euclid(86_400_000);
         let rel = match days_ago {
@@ -104,23 +106,21 @@ fn format_memory(m: &Memory, clock: i64) -> String {
             d if d > 1 => format!("{d} days ago"),
             d => format!("in {} days", -d),
         };
-        format!(
-            "[Event {} ({}) | Today {}] {}",
-            rel,
-            iso_date(m.valid_from),
-            iso_date(clock),
-            m.text
-        )
+        format!("[Event {} ({}) | Today {}] {}", rel, iso_date(m.valid_from), iso_date(clock), text)
     } else {
-        m.text.clone()
+        text
     }
 }
 
 fn format_snippet(s: &Snippet) -> String {
-    if let Some(author) = &s.author_name {
-        format!("[Speaker: {author}] {}", s.text)
-    } else {
-        s.text.clone()
+    spoken(s.author_name.as_deref(), &s.text)
+}
+
+/// Words with who said them, as the verifier reads both memories and messages.
+fn spoken(speaker: Option<&str>, text: &str) -> String {
+    match speaker {
+        Some(name) => format!("[Speaker: {name}] {text}"),
+        None => text.to_string(),
     }
 }
 
@@ -191,6 +191,10 @@ pub(super) fn run(
 
     // Check neural verifier readiness and remaining budget (or skip cleanly in async-only mode).
     let ready_verifier = match verifier {
+        _ if plan.unread.is_some() => {
+            degraded.extend(plan.unread.map(String::from));
+            None
+        }
         Some(v) if v.ready() => {
             if has_budget(verifier_budget_ms, deadline) {
                 Some(v)
@@ -241,7 +245,7 @@ pub(super) fn run(
     }
 }
 
-fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Vec<VerifierScores>, &'static str> {
+pub(super) fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Vec<VerifierScores>, &'static str> {
     match verifier.verify_within(pairs, max_wait) {
         Ok(Some(scores)) => Ok(scores),
         Ok(None) => Err("verifier_late"),
@@ -259,6 +263,7 @@ fn grounds(score: &VerifierScores) -> bool {
 fn compare<'m>(
     query: &str,
     clock: i64,
+    said_by: &SaidBy,
     candidates: &[&'m Memory],
     verifier: &dyn Verifier,
     max_wait: Duration,
@@ -278,7 +283,7 @@ fn compare<'m>(
     }
     let texts: Vec<String> = both
         .iter()
-        .map(|(a, b)| format!("{} {}", format_memory(a, clock), format_memory(b, clock)))
+        .map(|(a, b)| format!("{} {}", format_memory(a, clock, said_by), format_memory(b, clock, said_by)))
         .collect();
     let pairs: Vec<(&str, &str)> = texts.iter().map(|text| (query, text.as_str())).collect();
     let scores = ask(verifier, &pairs, max_wait)?;
@@ -341,13 +346,17 @@ fn neural_verify(
 
     let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len());
     for m in &mem_cands {
-        formatted.push(format_memory(m, clock));
+        formatted.push(format_memory(m, clock, &scoped.said_by));
     }
     for &(_, s) in &snip_cands {
         formatted.push(format_snippet(s));
     }
     for &(a, b) in &hop_pairs {
-        formatted.push(format!("{} {}", format_memory(a, clock), format_memory(b, clock)));
+        formatted.push(format!(
+            "{} {}",
+            format_memory(a, clock, &scoped.said_by),
+            format_memory(b, clock, &scoped.said_by)
+        ));
     }
 
     let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
@@ -370,7 +379,7 @@ fn neural_verify(
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, wait).unwrap_or(None),
+        Intent::Comparison => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
     // Who turned on the second-stage adapter below gets that one instead.

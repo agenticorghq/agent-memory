@@ -19,6 +19,9 @@ pub(in crate::read::recall) struct Plan<'a> {
     pub intent: Intent,
     /// Only the question mark was read so far. The verifier settles it together with the candidates.
     pub open: bool,
+    /// The query has no mark, and this is why a verifier that can tell what it asks for did not. It
+    /// isn't asked again in this call. `None` also without such a verifier: then the length counts.
+    pub unread: Option<&'static str>,
 }
 
 impl<'a> Plan<'a> {
@@ -47,6 +50,7 @@ impl<'a> Plan<'a> {
             query,
             intent,
             open: marked && intent == Intent::Question,
+            unread: None,
         }
     }
 

@@ -171,7 +171,7 @@ fn hear(txn: &dyn ReadTxn, until: Millis, closed: &mut [Closed], p: &mut Plan) -
                 continue;
             };
             p.unheard = false;
-            let (_, turns, _) = distill::format_transcript(&messages);
+            let (_, turns, _) = distill::format_transcript(&messages, &distill::voices(txn, rid, &messages)?);
             for c in closed.iter_mut().filter(|c| c.disagree && episode.recorded_at <= c.new.recorded_at) {
                 let new = distill::words(&c.new.text);
                 c.said |= turns.iter().any(|t| new.is_subset(&t.1));

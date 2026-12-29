@@ -10,11 +10,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use agent_memory_proto::v1::EventKind;
+use agent_memory_proto::v1::{EventKind, MentionRole};
 
 use super::{forget_job, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, PersonGroup, Step, BATCH};
 use crate::engine::Engine;
 use crate::error::ApiError;
+use crate::model::enums::Status;
 use crate::pipeline::{jobs, LEASE_MS, WORKER};
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
@@ -189,6 +190,48 @@ fn respan(txn: &mut dyn WriteTxn, target: SpanTarget, rid: u64, text: &str, node
     Ok(())
 }
 
+/// Every memory of what `node` said, whatever became of it.
+pub(super) fn said(txn: &dyn ReadTxn, node: NodeRid, now: Millis) -> Result<Vec<MemRid>, ApiError> {
+    let mut every = MemoryFilter::current(now);
+    every.at = TimeSel::Any;
+    every.statuses = (0..).map_while(Status::from_int).collect();
+    let mentions = txn.mentions_of(node, MentionOrder::Recent, &every, u32::MAX)?.items;
+    let by_them = mentions.into_iter().filter(|m| m.role == MentionRole::Author as i32);
+    Ok(by_them.map(|m| m.memory).collect())
+}
+
+/// One page of what `node` said, after the memory `after`: vectors that were made with the name of its speaker are made
+/// again. A memory that holds the name itself is left to the residual pass. Returns the last one read, and how many.
+fn unvoice(
+    txn: &mut dyn WriteTxn,
+    node: NodeRid,
+    forms: &[String],
+    after: u64,
+    limit: usize,
+    now: Millis,
+) -> Result<(Option<u64>, u32), ApiError> {
+    let mut said = said(txn, node, now)?;
+    said.retain(|m| m.0 > after);
+    said.sort_unstable();
+    said.truncate(limit);
+    let holds = |text: &str| redact_forms(text, forms, "x").is_some();
+    let same: Vec<TextRewrite> = txn
+        .memories(&said)?
+        .into_iter()
+        .filter(|m| !holds(&m.text) && !holds(&m.search_extra))
+        .map(|m| TextRewrite {
+            kind: TextKind::Gist,
+            rid: m.rid.0,
+            key: String::new(),
+            text: m.text,
+            extra: None,
+        })
+        .collect();
+    txn.rewrite_texts(&same)?;
+    reembed(txn, &same.iter().map(|m| m.rid).collect::<Vec<_>>(), now)?;
+    Ok((said.last().map(|m| m.0), same.len() as u32))
+}
+
 /// Queues the re-embedding of the memories whose text changed.
 fn reembed(txn: &mut dyn WriteTxn, rids: &[u64], now: Millis) -> Result<(), ApiError> {
     let mut jobs_: Vec<NewJob> = Vec::new();
@@ -291,7 +334,14 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
                 }
             }
             if done {
-                cp.step = Step::Spans;
+                let forms = PersonGroup::load(txn, node_rid)?.forms;
+                let (last, made) = unvoice(txn, ph, &forms, cp.cursor, BATCH as usize, sc.now)?;
+                counts.reembedded += made;
+                rewrote = made > 0;
+                match last {
+                    Some(last) => cp.cursor = last,
+                    None => cp.step = Step::Spans,
+                }
             }
         }
         Step::Spans => {
@@ -387,6 +437,7 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             authors.push(ph);
             mark_message_memories(txn, ph, &authors, &[], sc.now)?;
             for &owner in &group.rids {
+                counts.reembedded += unvoice(txn, owner, &forms, 0, usize::MAX, sc.now)?.1;
                 txn.repoint_node(owner, ph, u32::MAX)?;
             }
             for kind in TextKind::ALL {

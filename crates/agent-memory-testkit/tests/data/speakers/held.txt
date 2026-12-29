@@ -1,0 +1,167 @@
+# the boat club
+Sunniva: I keep my kayak in shed two.
+agent: Thanks.
+
+Declan: I keep my kayak in shed five, at the back.
+
+Amara: I can only row on Sundays.
+agent: I'll remember that.
+
+Declan: I can only row on weekday evenings.
+
+Sunniva: I'm left-handed, so I sit on the port side.
+
+Amara: My life jacket size is medium.
+
+Declan: My life jacket is an extra large.
+
+Sunniva: My wife is called Tove.
+
+Declan: My wife is a vet.
+
+Amara: I paid my membership fee in January.
+
+Amara: I'm training for the regatta in Lucerne.
+
+Sunniva: The slipway will be repaired in March.
+
+Declan: The club has eleven boats.
+? In which shed is Sunniva's kayak? => shed two
+? In which shed is Declan's kayak? => shed five
+? In which shed is Amara's kayak? => -
+? On which day can Amara row? => Sundays
+? When can Declan row? => evenings
+? When can Sunniva row? => -
+? On which side does Sunniva sit? => port
+? What size is Amara's life jacket? => medium
+? What size is Declan's life jacket? => extra large
+? What size is Sunniva's life jacket? => -
+? What is the name of Sunniva's wife? => Tove
+? What does Declan's wife do? => vet
+? When did Amara pay the membership fee? => January
+? When did Declan pay the membership fee? => -
+? Which regatta is Amara training for? => Lucerne
+? Which regatta is Sunniva training for? => -
+? Who is left-handed? => left-handed
+? When will the slipway be repaired? => March
+? How many boats does the club have? => eleven
+
+# the office move
+Kofi: I want a desk close to the printer.
+agent: Noted.
+
+Ulrike: I want a quiet desk, far from the kitchen.
+agent: Noted.
+
+Mateo: I work from home on Mondays and Fridays.
+
+Kofi: I work from home on Thursdays.
+
+Ulrike: I need two monitors.
+
+Mateo: One monitor is enough for me.
+
+Kofi: My badge number is 0317.
+
+Ulrike: My badge doesn't open the garage.
+
+Mateo: My landlord raised the rent, so I'm looking for a flat.
+
+Ulrike: I'm responsible for the server room.
+
+Kofi: I report to Beatrix.
+
+Mateo: I report to Jonas.
+
+Ulrike: The movers come on the fourteenth.
+? Where does Kofi want to sit? => printer
+? Where does Ulrike want to sit? => kitchen
+? Where does Mateo want to sit? => -
+? On which days does Mateo work from home? => Mondays
+? On which day does Kofi work from home? => Thursdays
+? On which days does Ulrike work from home? => -
+? How many monitors does Ulrike need? => two monitors
+? How many monitors does Mateo need? => One monitor
+? How many monitors does Kofi need? => -
+? What is Kofi's badge number? => 0317
+? What is Mateo's badge number? => -
+? Why is Mateo looking for a flat? => rent
+? Who is responsible for the server room? => server room
+? Who does Kofi report to? => Beatrix
+? Who does Mateo report to? => Jonas
+? Who does Ulrike report to? => -
+? When do the movers come? => fourteenth
+
+# o restaurante
+Joana: Trabalho na cozinha.
+agent: Certo.
+
+Duarte: Trabalho no balcão.
+
+Joana: Tenho folga à segunda-feira.
+
+Duarte: Tenho folga à quarta-feira.
+
+Lídia: Sou intolerante à lactose.
+
+Duarte: O meu irmão é pescador.
+
+Lídia: A minha irmã é advogada.
+
+Joana: Moro em Setúbal.
+
+Lídia: Vou de férias em junho.
+
+Duarte: O meu turno começa às quatro da tarde.
+? Onde trabalha a Joana no restaurante? => cozinha
+? Onde trabalha o Duarte no restaurante? => balcão
+? Em que dia tem folga a Joana? => segunda
+? Em que dia tem folga o Duarte? => quarta
+? Em que dia tem folga a Lídia? => -
+? Quem é intolerante à lactose? => lactose
+? O que faz o irmão do Duarte? => pescador
+? O que faz a irmã da Lídia? => advogada
+? O que faz o irmão da Joana? => -
+? Onde mora a Joana? => Setúbal
+? Onde mora a Lídia? => -
+? Quando vai a Lídia de férias? => junho
+
+# things change
+Rosalind: I'm vegetarian.
+
+Emeka: I'm vegetarian too.
+
+Rosalind: I play the cello.
+
+Emeka: I play the trumpet in a brass band.
+
+Rosalind: My office is room 12.
+
+Emeka: My office is room 30.
+
+Emeka: I started eating meat again.
+agent: Since when?
+Emeka: Since the summer.
+
+Rosalind: I moved offices, I'm in room 48 now.
+
+Rosalind: Our supplier is Nordwood.
+
+Emeka: Our supplier is now Baltic Timber, no longer Nordwood.
+= I'm vegetarian.
+= cello
+= trumpet
+= room 30
+= meat again
+= room 48
+= Baltic Timber
+x I'm vegetarian too
+x room 12
+x supplier is Nordwood
+? Is Rosalind a vegetarian? => I'm vegetarian.
+? Does Emeka eat meat? => meat again
+? Which instrument does Rosalind play? => cello
+? Which instrument does Emeka play? => trumpet
+? In which room is Emeka's office? => room 30
+? In which room is Rosalind's office? => room 48
+? Who is our supplier? => Baltic

@@ -150,6 +150,25 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 60 (2026-12-29): who said it
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-145 | **A quoted memory has its speaker as `author`.** "I prefer tea" was kept without saying whose words they are, so nobody found it by name, and what Henrik said about himself closed what Marta had said about herself ([numbers](plans/v2.2-who-said-it.md)). The name that a host sends with a message now stays with it. When the curator keeps something of it, the speaker becomes a person in memory, if nothing else has that name. This changes AM-ADR-85 in one point: the capture of an agent connection still creates nobody, but what is learned from it may, as an `about` of the same agent may. The words are never rewritten. The embedder, the answer check, the comparison and the text that agents read get the name beside them. Two memories are compared with names only when two known people said them. For `context`, only somebody with an identity is another user whose facts stay out of the task section. Whoever is known by name alone, also a person that an agent named, no longer hides a note that mentions them: otherwise the notes about a colleague would disappear once they speak. The section about the user follows the same rule, so "I want Marta to review my changes" stays there. |
+
+Rejected: writing "Marta prefers tea" (a small model would have to write it, and it makes things up), one form of the name for every reader (`Marta: …` lets the answer check answer 4 instead of 1 of 14 questions without an answer, and `[Speaker: Marta] …` misses a change in the comparison), and a person for everybody who ever sent a message (most say nothing worth keeping).
+
+## Round 59 (2026-12-29): a guess from the length settles nothing
+
+Without a question mark the verifier tells whether a query is a question or keywords, and keywords are settled by their words. When it had no time for that, a query of up to eight words
+counted as keywords. So on a busy server "where does Marcos live" was `answerable` with any memory that shares two words with it, and `abstain` when only the name was in a memory.
+With the real models, 8 clients at once and questions without their marks (1,224 that memory answers, 360 that it doesn't), Recall said `answerable` 211 times without a check and "no memory
+matches" 26 times about a memory that was there. Both are 0 now, and as many answers as before are checked (601 before, 644 now, within what varies from run to run).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-144 | **What no verifier read stays open.** When the verifier can tell what a query asks for and didn't (no time, busy, not loaded, failed), Recall returns the closest memories unchecked and says why in `meta.degraded`, as for a question with its mark. Each query gets one try: the verifier isn't asked again in the same call, unless a mark inside the query already says that it is a question. A verifier that is unloaded when idle is loaded by such a query too. Servers without a verifier, or with one that can't tell, still go by marks and length. |
+
 ## Round 58 (2026-12-29): the text says whether memory answers
 
 An agent that uses memory over MCP or the command line gets text. It had no word on what Recall found out: not that no memory answers, not that two disagree, not that nothing was
