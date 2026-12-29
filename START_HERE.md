@@ -39,6 +39,8 @@
   A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. Since then most sentences
   are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day, two thirds of the time for a short talk, and 18 instead of 13 memories
   from a long agent turn. In a test of 5 long pasted texts, each read four ways, 104 of 172 sentences are recognized as somebody else's (48 before). **Still open:** 8 clients at once on 1M memories (40 of 95 unchecked), and long reports.
+- **To-dos and likes that people mention in passing are learned** (on `main`, not released; [cause, results, limits](docs/plans/v2.2-to-dos-and-likes.md)): "that reminds me, I need to renew my passport" was lost, since the
+  labelled sentences had next to no to-dos and likes. Of 18 to-dos in a list that was only used to count all are kept (0 before), of 36 likes and changed likes 36 (7), and of 10 sentences of general knowledge none (3). When a to-do is done, it mostly ends (8 of 9).
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
