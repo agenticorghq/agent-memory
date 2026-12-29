@@ -150,6 +150,7 @@ version and is documented here first):
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
 | `rerank_late`, `rerank_unavailable` | Only from servers before round 54, whose recall reordered its candidates with a cross-encoder: it did not run, and the answer keeps the fused order ([recall §3.7](agent-memory-recall.md#37-cross-encoder-rerank-round-28)) |
 | `verifier_unavailable`, `verifier_late` | The answer check is switched on but did not run: no model is ready, or the deadline or another call left it no time. `answer_status` is left out ([§8.2](#82-recall)) |
+| `second_stage_unavailable`, `second_stage_late` | The second reading of the best memories (`recall.second_stage_check` or the deep verifier) did not run, for the same reasons. The verdict of the first check counts |
 | `stemming`, `fuzzy` | The backend lacks stemmed full-text search, or trigram fuzzy resolution |
 
 | `warnings` | Meaning |

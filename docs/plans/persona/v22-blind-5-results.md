@@ -24,4 +24,7 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
   final five days before its run, and the set was written in between. On the day of the run its author saw one of the questions by mistake. Three of the 592 checks ask nearly what one of its training texts asks (cosine 0.8 or more, by a
   script that prints counts only); without them the rows are 296, 311 and 310 of 351.
 
-The reports without texts are in the project's shared folder, `blind-set-5/alone-b1adaac`, `adapter-b1adaac` and `deep-b1adaac`.
+A review of the code found that a stored message could hide a conflict between two memories. That was corrected without a look at this set. The corrected code (`c55644d`) was scored once too, and
+all counts of `verifier-deep-v1` above are the same.
+
+The reports without texts are in the project's shared folder, `blind-set-5/alone-b1adaac`, `adapter-b1adaac`, `deep-b1adaac` and `deep-c55644d`.

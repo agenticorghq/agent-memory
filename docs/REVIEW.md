@@ -158,7 +158,7 @@ about seven times the extra time. Both stay until a server has tried the change.
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-141 | **What is about to be returned is read twice.** The small verifier reads the candidates as before. A deeper one (`verifier-deep-v1`, 12 layers) then reads at most two of them again, those with a support of at least 5 %, and its verdict replaces the first one. So the cost doesn't grow with the memory. It has the embedder as its base and shares its word vectors and tokenizer, so there is no third vocabulary in memory. It is optional: without it, or when it is busy or late, the first verdict counts. It keeps still while `recall.second_stage_check` is on. In the background the small verifier goes on alone. |
+| AM-ADR-141 | **What is about to be returned is read twice.** The small verifier reads the candidates as before. A deeper one (`verifier-deep-v1`, 12 layers) then reads the best two of them again, if they have a support of at least 5 %, and its verdict replaces the first one. Messages and pairs of memories are only read again when no memory stays an answer: a message that repeats a memory must not take the place of one that contradicts it. So the cost doesn't grow with the memory. It has the embedder as its base and shares its word vectors and tokenizer, so there is no third vocabulary in memory. It is optional: without it, or when it is busy or the call has less than `recall.second_stage_budget_ms` left, the first verdict counts. It keeps still while `recall.second_stage_check` is on. In the background the small verifier goes on alone. |
 
 Rejected: a deeper verifier for all candidates (up to six per recall, twice the time), and another cutoff for the small one (each wrong answer less costs a known one).
 
