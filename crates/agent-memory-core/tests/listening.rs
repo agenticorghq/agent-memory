@@ -644,3 +644,20 @@ fn a_very_long_turn_is_read_as_far_as_the_limit_and_never_cut_in_a_sentence() {
     let all = store.read().unwrap().memories(&(1..1000).map(MemRid).collect::<Vec<_>>()).unwrap();
     assert!(all.len() < 200, "{}", all.len());
 }
+
+#[test]
+fn what_a_tool_was_given_is_nothing_that_was_said() {
+    let bank = Bank::new();
+    let file = "The backups are encrypted. ".repeat(200);
+    bank.hear(&[
+        ("user", "Please write the page about the backups."),
+        ("assistant", &format!("[tool_use Write] {{\"content\":\"{file}\"}}")),
+        ("tool", "The backups page was written."),
+        ("assistant", "The backups page is in the wiki."),
+    ]);
+    // Nor does it take up the room for what was said after it.
+    assert_eq!(
+        bank.texts(),
+        ["Please write the page about the backups.", "The backups page is in the wiki."]
+    );
+}

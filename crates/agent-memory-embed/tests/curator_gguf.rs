@@ -117,6 +117,43 @@ fn a_reloaded_curator_reads_the_same() {
     assert_eq!(curator.loads(), 2);
 }
 
+/// Only what is near a doubtful sentence is read in its place, so a quote has to be found wherever it stands.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn a_quote_is_found_anywhere_in_a_long_turn() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let curator = LocalSlmCurator::load(&dir, 192, 2).expect("load LocalSlmCurator");
+    let own = [
+        "I moved the invoice job to the new server.",
+        "It runs every night at two.",
+        "The old server is switched off on Friday.",
+        "Ines has the key to the server room.",
+    ];
+    let quote = [
+        "The customer wrote in the ticket:",
+        "\"Our office moved to Leeds last week.",
+        "Our opening hours are now nine to five.\"",
+    ];
+    for before in [0, 3, 12] {
+        let mut texts: Vec<&str> = own.iter().cycle().take(before).copied().collect();
+        texts.extend(quote);
+        texts.extend(own.iter().cycle().take(12));
+        let said: Vec<Said<'_>> = texts
+            .iter()
+            .map(|text| Said {
+                speaker: "assistant",
+                text,
+            })
+            .collect();
+        let readings = curator.read(&said).unwrap().unwrap();
+        assert!(
+            readings[before + 1].quoted && readings[before + 2].quoted,
+            "after {before} sentences"
+        );
+        assert!(!readings[before + 3].quoted, "the sentence after it, after {before} sentences");
+    }
+}
+
 /// Evaluates the pure-Rust CPU quantized GGUF Curator on disjoint held-out scenarios, measuring
 /// JSON validity, 7-class macro-F1, exact ref accuracy, injection refusal, PyTorch parity, and
 /// CPU latency / tok/s.

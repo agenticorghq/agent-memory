@@ -492,26 +492,30 @@ impl MemoryCurator for LocalSlmCurator {
         let read = || -> Result<Vec<Reading>, EmbedError> {
             let states = self.sentence_states(said)?;
             let mut readings: Vec<Reading> = states.iter().map(|s| readout.sentence(s)).collect();
-            // Whose words they are only matters for what may end up in a memory: up to the last sentence that is
-            // kept, which the one after it helps to judge. Reading each in its place takes as long as reading it
-            // alone, so that is only done where the first reading leaves room for a quote.
-            let Some(last) = readings.iter().rposition(|r| r.keep) else {
-                return Ok(readings);
-            };
-            let heard = &said[..said.len().min(last + 2)];
+            // Whose words they are only matters for what may end up in a memory: a sentence that is kept, or one that
+            // a later one leans on.
+            let leaning = readings.iter().rposition(|r| r.keep && r.leans).unwrap_or(0);
             let mut start = 0;
-            for stretch in heard.chunk_by(|a, b| a.speaker == b.speaker) {
+            for stretch in said.chunk_by(|a, b| a.speaker == b.speaker) {
                 let range = start..start + stretch.len();
                 start = range.end;
                 let alone = with_neighbours(&states[range.clone()]);
-                let Some(last) = alone.iter().rposition(|s| readout.may_be_quoted(s)) else {
-                    continue;
-                };
-                // The one after it helps to judge here too.
-                let texts: Vec<&str> = stretch.iter().take(last + 2).map(|s| s.text).collect();
-                let placed = self.stretch_states(stretch[0].speaker, &texts)?;
-                for (state, reading) in placed[..=last].iter().zip(&mut readings[range]) {
-                    reading.quoted = readout.quoted(state);
+                let doubtful: Vec<usize> = (0..stretch.len())
+                    .filter(|i| readings[range.start + i].keep || range.start + i < leaning)
+                    .filter(|&i| readout.may_be_quoted(&alone[i]))
+                    .collect();
+                // Reading a sentence in its place costs as much as reading it alone, so only what is near a doubtful
+                // one is read again.
+                for near in doubtful.chunk_by(|a, b| b - a <= readout::NEAR) {
+                    let (first, last) = (near[0], near[near.len() - 1]);
+                    let from = first.saturating_sub(readout::NEAR);
+                    // The one after it helps to judge.
+                    let to = stretch.len().min(last + 2);
+                    let texts: Vec<&str> = stretch[from..to].iter().map(|s| s.text).collect();
+                    let placed = self.stretch_states(stretch[0].speaker, &texts)?;
+                    for i in first..=last {
+                        readings[range.start + i].quoted = readout.quoted(&placed[i - from]);
+                    }
                 }
             }
             Ok(readings)
