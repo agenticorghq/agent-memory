@@ -281,10 +281,8 @@ impl LocalSlmCurator {
     /// What "quoted" is fitted on, for each sentence that a speaker says in a row: the state after the
     /// sentence and the mean over it, then both for the sentence before and the one after, or zeros.
     pub fn stretch_states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
-        let nothing = vec![0.0; 2 * self.model.config().hidden_size];
         let ids = sentences.iter().map(|text| self.line(text)).collect::<Result<Vec<_>, _>>()?;
-        // One row of zeros before the first and after the last.
-        let mut rows = vec![nothing.clone()];
+        let mut rows = Vec::with_capacity(ids.len());
         let start = self.heard(speaker)?;
         let mut kv = start.clone();
         for pass in passes(&ids) {
@@ -298,8 +296,7 @@ impl LocalSlmCurator {
             }];
             rows.extend(self.states(&mut part, &ids[pass])?);
         }
-        rows.push(nothing);
-        Ok(rows.windows(3).map(|r| [&r[1][..], &r[0], &r[2]].concat()).collect())
+        Ok(with_neighbours(&rows))
     }
 
     fn line(&self, text: &str) -> Result<Vec<u32>, EmbedError> {
@@ -496,15 +493,24 @@ impl MemoryCurator for LocalSlmCurator {
             let states = self.sentence_states(said)?;
             let mut readings: Vec<Reading> = states.iter().map(|s| readout.sentence(s)).collect();
             // Whose words they are only matters for what may end up in a memory: up to the last sentence that is
-            // kept, which the one after it helps to judge.
+            // kept, which the one after it helps to judge. Reading each in its place takes as long as reading it
+            // alone, so that is only done where the first reading leaves room for a quote.
             let Some(last) = readings.iter().rposition(|r| r.keep) else {
                 return Ok(readings);
             };
             let heard = &said[..said.len().min(last + 2)];
-            let mut rest = readings.iter_mut();
+            let mut start = 0;
             for stretch in heard.chunk_by(|a, b| a.speaker == b.speaker) {
-                let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
-                for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
+                let range = start..start + stretch.len();
+                start = range.end;
+                let alone = with_neighbours(&states[range.clone()]);
+                let Some(last) = alone.iter().rposition(|s| readout.may_be_quoted(s)) else {
+                    continue;
+                };
+                // The one after it helps to judge here too.
+                let texts: Vec<&str> = stretch.iter().take(last + 2).map(|s| s.text).collect();
+                let placed = self.stretch_states(stretch[0].speaker, &texts)?;
+                for (state, reading) in placed[..=last].iter().zip(&mut readings[range]) {
                     reading.quoted = readout.quoted(state);
                 }
             }
@@ -525,6 +531,15 @@ impl MemoryCurator for LocalSlmCurator {
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
         self.first_choice(observation, existing, until).map_err(|e| e.to_string())
     }
+}
+
+/// Each state of a stretch, followed by the one before it and the one after it, or zeros.
+pub fn with_neighbours(states: &[Vec<f32>]) -> Vec<Vec<f32>> {
+    let nothing = vec![0.0; states.first().map_or(0, Vec::len)];
+    let at = |i: Option<usize>| i.and_then(|i| states.get(i)).unwrap_or(&nothing);
+    (0..states.len())
+        .map(|i| [&states[i][..], at(i.checked_sub(1)), at(Some(i + 1))].concat())
+        .collect()
 }
 
 /// Returns true as soon as `s` contains a balanced top-level `{ ... }` JSON object.

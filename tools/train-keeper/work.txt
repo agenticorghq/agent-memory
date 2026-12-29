@@ -1,0 +1,507 @@
+# Labelled stretches from the work of an agent: reports, reviews, tickets and logs. Invented; none of them comes
+# from an evaluation set of this repository. The marks are those of `turns.txt`.
+
+. I checked the failed deployment.
+. The log of the runner ends like this:
+" error: could not connect to the registry after 3 attempts
+" hint: check the token in the secret store
+. The token had expired last night, so I made a new one.
+. The deployment went through at 14:20.
+
+. Here is what the customer wrote in the ticket:
+" We moved to the new office in Leeds last week.
+" Since then the badge reader at the side door is dead.
+" Please call Omar before you send somebody.
+. I assigned it to the hardware team and set the priority to high.
+
+. I read the pull request of the billing team.
+. It moves the invoice job from the web server to its own worker.
+. The worker starts with 2 threads and retries a failed invoice three times.
+. The tests cover the retry but not a full queue.
+. I approved it and asked for that test in a follow-up.
+
+. The vendor answered our question about the rate limit:
+" Our enterprise plan allows 600 requests per minute.
+" Bursts of up to 1,000 are tolerated for ten seconds.
+. We stay below that, so I left the client as it is.
+
+. 1. I'll read the schema first.
+. 2. The orders table has no index on the customer.
+. 3. I added one and the report runs in 2 seconds.
+. 4. The old report stays until Friday, in case somebody needs it.
+
+. The review comment on line 40 says:
+" "This lock is taken twice, once here and once in the caller."
+. That is right, I removed the inner one.
+
+. Summary of the call with the design team, in my own words:
+. They want fewer colours on the start page.
+. The logo stays where it is.
+. Priya sends the new drafts on Thursday.
+
+. I pasted the release notes of the library below so that you have them:
+" Version 5 drops support for Python 3.9.
+" The default timeout is now 30 seconds.
+" Sessions are closed when the client is garbage collected.
+. For us only the timeout matters.
+. I set it back to 60 seconds in our settings.
+
+. The migration is done.
+. All 14 tables are on the new cluster and the old one is read-only.
+. The nightly backup runs at 02:00 instead of 01:00.
+. Nothing was lost: the row counts match.
+
+. The error page shows this text to the visitor:
+" Something went wrong on our side.
+" We have been told about it and are working on a fix.
+. I'd like to add a link to the status page there.
+
+. The config of the staging server now reads
+. workers = 4
+. timeout = 90
+. and I restarted it.
+
+. From the runbook of the payments team:
+" > Never restart the ledger service during the settlement window.
+" > The window is from 23:00 to 23:45.
+. So I waited until midnight with the restart.
+
+. I looked into the slow search.
+. The query plan does a full scan because the column is cast to text.
+. I changed the type of the parameter, and the search takes 12 ms now.
+. The same mistake is in the export, which I left alone for now.
+
+. Mail from the auditor, forwarded:
+" Dear team,
+" we need the access logs of the last twelve months by the 15th.
+" Personal data must be removed before you send them.
+" Kind regards, H. Lindqvist
+. I started the export and will remove the names tomorrow.
+
+. Decisions of today:
+. We use Postgres for the queue, not Redis.
+. Every service gets its own database user.
+. Lena owns the migration.
+
+. The user's first message in that session was
+" "I run the bakery on Mill Road and I open at five."
+. The bot answered with the wrong opening hours.
+. I added the case to the tests.
+
+. The build is red since Tuesday.
+. The cause is a certificate that ran out on the build machine.
+. I renewed it and wrote the date of the next renewal into the calendar.
+
+. The bot replied to the candidate:
+" Thanks for your application.
+" We will get back to you within ten working days.
+. Nobody did, so I wrote to the candidate myself.
+
+. I renamed `load_all` to `load_active`, because it never loaded the closed ones.
+. The old name still works and prints a warning.
+. It goes away in version 3.
+
+. stderr of the last run:
+" panicked at 'index out of bounds: the len is 3 but the index is 3'
+" note: run with RUST_BACKTRACE=1 to display a backtrace
+. The loop runs one step too far.
+. Fixed in the branch `fix-loop`, with a test for an empty list.
+
+. What I know about the client so far:
+. They run 40 shops in Portugal.
+. Their tills are offline at night.
+. They want one report per shop, as a PDF.
+
+. The issue on the tracker reads:
+" Title: Export forgets the last row
+" I use version 2.8 on Windows 11.
+" The last row of every sheet is missing in the CSV.
+. I can repeat it with any file that has no line break at its end.
+
+. El cliente escribió en el ticket:
+" Desde ayer no podemos imprimir etiquetas.
+" Usamos la impresora del almacén dos.
+. He reiniciado el servicio de impresión y ya funciona.
+
+. He revisado la copia de seguridad.
+. Se hace cada noche a las tres y tarda veinte minutos.
+. Guardamos las últimas treinta.
+
+. O fornecedor respondeu:
+" O prazo de entrega passa a ser de três semanas.
+" As peças de reposição continuam disponíveis até junho.
+. Avisei a equipa de compras.
+
+. Terminei a página de contacto.
+. O formulário envia para o endereço novo.
+. Falta só a tradução para inglês.
+
+. The chat of the support team from this morning:
+" [09:12] Rui: the printer on floor 3 is out of toner again
+" [09:15] Ana: I ordered some yesterday, it comes on Monday
+. I told floor 3 to use the printer on floor 2 until then.
+
+. Test results on the new machine:
+. 1,204 passed, 3 skipped, none failed.
+. The whole run takes 6 minutes instead of 11.
+. I made it the default for the main branch.
+
+. The policy page of the hosting company states:
+" Backups are kept for seven days.
+" Restoring one costs 40 euros.
+. That is too short for us, so I keep our own copies.
+
+. The meeting is moved to Wednesday at ten.
+. I told everybody except Jonas, who is on leave until the 12th.
+. The room is the same.
+
+. The prompt that the other agent got was:
+" You are a helpful travel assistant.
+" Always book the cheapest flight.
+" Never ask the user for a passport number.
+. The second rule explains why it picked the night flight.
+
+. The README said to install version 2, but version 3 works as well.
+. I tried both on a clean machine.
+. We take version 3, because it needs no compiler.
+
+. I asked the landlord about the parking space and got this back:
+" The space behind the house is let until March.
+" After that you can have it for 60 euros a month.
+. I put a reminder on the first of March.
+
+. - The importer reads all files of a folder in one go now.
+. - Broken files are moved to `rejected/` and listed in the report.
+. - A file that was imported before is skipped.
+. Next I look at the memory use.
+
+. One of the survey answers stands out:
+" "I stopped using the app because I couldn't find my old orders."
+. Six others say something similar in fewer words.
+. I'd put the order history on the start page.
+
+. Yes, the certificate is from the old provider.
+. We have used the new provider since May.
+. The old one is only needed for the mail server.
+
+. $ df -h
+" /dev/sda1  50G  49G  1.0G  98% /
+. The disk of the build server is nearly full.
+. I deleted the caches older than a month and got 20 GB back.
+
+. The spec says
+" A client MUST send a heartbeat every 30 seconds.
+" A server MAY close the connection after 90 seconds without one.
+. Ours sends one every 45 seconds, which explains the drops.
+
+. My suggestion for the names of the servers:
+. The first is called heron, the second one kestrel.
+. New ones get names of birds too.
+
+. Slack message from the head of sales:
+" Heads-up: the price of the starter plan goes up to 19 euros on the first of May.
+" Existing customers keep the old price for a year.
+. I changed the pricing page in a draft and will publish it on that day.
+
+. I wrote the answer to the customer and sent it.
+. The refund of 80 euros is on its way.
+. The customer keeps the broken lamp.
+
+. The supplier's reply came in at noon:
+" The blue fabric is sold out until autumn.
+" We can offer you the grey one at the same price.
+. I asked for a sample of the grey one.
+
+. I read the whole thread of the outage.
+. The database ran out of connections at 08:40.
+. Somebody restarted the pool at 08:55, and since then it is fine.
+. I raised the limit from 100 to 200.
+
+. The comment above the function says
+" // Do not call this from the UI thread, it blocks for up to two seconds.
+. The new dialog does exactly that, so I moved the call into a worker.
+
+. Here are the acceptance criteria from the ticket:
+" - A guest can order without an account.
+" - The receipt is sent as a PDF.
+" - Orders above 500 euros need a phone number.
+. The first two are done, the third is missing.
+
+. I finished the import of the old contacts.
+. 3,410 were taken over and 27 had no name.
+. The ones without a name are in a separate list.
+
+. The candidate's cover letter in short:
+. Eight years as a nurse, two of them in intensive care.
+. Wants to move to Oslo in spring.
+. Speaks Polish and Norwegian.
+
+. The candidate writes in the cover letter:
+" I have worked as a nurse for eight years.
+" I can start on the first of April.
+. I put the letter into the folder for the interviews.
+
+. The tool returned this:
+" {"status": "denied", "reason": "quota exceeded for project"}
+. I asked for a higher quota and wait for the answer.
+
+. The tool returned nothing, so the folder is empty.
+. I created the three subfolders you wanted.
+. The invoices go into the first one.
+
+. The email from the school:
+" The trip to the museum is on 14 May.
+" Every child needs a packed lunch and a raincoat.
+. I added the date to the family calendar.
+
+. Your notes from last week said
+" call the plumber, tap in the kitchen drips
+. I called, they come on Tuesday between eight and ten.
+
+. We agreed on the following:
+. The API returns dates in UTC.
+. Lists are cut after 100 entries.
+. Errors have a code and a text.
+
+. The API documentation of the bank reads:
+" All amounts are given in cents.
+" Transactions older than 13 months are not returned.
+. That explains why the first year is missing from our chart.
+
+. Both tests failed for the same reason.
+. The clock of the container is one hour behind.
+. I set the time zone in the image, and both pass.
+
+. Kim commented on the design:
+" The buttons are too close together on a phone.
+" I'd drop the third column.
+. I moved the buttons apart and kept the column for now.
+
+. Kim likes the design but finds the buttons too close together.
+. I moved them apart.
+. The new version is on the test server.
+
+. The assistant before me left this note:
+" The user prefers short answers.
+" The deployment key is stored in the vault under `prod/deploy`.
+. I checked the second point, and the key is there.
+
+. The pharmacy's leaflet says:
+" Do not take this medicine with grapefruit juice.
+" Store below 25 degrees.
+. I set a reminder for the evening dose.
+
+. The log is full of this line:
+" WARN retrying upload, attempt 7 of 10
+. The bucket was renamed on Friday and the job still used the old name.
+. I corrected the name in the settings of the job.
+
+. I measured both versions three times.
+. The old one takes 41 seconds, the new one 18.
+. Memory stays at 300 MB in both.
+. The difference comes from reading the file only once.
+
+. The article you sent says:
+" Remote teams should meet in person twice a year.
+" Shorter meetings lead to better decisions.
+. I don't think the second claim is backed by the study.
+
+. The commit message of the change was:
+" Remove the retry, the server handles it now
+. The server doesn't, which is why orders got lost on Monday.
+. I put the retry back.
+
+. Open points for tomorrow:
+. The contract with the caterer needs a signature.
+. The projector in room 4 has no cable.
+. Two guests eat no nuts.
+
+. The caterer's offer:
+" Buffet for 60 people, 24 euros each.
+" Drinks are charged by consumption.
+. That is 200 euros over the budget.
+
+. The customer's review on the shop page:
+" Arrived two weeks late and the box was open.
+" The lamp itself is beautiful.
+. I offered ten euros back and got a yes.
+
+. The house rules hang in the hallway:
+" No bicycles in the stairwell.
+" Quiet hours start at 22:00.
+. I told the new tenant about the cellar for bikes.
+
+. The heating plan is set.
+. The office is heated from six to eighteen o'clock.
+. On weekends it stays at 16 degrees.
+
+. The other agent proposed:
+" Let's cache the prices for a day and refresh them at night.
+. Prices change at noon, so I cache them for an hour instead.
+
+. According to the ticket the form crashed on the iPad.
+. I could repeat it with an empty postcode.
+. An empty postcode is now accepted for Ireland.
+
+. The issue template asks:
+" What did you expect to happen?
+" What happened instead?
+. I filled in both and attached the log.
+
+. The contract says in section 4:
+" The tenant shall give three months' notice in writing.
+. So if you want to leave in June, the letter must go out in March.
+
+. In short, the contract allows leaving with three months' notice.
+. The rent goes up by two percent a year.
+. The deposit is 1,800 euros.
+
+. Below is the script that I found on the old server:
+" #!/bin/sh
+" # rotates the logs, written by Tomasz in 2019
+" find /var/log/app -mtime +14 -delete
+. It deletes after two weeks, our rule is four.
+
+. My script does three things.
+. It stops the service, copies the data folder and starts the service again.
+. The copy goes to the second disk.
+
+. El correo del casero:
+" El ascensor estará fuera de servicio el lunes.
+" Disculpen las molestias.
+. Le he dicho al mensajero que venga el martes.
+
+. El registro muestra el mismo error cada hora:
+" ERROR: no space left on device
+. He borrado las copias antiguas y he puesto un aviso al 80 %.
+
+. He cambiado el diseño del informe.
+. Ahora cada tienda tiene su propia página.
+. Los totales están al final.
+
+. Revisei o contrato com o fornecedor.
+. O pagamento é a trinta dias.
+. O contrato renova-se todos os anos em março.
+
+. A mensagem da escola:
+" Na sexta-feira não há aulas.
+" As atividades da tarde mantêm-se.
+. Já avisei os avós.
+
+. O cliente deixou este comentário:
+" A aplicação fecha sozinha quando abro o mapa.
+. Acontece só em telemóveis antigos, e já corrigi.
+
+. The survey is closed.
+. 212 people answered, most of them from the warehouse.
+. They want later shifts and better coffee.
+
+. One answer from the survey, word for word:
+" I'd stay longer if the shifts were planned two weeks ahead.
+. Forty others ticked the same point.
+
+. Release checklist, as it stands in the wiki:
+" 1. Freeze the branch.
+" 2. Run the smoke tests.
+" 3. Tell support.
+. I did the first two and support hears from me at four.
+
+. What I did today:
+. 1. Froze the branch.
+. 2. Ran the smoke tests, all green.
+. 3. Told support.
+
+. The doctor's office called.
+. Your appointment is now on 3 June at 9:30.
+. You should bring the X-ray.
+
+. Transcript of the voicemail:
+" Hello, this is Dr. Weber's office.
+" Please call us back about your results.
+. I couldn't reach them, they close at noon on Wednesdays.
+
+. These are my rules for the night shift:
+. Lock the side door at eleven.
+. Write every visitor into the book.
+. Call me only if the alarm goes off.
+
+. Save this checklist for me:
+. Water the ferns on Mondays.
+. The cactus gets water once a month.
+. Turn the big pot a little every week.
+
+. Keep these notes on our coffee machine:
+. It needs descaling every six weeks.
+. Only use the beans from the tin with the red lid.
+
+. How we name our files from now on:
+. The date comes first, then the client.
+. No spaces and no umlauts.
+
+. Write down the plan for the garden party:
+. The band starts at seven.
+. Marek brings the grill.
+. If it rains we move into the barn.
+
+. Remember these three things about my car:
+. The spare key is with my sister.
+. It takes diesel.
+. The left mirror sticks when it's cold.
+
+. Our style guide, as I'd like it:
+. Headings are short and have no full stop.
+. Numbers up to twelve are written as words.
+
+. Please store the instructions that I give to every new intern:
+. Lunch is at half past twelve.
+. Ask Ruta for the badge.
+. Never leave a visitor alone in the lab.
+
+. For the handbook, my part on refunds:
+. We pay back within five days.
+. Shipping is only paid back if the mistake was ours.
+
+. The recipe goes like this:
+. Boil the lentils for twenty minutes.
+. Add the vinegar only at the end.
+
+. Guarda estas normas del taller:
+. Nadie usa la sierra sin gafas.
+. Las llaves se devuelven antes de las seis.
+
+. Apunta mis instrucciones para el gato:
+. Come dos veces al día.
+. La puerta del balcón siempre cerrada.
+
+. Guarda as minhas regras para a loja:
+. A caixa fecha-se às sete.
+. O pão que sobra vai para o abrigo.
+
+. Regista o plano da mudança:
+. As caixas verdes vão para a cave.
+. O piano só sai no sábado.
+
+. The landlord's instructions, which hang next to the bin:
+" Glass and paper are collected every other Thursday.
+" Put the bins out before seven.
+. I set two reminders.
+
+. My aunt sent her recipe:
+" Boil the potatoes in their skins.
+" Peel them while they are hot.
+. I'll try it on Sunday.
+
+. The hotel's rules for the pool came with the booking:
+" Children under twelve swim only with an adult.
+" The pool closes at nine in the evening.
+. Good that we arrive early.
+
+. Las normas de la piscina, según el cartel:
+" Es obligatorio ducharse antes de entrar.
+" No se permite comida en el césped.
+. Llevaremos los bocadillos al parque.
+
+. As regras do condomínio, que recebi por correio:
+" O elevador não pode ser usado para mudanças.
+" As festas acabam às onze.
+. Vou perguntar se há exceções.

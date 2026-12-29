@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use agent_memory_core::model::enums::Kind;
 use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Said};
-use agent_memory_embed::curator::{LocalSlmCurator, CURATOR_DIR_ENV};
+use agent_memory_embed::curator::{with_neighbours, LocalSlmCurator, CURATOR_DIR_ENV};
 use agent_memory_embed::managed_curator::ManagedCurator;
 use agent_memory_embed::qwen_gguf::quantize_hf_dir_to_gguf;
 use candle_core::quantized::GgmlDType;
@@ -345,19 +345,35 @@ fn write_the_states_of_sentences() {
     }
 }
 
-/// The marks come after the number of the stretch.
+/// The marks come after the number of the stretch. Two vectors for each sentence: read alone, for "may be
+/// quoted", and in its place, for "quoted", which `own.txt` is not used for. Users and agents both quote, so each
+/// speaker says all of it.
 #[test]
 #[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
 fn write_the_states_of_turns() {
-    let (curator, mut out) = states_out("turns.tsv");
-    let turns = include_str!("../../../tools/train-keeper/turns.txt");
-    let lines: Vec<&str> = turns.lines().filter(|l| !l.starts_with('#')).collect();
-    for (n, stretch) in lines.split(|l| l.is_empty()).enumerate() {
-        let said: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
-        let texts: Vec<&str> = said.iter().map(|s| s.1).collect();
-        let states = curator.stretch_states("user", &texts).unwrap();
-        for ((mark, _), state) in said.iter().zip(states).filter(|((mark, _), _)| *mark != "~") {
-            writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&state).unwrap()).unwrap();
+    let files = [
+        ("turns", include_str!("../../../tools/train-keeper/turns.txt")),
+        ("work", include_str!("../../../tools/train-keeper/work.txt")),
+        ("own", include_str!("../../../tools/train-keeper/own.txt")),
+    ];
+    for (name, text) in files {
+        let (curator, mut out) = states_out(&format!("{name}.tsv"));
+        let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+        let stretches = lines.split(|l| l.is_empty()).filter(|s| !s.is_empty());
+        for (n, stretch) in stretches.enumerate() {
+            let said: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
+            let texts: Vec<&str> = said.iter().map(|s| s.1).collect();
+            for speaker in ["user", "assistant"] {
+                let heard: Vec<Said<'_>> = texts.iter().map(|text| Said { speaker, text }).collect();
+                let alone = with_neighbours(&curator.sentence_states(&heard).unwrap());
+                let placed = match name {
+                    "own" => vec![vec![]; texts.len()],
+                    _ => curator.stretch_states(speaker, &texts).unwrap(),
+                };
+                for ((mark, _), states) in said.iter().zip(alone.iter().zip(&placed)).filter(|(s, _)| s.0 != "~") {
+                    writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&states).unwrap()).unwrap();
+                }
+            }
         }
     }
 }

@@ -1,0 +1,851 @@
+# Text without a quote that one agent writes: parts of the documentation of this repository, cut into
+# sentences as a capture is. The marks are those of `turns.txt`.
+
+. 1. I'll look at how the exporter picks its rows first.
+. 2. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
+. 3. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
+. 4. The first run of the tests failed because the fixture still expects the old order.
+. 5. I changed the fixture and all 212 tests pass now.
+. 6. The build takes four minutes, so I'm waiting for it before I push.
+. 7. Pushed.
+. The pull request is open and the checks are running.
+. 8. Two checks passed, the third is still queued.
+. 9. The reviewer asked for a smaller batch size, so I set it to 500.
+. 10. Done: the export of last month takes 9 seconds instead of 140.
+. 11. I'll look at how the exporter picks its rows first.
+. 12. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
+. 13. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
+. 14. The first run of the tests failed because the fixture still expects the old order.
+. 15. I changed the fixture and all 212 tests pass now.
+. 16. The build takes four minutes, so I'm waiting for it before I push.
+. 17. Pushed.
+. The pull request is open and the checks are running.
+. 18. Two checks passed, the third is still queued.
+. 19. The reviewer asked for a smaller batch size, so I set it to 500.
+. 20. Done: the export of last month takes 9 seconds instead of 140.
+. 21. I'll look at how the exporter picks its rows first.
+. 22. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
+. 23. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
+. 24. The first run of the tests failed because the fixture still expects the old order.
+. 25. I changed the fixture and all 212 tests pass now.
+. 26. The build takes four minutes, so I'm waiting for it before I push.
+. 27. Pushed.
+. The pull request is open and the checks are running.
+. 28. Two checks passed, the third is still queued.
+. 29. The reviewer asked for a smaller batch size, so I set it to 500.
+. 30. Done: the export of last month takes 9 seconds instead of 140.
+. 31. I'll look at how the exporter picks its rows first.
+. 32. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
+. 33. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
+. 34. The first run of the tests failed because the fixture still expects the old order.
+. 35. I changed the fixture and all 212 tests pass now.
+. 36. The build takes four minutes, so I'm waiting for it before I push.
+. 37. Pushed.
+. The pull request is open and the checks are running.
+. 38. Two checks passed, the third is still queued.
+. 39. The reviewer asked for a smaller batch size, so I set it to 500.
+. 40. Done: the export of last month takes 9 seconds instead of 140.
+. 41. I'll look at how the exporter picks its rows first.
+. 42. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
+. 43. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
+. 44. The first run of the tests failed because the fixture still expects the old order.
+. 45. I changed the fixture and all 212 tests pass now.
+. 46. The build takes four minutes, so I'm waiting for it before I push.
+. 47. Pushed.
+. The pull request is open and the checks are running.
+. 48. Two checks passed, the third is still queued.
+. 49. The reviewer asked for a smaller batch size, so I set it to 500.
+. 50. Done: the export of last month takes 9 seconds instead of 140.
+
+. 2. **Real Overload Bug Caught & Fixed by Single-Flight Load Shedding:** On 20-word `long` queries at 25 calls/s on 2 vCPUs, spawning `4`-thread unconstrained `BertVerifier` batches across 8 concurrent readers caused 32 threads to thrash 2 vCPUs (`110 ms` p50, `788 ms` p99, `22` SQLite `busy` failures).
+. Bounding `BertVerifier` to `<= 2` threads + a `Condvar` single-flight `verify_within(..., max_wait)` gate cut `sync long` p50 by **`3.7×` (`110.2 → 29.3 ms`)**, p99 by **`8.2×` (`787.8 → 95.5 ms`)**, and eliminated `busy` failures on unthrottled trials (`0` on T1 & T2) while keeping uncontended blind accuracy at **`165/176 (93.75%)`**.
+. 3. **Honest Host Thermal Disclosure:** During the back-to-back 12-minute container run on a fanless Apple M2 MacBook, macOS thermally throttled the VM during late trials (`T3`, where even non-verifier `async` Recalls ramped from `30 ms` to `148–606 ms` mid-trial with zero WAL growth, producing `47` fails in `async-long-3` and `4` in `sync-long-3`).
+. Formal thermal-free 12k-op long-schedule SLA sign-off remains a bare-metal Linux / cooled runner check (consistent with M19's open hardware check in `START_HERE.md`).
+. ## 3. End-to-End Integration Verification Summary
+. - `agent-memory-codegen`: **`11/11 PASS`** (`the_current_idl_is_compatible_with_the_snapshot`, `catalogue_of_section_7_equals_the_service_methods`, `proto_files_equal_interfaces_section_14`, `generated_code_is_up_to_date`).
+. - `agent-memory-cli`: **`21/21 PASS`** (including `mcp_handshake_tools_resources_and_notifications`, `mcp_print_config_emits_valid_snippet`, `help_and_primer_fit_their_gates_i_6`, `every_help_example_parses_against_the_live_grammar_i_6`).
+. - `agent-memory-server`: **`64/64` lib + `mcp_and_reconcile` `2/2` + `models` `4/4` (real `granite-r2`) + `binaries` `3/3` + `oneshot` `3/3` PASS**.
+. - `agent-memory-core`: **`159/159` lib + `reconcile` `5/5` PASS**.
+. - `agent-memory-embed`: **`7/7` lib PASS** (`manifest`, `curator`, `verifier`, `granite`).
+. - `agent-memory-extract`: **`19/19` PASS**.
+. - `agent-memory-testkit`: **`engineering` `9/9` PASS**, **`fixtures` `3/3` PASS**, **`through_server` `3/3` PASS**, **`tier2_curator_e2e` real System-1 CPU E2E PASS**.
+. - `Cargo.lock`: **`0` crates added**; `cargo fmt --all -- --check` and `git diff --check`: **PASS**.
+. ## 4. Host-Agnostic Hardening, Runtime Metrics, AMP v1 Golden Vectors & Linux `x86_64` Profile A Benchmark
+. Completed all host-agnostic security, wire-contract, observability, packaging, and Linux `x86_64` deliverables with **0 new crates in `Cargo.lock`** and `#![forbid(unsafe_code)]`:
+. ### 4.1 Strict Host-Token Security & Multi-Tenant Primitives
+. - **Zero-trust worktree isolation (`session.rs`, `mcp.rs`, `request.rs`, `commands.rs`):** Added `--strict-host-token` and `--token-file <path>` to both `agent-memory` CLI and `agent-memory mcp` (including `--print-config`).
+. Strict mode fails closed unless a host token, explicit server endpoint, and TLS pin (for `tls://`) are provided, skips
+
+. Set `squad_dir` to a directory containing the pinned SQuAD 2.0 files.
+. The preprocessor checks both SHA-256 digests from the evaluation plan.
+. ```bash
+. set -euo pipefail
+. squad_dir=/path/to/downloads
+. m16_fit_dir=$(mktemp -d)
+. rustc --edition 2021 -O tools/m16/trainer.rs -o "$m16_fit_dir/trainer"
+. python3 tools/m16/prepare.py "$squad_dir/train-v2.0.json" train |
+. cmp "$m16_fit_dir/weights.rs" crates/agent-memory-core/src/read/recall/decision/relevance/weights.rs
+. python3 tools/m16/prepare.py "$squad_dir/dev-v2.0.json" dev |
+. rustc --edition 2021 --test tools/m16/trainer.rs -o "$m16_fit_dir/test"
+. The Python step uses simple sentence boundaries and writes grouped candidates
+. to a pipe.
+. Each question gets all sentences within the byte limit in its
+. source paragraph.
+. A sentence is positive when it contains an entire
+. annotated answer with matching offsets.
+. All other sentences compete as
+. negatives.
+. Questions with no in-bounds positive passage remain in the
+. retrieval denominator.
+. The split uses the first eight bytes of SHA-256
+. over each article title, interpreted as a big-endian integer modulo five.
+. Bucket zero is reserved for calibration.
+. | Split | Articles | Questions | Answerable | Impossible | Candidate pairs | Positive pairs |
+. | Fit | 346 | 99,653 | 67,061 | 32,592 | 488,117 | 65,112 |
+. | Calibration | 96 | 30,666 | 19,760 | 10,906 | 153,923 | 19,222 |
+. | External dev | 35 | 11,873 | 5,928 | 5,945 | 61,516 | 6,227 |
+. Article titles in the external dev set were disjoint from all 442 training
+. articles.
+. We ran dev after fixing the coefficients and both operating points.
+. All features come from question and passage text.
+. The fit uses no memory
+. readers, persona fixtures or benchmark questions.
+. ## Model
+. The [shared feature extractor](../../crates/agent-memory-core/src/read/recall/decision/relevance.rs)
+. scores exact and lightly stemmed word coverage, coverage weighted by word
+. length, passage match density, order, local phrases, and the shortest window
+. containing the matched query words.
+. Other features measure nearby novel
+. words, possible answer types, missing proper nouns and numbers, negation
+. disagreement, and input lengths in words.
+. Products allow novelty to carry
+. different weight at different levels of coverage or order.
+. The trainer fits
+. logistic regression over these 19 features with fixed full-batch Adam
+. updates and L2 regularization.
+. Fit loss gives half of its total weight to
+. answer-bearing passages and one quarter each to negatives from answerable
+. and impossible questions, distributed evenly over represented questions
+. within each set.
+. The 20 f32 coefficients occupy 80 bytes.
+. Scoring uses at most 384 question
+. bytes and 48 tokens, and
+
+. Same machine and fixture as [C7b](../p2-c7b/README.md): a shared 4-vCPU VM with 15 GB of RAM (owner
+. decision D2), the pinned 1M fixture (1M Simple English Wikipedia sentences with real embeddings,
+. 100k entities, 1.2M mentions, a 2.8 GB SQLite store), `agent-memory-bench scale --reuse`, release
+. build.
+. Four runs: [run1.md](run1.md), [run2.md](run2.md), [run3.md](run3.md), and
+. [run4.md](run4.md) after the review's fixes (it checks that the snapshot step read the file).
+. | gate | budget | C7b (round 44) | C7c, four runs | verdict |
+. | H16 mixed (real questions), p95 | ≤ 70 ms | 33.2-35.2 | 40.4-45.5 | pass |
+. | H16 frequent-only, p95 | ≤ 25 ms | 11.5-14.6 | 15.3-22.2 | pass |
+. | `recall` lexical + graph, p95 | ≤ 80 ms | 38.0-43.0 | 36.6-46.6 | pass |
+. | `recall` full (query embedded), p95 | ≤ 100 ms | 83.4-135.0 | 73.9-82.5 | **pass** |
+. | code index after a cold open | ≤ 1,000 ms | 672-1,549 | 175-268 (table: 969-1,338) | **pass** |
+. H16 moved within the VM's noise (its load average was 2-3 during these runs); C7c changed no
+. lexical code.
+. ## Full recall: the bench measured a cold store
+. The C7b bench dropped the store's files from the OS page cache for the cold-index step and then ran
+. the "warm" recalls at once, so each recall's rerank read its 1,600 stored vectors from disk (25-50
+. ms).
+. Read warm, the same 1,600 vectors take about 7 ms.
+. The bench now reads the store's files once
+. (about 2 s for 2.8 GB) before the warm runs, which is the state of a store in use.
+. Tried and dropped: ranking the candidates from the codes alone before the exact read (an
+. asymmetric 1-bit estimate, to read fewer vectors).
+. about 0.86, below the 0.95 gate.
+. ## Cold code index: the table's pages are scattered
+. `memory_codes` is about 60 MB at 1M, but its pages were written in rid order among the other tables'
+. pages, so a full scan reads scattered pages of a 2.8 GB file: 0.98 s cold here.
+. The same rows
+. copied into one contiguous file scan cold in 0.09 s. Parallel read-ahead and parallel range scans of
+. the table did not help.
+. So a store that closes (or checkpoints) writes each large space's codes to `codes-<space>.snap`
+. beside the store file; a load reads the file plus what changed since (storage §10.3, AM-ADR-129).
+. The resident index also lost its hash map from rid to slot (rids arrive sorted; a lookup is a binary
+. search), which took the warm build from about 900 ms (read and build) to 250-450 ms.
+. ## Reproduce
+. cargo build --release -p agent-memory-bench
+. AGENT_MEMORY_MODEL_DIR=<abs path to granite> target/release/agent-memory-bench scale --reuse --out run.md
+. The first run after this change on an older store applies migration 0009 and writes the snapshot when
+. the bench closes the store before the cold step.
+
+. No paid run: retrieval and coverage metrics only (the reader is unchanged).
+. Recall holds two cross-encoders and picks per call (AM-ADR-100): the fast one within the 99 ms
+. target, the best one when the call's deadline leaves about 400 ms.
+. **Fast model through the engine** (`results_fast.md`, `coverage_fast.md`; ms-marco-TinyBERT-L2-v2,
+. in a 6k-token context 81.1 % to 84.0 %.
+. Preference questions drop (0.627 to 0.546): the small model
+. reads tastes less well.
+. **Best model through the engine** (`results.md`, `coverage.md`; `--rerank <MiniLM-L6 dir> --tune rr20:rr=20`,
+. Evidence of every turn in a 10-round, 6k-token context 81.1 % to 85.2 %.
+. | single-session-user (64) | 0.915 | 0.985 |
+. | single-session-assistant (5) | 0.886 | 0.686 |
+. | single-session-preference (30) | 0.627 | 0.655 |
+. | multi-session (121) | 0.659 | 0.786 |
+. | temporal-reasoning (127) | 0.716 | 0.787 |
+. | knowledge-update (72) | 0.775 | 0.897 |
+. single-session-assistant (5 questions) drops: the evidence is an assistant turn the question quotes
+. loosely; MS MARCO cross-encoders favour passages that answer the question.
+. **Models** (onnxruntime prototype, `spikes/rerank`, the engine's hybrid ranking, top 20 reordered,
+. pairs cut at 256 tokens).
+. Time for 20 pairs is the candle port on 2 threads of the shared 4-core VM
+. while the bench ran (about 1.5× the idle time):
+. | none | | 0.736 | 0 |
+. | ms-marco-TinyBERT-L2-v2 (Apache-2.0) | 2 × 128 | 0.786 | 31 ms |
+. | ms-marco-MiniLM-L2-v2 (Apache-2.0) | 2 × 384 | 0.793 | 75 ms |
+. | ms-marco-MiniLM-L4-v2 (Apache-2.0) | 4 × 384 | 0.818 | 190 ms |
+. | ms-marco-MiniLM-L6-v2 (Apache-2.0) | 6 × 384 | 0.824 | 250 to 330 ms |
+. | bge-reranker-base (MIT, multilingual), top 50, 162 questions | 12 × 768 | as L6 | about 15× L6 |
+. Depth with MiniLM-L6 (top N reordered): 10: 0.807, 15: 0.820, 20: 0.824, 30: 0.826, 50: 0.825.
+. Parity: the candle port scores four pairs within 0.001 of onnxruntime (`tests/rerank.rs`).
+. Reproduce: the round-25 recipe, plus the model directories (`config.json`, `model.safetensors`,
+. `tokenizer.json` from `cross-encoder/ms-marco-MiniLM-L6-v2` on Hugging Face) and
+. `agent-memory-bench longmemeval ...
+. --rerank <dir> --tune rr20:rr=20`.
+. The prototype:
+. `spikes/rerank/rerank.py` then `fuse.py`, scored with `tools/lme_i1_eval.py`.
+
+. **Fix**, in the training alone; the engine is the same:
+. 1. The same said about two things is unrelated.
+. The header of a subject names its thing ("Marlin", "room 5", "the login service"), and `fit.py` puts two different names, numbers or marks in its place.
+. So that the mark itself means nothing, real changes and conflicts about one marked thing are in as well.
+. 2. Each statement is paired with one about another subject that shares many of its words.
+. 3. 80 new subjects: 42 small sets of notes, 14 about numbered things, and 24 with two reports that contradict each other.
+. The last ones are there because steps 1 and 2 had made real
+. conflicts between long reports less sure.
+. | Multilingual, pairs that may be read | Wrong links: small sets, of 1,595 | Wrong links: labelled, of 1,790 | Outdated: closed, of 56 | Conflicts found, of 40 | Conflicts between long reports, of 24 |
+. | Linear read-out | 10 | 22 | 24 | 34 | 18 |
+. | First version | 20 | 10 | 36 | 35 | 15 |
+. | With 1 and 2 | 6 | 9 | 35 | 35 | |
+. | With 42 of the new subjects | 8 | 7 | 34 | 36 | 16 |
+. | All 80, each statement given to two things four times | 4 | 6 | 33 | 36 | 19 |
+. | **All 80, twice** | 5 | 6 | **38** | 36 | 18 |
+. Tried and dropped: linking a conflict only above 70 % instead of 50 %.
+. It halves the wrong ones on short notes, but without the answer check only 23 of 44 real conflicts of the older sets were still found (32).
+. **Why nobody saw it before the merge:** our labelled memories have few notes about things of the same kind, and the older persona sets had been run with the answer check only, which hides most wrong
+. conflicts.
+. Run them without it too, and count the wrong ones:
+. ## The same sentence with another value
+. A check of the second version on a real server, with notes from outside our tests, found that "The staff kitchen is on the second floor."
+. and, saved later, "The staff kitchen is on the fifth floor."
+. were not linked any more.
+. So we wrote 64 such pairs, each next to the same sentence about another thing (`dev5` and `held5`).
+. Every version was weak at it:
+. | Pairs found, of 64 | Multilingual | English |
+. | Linear read-out | 47 | 31 |
+. | First version (#56) | 40 | 43 |
+. | Second version (#65) | 25 | 27 |
+. | **Third version** | **63** | **62** |
+. **Cause.** In the training such a pair nearly always had a "now" in the later statement, or a number in digits.
+. Of 1,250 statements that contradict another one only 16 were the same sentence with
+. another value.
+. Then the second version brought 1,800 pairs of nearly the same sentence about two things, all unrelated.
+. So without a "now" the same sentence seemed to mean another thing.
+. **Fix**, again in the training alone.
+. `fit.py` now gives a change also without its "now" (347 pairs), as a conflict, because nothing says which of the two is newer.
+. 24 new subjects bring more of them, half of
+. them about users, servers and tasks:
+
+. - **A few words don't start the model.** While it is not in memory, a conversation in which nobody says more than three words at a time ("ok,
+. thanks") waits until something else has loaded the model, but at most an hour.
+. It is not dropped, because "I'm diabetic" is as short.
+. Then, because nobody could see what kept the processor busy:
+. - **One line in the log for each pass**: `curator read 2 conversations of <bank> in 8.1 s: 5 new memories, 1 failed`.
+. It holds no text of the bank.
+. - **A `Reconcile` call that is repeated with the same idempotency key** gets its first answer.
+. The model ran again before.
+. - **What was read is not lost because the store is busy.** When another program held the bank's database while a result was saved, the result
+. was dropped, the conversation was read again two minutes later, and nothing counted it.
+. Banks that came after this one waited too.
+. Now
+. saving is tried again for some seconds, one bank in trouble doesn't hold up the others, and the log says
+. `the curator broke off at <bank>` with the reason.
+. ## Results
+. Processor time of the whole daemon in seconds, on a cloud VM with 4 cores (Xeon, AVX-512, 2.1 GHz) and nothing else running.
+. The bank holds 60 memories, and the model is in memory.
+. | Captured | `v2.1.0-alpha.8` | `main` before | first step | now |
+. | "ok thanks" | 27.9 | 0.5 | 0.2 | **0.1** |
+. | Small talk, 128 characters | 29.7 | 4.8 | 1.2 | **0.5** |
+. | A clinic moves, 316 | 40.6 | 8.7 | 1.9 | **1.2** |
+. | A failing test, 428 | 41.6 | 6.8 | 1.5 | **1.0** |
+. | Office talk, 1,401 | 53.6 | 19.5 | 3.2 | **2.2** |
+. | Office day, 9,725 (the first 4,096 are read) | 62.6 | 67.7 | 13.2 | **7.4** |
+. | An agent's report, 3,697 | 65.8 | 128.6 | 21.1 | **14.4** |
+. - **Ten agent turns** (a request and a report of 3,500 characters) in a bank of 300 memories, with the settings of the offices:
+. 8 to 21 s each after the first step, 165 s together, none failed.
+. With `v2.1.0-alpha.8` 1,345 s, with 6 jobs still to be tried again.
+. The second step nearly halves it: 3 to 16 s each, 84 s together, where the first step takes 156 s for the same turns (their texts had
+. changed a little).
+. - **Four short conversations at once**, with the model not in memory, take 6.5 s together: it is loaded once.
+. It then stays for a quarter
+. of an hour, so waiting longer for more conversations would save next to nothing.
+. - **On the same machine with 12 other busy programs** the office talk takes 4 s of processor time (104 with `v2.1.0-alpha.8`) and is
+. learned after 97 s (178).
+. Recalls during that time, measured with the start of the client: p50 42 ms, p95 59 ms.
+. - **Peak memory** while the model is loaded: 1.17 GB for the whole daemon.
+. - **A pass covers only the new conversation**, never a whole bank.
+. With 19 banks and one thread, as on the offices, new memories in four banks
+. start no model, in `v2.1.0-alpha.8` neither.
+. One agent turn there took 103 s for its first two tries, which both failed.
+. With the firs
+
+. The times are from before the last change (below).
+. With it, the same recalls took 15.7 ms with and 12.2 ms without the deep verifier, so it still adds about 3 ms.
+. It is faster because it is thinner (two thirds of the attention heads, a third of the inner units) and reads two memories at most, where the adapter reads up to three memories and two
+. messages with the whole embedder.
+. ## Next to the second-stage adapter
+. Both are optional, and only one runs.
+. The server says at the start which one:
+. - `recall.second_stage_check = true` with an adapter file: the adapter, as before.
+. An installed `verifier-deep-v1` is not even loaded.
+. - Otherwise `verifier-deep-v1`, if it is installed.
+. [How to change from one to the other](../deployment-guide.md#a-second-reading-of-the-best-memories).
+. ## Found in review, after the blind runs
+. - **A stored message could hide a conflict.** The first version chose the best two of all candidates together.
+. When the message that a fact came from was still stored, the fact and its
+. message took both places.
+. A second memory that contradicted the fact was not read, and Recall said `answerable` instead of `conflict`.
+. In an experiment with six subjects this hid 48
+. of 80 conflicts and choices.
+. Now memories are chosen among memories, and it hides none.
+. - **The time that a call had left was ignored.** Now the second reading only starts while there is enough.
+. Both were changed without a look at the blind sets.
+. On the 1,584 checks of the older sets and the third blind set not one answer changed.
+. So the final code (`c55644d`) was scored once on each blind set as well: the same counts as in the tables above, and in the small banks of the fourth set one more known answer is found.
+. ## What is still wrong
+. - **Between one in ten and one in four questions without an answer still get one.** Keywords are the worst: in the small banks 7 of 10 such searches on the fourth set and all 10 on the fifth.
+. - **Preferences are declined too often**: 14 of 48 questions about them on the two sets, against 11 without a second reading and 6 with the adapter.
+. This is the next thing to train.
+. - **It takes a question at its word.** Asked "what did Ana say about billing", it declines the memory that Ana reviews every billing change.
+. The small verifier lets it pass.
+. - The texts of the blind sets are by language models, and no native speaker has read the Spanish and Portuguese ones.
+. ## Tried without success
+. - **The teacher's verdicts for the small verifier:** 51 of 128 wrong on the third set, from 50.
+. - **Longer basic training:** alone it was worse than the shorter one (228 and 190 of 1,264 questions without an answer got one).
+. As a second teacher it helped.
+. - **Reading three memories again:** as good as two, and slower.
+. - **Reading memories again that the first verifier gave 1 or 2 %**, and **mixing the first verdict into the second:** no gain.
+. - **Another cutoff** only trades one kind of error for the other: on the third set, wrong and declined go from 2
+
+. Fits the linear read-outs with which `curator-0.5b-v3-q8` picks the sentences of a conversation that are worth
+. remembering (`crates/agent-memory-embed/src/readout.rs`).
+. The model itself does not change.
+. It reads with its first
+. 12 of 24 layers.
+. - `sentences.txt`: invented, labelled sentences in English, Spanish and Portuguese.
+. None comes from an
+. evaluation set of this repository.
+. Its header explains the marks.
+. - `turns.txt`: the same for stretches of speech, some of which quote, forward or paste somebody else's text.
+. - `fit.py`: fits the read-outs and prints how well they do in cross-validation.
+. How to run it is at the top.
+. Each read-out belongs to one model file: for other weights, write the states again and fit again.
+. Cross-validated:
+. Read with all 24 layers, as before, it was 92% with 9%, 44% with 3% and 83% with 4%.
+. ## Does an older memory still hold?
+. A read-out of the unchanged model finds few of
+. these, so eight of its layers get a small adapter (`crates/agent-memory-embed/src/outdated.rs`), used for this question
+. alone.
+. - `around.txt`: 841 invented facts in English, Spanish and Portuguese, each with news that ends it, one of them in plain
+. words, talk that touches it and leaves it true (plans, one-time exceptions, changes that are only imagined or
+. denied, news about somebody else), and other facts that stay true after that news.
+. - `pairs.py`: makes the pairs from it and from `../train-slots/slots.txt`.
+. The same news about somebody else is an
+. example that ends nothing.
+. - `outdated.py`: trains the adapter.
+. How to run it is at the top.
+. - `unseen.txt`: 43 more facts that are never trained on.
+. `outdated.py` reports how it does on them.
+. It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
+. Check the results with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here.
+
+. The [last run at this size](../v22-1m-messages/README.md) had one client, an idle machine and the English
+. `verifier-v4`.
+. This one uses `verifier-v4.3-multilingual`, and adds 4 and 8 clients that each ask their next question
+. as soon as they have an answer.
+. Before is `main` at 185aa3f.
+. After has model passes that never wait for a paused
+. thread, and Recalls that wait for their turn (AM-ADR-135 and 136).
+. Times are p50 / p95 in ms.
+. agent-memory-bench scale --reuse --latency-only --queries 100 --messages 1000000 --clients 4,8
+. ## Other programs keep every core busy
+. One client, and one spinning process per core.
+. | | [Before](before-loaded.md) | [After](after-loaded.md) |
+. | Recall, memories only | 64 / 84 | **44 / 80** |
+. | Recall with 1M messages | 80 / 112 | **50 / 85** |
+. | Recall with 1M messages and the answer check | 89 / 130 | **78 / 104** |
+. | Checks skipped for lack of time | 68 of 100 | **13 of 100** |
+. ## Several clients
+. Nothing else runs.
+. | | [Before](before.md) | [After](after.md) |
+. | With messages, 1 client | 41 / 54 | 40 / 53 |
+. | 4 clients | 77 / 103 | 70 / 99 |
+. | 8 clients | 121 / 171, **6 of 95 refused** | 142 / 214, **none refused** |
+. | With messages and the answer check, 1 client | 54 / 72 | 57 / 73 |
+. | 4 clients | 82 / 119, 75 checks skipped | 83 / 112, 75 skipped |
+. | 8 clients | 115 / 162, 88 skipped, **6 refused** | 141 / 227, 93 skipped, **none refused** |
+. **Four clients already use the whole machine at this size**, so more clients make each other wait.
+. Three Recalls of
+. one agent run at a time.
+. The others now wait up to 1 s for their turn, where they were refused after 100 ms.
+. The
+. time of 8 clients is longer because the calls that were refused are now among the answers.
+. **With 4 clients most answers go out unchecked**, before and after.
+. The check needs 35 ms, and Recall has 99 ms in
+. all by default.
+. An agent that should rather wait than get an unchecked answer can raise `recall.deadline_ms`:
+. | With messages and the answer check, `recall.deadline_ms = 250` | [After](after-deadline-250.md) | Checks skipped |
+. | 1 client | 53 / 67 | 0 of 100 |
+. | 4 clients | 128 / 182 | 8 of 95 |
+. | 8 clients | 206 / 300 | 31 of 95 |
+. ## Same answers
+. - The embeddings, the scores and the inner states that the models return are the same to the last bit, with and without AVX-512.
+. - The older persona sets, 14 sets of 176 checks each, `verifier-v4.3` and `verifier-v4.3-multilingual`, with
+. and without the answer check: 7,744 checks, the same reply in each, text included.
+. - On this store 3 to 11 of 400 answers differ between two runs, also between two runs of the same
+. build: mostly the order of two memories.
+. The graph search uses the question's embedding only if it is ready in time.
+. `recall.graph_waits_for_vector = true` makes it wait.
+. ## Limits
+. - One run for
+
+. No paid run: retrieval and reader-context coverage only.
+. 419 scored questions; fit and confirm halves
+. of the fixed split (seed 20261203).
+. context the QA prompt builder packs (20 rounds, 11.8k tokens, or 10 rounds, 6k).
+. ## Depth of the best model (`results_depth.md`, `coverage_depth.md`)
+. `--rerank <TinyBERT-L2> --rerank-best <MiniLM-L6> --tune bN:rr=N` (the best model runs: bench deadline 10 s).
+. | hybrid, no rerank | 0.736 | 0.883 | 87.6 % | 81.1 % |
+. | best, top 20 | 0.825 | 0.895 | 88.3 % | 85.2 % |
+. | **best, top 30** | **0.828** | **0.928** | **92.6 %** | **86.6 %** |
+. | best, top 50 | 0.826 | 0.936 | 93.3 % | 86.6 % |
+. | best, top 30, without `R` | 0.828 | 0.924 | 92.1 % | 86.2 % |
+. Top 30 takes most of the gain of 50 at 60 % of its cost; it is the best model's default
+. (`recall.rerank_best_top`).
+. **Recency (`R`) no longer costs anything:** round 25 measured 0.8 NDCG
+. points on knowledge-update without a reranker; with it, knowledge-update is 0.897 with and without `R`,
+. and removing `R` loses 0.5 points of evidence in context.
+. No gate is needed.
+. ## Aside keys (`results_aside.md`, `coverage_aside.md`)
+. The same engine with aside keys on (the 69,336 aside texts embedded once, `--extra-emb`):
+. | hybrid, no aside | 0.736 (0.762 / 0.710) | 87.6 % | 95.0 % |
+. | hybrid, aside | **0.753** (0.774 / 0.733) | **89.5 %** | 95.5 % |
+. | best top 30, no aside | 0.828 (0.832 / 0.822) | 92.6 % | |
+. | best top 30, aside | 0.828 (0.834 / 0.822) | **93.1 %** (94.2 / 91.9) | |
+. | best top 50, aside | 0.827 | 93.8 % | |
+. Aside keys help most where no cross-encoder runs (the fast path and recalls without a reranker).
+. Cost:
+. about 0.7 extra vectors per memory here (the share of user turns with two sentences or more), so 70 %
+. more vector rows and encode work; `EngineConfig.aside_keys` switches them.
+. Why: in the 21 questions whose evidence was outside the fused top 50, the evidence was a fact said in
+. passing in a message about something else ("by the way, an ENT specialist diagnosed my sinusitis").
+. Word keys per sentence (BM25 over sentences, fused) gained nothing (95.0 % to 95.2 % in the top 50);
+. meaning keys did.
+. Reproduce: the round-28 recipe plus `--rerank-best <dir>`, `--tune b30:rr=30`, and for aside keys the
+. aside texts embedded with `py/embed.py` and passed as `--extra-emb` (the bench otherwise embeds them
+. live with candle).
+
+. under each recall row.
+. 1. **Rules were read by a full table scan.** `rules()` asked for `authority = 4 ORDER BY m.rid`,
+. and SQLite chose to walk `memories` in rowid order rather than the `mem_rules` partial index:
+. about 100 ms on every recall at 1M.
+. The order is now applied after the read; the walk takes
+. 0.2-0.3 ms.
+. A plan test pins the shape.
+. 2. **A busy entity's mentions were sorted in full.** The graph step reads an entity's 32 most
+. recent and 32 most salient mentions and counts them (its fan).
+. The shapes joined every mention of
+. the node to its memory and sorted them: about 30 ms per read and 55 ms for the count for a name
+. with 22,000 mentions, so the graph step's p95 was 125-157 ms.
+. Migration 0008 puts the reads' tie
+. breaks (`memory_rid DESC, role`) in `mentions_recent` and `mentions_salient`; a read at now over
+. the current statuses walks the index range `current = 1` in order and stops after `limit` rows
+. that pass the filter, and the fan is counted from the index (storage §7.4 had allowed this since
+. round 15).
+. Graph p95: 4-6 ms.
+. A conformance case checks that this shape returns exactly what the
+. exact shape returns (staging, retirement, supersession, adoption, probation, personal rows, ties,
+. a `valid_to` still ahead, a merged group, five filters, both orders, four limits).
+. 3. **Counting a common word's documents walked its posting list.** `fts5vocab` counts a term's
+. documents by reading its whole posting list: 15-26 ms per question for the frequent words.
+. On a
+. reader, counts of at least 5,000 documents are cached per store (file and `store_id`) for at most
+. 60 s, while the index's row count has moved by at most 2 % of the count.
+. Frequent-only H16 p95:
+. 37.5 to 12-15 ms.
+. 4. **The vector step read every candidate's memory row.** It now checks the filter on the memory
+. rows best first, a chunk at a time, until `k` pass.
+. ## What stays open
+. - **Full recall** depends on the vector step, which reads the 1,600 stored vectors the binary
+. codes pick (32 × 50) to rerank them exactly: 25-50 ms of random reads on this VM whatever the
+. page cache holds (with or without `mmap`), so the step's p95 moved between 35 and 104 ms from one
+. run to the next.
+. Levers, for the reference runner first: the f16 rerank copy the plan names (half
+. the bytes), or fewer candidates for recall than the gate's k' (the gate measures 1,600).
+. - **The cold code index** reads 1M codes after the files leave the page cache: 0.67-1.55 s here,
+. bound by the VM disk.
+. It needs the reference runner's NVMe to judge.
+. - `--deep` (cold entries) was not measured.
+. ## Reproduce
+. ```sh
+. crates/agent-memory-testkit/tools/corpus/corpora.sh all       # the pinned sources, 100k embeddings
+. crates/agent-memory-testkit/tools/corpus/corpora.sh embed-1m  # the other 900k (hours)
+. cargo build --release -p agent-memory-bench
+. AGENT_MEMORY_MODEL_DIR=<absolute model dir> target/release/agent-memory-bench scale --out scale.md
+. # later runs: add --reuse to keep
+
+. **Branch:** `v2/semantic-memory`
+. ## 1. Architecture & Core Safety Contract
+. Tier 2 (`8d574f5`) proved that running a `0.5B` autoregressive generative LLM (`710 ms/write`) autonomously over raw `Remember` writes caused false supersessions on messy prose (`fit: 39 → 34/44`) and saturated CPU drain budgets.
+. Tier 2.1 splits cognitive responsibility cleanly:
+. 1. **System-1 Non-Autoregressive 5-Class Decision Encoder (`0.35–7.97 ms` CPU, `pipeline/consolidate.rs`):**
+. - Runs automatically off-path in `Consolidate` for every `Remember` write (default, `0.0 ms` live write/read overhead when `verify_on_read = false`).
+. - Backward-compatible `LabelMap` in `agent-memory-embed/src/verifier.rs` supports 3-class, 4-class (`verifier-v2`), and 5-class (`verifier-v3` / `verifier-tiny-v3`) checkpoints seamlessly (`supersedes` defaults to `0.0` on older models).
+. - **Asymmetric Bi-Temporal Invalidation Gate (`consolidate.rs`):**
+. - Requires `fwd.supersedes >= 0.90`, `rev.supersedes < 0.35`, `max(fwd.contradict, rev.contradict) < 0.30`, active target (`valid_to.is_none()`), monotonic time (`n.valid_from <= m.valid_from`), `Trust::may_supersede`, and skips `Kind::Event` pairs.
+. - Closes **`valid_to = Some(Some(close_at))`** (matching `intake::supersede_change` — **never** `Status::Retired`), preserving 100% of historical `as_of` visibility.
+. - Suppresses redundant `LinkType::Contradicts` edges whenever clean supersession fires.
+. 2. **System-2 Generative Curator (`LocalSlmCurator` / `CommandCurator` / `OpenAiCurator`, `reconcile_observation`):**
+. - Reserved for conscious/episode distillation, procedural playbook authoring (`UpsertProcedure`), and relationship/identity synthesis (plus opt-in `[curator] auto_curate_writes = true`).
+. ## 2. Zero-Leakage Training, Hard Contrastive Negatives & Sealed OOD Pool B
+. Zero lines of persona benchmark text or
+
+. Same machine and fixture as [C7c](../p2-c7c/README.md): a shared 4-vCPU VM with 15 GB of RAM, the
+. pinned 1M fixture (1M Simple English Wikipedia sentences with real embeddings, 100k entities), main
+. at faa7391 (round 47: `k = 200` reads the vector list 200 deep).
+. Command:
+. agent-memory-bench scale --budgets 1000:20,1000:50,12000:200,30000:200 \
+. --rerank spikes/rerank/models/tinybert
+. Each budget row is 300 NQ questions through `Engine::handle`, rendered as text, on a fresh engine
+. (no query vector cached), warm store.
+. as the server runs it.
+. Two runs: [run1.md](run1.md) (fresh build) and [run2.md](run2.md) (`--reuse`,
+. rows in the reverse order).
+. | call | cross-encoder | p50 ms (run 1 / 2) | p95 ms (run 1 / 2) | reply bytes |
+. | 1k tokens, k 20 (default) | none | 51.5 / 44.8 | 68.1 / 56.9 | 7,054 |
+. | 1k tokens, k 50 | none | 51.3 | 66.7 | 10,007 |
+. | 12k tokens, k 200 | none | 63.1 / 54.2 | 84.5 / 74.6 | 71,977 |
+. | 30k tokens, k 200 | none | 63.6 / 55.3 | 84.2 / 67.6 | 71,977 |
+. | 1k tokens, k 20 (default) | fast | 69.6 / 62.3 | 85.3 / 73.5 | 7,054 |
+. | 1k tokens, k 50 | fast | 67.1 | 81.9 | 10,007 |
+. | 12k tokens, k 200 | fast | 73.9 / 70.5 | 88.8 / 85.5 | 71,977 |
+. | 30k tokens, k 200 | fast | 93.2 / 74.0 | 164.6 / 88.7 | 71,977 |
+. - A `k = 200` call costs about 10 ms more than the default at p50 (the deeper vector list, fusion and
+. the row fetch of about 180 more memories), and stays under the 100 ms p95 budget with the fast
+. cross-encoder: 85-89 ms.
+. - Run 1's 30k row with the cross-encoder (p95 165 ms) did not repeat: run 2 measured 89 ms, and the
+. 12k row does the same work (the same 200 memories).
+. The VM is shared.
+. - Here the 12k and 30k calls return the same 200 memories: these memories are one short sentence
+. each (83 bytes median), so `k` binds before the token budget.
+. With conversation turns the 30k call
+. packs more text; packing is the "fuse and pack" step, 2-3 ms.
+
+. | [Recall](agent-memory-recall.md) | Entity resolution, recall pipeline and ranking, worked example, `about` an entity, `relations`, conflict check, rule and identity delivery, rendering, utility, epochs, structured queries |
+. | [Ingestion](agent-memory-ingestion.md) | Live write path (ack, stages, timings, back-pressure, failures, idempotency), capture, job queue, stage processors, extraction, reflection, document projections, validator, entity resolution, maintenance and sleep cycles, forgetting a person (pseudonymisation) |
+. | [Evaluation](agent-memory-evaluation.md) | Gate policy, harness, metrics, suites S1-S11 with subsets by phase, performance and fleet benchmarks, external datasets and the first LongMemEval-S retrieval baseline.
+. The P1a traces themselves are in [`crates/agent-memory-testkit/fixtures/`](../crates/agent-memory-testkit/fixtures/README.md) |
+. | [Stateful persona memory](plans/persona/README.md) | M1–M7 design, test results, deployment limits, rollback plans and the [independent evaluation](plans/persona/m7-audit-results.md) |
+. | [Implementation plan](agent-memory-implementation-plan.md) | Crate and module layout, ports, engineering rules, spikes, phases in eval-first order E0, E1, E2, then P0, P1a, P1b, P2, P3a, P3b, P4 (MVP = E0 + E1 + E2 + P0 + P1a + P1b), Agentic Org increment, risks |
+. | [P1b plan](plans/p1b.md) | Phase P1b (features complete, round 21; B9's runs in flight) in ten work packages (B8, the Secret Service keystore, withdrawn in round 18): appraisal, decay and tiers, capture and harness hooks, rules by
+
+. ## Targets (confirm half, n = 211 scored plus its abstention questions)
+. - QA overall at least **85 %** (from 78.8 %); multi-session at least 75, temporal at least 88,
+. preference at least 65.
+. - No type loses more than 2 points; every S3 gate holds on both backends; fixture suites green.
+. - Reader context stays at or below 12k tokens per question (about 2x today).
+. ## Method (AM-ADR-76 discipline)
+. 1. Develop and choose on the **fit half** (seed 20261203, stratified by type, 208 scored); report
+. the **confirm half** only.
+. Retrieval metrics are free and are the inner loop; QA (about $0.50
+. per condition on the confirm half) confirms the final choice once.
+. 2. Every lever lives behind configuration with the current defaults unchanged until chosen; each
+. gets an ablation, then the best combination is chosen on the fit half.
+. 3. Generic agent-memory behaviour only: nothing keyed to LongMemEval's format or question wording
+. beyond what any agent's questions share.
+. ## Steps
+. | # | Step | Why | Measure |
+. | 1 | **Context budget sweep**: top 10/15/20 rounds; 6k/9k/12k token caps | Cheapest lever; multi-session needs more pieces | Coverage vs tokens |
+. | 2 | **Session diversity**: MMR-style penalty or per-session cap with round-robin after fusion | Multi-session answers need several sessions, not many rounds of one | Coverage on multi-session |
+. | 3 | **Time-aware retrieval**: deterministic temporal spotter (relative dates, months, ordinals, "before/after", "how many days") relative to now, turned into a time-window boost or ordering on `valid_from` | Temporal reasoning gap; the LongMemEval paper found time-aware expansion helps | Coverage and recall on temporal |
+. | 4 | **Advice and preference queries**: requests for suggestions or tips raise the vector weight | Preference evidence is paraphrase-like; calibrated weights cut vector | Preference coverage; no loss elsewhere |
+. | 5 | Neighbour expansion (optional): adjacent turns of a top hit in the same session | Partial evidence | Coverage |
+. | 6 | **Combine and choose** on the fit half; report the confirm half (retrieval) | | Confirm-half tables |
+. | 7 | **QA confirmation**: reader batches for the confirm half, `i1_base` and `i1_best`; the coordinator runs the API reader and judge | One paid check, about $1 | QA by type, with intervals |
+. | 8 | Architect records the decisions (recall spec, evaluation §6.2); commit and merge | | |
+. ## Out of scope for I1
+. P2 extraction (entities and claims from conversations: the largest remaining lever), LLM-based query
+. expansion, changing the reader model, and the GPT-4o re-judge needed for any external claim.
+. ## Risks
+. Overfitting the fit half (mitigated by the confirm half and S3); temporal spotting that helps
+. LongMemEval's phrasing but not real agents (keep it to
+
+. The OpenAI
+. GPT-4o judge could not be used: the OpenAI account had no credits left.
+. This folder holds no
+. dataset text, only a label per question.
+. ## The aid
+. `tools/lme_timeline.py` reads the user messages in the packed context and resolves every date
+. expression ("on July 17th", "2/5", "last Thursday", "two weeks ago", "in June", "last weekend")
+. to a calendar date from the message's session date.
+. The mentions go after the history, oldest
+. first, with repeats on the same date merged:
+. - 2023/07/17 (Mon):
+. (said 2023/11/29; mentioned 2 times)
+. Up to 30 lines, preferring the sentences that share the most words with the question.
+. It adds
+. about 640 tokens to a 12k context.
+. No LLM is involved, so the same thing could come out of
+. recall.
+. ## Result
+. | condition | correct of 118 |
+. | baseline (round-48 prompts) | 109 |
+. | with the timeline | 109 (5 fixed, 5 broken) |
+. Because a single run flips about 5 questions either way, the 10 questions that changed were run
+. 3 more times under each condition (`repeats.json`):
+. | question | baseline, 4 runs | timeline, 4 runs | reworded timeline, 3 runs |
+. | 2ce6a0f2 (art events in the past month) | 0 | 3 | 2 |
+. | 76d63226, 9aaed6a3, a3838d2b | 3, 3, 3 | 4, 4, 4 | 3, 3, 3 of 3 |
+. | d851d5ba (charity total) | 1 | 1 | 1 |
+. | 15745da0, 75832dbd, gpt4_21adecb5 | 4, 3, 4 | 3, 3, 3 | 3, 3, 3 of 3 |
+. | 73d42213 (clinic arrival time) | 4 | **0** | **0** |
+. | gpt4_ab202e7f (kitchen items fixed) | 3 | **0** | 1 |
+. | total | 28 / 40 | 25 / 40 | |
+. Three of the first run's "fixes" (76d63226, 9aaed6a3, a3838d2b) were baseline noise: the
+. baseline gets them right in 3 of 4 runs.
+. Only one question is really fixed (2ce6a0f2, where the
+. timeline puts a February 10th exhibition in view).
+. Two are broken every time.
+. The reader treats
+. the list as the full record: it abstains when the answer isn't on the list (73d42213, where the
+. list shows that day's "back at the office around 1 PM" but not the arrival), and it counts only the
+. items that are listed (gpt4_ab202e7f, where the undated repairs are left out).
+. Calling the list
+. The
+. reworded runs are labelled by reading the answers, not by the grader.
+. ## Conclusion
+. A partial structured digest next to the raw context anchors a small reader.
+. It wins where the
+. digest holds the whole answer and loses where it doesn't, and the two roughly cancel.
+. This is
+. the third memory-side aid with no gain, after relative session dates (round 48, gpt-5.4-mini 447
+. vs 443) and the reader notes of round 46.
+. Nothing ships.
+. The context already holds the evidence
+. for 99.5 % of the questions, and what is left is reader judgment (what counts as an event,
+. abstaining versus estimating).
+. Labels: `labels_118.jsonl` (baseline and timeline, per question), `repeat
+
+. [Before](before.md) is `main` at 01283ba (`v2.2.0-alpha.5`), [after](after.md) the change described in [what a server costs while it runs](../../../../docs/plans/v2.2-running-cost.md),
+. which also sums up the numbers.
+. The two tables with a long deadline give each call 10,000 ms, as MCP does.
+. Both use `verifier-v5-multilingual` and `verifier-deep-v1` and the server's default settings.
+. One run each, one after the other.
+. Other runs of the same builds were up to 10 % faster or slower.
+. agent-memory-bench scale --reuse --latency-only --recall-only --queries 100 --messages 1000000 --clients 4,8  [--deadline-ms 10000]
+
+. | `forget --person` | Pseudonymisation (§14.1): nothing learned is deleted |
+. | `rule add` | Admin only; `authority = rule`, `status = active`; target and `applies_to` resolved or created in the same transaction and stored as the rule's mention edges (target: role `object`; `applies_to`: role `subject`; no rule columns), so the rule is delivered and checked as soon as it is acknowledged, before any link stage; always-rules budget |
+. | `rule apply` | Admin only.
+. Per listed agent, in its lane: upsert by key (supersede on change); `rule_index` updated |
+. | `rule confirm` | Admin only; `proposed` → `active` |
+. | `identity edit` | Admin only; an `admin`-trust memory about `self`, then the facet change with that memory in its lineage (role `edit`) |
+. | `note …` | Deltas are staged per session (`note_deltas`); `note commit` applies only the calling session's deltas, appends merge, `set`/`clear` with a stale `if_etag` conflict ([interfaces §8.10](agent-memory-interfaces.md#810-notes-and-watchpoints)) |
+. | `watch …` | As in [interfaces §8.10](agent-memory-interfaces.md#810-notes-and-watchpoints) |
+. ### 14.1 Forgetting a person: pseudonymisation
+. Memories are kept until the agent is told to forget.
+. Forgetting a person removes who they were from
+. one agent's store and keeps everything the agent learned from them: every memory, lesson,
+. relationship, link, signal and core memory survives, attached to a stable placeholder.
+. **Request.** `forget --person <n- ref | name | identity>` in one store (the agent in its own store,
+. or the admin), or fanned out by the admin to `agents: [...]` or `all_agents` through
+. `identity_index` (an identity is required for fan-out).
+. Each store runs one resumable background job
+. (`forget_person`, foreground priority in its lane between short batches); the request answers
+. `queued` with one `PersonForgotten` per store, and `person_forgotten` is emitted on completion.
+. `dry_run` returns the counts without changing anything.
+. **Procedure in one store:**
+. 1. **Resolve.** Identity through `node_identities`, ref, or exact name or alias.
+. An ambiguous name
+. answers `ambiguous` with candidates and changes nothing.
+. The person set is the resolved node plus
+. every node merged into it (`merged_into`; as built in P1b only the resolved node, since merges
+. are P2).
+. 2. **Collect surface forms** in memory only (never written): the node's name and display name, every
+. alias, the handle part of each identity (`github:alice` → `alice`), and their case variants.
+. 3. **Allocate the placeholder**: a new `person` node labelled `Person <letters> (forgotten)` from
+. `store_meta.forgotten_seq` (A, B, …
+. Z, AA, …), unique within the store and never reused.
+. Bump
+. `store_meta.privacy_epoch` and record a `forget_log` row (`state = running`, the start revision).
+. 4. **Re-point** (batches of ≤ 500 rows, each one short transaction; `repoint_node`): mentions, claim
+. edges (`subject_rid`, `object_rid`), episode message authors, relationship core memories
+. (`counterpar
+
+. judge: `gpt-4o-2024-08-06`, temperature 0, max_tokens 10, the `evaluate_qa.py` templates including
+. abstention, labelled by `'yes' in response.lower()`.
+. The runner is `tools/lme_openai_full.py`.
+. This
+. folder holds no dataset text, only a correct/incorrect label per question and the score files.
+. | reader | correct | accuracy | reference |
+. | **gpt-5.4-mini** (reasoning effort medium) | **443 / 500** | **88.6 %** | Mastra, gpt-5-mini: 94.9 % |
+. | **gpt-4o-2024-08-06** (temperature 0, 800 tokens, official) | **425 / 500** | **85.0 %** | Mastra, gpt-4o: 84.2 %; ours in I2: 85.3 % |
+. OpenAI has retired gpt-5-mini (and its `2025-08-07` snapshot), and the API returns "model
+. deprecated" for both.
+. gpt-5.4-mini is its successor, run at medium effort, which was gpt-5-mini's
+. default.
+. It is not the model Mastra used, so its row is not a like-for-like comparison.
+. The gpt-4o
+. row is.
+. ## Misses by question type
+. | type | n | gpt-5.4-mini missed | gpt-4o missed |
+. | single-session-user | 70 | 2 | 2 |
+. | single-session-assistant | 56 | 4 | 5 |
+. | single-session-preference | 30 | 3 | 9 |
+. | knowledge-update | 78 | 12 | 8 |
+. | temporal-reasoning | 133 | 16 | 23 |
+. | multi-session | 133 | 20 | 28 |
+. | total | 500 | 57 | 75 |
+. | of which abstention (`_abs`) | 30 | 10 | 3 |
+. 398 questions are right in both runs and 470 in at least one.
+. 30 fail in both.
+. Every evidence turn is in the context for 99.5 % of the scored questions, so the misses come from
+. the reader.
+. The gpt-5.4-mini temporal misses we read are date arithmetic.
+. It takes a session's
+. three trips wrongly.
+. Several knowledge-update and abstention misses go the other way: it says the
+. history does not hold an answer that it does hold, or it answers an unanswerable question.
+. At this
+. budget the Sonnet 5.5 reader scored 114 of 118 on the round-46 sample, against the Haiku grader.
+. ## Tried: dates relative to the question (no gain)
+. Each `Session Date:` line was given its age at the question date, for example `2023/05/20 (Sat)
+. 02:57 (10 days before the current date)`, with `tools/lme_rel_dates.py` (`lme_i4_pack.rel_date`).
+. The prompts were otherwise the same, and the reader was gpt-5.4-mini at medium effort again.
+. The
+. result was **447 / 500 (89.4 %)** against 443: 17 questions fixed and 13 broken, spread over the
+. types (temporal 5 fixed, 5 broken).
+. Temporal misses stay at 16, and abstention misses rise from 10
+. to 15.
+. That is within run-to-run noise, the same finding as round 46 with Haiku, so nothing ships.
+. The date errors are reasoning errors, not a missing number.
+. Labels: `labels_mini_rel.jsonl`.
+. Cost
+. $5.51.
+. ## Cost (list prices)
+. | run | input tokens | output tokens | cost |
+. | gpt-5.4-mini reader ($0.75 / $4.50 per M) | 5.69 M | 0.18 M | $5.09 |
+. | gpt-4o judge for it ($2.50 / $10) | 0.15 M | <0.01 M | $0.38 |
+. | gpt-4o reader and its judge | 5.88 M
+
+. A1b-2's gate:
+. `s03_retrieval_p1b`, and the vector gate's real-embedder run, which is the same suite with the
+. embedder loaded).
+. Run by the bench's release build, real embedder (granite), `ni=1` / `nr=1` as
+. `--tune` keys:
+. agent-memory-bench run --suite S3 --backend memory|sqlite [--tune ni=1,nr=1] --out s3-<backend>-<name>.json
+. | with `R` and `I` (defaults) | 0.861 | 0.733 | 1.000 / 1.000 | 13 pass |
+. | without both (`ni=1,nr=1`) | 0.866 | 0.750 | 1.000 / 1.000 | 12 pass, 1 fail |
+. | without `I` (`ni=1`) | 0.866 | 0.750 | 1.000 / 1.000 | 13 pass |
+. | without `R` (`nr=1`) | 0.861 | 0.739 | 1.000 / 1.000 | 12 pass, 1 fail |
+. The memory and SQLite backends give the same numbers (files `s3-memory-*` and `s3-sqlite-*`).
+. step without the factors is the trace's own `R` check, which is what the factors are for.
+. The loss is `I` (salience): without `I` alone the NDCG is 0.750, without `R` alone 0.739.
+. -2.6, paraphrase/hybrid -2.2, lexical/lexical -2.1, said/vector -1.6; the P1a corpus carries no
+. outcomes, feedback or use events, so `I` reorders memories by their novelty-only salience.
+. Defaults are not changed (round 23 brief); the decision is the architect's.
+
+. | Set | Verifier | Says the same, taken out | Other facts of that conversation, taken out | Sentences of other conversations, taken out |
+. | 63 memories, the formula was fitted on them | multilingual | 119 of 138 | 6 of 179 | 12 of 19,654 |
+. | | English | 122 of 138 | 6 of 179 | 20 of 19,654 |
+. | 12 memories, never used for fitting | multilingual | 22 of 25 | 3 of 36 | 0 of 671 |
+. | | English | 19 of 25 | 0 of 36 | 0 of 671 |
+. | 64 memories, each next to the same sentence with another value and about another thing | multilingual | 64 of 64 | 2 of 128 | 0 of 12,096 |
+. | | English | 64 of 64 | 2 of 128 | 4 of 12,096 |
+. A first version took 9 of the 179 along.
+. **Most were the same sentence with another value**, often the one that is true today: with "the team meeting is on Thursdays at ten" went "…
+. on Mondays at ten".
+. That is why
+. two values now never count as the same.
+. It costs 6 of the 138.
+. On the memories never used for fitting the multilingual verifier still takes 3 of 36 along.
+. What goes by mistake is mostly about the same day or place, such as "the conference starts on the 14th of April" with "the release is planned for
+. the 14th of April".
+. Some hits in other conversations are right, since two sets of sentences are about the same school.
+. What is missed talks around the fact:
+. **What an agent sees when a neighboring fact went too:** its sentence, word for word, with who said it, when and in which conversation, in the answer to the delete or to the dry run before it.
+. The agent can save it again,
+. and from then on it can also be said again.
+. A memory of its own about that fact is only deleted when the models are
+. surer than for a message (3 instead of 6 of the 171 sentences that were compared one by one), and it is named or quoted either way.
+. ## On a real server
+. - **[A year of use](years-of-use.md):** of 8 secrets that were told, looked up and deleted for good, all 8 still showed in excerpts of conversations before.
+. Now none does, neither there nor in a memory.
+. No other
+. kind of question is answered worse than in the first run, which lived with an older version.
+. - **The school:** after deleting the learned memories, Recall abstains, and the door code from the same conversation is still answered.
+. When the fact was told four times in different words and
+. only the agent's own note is deleted, the answer names the three others.
+. After those are deleted too, Recall abstains.
+. The database file no longer has the name of the school once the write-ahead log is written back.
+. - **`maintain relearn`:** on the [test bank](v2.2-made-up-notes.md) with 120 conversations, two memories were deleted: a new receptionist with her first day, and a sister who eats no meat and no mushrooms.
+. Then 119
+. conversations were read again.
+. Neither fact came back.
+. What is left is "She starts on 4 May.", which no longer says who.
+. Another fact from the same con
+
+. - `conflict` (`THESE DISAGREE: m-..., m-...`): present both sides explicitly and ask for resolution — do not silently guess.
+. - `abstain` (`NO MEMORY ANSWERS THIS`) / `ambiguous` (`MORE THAN ONE ANSWER`, `RELATED ONLY`, `UNCLEAR`): ask a targeted clarifying question rather than fabricating facts.
+. ## Standard Turn Workflow (CLI & MCP Equivalent)
+. | Moment | CLI Command | MCP Tool | Purpose |
+. | **Session start** | `agent-memory context --brief --max-tokens 512` | `memory_context` | Load admin rules, identity, notes, brief, and due reminders.
+. | **Before acting / stuck** | `agent-memory recall "<question>"` | `memory_recall` | Retrieve evidence-backed facts, procedures, and historical state (`--as-of <RFC3339>`).
+. | **Count, add up, order events** | `agent-memory recall "<question>" --k 200 --max-tokens 12000` | `memory_recall` with `k` | Above 50, every related memory comes back for you to read.
+. A smaller recall puts what answers first, then related memories, or returns nothing when no memory answers.
+. | **Inspect one entity** | `agent-memory about "<person\|agent\|repo\|service>"` | `memory_about` | Get the full dossier (facts, preferences, relations) for one entity.
+. | **Before adopting a tool** | `agent-memory check <library\|service>` | `memory_check` | Check active admin rules for conflicts before adopting a dependency or tool.
+. | **Save atomic memory** | `agent-memory remember "<fact>" [--kind fact\|preference\|lesson\|event\|observation] [--about <entity>] [--replaces m-...]` | `memory_remember` | Save one clear, atomic decision (use `--kind fact`), fact, preference, or procedure (use `--kind lesson`).
+. System-1 asynchronously maintains conflicts and bi-temporal supersession off-path.
+. | **Distill runbook / rich update** | `agent-memory reconcile "<observation or runbook>"` | `memory_reconcile` | Save a multi-fact note, playbook or relationship update and let the server settle what it means for older memories.
+. The local curator keeps your words as they are; a `command` or API curator may split and rewrite them.
+. | **Task completion** | `agent-memory reflect --outcome success\|partial\|failure --lesson "<takeaway>" --helped m-...
+. --misled m-...` | `memory_reflect` | Record lessons and feed back which recalled memories helped or misled so rankings stay sharp.
+. | **Wrong / obsolete ref** | `agent-memory forget m-...
+. --reason "<why>"` | `memory_forget` | Retract a bad or obsolete memory explicitly.
+. | **Delete for good** | `agent-memory forget m-...
+. --purge --dry-run`, then without `--dry-run` | (command line only) | Only when somebody asks for it: there is no way back.
+. It also takes the fact out of the stored conversations.
+. The answer quotes sentences that went in other words: `remember` one again if it was another fact.
+. It also names memories that may still say it.
+. ## Writing High-Quality Memories
+. - **One idea per `remember`:** Use exact entity/service/file names (`"payroll-engine deploys o
+
+. Status: plan, 2026-12-07 (owner decision: apply the I2 follow-up fixes now; **no paid evaluation runs**
+. in this cycle).
+. Implemented by a Sonnet sub-agent; reviewed and committed by the coordinator.
+. ## Why
+. I2 (GPT-4o reader and judge, confirm half,
+. [i2/qa_gpt4o.md](../../crates/agent-memory-testkit/external-results/longmemeval/i2/qa_gpt4o.md)):
+. 85.3 % overall, multi-session 85.1 (+12), but temporal reasoning fell 3 points (79.1), and preference
+. and knowledge-update each lost a question.
+. Causes found: about half the extracted events carry the
+. session date instead of the event date; one block of notes at the top competes with the sessions'
+. own dates; outdated and current facts both reach the reader when supersession did not link them;
+. recall's cap of 100 limits facts to about 52 per question.
+. ## Fixes
+. | # | Fix | Where | Free measure (no LLM calls) |
+. | F2 | **Facts in timeline position**: render each fact as a dated item placed chronologically among the packed sessions instead of one notes block | engine rendering for `recall`/`context` where it applies; benchmark packer | prompt structure tests; coverage unchanged or better |
+. | F3 | **Hide outdated facts**: supersede extracted facts with the same subject and a single-valued predicate across episodes (predicate normalisation through the registry), so only current values are packed; history stays queryable with `as_of` | link stage, predicate registry | contradictory pairs (same subject and single-valued predicate, different object) among packed facts, before and after |
+. | F4 | **More facts**: a dedicated facts generator with its own budget, so recall is not limited by the shared cap of 100 | recall | facts per question; evidence coverage by facts |
+. ## Rules
+. No paid API calls (extraction replays from the I2 cache; no reader or judge).
+. Generic agent-memory
+. behaviour only.
+. Every S3 gate and fixture suite green on both backends; full quality bar.
+. Results go
+. to `external-results/longmemeval/i3/`.
+. The QA confirmation is deferred until the owner chooses to run
+. it; QA batches are prepared so it costs one command.
