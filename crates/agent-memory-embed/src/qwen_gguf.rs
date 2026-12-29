@@ -228,7 +228,7 @@ pub struct QwenGguf {
     gguf: Gguf,
     /// The table of all tokens. Reading needs it only when single rows can't be read from the file.
     tokens: OnceLock<QMatMul>,
-    /// `None` until something is written, and always when the table of all tokens does that work too.
+    /// Empty until something is written, and always when the table of all tokens does that work too.
     lm_head: OnceLock<QMatMul>,
     layers: Vec<OnceLock<Layer>>,
     final_norm: Tensor,
