@@ -61,7 +61,13 @@ pub fn for_render(text: &str) -> String {
     let s = sanitize(text);
     let folded: String = s
         .chars()
-        .map(|c| if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c })
+        .map(|c| {
+            if matches!(c, '\n' | '\r' | '\t' | '\u{2028}' | '\u{2029}') {
+                ' '
+            } else {
+                c
+            }
+        })
         .collect();
     folded.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
@@ -76,6 +82,7 @@ mod tests {
         assert_eq!(sanitize("\u{FF1C}\u{FF1C}\u{FF1C}MEMORY"), "<< <MEMORY");
         assert_eq!(sanitize("x MEMORY>>> y"), "x MEMORY>> > y");
         assert_eq!(for_render("line one\nRULES\tnext"), "line one RULES next");
+        assert_eq!(for_render("one\u{2028}RULES\u{2029}two"), "one RULES two");
         assert!(!for_render("a >>>>>> b").contains(">>>"));
     }
 }

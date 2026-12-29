@@ -1,7 +1,8 @@
 //! Packing and rendering of `recall` (recall §10, interfaces §9): RULES outside the fence, never
 //! dropped; inside the fence CONFLICTS (never dropped), then memories in retrieval or event comparison order
 //! up to `k`, packed greedily within `max_tokens`, whole lines only, grouped for display (FACTS,
-//! EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED), and a last `NOT IN MEMORY` line.
+//! EVENTS, LESSONS, PREFERENCES, STALE, SUSPECT, UNTRUSTED), and a last `NOT IN MEMORY` line;
+//! under the fence what the memories are worth ([`Verdict`]).
 //! The typed result is exactly this selection, whatever `render` is.
 
 use std::collections::HashSet;
@@ -10,6 +11,7 @@ use agent_memory_proto::time::format_day;
 use agent_memory_proto::v1 as wire;
 
 use super::episodes::{preview_chars, Snippet, BUDGET_SHARE, MAX_SNIPPETS, MAX_SNIPPETS_ONELINE, ONELINE_PREVIEW_CHARS};
+use super::verdict::Verdict;
 use crate::model::enums::{Kind, Status, Trust};
 use crate::read::walk::{self, Delivery};
 use crate::render::{memory_line, rule_line, Text, SECTIONS};
@@ -194,6 +196,7 @@ pub fn pack(
     evidence: &[Snippet],
     now: Millis,
     notes: &std::collections::HashMap<MemRid, String>,
+    verdict: Verdict<'_>,
 ) -> Packed {
     pack_with_mode(
         rules,
@@ -207,6 +210,7 @@ pub fn pack(
         evidence,
         now,
         notes,
+        verdict,
         false,
     )
 }
@@ -226,6 +230,7 @@ pub fn pack_with_mode(
     evidence: &[Snippet],
     now: Millis,
     notes: &std::collections::HashMap<MemRid, String>,
+    verdict: Verdict<'_>,
     oneline: bool,
 ) -> Packed {
     // Marks among what can be packed: a memory is never marked older than one the reader cannot see.
@@ -331,6 +336,12 @@ pub fn pack_with_mode(
         out.evidence.push(s);
     }
     used += spent;
+    // The verdict's line takes the room of memories that are only related, or that nothing judged.
+    let found = !ranked.is_empty() || !evidence.is_empty();
+    let above = !(rules.is_empty() && conflicts.is_empty() && reminders.is_empty());
+    let reserved = verdict
+        .line(&verdict.refs(&ranked, &out.evidence), true, above)
+        .map_or(0, |l| cost(&l));
     let mut opened: Vec<&str> = Vec::new();
     for (m, score) in ranked {
         if out.memories.len() >= k {
@@ -356,7 +367,14 @@ pub fn pack_with_mode(
                 c += fence;
             }
         }
-        if used + c > max_tokens {
+        // The best memory stays, unless a message has the answer.
+        let first = out.memories.is_empty() && !(verdict.judged() && !out.evidence.is_empty());
+        let room = if first || verdict.is_about(m.rid) {
+            max_tokens
+        } else {
+            max_tokens.saturating_sub(reserved)
+        };
+        if used + c > room {
             out.truncated = true;
             out.dropped += 1;
             continue;
@@ -368,6 +386,16 @@ pub fn pack_with_mode(
         debug_assert!(SECTIONS.contains(&sec));
         text.line(sec, line);
         out.memories.push((m, score));
+    }
+    let verdict = if out.memories.is_empty() && out.evidence.is_empty() {
+        verdict.without_memories(found)
+    } else {
+        verdict
+    };
+    let refs = verdict.refs(&out.memories, &out.evidence);
+    let others = out.memories.iter().any(|(m, _)| !verdict.is_about(m.rid));
+    if let Some(line) = verdict.line(&refs, others, above).filter(|l| used + cost(l) <= max_tokens) {
+        text.after(line);
     }
     out.text = text.render();
     out.tokens = estimate_tokens(&out.text);
