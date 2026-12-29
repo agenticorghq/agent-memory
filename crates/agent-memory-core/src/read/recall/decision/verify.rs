@@ -27,7 +27,7 @@ use crate::text::fts;
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
 /// Memories that the larger model reads again, and the `support` that the first reading must leave them.
-const READ_AGAIN: usize = 3;
+const READ_AGAIN: usize = 2;
 const READ_AGAIN_FLOOR: f32 = 0.05;
 /// Minimum calibrated `support` probability for a concatenated 2-hop bridge pair (kept stricter
 /// than single-memory support so partner attributes do not false-transfer onto the anchor).

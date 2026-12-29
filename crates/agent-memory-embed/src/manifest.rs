@@ -155,13 +155,13 @@ pub const VERIFIER_DEEP_V1: Manifest = Manifest {
     files: &[
         ModelFile {
             name: "config.json",
-            size: 1_469,
-            blake3: "99d0eb44226fe66c436e285b5c1d90d98d6e5b89ff156c09f81bef5937bd2256",
+            size: 1_497,
+            blake3: "73a39aec52cea5301b800b9412f76bdcc8e19d53146dd1c8454417a90561b248",
         },
         ModelFile {
             name: WEIGHTS,
-            size: 57_267_716,
-            blake3: "59a1a5e54c2d25e5cc9732ac034840176772293358c7119324058c5a1a855579",
+            size: 24_237_532,
+            blake3: "70a0a1fc1fb10e983da80dcb92f12b4b10e276b30552cce59f13e447d016dce6",
         },
     ],
     cls_id: GRANITE_R2.cls_id,

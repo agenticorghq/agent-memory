@@ -113,14 +113,9 @@ fn without_a_second_model_the_first_reading_stays() {
 }
 
 #[test]
-fn only_the_three_best_are_read_again_and_nothing_hopeless() {
-    let (status, first, read) = ask(&[
-        "first 0.9, second 0.1",
-        "first 0.8, second 0.1",
-        "first 0.7, second 0.1",
-        "first 0.6, second 0.9",
-    ]);
-    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![3]));
+fn only_the_two_best_are_read_again_and_nothing_hopeless() {
+    let (status, first, read) = ask(&["first 0.9, second 0.1", "first 0.8, second 0.1", "first 0.7, second 0.9"]);
+    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![2]));
     let (status, first, read) = ask(&["first 0.01, second 0.9"]);
     assert_eq!((status.as_str(), first, read), ("abstain", None, vec![]));
 }
