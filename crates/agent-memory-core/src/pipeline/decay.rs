@@ -322,9 +322,13 @@ pub fn replay_agent(engine: &Engine, agent: &AgentId) -> Result<super::replay::R
     if batch == 0 {
         return Ok(Default::default());
     }
-    let space = engine.embedder().map(|e| e.space().space_name());
+    let spec = engine.embedder().map(|e| e.space().clone());
     let now = engine.now();
     let (r, _) = engine.lanes.submit(agent, store, Priority::Maintenance, move |txn| {
+        let space = match spec.as_ref() {
+            Some(s) => s.find_space(&txn.spaces()?, false).map(|x| x.name.clone()),
+            None => None,
+        };
         super::replay::step(txn, space.as_deref(), batch, now)
     })?;
     Ok(r)

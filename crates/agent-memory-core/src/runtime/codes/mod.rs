@@ -495,8 +495,12 @@ impl crate::Engine {
             return Ok(Knn::Unavailable("vector_unavailable"));
         };
         let txn = store.read()?;
+        let spaces = txn.spaces()?;
+        let Some(space) = e.space().find_space(&spaces, false) else {
+            return Ok(Knn::Unavailable("vector_unavailable"));
+        };
         let q = VectorQuery {
-            space: &e.space().space_name(),
+            space: &space.name,
             vector: &v,
             k,
             filter: f,

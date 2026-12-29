@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use agent_memory_core::model::enums::Kind;
+use agent_memory_core::model::{enums::Kind, identity::Facet};
 use agent_memory_core::pipeline::{distill, due::Due, PipelineControl};
 use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, SeqIds, VirtualClock};
 use agent_memory_core::proto::v1::*;
@@ -497,4 +497,116 @@ fn a_result_that_cannot_be_saved_does_not_keep_others_waiting() {
     clock.advance(120_000).unwrap();
     assert_eq!(rounds(), [(both[0].clone(), 1, 0, false)]);
     assert_eq!(curator.asked.load(Ordering::Relaxed), 5);
+}
+
+/// Proposes both a relationship update and an identity trait grounded in the incoming observation.
+struct CoreCurator;
+
+impl MemoryCurator for CoreCurator {
+    fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String> {
+        Ok(vec![
+            CuratorAction::UpdateRelationship {
+                counterpart: PERSON.into(),
+                summary: "Prefers short status updates.".into(),
+                lineage_refs: vec!["NEW".into()],
+            },
+            CuratorAction::ProposeIdentity {
+                facet: Facet::Style,
+                text: "Checks session provenance before answering.".into(),
+                lineage_refs: vec!["NEW".into()],
+            },
+        ])
+    }
+}
+
+fn call_with_session<I: Message, O: Message + Default>(engine: &Engine, session_id: Option<&str>, method: &str, input: I) -> O {
+    let meta = RequestMeta {
+        agent: A.into(),
+        render: Some(Render::Text as i32),
+        session: session_id.map(|id| Session {
+            id: id.into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut b = Vec::new();
+    prost::encoding::message::encode(1, &meta, &mut b);
+    prost::encoding::message::encode(2, &input, &mut b);
+    let r = engine.handle(&Caller::agent(A, "dev_d"), method, &b);
+    assert!(r.ok(), "{method}: {:?}", r.raw().error);
+    O::decode(r.raw().data.unwrap_or_default().as_slice()).unwrap()
+}
+
+fn memory_session(engine: &Engine, needle: &str) -> Option<String> {
+    let all = Listing {
+        show: Show::All,
+        limit: 50,
+        ..Default::default()
+    };
+    let (rows, ..) = engine.inspect(A).unwrap().list(&all).unwrap();
+    rows.into_iter()
+        .find(|row| row.memory.text.contains(needle))
+        .unwrap_or_else(|| panic!("missing memory containing {needle:?}"))
+        .memory
+        .session
+}
+
+#[test]
+fn relationship_and_identity_memories_keep_their_session() {
+    const REL: &str = "Prefers short status updates.";
+    const ID: &str = "Checks session provenance before answering.";
+
+    // 1. From Reconcile with a session.
+    let eng = engine(Arc::new(CoreCurator));
+    let out: ReconcileOutput = call_with_session(
+        &eng,
+        Some("s_reconcile"),
+        "Reconcile",
+        ReconcileInput {
+            text: "Marguerite asked for short status updates.".into(),
+            ..Default::default()
+        },
+    );
+    assert_eq!((out.relationships_updated, out.identity_proposed), (1, 1));
+    assert_eq!(memory_session(&eng, REL).as_deref(), Some("s_reconcile"));
+    assert_eq!(memory_session(&eng, ID).as_deref(), Some("s_reconcile"));
+
+    // 2. From a captured conversation learned in the background.
+    let eng = engine(Arc::new(CoreCurator));
+    let _: CaptureOutput = call_with_session(
+        &eng,
+        Some("s_capture"),
+        "Capture",
+        CaptureInput {
+            events: vec![CaptureEvent {
+                at: None,
+                event: Some(capture_event::Event::Episode(EpisodeEvent {
+                    messages: vec![said("user", "Marguerite asked for short status updates.")],
+                })),
+            }],
+            hook: None,
+        },
+    );
+    distill::distill_pending(&eng, &A.to_string()).unwrap();
+    assert_eq!(memory_session(&eng, REL).as_deref(), Some("s_capture"));
+    assert_eq!(memory_session(&eng, ID).as_deref(), Some("s_capture"));
+
+    // 3. Memories written without a session (as before this change) keep working.
+    let eng = engine(Arc::new(CoreCurator));
+    let out: ReconcileOutput = call_with_session(
+        &eng,
+        None,
+        "Reconcile",
+        ReconcileInput {
+            text: "Marguerite asked for short status updates.".into(),
+            ..Default::default()
+        },
+    );
+    assert_eq!((out.relationships_updated, out.identity_proposed), (1, 1));
+    assert_eq!(memory_session(&eng, REL), None);
+    assert_eq!(memory_session(&eng, ID), None);
+    let ctx: ContextOutput = call_with_session(&eng, None, "Context", ContextInput::default());
+    let pinned = ctx.pinned.unwrap().text.unwrap_or_default();
+    assert!(pinned.contains(PERSON), "{pinned}");
+    assert!(pinned.contains(ID), "{pinned}");
 }

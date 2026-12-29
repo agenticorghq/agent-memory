@@ -1,0 +1,14 @@
+Agent Memory
+Copyright 2026 Ellosoft
+
+This product includes software and derived numeric parameters built from
+third-party works under permissive licences:
+
+1. Embedding code centre (`crates/agent-memory-embed/model/granite-r2.center.f32`)
+   Derived as the 384-dimensional mean embedding vector of 20,000 sentences
+   sampled from English Wikinews (`enwikinews-latest-pages-articles.xml.bz2`,
+   2026-12-01), which is licensed under the Creative Commons Attribution 2.5
+   Generic licence (CC BY 2.5):
+   https://creativecommons.org/licenses/by/2.5/
+   Original source: https://en.wikinews.org/ (Wikimedia Foundation).
+   No text from Wikinews is included in this repository or in any binary.
