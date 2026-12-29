@@ -61,4 +61,4 @@ also parts that **are not built yet**, for example Postgres as a second storage,
 operations, and an identity that an agent forms from its own reflections. The
 [persona milestones](docs/plans/persona/README.md) hold earlier designs, results and tests.
 
-Licence: Apache-2.0 ([LICENSE](LICENSE)).
+Licence: Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).

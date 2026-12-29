@@ -166,8 +166,8 @@ unload_after_minutes = 15    # Load for the first conversation or saved fact it 
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
 
-What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): about 1 s of processor
-time for a short one and 3 to 16 s for a long agent turn, on one thread that lets other programs go first (Linux). The log has a line for
+What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): `0.4` to `1.1 s` of processor
+time for a short talk, about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls), and about `0.9 s` to load the curator after an idle unload (peak ~`709 MiB` while learning), on one thread that lets other programs go first (Linux). The log has a line for
 each pass, with the bank, the number of conversations and the time.
 Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 
@@ -295,8 +295,8 @@ control group, so with `CPUWeight` that thread steps back for Recall, but not fo
 
 An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
 same time, the check of an answer starts only if less than about 215 ms have passed. Otherwise, or when the verifier
-stays busy with other calls for a third of the time left (100 ms at most), Recall answers without it, and says
-`answer_unchecked` in `meta.warnings` and `verifier_late` in `meta.degraded`. For fewer unchecked answers, which then come later:
+stays busy with other calls for a third of the time left (100 ms at most), Recall answers without it, says
+`answer_unchecked` in `meta.warnings` and `verifier_late` in `meta.degraded`, and ends text replies with `NOT CHECKED`. For fewer unchecked answers, which then come later:
 
 ```toml
 [recall]
@@ -384,7 +384,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 
 ### 5.2 Going back (rollback)
 
-Because `v2.1.0-alpha.8` through `v2.2.0-alpha.5` share the same on-disk SQLite schema, rolling back the binary is straightforward:
+Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks also keep their stored embedding code centre across upgrades and downgrades with zero re-encoding; a brand-new bank created on `main`/v1 uses the Wikinews centre and will re-encode if rolled back to `v2.2.0-alpha.5` or earlier):
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.
@@ -416,8 +416,8 @@ agent-memoryd maintain relearn --agent-id <id> --dry-run   # counts, changes not
 agent-memoryd maintain relearn --agent-id <id>
 ```
 
-It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: about 1 s of processor time for a
-short talk and 3 to 16 s for a long agent turn. Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
+It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: `0.4` to `1.1 s` of processor time for a
+short talk and about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls). Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
 earlier state back, except where something has changed since. Don't delete conversations or closed memories before you run it: it needs both.
 
 ---
@@ -452,7 +452,7 @@ agent-memoryd setup --harness claude-code
 # OpenAI Codex (writes ~/.codex/config.toml notify hook)
 agent-memoryd setup --harness codex
 ```
-Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. It also closes older facts that a conversation ends without repeating them ("he left the bakery"). Other curators write facts, procedures and relationships themselves.
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word (keeping the speaker's `author` name when a host sends one, shown as `(said by <name>)` in Recall). Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact, and tool calls (`[tool_use ...]`) and tool results are skipped during distillation; all of them stay in the stored episode and can still be searched. The curator also closes older facts that a conversation ends without repeating them ("he left the bakery") and settles plain conflicting facts from the same speaker when the verifier is sure they disagree. Other curators write facts, procedures and relationships themselves.
 
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:
