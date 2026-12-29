@@ -484,7 +484,8 @@ fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
             .unwrap();
     };
 
-    // 1. Create an existing bank under the old centre and encode one memory.
+    // 1. Create an existing bank under the old centre and encode a multi-sentence memory (exercising
+    // both the main space and its `#aside` space).
     let existing_mem = {
         let engine = open(old_embedder.clone());
         let r = call_engine(
@@ -498,7 +499,7 @@ fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
             &engine,
             &Caller::agent("agt_old", "dev_agt_old"),
             "Remember",
-            json!({"meta": {"agent": "agt_old"}, "input": {"text": "The lighthouse lens rotates every twelve seconds"}}),
+            json!({"meta": {"agent": "agt_old"}, "input": {"text": "The lighthouse lens rotates every twelve seconds. By the way, the keeper stores spare kerosene lanterns in the cellar."}}),
         );
         assert!(r["error"].is_null(), "{r}");
         drain_agent(&engine, "agt_old");
@@ -508,7 +509,8 @@ fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
     // 2. Reopen the same data root with the new centre (simulating an upgrade).
     let added_mem = {
         let engine = open(new_embedder.clone());
-        // Pre-existing memory is found via vector-only recall without rewriting stored data.
+        // Pre-existing memory is found via vector-only recall (both main and `#aside`) without
+        // rewriting stored data.
         let r = call_engine(
             &engine,
             &Caller::agent("agt_old", "dev_agt_old"),
@@ -518,18 +520,19 @@ fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
         assert!(r["error"].is_null(), "{r}");
         assert_eq!(r["data"]["memories"][0]["ref"].as_str(), Some(existing_mem.as_str()), "{r}");
 
-        // New memory in the existing bank reuses the old space (no second space created).
+        // New multi-sentence memory in the existing bank reuses the old main + `#aside` pair
+        // (no second pair created).
         let r = call_engine(
             &engine,
             &Caller::agent("agt_old", "dev_agt_old"),
             "Remember",
-            json!({"meta": {"agent": "agt_old"}, "input": {"text": "Harbor foghorn sounds twice at dusk"}}),
+            json!({"meta": {"agent": "agt_old"}, "input": {"text": "Harbor foghorn sounds twice at dusk. Also, the ferry dock repairs finish on Thursday."}}),
         );
         assert!(r["error"].is_null(), "{r}");
         let added_mem = r["data"]["written"][0]["ref"].as_str().unwrap().to_string();
         drain_agent(&engine, "agt_old");
 
-        // A brand-new bank created after the upgrade gets the new centre.
+        // A brand-new bank created after the upgrade gets the new centre for both main and `#aside`.
         let r = call_engine(
             &engine,
             &Caller::admin("adm"),
@@ -541,37 +544,47 @@ fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
             &engine,
             &Caller::agent("agt_new", "dev_agt_new"),
             "Remember",
-            json!({"meta": {"agent": "agt_new"}, "input": {"text": "Tide charts are posted near the pier"}}),
+            json!({"meta": {"agent": "agt_new"}, "input": {"text": "Tide charts are posted near the pier. Incidentally, the harbormaster opens at seven."}}),
         );
         assert!(r["error"].is_null(), "{r}");
         drain_agent(&engine, "agt_new");
 
-        // Verify spaces on both banks directly.
+        // Verify single main + `#aside` space pair on both banks directly.
+        let old_aside_name = format!("{old_space_name}{}", agent_memory_core::model::vectors::ASIDE_SUFFIX);
         let old_store = engine.store("agt_old").unwrap().unwrap();
-        let old_spaces = old_store.read().unwrap().spaces().unwrap();
-        assert_eq!(old_spaces.len(), 1, "existing bank keeps a single space: {old_spaces:?}");
+        let mut old_spaces = old_store.read().unwrap().spaces().unwrap();
+        old_spaces.sort_by(|a, b| a.name.cmp(&b.name));
+        assert_eq!(old_spaces.len(), 2, "existing bank keeps a single main+#aside pair: {old_spaces:?}");
         assert_eq!(old_spaces[0].name, old_space_name);
         assert_eq!(old_spaces[0].code_center, old_center);
+        assert_eq!(old_spaces[1].name, old_aside_name);
+        assert_eq!(old_spaces[1].code_center, old_center);
 
+        let new_aside_name = format!("{new_space_name}{}", agent_memory_core::model::vectors::ASIDE_SUFFIX);
         let new_store = engine.store("agt_new").unwrap().unwrap();
-        let new_spaces = new_store.read().unwrap().spaces().unwrap();
-        assert_eq!(new_spaces.len(), 1, "new bank uses new space: {new_spaces:?}");
+        let mut new_spaces = new_store.read().unwrap().spaces().unwrap();
+        new_spaces.sort_by(|a, b| a.name.cmp(&b.name));
+        assert_eq!(new_spaces.len(), 2, "new bank uses new main+#aside pair: {new_spaces:?}");
         assert_eq!(new_spaces[0].name, new_space_name);
         assert_eq!(new_spaces[0].code_center, new_center);
+        assert_eq!(new_spaces[1].name, new_aside_name);
+        assert_eq!(new_spaces[1].code_center, new_center);
         added_mem
     };
 
     // 3. Reopen under the old centre (simulating downgrade): existing bank finds both pre-upgrade
-    // and post-upgrade memories via vector-only recall.
+    // and post-upgrade memories (including `#aside`) via vector-only recall.
     {
         let engine = open(old_embedder);
-        let r = call_engine(
-            &engine,
-            &Caller::agent("agt_old", "dev_agt_old"),
-            "Recall",
-            json!({"meta": {"agent": "agt_old"}, "input": {"query": "harbor foghorn dusk", "k": 1}}),
-        );
-        assert!(r["error"].is_null(), "{r}");
-        assert_eq!(r["data"]["memories"][0]["ref"].as_str(), Some(added_mem.as_str()), "{r}");
+        for query in ["harbor foghorn dusk", "ferry dock repairs finish Thursday"] {
+            let r = call_engine(
+                &engine,
+                &Caller::agent("agt_old", "dev_agt_old"),
+                "Recall",
+                json!({"meta": {"agent": "agt_old"}, "input": {"query": query, "k": 1}}),
+            );
+            assert!(r["error"].is_null(), "{query}: {r}");
+            assert_eq!(r["data"]["memories"][0]["ref"].as_str(), Some(added_mem.as_str()), "{query}: {r}");
+        }
     }
 }

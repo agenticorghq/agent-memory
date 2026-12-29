@@ -206,11 +206,6 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         .collect())
 }
 
-/// The aside space of the active space (`<space>#aside`, recall §3.1): same model, its own codes.
-pub fn aside_space_name(spec: &EmbeddingSpaceSpec) -> String {
-    format!("{}{}", spec.space_name(), crate::model::vectors::ASIDE_SUFFIX)
-}
-
 fn put_space_with_center(
     txn: &mut dyn WriteTxn,
     spec: &EmbeddingSpaceSpec,
@@ -236,7 +231,8 @@ fn put_space_with_center(
 }
 
 /// Resolves the bank's active main space for `spec` (reusing any existing space of the same model
-/// and its stored `code_center`), creating a new space with `spec`'s centre on first use.
+/// and its stored `code_center`), matching an existing `#aside` space's base name and centre when
+/// only `#aside` is present, or creating a new space with `spec`'s centre on first use.
 fn resolve_or_create_main_space(
     txn: &mut dyn WriteTxn,
     spec: &EmbeddingSpaceSpec,
@@ -246,9 +242,17 @@ fn resolve_or_create_main_space(
     if let Some(existing) = spec.find_space(&spaces, false) {
         return Ok((existing.id, existing.name.clone(), existing.code_center.clone()));
     }
-    let name = spec.space_name();
-    let id = put_space_with_center(txn, spec, name.clone(), &spec.code_center, now)?;
-    Ok((id, name, spec.code_center.clone()))
+    let (name, center) = match spec.find_space(&spaces, true).and_then(|aside| {
+        aside
+            .name
+            .strip_suffix(crate::model::vectors::ASIDE_SUFFIX)
+            .map(|base| (base.to_string(), aside.code_center.clone()))
+    }) {
+        Some(pair) => pair,
+        None => (spec.space_name(), spec.code_center.clone()),
+    };
+    let id = put_space_with_center(txn, spec, name.clone(), &center, now)?;
+    Ok((id, name, center))
 }
 
 /// Resolves the bank's active `#aside` space for `spec`, matching the main space's name and centre
