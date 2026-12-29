@@ -76,12 +76,14 @@
   agent turn, from 60 to 129, and about 1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
   after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly reading: each sentence once alone and once in its place.
-- **Release `v2.2.0-alpha.3` (`main`):** bundles four major improvements since `v2.2.0-alpha.2` plus full Rust 1.99 workspace Clippy hygiene (`T-A1238`):
+- **Release `v2.2.0-alpha.4` (`main`):** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
+  best memories again before Recall answers (#71). It takes the same verifiers as `v2.2.0-alpha.3`, and needs no migration of data.
+- **Release `v2.2.0-alpha.3`:** bundles four major improvements since `v2.2.0-alpha.2` plus full Rust 1.99 workspace Clippy hygiene (`T-A1238`):
   - **Token-efficient episode recall (`T-A965`):** base64 data-URI elision, `--oneline`/`--sketch` output modes, automatic exchange framing, and block-type balancing.
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts, plus neighbor pruning under `auto_curate_writes = true`. Since then off by default, because of its cost (`[curator] check_saved_facts`).
-- **Next:** `v2.2.0-alpha.4`, with the check of saved facts off by default and `verifier-deep-v1` (24 MB, goes into `models-v2.2-alpha`), for the offices. Then try `verifier-deep-v1` on one office that uses the adapter today, with time and memory before and after, and keep only one of the two. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it, so a later version needs a new one (score each finished candidate on a blind set once, and don't read its texts).
+- **Next:** publish `v2.2.0-alpha.4` and add `verifier-deep-v1.tar` (24 MB) to `models-v2.2-alpha`. Then try `verifier-deep-v1` on one office that uses the adapter today, with time and memory before and after, and keep only one of the two. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it, so a later version needs a new one (score each finished candidate on a blind set once, and don't read its texts).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
