@@ -1190,7 +1190,7 @@ MEMORY>>>
   | Line | `answer_status` |
   | --- | --- |
   | `ANSWERED BY <refs>` | `answerable`: the verifier found the answer in these. The other memories are related. |
-  | `MATCHED BY WORDS` | `answerable`: keywords, not a question. At least one memory has all of them, and nothing judged it. Keywords of which memory has only some are judged like a question. |
+  | `MATCHED BY WORDS` | `answerable`: keywords, not a question. At least one memory has all of them, and nothing judged it. When a memory has two or more of them, but none has all, they are judged like a question. |
   | `THESE DISAGREE: <refs>` | `conflict` |
   | `MORE THAN ONE ANSWER: <refs>`, `RELATED ONLY` | `ambiguous`, with memories |
   | `UNCLEAR` | `ambiguous`: a name fits more than one, and no memory is shown |

@@ -453,8 +453,9 @@ fn memories_that_match_keywords_are_not_called_an_answer() {
         assert_eq!(out.answer_status.as_deref(), Some("answerable"));
         assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{query}: {}", out.text);
     }
-    // With only one of the two words in memory, the verifier judges the keywords like a question.
-    assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
+    // With only two of the three words in a memory, the verifier judges the keywords like a question.
+    assert!(verdict(&bank.ask("Porto office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
+    assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
     // On a server that doesn't check, the words alone decide.
     let unchecked = Bank::new(false);
     unchecked.save("The office plants need water.", MemoryKind::Fact);

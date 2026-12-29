@@ -3,14 +3,14 @@ use super::*;
 /// When a label matches a memory by its words.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Words {
-    /// A memory or message has all of them. If the closest one has only some, the verifier judges the label.
+    /// A memory or message has all of them. If the closest one has at least two, but not all, the verifier judges the label.
     All,
     /// One has two of them, or the only one: the guess when no verifier runs.
     Two,
 }
 
-/// Matches a label by its words. `None`: it has to be judged by its meaning, because the closest candidate has only
-/// some of its words, or because a phrase of at least [`PHRASE_TERMS`] content terms has too few of them anywhere.
+/// Matches a label by its words. `None`: it has to be judged by its meaning, because the closest candidate has two
+/// of its words, but not all, or because a phrase of at least [`PHRASE_TERMS`] content terms has too few of them anywhere.
 pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], words: Words, operator: &mut Operator) -> Option<Choice> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
@@ -40,7 +40,7 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
         .filter(|(_, s)| shared(content_terms(&s.text)).is_some())
         .map(|(i, _)| i)
         .collect();
-    if words == Words::All && (1..q_terms.len()).contains(&closest) {
+    if words == Words::All && (needed..q_terms.len()).contains(&closest) {
         return None;
     }
     if mems.is_empty() && snips.is_empty() {
