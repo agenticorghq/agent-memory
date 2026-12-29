@@ -243,6 +243,21 @@ agent-memoryd maintain requeue --agent-id <id>
 They are read one after the other in the background, on the same single thread. What they teach counts from the day it was said, so it does not close
 anything that was saved since. Dead jobs are deleted after 30 days.
 
+### After an update: memories that nobody said
+
+Up to `v2.1.0-alpha.8` the local curator wrote what it learned from conversations in its own words. It made up entries such as "Procedure: Upsert-procedure. Steps: …"
+and closed true memories in favor of them ([why](plans/v2.2-made-up-notes.md)). Such a server takes them back per agent, or with `--all`:
+
+```sh
+agent-memoryd maintain backup --agent-id <id>              # a copy first
+agent-memoryd maintain relearn --agent-id <id> --dry-run   # counts, changes nothing
+agent-memoryd maintain relearn --agent-id <id>
+```
+
+It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: about 1 s of processor time for a
+short talk and 3 to 16 s for a long agent turn. Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
+earlier state back, except where something has changed since. Don't delete conversations or closed memories before you run it: it needs both.
+
 ### Many clients on one agent
 
 An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the

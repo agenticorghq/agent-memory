@@ -388,7 +388,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | `tls rotate` | Rotate the server's TLS key | yes | admin | P1a |
 | `ui login` | One-time login code and URL for the browser UI ([access §6.9](agent-memory-access.md#69-http-clients-and-browser-sessions)) | yes | admin | P3b |
 | `model list\|install\|use\|gc` | Embedding models: download, offline install, switch, clean up | yes | admin | P1a |
-| `maintain <job>` | `check`, `reindex`, `vacuum`, `purge`, `reembed`, `consolidate`, `retention`, `backup`, `requeue` | yes | admin | P1a+ |
+| `maintain <job>` | `check`, `reindex`, `vacuum`, `purge`, `reembed`, `consolidate`, `retention`, `backup`, `requeue`, `relearn`, `relearn-undo` (with `--dry-run` these two only count) | yes | admin | P1a+ |
 | `admin search` | Fan-out search across agents (labelled results) | no | admin | P3b |
 | `extract claim\|renew\|submit\|fail` | Worker protocol (§8.17) | yes | admin | P2 |
 | `ingest manifests` | Day-0 workspace manifest indexer | yes | admin | P3b |

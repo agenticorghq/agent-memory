@@ -827,6 +827,7 @@ yields the lane between batches.
 | `forget_person` | On request, resumable | Pseudonymisation of one person in this store (§14.1) |
 | `reembed` | After a model change | Fill the building space, then switch atomically ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model-upgrades-and-re-embedding)) |
 | `check`, `reindex`, `vacuum`, `backup`, `anchors`, `requeue` | On demand (`maintain`) | Integrity, rebuild derived indexes, compaction, `VACUUM INTO`, re-hash file anchors, retry dead jobs |
+| `relearn`, `relearn-undo` | On demand (`maintain`) | Take back what a small local curator wrote itself and read the conversations again ([why](plans/v2.2-made-up-notes.md)); the way back |
 
 **As built in P1b** (round 21): the server's scheduler runs the sleep cycle every 30 minutes for the
 stores used in the last day and once a day for every store (no idle trigger yet); a cycle runs the

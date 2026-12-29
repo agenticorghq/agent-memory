@@ -3,8 +3,9 @@
 //!
 //! Jobs: `check` (integrity), `reindex` (rebuild the derived indexes; the result equals a fresh
 //! build), `vacuum`, `purge` (the hourly purge on demand), `backup` (a consistent copy under the
-//! backup directory), `requeue` (dead jobs run again) and `checkpoint`. The admin runs them; each
-//! agent's report is one line.
+//! backup directory), `requeue` (dead jobs run again), `checkpoint`, and `relearn` with `relearn-undo`
+//! ([`super::relearn`]; these two count without changing anything in a dry run). The admin runs them;
+//! each agent's report is one line.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
@@ -24,7 +25,17 @@ const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 24 * HOUR_MS;
 
 /// The jobs `maintain` runs.
-pub const JOBS: &[&str] = &["check", "reindex", "vacuum", "purge", "backup", "requeue", "checkpoint"];
+pub const JOBS: &[&str] = &[
+    "check",
+    "reindex",
+    "vacuum",
+    "purge",
+    "backup",
+    "requeue",
+    "checkpoint",
+    "relearn",
+    "relearn-undo",
+];
 
 pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: MaintainInput = decode_input(input)?;
@@ -39,7 +50,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     };
     let mut report = String::new();
     for a in &agents {
-        let line = match run_job(ctx.engine, &input.job, a, ctx.now) {
+        let line = match run_job(ctx.engine, &input.job, a, ctx.now, ctx.meta.dry_run) {
             Ok(s) => s,
             Err(e) if agents.len() == 1 => return Err(e),
             Err(e) => format!("error {}", e.message),
@@ -73,7 +84,7 @@ fn store_of(engine: &Engine, agent: &AgentId) -> Result<Arc<dyn Store>, ApiError
         .1)
 }
 
-fn run_job(engine: &Engine, job: &str, agent: &AgentId, now: Millis) -> Result<String, ApiError> {
+fn run_job(engine: &Engine, job: &str, agent: &AgentId, now: Millis, dry_run: bool) -> Result<String, ApiError> {
     let store = store_of(engine, agent)?;
     Ok(match job {
         "check" => {
@@ -138,6 +149,8 @@ fn run_job(engine: &Engine, job: &str, agent: &AgentId, now: Millis) -> Result<S
                 .submit(agent, store, Priority::Maintenance, move |txn| Ok(txn.requeue_dead(now)?))?;
             format!("ok {n} jobs")
         }
+        "relearn" => super::relearn::run(engine, agent, store, now, dry_run)?,
+        "relearn-undo" => super::relearn::undo(engine, agent, store, dry_run)?,
         _ => return Err(ApiError::invalid("job", "unknown job")),
     })
 }
