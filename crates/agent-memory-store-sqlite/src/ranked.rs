@@ -2,10 +2,10 @@
 //!
 //! `bm25()` looks up the length of every row that holds any of the terms, one row at a time: at a
 //! million memories that was over 90 % of a lexical search. Here the postings give each row's term
-//! frequencies, and with them the highest score the row could have, that of a row with no other
-//! words. Rows are taken in the order of that bound and their lengths read until no row left can
-//! enter the answer. The answer is FTS5's own: the same rows, in the same order, with the same
-//! scores to the last bit.
+//! frequencies, and with what is known of its length ([`crate::lengths`]) the highest score the row
+//! could have. Rows are taken in the order of that bound, and lengths that are not known exactly
+//! are read, until no row left can enter the answer. The answer is FTS5's own: the same rows, in
+//! the same order, with the same scores to the last bit.
 
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
@@ -13,6 +13,7 @@ use std::collections::BinaryHeap;
 use agent_memory_core::storage::*;
 use agent_memory_core::text::fts;
 
+use crate::lengths::Length;
 use crate::lexical::varints;
 use crate::read::Reads;
 use crate::rows::err;
@@ -28,6 +29,7 @@ struct Posting {
 /// A matching row: the bound of its score (or the score) and its postings.
 struct Row {
     score: f64,
+    exact: bool,
     row: i64,
     postings: std::ops::Range<usize>,
 }
@@ -102,6 +104,20 @@ impl Reads<'_> {
         Ok((all, idfs))
     }
 
+    /// What is known of the lengths of the matching rows. When most of them would have to be read
+    /// for `limit` of them, the next stretch of the table is read first.
+    fn lengths(&self, table: &str, rows: impl Iterator<Item = i64> + Clone, limit: usize) -> Result<Vec<Length>, StoreError> {
+        let Some(lengths) = self.1 else {
+            return Ok(rows.map(|_| Length::AtLeast(1)).collect());
+        };
+        let known = lengths.of(table, rows.clone());
+        if known.iter().filter(|l| **l == Length::AtLeast(1)).count() <= limit {
+            return Ok(known);
+        }
+        lengths.read_ahead(self.0, table)?;
+        Ok(lengths.of(table, rows))
+    }
+
     /// The `limit` best rows of an FTS5 table for any of the terms (tokens), with their BM25 as
     /// positive numbers, best first and older rows first among equals. `weights` are the table's
     /// columns.
@@ -119,12 +135,19 @@ impl Reads<'_> {
         let stats = self.stats_of(table)?;
         let avgdl = stats.tokens as f64 / stats.rows as f64;
         let (postings, idf) = self.postings(table, weights, terms, stats.rows)?;
-        let mut open: Vec<Row> = Vec::new();
+        let rows = || postings.chunk_by(|a, b| a.row == b.row);
+        let lengths = self.lengths(table, rows().map(|same| same[0].row), limit)?;
+        let mut open: Vec<Row> = Vec::with_capacity(lengths.len());
         let mut start = 0;
-        for same in postings.chunk_by(|a, b| a.row == b.row) {
+        for (same, length) in rows().zip(lengths) {
             let found = same.iter().map(|p| u64::from(p.count)).sum();
+            let (len, exact) = match length {
+                Length::Exact(len) => (len, true),
+                Length::AtLeast(len) => (len.max(found), false),
+            };
             open.push(Row {
-                score: score(same, &idf, found, avgdl),
+                score: score(same, &idf, len, avgdl),
+                exact,
                 row: same[0].row,
                 postings: start..start + same.len(),
             });
@@ -154,10 +177,12 @@ impl Reads<'_> {
             read += batch.len();
             batch.sort_unstable_by_key(|r| r.row);
             for mut row in batch.drain(..) {
-                let len = size
-                    .query_row([row.row], |r| Ok(varints(r.get_ref(0)?.as_blob()?).sum()))
-                    .map_err(e)?;
-                row.score = score(&postings[row.postings.clone()], &idf, len, avgdl);
+                if !row.exact {
+                    let len = size
+                        .query_row([row.row], |r| Ok(varints(r.get_ref(0)?.as_blob()?).sum()))
+                        .map_err(e)?;
+                    row.score = score(&postings[row.postings.clone()], &idf, len, avgdl);
+                }
                 best.push(Reverse(row));
                 if best.len() > limit {
                     best.pop();
@@ -174,13 +199,16 @@ mod tests {
     use rusqlite::{params, Connection};
 
     use super::*;
+    use crate::lengths::Lengths;
     use crate::lexical::{create_vocab, match_expr};
 
-    /// Words of very different frequency, in rows of 1 to 40 words: the answer is FTS5's own, in
+    /// Words of very different frequency, in rows of 1 to 140 words: the answer is FTS5's own, in
     /// rows, order and bits, also with rows deleted and when all matches are asked for.
     #[test]
     fn the_answer_is_fts5s_ranking() {
-        let c = Connection::open_in_memory().unwrap();
+        let mut c = Connection::open_in_memory().unwrap();
+        let lengths = Lengths::default();
+        lengths.follow(&mut c).unwrap();
         c.execute_batch(
             "CREATE VIRTUAL TABLE memory_fts USING fts5(text, search_extra, content = '', contentless_delete = 1,
                                                        tokenize = 'porter unicode61 remove_diacritics 2');
@@ -199,10 +227,10 @@ mod tests {
             let word = |r: u64| format!("w{}ing", 400 / (r + 1));
             (0..n).map(|_| word(below(400))).collect::<Vec<_>>().join(" ")
         };
-        let lengths = [1, 3, 8, 8, 12, 20, 40];
+        let sizes = [1, 3, 8, 8, 12, 20, 140];
         c.execute_batch("BEGIN").unwrap();
         for i in 0..6_000usize {
-            let (text, extra) = (words(lengths[i % 7]), words(i as u64 % 3));
+            let (text, extra) = (words(sizes[i % 7]), words(i as u64 % 3));
             c.execute(
                 "INSERT INTO memory_fts(rowid, text, search_extra) VALUES (?, ?, ?)",
                 params![i as i64 + 1, text, extra],
@@ -214,6 +242,12 @@ mod tests {
         for deleted in [false, true] {
             if deleted {
                 c.execute("DELETE FROM memory_fts WHERE rowid % 5 = 0", []).unwrap();
+                // Row 5 comes back shorter, row 6 as a longer one.
+                c.execute_batch(
+                    "DELETE FROM memory_fts WHERE rowid = 6;
+                     INSERT INTO memory_fts(rowid, text, search_extra) VALUES (5, 'w57ing', ''), (6, 'w57ing ' || replace(hex(zeroblob(150)), '00', 'and '), '')",
+                )
+                .unwrap();
             }
             for query in [
                 "w1ing",
@@ -236,11 +270,72 @@ mod tests {
                         .unwrap()
                         .map(Result::unwrap)
                         .collect();
-                    let ours = Reads(&c).best_matches("memory_fts", &columns, &terms, limit).unwrap();
-                    assert_eq!(ours, fts5, "{query}, {limit} best, deleted: {deleted}");
-                    assert_eq!(query == "nowhere", ours.is_empty());
+                    for kept in [None, Some(&lengths)] {
+                        let ours = Reads(&c, kept).best_matches("memory_fts", &columns, &terms, limit).unwrap();
+                        assert_eq!(
+                            ours,
+                            fts5,
+                            "{query}, {limit} best, deleted: {deleted}, lengths kept: {}",
+                            kept.is_some()
+                        );
+                        assert_eq!(query == "nowhere", ours.is_empty());
+                    }
                 }
             }
         }
+    }
+
+    /// A reader that began before a row was replaced still ranks by the old text, one that begins after it by the
+    /// new one, whichever of them reads the lengths.
+    #[test]
+    fn two_snapshots_each_get_their_own_ranking() {
+        let dir = std::env::temp_dir().join(format!("am-ranked-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let open = || Connection::open(dir.join("db")).unwrap();
+        let mut writer = open();
+        writer
+            .execute_batch(
+                "PRAGMA journal_mode = WAL;
+                 CREATE VIRTUAL TABLE memory_fts USING fts5(text, content = '', contentless_delete = 1);
+                 CREATE VIRTUAL TABLE detail_fts USING fts5(text, content = '', contentless_delete = 1);
+                 CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1);
+                 WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50)
+                 INSERT INTO episode_fts(rowid, text) SELECT i, 'heron ' || replace(hex(zeroblob(i)), '00', 'and ') FROM n;",
+            )
+            .unwrap();
+        let same = |c: &Connection, lengths: &Lengths| {
+            let mut st = c
+                .prepare(
+                    "SELECT rowid, -bm25(episode_fts) AS s FROM episode_fts WHERE episode_fts MATCH 'heron' ORDER BY s DESC, rowid LIMIT 5",
+                )
+                .unwrap();
+            let fts5: Vec<(i64, f64)> = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            let ours = Reads(c, Some(lengths)).best_matches("episode_fts", &[("text", 1.0)], &["heron".into()], 5);
+            assert_eq!(ours.unwrap(), fts5);
+        };
+        for old_first in [true, false] {
+            let lengths = Lengths::default();
+            lengths.follow(&mut writer).unwrap();
+            let (old, new) = (open(), open());
+            for c in [&old, &new] {
+                create_vocab(c).unwrap();
+            }
+            old.execute_batch("BEGIN; SELECT count(*) FROM episode_fts_docsize").unwrap();
+            writer
+                .execute_batch(
+                    "DELETE FROM episode_fts WHERE rowid IN (1, 2, 50);
+                     INSERT INTO episode_fts(rowid, text) VALUES (1, 'heron and and and and and and and'), (50, 'heron')",
+                )
+                .unwrap();
+            let order = if old_first { [&old, &new] } else { [&new, &old] };
+            for c in order.into_iter().chain(order) {
+                same(c, &lengths);
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
