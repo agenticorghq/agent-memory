@@ -31,8 +31,10 @@ release decision, the next engineering tasks and how to verify changes.
 
 ## Use it in an agent
 
-The [deployment guide](docs/deployment-guide.md) goes from the build to a connected agent:
-install the models, choose the settings, enroll an agent. There are four ways to connect one:
+The [deployment guide](docs/deployment-guide.md) covers installing (pre-built Linux binaries or
+from source), installing and turning on the models (`verifier-v5-multilingual`, `verifier-deep-v1`,
+and the local curator), choosing settings, connecting agents, backup and restore, updating, and
+going back to a previous version. There are four ways to connect an agent:
 
 - **Command line:** `agent-memory`, with `--format json` for scripts and other languages, and a
   [skill](skills/agent-memory/SKILL.md) that tells the agent when to use it. In a running project,
