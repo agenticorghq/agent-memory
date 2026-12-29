@@ -7,7 +7,8 @@
 //!    that share words with them. They are replaced by `[…]`, everything else in the conversation stays;
 //! 2. memories that background learning made of such sentences. They go as well, or only the sentence when they say more;
 //! 3. memories that say the same but were saved on purpose, that replaced a deleted one, or that only come close. They stay,
-//!    with the sentence they were made of, and the answer names them, so that whoever asked can look at them.
+//!    with the sentence they were made of, and the answer names them, so that whoever asked can look at them. So does what
+//!    another person said: "I prefer tea" is a fact about each who says it.
 //!
 //! What goes in other words can be another fact by mistake, so the answer quotes it. The models read outside of the
 //! transaction. What was stored meanwhile is searched for the same words inside it ([`Plan::catch_up`]).
@@ -24,11 +25,11 @@ use crate::model::graph::{Direction, LinkType};
 use crate::model::identity::CoreStatus;
 use crate::model::memory::PINNED_TAG;
 use crate::pipeline::{distill, jobs, listen::parts, neighbors::Finder};
-use crate::read::lexical;
+use crate::read::{lexical, said_by::SaidBy};
 use crate::sanitize::for_render;
 use crate::storage::*;
 
-use super::said::{cut, words, Hit, Limits, Models, Passage, Statements, FEW_WORDS, GAP, MOST, SAME, SURE};
+use super::said::{cut, words, Hit, Limits, Models, Passage, Speaker, Statements, FEW_WORDS, GAP, MOST, SAME, SURE};
 
 /// What the models may read for one call, and how long all of the search may take.
 const SENTENCES: usize = 512;
@@ -55,6 +56,7 @@ pub(super) struct Edit {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Quote {
     said: String,
+    speaker: Option<Speaker>,
     /// Who said it, when, and in which episode.
     by: Option<String>,
     /// Background learning had made a memory of it.
@@ -91,6 +93,8 @@ pub(super) struct Plan {
     pub left: Vec<String>,
     /// All that goes and is not in the deleted words.
     pub quotes: Vec<Quote>,
+    /// The same words or the same in other words, said by another person than the deleted ones. They stay.
+    pub theirs: Vec<Quote>,
     /// Messages that say it and stay, because the writer may not change what somebody more trusted said.
     pub trusted: usize,
     pub unread: usize,
@@ -125,12 +129,14 @@ impl May {
 /// A message that may say it.
 struct Message {
     text: String,
+    by: Option<Speaker>,
     /// A deleted memory came from it.
     cited: bool,
 }
 
 struct Near {
     memory: Memory,
+    by: Option<Speaker>,
     detail: Option<String>,
     /// A deleted memory came from the same message.
     cited: bool,
@@ -145,6 +151,32 @@ struct Material {
     memories: Vec<Near>,
     /// Sentences that the time was too short for.
     unread: usize,
+}
+
+/// Which person said each of these messages, as far as that is known. An assistant only passes on what people say.
+fn speakers(txn: &dyn ReadTxn, episode: EpisodeRid, messages: &[EpisodeMessage]) -> Result<HashMap<u32, Speaker>, ApiError> {
+    let mut voices = distill::voices(txn, episode, messages)?;
+    voices.retain(|seq, _| messages.iter().any(|m| m.seq == *seq && m.role == "user"));
+    let people = people(txn, voices.values().filter_map(|v| v.node))?;
+    voices.retain(|_, v| v.node.is_none_or(|n| people.contains(&n)));
+    Ok(voices.into_iter().map(|(seq, v)| (seq, Speaker::new(v.node, &v.name))).collect())
+}
+
+/// The same for the words of memories.
+fn authors(txn: &dyn ReadTxn, memories: &[MemRid]) -> Result<HashMap<MemRid, Speaker>, ApiError> {
+    let said_by = SaidBy::load(txn, memories)?;
+    let people = people(txn, memories.iter().filter_map(|m| said_by.node(*m)))?;
+    let author = |m: &MemRid| {
+        let node = said_by.node(*m).filter(|n| people.contains(n))?;
+        Some((*m, Speaker::new(Some(node), said_by.name(*m)?)))
+    };
+    Ok(memories.iter().filter_map(author).collect())
+}
+
+fn people(txn: &dyn ReadTxn, nodes: impl Iterator<Item = NodeRid>) -> Result<HashSet<NodeRid>, ApiError> {
+    let nodes: Vec<NodeRid> = nodes.collect::<BTreeSet<_>>().into_iter().collect();
+    let people = txn.nodes(&nodes)?.into_iter().filter(|n| n.kind == "person");
+    Ok(people.map(|n| n.rid).collect())
 }
 
 fn query(text: &str) -> LexQuery {
@@ -163,7 +195,7 @@ fn messages_like(txn: &dyn ReadTxn, text: &str, unread: &mut usize) -> Result<Ve
         let one = Statements::of([text]);
         let more = txn.lexical_episodes(&query(text), &[], SAME_WORDS)?;
         // Those with all of the words are ranked high. When the last ones still have them, there can be others.
-        let has = |h: &EpisodeHit| !one.same_words(&h.text).is_empty();
+        let has = |h: &EpisodeHit| !one.same_words(&h.text, None).is_empty();
         *unread += usize::from(more.len() == SAME_WORDS as usize && more.iter().rev().take(MESSAGES as usize).any(has));
         hits.extend(more.into_iter().skip(MESSAGES as usize).filter(has));
     }
@@ -180,7 +212,14 @@ impl Material {
         for episode in cited.iter().map(|c| c.0).collect::<BTreeSet<_>>() {
             for m in txn.episode(episode)?.map(|e| e.1).unwrap_or_default() {
                 let cited = cited.contains(&(episode, m.seq));
-                out.messages.insert((episode, m.seq), Message { text: m.text, cited });
+                out.messages.insert(
+                    (episode, m.seq),
+                    Message {
+                        text: m.text,
+                        by: None,
+                        cited,
+                    },
+                );
             }
         }
         let mut near = BTreeSet::new();
@@ -193,6 +232,7 @@ impl Material {
             for hit in messages_like(txn, text, &mut out.unread)? {
                 let message = Message {
                     text: hit.text,
+                    by: None,
                     cited: false,
                 };
                 out.messages.entry((hit.episode, hit.seq)).or_insert(message);
@@ -207,6 +247,12 @@ impl Material {
         }
         let mut same_message = HashSet::new();
         for episode in out.messages.keys().map(|k| k.0).collect::<BTreeSet<_>>() {
+            if statements.spoken() {
+                let messages = txn.episode(episode)?.map(|e| e.1).unwrap_or_default();
+                for (seq, by) in speakers(txn, episode, &messages)? {
+                    out.messages.entry((episode, seq)).and_modify(|m| m.by = Some(by));
+                }
+            }
             for e in txn.evidence_in(episode)? {
                 near.insert(e.memory);
                 if cited.contains(&(e.episode, e.seq)) {
@@ -223,10 +269,12 @@ impl Material {
         others.extend(purged.iter().filter_map(|m| m.supersedes));
         let near: Vec<MemRid> = near.into_iter().collect();
         let mut details: BTreeMap<MemRid, String> = txn.details(&near)?.into_iter().collect();
+        let mut by = authors(txn, &near)?;
         for memory in txn.memories(&near)?.into_iter().filter(|m| !m.is_rule()) {
             let other_value = others.contains(&memory.rid) || memory.supersedes.is_some_and(|s| rids.contains(&s));
             out.memories.push(Near {
                 detail: details.remove(&memory.rid),
+                by: by.remove(&memory.rid),
                 cited: same_message.contains(&memory.rid),
                 other_value,
                 memory,
@@ -238,15 +286,17 @@ impl Material {
 
 /// The sentences of the memories that are to be deleted.
 pub(super) fn statements(txn: &dyn ReadTxn, purged: &[Memory]) -> Result<Statements, ApiError> {
-    let mut details: HashMap<MemRid, String> = txn
-        .details(&purged.iter().map(|m| m.rid).collect::<Vec<_>>())?
-        .into_iter()
-        .collect();
-    let texts = purged.iter().map(|m| match details.remove(&m.rid) {
-        Some(detail) => format!("{}\n{detail}", m.text),
-        None => m.text.clone(),
+    let rids: Vec<MemRid> = purged.iter().map(|m| m.rid).collect();
+    let mut details: HashMap<MemRid, String> = txn.details(&rids)?.into_iter().collect();
+    let mut by = authors(txn, &rids)?;
+    let texts = purged.iter().map(|m| {
+        let text = match details.remove(&m.rid) {
+            Some(detail) => format!("{}\n{detail}", m.text),
+            None => m.text.clone(),
+        };
+        (text, by.remove(&m.rid))
     });
-    Ok(Statements::of(texts))
+    Ok(Statements::said_by(texts))
 }
 
 fn places(hits: &[Hit]) -> Vec<std::ops::Range<usize>> {
@@ -283,6 +333,7 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
             text: &m.text,
             talk: episode.0 as usize,
             cited: m.cited,
+            by: m.by.as_ref(),
         });
     }
     // Rows of memories and of episodes are counted apart.
@@ -293,6 +344,7 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
                 text,
                 talk: talk(&near.memory),
                 cited: near.cited,
+                by: near.by.as_ref(),
             });
         }
     }
@@ -302,7 +354,13 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
         unread: found.unread + material.unread,
         ..Default::default()
     };
-    let mut hits = found.hits.into_iter().zip(found.close);
+    // A memory of what another person said is named like one that comes close.
+    let close = found
+        .close
+        .iter()
+        .zip(&found.theirs)
+        .map(|(close, theirs)| *close || !theirs.is_empty());
+    let mut hits = found.hits.into_iter().zip(close);
     let in_messages: Vec<Vec<Hit>> = hits.by_ref().take(material.messages.len()).map(|h| h.0).collect();
 
     let txn = store.read()?;
@@ -325,8 +383,10 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
         let says_it = !gist.is_empty() || detail.as_ref().is_some_and(|d| !d.1.is_empty());
         let mut rest = m.text.clone();
         if says_it && may.delete(m) {
-            plan.quote(&m.text, &gist, None);
-            detail.iter().for_each(|(text, hits)| plan.quote(text, hits, None));
+            plan.quote(&m.text, &gist, None, near.by.as_ref());
+            detail
+                .iter()
+                .for_each(|(text, hits)| plan.quote(text, hits, None, near.by.as_ref()));
             let copy = copy(m, &gist, detail.as_ref());
             rest = copy.rest.clone();
             plan.delete(copy, &gist);
@@ -339,32 +399,39 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
             }
         }
     }
-    let mut episodes: HashMap<EpisodeRid, Option<(Episode, Vec<EpisodeMessage>)>> = HashMap::new();
-    for ((&(episode, seq), m), mut hits) in material.messages.iter().zip(in_messages) {
+    let mut episodes: HashMap<EpisodeRid, Option<(Episode, Vec<EpisodeMessage>, distill::Voices)>> = HashMap::new();
+    for (((&(episode, seq), m), mut hits), theirs) in material.messages.iter().zip(in_messages).zip(found.theirs) {
         hits.retain(|h| h.odds >= SAME && (h.word_for_word() || !stays.contains(&words(&m.text[h.part.clone()]))));
-        if hits.is_empty() {
+        if hits.is_empty() && theirs.is_empty() {
             continue;
         }
         if let Entry::Vacant(e) = episodes.entry(episode) {
-            e.insert(txn.episode(episode)?);
+            let read = txn.episode(episode)?;
+            e.insert(match read {
+                Some((e, all)) => {
+                    let voices = distill::voices(&*txn, episode, &all)?;
+                    Some((e, all, voices))
+                }
+                None => None,
+            });
         }
-        let Some((e, Some(row))) = episodes[&episode].as_ref().map(|(e, all)| (e, all.iter().find(|m| m.seq == seq))) else {
+        let Some((e, all, voices)) = &episodes[&episode] else { continue };
+        let Some(row) = all.iter().find(|m| m.seq == seq) else { continue };
+        let who = voices.get(&seq).map_or(row.role.clone(), |v| for_render(&v.name));
+        let by = format!("{who}, {}, {}", agent_memory_proto::time::format_day(e.occurred_at), e.r#ref);
+        plan.theirs.extend(theirs.into_iter().map(|part| Quote {
+            said: m.text[part].into(),
+            by: Some(by.clone()),
+            ..Default::default()
+        }));
+        if hits.is_empty() {
             continue;
-        };
+        }
         if !m.cited && !may.trust.may_supersede(row.source) {
             plan.trusted += 1;
             continue;
         }
-        plan.quote(
-            &m.text,
-            &hits,
-            Some(format!(
-                "{}, {}, {}",
-                row.role,
-                agent_memory_proto::time::format_day(e.occurred_at),
-                e.r#ref
-            )),
-        );
+        plan.quote(&m.text, &hits, Some(by), m.by.as_ref());
         plan.messages.entry(episode).or_default().push(Edit {
             seq,
             before: m.text.clone(),
@@ -384,6 +451,7 @@ impl Plan {
         Plan {
             left: self.left,
             quotes: self.quotes,
+            theirs: self.theirs,
             trusted: self.trusted,
             unread: self.unread,
             taken_out: self.taken_out,
@@ -392,7 +460,7 @@ impl Plan {
     }
 
     /// Notes the places that are not in the deleted words: of a message that somebody said, or of a learned memory.
-    fn quote(&mut self, text: &str, hits: &[Hit], by: Option<String>) {
+    fn quote(&mut self, text: &str, hits: &[Hit], by: Option<String>, speaker: Option<&Speaker>) {
         for h in hits.iter().filter(|h| !h.word_for_word()) {
             let said = &text[h.part.clone()];
             let memory = by.is_none();
@@ -402,6 +470,7 @@ impl Plan {
             } else {
                 self.quotes.push(Quote {
                     said: said.into(),
+                    speaker: speaker.cloned(),
                     by: by.clone(),
                     memory,
                     leans: h.leans,
@@ -434,8 +503,9 @@ impl Plan {
     }
 
     /// The sentences that went in other words and mean something alone.
-    pub fn reworded(&self) -> impl Iterator<Item = &str> {
-        self.quotes.iter().filter(|q| !q.leans).map(|q| q.said.as_str())
+    pub fn reworded(&self) -> impl Iterator<Item = (&str, Option<Speaker>)> {
+        let alone = self.quotes.iter().filter(|q| !q.leans);
+        alone.map(|q| (q.said.as_str(), q.speaker.clone()))
     }
 
     /// Adds what was stored after [`look`] read the store: messages with the same words, and memories that were learned of
@@ -452,11 +522,11 @@ impl Plan {
                     continue;
                 }
                 self.episodes.insert(hit.episode);
-                let hits = statements.same_words(&hit.text);
+                let messages = txn.episode(hit.episode)?.map(|e| e.1).unwrap_or_default();
+                let hits = statements.same_words(&hit.text, speakers(txn, hit.episode, &messages)?.get(&hit.seq));
                 if hits.is_empty() {
                     continue;
                 }
-                let messages = txn.episode(hit.episode)?.map(|e| e.1).unwrap_or_default();
                 if messages.iter().any(|m| m.seq == hit.seq && may.trust.may_supersede(m.source)) {
                     self.messages.entry(hit.episode).or_default().push(Edit {
                         seq: hit.seq,
@@ -477,10 +547,12 @@ impl Plan {
                     .filter(|m| !self.seen.1.contains(m)),
             );
         }
-        let reworded = Statements::of(self.quotes.iter().filter(|q| q.by.is_some()).map(|q| &q.said));
-        for m in txn.memories(&new.into_iter().collect::<Vec<_>>())? {
-            let mut hits = statements.same_words(&m.text);
-            hits.extend(reworded.same_words(&m.text));
+        let reworded = Statements::said_by(self.quotes.iter().filter(|q| q.by.is_some()).map(|q| (&q.said, q.speaker.clone())));
+        let new: Vec<MemRid> = new.into_iter().collect();
+        let by = authors(txn, &new)?;
+        for m in txn.memories(&new)? {
+            let mut hits = statements.same_words(&m.text, by.get(&m.rid));
+            hits.extend(reworded.same_words(&m.text, by.get(&m.rid)));
             if hits.is_empty() {
                 continue;
             }

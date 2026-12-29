@@ -232,6 +232,11 @@ sessions of the top `k` (at most 32). Ranking is unchanged, and sessions without
 nothing, so a store without threads renders as before. `get --trace m-…` opens the thread and the
 messages. `recall.source_tag = false` turns it off.
 
+**Speaker** (round 60, AM-ADR-145). A memory with an `author` mention, such as a quote from a
+conversation, ends with `(said by Marta)`, before the thread and any feedback note. `about`, `get`,
+`list` and `--oneline` say it too. The embedder and the verifier read the name with the words. A
+memory without an author renders as before.
+
 `R` and `I` are deliberately bounded (together at most ×1.625, at least ×0.75) so relevance decides
 and recency and importance break near-ties: Generative Agents' recency × importance × relevance with
 relevance dominant. The sign of valence does not enter the score; its intensity lifts an evidence-backed memory (§3.2.1). All weights are configuration, calibrated by

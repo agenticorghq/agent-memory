@@ -150,7 +150,7 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 60 (2026-12-29): a deleted fact is gone from its conversation too
+## Round 61 (2026-12-29): a deleted fact is gone from its conversation too
 
 `forget --purge` deleted the memory and left the conversation it came from. Recall then answered from that, and called it
 `answerable`, and background learning could make the memory again
@@ -158,12 +158,20 @@ newest marks and the advice weight for answer quality), then
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-145 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted, or only loses that sentence. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. As there is no way back, a model's word is not enough for everything: what somebody saved, what is another value for the same thing and what only comes close stays and is named, and every sentence that went in other words is quoted in the answer, so that it can be saved again if it was another fact. For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
+| AM-ADR-146 | **A purge takes the fact out of what was said.** The sentences that say the same as a purged memory are replaced by `[…]` in the stored messages, and what background learning made of them is deleted, or only loses that sentence. The rest of the conversation stays. The same words are found without a model, other words by the embedder and the verifier together. As there is no way back, a model's word is not enough for everything: what somebody saved, what is another value for the same thing and what only comes close stays and is named, and every sentence that went in other words is quoted in the answer, so that it can be saved again if it was another fact. What another known person said stays too, in the same words as well, and is quoted: "I prefer tea" is a fact about each who says it (AM-ADR-145). For an hour, held in memory only, the fact is also taken out of what is captured, since the turn that asks to forget it arrives last ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)). |
 
 Rejected: deleting the whole message or conversation (it takes other facts along), hiding the messages from Recall only (the
 words stay on disk, and learning would need the same rule), a stored list of deleted facts to filter with (it would keep
 what was to be forgotten), letting a retraction do the same (it can be taken back), the same words in any order ("Ben reports
 to Ana"), and a second comparison with the sentences already found (4 of 138 more, for more wrong ones).
+
+## Round 60 (2026-12-29): who said it
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-145 | **A quoted memory has its speaker as `author`.** "I prefer tea" was kept without saying whose words they are, so nobody found it by name, and what Henrik said about himself closed what Marta had said about herself ([numbers](plans/v2.2-who-said-it.md)). The name that a host sends with a message now stays with it. When the curator keeps something of it, the speaker becomes a person in memory, if nothing else has that name. This changes AM-ADR-85 in one point: the capture of an agent connection still creates nobody, but what is learned from it may, as an `about` of the same agent may. The words are never rewritten. The embedder, the answer check, the comparison and the text that agents read get the name beside them. Two memories are compared with names only when two known people said them. For `context`, only somebody with an identity is another user whose facts stay out of the task section. Whoever is known by name alone, also a person that an agent named, no longer hides a note that mentions them: otherwise the notes about a colleague would disappear once they speak. The section about the user follows the same rule, so "I want Marta to review my changes" stays there. |
+
+Rejected: writing "Marta prefers tea" (a small model would have to write it, and it makes things up), one form of the name for every reader (`Marta: …` lets the answer check answer 4 instead of 1 of 14 questions without an answer, and `[Speaker: Marta] …` misses a change in the comparison), and a person for everybody who ever sent a message (most say nothing worth keeping).
 
 ## Round 59 (2026-12-29): a guess from the length settles nothing
 

@@ -1228,7 +1228,7 @@ CREATE TABLE episode_messages (
   role        TEXT NOT NULL CHECK (role IN ('user','assistant','tool','system')),
   source      INTEGER NOT NULL CHECK (source BETWEEN 0 AND 4),
   author_rid  INTEGER REFERENCES nodes(rid) ON DELETE SET NULL, -- the person or agent who said it
-  name        TEXT,                                     -- tool name
+  name        TEXT,                                     -- tool name, or how the host calls the person who said it
   text        TEXT NOT NULL,
   UNIQUE (episode_rid, seq)
 ) STRICT;

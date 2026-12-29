@@ -18,6 +18,7 @@ use crate::error::ApiError;
 use crate::model::enums::{Kind, Status};
 use crate::model::query::*;
 use crate::model::{memory_to_wire, rule_ends};
+use crate::read::said_by::SaidBy;
 use crate::render::{memory_line, rule_line, Text};
 use crate::sanitize::for_render;
 use crate::text::name_key;
@@ -222,6 +223,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         // List is explicit inspection. Preserve paging and counts while marking
         // unsupported background insights as unsuitable for automatic reuse.
         let unsupported = super::insight::unsupported_insights(&*txn, &page.items, ctx.now)?;
+        let said_by = SaidBy::load(&*txn, &page.items.iter().map(|m| m.rid).collect::<Vec<_>>())?;
         for m in &page.items {
             if unsupported.contains(&m.rid) {
                 let mut row = memory_to_wire(m, &*txn, None)?;
@@ -234,7 +236,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 let (t, a) = rule_ends(&*txn, m)?;
                 text.rule(rule_line(&m.r#ref, m.polarity, &t, a.as_deref(), &m.text));
             } else {
-                text.line("LIST", memory_line(&m.r#ref, Some(&format_day(m.valid_from)), &m.text, m.trust));
+                let line = memory_line(&m.r#ref, Some(&format_day(m.valid_from)), &m.text, m.trust);
+                text.line("LIST", said_by.sign(m.rid, line));
             }
             out.memories.push(memory_to_wire(m, &*txn, None)?);
         }

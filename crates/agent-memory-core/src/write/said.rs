@@ -13,7 +13,9 @@ use std::time::Instant;
 use crate::engine::Engine;
 use crate::pipeline::listen::{parts, MAX_SENTENCE_CHARS};
 use crate::ports::{EmbedError, Embedder, Purpose, Relation, Verifier, VerifierScores};
+use crate::storage::NodeRid;
 use crate::text::fts::{unicode61, FtsToken};
+use crate::text::name_key;
 
 /// What stands where a sentence was taken out. It has no word in it, so nothing is learned from it.
 pub(crate) const GAP: &str = "[…]";
@@ -45,6 +47,30 @@ pub(crate) struct Limits {
     pub until: Instant,
 }
 
+/// Who said something, as far as the memory knows them.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct Speaker {
+    node: Option<NodeRid>,
+    name: String,
+}
+
+impl Speaker {
+    /// `node`: none for somebody known only by the name that came with a message.
+    pub fn new(node: Option<NodeRid>, name: &str) -> Self {
+        let name = name_key(name);
+        Self { node, name }
+    }
+}
+
+/// Whether two different people speak. The same words of both are two facts ("I prefer tea").
+fn differ(a: Option<&Speaker>, b: Option<&Speaker>) -> bool {
+    let (Some(a), Some(b)) = (a, b) else { return false };
+    match (a.node, b.node) {
+        (Some(a), Some(b)) => a != b,
+        _ => a.name != b.name,
+    }
+}
+
 /// A text to search.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Passage<'a> {
@@ -53,6 +79,8 @@ pub(crate) struct Passage<'a> {
     pub talk: usize,
     /// A deleted memory came from it, so it is read first.
     pub cited: bool,
+    /// The person who said it, if known.
+    pub by: Option<&'a Speaker>,
 }
 
 /// A place that says what was deleted.
@@ -72,10 +100,11 @@ impl Hit {
 }
 
 /// The places in each passage, which others come close, and how many sentences no model read although one might have found
-/// more.
+/// more. `theirs`: the sentences in which another person says it, which is a fact of its own.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     pub hits: Vec<Vec<Hit>>,
+    pub theirs: Vec<Vec<Range<usize>>>,
     pub close: Vec<bool>,
     pub unread: usize,
 }
@@ -86,6 +115,8 @@ struct Statement {
     words: Vec<String>,
     /// Every time it was a later sentence of its memory.
     leans: bool,
+    /// The person whose words the memory holds, if known.
+    by: Option<Speaker>,
 }
 
 /// The sentences of deleted memories.
@@ -104,7 +135,11 @@ struct Sentence<'a> {
     text: &'a str,
     words: HashSet<String>,
     cited: bool,
+    by: Option<&'a Speaker>,
 }
+
+/// What [`Statements::word_for_word`] finds: places, the sentences without one, and those in which another person says it.
+type Split<'a> = (Vec<Hit>, Vec<Sentence<'a>>, Vec<Range<usize>>);
 
 impl Sentence<'_> {
     /// The most words of one statement that are in here too, as a share of them.
@@ -136,20 +171,30 @@ pub(super) fn words(text: &str) -> Vec<String> {
 impl Statements {
     /// Of these memories, each with its detail in further lines.
     pub fn of(texts: impl IntoIterator<Item = impl AsRef<str>>) -> Statements {
+        Self::said_by(texts.into_iter().map(|text| (text, None)))
+    }
+
+    /// The same with the person who said each, if known.
+    pub fn said_by(texts: impl IntoIterator<Item = (impl AsRef<str>, Option<Speaker>)>) -> Statements {
         let mut out = Statements::default();
-        let mut seen: HashMap<Vec<String>, usize> = HashMap::new();
-        for text in texts {
+        let mut seen: HashMap<(Vec<String>, Option<Speaker>), usize> = HashMap::new();
+        for (text, by) in texts {
             let text = text.as_ref();
             for (i, part) in parts(text).into_iter().enumerate() {
                 let words = words(&text[part.clone()]);
                 let leans = i > 0;
-                if let Some(at) = seen.get(&words) {
+                let key = (words, by.clone());
+                if let Some(at) = seen.get(&key) {
                     out.all[*at].leans &= leans;
-                } else if let Some(first) = words.first() {
+                } else if let Some(first) = key.0.first() {
                     out.starts.entry(first.clone()).or_default().push(out.all.len());
-                    seen.insert(words.clone(), out.all.len());
-                    let text = text[part].to_string();
-                    out.all.push(Statement { text, words, leans });
+                    out.all.push(Statement {
+                        text: text[part].to_string(),
+                        words: key.0.clone(),
+                        leans,
+                        by: by.clone(),
+                    });
+                    seen.insert(key, out.all.len() - 1);
                 }
             }
         }
@@ -181,6 +226,11 @@ impl Statements {
         self.all.is_empty()
     }
 
+    /// Whether it is known of one of them who said it.
+    pub fn spoken(&self) -> bool {
+        self.all.iter().any(|s| s.by.is_some())
+    }
+
     /// Those that are looked for in other words too.
     fn first(&self) -> &[Statement] {
         &self.all[..self.all.len().min(MOST)]
@@ -196,12 +246,13 @@ impl Statements {
         found.into_iter().flatten().map(|i| &self.all[*i])
     }
 
-    /// The places in a text of another conversation that have the words of a statement in a row.
-    pub fn same_words(&self, text: &str) -> Vec<Hit> {
+    /// The places in a text of another conversation, said by `by`, that have the words of a statement in a row.
+    pub fn same_words(&self, text: &str, by: Option<&Speaker>) -> Vec<Hit> {
         let p = Passage {
             text,
             talk: 0,
             cited: false,
+            by,
         };
         let mut hits = self.word_for_word(0, &p).0;
         if hits.iter().all(|h| h.leans) {
@@ -215,8 +266,9 @@ impl Statements {
         let mut found = Found::default();
         let mut open: Vec<(f32, Sentence)> = vec![];
         for (passage, p) in passages.iter().enumerate() {
-            let (gone, rest) = self.word_for_word(passage, p);
+            let (gone, rest, theirs) = self.word_for_word(passage, p);
             found.hits.push(gone);
+            found.theirs.push(theirs);
             if Instant::now() >= limits.until {
                 found.unread += rest.len();
                 continue;
@@ -232,17 +284,19 @@ impl Statements {
         let mut read = 0;
         if let Some(models) = models {
             for batch in open[..open.len().min(limits.sentences)].chunks(BATCH) {
-                let texts: Vec<&str> = batch.iter().map(|x| x.1.text).collect();
+                let texts: Vec<_> = batch.iter().map(|x| (x.1.text, x.1.by)).collect();
                 let Ok(Some(odds)) = self.in_other_words(models, &texts, limits.until) else {
                     break;
                 };
-                for ((_, s), [alone, leaning]) in batch.iter().zip(odds) {
+                for ((_, s), [alone, leaning, theirs]) in batch.iter().zip(odds) {
                     let leans = alone < SAME;
                     let odds = alone.max(leaning);
-                    found.close[s.passage] |= odds >= CLOSE;
+                    found.close[s.passage] |= odds.max(theirs) >= CLOSE;
                     if odds >= SAME {
                         let (part, odds) = (s.part.clone(), if leans { leaning } else { alone });
                         found.hits[s.passage].push(Hit { part, odds, leans });
+                    } else if theirs >= SAME {
+                        found.theirs[s.passage].push(s.part.clone());
                     }
                 }
                 read += batch.len();
@@ -268,16 +322,20 @@ impl Statements {
         found
     }
 
-    /// Every place that has the words of a statement in a row, and the sentences without one. A place that is all of a
-    /// sentence takes its punctuation along.
-    fn word_for_word<'a>(&self, passage: usize, p: &Passage<'a>) -> (Vec<Hit>, Vec<Sentence<'a>>) {
+    /// Every place that has the words of a statement in a row. One that is all of a sentence takes its punctuation along.
+    fn word_for_word<'a>(&self, passage: usize, p: &Passage<'a>) -> Split<'a> {
         let tokens = unicode61(p.text);
         // By token whether it is part of a statement, and of one that does not lean on another.
         let (mut held, mut alone) = (vec![false; tokens.len()], vec![false; tokens.len()]);
+        let mut others = held.clone();
         for at in 0..tokens.len() {
             for s in self.starting(tokens.get(at)).filter(|s| s.words.len() >= FEW_WORDS) {
                 let end = at + s.words.len();
                 if end <= tokens.len() && tokens[at..end].iter().map(|t| &t.text).eq(&s.words) {
+                    if differ(s.by.as_ref(), p.by) {
+                        others[at..end].fill(true);
+                        continue;
+                    }
                     held[at..end].fill(true);
                     if !s.leans {
                         alone[at..end].fill(true);
@@ -285,7 +343,7 @@ impl Statements {
                 }
             }
         }
-        let (mut gone, mut rest) = (vec![], vec![]);
+        let (mut gone, mut rest, mut theirs) = (vec![], vec![], vec![]);
         for part in parts(p.text) {
             let from = tokens.partition_point(|t| t.start < part.start);
             let to = tokens.partition_point(|t| t.start < part.end);
@@ -295,7 +353,7 @@ impl Statements {
                 odds: f32::INFINITY,
                 leans,
             };
-            let whole = |s: &Statement| words.iter().map(|t| &t.text).eq(&s.words);
+            let whole = |s: &Statement| !differ(s.by.as_ref(), p.by) && words.iter().map(|t| &t.text).eq(&s.words);
             if !held.is_empty() && held.iter().all(|h| *h) || p.cited && self.starting(words.first()).any(whole) {
                 gone.push(hit(part, !alone[from..to].contains(&true)));
             } else if held.contains(&true) {
@@ -308,6 +366,8 @@ impl Statements {
                     }
                     at = end;
                 }
+            } else if others[from..to].contains(&true) {
+                theirs.push(part);
             } else {
                 rest.push(Sentence {
                     passage,
@@ -315,15 +375,21 @@ impl Statements {
                     part,
                     words: words.iter().map(|t| t.text.clone()).collect(),
                     cited: p.cited,
+                    by: p.by,
                 });
             }
         }
-        (gone, rest)
+        (gone, rest, theirs)
     }
 
-    /// For each sentence the log odds that it says the same as one of the statements: of those that stand alone, and of those
-    /// that lean on another. `None`: the time is over, or this verifier cannot compare.
-    fn in_other_words(&self, models: Models, said: &[&str], until: Instant) -> Result<Option<Vec<[f32; 2]>>, EmbedError> {
+    /// For each sentence the log odds that it says the same as one of the statements: of those that stand alone, of those that
+    /// lean on another, and of those that another person said. `None`: the time is over, or this verifier cannot compare.
+    fn in_other_words(
+        &self,
+        models: Models,
+        said: &[(&str, Option<&Speaker>)],
+        until: Instant,
+    ) -> Result<Option<Vec<[f32; 3]>>, EmbedError> {
         let over = || Instant::now() >= until;
         let embed = |texts: &[&str]| -> Result<Option<Vec<Vec<f32>>>, EmbedError> {
             let mut out = vec![];
@@ -341,7 +407,9 @@ impl Statements {
             };
             let _ = self.vectors.set(vectors);
         }
-        let Some(vectors) = embed(said)? else { return Ok(None) };
+        let Some(vectors) = embed(&said.iter().map(|s| s.0).collect::<Vec<_>>())? else {
+            return Ok(None);
+        };
         let mut near: Vec<(usize, &Statement, f32)> = vec![];
         for (i, v) in vectors.iter().enumerate() {
             let alike = |w: &Vec<f32>| v.iter().zip(w).map(|(a, b)| a * b).sum::<f32>();
@@ -350,22 +418,23 @@ impl Statements {
             mine.sort_by(|a, b| b.2.total_cmp(&a.2));
             near.extend(mine.into_iter().take(NEAREST));
         }
-        let mut odds = vec![[f32::NEG_INFINITY; 2]; said.len()];
+        let mut odds = vec![[f32::NEG_INFINITY; 3]; said.len()];
         for near in near.chunks(BATCH) {
             if over() {
                 return Ok(None);
             }
             let mut pairs: Vec<(&str, &str)> = vec![];
             for (i, statement, _) in near {
-                pairs.push((said[*i], &statement.text));
-                pairs.push((&statement.text, said[*i]));
+                pairs.push((said[*i].0, &statement.text));
+                pairs.push((&statement.text, said[*i].0));
             }
             let Some(relations) = models.verifier.relate(&pairs)? else {
                 return Ok(None);
             };
             let scores = models.verifier.verify(&pairs)?;
             for (((i, statement, alike), r), s) in near.iter().zip(relations.chunks(2)).zip(scores.chunks(2)) {
-                let best = &mut odds[*i][usize::from(statement.leans)];
+                let theirs = differ(statement.by.as_ref(), said[*i].1);
+                let best = &mut odds[*i][if theirs { 2 } else { usize::from(statement.leans) }];
                 *best = best.max(same_odds(*alike, r, s));
             }
         }
@@ -420,7 +489,13 @@ mod tests {
     use crate::ports::{EmbedderState, EmbeddingSpaceSpec};
 
     fn word_for_word(deleted: &[&str], text: &str, cited: bool) -> String {
-        let (hits, _) = Statements::of(deleted).word_for_word(0, &Passage { text, talk: 0, cited });
+        let p = Passage {
+            text,
+            talk: 0,
+            cited,
+            by: None,
+        };
+        let (hits, ..) = Statements::of(deleted).word_for_word(0, &p);
         cut(text, &hits.into_iter().map(|h| h.part).collect::<Vec<_>>(), GAP)
     }
 
@@ -523,8 +598,13 @@ mod tests {
             embedder: &fake,
             verifier: &fake,
         });
-        let cited = false;
-        let passages: Vec<Passage> = said.iter().map(|&(talk, text)| Passage { text, talk, cited }).collect();
+        let passage = |&(talk, text)| Passage {
+            text,
+            talk,
+            cited: false,
+            by: None,
+        };
+        let passages: Vec<Passage> = said.iter().map(passage).collect();
         let limits = Limits {
             sentences: 9,
             until: Instant::now() + std::time::Duration::from_secs(seconds),
@@ -547,6 +627,40 @@ mod tests {
         assert_eq!(found, (vec![false], vec![true], 0));
         let found = find("The meeting is at two.", &said, true, 9);
         assert_eq!(found.0, [true, false], "without a word in common it isn't read");
+    }
+
+    #[test]
+    fn what_another_person_says_is_their_own_fact() {
+        let (marta, henrik) = (Speaker::new(Some(NodeRid(1)), "Marta"), Speaker::new(None, "Henrik"));
+        let (told, namesake) = (Speaker::new(None, "marta"), Speaker::new(Some(NodeRid(2)), "Marta"));
+        let deleted = Statements::said_by([("I prefer tea.", Some(marta.clone()))]);
+        let find = |text, by, models: bool| {
+            let fake = fake();
+            let models = models.then_some(Models {
+                embedder: &fake,
+                verifier: &fake,
+            });
+            let (talk, cited) = (0, true);
+            let limits = Limits {
+                sentences: 9,
+                until: Instant::now() + std::time::Duration::from_secs(9),
+            };
+            let found = deleted.find(models, &[Passage { text, talk, cited, by }], limits);
+            (found.hits[0].len(), found.theirs[0].len())
+        };
+        for models in [false, true] {
+            for (by, expected) in [
+                (Some(&marta), (1, 0)),
+                (Some(&told), (1, 0)),
+                (None, (1, 0)),
+                (Some(&henrik), (0, 1)),
+                (Some(&namesake), (0, 1)),
+            ] {
+                assert_eq!(find("Hm. I prefer tea!", by, false), expected, "{by:?}");
+                let other_words = find("Tea is what I like.", by, models);
+                assert_eq!(other_words, if models { expected } else { (0, 0) }, "{by:?}");
+            }
+        }
     }
 
     #[test]

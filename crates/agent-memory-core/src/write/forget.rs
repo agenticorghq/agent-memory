@@ -177,6 +177,14 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
         text.push_str(&format!("these memories stay. Delete them too if they still say it: {refs}\n"));
         stays.push(refs);
     }
+    if !plan.theirs.is_empty() {
+        let theirs: Vec<String> = plan.theirs.iter().map(|q| q.to_string()).collect();
+        text.push_str(&format!(
+            "another person said the same. That stays, since it can be about themselves. If it should go too, save it and delete that memory:\n- {}\n",
+            theirs.join("\n- ")
+        ));
+        stays.extend(theirs);
+    }
     if plan.trusted > 0 {
         let n = plan.trusted;
         text.push_str(&format!("{n} messages of a more trusted source stay and still say it\n"));
@@ -213,7 +221,7 @@ fn said(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError
     }
     let plan = look(ctx, &memories, &all[0]).inspect_err(|_| recent.remove(agent, &all))?;
     // The answer quotes these, so they can be captured with it.
-    let reworded = Statements::of(plan.reworded());
+    let reworded = Statements::said_by(plan.reworded());
     if !ctx.meta.dry_run && !reworded.is_empty() {
         all.push(Arc::new(reworded));
         recent.add(agent, ctx.now, &all[1]);

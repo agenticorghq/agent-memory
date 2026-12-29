@@ -38,6 +38,7 @@ use crate::error::ApiError;
 use crate::model::enums::{RuleScope, Status, Trust};
 use crate::model::memory_to_wire;
 use crate::read::lexical;
+use crate::read::said_by::SaidBy;
 use crate::read::walk::{self, Key};
 use crate::storage::*;
 use admission::{check_deadline, Admission};
@@ -469,7 +470,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         rated::feedback(txn, &mut scored, &query, t)?
     };
     let mut notes: HashMap<MemRid, String> = marked.iter().map(|(r, m)| (*r, crate::model::feedback::note(m))).collect();
-    let mut ranked = tuning::diversify(rank::collapse_with_support(scored, &support), &tuning.diversity);
+    let said_by = SaidBy::load(txn, &rank::same_words(scored.iter().map(|x| &x.0)))?;
+    let mut ranked = tuning::diversify(rank::collapse_with_support(scored, &support, &said_by), &tuning.diversity);
     // T1-A6: a memory learned in another thread names it.
     support.prioritize(&mut ranked, k as usize, &marked);
     if rc.source_tag && !historical {
@@ -595,6 +597,12 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         narrowed: !kinds.is_empty() || !input.about.is_empty(),
         no_room: false,
     };
+    if input.oneline {
+        notes.clear(); // a line to scan has room for who said it only
+    }
+    if !historical {
+        sources::speakers(txn, &ranked, k as usize, &mut notes)?;
+    }
     let mut packed = pack::pack_with_mode(
         &delivered,
         &conflicts,

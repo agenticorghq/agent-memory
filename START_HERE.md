@@ -44,6 +44,9 @@
 - **Recall has no cross-encoder any more.** Two of them, also from data for non-commercial use, were downloaded and used by every server with default
   settings. On today's recall they add nothing on short memories and 10 of 419 questions on whole chat messages, for 10 ms per recall and 135 MB
   ([numbers](crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)). With that, no model known to have such an origin is left in the code.
+- **Who said it** ([results](docs/plans/v2.2-who-said-it.md)): "I prefer tea" was kept without its speaker. Now a quoted memory has who said it as its `author`, if the host sends a name with the message, and
+  Recall shows `(said by Marta)`. In conversations of several people the right memory comes first for 39 of 42 held-out questions by name (11 before), and what one person says about themselves no longer
+  closes what another said. In return 5 of 13 questions about something nobody told get an answer (3 before), which is few and may be chance. Not yet in a release. Memories that were learned before get no speaker.
 - **Small memories** ([results](docs/plans/v2.2-small-banks.md)): with 5 to 30 memories, tags and age decided what came first. On held-out questions the right
   memory now comes first for 31 of 33, from 17, without the answer check. **`answerable` is only said when the verifier checked**. Otherwise there is no `answer_status`, and `meta.warnings` has `answer_unchecked`.
   `about` also finds memories that name the subject in their text. Servers should run with the check on: it costs 13 ms per recall idle and 27 ms busy (p50).

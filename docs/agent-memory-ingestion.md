@@ -267,7 +267,10 @@ or episodes in the agent's store at intake:
   agent connection, a hook, resolves authors only to nodes that exist. An author without an
   identity resolves only to the one node of that exact name and kind. A message's author is
   recorded on the message (the episode generator's ×1.5), a feedback's author is linked to its
-  event memory with the mention role `author`.
+  event memory with the mention role `author`. **Since round 60** (AM-ADR-145) the name of a person
+  whom the store does not know stays with their `user` message (`episode_messages.name`). When something they
+  said becomes a memory, a `person` node of that name is created (unless the name is taken or says
+  nothing, such as "user"), and the memory gets them as its `author` too.
 - **As built in P1b** (B4, round 21): a capture's trust is the `content_trust` its admin client
   asserts; an agent connection is always `agent` and may set no `content_trust` at all (`forbidden`). An
   outcome's signals go on its event memory and on its `refs` (re-appraisal of the `refs` and of
@@ -984,7 +987,7 @@ team).
 
 ### 14.2 What was said about a deleted memory
 
-A purge by ref, subject or source also covers the conversations (AM-ADR-145). Otherwise Recall would go on quoting the
+A purge by ref, subject or source also covers the conversations (AM-ADR-146). Otherwise Recall would go on quoting the
 fact, background learning would find it again, and `maintain relearn` would have it read once more.
 
 1. **What is looked for:** each sentence of the memories' texts and details. One after the first can lean on it ("She
@@ -1008,6 +1011,10 @@ fact, background learning would find it again, and `maintain relearn` would have
 6. **What stays and is named**, with `said_elsewhere` in `meta.warnings`: memories that somebody saved, pinned ones and those
    of the identity, ones that a deleted memory replaced, was replaced by or is in conflict with (unless they have its very
    words), and all that only come close. The sentence that such a memory was made of stays in the conversation too.
+   What **another person** said stays as well, also in the same words: "I prefer tea" is one fact about Marta and one about
+   Henrik, and no model tells reliably whether a sentence is about its speaker. This needs the speaker of both to be known
+   (the `author` of the memory, the author or name of the `user` message). The answer quotes these sentences with the
+   name. A memory without a speaker, such as one saved with `Remember`, is deleted from what everybody said.
 7. **What goes in other words is quoted.** It can be another fact by mistake, and there is no way back. So the answer lists
    all of these sentences, with who said them, when, and the episode, and `reworded_deleted` in `meta.warnings`. Whoever asked
    can save one again. `--dry-run` says all of it beforehand. A caller that asks for no text gets the sentences and refs in

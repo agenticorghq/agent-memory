@@ -31,7 +31,7 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, Limits, Models, Passage, GAP, SURE};
+use crate::write::said::{cut, Limits, Models, Passage, Speaker, GAP, SURE};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -150,7 +150,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 seq: j as u32,
                 role: m.role.clone(),
                 source,
-                name: m.name.clone(),
+                name: if m.role == "user" {
+                    m.name.as_deref().and_then(authors::person_name)
+                } else {
+                    m.name.clone()
+                },
                 text,
                 memories: vec![],
                 injected: m.injected.unwrap_or(false),
@@ -234,6 +238,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 continue;
             }
             tie_to_memories(txn, &mut ep.0);
+            let by = Asserter { by: &credential, trust };
+            // Who said which message: the boost of the episode generator reads it (recall §3.1). A user message keeps
+            // a name only of a person without a node.
+            let mut said = Vec::new();
+            for (seq, a) in &ep.1 {
+                let node = authors::ensure(txn, a, may_create, by, now)?;
+                said.extend(node.map(|n| (*seq, n)));
+                if let Some(m) = ep.0.messages.iter_mut().find(|m| m.seq == *seq && m.role == "user") {
+                    let unknown = node.is_none() && a.kind == "person";
+                    m.name = authors::person_name(&a.name).filter(|_| unknown);
+                }
+            }
             let r#ref = ep.0.episode.r#ref.clone();
             let rid = txn.put_episode(&ep.0)?;
             // Stored as it came first, so that the same message is still known when it comes again.
@@ -243,14 +259,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                     ..e
                 });
                 forget_said::erase(txn, rid, &kept.collect::<Vec<_>>())?;
-            }
-            let by = Asserter { by: &credential, trust };
-            // Who said which message: the boost of the episode generator reads it (recall §3.1).
-            let mut said = Vec::new();
-            for (seq, a) in &ep.1 {
-                if let Some(node) = authors::ensure(txn, a, may_create, by, now)? {
-                    said.push((*seq, node));
-                }
             }
             if !said.is_empty() {
                 txn.set_message_authors(rid, &said)?;
@@ -329,11 +337,17 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
     for (i, item) in prepared.iter().enumerate() {
         let Item::Episode(e) = item else { continue };
         let messages = &e.0.messages;
-        let texts = messages.iter().map(|m| m.text.as_str());
-        let passages = texts.map(|text| Passage {
-            text,
+        let speaker = |m: &EpisodeMessage| {
+            let author = e.1.iter().find(|a| a.0 == m.seq && a.1.kind == "person");
+            let name = author.map(|a| a.1.name.clone()).or_else(|| authors::told_name(m));
+            name.filter(|_| m.role == "user").map(|name| Speaker::new(None, &name))
+        };
+        let speakers: Vec<_> = messages.iter().map(speaker).collect();
+        let passages = messages.iter().zip(&speakers).map(|(m, by)| Passage {
+            text: &m.text,
             talk: i,
             cited: false,
+            by: by.as_ref(),
         });
         let found = deleted.find(Models::of(ctx.engine), &passages.collect::<Vec<_>>(), limits);
         for (m, hits) in messages.iter().zip(found.hits) {
