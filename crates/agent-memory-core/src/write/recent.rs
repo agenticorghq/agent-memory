@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use crate::pipeline::listen::parts;
 use crate::storage::{AgentId, Millis};
 
-use super::said::{words, Statements};
+use super::forget_said::Plan;
+use super::said::{words, Statements, FEW_WORDS};
 
 /// How long a deleted fact is still taken out of what is captured. The turn in which somebody asks to forget it, and
 /// often says it once more, is captured only after the memory is gone.
@@ -20,14 +21,11 @@ type Until<T> = Vec<(Millis, T)>;
 #[derive(Default)]
 struct Mine {
     deleted: Until<Arc<Statements>>,
-    /// The words of the sentences saved on purpose since.
-    saved: Until<Vec<String>>,
+    /// The words of each sentence in what was saved on purpose since.
+    saved: Until<Vec<Vec<String>>>,
     /// The answers to deletions, by the key of the call.
-    answers: Until<(String, Answer)>,
+    answers: Until<(String, Arc<Plan>)>,
 }
-
-/// What a deletion told: the text and the warnings.
-pub(super) type Answer = (String, Vec<String>);
 
 /// By agent.
 #[derive(Default)]
@@ -39,12 +37,24 @@ fn keep<T>(all: &mut Until<T>, now: Millis, one: T) {
     all.drain(..too_many);
 }
 
+/// The words of sentences that were saved on purpose.
+pub(super) struct Saved(Vec<Vec<String>>);
+
+impl Saved {
+    /// Whether one of them is this place, holds it or is held by it. A few words ("Livia.") only count as all of it.
+    pub fn has(&self, said: &str) -> bool {
+        let said = words(said);
+        let holds = |long: &[String], short: &[String]| short.len() >= FEW_WORDS && long.windows(short.len()).any(|w| w == short);
+        self.0.iter().any(|s| *s == said || holds(s, &said) || holds(&said, s))
+    }
+}
+
 impl Recent {
     /// These were deleted. That they were saved before counts no more.
     pub fn add(&self, agent: &AgentId, now: Millis, statements: &Arc<Statements>) {
         if let Ok(mut all) = self.0.lock() {
             let mine = all.entry(agent.clone()).or_default();
-            mine.saved.retain(|s| !statements.has(&s.1));
+            mine.saved.iter_mut().for_each(|s| s.1.retain(|words| !statements.has(words)));
             keep(&mut mine.deleted, now, statements.clone());
         }
     }
@@ -61,30 +71,26 @@ impl Recent {
         let Some(mine) = all.as_mut().and_then(|all| all.get_mut(agent)).filter(|m| !m.deleted.is_empty()) else {
             return;
         };
-        for part in parts(text) {
-            let words = words(&text[part]);
-            if !words.is_empty() {
-                keep(&mut mine.saved, now, words);
-            }
-        }
+        let sentences = parts(text).into_iter().map(|part| words(&text[part]));
+        keep(&mut mine.saved, now, sentences.filter(|w| !w.is_empty()).collect());
     }
 
-    pub fn answered(&self, agent: &AgentId, now: Millis, key: String, answer: Answer) {
+    pub fn answered(&self, agent: &AgentId, now: Millis, key: String, answer: Arc<Plan>) {
         if let Ok(mut all) = self.0.lock() {
             keep(&mut all.entry(agent.clone()).or_default().answers, now, (key, answer));
         }
     }
 
-    pub fn answer(&self, agent: &AgentId, now: Millis, key: &str) -> Option<Answer> {
+    pub fn answer(&self, agent: &AgentId, now: Millis, key: &str) -> Option<Arc<Plan>> {
         let all = self.0.lock().ok()?;
         let mut answers = all.get(agent)?.answers.iter().rev();
         answers.find(|a| a.0 > now && a.1 .0 == key).map(|a| a.1 .1.clone())
     }
 
     /// What the agent deleted, as one, and the sentences saved since. Forgets what is over for everybody.
-    pub fn of(&self, agent: &AgentId, now: Millis) -> (Statements, Vec<Vec<String>>) {
+    pub fn of(&self, agent: &AgentId, now: Millis) -> (Statements, Saved) {
         let (deleted, saved) = self.kept(agent, now);
-        (Statements::join(&deleted), saved)
+        (Statements::join(&deleted), Saved(saved))
     }
 
     fn kept(&self, agent: &AgentId, now: Millis) -> (Vec<Arc<Statements>>, Vec<Vec<String>>) {
@@ -101,7 +107,7 @@ impl Recent {
             return Default::default();
         };
         let deleted = mine.deleted.iter().map(|x| x.1.clone()).collect();
-        (deleted, mine.saved.iter().map(|x| x.1.clone()).collect())
+        (deleted, mine.saved.iter().flat_map(|x| x.1.clone()).collect())
     }
 }
 
@@ -115,9 +121,9 @@ mod tests {
         let deleted = Arc::new(Statements::of(["Livia goes to Hill School."]));
         let count = |agent, now| recent.kept(agent, now).0.len();
         recent.add(&a, 0, &deleted);
-        recent.answered(&a, 0, "k".into(), ("ok".into(), vec![]));
+        recent.answered(&a, 0, "k".into(), Arc::default());
         assert_eq!((count(&a, RECENT_MS - 1), count(&b, 0)), (1, 0));
-        assert_eq!(recent.answer(&a, 1, "k").unwrap().0, "ok");
+        assert!(recent.answer(&a, 1, "k").is_some());
         assert!(recent.answer(&a, 1, "other").is_none() && recent.answer(&a, RECENT_MS, "k").is_none());
         assert_eq!(count(&a, RECENT_MS), 0);
         assert!(recent.0.lock().unwrap().is_empty());
@@ -136,6 +142,9 @@ mod tests {
         recent.add(&a, 0, &deleted);
         recent.saved(&a, 0, "Livia goes to Hill School. The gate is blue.");
         assert_eq!(recent.kept(&a, 1).1.len(), 2);
+        let saved = Saved(recent.kept(&a, 1).1);
+        assert!(saved.has("livia goes to hill school") && saved.has("Livia goes to Hill School now") && saved.has("gate is blue"));
+        assert!(!saved.has("The gate") && !Saved(vec![words("Livia.")]).has("Livia goes to Hill School."));
         recent.add(&a, 2, &deleted);
         assert_eq!(recent.kept(&a, 3).1, [["the", "gate", "is", "blue"]]);
     }

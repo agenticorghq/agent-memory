@@ -26,7 +26,6 @@ use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tomb
 
 use super::forget_said::{look, statements, Plan};
 use super::intake::resolve;
-use super::recent::Answer;
 use super::said::Statements;
 
 /// The most refs one call forgets.
@@ -124,16 +123,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let o = ForgetOutput::decode(out.data.as_slice()).unwrap_or_default();
     let mut text = format!("ok retracted {} purged {}\n", o.retracted, o.purged);
     let (agent, key) = (ctx.agent()?, format!("{} {}", ctx.caller.credential, ctx.meta.idempotency_key));
-    let told = match plan.lock().ok().and_then(|mut p| p.take()) {
+    let recent = &ctx.engine.recently_deleted;
+    let plan = match plan.lock().ok().and_then(|mut p| p.take()) {
         Some(plan) => {
-            let told = tell(&plan, dry_run, ctx.render_text());
+            let plan = Arc::new(plan.told());
             if !dry_run && !ctx.meta.idempotency_key.is_empty() {
-                ctx.engine.recently_deleted.answered(agent, now, key, told.clone());
+                recent.answered(agent, now, key, plan.clone());
             }
-            told
+            plan
         }
-        None => ctx.engine.recently_deleted.answer(agent, now, &key).unwrap_or_default(),
+        None => recent.answer(agent, now, &key).unwrap_or_default(),
     };
+    let told = tell(&plan, dry_run, ctx.render_text());
     text.push_str(&told.0);
     out.warnings.extend(told.1);
     out.text = Some(text);
@@ -142,7 +143,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
 
 /// What else a purge did or would do, and what it leaves for the caller to decide: as text and as warnings. A caller that gets
 /// no text finds the sentences and refs in the warnings, since nothing may go unseen.
-fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> Answer {
+fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
     let (mut text, mut warnings) = (String::new(), vec![]);
     let mut warn = |code: &str, detail: String| {
         warnings.push(if as_text { code.to_string() } else { format!("{code}: {detail}") });
@@ -156,9 +157,9 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> Answer {
     if !plan.quotes.is_empty() {
         text.push_str(match dry_run {
             true => {
-                "these sentences would go too, because they seem to say the same. If one is another fact, save it again after the delete:\n"
+                "these sentences would go too, because they seem to say the same or stand in a memory that does. If one is another fact, save it again after the delete:\n"
             }
-            false => "these sentences went too, because they seem to say the same. If one is another fact, save it again:\n",
+            false => "these sentences went too, because they seem to say the same or stood in a memory that did. If one is another fact, save it again:\n",
         });
         for quote in &plan.quotes {
             text.push_str(&format!("- {quote}\n"));

@@ -732,7 +732,7 @@ admin can fan out.
   ```text
   ok retracted 0 purged 2
   taken out of 2 stored messages
-  these sentences went too, because they seem to say the same. If one is another fact, save it again:
+  these sentences went too, because they seem to say the same or stood in a memory that did. If one is another fact, save it again:
   - user, 2026-03-01, e-5b0c9d1e2f: Livia will be going to Montessori, so I need to leave earlier in the mornings.
   these memories stay. Delete them too if they still say it: m-bbd2e68ea7
   ```

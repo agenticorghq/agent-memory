@@ -161,9 +161,11 @@ fn messages_like(txn: &dyn ReadTxn, text: &str, unread: &mut usize) -> Result<Ve
     let mut hits = txn.lexical_episodes(&query(text), &[], MESSAGES)?;
     if hits.len() == MESSAGES as usize {
         let one = Statements::of([text]);
-        let more = txn.lexical_episodes(&query(text), &[], SAME_WORDS)?.into_iter().skip(hits.len());
-        hits.extend(more.filter(|h| !one.same_words(&h.text).is_empty()));
-        *unread += usize::from(hits.len() == SAME_WORDS as usize);
+        let more = txn.lexical_episodes(&query(text), &[], SAME_WORDS)?;
+        // Those with all of the words are ranked high. When the last ones still have them, there can be others.
+        let has = |h: &EpisodeHit| !one.same_words(&h.text).is_empty();
+        *unread += usize::from(more.len() == SAME_WORDS as usize && more.iter().rev().take(MESSAGES as usize).any(has));
+        hits.extend(more.into_iter().skip(MESSAGES as usize).filter(has));
     }
     Ok(hits)
 }
@@ -377,6 +379,18 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
 }
 
 impl Plan {
+    /// What the answer is made of, without the texts that were changed.
+    pub fn told(self) -> Plan {
+        Plan {
+            left: self.left,
+            quotes: self.quotes,
+            trusted: self.trusted,
+            unread: self.unread,
+            taken_out: self.taken_out,
+            ..Default::default()
+        }
+    }
+
     /// Notes the places that are not in the deleted words: of a message that somebody said, or of a learned memory.
     fn quote(&mut self, text: &str, hits: &[Hit], by: Option<String>) {
         for h in hits.iter().filter(|h| !h.word_for_word()) {
@@ -399,9 +413,15 @@ impl Plan {
     /// Notes a learned memory. When it goes as a whole and says more, the rest is quoted.
     fn delete(&mut self, copy: Copy, hits: &[Hit]) {
         let text = &copy.memory.text;
-        let hit = |part: &std::ops::Range<usize>| hits.iter().any(|h| h.part.start < part.end && part.start < h.part.end);
+        // How many words of a sentence are not in the deleted ones.
+        let left = |part: &std::ops::Range<usize>| {
+            let inside = hits.iter().filter(|h| h.part.start < part.end && part.start < h.part.end);
+            let hit: Vec<usize> = inside.map(|h| words(&text[h.part.clone()]).len()).collect();
+            (hit.is_empty(), words(&text[part.clone()]).len().saturating_sub(hit.iter().sum()))
+        };
         if copy.rest.is_empty() {
-            for part in parts(text).into_iter().filter(|part| !hit(part)) {
+            let says_more = |part: &std::ops::Range<usize>| matches!(left(part), (untouched, n) if untouched || n >= FEW_WORDS);
+            for part in parts(text).into_iter().filter(says_more) {
                 self.quotes.push(Quote {
                     said: text[part].into(),
                     memory: true,

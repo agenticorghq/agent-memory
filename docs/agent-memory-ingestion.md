@@ -1015,7 +1015,7 @@ fact, background learning would find it again, and `maintain relearn` would have
 8. **Said once more while deleting:** for an hour what was deleted is also taken out of what is captured, since the
    turn with "please forget that …" arrives after the memory is gone, and so does the answer with its quotes. In other words
    only where the models are sure. The answer to the capture counts the messages (`deleted_said_again`). What somebody saves
-   again meanwhile may be said again. This is kept in memory only, so a restart ends it. A `Remember` is never touched.
+   again with `Remember` meanwhile may be said again. This is kept in memory only, so a restart ends it. A `Remember` is never touched.
 
 The models read before the transaction. Inside it, what was stored meanwhile is searched for the same words, and a text that
 changed in between is left as it is (`reworded_unchecked`). Not covered: notes, watchpoints, identity, the names of

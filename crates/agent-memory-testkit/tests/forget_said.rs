@@ -461,6 +461,18 @@ fn a_caller_without_text_gets_the_quotes_and_refs_as_warnings() {
             let quoted = |w: &String| w.starts_with("reworded_deleted: tool, 2026-03-01, e-") && w.ends_with(said);
             assert_eq!(warnings.iter().filter(|w| quoted(w)).count(), 1, "{warnings:?}");
         }
+        let messages = ["Livia goes to Hill School.", "Milk."].map(|text| CapturedMessage {
+            role: "user".into(),
+            text: text.into(),
+            ..Default::default()
+        });
+        let events = vec![CaptureEvent {
+            at: None,
+            event: Some(capture_event::Event::Episode(EpisodeEvent { messages: messages.into() })),
+        }];
+        let input = CaptureInput { events, hook: None };
+        let r = b.call(&Caller::agent(A, "dev"), "Capture", RequestMeta::default(), input);
+        assert_eq!(r.raw().meta.unwrap().warnings, ["deleted_said_again: 1 messages"]);
     }
 }
 
@@ -480,7 +492,7 @@ fn a_short_sentence_or_a_triple_does_not_go_unseen() {
 
         // An extractor also gives a triple, which would go on saying it. So this one goes as a whole.
         let b = Bank::open(kind, false);
-        b.capture(&[("user", "Livia goes to Hill School. It has a blue gate.")]);
+        b.capture(&[("user", "Livia goes to Hill School and rides a bike there. It has a blue gate.")]);
         let mut learned = b.rows().remove(0);
         let store = b.store();
         let mut txn = store.write(WriteOpts::default()).unwrap();
@@ -505,8 +517,15 @@ fn a_short_sentence_or_a_triple_does_not_go_unseen() {
             })
         };
         let (out, _, text) = b.purge_of(refs("Livia goes to Hill School."), false, "");
-        assert_eq!((out.purged, b.memories()), (2, vec!["It has a blue gate.".to_string()]));
-        assert!(text.contains("- a learned memory: It has a blue gate.\n"), "{text}");
+        assert_eq!(
+            (out.purged, b.memories()),
+            (2, vec!["and rides a bike there. It has a blue gate.".to_string()])
+        );
+        let first = "- a learned memory: Livia goes to Hill School and rides a bike there.\n";
+        assert!(
+            text.contains(first) && text.contains("- a learned memory: It has a blue gate.\n"),
+            "{text}"
+        );
     }
 }
 

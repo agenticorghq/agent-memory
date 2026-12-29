@@ -31,7 +31,7 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, words, Limits, Models, Passage, GAP, SURE};
+use crate::write::said::{cut, Limits, Models, Passage, GAP, SURE};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -337,13 +337,9 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
         });
         let found = deleted.find(Models::of(ctx.engine), &passages.collect::<Vec<_>>(), limits);
         for (m, hits) in messages.iter().zip(found.hits) {
-            let kept = |part: &std::ops::Range<usize>| {
-                let said = words(&m.text[part.clone()]);
-                saved.iter().any(|s| said.windows(s.len()).any(|w| w == s))
-            };
             let gone: Vec<_> = hits
                 .into_iter()
-                .filter(|h| h.odds >= SURE && !kept(&h.part))
+                .filter(|h| h.odds >= SURE && !saved.has(&m.text[h.part.clone()]))
                 .map(|h| h.part)
                 .collect();
             if !gone.is_empty() {
