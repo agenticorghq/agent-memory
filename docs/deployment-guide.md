@@ -37,7 +37,7 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 # The verifier, which tells which memories answer a question. Take one of these:
 # - `verifier-v5-multilingual` (229 MB tar): English, Spanish, Portuguese and, less well tested, other languages, also a question in another language than the memory
 # - `verifier-v5` (68 MB tar): English only
-# Both may be used commercially (Apache 2.0). The older ones could not. Not published yet.
+# Both may be used commercially (Apache 2.0). The older ones could not.
 # What they are made of, and how well they do: docs/plans/v2.2-open-checkers.md
 agent-memoryd model install --name verifier-v5-multilingual --from ~/.cache/agent-memory/models/verifier-v5-multilingual
 
@@ -45,8 +45,11 @@ agent-memoryd model install --name verifier-v5-multilingual --from ~/.cache/agen
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
 
-**Where the files come from.** The daemon downloads the embedder by itself, from Hugging Face. The verifiers and the curator are files of a release of this
-repository, or you build the tarballs with `tools/package-models.sh`.
+**Where the files come from.** The daemon downloads the embedder by itself, from Hugging Face. The verifiers and the curator are files of the release
+[`models-v2.2-alpha`](https://github.com/agenticorghq/agent-memory/releases/tag/models-v2.2-alpha), or you build the tarballs with `tools/package-models.sh`.
+
+**Program and verifier belong together.** The verifiers of that release need `v2.2.0-alpha.3` or newer. `v2.2.0-alpha.1` and `v2.2.0-alpha.2` were built for
+the ones before them, which were never published, and refuse these ("blake3 does not match the manifest").
 
 **Coming from an older version?** The verifiers up to `v4.5` are no longer in the code: they descend from data that allows non-commercial use only
 ([details](plans/v2.2-open-checkers.md)). The daemon does not use one that is still installed. Until `verifier-v5` or `verifier-v5-multilingual` is
@@ -85,6 +88,7 @@ verifier_unload_after_minutes = 15  # Load on the first background check, unload
 mode = "local"
 threads = 1                  # The default. More threads need more processor time for the same work
 auto_curate_writes = false   # System-1 handles Remember writes; System-2 handles episodes + `reconcile`
+# check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each
 unload_after_minutes = 15    # Lazy-load on first episode, unload after 15m idle; 0 = always warm
 
 [worker]

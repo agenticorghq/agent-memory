@@ -79,6 +79,11 @@ pub struct EngineConfig {
     /// writes). Set `true` (or `[curator] auto_curate_writes = true`) to enable autonomous
     /// post-write curator reconciliation inside `Consolidate`.
     pub auto_curate_writes: bool,
+    /// Whether a fact that an agent stores with `Remember` is put to the curator too, to see which older facts it
+    /// ends without repeating them ("he left the bakery"). What a conversation taught always is. Default `false`:
+    /// each save would load the curator's model and take it one to three seconds of processor time.
+    /// `auto_curate_writes` includes it.
+    pub check_saved_facts: bool,
     /// Pipeline threads that may embed at once (`embedding.background_threads`, ingestion §3.3).
     pub embed_background_threads: usize,
 }
@@ -118,6 +123,7 @@ impl Default for EngineConfig {
             notes_max_tokens: 1200,
             backpressure: Default::default(),
             auto_curate_writes: false,
+            check_saved_facts: false,
             embed_background_threads: 1,
             extract_jobs: false,
             reflection_threshold: 5.0,
