@@ -1,12 +1,14 @@
 //! Who said something, for telling one person's facts from another's when one of them is deleted: "I prefer tea" is a
 //! fact about each who says it.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::error::ApiError;
-use crate::pipeline::distill::Voices;
+use crate::pipeline::distill::{voices, Voices, ACTOR};
 use crate::read::said_by::SaidBy;
-use crate::storage::{EpisodeMessage, MemRid, Node, NodeRid, ReadTxn};
+use crate::storage::{EpisodeMessage, MemRid, Memory, Node, NodeRid, ReadTxn};
+use crate::text::fts::{unicode61, FtsToken};
 use crate::text::name_key;
 
 use super::authors::person_name;
@@ -39,9 +41,11 @@ impl Speaker {
         Ok(Some(Self::new(node, &name)))
     }
 
-    /// Whether a sentence with these words calls them by a part of their name.
-    pub fn is_named(&self, sentence: &std::collections::HashSet<String>) -> bool {
-        words(&self.name).iter().any(|w| w.chars().count() > 2 && sentence.contains(w))
+    /// Whether a sentence calls them by their first name. "will" is no name without its capital letter.
+    pub fn is_named(&self, sentence: &str) -> bool {
+        let first = words(&self.name).into_iter().next();
+        let small = |t: &FtsToken| sentence[t.start..].starts_with(char::is_lowercase);
+        unicode61(sentence).iter().any(|t| Some(&t.text) == first.as_ref() && !small(t))
     }
 }
 
@@ -55,12 +59,12 @@ pub(super) fn differ(a: Option<&Speaker>, b: Option<&Speaker>) -> bool {
 }
 
 /// Which person's words each of these messages of a conversation has. An assistant repeats what it was told, so its words
-/// are those of the only person there, or of somebody else than the deleted ones when none of those was there.
+/// are those of the only person there, or of somebody else than the `deleted` ones when none of those was there.
 pub(super) fn of_messages(
     txn: &dyn ReadTxn,
     voices: &Voices,
     messages: &[EpisodeMessage],
-    deleted: &Statements,
+    deleted: Option<&Statements>,
 ) -> Result<HashMap<u32, Speaker>, ApiError> {
     let mut known: BTreeMap<_, Option<Speaker>> = BTreeMap::new();
     let mut out = HashMap::new();
@@ -85,7 +89,7 @@ pub(super) fn of_messages(
             None => unknown = true,
         }
     }
-    let of_others = people.len() == 1 || people.iter().all(|p| deleted.of_others(p));
+    let of_others = people.len() == 1 || deleted.is_some_and(|d| people.iter().all(|p| d.of_others(p)));
     if let Some(one) = people.first().filter(|_| of_others && !unknown) {
         let answers = messages.iter().filter(|m| m.role == "assistant");
         out.extend(answers.map(|m| (m.seq, one.clone())));
@@ -93,15 +97,38 @@ pub(super) fn of_messages(
     Ok(out)
 }
 
-/// Whose words these memories hold.
-pub(super) fn of_memories(txn: &dyn ReadTxn, memories: &[MemRid]) -> Result<HashMap<MemRid, Speaker>, ApiError> {
-    let said_by = SaidBy::load(txn, memories)?;
-    let nodes: BTreeSet<NodeRid> = memories.iter().filter_map(|m| said_by.node(*m)).collect();
+/// Whose words these memories hold. Background learning also quotes the assistant, which has no `author`. Such a memory has
+/// the words of the person in the conversation that it came from.
+pub(super) fn of_memories(
+    txn: &dyn ReadTxn,
+    memories: &[Memory],
+    deleted: Option<&Statements>,
+) -> Result<HashMap<MemRid, Speaker>, ApiError> {
+    let rids: Vec<MemRid> = memories.iter().map(|m| m.rid).collect();
+    let said_by = SaidBy::load(txn, &rids)?;
+    let nodes: BTreeSet<NodeRid> = rids.iter().filter_map(|m| said_by.node(*m)).collect();
     let people = txn.nodes(&nodes.into_iter().collect::<Vec<_>>())?;
     let author = |m: &MemRid| {
         let node = said_by.node(*m)?;
         let person = people.iter().any(|n| n.rid == node && n.kind == "person" && !n.is_self);
         Some((*m, Speaker::new(Some(node), said_by.name(*m).filter(|_| person)?)))
     };
-    Ok(memories.iter().filter_map(author).collect())
+    let mut out: HashMap<MemRid, Speaker> = rids.iter().filter_map(author).collect();
+    let quotes = memories.iter().filter(|m| learned(m) && said_by.node(m.rid).is_none());
+    let mut talks = BTreeMap::new();
+    for e in txn.evidence_of(&quotes.map(|m| m.rid).collect::<Vec<_>>())? {
+        if let Entry::Vacant(talk) = talks.entry(e.episode) {
+            let messages = txn.episode(e.episode)?.map(|e| e.1).unwrap_or_default();
+            talk.insert(of_messages(txn, &voices(txn, e.episode, &messages)?, &messages, deleted)?);
+        }
+        if let Some(by) = talks[&e.episode].get(&e.seq) {
+            out.entry(e.memory).or_insert_with(|| by.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// Whether background learning made it.
+pub(super) fn learned(m: &Memory) -> bool {
+    m.created_by == ACTOR || m.created_by.starts_with("pipeline:") || m.created_by.starts_with("extractor:")
 }

@@ -179,7 +179,7 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
     }
     if !plan.theirs.is_empty() {
         text.push_str(
-            "another person said the same, which stays, since it can be about themselves. If it is the same fact, delete the memory of it. A message without one goes when you save the fact and delete that memory:\n",
+            "another person said the same, which stays, since it can be about themselves. If it is the same fact, delete the memory of it. To delete a message that has no memory, save its sentence with Remember and purge that new memory:\n",
         );
         for quote in &plan.theirs {
             text.push_str(&format!("- {quote}\n"));

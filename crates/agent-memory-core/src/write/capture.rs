@@ -32,8 +32,8 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, Limits, Models, Passage, GAP, SURE};
-use crate::write::speaker;
+use crate::write::said::{cut, Limits, Models, Passage, Statements, GAP, SURE};
+use crate::write::speaker::{self, Speaker};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -336,30 +336,13 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
         sentences: SAID_AGAIN,
         until: Instant::now() + SAID_AGAIN_TIME,
     };
-    let store = ctx.store()?;
-    let txn = store.read()?;
     for (i, item) in prepared.iter().enumerate() {
         let Item::Episode(e) = item else { continue };
         let messages = &e.0.messages;
-        let mut voices = Voices::new();
-        for (seq, a) in e.1.iter().filter(|_| deleted.spoken()) {
-            let node = authors::known(&*txn, a)?;
-            if node.is_some() || a.kind == "person" {
-                voices.insert(
-                    *seq,
-                    Voice {
-                        node,
-                        name: a.name.clone(),
-                    },
-                );
-            }
-        }
-        for m in messages {
-            if let Some(name) = authors::told_name(m).filter(|_| e.1.iter().all(|a| a.0 != m.seq)) {
-                voices.insert(m.seq, Voice { node: None, name });
-            }
-        }
-        let speakers = speaker::of_messages(&*txn, &voices, messages, &deleted)?;
+        let speakers = match deleted.spoken() {
+            true => speakers(&*ctx.store()?.read()?, e, &deleted)?,
+            false => HashMap::new(),
+        };
         let passages = messages.iter().map(|m| Passage {
             text: &m.text,
             talk: i,
@@ -383,6 +366,22 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
         }
     }
     Ok(out)
+}
+
+/// Whose words the messages of a new episode have.
+fn speakers(txn: &dyn ReadTxn, e: &(NewEpisode, Vec<(u32, AuthorRef)>), deleted: &Statements) -> Result<HashMap<u32, Speaker>, ApiError> {
+    let mut voices = Voices::new();
+    for m in &e.0.messages {
+        let voice = match e.1.iter().find(|a| a.0 == m.seq).map(|a| &a.1) {
+            Some(a) => {
+                let (node, name) = (authors::known(txn, a)?, a.name.clone());
+                (node.is_some() || a.kind == "person").then_some(Voice { node, name })
+            }
+            None => authors::told_name(m).map(|name| Voice { node: None, name }),
+        };
+        voices.extend(voice.map(|v| (m.seq, v)));
+    }
+    speaker::of_messages(txn, &voices, &e.0.messages, Some(deleted))
 }
 
 /// The most fork levels a lineage follows.

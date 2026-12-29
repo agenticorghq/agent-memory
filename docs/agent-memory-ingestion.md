@@ -1014,8 +1014,9 @@ fact, background learning would find it again, and `maintain relearn` would have
    What **another person** said stays as well, also in the same words: "I prefer tea" is one fact about Marta and one about
    Henrik, and no model tells reliably whether a sentence is about its speaker. This needs the speaker of both to be known:
    the `author` of the memory, and the author or name of the `user` message, also under an alias or after a merge. What an
-   assistant says counts as said by the only person in that conversation. In other words a sentence that names the deleted
-   memory's speaker ("Marta prefers tea") is about them, whoever says it. The answer quotes what stays with the name and
+   assistant says counts as said by the only person in that conversation, or by somebody else when several people spoke and
+   none of them is a speaker of the deleted memories. In other words a sentence with the first name of the deleted memory's
+   speaker ("Marta prefers tea") is about them, whoever says it. The answer quotes what stays with the name and
    ref. A memory without a speaker, such as one saved with `Remember`, is deleted from what everybody said.
 7. **What goes in other words is quoted.** It can be another fact by mistake, and there is no way back. So the answer lists
    all of these sentences, with who said them, when, and the episode, and `reworded_deleted` in `meta.warnings`. Whoever asked

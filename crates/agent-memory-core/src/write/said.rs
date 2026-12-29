@@ -314,7 +314,7 @@ impl Statements {
                 if end <= tokens.len() && tokens[at..end].iter().map(|t| &t.text).eq(&s.words) {
                     if differ(s.by.as_ref(), p.by) {
                         // What leans on another sentence can be about anybody.
-                        others[at..end].iter_mut().for_each(|o| *o |= !s.leans);
+                        others[at..end].iter_mut().for_each(|o| *o |= !s.leans || p.cited);
                         continue;
                     }
                     held[at..end].fill(true);
@@ -388,7 +388,7 @@ impl Statements {
             return Ok(None);
         };
         let theirs = |i: usize, s: &Statement| {
-            let named = |by: &Speaker| by.is_named(&said[i].1.words);
+            let named = |by: &Speaker| by.is_named(said[i].1.text);
             differ(s.by.as_ref(), said[i].1.by) && !s.by.as_ref().is_some_and(named)
         };
         let mut near: Vec<(usize, &Statement, f32)> = vec![];
@@ -399,7 +399,7 @@ impl Statements {
             all.sort_by(|a, b| b.2.total_cmp(&a.2));
             let (theirs, own): (Vec<_>, Vec<_>) = all.into_iter().partition(|x| theirs(i, x.1));
             near.extend(own.into_iter().take(NEAREST));
-            near.extend(theirs.into_iter().filter(|x| !x.1.leans).take(NEAREST));
+            near.extend(theirs.into_iter().filter(|x| !x.1.leans || said[i].1.cited).take(NEAREST));
         }
         let mut odds = vec![[f32::NEG_INFINITY; 3]; said.len()];
         for near in near.chunks(BATCH) {

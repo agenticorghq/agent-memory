@@ -98,6 +98,19 @@ fn what_another_person_says_about_themselves_stays() {
 }
 
 #[test]
+fn what_the_assistant_repeats_belongs_to_whom_it_answers() {
+    for kind in KINDS {
+        let b = Bank::open(kind, false);
+        b.told_by(person("Marta"), "Hi.", ECHO);
+        b.told_by(person("Henrik"), DESK, ECHO);
+        let (_, text) = b.purge_one(&b.refs_of(ECHO)[0], false);
+        assert_eq!(b.messages(), ["Hi.", GONE, DESK, ECHO], "{text}");
+        assert!(text.contains(&format!(": {ECHO}\n")), "{text}");
+        assert_eq!(b.refs_of(DESK).len(), 1);
+    }
+}
+
+#[test]
 fn a_person_is_known_by_every_name() {
     let known = |name: &str| Author {
         identity: Some("slack:U1".into()),
@@ -125,7 +138,6 @@ fn a_person_is_known_by_every_name() {
             from: "Marta".into(),
             into: "Marta Silva".into(),
             reason: "one person".into(),
-            ..Default::default()
         };
         b.admin("EntityMerge", merge);
         let (_, text) = b.purge_one(&b.refs_of(DESK)[0], false);
@@ -148,17 +160,17 @@ fn in_other_words_it_depends_on_whom_it_is_about() {
     const HILL: &str = "Livia and I are at Hill.";
     for kind in KINDS {
         let b = Bank::open(kind, true);
-        b.told_by(person("Marta"), HILL, "Ok.");
-        b.told_by(person("Henrik"), "I go to Hill with Livia.", "Ok.");
+        b.told_by(person("Marta May Silva"), HILL, "Ok.");
+        b.told_by(person("Henrik"), "I may go to Hill with Livia Silva.", "Ok.");
         b.told_by(person("Henrik"), "Marta is at Hill with Livia.", "Ok.");
         let (_, text) = b.purge_one(&b.refs_of(HILL)[0], false);
         assert_eq!(
             b.messages(),
-            [GONE, "Ok.", "I go to Hill with Livia.", "Ok.", GONE, "Ok."],
+            [GONE, "Ok.", "I may go to Hill with Livia Silva.", "Ok.", GONE, "Ok."],
             "{text}"
         );
         assert!(
-            text.contains(": I go to Hill with Livia.\n") && text.contains(": Marta is at Hill with Livia.\n"),
+            text.contains(": I may go to Hill with Livia Silva.\n") && text.contains(": Marta is at Hill with Livia.\n"),
             "{text}"
         );
     }
