@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Score a blind set on one checkout: every verifier, with and without verification on read.
 #   score.sh <checkout> <set dir> <out dir> <verifier dir>...
-# The set is either histories.json, with or without banks.json, or scenes-a.rs and scenes-b.rs, which are compiled in.
+# The set is either histories.json, with or without banks.json and groups.json, or scenes-a.rs and scenes-b.rs, which are compiled in.
 # <out dir> gets the results without any text of the set (strip.py), so it can be read and shared. The full reports are deleted.
 # Needs the embedder in AGENT_MEMORY_MODEL_DIR (default ~/.cache/agent-memory/models/granite-r2). With AGENT_MEMORY_DEEP_VERIFIER_DIR
-# set, that verifier reads the best memories again after each of the others.
+# set, that verifier reads the best memories again after each of the others. With AGENT_MEMORY_SECOND_STAGE_ADAPTER set, that adapter
+# does. Leave both out for a run without a second reading. <out dir>/second-reading says what was set, with a checksum of its files.
 # <checkout> must be clean; for a set of scenes its scenes.rs is replaced for the build and put back.
 set -euo pipefail
 [ $# -ge 4 ] || { sed -n 2,9p "$0"; exit 2; }
@@ -25,12 +26,15 @@ build() {
 }
 if [ -f "$set/histories.json" ]; then
   parts=all
-  [ ! -f "$set/banks.json" ] || parts="all banks"
+  for part in banks groups; do [ ! -f "$set/$part.json" ] || parts="$parts $part"; done
   [ -f "$checkout/crates/agent-memory-testkit/src/persona/authored.rs" ] || { echo "$checkout cannot read histories; merge main" >&2; exit 1; }
+  [ ! -f "$set/groups.json" ] || grep -q '"Capture" =>' "$checkout/crates/agent-memory-testkit/src/persona/authored.rs" || {
+    echo "$checkout cannot read groups.json; merge main" >&2; exit 1; }
   build all
   for part in $parts; do
     file=histories; [ "$part" = all ] || file=$part
-    python3 "$tools/layout.py" "$set/$file.json" > "$private/$part.replay"
+    layout=layout.py; [ "$part" != groups ] || layout=groups.py
+    python3 "$tools/$layout" "$set/$file.json" > "$private/$part.replay"
     [ "$part" = all ] || ln "$private/bench-all" "$private/bench-$part"
   done
 else
@@ -46,6 +50,11 @@ else
 fi
 
 git -C "$checkout" rev-parse HEAD > "$out/commit"
+for name in AGENT_MEMORY_DEEP_VERIFIER_DIR AGENT_MEMORY_SECOND_STAGE_ADAPTER AGENT_MEMORY_SECOND_STAGE_CHECK; do
+  value=${!name:-none}; sum=
+  [ ! -e "$value" ] || sum=" $(find -L "$value" -type f -print0 | sort -z | xargs -0 sha256sum | cut -d' ' -f1 | sha256sum | cut -c1-16)"
+  echo "$name=$(basename "$value")$sum"
+done > "$out/second-reading"
 for verifier in "$@"; do
   for read in true false; do
     for part in $parts; do

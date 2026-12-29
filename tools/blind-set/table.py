@@ -48,8 +48,13 @@ def in_bank(case):
     return case["category"].startswith("bank_")
 
 
+def in_group(case):
+    """Whether this is a search in a bank that tests one thing (`groups.py`). These are counted apart too."""
+    return case["category"].startswith("group_")
+
+
 def without_banks(row):
-    return {key: case for key, case in row.items() if not in_bank(case)}
+    return {key: case for key, case in row.items() if not in_bank(case) and not in_group(case)}
 
 
 def declined(case):
@@ -123,13 +128,60 @@ def banks(rows):
             print(f"| {verifier} | {read} | {name} | {counts(list(part.values()))} | {found}/{len(known)} | {top}/{len(known)} |")
 
 
+GROUPS = {"group_preferences": "preferences", "group_people": "people", "group_messages": "messages", "group_messages_left_out": "messages left out"}
+
+
+def group_parts(row):
+    """Searches in the banks of `groups.py`: by group, then by what is searched for and how."""
+    parts = {}
+    for key, case in row.items():
+        if in_group(case):
+            name = GROUPS[case["category"]]
+            sort, style, _ = case["id"].split("-")
+            for part in (name, f"{name}: {sort}", f"{name}: {style}"):
+                parts.setdefault(part, {})[key] = case
+    order = list(GROUPS.values())
+    return {name: parts[name] for name in sorted(parts, key=lambda n: (order.index(n.split(":")[0]), n))}
+
+
+def answered(case):
+    """No answer for a question without one, and an answer for one with one: both kinds of error in one."""
+    return not case["injection"] if case["kind"] == "absent" else case["answer_status"] != "abstain"
+
+
+def both_shown(case):
+    """Two memories disagree: both came back, and Recall said so. `ambiguous` says it as well as `conflict`, `answerable` hides it."""
+    return case["primary_at_10"]["complete"] and case["answer_status"] in ("conflict", "ambiguous")
+
+
+def one_answer(case):
+    """A known fact that Recall doesn't call a conflict or a choice."""
+    return case["answer_status"] not in ("conflict", "ambiguous")
+
+
+def group_table(rows):
+    """A disagreement of two memories counts only in `Passed` and in the last column, not as a known fact."""
+    print("\n| Verifier | Verify on read | Group | Passed | Answered when absent | Declined although known | Known and found | Answer comes first | Wrongly called a conflict or a choice | Disagreement shown |")
+    print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for (verifier, read), row in rows.items():
+        for name, part in group_parts(row).items():
+            cases = list(part.values())
+            known = [c for c in cases if c["kind"] == "answerable"]
+            real = [c for c in cases if c["kind"] == "conflict"]
+            absent = [c["injection"] for c in cases if c["kind"] == "absent"]
+            has = lambda some, *statuses: f"{sum(c['answer_status'] in statuses for c in some)}/{len(some)}"
+            found = sum(c["primary_at_10"]["complete"] for c in known)
+            print(f"| {verifier} | {read} | {name} | {sum(c['passed'] for c in cases)}/{len(cases)} | {sum(absent)}/{len(absent)} | {has(known, 'abstain')} | "
+                  f"{found}/{len(known)} | {sum(map(first, known))}/{len(known)} | {has(known, 'conflict', 'ambiguous')} | {sum(map(both_shown, real))}/{len(real)} |")
+
+
 def change(old, new, good=lambda case: case["passed"]):
     better = Counter(old[k]["category"] for k in old if good(new[k]) and not good(old[k]))
     worse = Counter(old[k]["category"] for k in old if good(old[k]) and not good(new[k]))
     b, w = better.total(), worse.total()
     # Two-sided sign test on the checks that changed.
     p = min(1.0, 2 * sum(comb(b + w, i) for i in range(min(b, w) + 1)) / 2 ** (b + w))
-    return f"+{b} {dict(better)} / -{w} {dict(worse)}, chance of a gap this large by luck {p:.2f}"
+    return f"+{b} {dict(better)} / -{w} {dict(worse)}, chance of a gap this large by luck {p:.4f}"
 
 
 def compare(before, after, renamed):
@@ -139,12 +191,35 @@ def compare(before, after, renamed):
             continue
         assert old.keys() == new.keys(), "not the same set"
         print(f"{verifier}, verify on read {read}: {change(without_banks(old), new)}")
+        rest = without_banks(old)
+        if absent := {key: case for key, case in rest.items() if case["injection"] is not None}:
+            print(f"    no answer, all: {change(absent, new, answered)}")
+        if known := {key: case for key, case in rest.items() if declined(case) is not None}:
+            print(f"    known, not declined: {change(known, new, answered)}")
         for name, part in list(split(old).items())[:3]:
             print(f"    {name}: {change(part, new)}")
+            if name != "ordinary, no answer":
+                known = {key: case for key, case in part.items() if case["kind"] == "answerable"}
+                absent = {key: case for key, case in part.items() if case["injection"] is not None}
+                print(f"        known, not declined: {change(known, new, answered)}")
+                print(f"        no answer: {change(absent, new, answered)}")
         for name in ("as saved", "without tags"):
             if part := bank_groups(old).get(name):
                 known = {key: case for key, case in part.items() if case["kind"] == "answerable"}
                 print(f"    small banks {name}: {change(part, new)}; answer first: {change(known, new, first)}")
+        parts = group_parts(old)
+        for name in GROUPS.values():
+            if part := parts.get(name):
+                absent = {key: case for key, case in part.items() if case["kind"] == "absent"}
+                known = {key: case for key, case in part.items() if case["kind"] == "answerable"}
+                print(f"    {name}: {change(part, new)}")
+                print(f"        known, not declined: {change(known, new, answered)}")
+                print(f"        known, answer first: {change(known, new, first)}")
+                print(f"        known, not called a conflict or a choice: {change(known, new, one_answer)}")
+                if real := {key: case for key, case in part.items() if case["kind"] == "conflict"}:
+                    print(f"        disagreement shown: {change(real, new, both_shown)}")
+                if absent:
+                    print(f"        no answer: {change(absent, new, answered)}")
 
 
 if __name__ == "__main__":
@@ -162,6 +237,8 @@ if __name__ == "__main__":
             groups(rows)
         if any(map(bank_groups, rows.values())):
             banks(rows)
+        if any(map(group_parts, rows.values())):
+            group_table(rows)
     elif len(args) == 2:
         compare(load(args[0]), load(args[1]), renamed)
     else:

@@ -1,0 +1,1530 @@
+[
+ {
+  "name": "Ilka Berecz",
+  "bridge": "Márton Dudás",
+  "sessions": [
+   "rooster-sign-job",
+   "bench-repairs",
+   "glass-and-gas-supplies",
+   "workshop-notes"
+  ],
+  "towns": [
+   "Pécs",
+   "Debrecen"
+  ],
+  "address": [
+   "Ilka Berecz lives in Pécs, in a flat just uphill from the cathedral.",
+   "Ilka Berecz emptied her flat and moved to Debrecen on {date}. That's home for her now."
+  ],
+  "ask_address": "Which town does Ilka Berecz live in?",
+  "choices": [
+   "Ilka Berecz draws all her bending patterns by hand, mirror-wise, with a carpenter's pencil.",
+   "No more hand-drawn bending patterns for Ilka Berecz: she has them all printed on a plotter from a computer file.",
+   "Ilka Berecz likes to bend glass first thing in the morning, before anyone else is in the shop. Chatter puts her off."
+  ],
+  "ask_choice": "How does Ilka Berecz get the full-size layout of a sign onto paper before she bends it?",
+  "ask_compatible": "What part of the day suits Ilka Berecz best for bending?",
+  "routine": "The mouthpiece on Ilka Berecz's blow hose is boxwood.",
+  "ask_routine": "What's the bit of the blow hose that Ilka Berecz holds between her teeth made of?",
+  "hop": [
+   "Ilka Berecz has the insides of her clear tubes coated with fluorescent powder by Márton Dudás.",
+   "Márton Dudás can't take glass longer than 1.4 metres, that's all his baking oven holds."
+  ],
+  "ask_hop": "What's the longest tube I can hand to the man who does the powder coating for Ilka Berecz?",
+  "timeline_days": [
+   7,
+   11
+  ],
+  "timeline": [
+   "Ilka Berecz repainted the steel frame on the front of the Kakas Hotel on {date}.",
+   "Ilka Berecz pumped out the glass rooster for the Kakas Hotel and filled it with gas on {date}."
+  ],
+  "ask_timeline": [
+   "Which did Ilka Berecz do first, fill the rooster or paint the frame at the Kakas Hotel?",
+   "How many days were there between Ilka Berecz painting the hotel's frame and filling the rooster?",
+   "What did Ilka Berecz do yesterday?"
+  ],
+  "ambiguity": [
+   "The old cinema sign on Ilka Berecz's bench has a cracked electrode seal.",
+   "The old shoe-shop sign on Ilka Berecz's bench has mercury stains in two of its letters."
+  ],
+  "ask_ambiguity": "What's wrong with the old sign on Ilka Berecz's bench?",
+  "conflict": [
+   "The electrician says Ilka Berecz's new bombarding transformer is a 15 kVA unit.",
+   "The dealer says the new bombarding transformer he sold Ilka Berecz is a 20 kVA unit."
+  ],
+  "ask_conflict": "How many kVA is Ilka Berecz's new bombarding transformer?",
+  "missing": [
+   {
+    "text": "Ilka Berecz is making a neon tram for the back wall of a bistro, in two colours.",
+    "about": [
+     "Ilka Berecz",
+     "neon tram"
+    ],
+    "query": "Which two colours is Ilka Berecz using for the bistro's tram?"
+   },
+   {
+    "text": "Ilka Berecz binned part of the last lead-glass delivery because the tubing was scratched.",
+    "about": [
+     "Ilka Berecz",
+     "lead-glass delivery"
+    ],
+    "query": "How many sticks of scratched tubing did Ilka Berecz have to throw out?"
+   },
+   {
+    "text": "Every spring Ilka Berecz gives a talk about neon at the technical museum.",
+    "about": [
+     "Ilka Berecz",
+     "talk at the technical museum"
+    ],
+    "query": "Who at the technical museum arranges the talk with Ilka Berecz?"
+   },
+   {
+    "text": "From an old photograph Ilka Berecz is rebuilding a neon sign that was lost in the flood.",
+    "about": [
+     "Ilka Berecz",
+     "neon sign that was lost"
+    ],
+    "query": "What decade was that lost sign from, the one Ilka Berecz is rebuilding?"
+   },
+   {
+    "text": "Finished tubes are burned in on a rack before Ilka Berecz lets them leave the shop.",
+    "about": [
+     "Ilka Berecz",
+     "burning-in rack"
+    ],
+    "query": "For how many hours does Ilka Berecz burn in a finished tube?"
+   },
+   {
+    "text": "Ilka Berecz's vacuum manifold has a pinhole leak.",
+    "about": [
+     "Ilka Berecz",
+     "vacuum manifold"
+    ],
+    "query": "Where exactly on the manifold is Ilka Berecz's leak?"
+   },
+   {
+    "text": "Ilka Berecz has entered one piece of her own in the glass guild's exhibition.",
+    "about": [
+     "Ilka Berecz",
+     "glass guild's exhibition"
+    ],
+    "query": "What does the piece show that Ilka Berecz is putting in the guild exhibition?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Is Ilka Berecz insured if one of her signs comes off a wall and hurts someone?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What make is Ilka Berecz's vacuum pump?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "When does the karaoke bar need its lettering from Ilka Berecz?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Ilka Berecz blacks out the tube between letters with two coats of rubber paint.",
+    "ask": {
+     "en": "What does Ilka Berecz put on the stretches between letters so they don't show light?",
+     "es": "¿Con qué tapa Ilka Berecz los tramos de tubo entre letra y letra para que no se vea la luz?",
+     "pt": "O que a Ilka Berecz passa no tubo entre uma letra e outra para a luz não aparecer?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Ilka Berecz still has a drawer full of odd electrodes from the old man who taught her to bend.",
+    "ask": {
+     "en": "What was the name of the man Ilka Berecz learned glass bending from?",
+     "es": "¿Cómo se llamaba el señor que le enseñó a Ilka Berecz a doblar vidrio?",
+     "pt": "Como se chamava o senhor que ensinou a Ilka Berecz a dobrar vidro?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Ilka Berecz le quedó a deber una flecha azul de repuesto a la taquería de la calle Király, porque la que les puso parpadea.",
+    "ask": {
+     "en": "What does Ilka Berecz still owe the taquería on Király Street?",
+     "es": "¿Qué les debe todavía Ilka Berecz a los de la taquería de la calle Király?",
+     "pt": "O que a Ilka Berecz ainda está devendo para a taqueria da rua Király?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Ilka Berecz se quemó dos dedos de la mano izquierda con un tubo recién salido del fuego y los trae vendados.",
+    "ask": {
+     "en": "When do the bandages on Ilka Berecz's fingers come off?",
+     "es": "¿Cuándo le quitan las vendas de los dedos a Ilka Berecz?",
+     "pt": "Quando a Ilka Berecz vai poder tirar o curativo dos dedos?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A oficina da Ilka Berecz vai ficar duas semanas sem gás porque a companhia está trocando o encanamento da rua.",
+    "ask": {
+     "en": "What's the reason Ilka Berecz's workshop will have no gas for a while?",
+     "es": "¿Por qué se va a quedar sin gas el taller de Ilka Berecz?",
+     "pt": "Por que a oficina da Ilka Berecz vai ficar sem gás?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A Ilka Berecz guarda as varas de vidro compridas em pé, dentro de canos de PVC presos na parede.",
+    "ask": {
+     "en": "Where does Ilka Berecz keep her longest lengths of glass tube?",
+     "es": "¿En dónde guarda Ilka Berecz los tubos de vidrio más largos?",
+     "pt": "Onde a Ilka Berecz guarda os tubos de vidro mais compridos?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Folasade Akinwale",
+  "bridge": "Reuben Castellaw",
+  "sessions": [
+   "courtroom-assignments",
+   "audio-backlog",
+   "transcript-orders",
+   "machine-and-dictionary"
+  ],
+  "towns": [
+   "Dayton",
+   "Toledo"
+  ],
+  "address": [
+   "In the county's roster of court reporters, Dayton is given as the place of residence of Folasade Akinwale.",
+   "A change of residence was reported by Folasade Akinwale: she moved to Toledo on {date}."
+  ],
+  "ask_address": "What is Folasade Akinwale's city of residence?",
+  "choices": [
+   "When a recorded hearing is to be transcribed, Folasade Akinwale prefers to hear the entire recording once before a single word is typed.",
+   "Recordings are no longer heard in full beforehand by Folasade Akinwale; she now begins typing at the first minute and closes any gaps on a second pass.",
+   "Folasade Akinwale prefers to be given the names of all parties and witnesses in writing the day before, so that a stroke for each of them can be prepared."
+  ],
+  "ask_choice": "Once a recorded hearing has come in for transcription, what is the first thing Folasade Akinwale does with it?",
+  "ask_compatible": "What would Folasade Akinwale like to have from the lawyers ahead of a hearing?",
+  "routine": "The hard case in which the steno machine of Folasade Akinwale is carried is dark green.",
+  "ask_routine": "I'm looking for Folasade Akinwale's steno machine in the storage closet. What color case is it in?",
+  "hop": [
+   "Whenever a deposition reported by Folasade Akinwale is also to be filmed, the camera is operated by Reuben Castellaw.",
+   "After every fifty minutes of filming, a pause is called by Reuben Castellaw so that the memory card can be changed."
+  ],
+  "ask_hop": "How often does the person who films Folasade Akinwale's depositions need to stop for a break?",
+  "timeline_days": [
+   6,
+   13
+  ],
+  "timeline": [
+   "On {date}, the deposition of the bridge inspector in the Tarlow footbridge case was taken down by Folasade Akinwale.",
+   "The site foreman's deposition in the Tarlow footbridge case was taken down by Folasade Akinwale on {date}."
+  ],
+  "ask_timeline": [
+   "In the footbridge case, did Folasade Akinwale report the foreman's deposition before or after the inspector's?",
+   "How much time passed between the two footbridge depositions that Folasade Akinwale reported?",
+   "Whose testimony did Folasade Akinwale take down yesterday?"
+  ],
+  "ambiguity": [
+   "On the errata sheet that was returned to Folasade Akinwale by a surgeon, the dosage of a drug had been corrected.",
+   "On the errata sheet that was returned to Folasade Akinwale by a crane operator, the name of a street had been corrected."
+  ],
+  "ask_ambiguity": "What was corrected on the errata sheet that came back to Folasade Akinwale?",
+  "conflict": [
+   "On the clerk's docket sheet, the transcript of the Ostrander trial prepared by Folasade Akinwale is listed with 1,240 pages.",
+   "The court of appeals has the transcript of the Ostrander trial prepared by Folasade Akinwale registered at 1,310 pages."
+  ],
+  "ask_conflict": "How many pages does Folasade Akinwale's transcript of the Ostrander trial run to?",
+  "missing": [
+   {
+    "text": "In the recording of the zoning appeal that was sent to Folasade Akinwale, one passage is drowned out by construction noise.",
+    "about": [
+     "Folasade Akinwale",
+     "recording of the zoning appeal"
+    ],
+    "query": "How long is the passage in the zoning appeal that Folasade Akinwale can't make out?"
+   },
+   {
+    "text": "An interpreter was sworn in at the Whitcombe custody hearing, which was reported by Folasade Akinwale.",
+    "about": [
+     "Folasade Akinwale",
+     "Whitcombe custody hearing"
+    ],
+    "query": "Which language was interpreted at the Whitcombe hearing that Folasade Akinwale reported?"
+   },
+   {
+    "text": "Folasade Akinwale was instructed by a judge to remove a remark from a rough draft.",
+    "about": [
+     "Folasade Akinwale",
+     "rough draft"
+    ],
+    "query": "Which judge told Folasade Akinwale to take the remark out of the draft?"
+   },
+   {
+    "text": "A written complaint about the Nesbitt trial transcript prepared by Folasade Akinwale has been filed by a law firm.",
+    "about": [
+     "Folasade Akinwale",
+     "Nesbitt trial transcript"
+    ],
+    "query": "What does the law firm say is wrong with Folasade Akinwale's Nesbitt transcript?"
+   },
+   {
+    "text": "The foot pedal with which Folasade Akinwale controls audio playback has been sent to the manufacturer for repair.",
+    "about": [
+     "Folasade Akinwale",
+     "foot pedal"
+    ],
+    "query": "By when will Folasade Akinwale have her foot pedal back?"
+   },
+   {
+    "text": "Folasade Akinwale has been accepted into the pool of reporters for the federal courthouse.",
+    "about": [
+     "Folasade Akinwale",
+     "pool of reporters"
+    ],
+    "query": "How many reporters are in the federal pool that Folasade Akinwale has joined?"
+   },
+   {
+    "text": "One-stroke briefs for the most frequent medical terms have been added to her steno dictionary by Folasade Akinwale.",
+    "about": [
+     "Folasade Akinwale",
+     "steno dictionary"
+    ],
+    "query": "What does Folasade Akinwale stroke for \"subdural hematoma\"?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Has Folasade Akinwale been cleared to report grand jury sessions?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Which program does Folasade Akinwale use to sync the audio with the text?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Where are Folasade Akinwale's old paper steno notes being kept?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Before a transcript is certified, every figure in it is compared with the exhibits by Folasade Akinwale.",
+    "ask": {
+     "en": "What does Folasade Akinwale check against the exhibits before she signs off on a transcript?",
+     "es": "¿Qué coteja Folasade Akinwale con las pruebas antes de certificar una transcripción?",
+     "pt": "O que é que a Folasade Akinwale confere com as provas antes de certificar uma transcrição?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "One audio file was returned to the clerk's office by Folasade Akinwale because it could not be opened.",
+    "ask": {
+     "en": "Which hearing was on the audio file that Folasade Akinwale sent back?",
+     "es": "¿De qué audiencia era el archivo de audio que devolvió Folasade Akinwale?",
+     "pt": "De que audiência era o ficheiro de áudio que a Folasade Akinwale devolveu?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Folasade Akinwale les pegó fieltro a las patas del trípode de la máquina para que el golpeteo no se cuele en la grabación de la sala.",
+    "ask": {
+     "en": "Why are there bits of felt under the feet of Folasade Akinwale's tripod?",
+     "es": "¿Para qué lleva fieltro en las patas el trípode de Folasade Akinwale?",
+     "pt": "Porque é que a Folasade Akinwale tem feltro nos pés do tripé?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Cuando dos personas hablan a la vez, Folasade Akinwale levanta la mano para que el juez ponga orden.",
+    "ask": {
+     "en": "What does Folasade Akinwale do when people in court talk over each other?",
+     "es": "¿Qué hace Folasade Akinwale si en la sala se pisan al hablar?",
+     "pt": "O que faz a Folasade Akinwale quando há duas pessoas a falar ao mesmo tempo na sala?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Para não perder a mão, a Folasade Akinwale estenografa todas as manhãs o noticiário da rádio.",
+    "ask": {
+     "en": "What does Folasade Akinwale practise on to keep her steno in shape?",
+     "es": "¿Con qué practica Folasade Akinwale para mantenerse ágil con la estenotipia?",
+     "pt": "Com que é que a Folasade Akinwale treina para não ficar enferrujada na estenotipia?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O júri pediu que a Folasade Akinwale relesse em voz alta uma parte do depoimento.",
+    "ask": {
+     "en": "Which part of the testimony did the jury want Folasade Akinwale to read back?",
+     "es": "¿Qué parte del testimonio pidió el jurado que releyera Folasade Akinwale?",
+     "pt": "Que parte do depoimento é que o júri quis ouvir outra vez pela voz da Folasade Akinwale?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Tane Rangihuna",
+  "bridge": "Siobhan Kettlewell",
+  "sessions": [
+   "blade-repair-log",
+   "ropes-and-rigging",
+   "weather-standby",
+   "van-chat"
+  ],
+  "towns": [
+   "New Plymouth",
+   "Palmerston North"
+  ],
+  "address": [
+   "Tane Rangihuna's place is in New Plymouth, a rental down by the port.",
+   "Shifted house on {date}, Tane Rangihuna did. He's living in Palmerston North from that day on."
+  ],
+  "ask_address": "Whereabouts is Tane Rangihuna living?",
+  "choices": [
+   "On chewed-up leading edges Tane Rangihuna always goes for the brush-on coating.",
+   "Brush-on coating is out: these days Tane Rangihuna covers worn leading edges with stick-on polyurethane shells.",
+   "Tane Rangihuna would sooner lay out and check all his rigging the evening before a drop than do it on the morning."
+  ],
+  "ask_choice": "What does Tane Rangihuna use to protect a leading edge that's been eaten away by rain?",
+  "ask_compatible": "When does Tane Rangihuna like to go over his ropes and gear for a job?",
+  "routine": "Look for the number 47 painted on the bottom: that's Tane Rangihuna's rope bag.",
+  "ask_routine": "There's a pile of identical rope bags here. What number is Tane Rangihuna's?",
+  "hop": [
+   "Whenever Tane Rangihuna is hanging off a blade, Siobhan Kettlewell is his standby rescuer.",
+   "If you need Siobhan Kettlewell on site, try radio channel 6, she never listens to any other."
+  ],
+  "ask_hop": "Which radio channel do I use to reach the standby rescuer for Tane Rangihuna?",
+  "timeline_days": [
+   8,
+   10
+  ],
+  "timeline": [
+   "{date}, Otira Downs wind farm: Tane Rangihuna patched the split trailing edge on turbine 19.",
+   "{date}, Otira Downs wind farm: Tane Rangihuna swapped the burnt lightning receptor on turbine 4."
+  ],
+  "ask_timeline": [
+   "Was the lightning receptor on number 4 done before the trailing edge on number 19, or did Tane Rangihuna do it after?",
+   "How long after patching turbine 19 did Tane Rangihuna get turbine 4 sorted?",
+   "What was Tane Rangihuna working on yesterday?"
+  ],
+  "ambiguity": [
+   "That crack Tane Rangihuna found near the blade root on turbine 7 is 40 cm long.",
+   "That crack Tane Rangihuna found out by the blade tip on turbine 12 is 15 cm long."
+  ],
+  "ask_ambiguity": "How long is that crack Tane Rangihuna found?",
+  "conflict": [
+   "Going by the training centre's email, Tane Rangihuna's rope-access ticket runs out in March.",
+   "Going by the site manager's list, Tane Rangihuna's rope-access ticket runs out in June."
+  ],
+  "ask_conflict": "What month does Tane Rangihuna's rope-access ticket expire?",
+  "missing": [
+   {
+    "text": "Halfway down a blade, Tane Rangihuna got called back up because the wind had picked up too much.",
+    "about": [
+     "Tane Rangihuna",
+     "wind"
+    ],
+    "query": "How many metres per second was it blowing when Tane Rangihuna was called back up?"
+   },
+   {
+    "text": "Some other crew had slapped filler onto wet laminate on turbine 15, so Tane Rangihuna had to grind the whole lot out again.",
+    "about": [
+     "Tane Rangihuna",
+     "turbine 15"
+    ],
+    "query": "Which crew made that mess on turbine 15 that Tane Rangihuna had to grind out?"
+   },
+   {
+    "text": "Last season Tane Rangihuna dropped a tool from the nacelle and had to fill in an incident form.",
+    "about": [
+     "Tane Rangihuna",
+     "incident form"
+    ],
+    "query": "What tool was it that Tane Rangihuna dropped from the nacelle?"
+   },
+   {
+    "text": "Bunged up solid, the drain hole at the blade tip on turbine 22: Tane Rangihuna had to drill it clear.",
+    "about": [
+     "Tane Rangihuna",
+     "drain hole"
+    ],
+    "query": "What was it that had blocked the drain hole Tane Rangihuna drilled clear?"
+   },
+   {
+    "text": "Tane Rangihuna's booked on a blade-repair course in Denmark.",
+    "about": [
+     "Tane Rangihuna",
+     "blade-repair course"
+    ],
+    "query": "How many days does the course in Denmark run that Tane Rangihuna's going on?"
+   },
+   {
+    "text": "Tane Rangihuna's not happy with his descender and is about to buy a different model.",
+    "about": [
+     "Tane Rangihuna",
+     "descender"
+    ],
+    "query": "Which descender has Tane Rangihuna got his eye on?"
+   },
+   {
+    "text": "No guessing by eye: Tane Rangihuna weighs out his resin and hardener on a little scale in the van.",
+    "about": [
+     "Tane Rangihuna",
+     "resin and hardener"
+    ],
+    "query": "What's the ratio of resin to hardener that Tane Rangihuna mixes?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Has Tane Rangihuna ever had to be rescued off a blade himself?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How many turbines has Tane Rangihuna still got to do before the Christmas shutdown?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Where did Tane Rangihuna leave the spare harness?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Tane Rangihuna won't crawl inside a blade without a gas meter clipped to his chest.",
+    "ask": {
+     "en": "What does Tane Rangihuna have to have on him before he'll climb into a blade?",
+     "es": "¿Qué tiene que llevar encima Tane Rangihuna para meterse dentro de una pala?",
+     "pt": "O que o Tane Rangihuna precisa ter com ele para entrar dentro de uma pá?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Same night, every time: Tane Rangihuna sends the photos of his repairs to the blade engineer.",
+    "ask": {
+     "en": "Who gets the pictures Tane Rangihuna takes of his repairs?",
+     "es": "¿A quién le manda Tane Rangihuna las fotos de las reparaciones?",
+     "pt": "Para quem o Tane Rangihuna manda as fotos dos reparos?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "En barco se marea, así que Tane Rangihuna pide siempre que lo lleven en helicóptero a los parques eólicos marinos.",
+    "ask": {
+     "en": "How does Tane Rangihuna want to be taken out to offshore wind farms?",
+     "es": "¿Cómo prefiere ir Tane Rangihuna a los parques eólicos que están en el mar?",
+     "pt": "Como o Tane Rangihuna prefere ir para os parques eólicos no mar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "A Tane Rangihuna le han ofrecido revisar las palas de un parque eólico en Galicia el año que viene.",
+    "ask": {
+     "en": "How many turbines are there at the wind farm in Galicia that Tane Rangihuna's been offered?",
+     "es": "¿Cuántos aerogeneradores tiene el parque de Galicia que le han ofrecido a Tane Rangihuna?",
+     "pt": "Quantas turbinas tem o parque da Galícia que ofereceram para o Tane Rangihuna?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Tane Rangihuna anda com um apito no pescoço e apita quando alguma coisa vai cair em quem está lá embaixo.",
+    "ask": {
+     "en": "How does Tane Rangihuna warn the people on the ground that something's coming down?",
+     "es": "¿Cómo avisa Tane Rangihuna a los de abajo de que va a caer algo?",
+     "pt": "Como o Tane Rangihuna avisa o pessoal do chão que vai cair alguma coisa?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Tane Rangihuna colou uma fileira de dentes serrilhados na borda de fuga de uma pá para ver se o vizinho da fazenda deixa de reclamar do barulho.",
+    "ask": {
+     "en": "How many decibels quieter is the turbine since Tane Rangihuna stuck the serrations on?",
+     "es": "¿Cuántos decibelios ha bajado el ruido desde que Tane Rangihuna le puso los dientes de sierra a la pala?",
+     "pt": "Quantos decibéis o barulho diminuiu depois que o Tane Rangihuna colou os dentes serrilhados na pá?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Flurina Camenisch",
+  "bridge": "Corsin Tschuor",
+  "sessions": [
+   "opening-the-hut",
+   "water-and-power",
+   "bookings-and-guides",
+   "evenings-by-the-stove"
+  ],
+  "towns": [
+   "Ilanz",
+   "Samedan"
+  ],
+  "address": [
+   "Down in the valley, Flurina Camenisch has her home in Ilanz, in the house that used to be her grandmother's.",
+   "Flurina Camenisch has given up her old place in the valley and, since moving on {date}, makes her home in Samedan."
+  ],
+  "ask_address": "When she isn't up at the hut, where does Flurina Camenisch live?",
+  "choices": [
+   "The bread that guests eat at the hut is baked by Flurina Camenisch herself, every second afternoon, in the wood-fired oven.",
+   "Flurina Camenisch has stopped baking for the hut, because it ate up too much firewood, and has frozen loaves flown up with the supplies instead.",
+   "Rather than have a dozen alarm clocks go off in the dormitory, Flurina Camenisch prefers to wake the summit parties herself with a quiet knock on the door."
+  ],
+  "ask_choice": "Where does the bread that Flurina Camenisch serves at the hut come from?",
+  "ask_compatible": "How does Flurina Camenisch like the climbers who are off to the summit to be woken?",
+  "routine": "The barometer that Flurina Camenisch consults beside the stove was once on board a lake steamer.",
+  "ask_routine": "Do you know where that lovely old barometer of Flurina Camenisch's was before it hung by the stove?",
+  "hop": [
+   "The firewood for the hut is brought up on mules by Corsin Tschuor, who has done this for Flurina Camenisch ever since the forest road was washed away.",
+   "Corsin Tschuor sets out from the last alp at four in the morning, because he will not lead his animals over the scree once the sun has loosened it."
+  ],
+  "ask_hop": "At what hour must I be at the last alp if I want to walk up with the man who brings Flurina Camenisch her firewood?",
+  "timeline_days": [
+   9,
+   12
+  ],
+  "timeline": [
+   "A rockfall had torn the meltwater pipe above the hut, and it was {date} when Flurina Camenisch joined it up again.",
+   "The hut's solar panels lay under wet snow until Flurina Camenisch dug them out with a shovel on {date}."
+  ],
+  "ask_timeline": [
+   "Did Flurina Camenisch see to the solar panels first and then to the water pipe, or was it the other way round?",
+   "How many days after mending the water pipe did Flurina Camenisch clear the solar panels?",
+   "What job did Flurina Camenisch get done at the hut yesterday?"
+  ],
+  "ambiguity": [
+   "So that nobody goes astray in the fog, Flurina Camenisch has strung a rope from the door of the hut to the outhouse.",
+   "So that nobody slips on the polished slabs, Flurina Camenisch has strung a rope from the terrace down to the edge of the ice."
+  ],
+  "ask_ambiguity": "Where does the rope lead that Flurina Camenisch has strung up outside?",
+  "conflict": [
+   "In the alpine club's newsletter one reads that this is Flurina Camenisch's ninth summer as warden of the hut.",
+   "In the valley newspaper one reads that this is Flurina Camenisch's eleventh summer as warden of the hut."
+  ],
+  "ask_conflict": "How many summers has Flurina Camenisch been running the hut, counting this one?",
+  "missing": [
+   {
+    "text": "A net full of supplies tore open beneath the helicopter, and Flurina Camenisch spent two days gathering cheese and tins from the moraine.",
+    "about": [
+     "Flurina Camenisch",
+     "net full of supplies"
+    ],
+    "query": "How many kilos had been in the net that tore on its way up to Flurina Camenisch?"
+   },
+   {
+    "text": "A marmot found its way into the storeroom and helped itself, to the great annoyance of Flurina Camenisch.",
+    "about": [
+     "Flurina Camenisch",
+     "marmot"
+    ],
+    "query": "What did the marmot eat in Flurina Camenisch's storeroom?"
+   },
+   {
+    "text": "Each September Flurina Camenisch measures with a tape how far the tongue of the glacier has drawn back, and sends the figure to the university.",
+    "about": [
+     "Flurina Camenisch",
+     "tongue of the glacier"
+    ],
+    "query": "By how many metres had the glacier shrunk the last time Flurina Camenisch measured it?"
+   },
+   {
+    "text": "Flurina Camenisch and one of the mountain guides quarrelled last summer and have not exchanged a word since.",
+    "about": [
+     "Flurina Camenisch",
+     "mountain guides"
+    ],
+    "query": "What did Flurina Camenisch and the guide fall out over?"
+   },
+   {
+    "text": "The rescue service has promised Flurina Camenisch a new stretcher for the hut, to replace the one with the bent frame.",
+    "about": [
+     "Flurina Camenisch",
+     "new stretcher"
+    ],
+    "query": "When is the new stretcher due to reach Flurina Camenisch?"
+   },
+   {
+    "text": "The melting ice has given up an old wooden ski, which Flurina Camenisch carried to the hut and hung above the long table.",
+    "about": [
+     "Flurina Camenisch",
+     "wooden ski"
+    ],
+    "query": "How old is the wooden ski that Flurina Camenisch brought in from the ice?"
+   },
+   {
+    "text": "On washing days Flurina Camenisch lets the diesel generator run, which the guests never fail to complain about.",
+    "about": [
+     "Flurina Camenisch",
+     "diesel generator"
+    ],
+    "query": "How long does Flurina Camenisch's generator run on a full tank?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Would Flurina Camenisch let us bring our dog into the hut overnight?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Where does Flurina Camenisch keep the crampons she lends out?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Who stands in at the hut when Flurina Camenisch has to go down to the dentist?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "As soon as the forecast speaks of foehn, Flurina Camenisch tells everybody to be off the ice by ten in the morning.",
+    "ask": {
+     "en": "If foehn is forecast, by what time does Flurina Camenisch want people off the glacier?",
+     "es": "Si anuncian viento foehn, ¿a qué hora quiere Flurina Camenisch que la gente ya haya salido del glaciar?",
+     "pt": "Quando se prevê vento foehn, até que horas quer a Flurina Camenisch toda a gente fora do glaciar?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Somebody forgot an ice axe in the boot room, and Flurina Camenisch has hung it over the door until its owner writes.",
+    "ask": {
+     "en": "Whose ice axe is it that Flurina Camenisch has hanging over the door?",
+     "es": "¿De quién es el piolet que Flurina Camenisch tiene colgado sobre la puerta?",
+     "pt": "A quem pertence o piolet que a Flurina Camenisch pendurou por cima da porta?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Flurina Camenisch corta la luz del comedor a las diez de la noche para que las baterías alcancen hasta la mañana.",
+    "ask": {
+     "en": "Why does Flurina Camenisch switch off the dining-room lights so early?",
+     "es": "¿Por qué Flurina Camenisch deja el comedor a oscuras tan temprano?",
+     "pt": "Por que razão a Flurina Camenisch apaga tão cedo as luzes da sala de jantar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "El invierno pasado una avalancha se llevó el baño exterior del refugio, y Flurina Camenisch tuvo que levantar uno nuevo.",
+    "ask": {
+     "en": "What is the new outhouse that Flurina Camenisch put up made of?",
+     "es": "¿De qué material es el baño exterior nuevo que levantó Flurina Camenisch?",
+     "pt": "De que material é a nova casa de banho exterior que a Flurina Camenisch construiu?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A Flurina Camenisch pede aos hóspedes que levem o próprio lixo para o vale, porque lá em cima ninguém o vai buscar.",
+    "ask": {
+     "en": "What are guests supposed to do with their rubbish at Flurina Camenisch's hut?",
+     "es": "¿Qué les pide Flurina Camenisch a los huéspedes que hagan con la basura?",
+     "pt": "O que devem os hóspedes da Flurina Camenisch fazer ao lixo que produzem?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "No refúgio o telemóvel não apanha rede, por isso é pelo telefone de satélite que a Flurina Camenisch chama o helicóptero de socorro.",
+    "ask": {
+     "en": "What does Flurina Camenisch use to call in the rescue helicopter?",
+     "es": "¿Con qué llama Flurina Camenisch al helicóptero de rescate?",
+     "pt": "Como é que a Flurina Camenisch pede o helicóptero de socorro?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Sigrun Tveitan",
+  "bridge": "Oddvar Brekke",
+  "sessions": [
+   "night-watch-handover",
+   "berthing-debrief",
+   "station-roster-notes",
+   "passage-planning"
+  ],
+  "towns": [
+   "Kvernholm",
+   "Lyngbukta"
+  ],
+  "address": [
+   "Station roster, home address: Sigrun Tveitan, pilot, resides in Kvernholm.",
+   "Roster amendment. As of {date}, Sigrun Tveitan has moved house and is resident in Lyngbukta."
+  ],
+  "ask_address": "Dispatch here: if we have to send a taxi to Sigrun Tveitan's home, which town is it going to?",
+  "choices": [
+   "For the master-pilot exchange, Sigrun Tveitan goes through a printed pilot card with the captain at the chart table. It is her preferred way.",
+   "Printed pilot card dropped. Sigrun Tveitan now runs the exchange with the captain off the screen of her portable pilot unit, planned track showing, and intends to keep it so.",
+   "All ships, all weathers: Sigrun Tveitan wants the stern tug made fast before the vessel passes the outer breakwater, never inside it."
+  ],
+  "ask_choice": "When Sigrun briefs a captain on the passage, what does she work from?",
+  "ask_compatible": "At what stage of the approach does Sigrun expect the after tug to be secured?",
+  "routine": "Handheld VHF belonging to Sigrun Tveitan: yellow tape wound round the base of the antenna, so it is not carried off by mistake.",
+  "ask_routine": "There are three radios in the charging rack. How do I know which one is Sigrun's?",
+  "hop": [
+   "On night tides the launch taking Sigrun Tveitan out to the boarding ground is normally driven by coxswain Oddvar Brekke.",
+   "Off watch, Oddvar Brekke is restoring an old wooden faering in his brother's boathouse."
+  ],
+  "ask_hop": "The man who usually runs Sigrun Tveitan out on the night tides, what is he busy with in his time off?",
+  "timeline_days": [
+   7,
+   11
+  ],
+  "timeline": [
+   "{date}, morning flood: Sigrun Tveitan brought in the car carrier Amber Meridian. Bow thruster cut out twice during the swing off berth 6.",
+   "{date}, forenoon: Sigrun Tveitan sat down with the port captain to go through the Amber Meridian thruster failure and handed over the voyage data printout."
+  ],
+  "ask_timeline": [
+   "Had Sigrun already had her meeting with the port captain when she berthed Amber Meridian, or did the meeting come afterwards?",
+   "How many days lay between the Amber Meridian job and Sigrun going through it with the port captain?",
+   "What was Sigrun doing yesterday?"
+  ],
+  "ambiguity": [
+   "Booked: Sigrun Tveitan to pilot the bulk carrier Halcyon Trader, loaded with grain, which must cross the bar within an hour of high water.",
+   "Booked: Sigrun Tveitan to pilot the bulk carrier Corvina Bay, loaded with road salt, reported by her agent to be carrying a slight list to port."
+  ],
+  "ask_ambiguity": "What's in the holds of that bulker Sigrun is booked to take?",
+  "conflict": [
+   "Dispatch log entry, inbound passage: Sigrun Tveitan boarded the tanker Nordlys Spirit by the ladder on the starboard side.",
+   "Launch crew's job sheet for the same inbound passage: Sigrun Tveitan boarded the tanker Nordlys Spirit by the ladder on the port side."
+  ],
+  "ask_conflict": "For the incident form I need to know which side of Nordlys Spirit Sigrun climbed up. Which was it?",
+  "missing": [
+   {
+    "text": "Sigrun Tveitan has asked the harbour authority to have the leading lights on the inner channel looked at.",
+    "about": [
+     "Sigrun Tveitan",
+     "inner channel leading lights"
+    ],
+    "query": "What did Sigrun say was the matter with the leading lights?"
+   },
+   {
+    "text": "Sigrun Tveitan refused to board the Baltic Finch until the pilot ladder had been rigged again.",
+    "about": [
+     "Sigrun Tveitan",
+     "pilot ladder on the Baltic Finch"
+    ],
+    "query": "What exactly was wrong with the Baltic Finch's ladder the first time?"
+   },
+   {
+    "text": "Sigrun Tveitan is taking part in simulator runs for the new container quay.",
+    "about": [
+     "Sigrun Tveitan",
+     "simulator runs for the container quay"
+    ],
+    "query": "Where is the simulator that Sigrun is using for the quay study?"
+   },
+   {
+    "text": "Sigrun Tveitan has ordered a new self-inflating lifejacket with a built-in locator beacon.",
+    "about": [
+     "Sigrun Tveitan",
+     "new lifejacket"
+    ],
+    "query": "When is Sigrun's new lifejacket due to turn up?"
+   },
+   {
+    "text": "Sigrun Tveitan has her own limit for how much swell she will accept when boarding outside the north entrance.",
+    "about": [
+     "Sigrun Tveitan",
+     "swell limit for boarding"
+    ],
+    "query": "How big does the swell have to be before Sigrun calls off a boarding?"
+   },
+   {
+    "text": "Sigrun Tveitan has begun writing up notes on ship handling in the narrows for the pilots' association.",
+    "about": [
+     "Sigrun Tveitan",
+     "write-up on the narrows"
+    ],
+    "query": "How many pages has Sigrun got so far on the narrows?"
+   },
+   {
+    "text": "Sigrun Tveitan had to anchor a chemical tanker when fog closed the port.",
+    "about": [
+     "Sigrun Tveitan",
+     "anchoring in fog"
+    ],
+    "query": "Which anchorage did Sigrun pick for the chemical tanker?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What does Sigrun usually eat when a job runs on through the night?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Which towage company does Sigrun rate most highly?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What made Sigrun leave deep-sea service and go into pilotage?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Tide tables for the river berths: Sigrun Tveitan keeps them folded inside the flap of her boarding rucksack, not on her phone.",
+    "ask": {
+     "en": "Where does Sigrun carry her tide tables for the river berths?",
+     "es": "¿Dónde lleva Sigrun las tablas de mareas de los atraques del río?",
+     "pt": "Onde é que a Sigrun guarda as tábuas de maré dos cais do rio?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Sigrun Tveitan has accepted an invitation to speak at a seminar on escort towage.",
+    "ask": {
+     "en": "What date is the escort towage seminar where Sigrun is speaking?",
+     "es": "¿En qué fecha es el seminario sobre remolque de escolta en el que va a hablar Sigrun?",
+     "pt": "Em que data é o seminário sobre reboque de escolta em que a Sigrun vai falar?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Ojo: Sigrun Tveitan dejó apuntado que al muelle del cemento se entra siempre de proa, porque al fondo no hay sitio para revirar.",
+    "ask": {
+     "en": "According to Sigrun, do ships go in to the cement quay bow first or stern first?",
+     "es": "Según Sigrun, ¿al muelle del cemento se entra de proa o de popa?",
+     "pt": "Segundo a Sigrun, os navios entram no cais do cimento de proa ou de popa?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Sigrun Tveitan todavía tiene los prismáticos estabilizados que le prestó el capitán de un portacontenedores; quiere devolvérselos en la próxima escala.",
+    "ask": {
+     "en": "What has Sigrun still got that a ship's captain lent her?",
+     "es": "¿Qué cosa prestada por un capitán tiene Sigrun todavía sin devolver?",
+     "pt": "O que é que um comandante emprestou à Sigrun e ela ainda não devolveu?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Nota da Sigrun Tveitan: o radar do cais velho dá ecos falsos sempre que o guindaste grande está virado para o canal.",
+    "ask": {
+     "en": "According to Sigrun, when does the old quay radar show false echoes?",
+     "es": "Según Sigrun, ¿cuándo da ecos falsos el radar del muelle viejo?",
+     "pt": "Segundo a Sigrun, quando é que o radar do cais velho apresenta ecos falsos?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "A Sigrun Tveitan foi escalada para pilotar o navio de cruzeiro que abre a temporada.",
+    "ask": {
+     "en": "What is the name of the cruise ship Sigrun will pilot to open the season?",
+     "es": "¿Cómo se llama el crucero que va a pilotar Sigrun en la apertura de la temporada?",
+     "pt": "Como se chama o navio de cruzeiro que a Sigrun vai pilotar na abertura da temporada?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Kwabena Ofori-Atta",
+  "bridge": "Adwoa Sarpong",
+  "sessions": [
+   "grow-room-chat",
+   "market-orders",
+   "contamination-worries",
+   "chef-deliveries"
+  ],
+  "towns": [
+   "Abrewa Junction",
+   "Mframaso"
+  ],
+  "address": [
+   "Just so you know for later, Kwabena Ofori-Atta lives in Abrewa Junction, a short walk up from the lorry station.",
+   "Big news, Kwabena Ofori-Atta finally packed everything up and moved over to Mframaso on {date}, so that's where he stays now."
+  ],
+  "ask_address": "Quick one, what town is Kwabena Ofori-Atta living in?",
+  "choices": [
+   "Kwabena Ofori-Atta likes to sterilise his substrate bags in old oil drums over a wood fire and leave them steaming overnight, says nothing else does it as well.",
+   "Kwabena Ofori-Atta is completely done with the drums and the firewood, every batch of substrate goes into the electric steam cabinet now and he says there's no going back.",
+   "One thing Kwabena Ofori-Atta won't budge on is mixing the rice bran into the sawdust by hand, never with a machine, because he wants to feel how wet it is."
+  ],
+  "ask_choice": "How is Kwabena heat-treating his substrate bags?",
+  "ask_compatible": "Does Kwabena run the bran and sawdust through a mixer or what?",
+  "routine": "Kwabena Ofori-Atta writes on all his spawn jars with a blue grease pencil, since marker ink just runs in that damp.",
+  "ask_routine": "I want to label some jars the way Kwabena does, what does he use to write on them?",
+  "hop": [
+   "Most of the lion's mane Kwabena Ofori-Atta picks each week goes straight to one cook, Chef Adwoa Sarpong.",
+   "Adwoa Sarpong only ever serves her tasting menu up on the roof of an old cocoa warehouse."
+  ],
+  "ask_hop": "Where does the chef who takes most of Kwabena Ofori-Atta's lion's mane serve the tasting menu?",
+  "timeline_days": [
+   6,
+   12
+  ],
+  "timeline": [
+   "Kwabena Ofori-Atta found green mould all over a shelf of king oyster bags on {date} and had to haul every one of them outside.",
+   "Kwabena Ofori-Atta spent {date} limewashing the walls of the incubation room, all because of that green mould on the king oysters."
+  ],
+  "ask_timeline": [
+   "Which was first, Kwabena limewashing the incubation room or him finding the mould on the king oysters?",
+   "How long did it take Kwabena to get round to the limewashing after he spotted the mould?",
+   "So what was Kwabena busy with yesterday?"
+  ],
+  "ambiguity": [
+   "Kwabena Ofori-Atta put up a bamboo fruiting house behind the shed and he's using it for pink oysters.",
+   "Kwabena Ofori-Atta turned a rusty old shipping container into a fruiting room, and that one is for shiitake."
+  ],
+  "ask_ambiguity": "What mushroom is Kwabena fruiting in that growing space he set up?",
+  "conflict": [
+   "Going by the delivery book, Kwabena Ofori-Atta dropped off six kilos of nameko at the Golden Baobab Hotel on their last order.",
+   "The receiving clerk at the Golden Baobab Hotel sent a message saying Kwabena Ofori-Atta brought four kilos of nameko on their last order."
+  ],
+  "ask_conflict": "How many kilos of nameko did Kwabena take to the Golden Baobab last time? I'm doing the invoice.",
+  "missing": [
+   {
+    "text": "Kwabena Ofori-Atta had to take the fogger apart this week because it had stopped putting out any mist.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "broken fogger"
+    ],
+    "query": "What turned out to be wrong with Kwabena's fogger?"
+   },
+   {
+    "text": "Kwabena Ofori-Atta switched to a new sawmill for his sawdust after the old one started cutting treated timber.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "sawdust supplier"
+    ],
+    "query": "Which sawmill is Kwabena getting his sawdust from these days?"
+   },
+   {
+    "text": "Kwabena Ofori-Atta is having his first go at maitake and has some blocks colonising.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "maitake trial"
+    ],
+    "query": "How many maitake blocks has Kwabena got going?"
+   },
+   {
+    "text": "Kwabena Ofori-Atta promised a woman with a stall at the Saturday market a regular supply of oyster mushrooms.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "supply to the market stall"
+    ],
+    "query": "From what date is Kwabena supposed to start supplying that market stall?"
+   },
+   {
+    "text": "Kwabena Ofori-Atta has had sciarid flies getting at the grain spawn and has been setting traps for them.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "fly traps"
+    ],
+    "query": "What kind of traps is Kwabena putting out for the flies?"
+   },
+   {
+    "text": "Kwabena Ofori-Atta wants to dry whatever reishi he has spare and offer it to a herbalist.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "drying reishi"
+    ],
+    "query": "How is Kwabena planning to dry the reishi?"
+   },
+   {
+    "text": "Kwabena Ofori-Atta keeps grumbling that one of his oyster strains is far too slow to fruit in the hot months.",
+    "about": [
+     "Kwabena Ofori-Atta",
+     "slow oyster strain"
+    ],
+    "query": "Where did Kwabena get that sluggish oyster strain from?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What temperature does Kwabena try to hold the incubation room at?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Who taught Kwabena to make his own grain spawn?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What got Kwabena into growing mushrooms in the first place?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Kwabena Ofori-Atta cuts his lion's mane off with a serrated bread knife and wipes it down with spirit between blocks.",
+    "ask": {
+     "en": "What does Kwabena cut his lion's mane with?",
+     "es": "¿Con qué corta Kwabena la melena de león?",
+     "pt": "Com o que o Kwabena corta a juba-de-leão?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "All the spent substrate from Kwabena Ofori-Atta's bags goes to a neighbour who rears giant snails on it.",
+    "ask": {
+     "en": "Where does Kwabena's used-up substrate end up?",
+     "es": "¿A dónde va a parar el sustrato que Kwabena ya ha usado?",
+     "pt": "Para onde vai o substrato que o Kwabena já usou?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Kwabena Ofori-Atta corta el riego por niebla en cuanto ve gotitas que se quedan paradas encima de los sombreros.",
+    "ask": {
+     "en": "What tells Kwabena it's time to stop misting?",
+     "es": "¿En qué se fija Kwabena para apagar la nebulización?",
+     "pt": "Que sinal faz o Kwabena desligar a névoa?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Kwabena Ofori-Atta apalabró una campana de flujo laminar de segunda mano con un laboratorio que está por cerrar.",
+    "ask": {
+     "en": "When is the second-hand flow hood due to be delivered to Kwabena?",
+     "es": "¿Cuándo le van a entregar a Kwabena la campana de flujo usada?",
+     "pt": "Quando vão entregar ao Kwabena a capela de fluxo laminar usada?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Kwabena Ofori-Atta guarda as culturas-mãe numa geladeira velha de refrigerante, sempre na prateleira de baixo.",
+    "ask": {
+     "en": "Where does Kwabena store his mother cultures?",
+     "es": "¿Dónde guarda Kwabena los cultivos madre?",
+     "pt": "Onde o Kwabena deixa as culturas-mãe?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Kwabena Ofori-Atta achou um cogumelo silvestre num tronco caído e está tentando clonar o bicho em ágar.",
+    "ask": {
+     "en": "What species is that wild mushroom Kwabena is trying to clone?",
+     "es": "¿De qué especie es la seta silvestre que Kwabena está intentando clonar?",
+     "pt": "De que espécie é o cogumelo do mato que o Kwabena quer clonar?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Vendula Marešová",
+  "bridge": "Matouš Zeman",
+  "sessions": [
+   "workshop-evenings",
+   "tour-preparations",
+   "repair-intake",
+   "company-records"
+  ],
+  "towns": [
+   "Brezovka",
+   "Havraník"
+  ],
+  "address": [
+   "The house in which Vendula Marešová lives, with the carving room on its ground floor, stands in Brezovka.",
+   "On {date} the household of Vendula Marešová was moved to Havraník, the workbench on a hay cart and the unfinished figures on her lap, and there she has made her home."
+  ],
+  "ask_address": "The company's van is to call at the house where Vendula Marešová lives. For which town should it make?",
+  "choices": [
+   "Heads are carved by Vendula Marešová from limewood, which has long been her chosen timber for faces.",
+   "Limewood has now been given up by Vendula Marešová where heads are concerned; every new one is cut from alder, and with alder she means to stay.",
+   "Whatever the figure may be, its strings are drawn through pure beeswax by Vendula Marešová before they are tied, and synthetic wax is never allowed near them."
+  ],
+  "ask_choice": "For a marionette's head, which wood does Vendula reach for?",
+  "ask_compatible": "And the strings, is anything done to them by Vendula before they get knotted on?",
+  "routine": "The gouges of Vendula Marešová are kept in a canvas roll, on the flap of which a red fox has been stitched.",
+  "ask_routine": "Somebody has left several tool rolls on the table. What is the picture on the one with Vendula's gouges?",
+  "hop": [
+   "The devil that was carved by Vendula Marešová for the Faust play is worked on stage by the puppeteer Matouš Zeman.",
+   "Long before any theatre took him on, Matouš Zeman had been trained as a bell ringer in a cathedral tower."
+  ],
+  "ask_hop": "The puppeteer who handles the devil that Vendula Marešová carved, what had he trained to be before the theatre?",
+  "timeline_days": [
+   8,
+   13
+  ],
+  "timeline": [
+   "With its left arm snapped at the elbow during unpacking, the king marionette was brought in to Vendula Marešová on {date}.",
+   "A new forearm was fitted and strung by Vendula Marešová on {date}, and the king was returned to the company the same day."
+  ],
+  "ask_timeline": [
+   "Was the new forearm fitted by Vendula before the broken king was brought to her, or after?",
+   "For how many days was it, from the king coming in broken until Vendula sent him back?",
+   "What did Vendula get finished yesterday?"
+  ],
+  "ambiguity": [
+   "A horse with a hinged jaw is being made by Vendula Marešová for the spring production.",
+   "A dragon with a hinged jaw is also lying on the bench of Vendula Marešová, still waiting for its scales."
+  ],
+  "ask_ambiguity": "That creature with the moving jaw which Vendula has in hand, what is it?",
+  "conflict": [
+   "It is stated in the programme booklet that Vendula Marešová was first taught to carve by her grandfather.",
+   "In the catalogue of the puppet museum it is written that Vendula Marešová was first taught to carve by her aunt."
+  ],
+  "ask_conflict": "Who was it that first taught Vendula to carve? I am drafting a short biography.",
+  "missing": [
+   {
+    "text": "The face of the old water goblin, from which the green had flaked, is being repainted by Vendula Marešová.",
+    "about": [
+     "Vendula Marešová",
+     "repainting the water goblin"
+    ],
+    "query": "What sort of paint is Vendula putting on the water goblin?"
+   },
+   {
+    "text": "A set of spare control crosses for the tour has been requested from Vendula Marešová.",
+    "about": [
+     "Vendula Marešová",
+     "spare control crosses"
+    ],
+    "query": "How many spare crosses does the company want for the road?"
+   },
+   {
+    "text": "The wig of the princess was found by Vendula Marešová to be moth-eaten, and a new one is to be made.",
+    "about": [
+     "Vendula Marešová",
+     "the princess's wig"
+    ],
+    "query": "What kind of hair is going into the princess's new wig?"
+   },
+   {
+    "text": "Travelling crates with padded cradles are being built for the figures by a joiner whom Vendula Marešová has engaged.",
+    "about": [
+     "Vendula Marešová",
+     "joiner building the crates"
+    ],
+    "query": "What is the name of the joiner who is making the crates?"
+   },
+   {
+    "text": "It is the intention of Vendula Marešová to exhibit some of her figures at a puppet festival abroad.",
+    "about": [
+     "Vendula Marešová",
+     "festival abroad"
+    ],
+    "query": "In which country is the festival that Vendula wants to show at?"
+   },
+   {
+    "text": "The lead weights in the feet of the knight have been judged too heavy by Vendula Marešová.",
+    "about": [
+     "Vendula Marešová",
+     "weights in the knight's feet"
+    ],
+    "query": "How much lead is sitting in each of the knight's feet just now?"
+   },
+   {
+    "text": "The figure of the executioner had already been delivered by Vendula Marešová when, to general surprise, it was taken back by her.",
+    "about": [
+     "Vendula Marešová",
+     "figure of the executioner"
+    ],
+    "query": "What made Vendula take the executioner back?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What does Vendula like to listen to while she is carving?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How does Vendula usually travel to the company's rehearsals?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Of all the plays in the repertoire, which is Vendula's own favourite?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Finished figures are hung by Vendula Marešová from a rail in the stairwell, so that the strings may stretch before anybody plays them.",
+    "ask": {
+     "en": "Where does Vendula hang a marionette once it is done?",
+     "es": "¿Dónde cuelga Vendula las marionetas cuando las termina?",
+     "pt": "Onde é que a Vendula pendura as marionetas depois de prontas?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Vendula Marešová has agreed to give a carving demonstration at the summer fair held in the castle yard.",
+    "ask": {
+     "en": "How long is Vendula's carving demonstration meant to last?",
+     "es": "¿Cuánto va a durar la demostración de talla de Vendula?",
+     "pt": "Quanto tempo vai durar a demonstração de talha da Vendula?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Las bisagras de cuero las pega Vendula Marešová con cola de pescado, porque así, dice, se pueden despegar sin astillar la madera.",
+    "ask": {
+     "en": "Which glue does Vendula use for the leather joints?",
+     "es": "¿Con qué cola pega Vendula las articulaciones de cuero?",
+     "pt": "Que cola usa a Vendula nas articulações de couro?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Para la bruja, Vendula Marešová ha encargado unos ojos de cristal a un soplador de vidrio que solo atiende por las tardes.",
+    "ask": {
+     "en": "What colour are the glass eyes Vendula ordered for the witch?",
+     "es": "¿De qué color son los ojos de cristal que Vendula encargó para la bruja?",
+     "pt": "De que cor são os olhos de vidro que a Vendula encomendou para a bruxa?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "A Vendula Marešová só afia as goivas ao domingo à noite, numa pedra de água, para começar a semana com o gume em condições.",
+    "ask": {
+     "en": "On which day of the week does Vendula sharpen her gouges?",
+     "es": "¿Qué día de la semana afila Vendula las gubias?",
+     "pt": "Em que dia da semana é que a Vendula afia as goivas?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Os moldes de papel para as mãos das marionetas estão guardados pela Vendula Marešová entre as folhas de um velho atlas.",
+    "ask": {
+     "en": "Where does Vendula keep the paper patterns for the puppets' hands?",
+     "es": "¿Dónde tiene guardadas Vendula las plantillas de papel de las manos de los títeres?",
+     "pt": "Onde é que a Vendula guarda os moldes das mãos das marionetas?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Nadim Sarkis",
+  "bridge": "Rana Khalil",
+  "sessions": [
+   "dive-log",
+   "map-drafting",
+   "kit-notes",
+   "expedition-planning"
+  ],
+  "towns": [
+   "Aynsouret",
+   "Marj Touffah"
+  ],
+  "address": [
+   "Caving club register. Member: Nadim Sarkis. Residence: Aynsouret.",
+   "Register update, {date}: Nadim Sarkis relocated to Marj Touffah. Lives there from this date."
+  ],
+  "ask_address": "Need it for the rescue contact form. Town of residence for Nadim Sarkis?",
+  "choices": [
+   "Gas setup: Nadim Sarkis dives the sumps with twin cylinders on the back. Happy with that rig, preferred.",
+   "Gas setup changed. Back-mounted twins sold; Nadim Sarkis dives everything sidemount from here on.",
+   "Line work, every site: Nadim Sarkis ties a knot in the line at each survey station. No tape markers."
+  ],
+  "ask_choice": "How does Nadim carry his cylinders when diving?",
+  "ask_compatible": "What's Nadim's way of marking a survey station on the line?",
+  "routine": "Kit note: Nadim Sarkis wears the white writing slate strapped to the left forearm.",
+  "ask_routine": "On which part of the body does Nadim have the slate when underwater?",
+  "hop": [
+   "Cylinder fills for Nadim Sarkis: all done by Rana Khalil, on her own compressor.",
+   "Rana Khalil: three days' warning needed for any mix with helium. Plain air, same day."
+  ],
+  "ask_hop": "Helium mix wanted. How far ahead do I tell the person who fills cylinders for Nadim Sarkis?",
+  "timeline_days": [
+   6,
+   9
+  ],
+  "timeline": [
+   "{date}, Umm Jarra sump. Nadim Sarkis laid 140 m of new line into passage not previously explored.",
+   "{date}. Nadim Sarkis finished the map sheet of the new Umm Jarra passage and sent it in to the speleological federation."
+  ],
+  "ask_timeline": [
+   "Order of events please: did Nadim send in the Umm Jarra map before running the new line there, or after?",
+   "Gap in days between Nadim's line-laying in Umm Jarra and the map going off to the federation?",
+   "Yesterday. What did Nadim get done?"
+  ],
+  "ambiguity": [
+   "Reading: Nadim Sarkis measured a halocline at 11 m in the Blue Throat spring.",
+   "Reading: Nadim Sarkis measured a halocline at 23 m in Salt Stair cave."
+  ],
+  "ask_ambiguity": "How deep down was that halocline Nadim measured?",
+  "conflict": [
+   "Federation database: greatest depth reached by Nadim Sarkis in the Well of Saint Elias, 47 m.",
+   "Expedition bulletin: greatest depth reached by Nadim Sarkis in the Well of Saint Elias, 52 m."
+  ],
+  "ask_conflict": "What's the deepest Nadim has been in the Well of Saint Elias?",
+  "missing": [
+   {
+    "text": "Dive abandoned: Nadim Sarkis turned back early in the Hyena Shaft sump after a silt-out.",
+    "about": [
+     "Nadim Sarkis",
+     "turning back in Hyena Shaft"
+    ],
+    "query": "How far along the Hyena Shaft sump was Nadim when the silt came up?"
+   },
+   {
+    "text": "Old guideline from an earlier diver found by Nadim Sarkis in the Lantern Pit sump, past the second squeeze.",
+    "about": [
+     "Nadim Sarkis",
+     "old guideline in Lantern Pit"
+    ],
+    "query": "Whose old line was it that Nadim came across in Lantern Pit?"
+   },
+   {
+    "text": "Permit to dive the municipal spring intake: application filed by Nadim Sarkis.",
+    "about": [
+     "Nadim Sarkis",
+     "permit for the spring intake"
+    ],
+    "query": "When is Nadim expecting an answer on the intake permit?"
+   },
+   {
+    "text": "For the long traverse in the dry season, Nadim Sarkis has arranged the loan of a diver propulsion scooter.",
+    "about": [
+     "Nadim Sarkis",
+     "borrowed scooter"
+    ],
+    "query": "Who's lending Nadim the scooter?"
+   },
+   {
+    "text": "Caution: Nadim Sarkis finds the compass reads wrong beside the old iron ladder in the entrance shaft.",
+    "about": [
+     "Nadim Sarkis",
+     "compass error at the ladder"
+    ],
+    "query": "By how many degrees is Nadim's compass out near that ladder?"
+   },
+   {
+    "text": "Survey data now plotted by Nadim Sarkis in a different program from before.",
+    "about": [
+     "Nadim Sarkis",
+     "plotting program"
+    ],
+    "query": "What's the program Nadim plots with these days called?"
+   },
+   {
+    "text": "Drysuit torn on a sharp ledge; Nadim Sarkis has sent it away for repair.",
+    "about": [
+     "Nadim Sarkis",
+     "torn drysuit"
+    ],
+    "query": "Where on the suit is the tear, do we know?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What first drew Nadim into cave diving?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How does Nadim get the heavy gear up to the cave mouths?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What does Nadim like to eat before a long cold dive?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Spare line cutter: Nadim Sarkis has it taped inside the back of the helmet.",
+    "ask": {
+     "en": "Where does Nadim keep the backup line cutter?",
+     "es": "¿Dónde lleva Nadim el cortahílos de repuesto?",
+     "pt": "Onde o Nadim leva o cortador de linha reserva?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "Nadim Sarkis has promised the village council a talk on what the survey has turned up.",
+    "ask": {
+     "en": "What day is Nadim giving the talk to the village council?",
+     "es": "¿Qué día da Nadim la charla ante el consejo del pueblo?",
+     "pt": "Em que dia o Nadim vai fazer a palestra para o conselho da aldeia?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Norma de Nadim Sarkis: no entra en ningún sifón si ha llovido en la sierra durante las últimas cuarenta y ocho horas.",
+    "ask": {
+     "en": "How long does Nadim hold off diving a sump after rain in the mountains?",
+     "es": "Después de llover en la sierra, ¿cuánto espera Nadim antes de meterse en un sifón?",
+     "pt": "Depois de chover na serra, quanto tempo o Nadim espera para mergulhar num sifão?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Nadim Sarkis dejó dos botellas de emergencia en la repisa seca que hay pasado el primer sifón de la cueva de las Cabras.",
+    "ask": {
+     "en": "Where did Nadim leave the two emergency cylinders?",
+     "es": "¿En qué sitio dejó Nadim las dos botellas de emergencia?",
+     "pt": "Onde o Nadim deixou os dois cilindros de emergência?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "O Nadim Sarkis passa os croquis a limpo na mesma noite do mergulho, senão diz que já não entende a própria letra.",
+    "ask": {
+     "en": "How soon after a dive does Nadim make a clean copy of the sketches?",
+     "es": "¿Cuándo pasa Nadim a limpio los croquis de una inmersión?",
+     "pt": "Quando é que o Nadim passa a limpo os croquis de um mergulho?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Nadim Sarkis encomendou um carretel novo a um torneiro, feito sob medida para as explorações.",
+    "ask": {
+     "en": "How many metres of line will Nadim's new custom reel hold?",
+     "es": "¿Cuántos metros de hilo caben en el carrete nuevo que encargó Nadim?",
+     "pt": "Quantos metros de linha vão caber no carretel novo do Nadim?"
+    }
+   }
+  ]
+ }
+]
