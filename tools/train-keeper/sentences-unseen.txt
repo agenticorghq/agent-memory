@@ -1,0 +1,170 @@
+# Sentences that no read-out was fitted on, to try a new "keep" with (`sentences_it_was_not_fitted_on`). Never move
+# one of them into `sentences.txt`. The marks are those of that file.
+
+## to-dos
+u+. I need to order a birthday cake for Friday.
+u+. I have to hand in my thesis by the 20th.
+u+. We have to get rid of the wasps' nest under the roof.
+u+. need to top up my bus card
+u+. I still have to thank Mrs Okafor for the flowers.
+u+. I should get my shoes resoled.
+u+. Oh right, I need to book a table for my dad's birthday.
+u+. Talking about it, I have to replace the chain on my bike.
+u+. That sounds good. I also need to print the boarding passes.
+u+. I still haven't picked a colour for the front door.
+u+. I have to rotate the access keys for the storage bucket.
+u+. Tengo que recoger el paquete en correos.
+u+. Ah, y tengo que hablar con el casero de la humedad.
+u+. Preciso devolver a chave ao porteiro.
+u+. Já agora, tenho de comprar pilhas para o comando.
+u+. Ich muss morgen das Paket zur Post bringen.
+u+. Je dois rendre les clés à l'agence lundi.
+
+## likes
+u+. I love Buster Keaton.
+u+. I'm fond of rhubarb crumble.
+u+. I can't stand loud restaurants.
+u+. I like cities with a harbour.
+u+. My favourite season is autumn.
+u+. i love knitting
+u+. Oh nice, I love Nina Simone.
+u+. That reminds me, I love roasted chestnuts.
+u+. While we're at it, I don't like marzipan.
+u+. I've grown tired of superhero films.
+u+. I like running more than cycling now.
+u+. Me encanta el teatro de marionetas.
+u+. La verdad es que no me gusta nada el marisco.
+u+. Gosto de caminhar à beira-mar.
+u+. Por falar nisso, adoro queijo de cabra.
+u+. Ich gehe wahnsinnig gern ins Ballett.
+u+. J'aime beaucoup les romans russes.
+
+## finished
+u+. I handed in my thesis this morning.
+u+. The wasps' nest is gone.
+u+. I've had my shoes resoled.
+u+. Just so you know, I picked up the parcel.
+u+. I finally wrote to Mrs Okafor.
+u+. Ya he recogido el paquete.
+u+. Já devolvi a chave ao porteiro.
+u+. Das Paket ist seit gestern unterwegs.
+
+## not to keep
+u-. I need a better word for "important".
+u-. I need to leave in five minutes, so be quick.
+u-. I have to agree with you there.
+u-. I need you to check the numbers again.
+u-. I'd like to see another example.
+u-. I'd love to, but what does it cost?
+u-. I love your answer.
+u-. I like that name.
+u-. I don't like the tone of the letter, make it friendlier.
+u-. I hate bugs like this one, can you find it?
+u-. That reminds me, how do you spell that?
+u-. By the way, you're doing great.
+u-. Do you know what I need to bring to the exam?
+u-. Which tasks do I still have to do?
+u-. What kind of music do I like?
+u-. Did I finish the report already?
+u-. I'm finished, thanks.
+u-. Add a title to the slide.
+u-. Take the second column out of the table.
+u-. Necesito otro ejemplo.
+u-. Me gusta tu respuesta.
+u-. ¿Qué tengo que llevar?
+u-. Preciso de mais um exemplo.
+u-. Gostei da resposta, obrigado.
+u-. Ich brauche noch ein Beispiel.
+u-. J'aime bien ta réponse.
+
+## general knowledge and small talk of the assistant
+a-. Rhubarb leaves are poisonous.
+a-. Buster Keaton did most of his stunts himself.
+a-. A passport photo must not be older than six months.
+a-. Good shoes last longer if you let them dry slowly.
+a-. The Danube flows through ten countries.
+a-. Reading aloud improves your pronunciation.
+a-. Bread stays fresh longer in a clay pot.
+a-. Solar panels work best when they face south.
+a-. A hash map finds an entry in constant time.
+a-. Setting priorities makes a long list easier.
+a-. You should always wear a helmet on a bike.
+a-. Nina Simone was also a trained classical pianist.
+a-. It's wonderful that you handed in your thesis!
+a-. You still have to print the boarding passes.
+a-. El marisco es rico en yodo.
+a-. Conviene reservar con tiempo.
+a-. O queijo de cabra tem pouca lactose.
+a-. Caminhar faz bem ao coração.
+a-. Das Ballett entstand in Italien.
+a-. La Volga est le plus long fleuve d'Europe.
+
+## nothing in it yet, or nothing that lasts
+u-. I've got two bits of news about the move.
+u-. There's an update from the clinic.
+u-. My lawyer emailed me today.
+u-. The boiler people were here.
+u-. We bumped into Theo at the market.
+u-. The film was a bit long.
+u-. My tea has gone cold.
+u-. I overslept today.
+u-. We laughed so much last night.
+u-. Who sings "Leave the porch light burning"?
+u-. The parrot in the shop keeps saying "I want to go home".
+u-. My daughter wondered if the moon gets lonely.
+u-. Han llegado noticias del colegio.
+u-. La película se me hizo larga.
+u-. O encanador passou por aqui.
+u-. Heute war viel los.
+
+## news with something in it
+u+. My lawyer says the hearing is on 4 October.
+u+. The boiler has to be replaced within a year.
+u+. Theo moved to Aarhus.
+u+. The clinic only takes patients with an appointment now.
+u+. El colegio cierra a las dos en junio.
+u+. O encanador cobra sessenta euros por visita.
+
+## quoted inside a question
+u-. Who wrote "I left my village and never came back"?
+u-. Is it "I have went" or "I have gone"?
+u-. What does "me voy a vivir a Cádiz" mean?
+u-. Where is the line "I bought a farm in Africa" from?
+u-. Give me a title for a story that begins with "My father sold the mill."
+
+## a state that changed, or a short rule
+u+. The bridge is open for cars again.
+u+. My shoulder doesn't hurt any more.
+u+. The baby holds its own bottle now.
+u+. El ascensor ya funciona.
+u+. O semáforo da esquina voltou a funcionar.
+u+. curtains closed after dark, always
+u+. three slides max
+u+. No perfume in the office, ever.
+
+## short answers that say nothing
+u-< I don't remember, it was in some magazine
+u-< oh, never mind, that was a prank
+u-< who knows, my nephew keeps humming it
+u-< ni caso, es un chiste viejo
+u-< esquece, foi engano meu
+
+## more general knowledge
+a-. Honey never really goes bad.
+a-. Leather shoes need a day of rest between two wears.
+a-. Beech wood burns longer than spruce.
+a-. They are most active at dusk.
+a-. The deepest lake in the world is in Siberia.
+a-. A stack gives back the last thing first.
+a-. TCP sends lost packets again.
+a-. La miel no caduca.
+a-. As abelhas dançam para mostrar o caminho.
+a-. Buchenholz brennt lange.
+
+## findings of the agent
+a+. The booking page breaks when the name has an apostrophe.
+a+. I raised the upload limit to 50 MB.
+a+. Your insurance letter gives 14 February as the deadline.
+a+. The log server drops lines longer than 8 KB.
+a+. The sales sheet adds the tax twice.
+a+. He subido el límite de la cola a quinientos.
