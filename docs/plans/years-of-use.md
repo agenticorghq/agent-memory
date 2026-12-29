@@ -30,6 +30,7 @@ What stands out:
 1. **Changes are the weak side.** Of the changes told in the same sentence with another value, 77 of 82 leave the old value current, and 129 of 174 told in other words. So facts that changed are answered cleanly
    in 34 of 120 cases, those that went back to an earlier value in 4 of 56, and replaced instructions in 3 of 14. The total falls with age mostly because more of what is asked has changed by then.
    In 66 of the 158 mixed answers Recall says `answerable`, and in 92 `conflict` or `ambiguous`, so an agent is at least warned there.
+   Since then [the later of two facts wins](v2.2-facts-that-change-again.md) if both models agree: after one year 73 of 114 changed facts keep the old value, 82 before.
 2. **The past suffers from the same:** "how was it in March?" is right in 33 of 60 cases. 16 answers mix in another value than that of March, 3 have only another one, and 8 don't find it although memory was told.
 3. **Four in ten questions without an answer get memories**, at every age, and nearly always the status `answerable`. The memories tell something else about the same person or thing, or the same of another one.
 4. **Deleting removes the memory, not the conversation** it was told in: Recall with excerpts still shows the secret. Since [a permanent delete covers

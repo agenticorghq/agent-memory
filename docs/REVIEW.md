@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 66 (2026-12-29): the later of two facts
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-153 | **Of two facts that disagree, the later one wins if the curator agrees.** "The server is in Oslo", later "The server is in Turin": neither says that something changed, so the verifier calls it a conflict and both stayed current. It says the same of two restarts with two causes, which both stay true, so the later one can't simply win. If the verifier is 90 % sure that two memories disagree, the older one closes when the curator finds it likelier than not (50 %) that it no longer holds. Each alone still needs 90 %. This needs both to come from the same person, or from nobody who is known; what another person said is only closed by one that is 90 % sure alone, as before. Trust, time order, events and long notes keep their rules. A fact that an agent saves is put to the curator too, with `check_saved_facts` off only if the verifier is sure that it disagrees with something: that can load the curator's model. In return 3 more of 80 disputes between two named sources ("the wiki says") lose a side ([cause and numbers](plans/v2.2-facts-that-change-again.md)). |
+
+Rejected: the later one always wins if the verifier is 90 % sure and both are the same sentence with one other value. In the test over years it would have closed 129 of 242 pairs that are no new value of a fact, mostly things that both happened.
+
 ## Round 65 (2026-12-29): an agent on MCP deletes for good in two calls
 
 Over MCP `memory_forget` was described as retracting only, and no agent there could delete something that a user wants gone.
