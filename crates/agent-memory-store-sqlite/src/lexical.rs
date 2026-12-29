@@ -417,7 +417,7 @@ mod tests {
         }
         let check = |c: &Connection, live: &[usize]| {
             let mut compared = 0;
-            let reads = Reads(c);
+            let reads = Reads(c, None);
             let stats = reads.lexical_stats(LexIndex::Memories).unwrap();
             assert_eq!(stats.rows, live.len() as u64);
             for q in [

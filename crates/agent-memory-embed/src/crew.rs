@@ -1,32 +1,45 @@
-//! Threads that run one pass of a model together, and never wait for one that has lost its core.
+//! Threads that run one pass of a model together, and don't wait long for one that has lost its core.
 //!
 //! On a busy machine the scheduler pauses each thread for a few milliseconds at a time, which is as long
 //! as a whole pass takes. Threads that wait for each other after every layer (as a fork-join pool does)
-//! are then all as late as the one that is paused. So here no thread is special and none waits:
+//! are then all as late as the one that is paused. So here no thread is special:
 //!
 //! - A pass is a row of steps. The parts of a step are pure functions of the state before it, and their
 //!   results together make the next state ([`Pass`]).
 //! - Every thread does the same ([`Job::carry`]): it takes a part of the current step, and whoever completes
-//!   the last part builds the next state. A thread that finds all parts taken does one again that is not
-//!   done yet. The first result counts, and both are equal.
+//!   the last part builds the next state. A thread that finds all parts taken waits for the others, but only for
+//!   as long as a part should take. Then it does one again that is not done yet. The first result counts, and both
+//!   are equal.
 //!
 //! The pass goes on as long as any one of its threads has a core. The caller is one of them, so it does not
 //! depend on the helpers at all, and the result is the same whoever computes it. An idle helper sleeps.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 /// Parts of a step for each thread of the crew. With more, a paused thread holds less of the step, and
 /// doing its part again takes less time.
 const SHARES: usize = 4;
 
+/// How long a thread without a part looks for the next step before it sleeps. Waking up takes about as long.
+const SPIN: Duration = Duration::from_micros(100);
+
+/// How long the first part of a step may take before another thread does it again.
+const FIRST: Duration = Duration::from_millis(5);
+
 pub(crate) trait Pass: Send + Sync + 'static {
     type State: Send + Sync + 'static;
 
-    /// Into how many parts, at most `most`, step `step` is cut; 0 when the pass is over.
+    /// Into how many parts step `step` is cut, 0 when the pass is over. Equal parts should be `most` at most.
     fn parts(&self, step: usize, state: &Self::State, most: usize) -> usize;
+
+    /// How much work part `part` is next to the others of its step.
+    fn work(&self, _step: usize, _part: usize) -> u64 {
+        1
+    }
 
     /// Part `part` of `of`.
     fn part(&self, step: usize, state: &Self::State, part: usize, of: usize) -> Vec<f32>;
@@ -46,15 +59,69 @@ struct Stage<S> {
     taken: AtomicUsize,
     done: AtomicUsize,
     results: Vec<OnceLock<Vec<f32>>>,
+    /// The work in each part, and when it was last begun, in nanoseconds since `opened`.
+    begun: Vec<(u64, AtomicU64)>,
+    /// The longest that one unit of work took in a part that is done.
+    pace: AtomicU64,
+    opened: Instant,
+}
+
+impl<S> Stage<S> {
+    fn now(&self) -> u64 {
+        self.opened.elapsed().as_nanos() as u64
+    }
+
+    /// The part that is the first to be late, and how much longer it may take.
+    fn slowest(&self) -> Option<(usize, Duration)> {
+        let now = self.now();
+        let open = (0..self.results.len()).filter(|&i| self.results[i].get().is_none());
+        let left = open.map(|i| {
+            let (work, begun) = &self.begun[i];
+            let under_way = Duration::from_nanos(now.saturating_sub(begun.load(Ordering::Relaxed)));
+            (i, self.patience(*work).saturating_sub(under_way))
+        });
+        left.min_by_key(|l| l.1)
+    }
+
+    /// How long a part with this much work may take before another thread does it again.
+    fn patience(&self, work: u64) -> Duration {
+        match self.pace.load(Ordering::Relaxed) {
+            0 => FIRST,
+            pace => Duration::from_nanos(2 * pace * work),
+        }
+    }
+}
+
+/// What a thread that found all parts taken does after its wait.
+enum Next {
+    /// The next step has begun.
+    Go,
+    Again(usize),
+    /// All parts are done, but nobody has built the next state yet.
+    Finish,
 }
 
 struct Job<P: Pass> {
     pass: P,
     shares: usize,
     stage: Mutex<Arc<Stage<P::State>>>,
+    /// The step of `stage`, to look at without the lock.
+    step: AtomicUsize,
+    /// Told of each new stage.
+    moved: Condvar,
 }
 
 impl<P: Pass> Job<P> {
+    fn new(pass: P, shares: usize, state: P::State) -> Self {
+        Self {
+            stage: Mutex::new(Self::stage(&pass, shares, 0, state)),
+            pass,
+            shares,
+            step: AtomicUsize::new(0),
+            moved: Condvar::new(),
+        }
+    }
+
     fn stage(pass: &P, shares: usize, step: usize, state: P::State) -> Arc<Stage<P::State>> {
         let parts = pass.parts(step, &state, shares);
         Arc::new(Stage {
@@ -63,6 +130,9 @@ impl<P: Pass> Job<P> {
             taken: AtomicUsize::new(0),
             done: AtomicUsize::new(0),
             results: (0..parts).map(|_| OnceLock::new()).collect(),
+            begun: (0..parts).map(|i| (pass.work(step, i).max(1), AtomicU64::new(0))).collect(),
+            pace: AtomicU64::new(0),
+            opened: Instant::now(),
         })
     }
 
@@ -73,6 +143,34 @@ impl<P: Pass> Job<P> {
         let mut current = lock(&self.stage);
         if Arc::ptr_eq(&current, stage) {
             *current = next;
+            self.step.store(stage.step + 1, Ordering::Release);
+            self.moved.notify_all();
+        }
+    }
+
+    /// Waits for the threads that have the last parts of `stage`, for as long as these should take.
+    fn wait(&self, stage: &Stage<P::State>) -> Next {
+        let since = Instant::now();
+        loop {
+            if self.step.load(Ordering::Acquire) != stage.step {
+                return Next::Go;
+            }
+            let left = match stage.slowest() {
+                Some((part, Duration::ZERO)) => return Next::Again(part),
+                Some((_, left)) => left,
+                None => match stage.patience(1).checked_sub(since.elapsed()) {
+                    None => return Next::Finish,
+                    Some(left) => left,
+                },
+            };
+            if since.elapsed() < SPIN {
+                std::hint::spin_loop();
+                continue;
+            }
+            let current = lock(&self.stage);
+            if current.step == stage.step {
+                drop(self.moved.wait_timeout(current, left));
+            }
         }
     }
 }
@@ -94,15 +192,20 @@ impl<P: Pass> Carry for Job<P> {
             }
             let mut part = stage.taken.fetch_add(1, Ordering::Relaxed);
             if part >= parts {
-                // All are taken. Each thread that comes here does another one of those that are not done.
-                let missing: Vec<usize> = (0..parts).filter(|&i| stage.results[i].get().is_none()).collect();
-                if missing.is_empty() {
-                    self.finish(&stage);
-                    continue;
+                match self.wait(&stage) {
+                    Next::Go => continue,
+                    Next::Again(slow) => part = slow,
+                    Next::Finish => {
+                        self.finish(&stage);
+                        continue;
+                    }
                 }
-                part = missing[(part - parts) % missing.len()];
             }
+            let begun = stage.now();
+            let (work, last_begun) = &stage.begun[part];
+            last_begun.store(begun, Ordering::Relaxed);
             let result = self.pass.part(stage.step, &stage.state, part, parts);
+            stage.pace.fetch_max((stage.now() - begun) / work, Ordering::Relaxed);
             if stage.results[part].set(result).is_ok() && stage.done.fetch_add(1, Ordering::AcqRel) + 1 == parts {
                 self.finish(&stage);
             }
@@ -159,16 +262,15 @@ impl Crew {
             return read(&state);
         }
         let shares = (self.helpers.len() + 1) * SHARES;
-        let stage = Job::stage(&pass, shares, 0, state);
-        let job = Arc::new(Job {
-            pass,
-            shares,
-            stage: Mutex::new(stage),
-        });
+        let job = Arc::new(Job::new(pass, shares, state));
+        let parts = lock(&job.stage).results.len();
         let posted: Arc<dyn Carry> = job.clone();
         lock(&self.board.0).0.push(posted.clone());
         let _posted = Posted(self, posted);
-        self.board.1.notify_all();
+        // The caller takes a part too. Whoever wakes up for nothing costs as much as a small part.
+        for _ in 0..self.helpers.len().min(parts.saturating_sub(1)) {
+            self.board.1.notify_one();
+        }
         job.carry();
         let last = lock(&job.stage).clone();
         read(&last.state)
@@ -283,6 +385,44 @@ mod tests {
             assert_eq!(crew.run(pass, numbers(100), Clone::clone), want);
         }
         drop(pause);
+    }
+
+    /// Parts that take as long as they say, and how often one was done.
+    struct Uneven(Vec<u64>, Arc<AtomicUsize>);
+
+    impl Pass for Uneven {
+        type State = ();
+
+        fn parts(&self, step: usize, _: &(), _: usize) -> usize {
+            if step == 0 {
+                self.0.len()
+            } else {
+                0
+            }
+        }
+
+        fn work(&self, _: usize, part: usize) -> u64 {
+            self.0[part]
+        }
+
+        fn part(&self, _: usize, _: &(), part: usize, _: usize) -> Vec<f32> {
+            self.1.fetch_add(1, Ordering::Relaxed);
+            std::thread::sleep(Duration::from_millis(self.0[part]));
+            vec![]
+        }
+
+        fn next(&self, _: usize, _: &(), _: Vec<Vec<f32>>) {}
+    }
+
+    #[test]
+    fn a_long_part_is_not_taken_for_a_paused_one() {
+        let crew = Crew::new(4, "test").unwrap();
+        let done = Arc::new(AtomicUsize::new(0));
+        for _ in 0..5 {
+            crew.run(Uneven(vec![80, 20, 20, 20], done.clone()), (), |_| ());
+        }
+        // A machine that is busy with something else may pause a thread for real.
+        assert!((20..23).contains(&done.load(Ordering::Relaxed)), "{done:?} parts done of 20");
     }
 
     #[test]

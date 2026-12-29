@@ -9,7 +9,8 @@ pub const DEFAULT_MIN_SCORE_RATIO: f64 = 0.25;
 /// Recall's deadline, its fusion reserve and the query cap.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RecallConfig {
-    /// `recall.deadline_ms`: `D` when the call carries no `deadline_ms` (20 to 10,000).
+    /// `recall.deadline_ms`: `D` when the call carries no `deadline_ms` (20 to 10,000). Long enough for a busy server to
+    /// find everything and check it. One that is not busy answers long before (AM-ADR-146).
     pub deadline_ms: u64,
     /// `recall.fusion_reserve_ms` `R`: fusion, multipliers, collapse, packing and rendering
     /// (A1a-9 re-set it from 15 to 4 ms: measured fuse+pack p50 0.6, p99 1.1, p99.9 2.2, max 3.4 ms
@@ -54,7 +55,7 @@ pub struct RecallConfig {
 impl Default for RecallConfig {
     fn default() -> Self {
         Self {
-            deadline_ms: 80,
+            deadline_ms: 250,
             fusion_reserve_ms: 4,
             query_embed_max_tokens: 32,
             embed_first: true,

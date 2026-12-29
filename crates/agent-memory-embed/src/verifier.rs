@@ -208,7 +208,11 @@ impl BertVerifier {
             let recent = self.recent.lock().unwrap_or_else(|e| e.into_inner());
             keys.iter().map(|key| recent.get(key).copied()).collect()
         };
-        let missing: Vec<usize> = (0..pairs.len()).filter(|&i| scores[i].is_none()).collect();
+        // A message often says what the memory made from it says, word for word: such a pair is read once.
+        let mut first = HashMap::new();
+        let missing: Vec<usize> = (0..pairs.len())
+            .filter(|&i| scores[i].is_none() && *first.entry(keys[i]).or_insert(i) == i)
+            .collect();
         if !missing.is_empty() {
             let Some(_guard) = self.gate.enter(max_wait) else {
                 return Ok(None);
@@ -218,6 +222,9 @@ impl BertVerifier {
             self.remember(missing.iter().map(|&i| keys[i]).zip(new.iter().copied()));
             for (i, score) in missing.into_iter().zip(new) {
                 scores[i] = Some(score);
+            }
+            for i in 0..pairs.len() {
+                scores[i] = scores[i].or_else(|| scores[first[&keys[i]]]);
             }
         }
         Ok(scores.into_iter().collect())
@@ -310,6 +317,14 @@ mod tests {
         for threads in [1usize, 2, 4] {
             let v = BertVerifier::load(Path::new(&dir), 160, threads, WeightQuant::VERIFIER.or_env()).expect("load verifier");
             let scores = v.verify(&pairs).expect("verify");
+            // A pair gets the same scores alone and next to others, also when it is there twice.
+            let forget = || v.recent.lock().unwrap().clear();
+            forget();
+            let twice: Vec<_> = pairs.iter().chain(&pairs).rev().copied().collect();
+            for (pair, among) in twice.iter().zip(v.verify(&twice).expect("verify twice")) {
+                forget();
+                assert_eq!(v.verify(&[*pair]).expect("verify alone"), [among]);
+            }
             if threads == 1 {
                 for ((l, r), s) in pairs.iter().zip(&scores) {
                     eprintln!(

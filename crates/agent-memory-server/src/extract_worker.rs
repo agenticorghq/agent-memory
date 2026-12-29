@@ -12,7 +12,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use agent_memory_core::pipeline::distill::{self, Round};
+use agent_memory_core::pipeline::due::Due;
 use agent_memory_core::runtime::workers::join_by;
+use agent_memory_core::storage::JobKind;
 use agent_memory_core::Engine;
 use agent_memory_extract::prompt::Profile;
 use agent_memory_extract::{CommandExtractor, Worker};
@@ -115,9 +117,21 @@ impl ExtractWorker {
                 } => {
                     let mut worker = Worker::new(&engine, &extractor, "builtin");
                     worker.profile = profile;
+                    // What the worker claims.
+                    let mut kinds = vec![JobKind::Extract, JobKind::Reflect];
+                    kinds.extend(workspace.is_some().then_some(JobKind::ProjectWorkspace));
                     worker.workspace = workspace;
+                    let mut due = Due::default();
                     while !flag.load(Ordering::Relaxed) {
-                        let (stats, reports) = worker.run(1, &[]);
+                        let agents = due.agents(&engine, &kinds).unwrap_or_else(|e| {
+                            eprintln!("agent-memoryd: extraction worker: {e}");
+                            vec![]
+                        });
+                        if agents.is_empty() {
+                            sleep_idle(&flag);
+                            continue;
+                        }
+                        let (stats, reports) = worker.run(1, &agents);
                         for r in reports.iter().filter(|r| r.error.is_some()) {
                             eprintln!(
                                 "agent-memoryd: extraction job {} of {}: {}",
@@ -143,8 +157,9 @@ impl ExtractWorker {
                             bg.notify(agent);
                         }
                     };
+                    let mut due = Due::default();
                     while !flag.load(Ordering::Relaxed) {
-                        match distill::run_all_agents(&engine, 2, done) {
+                        match distill::run_all_agents(&engine, &mut due, 2, done) {
                             Ok(true) => {}
                             Ok(false) => {
                                 if engine.unload_idle_models() {

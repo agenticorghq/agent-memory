@@ -138,12 +138,15 @@ pub(super) fn has_budget(budget_ms: u64, deadline: Option<Instant>) -> bool {
     deadline.is_none_or(|d| d.saturating_duration_since(Instant::now()) >= Duration::from_millis(budget_ms))
 }
 
+/// The most that a call waits for one pass of the verifier: a few passes of others that came first.
+const MOST_WAIT: Duration = Duration::from_millis(100);
+
 /// How long to wait for the verifier while it works for another call.
 pub(super) fn max_wait(deadline: Option<Instant>) -> Duration {
     deadline
         .map(|d| d.saturating_duration_since(Instant::now()) / 3)
-        .unwrap_or_else(|| Duration::from_millis(25))
-        .clamp(Duration::from_millis(5), Duration::from_millis(25))
+        .unwrap_or(MOST_WAIT)
+        .clamp(Duration::from_millis(5), MOST_WAIT)
 }
 
 /// Evaluates authorized candidates using the local neural [`Verifier`] when available and within
