@@ -114,6 +114,9 @@ python average.py <mean 2> <c> <d>
 python deep.py <mean 2> <out> --embedder <granite-embedding-97m-multilingual-r2> --supports -0.4
 ```
 
+The published file was trained before a small correction in `contrast.py`: where a question and its memory share two names, `renamed` could draw the same name again for the other one. So these commands give nearly the
+same examples, not exactly the same.
+
 `--supports -0.4` makes it a little stricter. Without it, it declined 14 instead of 22 of 124 questions of `ways-dev.txt`, but answered 29 instead of 25 of 220 in `banks-dev.txt` without knowing.
 
 Three things are new in it, each for a mistake of the first version:
