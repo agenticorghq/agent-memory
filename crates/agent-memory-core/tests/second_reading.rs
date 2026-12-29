@@ -262,6 +262,35 @@ fn a_doubtful_one_is_read_only_when_no_better_one_stays_an_answer() {
     assert_eq!(read, vec![1, 1]);
 }
 
+/// In a large memory the right one is often not among the first, because many are about the same kind of fact.
+#[test]
+fn before_recall_says_no_it_reads_the_memories_behind_the_first() {
+    const LAST: &str = "first 0.9, second 0.9, as somebody said on the phone a long time ago when the old tenant moved out";
+    let (status, first, read) = of(&[
+        LAST,
+        "first 0.91, second 0.1",
+        "first 0.92, second 0.1",
+        "first 0.93, second 0.1",
+        "first 0.94, second 0.1",
+        "first 0.95, second 0.1",
+        "first 0.96, second 0.1",
+    ]);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some(LAST)));
+    assert_eq!(read, vec![4, 1], "the best of the first six, then the rest");
+    // One of the first answers, so nothing else is read.
+    let (status, first, read) = of(&[
+        LAST,
+        "first 0.91, second 0.1",
+        "first 0.92, second 0.1",
+        "first 0.93, second 0.1",
+        "first 0.94, second 0.1",
+        "first 0.95, second 0.1",
+        "first 0.96, second 0.8",
+    ]);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.96, second 0.8")));
+    assert_eq!(read, vec![4]);
+}
+
 /// The message that a fact came from says the same, but it must not take the place of a memory that says otherwise.
 #[test]
 fn a_message_does_not_hide_a_conflict_between_two_memories() {
