@@ -12,6 +12,11 @@
 //! tell a change without repeating the question ("he left the bakery"). That takes more knowledge of the
 //! world than the verifier has, so what a conversation taught is also put to the curator that read it, and
 //! what an agent stores directly too if `check_saved_facts` is on.
+//!
+//! "The server is in Oslo", and later "The server is in Turin": neither says that something changed, so the
+//! verifier calls it a conflict. So does it with "Restarted it: the disk was full" and "Restarted it: a slow
+//! query", which are both true for good. The curator tells the two cases apart ([`update`]), and is asked for
+//! that about what an agent stores too, whatever `check_saved_facts` says.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -33,6 +38,9 @@ use super::{decay, jobs, listen, StageCtx};
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
 /// than not.
 pub(super) const SURE: f32 = 0.9;
+/// How likely the curator must find it that an older memory is over when the verifier is [`SURE`] that the
+/// newer one disagrees with it. Each of the two alone needs [`SURE`].
+const LIKELY: f32 = 0.5;
 /// Maximum closely-overlapping neighbors forwarded to the background Tier 2 Curator SLM.
 const MAX_CURATOR_NEIGHBORS: usize = 3;
 
@@ -140,7 +148,7 @@ pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &S
 
 /// What `newer` means for `older`, given how they are related.
 pub(super) fn verdict(r: &Relation, newer: &Memory, older: &Memory) -> Verdict {
-    let disagree = r.replaces + r.conflicts;
+    let disagree = r.disagree();
     if r.replaces > r.same && r.covers() >= SURE && may_replace(newer, older) {
         Verdict::Replaces(r.covers())
     } else if disagree > 0.5 {
@@ -171,20 +179,16 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
     vec![]
 }
 
-/// Closes those of `near` that no longer hold now that `m` is true, going by the curator. A text longer than a
-/// quote says more than one thing, so one piece of news does not end it, nor does a long note act as one piece
-/// of news.
-fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], said_by: &SaidBy, p: &mut ConsolidatePlan) {
-    if m.valid_to.is_some() || m.has_detail || m.text.chars().count() > listen::MAX_QUOTE_CHARS || p.supersedes.iter().any(|s| s.1 == m.rid)
-    {
-        return;
-    }
-    let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
-    let older: Vec<&Memory> = near
-        .iter()
-        .filter(|n| comparable(m, n) && may_replace(m, n) && !closed(n))
-        .filter(|n| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
-        .collect();
+/// Whether the curator may be asked if `m` ends `older`. A text longer than a quote says more than one thing, so
+/// one piece of news does not end it, nor does a long note act as one piece of news.
+fn askable(m: &Memory, older: &Memory) -> bool {
+    let short = |n: &Memory| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS;
+    short(m) && short(older) && comparable(m, older) && may_replace(m, older)
+}
+
+/// How likely the curator finds it, for each of `older`, that it no longer holds now that `m` is true.
+fn outdated<'a>(curator: &dyn MemoryCurator, m: &Memory, older: Vec<&'a Memory>, said_by: &SaidBy) -> Vec<(&'a Memory, f32)> {
+    let mut out = Vec::with_capacity(older.len());
     // The news is read once for all it is held against, so with its speaker for what others said.
     let (others, own): (Vec<&Memory>, Vec<&Memory>) = older.into_iter().partition(|n| said_by.differ(m, n));
     for (group, news) in [(own, Cow::Borrowed(m.text.as_str())), (others, said_by.voice(m))] {
@@ -194,13 +198,44 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], said_by: &
             continue;
         }
         let Ok(Some(odds)) = curator.outdated(&news, &texts) else {
-            return;
+            break;
         };
-        for (n, odds) in group.into_iter().zip(odds).filter(|(_, odds)| *odds >= SURE) {
-            p.contradicts.retain(|c| c.1 != n.rid);
-            p.supports.retain(|c| c.1 != n.rid);
-            p.record(m, n, Verdict::Replaces(odds));
-        }
+        out.extend(group.into_iter().zip(odds));
+    }
+    out
+}
+
+/// Closes those that `m` surely disagrees with if the curator finds it likely that they are over, and takes them
+/// out of `matches`. What somebody else said stays. Returns all that the curator was asked about.
+fn update(curator: &dyn MemoryCurator, m: &Memory, matches: &mut Vec<Match>, said_by: &SaidBy, p: &mut ConsolidatePlan) -> HashSet<MemRid> {
+    let disputed = |f: &&Match| match verdict(&f.relation, m, &f.memory) {
+        Verdict::Contradicts(sure) => sure >= SURE && said_by.one_voice(m, &f.memory) && askable(m, &f.memory),
+        _ => false,
+    };
+    let older = matches.iter().filter(disputed).map(|f| &f.memory).collect();
+    let odds = outdated(curator, m, older, said_by);
+    for (n, odds) in odds.iter().filter(|(_, odds)| *odds >= LIKELY) {
+        p.record(m, n, Verdict::Replaces(*odds));
+    }
+    let asked = odds.iter().map(|(n, _)| n.rid).collect();
+    matches.retain(|f| !p.supersedes.iter().any(|s| s.1 == f.memory.rid));
+    asked
+}
+
+/// Closes those of `near` that no longer hold now that `m` is true, going by the curator alone.
+fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &HashSet<MemRid>, said_by: &SaidBy, p: &mut ConsolidatePlan) {
+    let closed = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid);
+    if closed(m) {
+        return;
+    }
+    let older = near
+        .iter()
+        .filter(|n| askable(m, n) && !closed(n) && !asked.contains(&n.rid))
+        .collect();
+    for (n, odds) in outdated(curator, m, older, said_by).into_iter().filter(|(_, odds)| *odds >= SURE) {
+        p.contradicts.retain(|c| c.1 != n.rid);
+        p.supports.retain(|c| c.1 != n.rid);
+        p.record(m, n, Verdict::Replaces(odds));
     }
 }
 
@@ -279,13 +314,17 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     } in work
     {
         let mut p = ConsolidatePlan::default();
-        let suspects = verifier
-            .and_then(|v| matches(v.as_ref(), &m, &neighbors, &said_by))
-            .map(|found| settle(&m, found, &mut p));
-        // What a curator was told or heard is put to it. For a saved fact its model may have to be loaded.
+        let mut found = verifier.and_then(|v| matches(v.as_ref(), &m, &neighbors, &said_by));
+        let told = m.created_by.starts_with("curator:");
         let saved = m.origin == Origin::Remember && !is_curator_generated(&m);
-        if let Some(c) = listener.filter(|_| m.created_by.starts_with("curator:") || (saved_too && saved)) {
-            overtake(c.as_ref(), &m, &neighbors, &said_by, &mut p);
+        let asked = match (listener, &mut found) {
+            (Some(c), Some(found)) if told || saved => update(c.as_ref(), &m, found, &said_by, &mut p),
+            _ => HashSet::new(),
+        };
+        let suspects = found.map(|found| settle(&m, found, &mut p));
+        // What a curator was told or heard is put to it as a whole. For a saved fact its model may have to be loaded.
+        if let Some(c) = listener.filter(|_| told || (saved_too && saved)) {
+            overtake(c.as_ref(), &m, &neighbors, &asked, &said_by, &mut p);
         }
         if let Some(c) = curator {
             if !is_curator_generated(&m) {

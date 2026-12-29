@@ -74,6 +74,11 @@ impl SaidBy {
         matches!((self.0.get(&a.rid), self.0.get(&b.rid)), (Some(x), Some(y)) if x.0 != y.0)
     }
 
+    /// Whether one person said both, or nobody is known to have said either.
+    pub fn one_voice(&self, a: &Memory, b: &Memory) -> bool {
+        self.node(a.rid) == self.node(b.rid)
+    }
+
     /// A line that shows the memory, with who said it.
     pub fn sign(&self, memory: MemRid, line: String) -> String {
         match self.note(memory) {

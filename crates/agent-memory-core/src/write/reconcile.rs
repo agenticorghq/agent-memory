@@ -526,7 +526,7 @@ pub fn apply_actions_for_source(
                     txn,
                     ids,
                     now,
-                    by.name,
+                    by,
                     Facet::Relationship,
                     Some(cp_rid),
                     summary.trim(),
@@ -554,19 +554,7 @@ pub fn apply_actions_for_source(
                     report.rejected += 1;
                     continue;
                 }
-                let proposed = propose_core(
-                    txn,
-                    ids,
-                    now,
-                    by.name,
-                    *facet,
-                    None,
-                    text.trim(),
-                    &[],
-                    &lineage,
-                    &active_rules,
-                    &privacy,
-                )?;
+                let proposed = propose_core(txn, ids, now, by, *facet, None, text.trim(), &[], &lineage, &active_rules, &privacy)?;
                 if let Some(cref) = proposed {
                     drift_left -= 1;
                     report.identity_proposed += 1;
@@ -598,7 +586,7 @@ fn propose_core(
     txn: &mut dyn WriteTxn,
     ids: &Arc<dyn IdSource>,
     now: Millis,
-    actor: &str,
+    by: Author<'_>,
     facet: Facet,
     counterpart: Option<NodeRid>,
     text: &str,
@@ -608,7 +596,7 @@ fn propose_core(
     privacy: &Privacy,
 ) -> Result<Option<String>, ApiError> {
     let before = self_model::build_scoped(txn, now, privacy)?;
-    let nm = build_memory(txn, ids, now, Kind::Fact, text.to_string(), about, None, now, None, actor.into())?;
+    let nm = build_memory(txn, ids, now, Kind::Fact, text.to_string(), about, None, now, None, by)?;
     if self_model::blocking_rule(txn, &nm.memory, active_rules, now, privacy)?.is_some() {
         return Ok(None);
     }
@@ -664,7 +652,7 @@ fn propose_core(
             change: IdentityChangeKind::Form,
             core: Some(row.rid),
             facet,
-            actor: actor.to_string(),
+            actor: by.name.to_string(),
             reason: "subconscious curator consolidation".into(),
             text_before: None,
             text_after: Some(mem_rid),

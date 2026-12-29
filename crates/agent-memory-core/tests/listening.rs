@@ -308,7 +308,7 @@ fn a_fact_stored_directly_closes_an_implied_outdated_fact_and_only_it() {
 }
 
 #[test]
-fn by_default_only_what_was_said_is_put_to_the_curator() {
+fn by_default_a_saved_fact_that_disagrees_with_nothing_is_not_put_to_the_curator() {
     let bank = Bank::with_config(EngineConfig::default(), Some(Arc::new(DayChanged)));
     bank.remember(BY_HAND);
     bank.remember(AUTOMATED);
@@ -330,6 +330,40 @@ fn by_default_only_what_was_said_is_put_to_the_curator() {
     bank.remember(BY_HAND);
     bank.remember(AUTOMATED);
     assert_eq!(bank.texts(), [AUTOMATED]);
+}
+
+/// Calls every pair a conflict.
+struct AllDisagree;
+
+impl Verifier for AllDisagree {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, _: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+        panic!("two memories are related, not verified");
+    }
+    fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+        let relation = Relation {
+            conflicts: 0.97,
+            ..Default::default()
+        };
+        Ok(Some(vec![relation; pairs.len()]))
+    }
+}
+
+#[test]
+fn what_was_said_ends_what_it_disagrees_with_if_the_curator_finds_that_likely() {
+    let timer = "A timer starts the backups."; // 0.6 for OLD
+    for (verifier, left) in [
+        (Arc::new(DayChanged) as Arc<dyn Verifier>, vec![OLD, timer]),
+        (Arc::new(AllDisagree), vec![timer]),
+    ] {
+        let bank = Bank::with_config(EngineConfig::default(), Some(verifier));
+        bank.remember(OLD);
+        bank.hear(&[("user", timer)]);
+        assert_eq!(bank.texts(), left);
+        assert_eq!(bank.outdated_calls(), 1, "asked once about each");
+    }
 }
 
 #[test]
