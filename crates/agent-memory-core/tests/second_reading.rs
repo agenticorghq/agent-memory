@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_memory_core::ports::{EmbedError, SeqIds, Verifier, VerifierScores, VirtualClock};
+use agent_memory_core::ports::{EmbedError, SecondStageChecker, SeqIds, Verifier, VerifierScores, VirtualClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
@@ -62,16 +62,35 @@ fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I) ->
     reply
 }
 
+/// The opt-in adapter over the search encoder, which agrees with everything.
+struct Adapter;
+
+impl SecondStageChecker for Adapter {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn check(&self, pairs: &[(&str, &str)]) -> Scored<Vec<f32>> {
+        Ok(vec![0.9; pairs.len()])
+    }
+}
+
 /// The status of the answer, the memory that comes first, and how many were read again each time.
 fn ask(readings: &[&str]) -> (String, Option<String>, Vec<usize>) {
+    ask_with(readings, false)
+}
+
+fn ask_with(readings: &[&str], second_stage_check: bool) -> (String, Option<String>, Vec<usize>) {
     let verifier = Arc::new(Twice::default());
+    let mut config = EngineConfig::default();
+    config.recall.second_stage_check = second_stage_check;
     let engine = Engine::open(
-        EngineConfig::default(),
+        config,
         Arc::new(MemoryBackend::new()),
         Arc::new(VirtualClock::new(1_760_000_000_000)),
         Arc::new(SeqIds::new(7)),
     )
-    .with_verifier(verifier.clone());
+    .with_verifier(verifier.clone())
+    .with_second_stage(Arc::new(Adapter));
     let create = AgentCreateInput {
         agent_id: Some(AGENT.into()),
         display_name: "Second".into(),
@@ -128,4 +147,11 @@ fn a_doubtful_one_is_read_only_when_no_better_one_stays_an_answer() {
     let (status, first, read) = ask(&["first 0.9, second 0.1", "first 0.2, second 0.9"]);
     assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.2, second 0.9")));
     assert_eq!(read, vec![1, 1]);
+}
+
+#[test]
+fn who_turns_on_the_second_stage_adapter_gets_that_alone() {
+    let (status, first, read) = ask_with(&["first 0.9, second 0.1"], true);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.9, second 0.1")));
+    assert!(read.is_empty(), "{read:?}");
 }

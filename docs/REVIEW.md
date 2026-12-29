@@ -150,14 +150,15 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 56 (2026-12-24): a second reading before Recall answers
+## Round 56 (2026-12-29): a second reading before Recall answers
 
-Recall answered @B4W@ of 128 questions that memory has no answer to. More training of the small verifier only traded these for known answers. A deeper one that
-reads the best memories again makes it @N4W@ ([how, and what it costs](plans/v2.2-deep-verifier.md)).
+Recall answered 51 of 128 questions that memory has no answer to. More training of the small verifier only traded these for known answers. A deeper one that
+reads the best memories again makes it 33 ([how, and what it costs](plans/v2.2-deep-verifier.md)). The adapter behind `recall.second_stage_check` came in between and is as accurate at
+about seven times the extra time. Both stay until a server has tried the change.
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-141 | **What is about to be returned is read twice.** The small verifier reads the candidates as before. A deeper one (`verifier-deep-v1`, 12 layers) then reads at most two of them again, those with a support of at least 5 %, and its verdict replaces the first one. So the cost doesn't grow with the memory. It has the embedder as its base and shares its word vectors and tokenizer, so there is no third vocabulary in memory. It is optional: without it, or when it is busy or late, the first verdict counts. In the background the small verifier goes on alone. |
+| AM-ADR-141 | **What is about to be returned is read twice.** The small verifier reads the candidates as before. A deeper one (`verifier-deep-v1`, 12 layers) then reads at most two of them again, those with a support of at least 5 %, and its verdict replaces the first one. So the cost doesn't grow with the memory. It has the embedder as its base and shares its word vectors and tokenizer, so there is no third vocabulary in memory. It is optional: without it, or when it is busy or late, the first verdict counts. It keeps still while `recall.second_stage_check` is on. In the background the small verifier goes on alone. |
 
 Rejected: a deeper verifier for all candidates (up to six per recall, twice the time), and another cutoff for the small one (each wrong answer less costs a known one).
 

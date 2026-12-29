@@ -89,7 +89,10 @@ python start.py --base <first> --scale 0.65 --epochs 1 --lr 8e-5 --seed 6 --out 
 python contrast.py --base <first> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --out <a>
 python contrast.py --base <start> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 21 --out <b>
 python distill.py --teacher <a> <b> --people --scale 0.8 --epochs 1 --out <thin>
-python deep.py <thin> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
+python contrast.py --base <thin> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 4e-5 --seed 31 --out <thin 2>
+python contrast.py --base <thin 2> --people --copies 0.5 --questions 3000 --kept 0.1 --lr 3e-5 --seed 32 --out <thin 3>
+python average.py <mean> <thin> <thin 2> <thin 3>
+python deep.py <mean> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
 ```
 
 `people.py` has two sources. `answerability/people.txt` holds 474 people and teams with a few notes each, written for this: questions that a note answers, mostly in
@@ -99,7 +102,8 @@ only its clear verdicts are used.
 
 These examples helped the deep verifier most. The small one (6 layers) learned nothing lasting from them. The longer basic training did not make `<b>` better than `<a>`
 (228 and 190 of 1,264 questions without an answer got one, with as many known ones declined), but the mean of their answers is better than both (164), so the thin copy learns
-from both. `<a>` was trained when 192 of the people and teams were written.
+from both. The people and teams were written in steps, each for what the version before still got wrong: `<a>` learned from 192 of them, `<b>` from 379, `<thin 2>` from
+433 and `<thin 3>` from all. The last two answer less without knowing, but decline more; the mean of the three keeps most of both.
 
 ## The data
 

@@ -24,6 +24,8 @@ in the background in a new way, and was taken back on `main` for the false confl
 | Notes about different things, off | 208 | 128 | 0 | 80 | 32, 16 | 64, 0, 32 |
 | Plain changes, on | 259 | 64 | 16 | 32 | 29, 11 | 56, 7, 21 |
 | Plain changes, off | 208 | 128 | 0 | 80 | 32, 16 | 64, 0, 32 |
+| Second reading by the adapter, on | 284 | 30 | 24 | 17 | 30, 6 | 50, 9, 7 |
+| Second reading by `verifier-deep-v1`, on | 286 | 33 | 25 | 17 | 28, 6 | 58, 6, 10 |
 
 Small banks as saved, 120 searches (80 known, 40 without an answer):
 
@@ -41,7 +43,14 @@ Small banks as saved, 120 searches (80 known, 40 without an answer):
 | Notes about different things, off | 78 | 39 | 2 | 77 | **59** | 74 | 0 |
 | Plain changes, on | 82 | 20 | 14 | 65 | **51** | 62 | 2 |
 | Plain changes, off | 77 | 39 | 2 | 77 | **58** | 74 | 1 |
+| Second reading by the adapter, on | 87 | 10 | 20 | 60 | **50** | 59 | 1 |
+| Second reading by `verifier-deep-v1`, on | 94 | 13 | 11 | 69 | **58** | 68 | 1 |
 
+- **A second reading of the best memories** ([what it is](../v2.2-deep-verifier.md)) was scored at `b1adaac` on top of the public `verifier-v5-multilingual`, once with the adapter that
+  `recall.second_stage_check` turns on and once with `verifier-deep-v1`. Compare both with the public verifier alone at `443f581`: 266 passed, 51 of 128 answered without knowing, 22 of 208
+  declined. The two are level on the 352 checks (22 won, 20 lost). In the small banks the memory that answers comes first more often with `verifier-deep-v1` (10 won, 2 lost). The adapter's
+  authors had seen the result of its first version on this set. The training texts of `verifier-deep-v1` were compared with the set before training, by a script that drops what is too close
+  and prints counts only. Reports: `blind-set-4/adapter-b1adaac` and `deep-b1adaac`.
 - **In a small bank the memory that answers comes first for about half of the searches** (44 of 80 with the verifier, 38 without), although it is nearly always
   among the first ten without it. This is the weakest point that the older sets did not show.
 - **Half of the searches without an answer get one** (20 of 40): 18 of the 30 with a memory on the same subject, 2 of the 10 without. Keywords are worse than questions: 8 of 10

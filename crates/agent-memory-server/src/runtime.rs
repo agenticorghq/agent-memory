@@ -465,6 +465,13 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             .or_else(|| std::env::var_os(agent_memory_embed::deep::DEEP_VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
             .or_else(|| cache.preferred_deep_verifier_dir())
             .filter(|p| !p.as_os_str().is_empty() && (cfg.model_dir.is_some() || cfg.models.is_some()))
+            .filter(|_| {
+                let other = engine.second_stage().is_some();
+                if other {
+                    eprintln!("agent-memoryd: recall.second_stage_check is on, so the deep verifier is not used");
+                }
+                !other
+            })
         {
             let embedder = cfg
                 .model_dir
@@ -473,6 +480,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             let quant = weight_quant(&cfg.file, "embedding.quant", agent_memory_embed::WeightQuant::default());
             let deep = ManagedVerifier::open_deep(dir.clone(), embedder, threads, quant, idle)
                 .map_err(|e| format!("loading the deep verifier from {}: {e}", dir.display()))?;
+            eprintln!("agent-memoryd: Recall has the best memories read again by {}", dir.display());
             verifier = verifier.with_second(deep);
         }
         engine = engine.with_verifier(Arc::new(verifier));

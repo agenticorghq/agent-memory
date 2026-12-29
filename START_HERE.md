@@ -65,6 +65,10 @@
 - **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
   agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (38), and 20 of 40 searches
   without an answer get one. Of the 80, 2 are wrongly called a conflict. On the 352 other checks `verifier-v5-multilingual` passes 259 (245).
+- **A second reading before Recall answers** (optional, `verifier-deep-v1`, 24 MB, [results](docs/plans/v2.2-deep-verifier.md)): a deeper model reads the best two memories again. On the
+  [fourth](docs/plans/persona/v22-blind-4-results.md) and [fifth blind set](docs/plans/persona/v22-blind-5-results.md) 33 and 12 of 128 questions without an answer get one (51 and 24
+  before), and 25 and 17 of 208 known ones are declined (22 and 9). That is as accurate as the adapter behind `recall.second_stage_check`, for 3 ms per recall instead of 18. Only
+  one of the two runs, and the adapter wins if it is turned on. **A new embedder needs a new one**, since they share the word vectors.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
   agent turn, from 60 to 129, and about 1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
@@ -74,7 +78,7 @@
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts whenever a curator is ready (including default `auto_curate_writes = false`, plus neighbor pruning under `auto_curate_writes = true`).
-- **Next:** tag and publish `v2.2.0-alpha.3` and upgrade HQ/satellites. Then continue reducing wrong answers on unanswerable questions on the fourth/fifth blind sets (score each finished candidate on a blind set once, and don't read its texts).
+- **Next:** tag and publish `v2.2.0-alpha.3` and upgrade HQ/satellites. Then try `verifier-deep-v1` on one server that uses the adapter today, with time and memory before and after, and keep only one of the two. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it, so a later version needs a new one (score each finished candidate on a blind set once, and don't read its texts).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

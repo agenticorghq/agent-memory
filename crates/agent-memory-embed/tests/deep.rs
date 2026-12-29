@@ -12,28 +12,28 @@ const EXPECTED: [(&str, &str, [f32; 3]); 6] = [
     (
         "Where are the spare keys kept?",
         "The spare keys are in the blue tin on the shelf.",
-        [0.007281, 0.969837, 0.007997],
+        [0.007325, 0.969684, 0.008040],
     ),
     (
         "Where are the spare keys kept?",
         "Marta asked twice this week where the spare keys are kept.",
-        [0.966187, 0.011940, 0.006991],
+        [0.965963, 0.012041, 0.007035],
     ),
     (
         "¿Cuándo vence el contrato del almacén?",
         "The warehouse contract runs out on 31 March 2027.",
-        [0.023745, 0.954171, 0.007240],
+        [0.023775, 0.954035, 0.007280],
     ),
     (
         "Quem cuida do jardim aos sábados?",
         "O jardim é regado todos os sábados às oito.",
-        [0.965913, 0.011884, 0.007475],
+        [0.965730, 0.011943, 0.007523],
     ),
-    ("What did the plumber charge for the boiler?", LONG, [0.931151, 0.044150, 0.009752]),
+    ("What did the plumber charge for the boiler?", LONG, [0.930638, 0.044510, 0.009819]),
     (
         "release branch owner",
         "Dana owns the release branch until the end of the sprint.",
-        [0.265671, 0.703189, 0.011908],
+        [0.256861, 0.712018, 0.011906],
     ),
 ];
 
@@ -55,7 +55,7 @@ const LONG: &str = concat!(
 fn scores_match_the_trainer() {
     let dir = |env: &str| std::path::PathBuf::from(std::env::var(env).unwrap_or_else(|_| panic!("{env} is not set")));
     let pairs = EXPECTED.map(|(question, memory, _)| (question, memory));
-    for (quant, off) in [(WeightQuant::Bf16, 0.002), (WeightQuant::Int8, 0.05)] {
+    for (quant, off) in [(WeightQuant::Bf16, 0.00005), (WeightQuant::Int8, 0.05)] {
         let verifier = DeepVerifier::load(&dir(DEEP_VERIFIER_DIR_ENV), &dir(MODEL_DIR_ENV), 4, quant).expect("load the deep verifier");
         let scores = verifier.verify(&pairs).unwrap();
         assert_eq!(scores.len(), pairs.len());

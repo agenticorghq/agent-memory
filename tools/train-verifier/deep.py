@@ -17,7 +17,7 @@ import torch
 from safetensors.torch import load_file, save_file
 from tokenizers import Tokenizer
 
-from thinned import load
+from thinned import load, words
 
 OWN = ("id2label", "label2id", "intermediate_size", "num_attention_heads", "attention_head_size")
 PAIRS = [
@@ -32,8 +32,9 @@ PAIRS = [
 
 @torch.no_grad()
 def check(verifier: Path, embedder: Path, supports: float):
-    """Scores with the layers rounded to BF16, as in the packed file."""
+    """Scores with the layers rounded to BF16 and the embedder's word vectors, as in the server."""
     model = load(verifier, attn_implementation="eager").float().eval()
+    words(model).data = load_file(str(embedder / "model.safetensors"))["embeddings.tok_embeddings.weight"].float()
     model.classifier.bias[1] += supports
     for name, p in model.named_parameters():
         if ".layers." in name and p.dim() == 2:

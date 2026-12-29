@@ -14,7 +14,8 @@ def load(path, **options):
     if not size or size * config.num_attention_heads == config.hidden_size:
         return AutoModelForSequenceClassification.from_pretrained(path, **options).float().eval()
     heads, config.num_attention_heads = config.num_attention_heads, config.hidden_size // size
-    model = AutoModelForSequenceClassification.from_config(config, **options)
+    # The configuration may name a 16-bit type, to which loading would round every weight.
+    model = AutoModelForSequenceClassification.from_config(config, **{"dtype": torch.float32} | options)
     wide, kept = config.hidden_size, heads * size
     for block in getattr(model.base_model, "layers", ()):  # ModernBERT
         block.attn.Wqkv, block.attn.Wo = torch.nn.Linear(wide, 3 * kept, bias=False), torch.nn.Linear(kept, wide, bias=False)
