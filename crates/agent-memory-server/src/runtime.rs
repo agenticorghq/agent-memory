@@ -202,6 +202,16 @@ fn with_deep_verifier(
     let of_embedder = || cache.dir_for(&agent_memory_embed::GRANITE_R2);
     let embedder = cfg.model_dir.clone().unwrap_or_else(of_embedder);
     let quant = weight_quant(&cfg.file, "embedding.quant", agent_memory_embed::WeightQuant::default());
+    let (old, new) = (
+        &agent_memory_embed::manifest::VERIFIER_DEEP_V1,
+        &agent_memory_embed::manifest::VERIFIER_DEEP_V2,
+    );
+    if dir == cache.dir_for(old) || dir.ends_with(old.model) {
+        eprintln!(
+            "agent-memoryd: {} answers more questions without knowing than before, because Recall now reads more memories again: install {}",
+            old.model, new.model
+        );
+    }
     match ManagedVerifier::open_deep(dir, embedder, threads, quant, idle) {
         Ok(deep) => {
             eprintln!("agent-memoryd: Recall has the best memories read again by {shown}");

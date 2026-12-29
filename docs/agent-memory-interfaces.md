@@ -497,7 +497,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   nothing. A call with `k` above 50 fills a reader's context, so nothing is picked or verified.
   When memories were found and nothing judged whether they answer, `answer_status` is left out (`null` in JSON) and `meta.warnings` has
   `answer_unchecked` (since round 55, AM-ADR-139; `answerable` before). A server with `verify_on_read = false` does that for
-  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why, but not for keywords and
+  everything it finds. Others do it when the verifier didn't run (`meta.degraded` tells why, but not for keywords that a memory has all of, and for
   requests on a server that has no verifier), for `k` above 50, and for a query that asks nothing (none, a path, code). Memory always finds something close, so read the memories before you use
   them, and say that you don't know when none of them has the answer. `about` still narrows it to memories about the named entities.
   An explicit request for advice, a previous discussion or the
@@ -1190,7 +1190,7 @@ MEMORY>>>
   | Line | `answer_status` |
   | --- | --- |
   | `ANSWERED BY <refs>` | `answerable`: the verifier found the answer in these. The other memories are related. |
-  | `MATCHED BY WORDS` | `answerable`: keywords, not a question. At least one memory has all of them, and nothing judged it. When a memory has two or more of them, but none has all, they are judged like a question. |
+  | `MATCHED BY WORDS` | `answerable`: keywords, not a question. At least one memory has all of them, or a message has the only one, and nothing judged it. When no memory has all, but one or a message has two, or when they are more than three, they are judged like a question. |
   | `THESE DISAGREE: <refs>` | `conflict` |
   | `MORE THAN ONE ANSWER: <refs>`, `RELATED ONLY` | `ambiguous`, with memories |
   | `UNCLEAR` | `ambiguous`: a name fits more than one, and no memory is shown |

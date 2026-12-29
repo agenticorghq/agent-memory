@@ -154,9 +154,9 @@ def people(cases, langs, rng: random.Random):
         ask, notes, no = case[asked]["yes"] + [q for q, _ in case[asked]["no"]], case[stored]["notes"], case[stored]["no"]
         rows = []
         for k in rng.sample(range(len(ask)), min(len(ask), 9 if count > 1 else 6)):
-            # A larger model judged some of the cases: only its clear verdicts count.
             if ask[k][-1] not in ".?!":
                 rows += [(ask[k], n, ABSENT) for n in rng.sample(notes_of[stored], 2) if not stems(n) & stems(ask[k])]
+            # A larger model judged some of the cases: only its clear verdicts count.
             has = [i for i in range(count) if p[i][k] >= (0.5 if k < n else 0.9)]
             lacks = [i for i in range(count) if p[i][k] < (0.02 if k < n else 0.1)]
             lacks.sort(key=lambda i: -case["likes"][i][k] * rng.random())
@@ -258,8 +258,9 @@ def renamed(rows, names, count: int, rng: random.Random):
         shared = [w for w in re.findall(r"(?<=\w )[A-ZÀ-Ý][\w’-]+", q) if w not in DATES and re.search(rf"\b{w}\b", text)]
         if label != SUPPORTS or not shared:
             continue
-        name = re.compile(rf"\b{re.escape(rng.choice(shared))}\b(?: [A-ZÀ-Ý][\w’]+)?")
-        new, other = (another(shared[0], names, rng) for _ in range(2))
+        old = rng.choice(shared)
+        name = re.compile(rf"\b{re.escape(old)}\b(?: [A-ZÀ-Ý][\w’]+)?")
+        new, other = (another(old, names, rng) for _ in range(2))
         out += [(q, name.sub(new, text), ABSENT), (name.sub(other, q), name.sub(other, text), SUPPORTS)]
     return out
 

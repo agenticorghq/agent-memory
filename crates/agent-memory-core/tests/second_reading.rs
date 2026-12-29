@@ -353,14 +353,25 @@ fn what_is_read_on_counts_only_if_the_deeper_model_read_it() {
         })
     };
     for (last, first_takes, read) in [
-        ("first 0.9, second busy, as somebody said on the phone a long time ago", 0, &[4, 1][..]),
-        ("first 0.9, second broken, as somebody said on the phone a long time ago", 0, &[4, 1]),
+        (
+            "first 0.9, second busy, as somebody said on the phone a long time ago",
+            0,
+            &[4, 1][..],
+        ),
+        (
+            "first 0.9, second broken, as somebody said on the phone a long time ago",
+            0,
+            &[4, 1],
+        ),
         // The first model takes most of the time for the first six, and the rest for the last one.
         ("first 0.9, second 0.9, as somebody said on the phone a long time ago", 238, &[4]),
     ] {
         let a = ask(last, first_takes);
         assert_eq!((a.status.as_str(), a.memories, a.read.as_slice()), ("abstain", 0, read), "{a:?}");
-        assert!(a.degraded.iter().all(|d| !d.starts_with("second")), "the first six were read twice: {a:?}");
+        assert!(
+            a.degraded.iter().all(|d| !d.starts_with("second")),
+            "the first six were read twice: {a:?}"
+        );
     }
 }
 

@@ -233,7 +233,7 @@ extractor = "curator"
 #### A second reading of the best memories
 
 > **After `v2.2.0-alpha.5`: `verifier-deep-v2`.** It declines fewer known preferences and tells names apart ([results](plans/v2.2-preferences.md)). The steps are those for `verifier-deep-v1` below, with
-> the other name. **Install it right after that update:** the newer program reads more memories again, which `verifier-deep-v1` was not made for. When both are installed the server takes the new one, and the log
+> the other name. A recall then takes 38 to 40 ms at p50 and 68 to 69 at p95 with 5,000 memories, from 31 and 44 without a second reading. **Install it right after that update:** the newer program reads more memories again, which `verifier-deep-v1` was not made for. When both are installed the server takes the new one, and the log
 > names its folder, `a117faab…`. Going back to `v2.2.0-alpha.5` needs `verifier-deep-v1`, so leave that one installed until you are sure.
 
 With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets that takes the questions that

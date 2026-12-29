@@ -77,14 +77,15 @@
 - **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
   agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (38), and 20 of 40 searches
   without an answer get one. Of the 80, 2 are wrongly called a conflict. On the 352 other checks `verifier-v5-multilingual` passes 259 (245).
-- **A second reading before Recall answers** (optional, `verifier-deep-v1`, 24 MB, [results](docs/plans/v2.2-deep-verifier.md)): a deeper model reads the best two memories again. On the
+- **A second reading before Recall answers** (optional, `verifier-deep-v1`, 24 MB, [results](docs/plans/v2.2-deep-verifier.md)): a deeper model reads the best memories again. On the
   [fourth](docs/plans/persona/v22-blind-4-results.md) and [fifth blind set](docs/plans/persona/v22-blind-5-results.md) 33 and 12 of 128 questions without an answer get one (51 and 24
   before), and 25 and 17 of 208 known ones are declined (22 and 9). That is as accurate as the adapter behind `recall.second_stage_check`, for 3 ms per recall instead of 18. Only
   one of the two runs, and the adapter wins if it is turned on. **A new embedder needs a new one**, since they share the word vectors.
 - **Preferences, search words and names (on `main`, not released; [causes and numbers](docs/plans/v2.2-preferences.md)):** `verifier-deep-v2` replaces `verifier-deep-v1`. It learned that a preference answers what to do for somebody, and that the
   same fact about another person, server or project is no answer. Recall reads up to four memories again, and reads the next 14 before it says that no memory answers. Search words match by themselves only when one memory has all of them;
   if it has two or more, but not all, the verifier judges them. On practice sets 22 of 124 preferences are declined (32 before), 10 of 92 searches with keywords that memory can't answer get one (49), and 13 of 60 such questions among 5,000 facts (24),
-  for 3 ms more at p50 and 14 at p95. **Install the new model together with this version**: with the older one the new rules answer more without knowing.
+  for 3 to 4 ms more at p50 and 19 at p95. **In return** 38 of 78 known facts are declined when they are searched with a few words (28), on servers without the new model 42 to 44, and 19 of 1,056 questions of the older sets are answered without knowing (15).
+  **Install the new model together with this version**: with the older one the new rules answer more without knowing. Its file is not in a release yet. **Still weak:** a stored message in which somebody asked the same is often taken for the answer.
 - **A test over years of use** ([how to run it, numbers](docs/plans/years-of-use.md)): `agent-memory-bench years` follows one invented agent for 3 years, without paid services. What was told in the first month and is
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
@@ -113,6 +114,7 @@
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts, plus neighbor pruning under `auto_curate_writes = true`. Since then off by default, because of its cost (`[curator] check_saved_facts`).
+- **Next for `verifier-deep-v2`:** its one run on the sixth blind set, and a release with this program and the file `verifier-deep-v2.tar` together. Then training examples of messages that only ask.
 - **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it. A later version is scored on the [sixth blind set](docs/plans/persona/v22-blind-6/README.md), which nobody has run yet: the same parts as
   before, and 120 known preferences, people with the same kinds of facts, and messages that repeat one side of a conflict (score each finished candidate once, and don't read its texts).
 

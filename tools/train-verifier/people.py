@@ -6,7 +6,7 @@ that they only seem to answer, each with its answer.
 
 `answerability/people.txt` was written for this, and `answerability/ways.txt` for what people prefer, how teams work and what they decided, with
 many search words. `answerability/cases.jsonl` was written by a larger model, which also judged, for every
-note and question, whether the note answers (see the README). This puts both into Spanish and Portuguese and keeps the result with the
+note and question, whether the note answers (see the README). This puts all three into Spanish and Portuguese and keeps the result with the
 public data, so that a question in one language can be asked about a note in another.
 """
 
