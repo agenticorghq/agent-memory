@@ -144,7 +144,7 @@ struct Closer {
 /// Open stores, least recently used evicted beyond `max_open`.
 pub struct StoreManager {
     backend: Arc<dyn Backend>,
-    epoch: Arc<RecordEpoch>,
+    pub(crate) epoch: Arc<RecordEpoch>,
     cfg: ManagerConfig,
     shared: Arc<Shared>,
     closer: Closer,

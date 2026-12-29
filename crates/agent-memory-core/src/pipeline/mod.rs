@@ -13,6 +13,7 @@ pub mod consolidate;
 pub mod control;
 pub mod decay;
 pub mod distill;
+pub mod due;
 pub mod encode;
 pub mod jobs;
 pub mod link;
@@ -85,7 +86,7 @@ impl PipelineState {
 }
 
 /// The job kinds a round claims: the four stages, and `reembed` while the embedder is ready.
-fn claimable(engine: &Engine) -> Vec<JobKind> {
+pub(crate) fn claimable(engine: &Engine) -> Vec<JobKind> {
     let mut kinds = jobs::STAGE_KINDS.to_vec();
     kinds.push(JobKind::Reappraise);
     if engine.embedder.as_ref().is_some_and(|e| e.state() == EmbedderState::Ready) {

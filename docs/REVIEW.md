@@ -1,8 +1,10 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
+[round 61](#round-61-2026-12-29-what-a-server-costs-while-it-runs) (quiet agents cost next to nothing, and a busy
+server takes up to 250 ms to check an answer), comes first. After rounds 60 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
-came first; now the question does, and `answerable` is only said when a verifier checked), comes first, then
+came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
 [round 53](#round-53-2026-12-23-recall-on-a-busy-server) (Recall on a busy CPU: the threads of a model pass no
 longer wait for a paused one, and a Recall waits for its turn, where it was refused after 100 ms), then
@@ -149,6 +151,40 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 61 (2026-12-29): what a server costs while it runs
+
+Agents live for years, most of them quiet, and some with a large memory that many ask at once. 300 quiet agents took one and a half cores, and on a million memories 4 clients
+got 89 of 95 answers unchecked ([causes and numbers](plans/v2.2-running-cost.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-146 | **Recall has 250 ms by default, not 80** (`recall.deadline_ms`, replaces the default of RC-72). A late answer that was checked is better than an unchecked one in time. Nothing waits for the deadline, so a server with a free core answers as fast as before, and the goal of 99 ms p95 at 10k and 100k memories stays. It is for calls without a `deadline_ms`: MCP sends 10,000 and the SDK 2,000. A call also waits longer for a verifier that is busy with others, up to 100 ms instead of 25, which matters for those too. |
+| AM-ADR-147 | **Background threads don't ask quiet agents.** Each remembers when an agent's next job is due, and asks its store again only after a write to it. All writes go through the agent's lane, which counts them. When the registry's epoch changes (an agent is created, deleted, detached or attached), all are asked again. |
+| AM-ADR-148 | **The lengths of all texts stay in memory**, one byte for each row of a full-text index, exact below 128 words and rounded down above. BM25 needs them for every row that matches, and FTS5 keeps them on thousands of pages. A row that changes while the store is open, also only in its status, is marked and read from the table from then on, so no reader with an older snapshot sees a wrong length. After a reindex that is every row, until the store is opened anew: slower, but right. Scores and order stay FTS5's to the last bit. It needs SQLite's update hook (a feature of `rusqlite`, no new crate). |
+
+This changes AM-ADR-135 in one point: a thread that finds no part left repeats another's only when that takes twice as long as its size explains. Before, it did so at once. With that, and with each memory read by one thread, the verifier's pass takes 43 ms of processor time instead of 64.
+
+Rejected: a separate time limit for the check (the vector search gave up too), fewer threads for each model while others run (no gain in the whole server), and more memory for the database file (no gain that repeats).
+
+## Round 60 (2026-12-29): who said it
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-145 | **A quoted memory has its speaker as `author`.** "I prefer tea" was kept without saying whose words they are, so nobody found it by name, and what Henrik said about himself closed what Marta had said about herself ([numbers](plans/v2.2-who-said-it.md)). The name that a host sends with a message now stays with it. When the curator keeps something of it, the speaker becomes a person in memory, if nothing else has that name. This changes AM-ADR-85 in one point: the capture of an agent connection still creates nobody, but what is learned from it may, as an `about` of the same agent may. The words are never rewritten. The embedder, the answer check, the comparison and the text that agents read get the name beside them. Two memories are compared with names only when two known people said them. For `context`, only somebody with an identity is another user whose facts stay out of the task section. Whoever is known by name alone, also a person that an agent named, no longer hides a note that mentions them: otherwise the notes about a colleague would disappear once they speak. The section about the user follows the same rule, so "I want Marta to review my changes" stays there. |
+
+Rejected: writing "Marta prefers tea" (a small model would have to write it, and it makes things up), one form of the name for every reader (`Marta: …` lets the answer check answer 4 instead of 1 of 14 questions without an answer, and `[Speaker: Marta] …` misses a change in the comparison), and a person for everybody who ever sent a message (most say nothing worth keeping).
+
+## Round 59 (2026-12-29): a guess from the length settles nothing
+
+Without a question mark the verifier tells whether a query is a question or keywords, and keywords are settled by their words. When it had no time for that, a query of up to eight words
+counted as keywords. So on a busy server "where does Marcos live" was `answerable` with any memory that shares two words with it, and `abstain` when only the name was in a memory.
+With the real models, 8 clients at once and questions without their marks (1,224 that memory answers, 360 that it doesn't), Recall said `answerable` 211 times without a check and "no memory
+matches" 26 times about a memory that was there. Both are 0 now, and as many answers as before are checked (601 before, 644 now, within what varies from run to run).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-144 | **What no verifier read stays open.** When the verifier can tell what a query asks for and didn't (no time, busy, not loaded, failed), Recall returns the closest memories unchecked and says why in `meta.degraded`, as for a question with its mark. Each query gets one try: the verifier isn't asked again in the same call, unless a mark inside the query already says that it is a question. A verifier that is unloaded when idle is loaded by such a query too. Servers without a verifier, or with one that can't tell, still go by marks and length. |
 
 ## Round 58 (2026-12-29): the text says whether memory answers
 

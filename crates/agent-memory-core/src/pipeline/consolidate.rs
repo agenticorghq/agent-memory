@@ -13,6 +13,7 @@
 //! world than the verifier has, so what a conversation taught is also put to the curator that read it, and
 //! what an agent stores directly too if `check_saved_facts` is on.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use crate::engine::Engine;
@@ -21,6 +22,7 @@ use crate::model::activation::{Activation, Use};
 use crate::model::enums::{Kind, Stage, Status, Trust};
 use crate::model::memory::Origin;
 use crate::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, Relation, Verifier};
+use crate::read::said_by::SaidBy;
 use crate::storage::*;
 use crate::text::fts;
 
@@ -111,16 +113,17 @@ pub(super) struct Match {
 
 /// Those of `near` that more likely than not answer the same question as `m`, surest first. `None`
 /// when `v` cannot tell.
-pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory]) -> Option<Vec<Match>> {
+pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &SaidBy) -> Option<Vec<Match>> {
     let near: Vec<&Memory> = near.iter().filter(|n| comparable(m, n)).collect();
     if near.is_empty() {
         return Some(vec![]); // an idle model is not loaded for nothing
     }
-    let texts: Vec<(&str, &str)> = near
+    let voices: Vec<_> = near
         .iter()
         .map(|n| by_time(m, n))
-        .map(|(newer, older)| (newer.text.as_str(), older.text.as_str()))
+        .map(|(newer, older)| said_by.voices(newer, older))
         .collect();
+    let texts: Vec<(&str, &str)> = voices.iter().map(|(newer, older)| (newer.as_ref(), older.as_ref())).collect();
     let relations = v.relate(&texts).ok()??;
     let mut found: Vec<Match> = near
         .into_iter()
@@ -171,7 +174,7 @@ fn settle(m: &Memory, matches: Vec<Match>, p: &mut ConsolidatePlan) -> Vec<Memor
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator. A text longer than a
 /// quote says more than one thing, so one piece of news does not end it, nor does a long note act as one piece
 /// of news.
-fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut ConsolidatePlan) {
+fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], said_by: &SaidBy, p: &mut ConsolidatePlan) {
     if m.valid_to.is_some() || m.has_detail || m.text.chars().count() > listen::MAX_QUOTE_CHARS || p.supersedes.iter().any(|s| s.1 == m.rid)
     {
         return;
@@ -182,17 +185,22 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut Co
         .filter(|n| comparable(m, n) && may_replace(m, n) && !closed(n))
         .filter(|n| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS)
         .collect();
-    let texts: Vec<&str> = older.iter().map(|n| n.text.as_str()).collect();
-    if texts.is_empty() {
-        return;
-    }
-    let Ok(Some(odds)) = curator.outdated(&m.text, &texts) else {
-        return;
-    };
-    for (n, odds) in older.into_iter().zip(odds).filter(|(_, odds)| *odds >= SURE) {
-        p.contradicts.retain(|c| c.1 != n.rid);
-        p.supports.retain(|c| c.1 != n.rid);
-        p.record(m, n, Verdict::Replaces(odds));
+    // The news is read once for all it is held against, so with its speaker for what others said.
+    let (others, own): (Vec<&Memory>, Vec<&Memory>) = older.into_iter().partition(|n| said_by.differ(m, n));
+    for (group, news) in [(own, Cow::Borrowed(m.text.as_str())), (others, said_by.voice(m))] {
+        let voices: Vec<_> = group.iter().map(|n| said_by.voices(m, n).1).collect();
+        let texts: Vec<&str> = voices.iter().map(|v| v.as_ref()).collect();
+        if texts.is_empty() {
+            continue;
+        }
+        let Ok(Some(odds)) = curator.outdated(&news, &texts) else {
+            return;
+        };
+        for (n, odds) in group.into_iter().zip(odds).filter(|(_, odds)| *odds >= SURE) {
+            p.contradicts.retain(|c| c.1 != n.rid);
+            p.supports.retain(|c| c.1 != n.rid);
+            p.record(m, n, Verdict::Replaces(odds));
+        }
     }
 }
 
@@ -225,6 +233,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         job: JobRid,
         m: Memory,
         neighbors: Vec<Memory>,
+        said_by: SaidBy,
     }
     // Phase 1: short read-only snapshot to collect target memories and their active neighbors.
     let mut work: Vec<Work> = Vec::with_capacity(targets.len());
@@ -249,7 +258,9 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 None => gather_neighbors(txn.as_ref(), m, &filter)?,
             };
             if !neighbors.is_empty() {
+                let rids: Vec<MemRid> = std::iter::once(m.rid).chain(neighbors.iter().map(|n| n.rid)).collect();
                 work.push(Work {
+                    said_by: SaidBy::load(txn.as_ref(), &rids)?,
                     job,
                     m: m.clone(),
                     neighbors,
@@ -260,15 +271,21 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     // Read snapshot is dropped before any CPU model inference runs.
 
     let mut plans = HashMap::with_capacity(work.len());
-    for Work { job, m, neighbors } in work {
+    for Work {
+        job,
+        m,
+        neighbors,
+        said_by,
+    } in work
+    {
         let mut p = ConsolidatePlan::default();
         let suspects = verifier
-            .and_then(|v| matches(v.as_ref(), &m, &neighbors))
+            .and_then(|v| matches(v.as_ref(), &m, &neighbors, &said_by))
             .map(|found| settle(&m, found, &mut p));
         // What a curator was told or heard is put to it. For a saved fact its model may have to be loaded.
         let saved = m.origin == Origin::Remember && !is_curator_generated(&m);
         if let Some(c) = listener.filter(|_| m.created_by.starts_with("curator:") || (saved_too && saved)) {
-            overtake(c.as_ref(), &m, &neighbors, &mut p);
+            overtake(c.as_ref(), &m, &neighbors, &said_by, &mut p);
         }
         if let Some(c) = curator {
             if !is_curator_generated(&m) {
@@ -283,8 +300,12 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 .filter(|n| !p.supersedes.iter().any(|s| s.1 == n.rid))
                 .collect();
                 if !close.is_empty() {
-                    let views: Vec<ExistingMemoryView> = close.iter().map(|n| view(n)).collect();
-                    if let Ok(mut actions) = c.reconcile(&m.text, &views) {
+                    let named = |n: &Memory| ExistingMemoryView {
+                        text: said_by.voice(n).into_owned(),
+                        ..view(n)
+                    };
+                    let views: Vec<ExistingMemoryView> = close.iter().map(|n| named(n)).collect();
+                    if let Ok(mut actions) = c.reconcile(&said_by.voice(&m), &views) {
                         // `m` is stored already: a text made from it alone would only say it again.
                         actions.retain(|a| !matches!(a, CuratorAction::Add { .. } | CuratorAction::UpsertProcedure { .. }));
                         // If System 2 resolved a pair as clean Supersede (evolved state), drop any

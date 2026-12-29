@@ -8,12 +8,13 @@
 //! `UpsertProcedure`, `UpdateRelationship`, `ProposeIdentity`) atomically alongside completing the
 //! `Extract` job.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
+use crate::pipeline::due::Due;
 use crate::pipeline::jobs;
 use crate::pipeline::listen::{self, Quote, Sentence};
 use crate::ports::{CuratorAction, IdSource, MemoryCurator};
@@ -23,8 +24,9 @@ use crate::redact::redact;
 use crate::runtime::lanes::Priority;
 use crate::sanitize::sanitize;
 use crate::storage::*;
+use crate::write::authors;
 use crate::write::reconcile::{self, Author, ReconcileReport};
-use agent_memory_proto::v1::ErrorCode;
+use agent_memory_proto::v1::{ErrorCode, MentionRole};
 
 /// `created_by` of what a conversation taught.
 pub(crate) const ACTOR: &str = "curator:episode";
@@ -57,8 +59,39 @@ fn parse_episode_target(target: &str) -> Option<EpisodeRid> {
 /// A turn the curator read: its number and its words.
 pub(crate) type Turn = (u32, BTreeSet<String>);
 
+/// Who said a message, when it is known.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Voice {
+    /// Their node; none for somebody the memory knows only by the name that came with the message.
+    node: Option<NodeRid>,
+    name: String,
+}
+
+pub(crate) type Voices = BTreeMap<u32, Voice>;
+
+/// Who said which of the messages. A host's name for the assistant is no person's.
+pub(crate) fn voices(txn: &dyn ReadTxn, episode: EpisodeRid, messages: &[EpisodeMessage]) -> Result<Voices, StoreError> {
+    let authors = txn.message_authors(episode)?;
+    let nodes = txn.nodes(&authors.iter().map(|a| a.1).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>())?;
+    let mut out = Voices::new();
+    for m in messages.iter().filter(|m| m.role != "tool") {
+        let node = authors
+            .iter()
+            .find(|a| a.0 == m.seq)
+            .and_then(|a| nodes.iter().find(|n| n.rid == a.1));
+        let voice = match node {
+            Some(n) => Some((Some(n.rid), n.name.clone())),
+            None => authors::told_name(m).map(|name| (None, name)),
+        };
+        if let Some((node, name)) = voice {
+            out.insert(m.seq, Voice { node, name });
+        }
+    }
+    Ok(out)
+}
+
 /// What the curator reads, whole and in sentences, and the turns it holds.
-pub(crate) fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Turn>, Vec<Sentence>) {
+pub(crate) fn format_transcript(messages: &[EpisodeMessage], voices: &Voices) -> (String, Vec<Turn>, Vec<Sentence>) {
     let mut out = String::new();
     let (mut turns, mut said) = (vec![], vec![]);
     for m in messages {
@@ -73,12 +106,10 @@ pub(crate) fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Tur
         if !out.is_empty() {
             out.push('\n');
         }
-        let speaker = m
-            .name
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(m.role.as_str());
+        let voice = voices.get(&m.seq);
+        let speaker = voice.map_or(m.role.as_str(), |v| v.name.as_str());
+        // Two people may have one name.
+        let who = voice.map_or_else(|| m.role.clone(), |v| format!("{} {}", v.node.map_or(0, |n| n.0), v.name));
         out.push('[');
         out.push_str(speaker);
         out.push_str("] ");
@@ -86,10 +117,10 @@ pub(crate) fn format_transcript(messages: &[EpisodeMessage]) -> (String, Vec<Tur
         out.push_str(text);
         turns.push((m.seq, words(text)));
         match text.char_indices().nth(room) {
-            None => said.extend(listen::sentences(m.seq, speaker, text)),
+            None => said.extend(listen::sentences(m.seq, &m.role, &who, text)),
             Some((end, _)) => {
                 // The limit cuts through the last one.
-                let mut heard = listen::sentences(m.seq, speaker, &text[..end]);
+                let mut heard = listen::sentences(m.seq, &m.role, &who, &text[..end]);
                 heard.pop();
                 said.extend(heard);
             }
@@ -192,13 +223,14 @@ fn distill(
                 msgs.retain(|m| !m.injected);
                 let hidden = privacy.hidden_episode_messages(&*txn, ep_rid, &msgs)?;
                 msgs.retain(|m| !hidden.contains(&m.seq));
-                let (transcript, turns, said) = format_transcript(&msgs);
-                (!transcript.is_empty()).then_some((transcript, turns, said, ep, privacy))
+                let voices = voices(&*txn, ep_rid, &msgs)?;
+                let (transcript, turns, said) = format_transcript(&msgs, &voices);
+                (!transcript.is_empty()).then_some((transcript, turns, said, voices, ep, privacy))
             }
         }
     };
 
-    let Some((transcript, turns, said, episode, privacy)) = read else {
+    let Some((transcript, turns, said, voices, episode, privacy)) = read else {
         let l = lease.clone();
         engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
             Ok(txn.finish(l.job, &l.token, &JobOutcome::Done)?)
@@ -245,6 +277,7 @@ fn distill(
         privacy,
         transcript,
         turns,
+        voices,
         quotes,
         outcome,
         repeats: curator.repeats_itself(),
@@ -288,6 +321,7 @@ struct Heard {
     privacy: Privacy,
     transcript: String,
     turns: Vec<Turn>,
+    voices: Voices,
     quotes: Vec<Quote>,
     outcome: Result<Vec<CuratorAction>, String>,
     /// The curator would answer the same if it were asked again.
@@ -353,27 +387,85 @@ impl Heard {
             name: ACTOR,
             session: self.episode.session.as_deref(),
         };
-        let report = reconcile::apply_observation_actions(txn, &self.transcript, actions, ids, now, by)?;
-        for m in txn.memories(&report.created)? {
-            let quoted = self.quotes.iter().find(|q| q.text == m.text);
-            let cited = quoted.map_or_else(|| sources(&m.text, &self.turns), |q| q.turns.clone());
-            if !cited.is_empty() {
-                txn.put_evidence(m.rid, self.ep_rid, &cited)?;
+        if self.quotes.is_empty() {
+            let report = reconcile::apply_observation_actions(txn, &self.transcript, actions, ids, now, by)?;
+            for m in txn.memories(&report.created)? {
+                let cited = sources(&m.text, &self.turns);
+                if !cited.is_empty() {
+                    txn.put_evidence(m.rid, self.ep_rid, &cited)?;
+                }
+            }
+            return Ok(report);
+        }
+        let mut speakers: BTreeMap<&Voice, Option<Node>> = BTreeMap::new();
+        let mut actions = actions.to_vec();
+        for (action, quote) in actions.iter_mut().zip(&self.quotes) {
+            let Some(voice) = self.voice(quote) else { continue };
+            if !speakers.contains_key(voice) {
+                speakers.insert(voice, self.speaker(txn, voice, ids, now)?);
+            }
+            // Search finds what they said by their name.
+            if let (CuratorAction::Add { about, .. }, Some(node)) = (action, &speakers[voice]) {
+                about.push(node.name.clone());
+            }
+        }
+        // Each quote is one action, and an action that only adds words is never turned down.
+        let report = reconcile::apply_observation_actions(txn, &self.transcript, &actions, ids, now, by)?;
+        for (m, quote) in txn.memories(&report.created)?.iter().zip(&self.quotes) {
+            txn.put_evidence(m.rid, self.ep_rid, &quote.turns)?;
+            let speaker = self.voice(quote).and_then(|v| speakers[v].as_ref());
+            if let Some(node) = speaker {
+                txn.put_mentions(&[MentionWrite {
+                    node: node.rid,
+                    memory: m.rid,
+                    role: MentionRole::Author as i32,
+                    at: super::link::mention_at(m),
+                }])?;
+                // They are its author, not also somebody it mentions: the link stage has nothing to look up.
+                txn.clear_link_hints(&[m.rid])?;
             }
         }
         Ok(report)
+    }
+
+    fn voice(&self, quote: &Quote) -> Option<&Voice> {
+        self.voices.get(quote.turns.first()?)
+    }
+
+    /// The node of who said something worth keeping. Somebody known only by name gets one now, as a name in `about`
+    /// does, and becomes the author of all they said in the conversation.
+    fn speaker(&self, txn: &mut dyn WriteTxn, voice: &Voice, ids: &Arc<dyn IdSource>, now: Millis) -> Result<Option<Node>, ApiError> {
+        if let Some(rid) = voice.node {
+            return Ok(txn.nodes(&[rid])?.pop());
+        }
+        let Some(node) = authors::by_name(txn, &voice.name, ids.uuid_v7(now), now)? else {
+            return Ok(None);
+        };
+        let said: Vec<(u32, NodeRid)> = self
+            .voices
+            .iter()
+            .filter(|(_, v)| *v == voice)
+            .map(|(seq, _)| (*seq, node.rid))
+            .collect();
+        txn.set_message_authors(self.ep_rid, &said)?;
+        Ok(Some(node))
     }
 }
 
 /// Runs one round for every active agent and hands it to `done` when it took a job or broke off, so that the caller
 /// can wake the stage pipeline. A bank that is in trouble does not keep the others waiting. Says whether there was
-/// any job that did not break off.
-pub fn run_all_agents(engine: &Engine, max_per_agent: usize, mut done: impl FnMut(&AgentId, &Round)) -> Result<bool, ApiError> {
+/// any job that did not break off. `due` remembers from call to call which banks have nothing to read.
+pub fn run_all_agents(
+    engine: &Engine,
+    due: &mut Due,
+    max_per_agent: usize,
+    mut done: impl FnMut(&AgentId, &Round),
+) -> Result<bool, ApiError> {
     if engine.curator().filter(|c| c.ready()).is_none() {
         return Ok(false);
     }
     let mut any = false;
-    for agent in crate::pipeline::control::all_agents(engine)? {
+    for agent in due.agents(engine, &[JobKind::Extract])? {
         let round = run_round(engine, &agent, max_per_agent).unwrap_or_else(|e| Round {
             broken: Some(e),
             ..Default::default()

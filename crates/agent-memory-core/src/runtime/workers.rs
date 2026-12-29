@@ -19,8 +19,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
+use crate::pipeline::due::Due;
 use crate::runtime::lanes::Priority;
-use crate::storage::{AgentId, Store};
+use crate::storage::{AgentId, JobKind, Store};
 
 /// Hears a failed round: the agent and the error.
 type ErrorHook = Arc<dyn Fn(&str, &crate::error::ApiError) + Send + Sync>;
@@ -95,6 +96,8 @@ pub struct PipelinePool {
     shared: Arc<Shared>,
     threads: Mutex<Vec<JoinHandle<()>>>,
     on_error: ErrorHook,
+    /// What the sweep knows of the agents' next jobs.
+    due: Mutex<Due>,
 }
 
 impl PipelinePool {
@@ -126,6 +129,7 @@ impl PipelinePool {
             shared,
             threads: Mutex::new(threads),
             on_error,
+            due: Mutex::default(),
         }
     }
 
@@ -159,8 +163,8 @@ impl PipelinePool {
         }
     }
 
-    /// Queues every agent this pool has met whose queue holds jobs (retries waiting for their
-    /// time, leases that expired): the scheduler's periodic sweep.
+    /// Queues every agent this pool has met that has a job whose time has come (a retry, a lease that
+    /// expired): the scheduler's periodic sweep. It opens no store that has nothing to do.
     pub fn sweep(&self) {
         let agents: Vec<AgentId> = self
             .shared
@@ -168,17 +172,11 @@ impl PipelinePool {
             .lock()
             .map(|s| s.seen.iter().cloned().collect())
             .unwrap_or_default();
+        let mut kinds = crate::pipeline::claimable(&self.shared.engine);
+        kinds.push(JobKind::ForgetPerson);
+        let mut due = self.due.lock().unwrap_or_else(|e| e.into_inner());
         for a in agents {
-            let busy = self
-                .shared
-                .engine
-                .stores
-                .active(&a)
-                .ok()
-                .flatten()
-                .and_then(|(_, s)| s.read().ok().and_then(|r| r.pipeline_depth().ok()))
-                .is_some_and(|d| d.ready_jobs + d.leased_jobs > 0);
-            if busy {
+            if due.is_due(&self.shared.engine, &a, &kinds).unwrap_or(false) {
                 self.notify(&a);
             }
         }

@@ -15,6 +15,7 @@ use crate::read::lexical::{query_terms, Term};
 use crate::read::{privacy::Privacy, trace};
 use crate::sanitize::for_render;
 use crate::storage::*;
+use crate::write::authors::told_name;
 
 /// Hits the generator keeps.
 pub const GENERATOR: u32 = 10;
@@ -357,6 +358,8 @@ pub(super) fn with_speakers(
     let mut episodes = BTreeMap::new();
     struct EligibleHit {
         hit: EpisodeHit,
+        /// The name that came with a person's message.
+        name: Option<String>,
         first_person: bool,
         reviewable: bool,
         framing: Vec<FramingTurn>,
@@ -397,6 +400,7 @@ pub(super) fn with_speakers(
             block_type,
             EligibleHit {
                 hit,
+                name: told_name(message).filter(|_| user),
                 first_person,
                 reviewable,
                 framing,
@@ -420,7 +424,7 @@ pub(super) fn with_speakers(
         });
         snippets.push(Snippet {
             author_ref: node.map(|n| n.r#ref.clone()),
-            author_name: node.map(|n| n.name.clone()),
+            author_name: node.map(|n| n.name.clone()).or(item.name),
             text: snippet_of(&item.hit.text, &terms, SNIPPET_BYTES),
             hit: item.hit,
             framing: item.framing,

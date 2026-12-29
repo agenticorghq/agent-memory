@@ -193,8 +193,8 @@ fn a_late_vector_branch_is_left_out_and_its_embedding_fills_the_cache() {
     assert_eq!(degraded(&r), vec!["vector_late".to_string()]);
     assert!(texts(&r).is_empty(), "V was left out");
     assert!(
-        took < Duration::from_millis(120),
-        "the answer comes at the cut-off (65 ms), not when the embedding ends: {took:?}"
+        took < Duration::from_millis(300),
+        "the answer comes at the cut-off (246 ms), not when the embedding ends: {took:?}"
     );
     // The embedding was not cancelled: it finishes and fills the per-store cache.
     std::thread::sleep(Duration::from_millis(500));

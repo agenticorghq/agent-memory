@@ -261,16 +261,19 @@ earlier state back, except where something has changed since. Don't delete conve
 ### Many clients on one agent
 
 An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
-same time, Recall may skip the answer check to keep to its deadline, and then says `answer_unchecked` in `meta.warnings` and
-`verifier_late` in `meta.degraded`. To get checked answers later instead of unchecked ones sooner, give it more time:
+same time, the check of an answer starts only if less than about 215 ms have passed. Otherwise, or when the verifier
+stays busy with other calls for a third of the time left (100 ms at most), Recall answers without it, and says
+`answer_unchecked` in `meta.warnings` and `verifier_late` in `meta.degraded`. For fewer unchecked answers, which then come later:
 
 ```toml
 [recall]
-deadline_ms = 250  # the default is 80
+deadline_ms = 500  # 250 by default
 ```
 
-With 4 clients on a million memories this cut the skipped checks from 75 to 8 of 95, and p95 rose from 112 to 182 ms
-([numbers](../crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
+This is for the command line and programs that send no `deadline_ms`. A call's own value wins, and MCP sends 10,000 and the Rust SDK 2,000.
+
+On a million memories and 4 cores, 4 clients that never pause get all answers checked, and 8 such clients 55 of 95, or all with a long deadline
+([numbers](plans/v2.2-running-cost.md)). Up to `v2.2.0-alpha.5` the default was 80, and most of these answers went out unchecked.
 
 ---
 

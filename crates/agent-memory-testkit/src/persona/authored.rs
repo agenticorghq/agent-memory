@@ -1,4 +1,5 @@
-//! Histories from a file: dated writes, questions and expected results, laid out by `tools/blind-set/layout.py`.
+//! Histories from a file: dated writes, captured messages, questions and expected results, laid out by `tools/blind-set/layout.py`
+//! and `groups.py`.
 //! Labels stay on the gold side, as for the built-in splits.
 use super::types::{Gold, History, Kind, Step};
 use serde_json::Value;
@@ -27,6 +28,7 @@ fn parse(text: &str, persona: usize) -> Result<(History, Vec<Gold>), String> {
 fn step(value: &Value) -> Result<Step, String> {
     let (method, probe) = match string(value, "method")?.as_str() {
         "Remember" => ("Remember", false),
+        "Capture" => ("Capture", false),
         "Recall" => ("Recall", true),
         other => return Err(format!("unknown method {other}")),
     };
@@ -87,6 +89,7 @@ mod tests {
     const SET: &str = r#"[{
         "steps": [
             {"at_ms": 1, "session": "s", "id": "note", "method": "Remember", "input": {"text": "Ana Gil keeps bees."}},
+            {"at_ms": 1, "session": "s", "id": "said", "method": "Capture", "input": {"events": []}},
             {"at_ms": 2, "session": "s", "id": "bees", "method": "Recall", "input": {"query": "What does Ana Gil keep?"}}
         ],
         "gold": [{"id": "bees", "category": "own_language", "kind": "answerable", "groups": [["note"]],
@@ -98,7 +101,7 @@ mod tests {
         let (history, gold) = parse(SET, 0).unwrap();
         assert_eq!(
             history.steps.iter().map(|s| (s.method, s.probe)).collect::<Vec<_>>(),
-            [("Remember", false), ("Recall", true)]
+            [("Remember", false), ("Capture", false), ("Recall", true)]
         );
         assert_eq!((gold[0].category, gold[0].kind), ("own_language", Kind::Answerable));
         assert_eq!(gold[0].groups, [["note"]]);

@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use super::graph::{distinct_claims, Support};
 use crate::model::enums::{Status, Trust};
 use crate::model::predicates;
+use crate::read::said_by::SaidBy;
 use crate::storage::*;
 use crate::text::name_key;
 
@@ -254,13 +255,20 @@ fn claim_key(m: &Memory) -> Option<(String, String)> {
 // SPEC: recall §3.3 says which memory survives a collapse but not its score; E1b gives the
 // survivor the best score of its group, so a collapse never pushes the answer down the list.
 /// Collapses scored memories (best first on return).
-pub fn collapse(scored: Vec<(Memory, f64)>) -> Vec<(Memory, f64)> {
-    collapse_with_support(scored, &Support::default())
+pub(crate) fn collapse(scored: Vec<(Memory, f64)>, said_by: &SaidBy) -> Vec<(Memory, f64)> {
+    collapse_with_support(scored, &Support::default(), said_by)
+}
+
+/// Those of the memories that have the same words as another. Whether they say the same depends on who said them.
+pub(crate) fn same_words<'a>(memories: impl Iterator<Item = &'a Memory> + Clone) -> Vec<MemRid> {
+    let mut count: HashMap<u64, u32> = HashMap::new();
+    memories.clone().for_each(|m| *count.entry(m.text_hash).or_default() += 1);
+    memories.filter(|m| count[&m.text_hash] > 1).map(|m| m.rid).collect()
 }
 
 /// Keep the same slot authority rules and preserve separate claims along a supporting path
 /// when their display gists are identical.
-pub fn collapse_with_support(mut scored: Vec<(Memory, f64)>, support: &Support) -> Vec<(Memory, f64)> {
+pub(crate) fn collapse_with_support(mut scored: Vec<(Memory, f64)>, support: &Support, said_by: &SaidBy) -> Vec<(Memory, f64)> {
     scored.sort_by(|a, b| {
         crate::model::lexical::score_key(b.1)
             .cmp(&crate::model::lexical::score_key(a.1))
@@ -288,12 +296,13 @@ pub fn collapse_with_support(mut scored: Vec<(Memory, f64)>, support: &Support) 
             }
         }
     }
-    // Identical normalized gists: the highest score stays (the list is in score order).
-    let mut seen: HashMap<u64, usize> = HashMap::new();
+    // Identical normalized gists of one speaker: the highest score stays (the list is in score order).
+    let mut seen: HashMap<(u64, Option<NodeRid>), usize> = HashMap::new();
     let mut distinct: Vec<usize> = Vec::new();
     let mut out: Vec<(Memory, f64)> = Vec::with_capacity(keep.len());
     for (m, score) in keep.into_iter().flatten() {
-        if let Some(&i) = seen.get(&m.text_hash) {
+        let key = (m.text_hash, said_by.node(m.rid));
+        if let Some(&i) = seen.get(&key) {
             let first = &out[i].0;
             let different_hop = distinct_claims(first, &m)
                 && support
@@ -309,7 +318,7 @@ pub fn collapse_with_support(mut scored: Vec<(Memory, f64)>, support: &Support) 
             }
             distinct.push(out.len());
         } else {
-            seen.insert(m.text_hash, out.len());
+            seen.insert(key, out.len());
         }
         out.push((m, score));
     }
