@@ -41,7 +41,7 @@ const AMBIGUOUS_MAX_GAP: f32 = 0.18;
 const CONTRADICT_PEAK_FLOOR: f32 = 0.58;
 const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 /// Maximum support-score spread from top candidate to stay in the verified answer set.
-const TOP_MARGIN: f32 = 0.22;
+const TOP_MARGIN: f32 = 0.45;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
 /// Calibrated probability boundary for Stage-1/Stage-2 log-odds fusion (`fused_open_w050`:

@@ -236,10 +236,19 @@ fn without_a_second_model_the_first_reading_stays() {
 }
 
 #[test]
-fn only_the_two_best_are_read_again_and_nothing_hopeless() {
-    let (status, first, read) = of(&["first 0.9, second 0.1", "first 0.8, second 0.1", "first 0.7, second 0.9"]);
-    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![2]));
-    let (status, first, read) = of(&["first 0.01, second 0.9"]);
+fn only_the_four_best_are_read_again_and_nothing_hopeless() {
+    let (status, first, read) = of(&[
+        "first 0.9, second 0.1",
+        "first 0.8, second 0.1",
+        "first 0.7, second 0.1",
+        "first 0.6, second 0.1",
+        "first 0.5, second 0.9",
+    ]);
+    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![4]));
+    let (status, first, read) = of(&["first 0.02, second 0.9"]);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.02, second 0.9")));
+    assert_eq!(read, vec![1]);
+    let (status, first, read) = of(&["first 0.005, second 0.9"]);
     assert_eq!((status.as_str(), first, read), ("abstain", None, vec![]));
 }
 
@@ -256,7 +265,8 @@ fn a_doubtful_one_is_read_only_when_no_better_one_stays_an_answer() {
 /// The message that a fact came from says the same, but it must not take the place of a memory that says otherwise.
 #[test]
 fn a_message_does_not_hide_a_conflict_between_two_memories() {
-    let memories: &[&str] = &["first 0.9, second 0.9", "first 0.8, second 0.85"];
+    // The deeper model can be much surer of one side than of the other.
+    let memories: &[&str] = &["first 0.9, second 0.9", "first 0.8, second 0.5"];
     for messages in [
         &[][..],
         &["first 0.95, second 0.9"],

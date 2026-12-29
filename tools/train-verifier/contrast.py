@@ -139,13 +139,15 @@ def cases(model, tok):
 def people(cases, langs, rng: random.Random):
     """Questions about people and teams with a few notes each. A question without an answer comes with one of the
     notes that the model before this training likes best, and with its answer added to that note. An answered one comes with the note
-    that answers and mostly also with another one. Search words also come with notes about something else altogether."""
+    that answers and mostly also with another one. Search words also come with notes about something else altogether, and those that
+    have an answer with one word replaced ("bike cellar" becomes "bike harvest"): one word in common is no answer."""
     apart = [(a, b) for a in langs for b in langs if a != b]
     first = sorted({name.split()[0] for name in task.NAMES})
     named = re.compile(r"\b(" + "|".join(first) + r")\b(?: [A-ZÀ-Ý][\w'’]+)?")
     alone = {l: [n for c in cases if len(c["p"]) == 1 for n in c[l]["notes"] if len(set(named.findall(n))) == 1] for l in langs}
     notes_of = {l: [n for c in cases for n in c[l]["notes"]] for l in langs}
     stems = lambda text: {w[:5] for w in re.findall(r"\w{4,}", text.lower())}
+    named_by = {l: [w for c in cases for q in c[l]["yes"] if q[-1] not in ".?!" for w in re.findall(r"\w{4,}", q)] for l in langs}
     out, (around, lists) = [], frames()
     end = lambda text: text + ("" if text[-1] in ".!?" else ".")
     for case in (case for case in cases for _ in range(case["times"])):
@@ -161,7 +163,12 @@ def people(cases, langs, rng: random.Random):
             lacks = [i for i in range(count) if p[i][k] < (0.02 if k < n else 0.1)]
             lacks.sort(key=lambda i: -case["likes"][i][k] * rng.random())
             if has:
-                rows.append((ask[k], notes[rng.choice(has)], SUPPORTS))
+                note, parts = notes[rng.choice(has)], re.findall(r"\w{4,}", ask[k])
+                rows.append((ask[k], note, SUPPORTS))
+                if ask[k][-1] not in ".?!" and len(parts) > 1:
+                    another = rng.choice(named_by[asked])
+                    if not stems(another) & (stems(note) | stems(ask[k])):
+                        rows.append((ask[k].replace(rng.choice(parts), another), note, ABSENT))
             elif k >= n and len(lacks) == count:
                 with_answer = end(notes[lacks[0]]) + " " + no[k - n][1]
                 rows += [(ask[k], notes[lacks[0]], ABSENT), (ask[k], with_answer, SUPPORTS)]

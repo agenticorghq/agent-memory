@@ -39,6 +39,8 @@ impl Verifier for Closes {
                     // What the query asks for: `support` stands for keywords, `contradict` for a question.
                     _ if *b == QueryIntent::PAIR && a.split(' ').count() <= 3 => yes(1.0, 0.0, 0.0),
                     _ if *b == QueryIntent::PAIR => yes(0.0, 1.0, 0.0),
+                    // Keywords, which no memory answers.
+                    _ if a.split(' ').count() <= 3 => yes(0.02, 0.0, 0.98),
                     (true, _) if b.contains("closes") => yes(0.95, 0.0, 0.05),
                     (true, _) if b.contains("mused") => VerifierScores {
                         context_only: 0.95,
@@ -326,7 +328,9 @@ fn memories_that_match_keywords_are_not_called_an_answer() {
         assert_eq!(out.answer_status.as_deref(), Some("answerable"));
         assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{query}: {}", out.text);
     }
-    assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
+    assert!(verdict(&bank.ask("door hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
+    // Memories have only one of the two words, so this one is judged like a question.
+    assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
 }
 
 #[test]

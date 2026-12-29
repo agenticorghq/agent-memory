@@ -155,6 +155,21 @@ fn a_label_that_no_memory_has_and_a_question_that_none_answers() {
     assert_eq!(bank.ask("Where are the spare keys kept?", &[]), abstained("verifier_abstain"));
 }
 
+/// One word in common is no answer: the missing one may be just what is looked for.
+#[test]
+fn a_label_of_which_memory_has_only_some_words_is_judged_like_a_question() {
+    let bank = Bank::new(&[
+        ("The spare keys are in the blue tin.", &[]),
+        ("This is the answer: the ladder of the workshop cost 80 euros.", &[]),
+    ]);
+    assert_eq!(bank.ask("spare keys", &[]), ("answerable".into(), None));
+    assert_eq!(bank.ask("ladder price", &[]), ("answerable".into(), None));
+    let bank = Bank::new(&[("The spare keys are in the blue tin.", &[])]);
+    for label in ["spare keys price", "spare tyre", "spare keys of the garden shed"] {
+        assert_eq!(bank.ask(label, &[]), abstained("verifier_abstain"), "{label}");
+    }
+}
+
 #[test]
 fn a_question_without_a_mark_is_checked_in_any_language() {
     let bank = Bank::new(&[("Las llaves de repuesto están en la lata azul.", &[])]);
