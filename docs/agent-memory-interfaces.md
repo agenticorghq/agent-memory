@@ -452,6 +452,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
 | `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
+| `min_score_ratio?` | float `0.0..=1.0`, default `0.25` (`0.0` disables) | Relative-to-top score cutoff for dropping low-relevance tail hits; verified answers, reading mode (`k > 50`, unless explicitly set), and empty-query `about` browse are exempt |
 
 ```json
 → { "meta": { "render": "text" },
@@ -528,7 +529,9 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   every lexical index the call searched), in the caller's own spelling, dropped before the lexical query runs
   ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3));
   rendered as a last `NOT IN MEMORY` line inside the fence, so an agent can tell "my memory has no
-  word for this" from a list of loosely related memories.
+  word for this" from a list of loosely related memories. The list leaves out the question's grammar
+  and filler words in English, Spanish and Portuguese ("what", "is", "donde", "você"), so it holds what
+  is missing. A word that is also an English word or a name ("son", "May") stays where it can be one.
 
 How the candidates were found: [recall §4](agent-memory-recall.md#4-worked-example-what-did-alice-say-about-the-deploy).
 
@@ -1599,7 +1602,7 @@ message Signal { string channel = 1; float value = 2; optional float valence = 3
                  string source_kind = 5; Trust source_trust = 6; optional string evidence = 7; google.protobuf.Timestamp at = 8; }
 message Appraisal { float salience = 1; float valence = 2; float surprise = 3; Emotion emotion = 4; Emotion emotion2 = 5;
                     repeated Signal signals = 6; }                                    // signals only from get --signals
-message Mention { string node = 1; MentionRole role = 2; }                                  // node: a ref (§3.3 rule 7)
+message Mention { string node = 1; MentionRole role = 2; optional string name = 3; }      // node: a ref (§3.3 rule 7); name: resolved display name
 message FeedbackMark { UseVerdict verdict = 1; FeedbackScope scope = 2; google.protobuf.Timestamp at = 3; }   // F1
 message Memory {
   string id = 1; string ref = 2; MemoryKind kind = 3; MemoryClass class = 4; Authority authority = 5;
@@ -1622,7 +1625,7 @@ message EvidenceRef { string episode = 1; uint32 seq = 2; }                     
 message SessionInfo { string id = 1; optional string kind = 2; optional string title = 3; optional string link = 4;
                       optional ForkPoint fork_of = 5; optional string parent = 6; optional string label = 7;
                       google.protobuf.Timestamp started_at = 8; google.protobuf.Timestamp last_seen_at = 9;
-                      uint64 memories = 10; uint64 episodes = 11; }
+                      uint64 memories = 10; uint64 episodes = 11; optional string sketch = 12; }
 message Node { string id = 1; string ref = 2; string name = 3; string kind = 4; repeated string aliases = 5;
                repeated string identities = 6; bool is_self = 7; optional string summary = 8; }
 message GraphNode { Node node = 1; uint32 depth = 2; }
@@ -1639,7 +1642,7 @@ message EpisodeMessage { uint32 seq = 1; string role = 2; Trust source = 3; opti
                          bool injected = 7; }                                         // injected: host-injected text (carry-over, summary), never extracted (T1)
 message Episode { string id = 1; string ref = 2; optional string session = 3; optional string trajectory = 4;
                   google.protobuf.Timestamp occurred_at = 5; string state = 6; repeated EpisodeMessage messages = 7; bool purged = 8;
-                  uint32 total_messages = 9; }                                         // messages may be a window of total_messages (T1)
+                  uint32 total_messages = 9; optional string sketch = 10; }                                         // messages may be a window of total_messages (T1)
 message EntityStats { uint32 mentions = 1; uint32 interactions = 2; optional google.protobuf.Timestamp first_at = 3;
                       optional google.protobuf.Timestamp last_at = 4; float valence_mean = 5; float salience_max = 6;
                       map<string, uint32> emotions = 7; uint32 feedback_positive = 8; uint32 feedback_negative = 9; }
@@ -1689,10 +1692,13 @@ message RememberOutput { repeated Written written = 1; repeated string supersede
 message RecallInclude { optional bool conflicts = 1; optional bool episodes = 2; optional bool untrusted = 3; optional bool memories = 4; }
 message RecallInput { optional string query = 1; repeated string about = 2; optional Touched touched = 3; optional uint32 max_tokens = 4;
                       optional uint32 k = 5; repeated MemoryKind kinds = 6; optional google.protobuf.Timestamp as_of = 7; bool deep = 8;
-                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11; }
+                      optional RecallInclude include = 9; repeated FileAnchor anchors = 10; optional uint64 known_at_revision = 11;
+                      bool oneline = 12; optional float min_score_ratio = 13; }
+// A framing turn around an episode hit: opening user prompt, assistant final answer, or next user prompt.
+message FramingTurn { string role = 1; string label = 2; uint32 seq = 3; string text = 4; }
 // An EVIDENCE snippet: episode and author refs, the message's seq, <= 300 bytes around the best match
 message EvidenceSnippet { string episode = 1; uint32 seq = 2; optional string author = 3; google.protobuf.Timestamp at = 4; float score = 5;
-                          string text = 6; }
+                          string text = 6; repeated FramingTurn framing = 7; }
 // memories: packed within k and max_tokens, descending score except chronological event pairs, score set, never rules; rules: in delivery order
 message RecallOutput { string text = 1; repeated Memory memories = 2; repeated Conflict conflicts = 3; repeated DeliveredRule rules = 4;
                        repeated EvidenceSnippet evidence = 5;
@@ -1808,7 +1814,7 @@ message WatchDoneOutput { Watchpoint watchpoint = 1; }
 // T1: trace adds each memory's evidence, its session and the evidence messages with `window` messages around them;
 // around and window read an episode ref's messages around one seq (window default 3); sessions: session ids to describe
 message GetInput { repeated string refs = 1; bool detail = 2; bool signals = 3; bool trace = 4; optional uint32 around = 5;
-                   optional uint32 window = 6; repeated string sessions = 7; }
+                   optional uint32 window = 6; repeated string sessions = 7; bool sketch = 8; optional uint32 sketch_chars = 9; }
 message GetOutput { repeated Memory memories = 1; repeated Node nodes = 2; repeated Source sources = 3; repeated Episode episodes = 4;
                     repeated CoreMemory core = 5; repeated Watchpoint watchpoints = 6;
                     repeated SessionInfo sessions = 7; }

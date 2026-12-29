@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::dispatch::{self, Caller, Reply};
 use crate::pipeline::PipelineState;
-use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, Verifier};
+use crate::ports::{Clock, Embedder, EmbedderState, IdSource, MemoryCurator, SecondStageChecker, Verifier};
 use crate::runtime::codes::Codes;
 use crate::runtime::commit_pool::CommitPool;
 use crate::runtime::lanes::{LaneStats, Lanes};
@@ -154,6 +154,8 @@ pub struct Engine {
     pub(crate) embedder: Option<Arc<dyn Embedder>>,
     /// Local neural semantic verifier (read path, replaces rule-based English verifiers).
     pub(crate) verifier: Option<Arc<dyn Verifier>>,
+    /// Optional deeper second-stage answerability checker (T-A678, opt-in via `[recall]`).
+    pub(crate) second_stage: Option<Arc<dyn SecondStageChecker>>,
     /// Background self-maintaining memory curator (write/sleep reconciliation).
     pub(crate) curator: Option<Arc<dyn MemoryCurator>>,
     /// C4c: where `source read` fetches `file:` and `repo:` documents itself.
@@ -163,6 +165,8 @@ pub struct Engine {
     pub(crate) query_vectors: QueryVectors,
     /// Only stable agent-wide candidates. Never retain a profile, task or delivered brief.
     pub(crate) brief_cache: crate::read::brief::Cache,
+    /// Bounded cache for immutable zero-LLM episode/session sketches (keyed by privacy epoch).
+    pub(crate) sketch_cache: crate::read::sketch::SketchCache,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
     /// Weak seeds: the entities each session's recent calls touched (recall §2.3).
@@ -210,11 +214,13 @@ impl Engine {
             scheduler,
             embedder: None,
             verifier: None,
+            second_stage: None,
             curator: None,
             workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
             brief_cache: Default::default(),
+            sketch_cache: Default::default(),
             context_sessions: Mutex::new(Default::default()),
             focus: Default::default(),
             side_effects: Default::default(),
@@ -255,6 +261,17 @@ impl Engine {
     /// The neural semantic verifier, if one is configured.
     pub fn verifier(&self) -> Option<&Arc<dyn Verifier>> {
         self.verifier.as_ref()
+    }
+
+    /// Sets the optional deeper second-stage answerability checker (T-A678).
+    pub fn with_second_stage(mut self, checker: Arc<dyn SecondStageChecker>) -> Engine {
+        self.second_stage = Some(checker);
+        self
+    }
+
+    /// The second-stage answerability checker, if one is configured.
+    pub fn second_stage(&self) -> Option<&Arc<dyn SecondStageChecker>> {
+        self.second_stage.as_ref()
     }
 
     /// Sets the background self-maintaining memory curator for write-time reconciliation.
@@ -557,6 +574,7 @@ impl Engine {
         self.forget_query_vectors(agent);
         self.codes.forget(agent);
         self.brief_cache.forget(agent);
+        self.sketch_cache.forget(agent);
         self.focus.forget(agent);
         self.side_effects.discard(agent);
         if let Ok(mut sessions) = self.context_sessions.lock() {

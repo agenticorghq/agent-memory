@@ -320,6 +320,7 @@ pub fn request(ctx: &mut Ctx, p: ForgetPerson, reason: &str) -> Result<Output, A
         match idempotency::write_in(ctx, agent, store, Priority::Foreground, move |txn| begin(txn, b)) {
             Ok((applied, rev)) => {
                 ctx.engine.brief_cache.forget(agent);
+                ctx.engine.sketch_cache.forget(agent);
                 ctx.engine.forget_query_vectors(agent);
                 ctx.engine.codes.forget(agent);
                 revision = rev.0;

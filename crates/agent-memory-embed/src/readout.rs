@@ -41,10 +41,7 @@ impl ReadOut {
     /// The read-out for the model with this hash and width, if there is one.
     pub(crate) fn of(weights: &blake3::Hash, hidden: usize) -> Option<Self> {
         let pinned = CURATOR_0_5B_V3_Q8.files.iter().find(|f| f.name == GGUF_WEIGHTS)?;
-        let values: Vec<f32> = CURATOR_0_5B_V3
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect();
+        let values: Vec<f32> = CURATOR_0_5B_V3.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
         if weights.to_hex().as_str() != pinned.blake3 || values.len() != 2 * (2 * hidden + 1) + 6 * hidden + 1 {
             return None;
         }

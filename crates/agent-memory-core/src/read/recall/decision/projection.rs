@@ -81,6 +81,11 @@ impl Choice {
         }
     }
 
+    /// Whether this choice leaves the full ranked candidate list unfiltered (`Decision::Answerable`).
+    pub(in crate::read::recall) fn is_unfiltered(&self) -> bool {
+        matches!(self.decision, Decision::Answerable)
+    }
+
     /// Applies the decision and returns the related memories next to it.
     #[allow(clippy::type_complexity)]
     pub(in crate::read::recall) fn apply(

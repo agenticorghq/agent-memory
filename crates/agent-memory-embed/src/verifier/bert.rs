@@ -417,7 +417,7 @@ impl Pass for Reading {
         }
         let share = shares(self.total, of).swap_remove(part);
         let rows = &s.x[share.start * h..share.end * h];
-        if step % 2 == 0 {
+        if step.is_multiple_of(2) {
             let mut out = vec![0.0f32; share.len() * stride];
             layer
                 .qkv_w

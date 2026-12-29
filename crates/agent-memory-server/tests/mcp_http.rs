@@ -32,7 +32,6 @@ fn start_server(tls: bool) -> (Running, std::path::PathBuf, String, String, Stri
     let settings = Settings {
         tls_listen: "127.0.0.1:0".into(),
         socket: None,
-        ..Settings::default()
     };
     init::run(InitOptions::new(layout.clone(), settings)).unwrap();
 

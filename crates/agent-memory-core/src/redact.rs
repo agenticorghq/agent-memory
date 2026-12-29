@@ -16,6 +16,122 @@
 /// The replacement marker.
 pub const MARK: &str = "[REDACTED]";
 
+/// The replacement marker for elided inline base64 `data:` URI payloads.
+pub const ELIDED: &str = "[elided]";
+
+/// Replaces inline RFC 2397 `data:<mediatype>;base64,<payload>` runs with
+/// `data:<mediatype>;base64,[elided]` before redaction, chunking, and embedding.
+///
+/// Plain text containing `;base64,` that is not a real `data:` URI (such as MIME headers or
+/// `metadata:...;base64,...`) is left untouched.
+pub fn elide_base64_data_uris(text: &str) -> std::borrow::Cow<'_, str> {
+    let b = text.as_bytes();
+    if b.len() < 14 || !contains_base64_marker(b) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out: Option<String> = None;
+    let mut last = 0usize;
+    let mut i = 0usize;
+    while i + 5 <= b.len() {
+        if b[i..i + 5].eq_ignore_ascii_case(b"data:") && (i == 0 || !is_scheme_prefix_char(b[i - 1])) {
+            if let Some((payload_start, payload_end)) = parse_base64_data_uri(b, i + 5) {
+                let buf = out.get_or_insert_with(|| String::with_capacity(text.len().min(4096)));
+                buf.push_str(&text[last..payload_start]);
+                buf.push_str(ELIDED);
+                last = payload_end;
+                i = payload_end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    match out {
+        Some(mut buf) => {
+            buf.push_str(&text[last..]);
+            std::borrow::Cow::Owned(buf)
+        }
+        None => std::borrow::Cow::Borrowed(text),
+    }
+}
+
+fn contains_base64_marker(b: &[u8]) -> bool {
+    b.windows(8).any(|w| w.eq_ignore_ascii_case(b";base64,"))
+}
+
+fn is_scheme_prefix_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b'+')
+}
+
+fn is_media_token_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'-' | b'+' | b'.' | b'_')
+}
+
+fn is_base64_payload_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=' | b'-' | b'_')
+}
+
+fn valid_mediatype(meta: &[u8]) -> bool {
+    if meta.is_empty() {
+        return true;
+    }
+    let mut parts = meta.split(|&c| c == b';');
+    let Some(mime) = parts.next() else {
+        return false;
+    };
+    if !mime.is_empty() {
+        let Some(slash) = mime.iter().position(|&c| c == b'/') else {
+            return false;
+        };
+        let (ty, sub) = (&mime[..slash], &mime[slash + 1..]);
+        if ty.is_empty() || sub.is_empty() || !ty.iter().all(|&c| is_media_token_char(c)) || !sub.iter().all(|&c| is_media_token_char(c)) {
+            return false;
+        }
+    }
+    for param in parts {
+        let Some(eq) = param.iter().position(|&c| c == b'=') else {
+            return false;
+        };
+        let (k, v) = (&param[..eq], &param[eq + 1..]);
+        if k.is_empty() || v.is_empty() {
+            return false;
+        }
+        if !k.iter().all(|&c| is_media_token_char(c)) || !v.iter().all(|&c| is_media_token_char(c)) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Parses `<mediatype>;base64,<payload>` starting right after `data:`.
+/// Returns `(payload_start, payload_end)` when a non-empty base64 payload is present.
+fn parse_base64_data_uri(b: &[u8], start: usize) -> Option<(usize, usize)> {
+    // Bound metadata scan so malformed input cannot scan unboundedly.
+    let limit = (start + 256).min(b.len());
+    let mut j = start;
+    let mut semi_base64 = None;
+    while j + 8 <= limit {
+        if b[j..j + 8].eq_ignore_ascii_case(b";base64,") {
+            semi_base64 = Some(j);
+            break;
+        }
+        let c = b[j];
+        if c.is_ascii_whitespace() || matches!(c, b',' | b'"' | b'\'' | b'<' | b'>' | b'(' | b')' | b'[' | b']' | b'{' | b'}') {
+            return None;
+        }
+        j += 1;
+    }
+    let semi = semi_base64?;
+    if !valid_mediatype(&b[start..semi]) {
+        return None;
+    }
+    let payload_start = semi + 8;
+    let mut payload_end = payload_start;
+    while payload_end < b.len() && is_base64_payload_char(b[payload_end]) {
+        payload_end += 1;
+    }
+    (payload_end > payload_start).then_some((payload_start, payload_end))
+}
+
 /// The outcome of redacting one text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Redacted {
@@ -442,5 +558,71 @@ mod tests {
         ] {
             assert_eq!(red(t), t);
         }
+    }
+
+    #[test]
+    fn elides_inline_base64_data_uris_and_leaves_non_uri_mentions_intact() {
+        let cases = [
+            (
+                "screenshot: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== done",
+                "screenshot: data:image/png;base64,[elided] done",
+            ),
+            (
+                "![img](data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==) and <img src=\"data:image/svg+xml;charset=utf-8;base64,PHN2Zz4=\">",
+                "![img](data:image/jpeg;base64,[elided]) and <img src=\"data:image/svg+xml;charset=utf-8;base64,[elided]\">",
+            ),
+            (
+                "empty mediatype: data:;base64,SGVsbG8gd29ybGQ=",
+                "empty mediatype: data:;base64,[elided]",
+            ),
+            (
+                "parameter-only mediatype: data:;charset=utf-8;base64,SGVsbG8gd29ybGQ=",
+                "parameter-only mediatype: data:;charset=utf-8;base64,[elided]",
+            ),
+            (
+                "uppercase scheme: DATA:application/octet-stream;BASE64,YWJjMTIz",
+                "uppercase scheme: DATA:application/octet-stream;BASE64,[elided]",
+            ),
+            // Already elided: idempotent.
+            (
+                "already: data:image/png;base64,[elided] ok",
+                "already: data:image/png;base64,[elided] ok",
+            ),
+            // Non-URI mentions of ;base64, must NOT be altered.
+            (
+                "metadata:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
+                "metadata:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
+            ),
+            (
+                "my_data:image/png;base64,SGVsbG8= and x-data:text/plain;base64,SGVsbG8=",
+                "my_data:image/png;base64,SGVsbG8= and x-data:text/plain;base64,SGVsbG8=",
+            ),
+            (
+                "Content-Type: image/png;base64,SGVsbG8=\nMIME header ;base64, note",
+                "Content-Type: image/png;base64,SGVsbG8=\nMIME header ;base64, note",
+            ),
+            (
+                "plain data URI without base64: data:text/plain,hello world",
+                "plain data URI without base64: data:text/plain,hello world",
+            ),
+        ];
+        for (input, want) in cases {
+            assert_eq!(elide_base64_data_uris(input).as_ref(), want, "{input}");
+        }
+
+        // Running elision before redaction avoids false-positive secret redaction on base64 blobs.
+        let blob = "blob: data:application/json;base64,eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_part-1 end";
+        let elided = elide_base64_data_uris(blob);
+        assert_eq!(
+            elided.as_ref(),
+            "blob: data:application/json;base64,[elided].eyJzdWIiOiIxIn0.sig_part-1 end"
+        );
+        // And a pure base64 blob (no dots) elides cleanly with zero redactions.
+        let clean_blob = "img: data:image/png;base64,sk-ant-api03-abcdefghijklmnopqrstuvwx==";
+        let clean_elided = elide_base64_data_uris(clean_blob);
+        assert_eq!(clean_elided.as_ref(), "img: data:image/png;base64,[elided]");
+        let redacted = redact(&clean_elided);
+        assert_eq!(redacted.redactions, 0);
+        assert_eq!(redacted.text, "img: data:image/png;base64,[elided]");
     }
 }

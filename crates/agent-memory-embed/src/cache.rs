@@ -419,6 +419,12 @@ fn dir_size(p: &Path) -> u64 {
         .unwrap_or(0)
 }
 
+/// Removes a cache directory whose permissions are `0500` and files `0400`.
+pub fn remove_dir_readonly(p: &Path) {
+    let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
+    let _ = fs::remove_dir_all(p);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,10 +475,4 @@ mod tests {
 
         let _ = fs::remove_dir_all(&root);
     }
-}
-
-/// Removes a cache directory whose permissions are `0500` and files `0400`.
-pub fn remove_dir_readonly(p: &Path) {
-    let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
-    let _ = fs::remove_dir_all(p);
 }

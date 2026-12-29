@@ -88,6 +88,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if !dry_run {
         let agent = ctx.agent()?;
         ctx.engine.brief_cache.forget(agent);
+        ctx.engine.sketch_cache.forget(agent);
         // A replay can acknowledge the commit before the original handler reaches this point.
         ctx.engine.forget_query_vectors(agent);
         if all_content {

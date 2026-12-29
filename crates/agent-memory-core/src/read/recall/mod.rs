@@ -287,7 +287,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
         withheld |= lex.hits.len() < before;
         if before > 0 && lex.hits.is_empty() {
-            lex.unmatched = lexical::query_terms(&query).into_iter().map(|t| t.written).collect();
+            lex.unmatched = crate::read::missing::words(&query, &lexical::query_terms(&query));
         }
     }
     tr.lexical_us = trace::us(lex_started.elapsed());
@@ -548,6 +548,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &lex,
         link_scope,
         checker,
+        ctx.engine.second_stage.as_deref(),
         &rc,
         verify_deadline,
         &mut degraded,
@@ -558,10 +559,16 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     tr.evidence.eligible_memories = ranked.len();
     tr.evidence.eligible_snippets = snippets.len();
     let abstained = choice.decision.abstain_reason();
-    let (decision, mut comparison, related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
+    let unfiltered = choice.is_unfiltered();
+    let (decision, mut comparison, mut related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
         snippets.clear();
+        related.clear();
+    }
+    let min_ratio = input.min_score_ratio.map(f64::from).unwrap_or(rc.min_score_ratio);
+    if min_ratio > 0.0 && !query.trim().is_empty() && (!reading || input.min_score_ratio.is_some()) {
+        rank::prune_tail(&mut ranked, &mut related, unfiltered, min_ratio);
     }
     if let Some(started) = verifying {
         tr.evidence.selected = ranked.len() + snippets.len();
@@ -591,7 +598,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // Without its answer, what is merely related isn't worth showing.
     let required = comparison.as_ref().map(|c| c.required()).or((!related.is_empty()).then_some(1));
     ranked.extend(related);
-    let mut packed = pack::pack(
+    let mut packed = pack::pack_with_mode(
         &delivered,
         &conflicts,
         &reminders,
@@ -603,6 +610,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &snippets,
         as_of.unwrap_or(t),
         &notes,
+        input.oneline,
     );
     let mut withheld_reports = false;
     let shown = packed.memories.iter().filter(|(m, _)| answers.contains(&m.rid)).count() + packed.evidence.len();

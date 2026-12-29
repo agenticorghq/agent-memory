@@ -19,16 +19,20 @@ use std::sync::Arc;
 use candle_core::{bail, Device, Result, Tensor};
 
 use crate::crew::{Crew, Pass};
+use crate::second_stage::{normalize_state, SecondStageAdapter};
 use crate::stfile::StFile;
 
+mod adapted;
 #[cfg(test)]
 mod attention;
+mod columns;
 mod int8;
 pub(crate) mod math;
 mod pack;
 mod pairs;
 pub(crate) mod short;
 
+use adapted::{AdaptedEncode, AdaptedRows};
 use math::{Act, Attention, LayerNorm};
 use short::{shares, PackedInput, PackedWeight};
 
@@ -148,7 +152,7 @@ fn load_norm(file: &StFile, name: &str, h: usize) -> Result<Vec<f32>> {
 }
 
 fn load_linear(file: &StFile, name: &str, rows: usize, cols: usize, scratch: &mut Vec<u8>, quant: WeightQuant) -> Result<PackedWeight> {
-    if rows % 8 != 0 {
+    if !rows.is_multiple_of(8) {
         bail!("{name}: output dim {rows} must be a multiple of 8");
     }
     if let Some((r, c)) = file.bf16_matrix_into(name, scratch)? {
@@ -172,7 +176,7 @@ fn load_wi_split(
     scratch: &mut Vec<u8>,
     quant: WeightQuant,
 ) -> Result<(PackedWeight, PackedWeight)> {
-    if inter % 8 != 0 {
+    if !inter.is_multiple_of(8) {
         bail!("{name}: intermediate dim {inter} must be a multiple of 8");
     }
     if let Some((r, c)) = file.bf16_matrix_into(name, scratch)? {
@@ -335,6 +339,91 @@ impl Granite {
         }))
     }
 
+    /// Scores a ragged batch of unpadded `[CLS] q [SEP] m [SEP]` token-id sequences using the
+    /// shared base weights plus runtime LoRA deltas from `adapter` (never mutating `self`).
+    /// Returns calibrated answerability probabilities in `[0.0, 1.0]`.
+    /// Validates that `adapter` matches this loaded Granite model's dimensions and depth.
+    pub(crate) fn validate_adapter(&self, adapter: &SecondStageAdapter) -> Result<()> {
+        let h = self.hidden();
+        let Some(first) = self.layers.first() else {
+            bail!("a model without layers");
+        };
+        let inter = first.wi_act.outputs();
+        if adapter.hidden != h || adapter.intermediate != inter {
+            bail!(
+                "adapter dims ({}, {}) disagree with granite ({h}, {inter})",
+                adapter.hidden,
+                adapter.intermediate
+            );
+        }
+        let end_layer = adapter
+            .first_layer
+            .checked_add(adapter.num_layers)
+            .ok_or_else(|| candle_core::Error::Msg("adapter layer range overflow".into()))?;
+        if end_layer > self.layers.len() {
+            bail!(
+                "adapter layers {}..{end_layer} exceed model depth {}",
+                adapter.first_layer,
+                self.layers.len()
+            );
+        }
+        if adapter.num_states > self.layers.len() {
+            bail!(
+                "adapter num_states {} exceeds model depth {}",
+                adapter.num_states,
+                self.layers.len()
+            );
+        }
+        Ok(())
+    }
+
+    pub(crate) fn score_batch_with_adapter(
+        self: &Arc<Self>,
+        seqs: &[&[u32]],
+        adapter: &Arc<SecondStageAdapter>,
+        crew: &Crew,
+    ) -> Result<Vec<f32>> {
+        if seqs.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.validate_adapter(adapter)?;
+        let h = self.hidden();
+        let first = &self.layers[0];
+        let mut spans: Vec<Range<usize>> = Vec::with_capacity(seqs.len());
+        let mut flat_ids: Vec<u32> = Vec::new();
+        for &seq in seqs {
+            let s = seq.len();
+            if s == 0 || s > self.max_len {
+                bail!("sequence of {s} tokens outside 1..={}", self.max_len);
+            }
+            spans.push(flat_ids.len()..flat_ids.len() + s);
+            flat_ids.extend_from_slice(seq);
+        }
+        let mut x = Vec::with_capacity(flat_ids.len() * h);
+        self.tok_emb.rows_f32(TOK_EMB, &flat_ids, &mut Vec::new(), &mut x)?;
+        layer_norm(&mut x, &self.emb_norm, self.norm_eps);
+        let lora_mid = adapter
+            .layer(0)
+            .and_then(|a| a.wqkv.as_ref())
+            .map(|wqkv| wqkv.project_a(&x, flat_ids.len()))
+            .unwrap_or_default();
+        let state = AdaptedRows {
+            input: first.wqkv.packed(&x, flat_ids.len()),
+            lora_mid,
+            count: flat_ids.len(),
+            x,
+            cls_states: Arc::new(vec![Vec::with_capacity(adapter.num_states * h); spans.len()]),
+        };
+        let encode = AdaptedEncode {
+            model: self.clone(),
+            adapter: adapter.clone(),
+            spans,
+        };
+        Ok(crew.run(encode, state, |last| {
+            last.cls_states.iter().map(|states| adapter.score_states(states)).collect()
+        }))
+    }
+
     fn hidden(&self) -> usize {
         self.emb_norm.len()
     }
@@ -493,7 +582,7 @@ impl Pass for Encode {
         let share = shares(self.total, of).swap_remove(part);
         let rows = &s.x[share.start * h..share.end * h];
         let queries = self.queries(&share);
-        if step % 2 == 0 {
+        if step.is_multiple_of(2) {
             let positions = queries.iter().flat_map(|(span, own)| own.start - span.start..own.end - span.start);
             return m.project(l, rows, positions);
         }
@@ -504,7 +593,7 @@ impl Pass for Encode {
 
     fn next(&self, step: usize, s: &Rows, parts: Vec<Vec<f32>>) -> Rows {
         let rows = parts.concat();
-        if step % 2 == 0 {
+        if step.is_multiple_of(2) {
             let x = s.x.clone();
             return Rows { x, qkv: rows };
         }

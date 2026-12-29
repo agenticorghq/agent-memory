@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use crate::model::enums::Kind;
 use crate::model::lexical::{bm25, row_frequencies, LexIndex, LexStats};
 use crate::read::lexical::{query_terms, LexResult};
-use crate::read::{privacy::Privacy, trace};
+use crate::read::{missing, privacy::Privacy, trace};
 use crate::storage::*;
 
 const HISTORY_SCAN: u32 = 4096;
@@ -71,12 +71,7 @@ pub(super) fn search(
         .collect();
     hits.sort_by(|(a, x), (b, y)| y.total_cmp(x).then(a.rid.cmp(&b.rid)));
     hits.truncate(limit);
-    let unmatched = terms
-        .into_iter()
-        .zip(docs)
-        .filter(|(_, n)| *n == 0)
-        .map(|(t, _)| t.written)
-        .collect();
+    let unmatched = missing::words(query, terms.iter().zip(docs).filter(|(_, n)| *n == 0).map(|(t, _)| t));
     Ok(LexResult { hits, unmatched, windowed })
 }
 

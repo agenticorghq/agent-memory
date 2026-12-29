@@ -1,0 +1,1530 @@
+[
+  {
+    "name": "Kenji Takahashi",
+    "bridge": "Maren Solberg",
+    "sessions": [
+      "kelp-transect-notes",
+      "boat-gear-log",
+      "harbor-admin",
+      "survey-debrief"
+    ],
+    "towns": [
+      "Tofino",
+      "Ucluelet"
+    ],
+    "address": [
+      "Kenji Takahashi keeps his home base in Tofino, a short walk from the government wharf.",
+      "On {date}, Kenji Takahashi relocated his residence to Ucluelet after taking a year-round lease near the inlet."
+    ],
+    "ask_address": "Where does Kenji Takahashi live?",
+    "choices": [
+      "At the start of the season, Kenji Takahashi logged all frond-density counts on waterproof paper slates.",
+      "Kenji Takahashi retired his paper slates altogether and switched to entering frond-density counts straight into a ruggedized tablet.",
+      "Kenji Takahashi always launches his skiff before seven in the morning so the swell stays low over the outer reef."
+    ],
+    "ask_choice": "What medium does Kenji Takahashi use to record frond-density counts?",
+    "ask_compatible": "What time of day does Kenji Takahashi prefer to take his skiff out?",
+    "routine": "Kenji Takahashi wears a bright orange drysuit patched at both knees with black neoprene.",
+    "ask_routine": "What color is Kenji Takahashi's drysuit?",
+    "hop": [
+      "Marine mechanic Maren Solberg handles every engine service for Kenji Takahashi's skiff.",
+      "Maren Solberg keeps her repair bay behind the old cannery slipway on Cedar Road."
+    ],
+    "ask_hop": "Where is the workshop of the mechanic who services Kenji Takahashi's skiff?",
+    "timeline_days": [
+      7,
+      12
+    ],
+    "timeline": [
+      "On {date}, Kenji Takahashi deployed three temperature loggers along the outer bull-kelp canopy.",
+      "Kenji Takahashi retrieved the full set of outer-canopy temperature loggers on {date} after a stretch of cold upwelling."
+    ],
+    "ask_timeline": [
+      "Did Kenji Takahashi deploy the outer-canopy temperature loggers before or after retrieving them?",
+      "How many days passed between Kenji Takahashi deploying the outer-canopy temperature loggers and pulling them back up?",
+      "What fieldwork did Kenji Takahashi complete yesterday?"
+    ],
+    "ambiguity": [
+      "Kenji Takahashi keeps a four-meter inflatable tender chained to the north dock for shallow-water cove runs.",
+      "Kenji Takahashi owns a six-meter aluminum hull craft moored at Slip 14 for open-water kelp transects."
+    ],
+    "ask_ambiguity": "How long is Kenji Takahashi's vessel?",
+    "conflict": [
+      "According to the provincial grant registry, Kenji Takahashi's current kelp-monitoring permit expires on November 15.",
+      "The fisheries office emailed a summary stating that Kenji Takahashi's kelp-monitoring permit remains valid only until October 31."
+    ],
+    "ask_conflict": "When does Kenji Takahashi's kelp-monitoring permit expire?",
+    "missing": [
+      {
+        "text": "Kenji Takahashi had the outboard propeller replaced after grazing a submerged boulder near the headland.",
+        "about": [
+          "Kenji Takahashi",
+          "outboard propeller replacement"
+        ],
+        "query": "How much did Kenji Takahashi pay to replace the damaged outboard propeller?"
+      },
+      {
+        "text": "Kenji Takahashi anchored a sediment trap beneath the giant-kelp stand at Otter Point.",
+        "about": [
+          "Kenji Takahashi",
+          "Otter Point sediment trap"
+        ],
+        "query": "At what depth did Kenji Takahashi set the sediment trap at Otter Point?"
+      },
+      {
+        "text": "Kenji Takahashi took a graduate volunteer aboard during the low-tide sea-urchin count.",
+        "about": [
+          "Kenji Takahashi",
+          "graduate volunteer"
+        ],
+        "query": "Who was the graduate volunteer who accompanied Kenji Takahashi on the sea-urchin count?"
+      },
+      {
+        "text": "Kenji Takahashi renewed the VHF marine radio license for his shore station last month.",
+        "about": [
+          "Kenji Takahashi",
+          "VHF radio license"
+        ],
+        "query": "What call sign is assigned to Kenji Takahashi's VHF shore station?"
+      },
+      {
+        "text": "Kenji Takahashi borrowed an underwater camera housing from the coastal lab to photograph holdfast erosion.",
+        "about": [
+          "Kenji Takahashi",
+          "underwater camera housing"
+        ],
+        "query": "Which brand of underwater camera housing did Kenji Takahashi borrow from the coastal lab?"
+      },
+      {
+        "text": "Kenji Takahashi submitted a draft report on sea-star wasting to the regional marine council.",
+        "about": [
+          "Kenji Takahashi",
+          "sea-star wasting report"
+        ],
+        "query": "On what date did Kenji Takahashi send his sea-star wasting draft to the regional marine council?"
+      },
+      {
+        "text": "Kenji Takahashi collected blade-tissue samples from the sheltered bay for nitrogen analysis.",
+        "about": [
+          "Kenji Takahashi",
+          "blade-tissue samples"
+        ],
+        "query": "How many blade-tissue samples did Kenji Takahashi gather from the sheltered bay?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What is Kenji Takahashi's emergency satellite phone number?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Has Kenji Takahashi ever taken evening classes in calligraphy?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which university awarded Kenji Takahashi his master's degree in marine biology?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Kenji Takahashi stores his frozen plankton vials in the upright freezer at the harbor lab's annex.",
+        "ask": {
+          "en": "Where does Kenji Takahashi keep his frozen plankton vials?",
+          "es": "¿Dónde guarda Kenji Takahashi sus frascos de plancton congelado?",
+          "pt": "Onde Kenji Takahashi guarda seus frascos de plâncton congelado?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Kenji Takahashi sends monthly salinity readings to an oceanographic database run out of Victoria.",
+        "ask": {
+          "en": "How long has Kenji Takahashi been contributing salinity readings to the Victoria database?",
+          "es": "¿Desde cuándo envía Kenji Takahashi lecturas de salinidad a la base de datos de Victoria?",
+          "pt": "Há quanto tempo Kenji Takahashi envia medições de salinidade para o banco de dados de Victoria?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para medir la visibilidad bajo el agua, Kenji Takahashi sigue usando un disco de Secchi pintado a mano con franjas blancas y negras.",
+        "ask": {
+          "en": "What instrument does Kenji Takahashi use to check underwater visibility?",
+          "es": "¿Qué instrumento usa Kenji Takahashi para medir la visibilidad bajo el agua?",
+          "pt": "Que instrumento Kenji Takahashi usa para medir a visibilidade debaixo d'água?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Kenji Takahashi encargó un juego nuevo de pesas de plomo para las líneas de muestreo antes de las mareas vivas.",
+        "ask": {
+          "en": "Which supplier did Kenji Takahashi order the new lead weights from?",
+          "es": "¿A qué proveedor le encargó Kenji Takahashi el juego nuevo de pesas de plomo?",
+          "pt": "De qual fornecedor Kenji Takahashi encomendou o novo jogo de pesos de chumbo?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Toda sexta-feira à tarde, Kenji Takahashi revisa as anotações de maré junto com a equipe da estação costeira.",
+        "ask": {
+          "en": "When does Kenji Takahashi go over the tide notes with the coastal station team?",
+          "es": "¿Cuándo revisa Kenji Takahashi las notas de marea con el equipo de la estación costera?",
+          "pt": "Quando Kenji Takahashi revisa as anotações de maré com a equipe da estação costeira?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Kenji Takahashi sempre leva uma garrafa térmica de chá verde torrado quando sai para o mar aberto.",
+        "ask": {
+          "en": "What drink does Kenji Takahashi bring in his thermos on open-water trips?",
+          "es": "¿Qué bebida lleva Kenji Takahashi en su termo cuando sale a mar abierto?",
+          "pt": "O que Kenji Takahashi costuma levar na garrafa térmica quando sai para o mar aberto?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Bettina Lindholm",
+    "bridge": "Tomasz Zielinski",
+    "sessions": [
+      "bench-intake",
+      "escapement-notes",
+      "guild-correspondence",
+      "atelier-inventory"
+    ],
+    "towns": [
+      "Basel",
+      "Lucerne"
+    ],
+    "address": [
+      "Bettina Lindholm's flat is situated in Basel, two streets uphill from the riverfront.",
+      "Bettina Lindholm shifted her household to Lucerne on {date} so she could be closer to her sister's family."
+    ],
+    "ask_address": "In which city is Bettina Lindholm's home?",
+    "choices": [
+      "For years, Bettina Lindholm cleaned disassembled brass gears by hand in warm soapy baths.",
+      "Bettina Lindholm gave up manual scrubbing for good and moved all brass gear cleaning into a heated ultrasonic tank.",
+      "Bettina Lindholm refuses to work under fluorescent tubes and relies exclusively on a north-facing window and a halogen bench lamp."
+    ],
+    "ask_choice": "How does Bettina Lindholm clean disassembled brass gears?",
+    "ask_compatible": "What lighting setup does Bettina Lindholm insist on at her workbench?",
+    "routine": "A mahogany wall regulator built in 1894 hangs above Bettina Lindholm's lathe.",
+    "ask_routine": "What kind of clock hangs above Bettina Lindholm's lathe?",
+    "hop": [
+      "Whenever a pocket watch needs a hand-blown mineral crystal, Bettina Lindholm sends the bezel to glasscutter Tomasz Zielinski.",
+      "Tomasz Zielinski operates a small cutting studio in the courtyard behind Saint Anne's Arcade."
+    ],
+    "ask_hop": "Where is the studio of the glasscutter who makes custom crystals for Bettina Lindholm?",
+    "timeline_days": [
+      6,
+      11
+    ],
+    "timeline": [
+      "On {date}, Bettina Lindholm dismantled an heirloom railway chronometer to inspect its cracked hairspring.",
+      "Bettina Lindholm completed the hairspring replacement and timed the heirloom railway chronometer across five positions on {date}."
+    ],
+    "ask_timeline": [
+      "Which came first: Bettina Lindholm dismantling the railway chronometer or timing it across five positions?",
+      "How much time separated Bettina Lindholm's teardown of the railway chronometer from its five-position timing?",
+      "What repair job did Bettina Lindholm wrap up yesterday?"
+    ],
+    "ambiguity": [
+      "Bettina Lindholm inherited her grandfather's silver open-face pocket watch, which she keeps in a velvet-lined drawer.",
+      "Bettina Lindholm wears a rose-gold hunting-case pocket watch on a braided leather fob during guild meetings."
+    ],
+    "ask_ambiguity": "What metal is Bettina Lindholm's personal pocket watch made of?",
+    "conflict": [
+      "The horological guild directory lists Bettina Lindholm as having opened her independent workshop in 2014.",
+      "A local newspaper profile claimed that Bettina Lindholm founded her independent workshop in 2016."
+    ],
+    "ask_conflict": "In what year did Bettina Lindholm open her independent workshop?",
+    "missing": [
+      {
+        "text": "Bettina Lindholm quoted a customer for a full overhaul of a French carriage clock with a dead escapement.",
+        "about": [
+          "Bettina Lindholm",
+          "carriage clock overhaul"
+        ],
+        "query": "How much did Bettina Lindholm charge for overhauling the French carriage clock?"
+      },
+      {
+        "text": "Bettina Lindholm ordered a replacement brass pendulum bob for a tall-case hallway clock.",
+        "about": [
+          "Bettina Lindholm",
+          "brass pendulum bob"
+        ],
+        "query": "What is the weight of the replacement pendulum bob Bettina Lindholm ordered?"
+      },
+      {
+        "text": "Bettina Lindholm hired a part-time apprentice to help sort vintage mainsprings on Saturdays.",
+        "about": [
+          "Bettina Lindholm",
+          "part-time apprentice"
+        ],
+        "query": "What is the name of the apprentice helping Bettina Lindholm on Saturdays?"
+      },
+      {
+        "text": "Bettina Lindholm bought a second-hand staking set at an estate auction to press jewel bearings.",
+        "about": [
+          "Bettina Lindholm",
+          "staking set"
+        ],
+        "query": "Which manufacturer made the second-hand staking set Bettina Lindholm bought?"
+      },
+      {
+        "text": "Bettina Lindholm kept a chiming mantel clock on her test shelf until its strike train stopped lagging.",
+        "about": [
+          "Bettina Lindholm",
+          "chiming mantel clock"
+        ],
+        "query": "How many days did Bettina Lindholm keep the chiming mantel clock on her test shelf?"
+      },
+      {
+        "text": "Bettina Lindholm rents a basement storage locker for oversized clock cases waiting on veneer work.",
+        "about": [
+          "Bettina Lindholm",
+          "basement storage locker"
+        ],
+        "query": "On which street is the basement storage locker Bettina Lindholm rents?"
+      },
+      {
+        "text": "Bettina Lindholm catalogs her spare balance staffs inside tiny glass vials arranged by caliber.",
+        "about": [
+          "Bettina Lindholm",
+          "spare balance staffs"
+        ],
+        "query": "How many glass vials of spare balance staffs does Bettina Lindholm keep?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Does Bettina Lindholm speak Italian?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How does Bettina Lindholm commute to her workshop each day?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which insurer underwrites the theft policy for Bettina Lindholm's workshop?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Bettina Lindholm lubricates escapement pallets with a synthetic oil bottled in Geneva rather than traditional neat's-foot oil.",
+        "ask": {
+          "en": "What kind of oil does Bettina Lindholm put on escapement pallets?",
+          "es": "¿Qué tipo de aceite aplica Bettina Lindholm en las paletas del escape?",
+          "pt": "Que tipo de óleo usa Bettina Lindholm nas palhetas do escape?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Bettina Lindholm keeps a waiting list for grandfather-clock house calls because her calendar fills up quickly.",
+        "ask": {
+          "en": "How many clients are currently on Bettina Lindholm's waiting list for grandfather-clock house calls?",
+          "es": "¿Cuántos clientes tiene Bettina Lindholm en la lista de espera para revisar relojes de pie a domicilio?",
+          "pt": "Quantos clientes estão na lista de espera de Bettina Lindholm para visitas de reparação de relógios de pé?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Los miércoles por la tarde, Bettina Lindholm cierra el taller al público para dedicarse en silencio a fabricar piñones en el torno.",
+        "ask": {
+          "en": "Why does Bettina Lindholm close her workshop to walk-ins on Wednesday afternoons?",
+          "es": "¿Por qué cierra Bettina Lindholm el taller al público los miércoles por la tarde?",
+          "pt": "Porque é que Bettina Lindholm fecha a oficina ao público às quartas-feiras à tarde?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Bettina Lindholm guarda sus limas de precisión suizas en un estuche enrollable de lona verde oliva.",
+        "ask": {
+          "en": "How does Bettina Lindholm store her Swiss precision files?",
+          "es": "¿Dónde guarda Bettina Lindholm sus limas de precisión suizas?",
+          "pt": "Onde é que Bettina Lindholm guarda as suas limas de precisão suíças?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Para verificar a marcha dos relógios de bolso antigos, Bettina Lindholm utiliza uma lupa de relojoeiro de aumento dez com aro de latão.",
+        "ask": {
+          "en": "What magnification is the watchmaker's loupe Bettina Lindholm uses for inspecting antique pocket watches?",
+          "es": "¿De cuántos aumentos es la lupa de relojero que emplea Bettina Lindholm para revisar relojes de bolsillo antiguos?",
+          "pt": "De quantos aumentos é a lupa de relojoeiro que Bettina Lindholm usa para examinar relógios de bolso antigos?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Bettina Lindholm encomendou um lote de ponteiros azulados a fogo para restaurar mostradores esmaltados do século XIX.",
+        "ask": {
+          "en": "When is Bettina Lindholm expecting the batch of heat-blued hands to arrive?",
+          "es": "¿Cuándo espera Bettina Lindholm que llegue el lote de agujas azuladas al fuego?",
+          "pt": "Quando é que Bettina Lindholm espera receber o lote de ponteiros azulados a fogo?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Darius Okafor",
+    "bridge": "Camila Paredes",
+    "sessions": [
+      "mainstage-patch",
+      "rigging-call",
+      "soundcheck-log",
+      "rain-plan"
+    ],
+    "towns": [
+      "Bristol",
+      "Cardiff"
+    ],
+    "address": [
+      "Darius Okafor rents a terraced house in Bristol when he is off the summer festival circuit.",
+      "Darius Okafor packed up and moved to Cardiff on {date} to split a flat near the bay."
+    ],
+    "ask_address": "Where does Darius Okafor live?",
+    "choices": [
+      "Early in the tour, Darius Okafor distributed printed laminated run-of-show sheets to every stagehand.",
+      "Darius Okafor dropped printed run-of-show sheets completely and switched the crew over to live cue timelines synced on shared phones.",
+      "Darius Okafor always runs a fifteen-minute silent line-check before opening the gates to the crowd."
+    ],
+    "ask_choice": "How does Darius Okafor share the run-of-show schedule with stagehands?",
+    "ask_compatible": "What check does Darius Okafor insist on doing before festival gates open?",
+    "routine": "Darius Okafor clips a brass whistle to his radio harness for getting the attention of forklift drivers during load-in.",
+    "ask_routine": "What does Darius Okafor keep clipped to his radio harness for signaling forklift drivers?",
+    "hop": [
+      "Lighting programmer Camila Paredes runs the front-of-house console on every outdoor stage Darius Okafor manages.",
+      "Camila Paredes insists on using a custom trackball mouse rather than a touchpad at the lighting desk."
+    ],
+    "ask_hop": "What pointing device does the lighting programmer for Darius Okafor's outdoor stages prefer at the console?",
+    "timeline_days": [
+      8,
+      13
+    ],
+    "timeline": [
+      "On {date}, Darius Okafor supervised the truss erection and main PA hang on the Meadow Stage.",
+      "Darius Okafor signed off on the full lighting and audio strike for the Meadow Stage on {date} after the closing encore."
+    ],
+    "ask_timeline": [
+      "Was the Meadow Stage PA hang supervised by Darius Okafor before or after the stage strike?",
+      "How many days elapsed between Darius Okafor overseeing the Meadow Stage rigging and signing off on the strike?",
+      "What milestone did Darius Okafor sign off on yesterday?"
+    ],
+    "ambiguity": [
+      "Darius Okafor keeps an open channel-two walkie-talkie dedicated strictly to the lighting riggers up on the towers.",
+      "Darius Okafor monitors a separate channel-five walkie-talkie reserved for security guards at the artist compound gate."
+    ],
+    "ask_ambiguity": "Which radio channel does Darius Okafor monitor on his walkie-talkie?",
+    "conflict": [
+      "The festival promoter's memo notes that Darius Okafor has a strict 11:00 PM sound-curfew deadline from the county council.",
+      "The noise-monitoring contractor's log states that Darius Okafor's sound curfew is 10:30 PM under the event permit."
+    ],
+    "ask_conflict": "What time is Darius Okafor's sound curfew?",
+    "missing": [
+      {
+        "text": "Darius Okafor positioned two backup diesel generators behind the acoustic baffle wall.",
+        "about": [
+          "Darius Okafor",
+          "backup diesel generators"
+        ],
+        "query": "What is the kilowatt output of the backup diesel generators Darius Okafor placed behind the baffle wall?"
+      },
+      {
+        "text": "Darius Okafor arranged emergency tarps and ballast blocks when gale warnings hit the forecast.",
+        "about": [
+          "Darius Okafor",
+          "emergency tarps and ballast"
+        ],
+        "query": "How much did the emergency tarps and ballast blocks cost Darius Okafor's production budget?"
+      },
+      {
+        "text": "Darius Okafor met with the headlining band's tour manager to settle the pyro clearance zone.",
+        "about": [
+          "Darius Okafor",
+          "headliner tour manager"
+        ],
+        "query": "Who is the headlining band's tour manager that Darius Okafor met with?"
+      },
+      {
+        "text": "Darius Okafor had extra cable ramps laid across the gravel path between the stage and the mixing tent.",
+        "about": [
+          "Darius Okafor",
+          "cable ramps"
+        ],
+        "query": "How many cable ramps did Darius Okafor have laid between the stage and the mixing tent?"
+      },
+      {
+        "text": "Darius Okafor scheduled a morning safety briefing for the local stagehands before truck unloading.",
+        "about": [
+          "Darius Okafor",
+          "morning safety briefing"
+        ],
+        "query": "At what exact time did Darius Okafor hold the morning safety briefing?"
+      },
+      {
+        "text": "Darius Okafor drives a dented silver utility van packed with spare XLR looms and gaffer tape.",
+        "about": [
+          "Darius Okafor",
+          "silver utility van"
+        ],
+        "query": "What is the license plate number of Darius Okafor's silver utility van?"
+      },
+      {
+        "text": "Darius Okafor brought his own pair of custom-molded earplugs for standing beside the subwoofer stacks.",
+        "about": [
+          "Darius Okafor",
+          "custom-molded earplugs"
+        ],
+        "query": "Which company made Darius Okafor's custom-molded earplugs?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How many years has Darius Okafor worked as a festival stage manager?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Does Darius Okafor play any musical instruments himself?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which hotel is Darius Okafor staying at during the autumn indoor tour?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Darius Okafor labels every stage-left monitor wedge with neon pink tape so the deck crew can spot them in the dark.",
+        "ask": {
+          "en": "What color tape does Darius Okafor put on stage-left monitor wedges?",
+          "es": "¿De qué color es la cinta con la que Darius Okafor marca los monitores del lado izquierdo del escenario?",
+          "pt": "De que cor é a fita que Darius Okafor coloca nos monitores do lado esquerdo do palco?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "After every wet festival weekend, Darius Okafor dries his rain boots by stuffing them with old newspapers.",
+        "ask": {
+          "en": "How does Darius Okafor dry out his rain boots after a muddy festival?",
+          "es": "¿Cómo seca Darius Okafor sus botas de lluvia después de un festival con barro?",
+          "pt": "Como Darius Okafor seca suas botas de chuva depois de um festival chuvoso?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Antes de que suba la banda principal, Darius Okafor siempre pide una jarra de té de jengibre bien caliente para la cabina de producción.",
+        "ask": {
+          "en": "What hot drink does Darius Okafor request for the production booth before the headliner goes on?",
+          "es": "¿Qué bebida caliente pide Darius Okafor para la cabina de producción antes de que salga la banda principal?",
+          "pt": "Que bebida quente Darius Okafor pede para a cabine de produção antes da atração principal subir ao palco?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Darius Okafor mandó a calibrar el medidor de decibeles que usa en la carpa de sonido antes de arrancar la gira de verano.",
+        "ask": {
+          "en": "Which lab calibrated Darius Okafor's decibel meter before the summer tour?",
+          "es": "¿En qué laboratorio mandó a calibrar Darius Okafor el medidor de decibeles antes de la gira de verano?",
+          "pt": "Em qual laboratório Darius Okafor mandou calibrar o decibelímetro antes da turnê de verão?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Darius Okafor guarda as chaves mestras dos geradores num mosquetão preso ao bolso interno da jaqueta impermeável.",
+        "ask": {
+          "en": "Where does Darius Okafor keep the master keys for the generators?",
+          "es": "¿Dónde guarda Darius Okafor las llaves maestras de los generadores?",
+          "pt": "Onde Darius Okafor guarda as chaves mestras dos geradores?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Darius Okafor reservou um caminhão extra de iluminação cênica para o palco secundário no último dia do festival.",
+        "ask": {
+          "en": "Which rental company supplied the extra lighting truck Darius Okafor booked for the second stage?",
+          "es": "¿Qué empresa de alquiler proveyó el camión extra de iluminación que reservó Darius Okafor para el escenario secundario?",
+          "pt": "Qual locadora forneceu o caminhão extra de iluminação que Darius Okafor reservou para o palco secundário?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Nadia Kowalski",
+    "bridge": "Gideon Mensah",
+    "sessions": [
+      "orchard-blight-check",
+      "silo-moisture-audit",
+      "county-route-plan",
+      "lab-dispatch"
+    ],
+    "towns": [
+      "Walla Walla",
+      "Yakima"
+    ],
+    "address": [
+      "Nadia Kowalski has a small bungalow in Walla Walla near the fairgrounds.",
+      "Following a district reassignment on {date}, Nadia Kowalski moved to Yakima."
+    ],
+    "ask_address": "What town does Nadia Kowalski live in?",
+    "choices": [
+      "Until recently, Nadia Kowalski mailed paper grain-grading certificates back to the county office at the end of each week.",
+      "Nadia Kowalski phased out paper certificates completely and now uploads digitally signed grain-grading forms from her truck.",
+      "Nadia Kowalski always disinfects her boots with a bleach spray between orchard visits to stop fire blight from spreading."
+    ],
+    "ask_choice": "How does Nadia Kowalski submit grain-grading certificates to the county office?",
+    "ask_compatible": "What precaution does Nadia Kowalski take between orchard visits to avoid spreading fire blight?",
+    "routine": "Nadia Kowalski carries a brass-tipped probe rod in the bed of her pickup for drawing deep corn samples.",
+    "ask_routine": "What tool does Nadia Kowalski keep in her pickup bed for taking deep corn samples?",
+    "hop": [
+      "Nadia Kowalski sends all suspect apple-leaf clippings to plant pathologist Gideon Mensah for fungal testing.",
+      "Gideon Mensah works out of the state extension greenhouse on Sycamore Lane."
+    ],
+    "ask_hop": "Where is the lab of the plant pathologist who tests Nadia Kowalski's apple-leaf clippings?",
+    "timeline_days": [
+      7,
+      13
+    ],
+    "timeline": [
+      "On {date}, Nadia Kowalski quarantined three storage bins at the Red Creek grain elevator after finding weevil larvae.",
+      "Nadia Kowalski cleared the Red Creek grain elevator bins for shipment on {date} following fumigation and a clean follow-up sieve."
+    ],
+    "ask_timeline": [
+      "Did Nadia Kowalski quarantine the Red Creek grain bins before or after clearing them for shipment?",
+      "How many days lay between Nadia Kowalski quarantining the Red Creek bins and releasing them for shipment?",
+      "Which inspection clearance did Nadia Kowalski issue yesterday?"
+    ],
+    "ambiguity": [
+      "Nadia Kowalski conducts quarterly moisture audits at the Valley Co-op wheat silo on Route 9.",
+      "Nadia Kowalski also inspects the Hilltop Growers barley silo on County Road 14 every quarter."
+    ],
+    "ask_ambiguity": "Which grain silo does Nadia Kowalski audit every quarter?",
+    "conflict": [
+      "The state fleet log shows Nadia Kowalski's county pickup truck has 94,200 miles on the odometer.",
+      "The mechanic's oil-change receipt recorded 98,600 miles on Nadia Kowalski's county pickup truck the very same week."
+    ],
+    "ask_conflict": "What is the mileage on Nadia Kowalski's county pickup truck?",
+    "missing": [
+      {
+        "text": "Nadia Kowalski tested the moisture content of freshly harvested winter wheat at Mercer Farm.",
+        "about": [
+          "Nadia Kowalski",
+          "Mercer Farm winter wheat"
+        ],
+        "query": "What moisture percentage did Nadia Kowalski measure in the Mercer Farm winter wheat?"
+      },
+      {
+        "text": "Nadia Kowalski issued a citation to an orchard packinghouse for mislabeled pesticide records.",
+        "about": [
+          "Nadia Kowalski",
+          "packinghouse citation"
+        ],
+        "query": "What was the dollar amount of the fine for the citation Nadia Kowalski issued to the packinghouse?"
+      },
+      {
+        "text": "Nadia Kowalski rode along with a newly hired county trainee during the cherry-fruit-fly trap checks.",
+        "about": [
+          "Nadia Kowalski",
+          "county trainee"
+        ],
+        "query": "What is the name of the county trainee who rode with Nadia Kowalski?"
+      },
+      {
+        "text": "Nadia Kowalski hung yellow sticky traps along the perimeter of the pear orchard.",
+        "about": [
+          "Nadia Kowalski",
+          "yellow sticky traps"
+        ],
+        "query": "How many yellow sticky traps did Nadia Kowalski put up around the pear orchard?"
+      },
+      {
+        "text": "Nadia Kowalski renewed her state pesticide-applicator credential earlier this year.",
+        "about": [
+          "Nadia Kowalski",
+          "pesticide-applicator credential"
+        ],
+        "query": "On what date did Nadia Kowalski renew her pesticide-applicator credential?"
+      },
+      {
+        "text": "Nadia Kowalski checked the cold-storage room at Sunrise Orchards for controlled-atmosphere compliance.",
+        "about": [
+          "Nadia Kowalski",
+          "Sunrise Orchards cold-storage room"
+        ],
+        "query": "Did the cold-storage room at Sunrise Orchards pass Nadia Kowalski's controlled-atmosphere compliance check?"
+      },
+      {
+        "text": "Nadia Kowalski calibrated her handheld refractometer before checking sugar levels in late-season peaches.",
+        "about": [
+          "Nadia Kowalski",
+          "handheld refractometer"
+        ],
+        "query": "What model of handheld refractometer does Nadia Kowalski use?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What is Nadia Kowalski's county office email address?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Does Nadia Kowalski own a dog?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Who is Nadia Kowalski's direct supervisor at the department of agriculture?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Nadia Kowalski packs a cedar-lined sample box behind the passenger seat to keep soil cores upright on gravel roads.",
+        "ask": {
+          "en": "What does Nadia Kowalski use to keep soil cores upright in her truck?",
+          "es": "¿Qué usa Nadia Kowalski para mantener derechas las muestras de suelo en la camioneta?",
+          "pt": "O que é que Nadia Kowalski usa para manter as amostras de solo direitas na carrinha?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Nadia Kowalski filed a grant request for an infrared grain analyzer to speed up protein checks at harvest.",
+        "ask": {
+          "en": "Was Nadia Kowalski's grant request for an infrared grain analyzer approved?",
+          "es": "¿Le aprobaron a Nadia Kowalski la solicitud de fondos para el analizador infrarrojo de granos?",
+          "pt": "Foi aprovado o pedido de subsídio de Nadia Kowalski para o analisador infravermelho de grãos?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Todos los lunes a primera hora, Nadia Kowalski revisa las trampas de feromonas en los cultivos de manzana del valle sur.",
+        "ask": {
+          "en": "When does Nadia Kowalski check the pheromone traps in the south-valley apple orchards?",
+          "es": "¿Cuándo revisa Nadia Kowalski las trampas de feromonas en los manzanos del valle sur?",
+          "pt": "Quando é que Nadia Kowalski verifica as armadilhas de feromonas nos pomares de macieiras do vale sul?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Nadia Kowalski recibió una caja de bolsas herméticas nuevas para enviar muestras de cebada al laboratorio regional.",
+        "ask": {
+          "en": "How many airtight sample bags were in the box Nadia Kowalski received?",
+          "es": "¿Cuántas bolsas herméticas venían en la caja que recibió Nadia Kowalski?",
+          "pt": "Quantos sacos herméticos vinham na caixa que Nadia Kowalski recebeu?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Para anotar rapidamente o estado das colheitas sob chuva, Nadia Kowalski utiliza sempre um lápis de carpinteiro em vez de esferográfica.",
+        "ask": {
+          "en": "What writing tool does Nadia Kowalski use for taking field notes in the rain?",
+          "es": "¿Con qué escribe Nadia Kowalski sus notas de campo cuando llueve?",
+          "pt": "Que material de escrita usa Nadia Kowalski para tirar notas de campo à chuva?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Nadia Kowalski guarda o certificado de calibração da sua balança portátil numa pasta azul dentro do porta-luvas.",
+        "ask": {
+          "en": "Where does Nadia Kowalski keep the calibration certificate for her portable scale?",
+          "es": "¿Dónde guarda Nadia Kowalski el certificado de calibración de su balanza portátil?",
+          "pt": "Onde é que Nadia Kowalski guarda o certificado de calibração da sua balança portátil?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Tomasz Kowalczyk",
+    "bridge": "Claire Beaumont",
+    "sessions": [
+      "folio-intake",
+      "binding-notes",
+      "library-pickup",
+      "bench-audit"
+    ],
+    "towns": [
+      "Norwich",
+      "Exeter"
+    ],
+    "address": [
+      "Tomasz Kowalczyk currently rents a terrace house on the edge of Norwich.",
+      "On {date}, Tomasz Kowalczyk relocated his household to Exeter."
+    ],
+    "ask_address": "Which town does Tomasz Kowalczyk live in?",
+    "choices": [
+      "When sewing signatures on older octavos, Tomasz Kowalczyk used waxed linen thread from a Belfast mill.",
+      "Tomasz Kowalczyk stopped using waxed linen thread altogether and switched to unbleached hemp cord for all signature sewing.",
+      "For endpapers on sixteenth-century folios, Tomasz Kowalczyk always insists on mould-made rag paper."
+    ],
+    "ask_choice": "What thread or cord does Tomasz Kowalczyk sew book signatures with?",
+    "ask_compatible": "What kind of paper does Tomasz Kowalczyk require for endpapers on sixteenth-century folios?",
+    "routine": "Every Thursday morning, Tomasz Kowalczyk sharpens his paring knives on a Belgian coticule stone before touching any calfskin.",
+    "ask_routine": "When does Tomasz Kowalczyk hone his paring knives?",
+    "hop": [
+      "Tomasz Kowalczyk sends his brass finishing tools to Claire Beaumont whenever a fillet wheel needs recutting.",
+      "Claire Beaumont operates a small engraving shop tucked behind the old wool market in Bath."
+    ],
+    "ask_hop": "Where is the engraving shop located that recuts Tomasz Kowalczyk's brass finishing tools?",
+    "timeline_days": [
+      7,
+      12
+    ],
+    "timeline": [
+      "On {date}, Tomasz Kowalczyk collected a water-stained parish register from St. Jude's College Library for rebacking.",
+      "The rebacked parish register was returned to St. Jude's College Library by Tomasz Kowalczyk on {date}."
+    ],
+    "ask_timeline": [
+      "Did Tomasz Kowalczyk pick up the parish register before or after returning it to St. Jude's College Library?",
+      "How many days passed between Tomasz Kowalczyk collecting the parish register and returning it?",
+      "What did Tomasz Kowalczyk do yesterday with the St. Jude's College Library volume?"
+    ],
+    "ambiguity": [
+      "Tomasz Kowalczyk is rebinding a 1794 botanical atlas in dark green goatskin for the County Herbarium.",
+      "Tomasz Kowalczyk is repairing the spine of an 1842 coastal atlas in tan pigskin for the Maritime Archive."
+    ],
+    "ask_ambiguity": "Which leather is Tomasz Kowalczyk using on the atlas he is currently restoring?",
+    "conflict": [
+      "According to the library's acquisition clerk, Tomasz Kowalczyk quoted 640 pounds for the full calfskin restoration of the cathedral psalter.",
+      "The bench ledger sent over by the bookkeeper lists Tomasz Kowalczyk's fee for the cathedral psalter restoration as 780 pounds."
+    ],
+    "ask_conflict": "How much did Tomasz Kowalczyk quote to restore the cathedral psalter?",
+    "missing": [
+      {
+        "text": "Tomasz Kowalczyk built a custom beechwood lying press for his studio last autumn.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "beechwood lying press"
+        ],
+        "query": "How wide is the jaw opening on Tomasz Kowalczyk's beechwood lying press?"
+      },
+      {
+        "text": "Tomasz Kowalczyk keeps a dedicated electric glue pot on the back bench for hide glue.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "electric glue pot"
+        ],
+        "query": "What temperature does Tomasz Kowalczyk keep his hide glue pot set to?"
+      },
+      {
+        "text": "Tomasz Kowalczyk agreed to take on a summer intern from the conservation school.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "summer intern"
+        ],
+        "query": "What is the name of the summer intern working with Tomasz Kowalczyk?"
+      },
+      {
+        "text": "Tomasz Kowalczyk carries specialist transit insurance whenever rare books leave the library vaults.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "transit insurance"
+        ],
+        "query": "Which insurer underwrites Tomasz Kowalczyk's rare-book transit policy?"
+      },
+      {
+        "text": "Tomasz Kowalczyk has been commissioned to make a clamshell box for the Guildhall charter.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "Guildhall charter clamshell box"
+        ],
+        "query": "When is the clamshell box for the Guildhall charter due to be delivered by Tomasz Kowalczyk?"
+      },
+      {
+        "text": "Tomasz Kowalczyk recently ordered a batch of alum-tawed pigskin hides from a tannery in Wales.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "alum-tawed pigskin hides"
+        ],
+        "query": "How many pigskin hides were in Tomasz Kowalczyk's recent order from Wales?"
+      },
+      {
+        "text": "Tomasz Kowalczyk learned traditional gold tooling under a master binder in Kraków.",
+        "about": [
+          "Tomasz Kowalczyk",
+          "gold tooling training"
+        ],
+        "query": "For how many years did Tomasz Kowalczyk train under the master binder in Kraków?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What is Tomasz Kowalczyk's studio phone number?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Why did Tomasz Kowalczyk turn down the Royal Medical Society's binding contract?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What make of board shear does Tomasz Kowalczyk use in his bindery?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Tomasz Kowalczyk stores his rolls of Japanese kozo tissue inside a cedar chest to keep damp away.",
+        "ask": {
+          "en": "Where does Tomasz Kowalczyk keep his Japanese kozo tissue?",
+          "es": "¿Dónde guarda Tomasz Kowalczyk su papel japonés kozo?",
+          "pt": "Onde é que Tomasz Kowalczyk guarda o papel japonês kozo?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Tomasz Kowalczyk bought a second-hand nipping press at a provincial auction earlier this year.",
+        "ask": {
+          "en": "How much did Tomasz Kowalczyk pay for his second-hand nipping press?",
+          "es": "¿Cuánto pagó Tomasz Kowalczyk por su prensa de segunda mano?",
+          "pt": "Quanto pagou Tomasz Kowalczyk pela sua prensa em segunda mão?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para los broches metálicos de los incunables, Tomasz Kowalczyk encarga siempre las piezas a un fundidor de Toledo.",
+        "ask": {
+          "en": "Which city is the metal founder in who supplies Tomasz Kowalczyk with clasps for incunabula?",
+          "es": "¿En qué ciudad está el fundidor que le suministra los broches metálicos a Tomasz Kowalczyk?",
+          "pt": "Em que cidade fica o fundidor que fornece os fechos metálicos a Tomasz Kowalczyk?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Tomasz Kowalczyk nunca emplea cola sintética en libros anteriores a 1850; únicamente usa engrudo de almidón de trigo.",
+        "ask": {
+          "en": "What adhesive does Tomasz Kowalczyk use on books printed before 1850?",
+          "es": "¿Qué adhesivo utiliza Tomasz Kowalczyk en los libros anteriores a 1850?",
+          "pt": "Que adesivo usa Tomasz Kowalczyk nos livros anteriores a 1850?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Aos sábados de manhã, Tomasz Kowalczyk costuma dar uma aula prática de costura copta no centro cultural.",
+        "ask": {
+          "en": "What binding technique does Tomasz Kowalczyk teach on Saturday mornings?",
+          "es": "¿Qué técnica de encuadernación enseña Tomasz Kowalczyk los sábados por la mañana?",
+          "pt": "Que técnica de encadernação ensina Tomasz Kowalczyk aos sábados de manhã?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Tomasz Kowalczyk recebeu um convite da Biblioteca Municipal para expor alguns dos seus restauros no outono.",
+        "ask": {
+          "en": "How many restored volumes will Tomasz Kowalczyk display at the Municipal Library exhibition?",
+          "es": "¿Cuántos volúmenes restaurados expondrá Tomasz Kowalczyk en la Biblioteca Municipal?",
+          "pt": "Quantos volumes restaurados vai Tomasz Kowalczyk expor na Biblioteca Municipal?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Nadia Benali",
+    "bridge": "Henrik Lindholm",
+    "sessions": [
+      "pier-clearance",
+      "tariff-check",
+      "drayage-hold",
+      "bond-review"
+    ],
+    "towns": [
+      "Rotterdam",
+      "Antwerp"
+    ],
+    "address": [
+      "Nadia Benali keeps her flat a short tram ride from the center of Rotterdam.",
+      "Nadia Benali completed her move to Antwerp on {date}."
+    ],
+    "ask_address": "Where does Nadia Benali live?",
+    "choices": [
+      "Nadia Benali used to file all refrigerated container manifests through the PortLink desktop portal.",
+      "After a string of outages, Nadia Benali dropped PortLink for good and now submits every refrigerated manifest via ClearGate EDI.",
+      "Nadia Benali always runs a double tariff-code check on pharmaceutical imports before releasing entry numbers."
+    ],
+    "ask_choice": "Which system does Nadia Benali use to file refrigerated container manifests?",
+    "ask_compatible": "What extra verification step does Nadia Benali insist on for pharmaceutical imports?",
+    "routine": "Nadia Benali drinks strong mint tea from a dented steel thermos during the 5 a.m. vessel-arrival briefing.",
+    "ask_routine": "What does Nadia Benali drink during the early-morning vessel-arrival briefing?",
+    "hop": [
+      "Whenever a refrigerated box gets flagged for phytosanitary inspection, Nadia Benali calls Henrik Lindholm to arrange an emergency cold-chain transfer.",
+      "Henrik Lindholm runs a fleet of twelve reefer trucks out of Terminal 4."
+    ],
+    "ask_hop": "Which terminal do the emergency cold-chain trucks that Nadia Benali calls operate out of?",
+    "timeline_days": [
+      6,
+      10
+    ],
+    "timeline": [
+      "Nadia Benali lodged the pre-arrival customs declaration for the MV Kestrel's cocoa shipment on {date}.",
+      "On {date}, Nadia Benali secured final customs release for the MV Kestrel's cocoa shipment."
+    ],
+    "ask_timeline": [
+      "Which came first for Nadia Benali: filing the pre-arrival declaration or securing final customs release for the MV Kestrel's cocoa?",
+      "How many days separated Nadia Benali's pre-arrival filing from the final release of the cocoa shipment?",
+      "What milestone did Nadia Benali wrap up yesterday on the MV Kestrel cocoa shipment?"
+    ],
+    "ambiguity": [
+      "Nadia Benali is handling a bonded warehouse entry for 40 pallets of olive oil arriving from Izmir.",
+      "Nadia Benali is clearing a direct-consumption entry for 18 pallets of olive oil arriving from Kalamata."
+    ],
+    "ask_ambiguity": "How many pallets are in the olive oil shipment Nadia Benali is clearing?",
+    "conflict": [
+      "The carrier's arrival notice states that Nadia Benali's client owes 3,420 euros in demurrage fees on container MSCU-481920.",
+      "The terminal billing portal reports that the demurrage balance on Nadia Benali's client container MSCU-481920 is 2,890 euros."
+    ],
+    "ask_conflict": "What is the demurrage fee on container MSCU-481920 for Nadia Benali's client?",
+    "missing": [
+      {
+        "text": "Nadia Benali renewed her national customs brokerage license earlier this spring.",
+        "about": [
+          "Nadia Benali",
+          "customs brokerage license"
+        ],
+        "query": "What is Nadia Benali's customs brokerage license number?"
+      },
+      {
+        "text": "Nadia Benali is preparing an export carnet for a shipment of industrial turbines headed to Dakar.",
+        "about": [
+          "Nadia Benali",
+          "industrial turbines shipment"
+        ],
+        "query": "What is the gross weight of the industrial turbines Nadia Benali is clearing for Dakar?"
+      },
+      {
+        "text": "Nadia Benali has a dedicated account officer at the port authority for hazardous cargo.",
+        "about": [
+          "Nadia Benali",
+          "hazardous cargo account officer"
+        ],
+        "query": "Who is Nadia Benali's hazardous cargo account officer at the port authority?"
+      },
+      {
+        "text": "Nadia Benali charges a flat per-container handling fee for regular textile importers.",
+        "about": [
+          "Nadia Benali",
+          "textile handling fee"
+        ],
+        "query": "How much is Nadia Benali's flat per-container fee for textile importers?"
+      },
+      {
+        "text": "Nadia Benali maintains a continuous customs surety bond with HarborTrust Indemnity.",
+        "about": [
+          "Nadia Benali",
+          "customs surety bond"
+        ],
+        "query": "When does Nadia Benali's continuous customs surety bond expire?"
+      },
+      {
+        "text": "Nadia Benali leases a small corner office inside the Maritime Trade Building.",
+        "about": [
+          "Nadia Benali",
+          "Maritime Trade Building office"
+        ],
+        "query": "Does Nadia Benali's lease in the Maritime Trade Building include a reserved parking space?"
+      },
+      {
+        "text": "Nadia Benali employs a small team of junior entry writers to process overnight bills of lading.",
+        "about": [
+          "Nadia Benali",
+          "junior entry writers"
+        ],
+        "query": "How many junior entry writers work for Nadia Benali?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Where did Nadia Benali spend her last summer vacation?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Why was Nadia Benali's customs audit postponed last month?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which bank does Nadia Benali use to wire duty payments?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Nadia Benali keeps a laminated chart of European Union agricultural tariff codes taped above her monitor.",
+        "ask": {
+          "en": "What reference chart does Nadia Benali keep taped above her monitor?",
+          "es": "¿Qué tabla de referencia tiene pegada Nadia Benali arriba de su monitor?",
+          "pt": "Qual tabela de referência a Nadia Benali deixa colada acima do monitor?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Every Friday afternoon, Nadia Benali reconciles her clients' duty-deferment accounts before the bank cutoff at four.",
+        "ask": {
+          "en": "When does Nadia Benali reconcile her clients' duty-deferment accounts?",
+          "es": "¿Cuándo concilia Nadia Benali las cuentas de pago diferido de aranceles de sus clientes?",
+          "pt": "Quando a Nadia Benali faz a conciliação das contas de diferimento de impostos dos clientes?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para los embarques de aguacate que llegan de Veracruz, Nadia Benali siempre pide el certificado fitosanitario original en papel.",
+        "ask": {
+          "en": "Which document does Nadia Benali require in original paper form for avocado shipments from Veracruz?",
+          "es": "¿Qué documento exige Nadia Benali en papel original para los embarques de aguacate de Veracruz?",
+          "pt": "Qual documento a Nadia Benali exige em papel original para os embarques de abacate vindos de Veracruz?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Nadia Benali está negociando un nuevo contrato de despacho aduanal con una importadora de autopartes de Monterrey.",
+        "ask": {
+          "en": "What is the name of the auto-parts importer from Monterrey that Nadia Benali is negotiating with?",
+          "es": "¿Cómo se llama la importadora de autopartes de Monterrey con la que está negociando Nadia Benali?",
+          "pt": "Qual é o nome da importadora de autopeças de Monterrey com a qual a Nadia Benali está negociando?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Nadia Benali despacha cargas de café verde de Santos há mais de nove anos e conhece de cor a rotina da alfândega.",
+        "ask": {
+          "en": "For how long has Nadia Benali been clearing green coffee shipments from Santos?",
+          "es": "¿Desde hace cuánto tiempo despacha Nadia Benali embarques de café verde procedentes de Santos?",
+          "pt": "Há quanto tempo a Nadia Benali desembaraça cargas de café verde vindas de Santos?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Na semana passada, Nadia Benali participou de um seminário do porto sobre novas regras de inspeção por raio-X.",
+        "ask": {
+          "en": "How long did the port X-ray inspection seminar that Nadia Benali attended last?",
+          "es": "¿Cuánto duró el seminario portuario sobre inspección por rayos X al que asistió Nadia Benali?",
+          "pt": "Quanto tempo durou o seminário do porto sobre inspeção por raio-X de que a Nadia Benali participou?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Mateo Castellanos",
+    "bridge": "Mei-Ling Zhou",
+    "sessions": [
+      "orchard-check",
+      "extract-day",
+      "market-stall",
+      "hive-log"
+    ],
+    "towns": [
+      "Nelson",
+      "Blenheim"
+    ],
+    "address": [
+      "Mateo Castellanos lives on a small hillside property outside Nelson.",
+      "Mateo Castellanos packed up his household and moved to Blenheim on {date}."
+    ],
+    "ask_address": "Which town is Mateo Castellanos based in?",
+    "choices": [
+      "For years, Mateo Castellanos bottled all of his market honey in straight-sided glass jars with metal twist lids.",
+      "Mateo Castellanos retired the straight-sided glass jars completely and now packs every batch into hexagonal jars with cork-lined caps.",
+      "Mateo Castellanos never heats his honey above hive temperature during extraction, preferring to bottle it completely raw."
+    ],
+    "ask_choice": "What style of jar does Mateo Castellanos use to bottle his market honey?",
+    "ask_compatible": "Does Mateo Castellanos pasteurize or heat his honey above hive temperature during extraction?",
+    "routine": "Mateo Castellanos keeps a red-painted J-hook hive tool tucked into the side pocket of his canvas overalls.",
+    "ask_routine": "What tool does Mateo Castellanos keep tucked into the side pocket of his canvas overalls?",
+    "hop": [
+      "Mateo Castellanos places twelve of his clover-season hives along the southern edge of Mei-Ling Zhou's pear orchard.",
+      "Mei-Ling Zhou's pear orchard sits along Willow Creek Road, just past the wooden footbridge."
+    ],
+    "ask_hop": "What road is the pear orchard on where Mateo Castellanos keeps twelve of his clover-season hives?",
+    "timeline_days": [
+      8,
+      13
+    ],
+    "timeline": [
+      "On {date}, Mateo Castellanos cut and sanded a batch of cedar entrance reducers in his barn workshop.",
+      "Mateo Castellanos fitted the new cedar entrance reducers onto the upland hives on {date} ahead of the cold snap."
+    ],
+    "ask_timeline": [
+      "Did Mateo Castellanos cut the cedar entrance reducers before or after fitting them onto the upland hives?",
+      "How many days elapsed between Mateo Castellanos cutting the cedar entrance reducers and fitting them onto the upland hives?",
+      "What hive-preparation task did Mateo Castellanos complete yesterday?"
+    ],
+    "ambiguity": [
+      "Mateo Castellanos brings 250-gram jars of wildflower honey to the Saturday farmers' market at the square.",
+      "Mateo Castellanos brings 500-gram jars of clover honey to the Sunday market down by the harbor."
+    ],
+    "ask_ambiguity": "What jar size of honey does Mateo Castellanos bring to the weekend market?",
+    "conflict": [
+      "The farm manager's notebook says Mateo Castellanos currently maintains 34 active hives across the valley.",
+      "According to the regional apiary registry, Mateo Castellanos has 41 active hives registered in the valley."
+    ],
+    "ask_conflict": "How many active hives does Mateo Castellanos currently have in the valley?",
+    "missing": [
+      {
+        "text": "Mateo Castellanos started selling small blocks of filtered beeswax alongside his honey jars.",
+        "about": [
+          "Mateo Castellanos",
+          "filtered beeswax blocks"
+        ],
+        "query": "How much does Mateo Castellanos charge for a block of filtered beeswax?"
+      },
+      {
+        "text": "Mateo Castellanos checks every batch of late-summer honey with a handheld refractometer before bottling.",
+        "about": [
+          "Mateo Castellanos",
+          "late-summer honey moisture"
+        ],
+        "query": "What moisture percentage did Mateo Castellanos record on his latest batch of late-summer honey?"
+      },
+      {
+        "text": "Mateo Castellanos hires a local high-school student to help load heavy supers during peak harvest.",
+        "about": [
+          "Mateo Castellanos",
+          "harvest helper"
+        ],
+        "query": "What is the name of the high-school student who helps Mateo Castellanos load supers?"
+      },
+      {
+        "text": "Mateo Castellanos ordered three mated queen bees from a breeder on the north island.",
+        "about": [
+          "Mateo Castellanos",
+          "mated queen bees"
+        ],
+        "query": "Which bee breed are the three mated queens Mateo Castellanos ordered?"
+      },
+      {
+        "text": "Mateo Castellanos plans to treat his overwintering colonies for varroa mites after the final harvest.",
+        "about": [
+          "Mateo Castellanos",
+          "varroa mite treatment"
+        ],
+        "query": "On what date is Mateo Castellanos planning to start the varroa mite treatment?"
+      },
+      {
+        "text": "Mateo Castellanos recently upgraded to a stainless-steel radial extractor in his honey house.",
+        "about": [
+          "Mateo Castellanos",
+          "radial extractor"
+        ],
+        "query": "How many frames can Mateo Castellanos's stainless-steel radial extractor hold at once?"
+      },
+      {
+        "text": "Mateo Castellanos rents a permanent covered stall at the Saturday farmers' market.",
+        "about": [
+          "Mateo Castellanos",
+          "Saturday market stall"
+        ],
+        "query": "What stall number does Mateo Castellanos occupy at the Saturday farmers' market?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What is the website address for Mateo Castellanos's honey business?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Does Mateo Castellanos carry an epinephrine auto-injector in his field truck?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How many kilograms of manuka honey did Mateo Castellanos harvest last season?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Mateo Castellanos paints the lids of his wooden brood boxes pale blue so they reflect midday sun.",
+        "ask": {
+          "en": "What color does Mateo Castellanos paint the lids of his brood boxes?",
+          "es": "¿De qué color pinta Mateo Castellanos las tapas de sus cámaras de cría?",
+          "pt": "De que cor pinta Mateo Castellanos as tampas das suas colmeias de criação?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Mateo Castellanos signed a supply agreement with a neighborhood bakery that uses his honey in rye loaves.",
+        "ask": {
+          "en": "How many liters of honey per month does Mateo Castellanos supply to the neighborhood bakery?",
+          "es": "¿Cuántos litros de miel por mes le entrega Mateo Castellanos a la panadería del barrio?",
+          "pt": "Quantos litros de mel por mês fornece Mateo Castellanos à padaria do bairro?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Todos los inviernos, Mateo Castellanos revisa los marcos viejos y funde la cera oscura en un derretidor solar.",
+        "ask": {
+          "en": "What equipment does Mateo Castellanos use to melt down dark beeswax from old frames?",
+          "es": "¿Qué equipo usa Mateo Castellanos para fundir la cera oscura de los marcos viejos?",
+          "pt": "Que equipamento usa Mateo Castellanos para derreter a cera escura dos quadros velhos?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Mateo Castellanos está armando un taller corto para principiantes que quieren arrancar con dos colmenas en su quinta.",
+        "ask": {
+          "en": "What is the registration fee for Mateo Castellanos's beginner beekeeping workshop?",
+          "es": "¿Cuánto sale la inscripción al taller de apicultura para principiantes de Mateo Castellanos?",
+          "pt": "Quanto custa a inscrição na oficina de apicultura para principiantes de Mateo Castellanos?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Mateo Castellanos leva sempre um par de luvas de pele de cabra extra na carrinha para os dias de inspeção mais agitados.",
+        "ask": {
+          "en": "What kind of spare gloves does Mateo Castellanos keep in his truck?",
+          "es": "¿Qué tipo de guantes de repuesto lleva Mateo Castellanos en su camioneta?",
+          "pt": "Que tipo de luvas sobresselentes leva Mateo Castellanos na carrinha?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Depois de cada mercado de domingo, Mateo Castellanos oferece os frascos com rótulos tortos ao refeitório comunitário.",
+        "ask": {
+          "en": "Where does Mateo Castellanos donate honey jars that have crooked labels?",
+          "es": "¿A dónde dona Mateo Castellanos los frascos de miel que salen con la etiqueta torcida?",
+          "pt": "A quem oferece Mateo Castellanos os frascos de mel que ficam com o rótulo torto?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Amina Osei",
+    "bridge": "David Morales",
+    "sessions": [
+      "ward-booking",
+      "court-docket",
+      "lecture-prep",
+      "agency-sync"
+    ],
+    "towns": [
+      "Bristol",
+      "Cardiff"
+    ],
+    "address": [
+      "Amina Osei has her apartment in the Clifton area of Bristol.",
+      "As of {date}, Amina Osei moved into a new place in Cardiff."
+    ],
+    "ask_address": "Which city does Amina Osei reside in?",
+    "choices": [
+      "For long university seminars, Amina Osei previously tracked her team-interpreting handoffs with a vibrating pocket timer.",
+      "Amina Osei stopped carrying the vibrating pocket timer and now relies exclusively on silent smartwatch alerts for seminar handoffs.",
+      "Whenever Amina Osei takes a courtroom assignment, she always wears plain dark-navy tops with no jewelry so her hands stay easy to read."
+    ],
+    "ask_choice": "What device does Amina Osei use to time her handoffs during long university seminars?",
+    "ask_compatible": "What dress rule does Amina Osei follow for courtroom interpreting assignments?",
+    "routine": "Amina Osei does ten minutes of wrist and forearm stretches in the hallway before every surgical-ward consultation.",
+    "ask_routine": "What does Amina Osei do right before a surgical-ward consultation?",
+    "hop": [
+      "All of Amina Osei's emergency overnight hospital bookings are dispatched through David Morales.",
+      "David Morales coordinates the regional on-call roster from the Cedar Street dispatch office."
+    ],
+    "ask_hop": "Which street is the dispatch office on that handles Amina Osei's emergency overnight hospital bookings?",
+    "timeline_days": [
+      7,
+      11
+    ],
+    "timeline": [
+      "Amina Osei attended the pre-trial terminology briefing for the District Court housing case on {date}.",
+      "On {date}, Amina Osei interpreted the full evidentiary hearing for the District Court housing case."
+    ],
+    "ask_timeline": [
+      "Was Amina Osei's pre-trial terminology briefing before or after the evidentiary hearing for the housing case?",
+      "How many days lay between Amina Osei's pre-trial terminology briefing and the evidentiary hearing?",
+      "What District Court assignment did Amina Osei interpret yesterday?"
+    ],
+    "ambiguity": [
+      "Amina Osei is booked for an afternoon oncology clinic at St. Mary's Hospital on Tuesday.",
+      "Amina Osei is booked for a morning cardiology clinic at General Hospital on Thursday."
+    ],
+    "ask_ambiguity": "Which hospital is Amina Osei interpreting at for her clinic booking this week?",
+    "conflict": [
+      "The university's accessibility coordinator noted that Amina Osei is covering 14 hours of biochemistry lectures this term.",
+      "The signed department purchase order lists Amina Osei for 18 hours of biochemistry lectures this term."
+    ],
+    "ask_conflict": "How many hours of biochemistry lectures is Amina Osei covering this term?",
+    "missing": [
+      {
+        "text": "Amina Osei bills an enhanced after-hours rate for urgent emergency-room callouts.",
+        "about": [
+          "Amina Osei",
+          "after-hours hospital rate"
+        ],
+        "query": "What is Amina Osei's hourly rate for urgent after-hours emergency-room callouts?"
+      },
+      {
+        "text": "Amina Osei holds specialist legal interpreting accreditation for criminal and civil courts.",
+        "about": [
+          "Amina Osei",
+          "legal interpreting accreditation"
+        ],
+        "query": "In what year did Amina Osei earn her specialist legal interpreting accreditation?"
+      },
+      {
+        "text": "Amina Osei works with a regular co-interpreter for the Friday organic chemistry lab.",
+        "about": [
+          "Amina Osei",
+          "organic chemistry co-interpreter"
+        ],
+        "query": "Who is Amina Osei's regular co-interpreter for the Friday organic chemistry lab?"
+      },
+      {
+        "text": "Amina Osei is scheduled to interpret a guest architecture lecture at the university next week.",
+        "about": [
+          "Amina Osei",
+          "guest architecture lecture"
+        ],
+        "query": "Which auditorium is the guest architecture lecture that Amina Osei is interpreting being held in?"
+      },
+      {
+        "text": "Amina Osei logs her train and mileage expenses monthly for the regional court service.",
+        "about": [
+          "Amina Osei",
+          "court mileage expenses"
+        ],
+        "query": "How many miles did Amina Osei claim on last month's court expense sheet?"
+      },
+      {
+        "text": "Amina Osei and her team partner alternate regularly during multi-hour tribunal hearings.",
+        "about": [
+          "Amina Osei",
+          "tribunal handoff interval"
+        ],
+        "query": "How often do Amina Osei and her partner switch turns during tribunal hearings?"
+      },
+      {
+        "text": "Amina Osei occasionally handles remote video interpreting for outpatient follow-up visits.",
+        "about": [
+          "Amina Osei",
+          "remote video interpreting"
+        ],
+        "query": "Which video platform does Amina Osei use for remote outpatient appointments?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Does Amina Osei have a staff parking permit at St. Mary's Hospital?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which spoken languages besides English does Amina Osei interpret from?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "When is Amina Osei taking her summer leave this year?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Amina Osei always requests the slide deck forty-eight hours in advance before interpreting any engineering seminar.",
+        "ask": {
+          "en": "How far in advance does Amina Osei ask for slide decks before engineering seminars?",
+          "es": "¿Con cuánta anticipación pide Amina Osei las diapositivas antes de un seminario de ingeniería?",
+          "pt": "Com quanto tempo de antecedência a Amina Osei pede os slides antes de um seminário de engenharia?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Amina Osei volunteered to mentor two final-year interpreting students through the autumn semester.",
+        "ask": {
+          "en": "Which university do the two interpreting students mentored by Amina Osei attend?",
+          "es": "¿En qué universidad estudian los dos estudiantes de interpretación a los que asesora Amina Osei?",
+          "pt": "Em qual universidade estudam os dois alunos de interpretação orientados pela Amina Osei?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Amina Osei guarda un cuaderno de glosarios médicos en su mochila para repasar términos nuevos de neurología.",
+        "ask": {
+          "en": "Where does Amina Osei keep her medical glossary notebook?",
+          "es": "¿Dónde guarda Amina Osei su cuaderno de glosarios médicos?",
+          "pt": "Onde a Amina Osei guarda o caderno de glossários médicos?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Los miércoles por la tarde, Amina Osei no acepta turnos en juzgados porque dirige un grupo de estudio para colegas recién graduados.",
+        "ask": {
+          "en": "Why does Amina Osei decline court bookings on Wednesday afternoons?",
+          "es": "¿Por qué Amina Osei no acepta turnos en juzgados los miércoles por la tarde?",
+          "pt": "Por que a Amina Osei não aceita plantões em tribunais nas tardes de quarta-feira?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Em audiências longas, Amina Osei prefere ficar sentada perto da mesa do juiz para manter linha de visão limpa com o depoente.",
+        "ask": {
+          "en": "Where does Amina Osei prefer to sit during long court hearings?",
+          "es": "¿Dónde prefiere sentarse Amina Osei durante las audiencias largas?",
+          "pt": "Onde a Amina Osei prefere se sentar durante audiências longas?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Amina Osei se inscreveu em um congresso nacional de intérpretes de língua de sinais previsto para novembro.",
+        "ask": {
+          "en": "In which city will the national sign-language interpreters' conference that Amina Osei registered for take place?",
+          "es": "¿En qué ciudad se realizará el congreso nacional de intérpretes de lengua de señas al que se inscribió Amina Osei?",
+          "pt": "Em qual cidade vai acontecer o congresso nacional de intérpretes de língua de sinais em que a Amina Osei se inscreveu?"
+        }
+      }
+    ]
+  }
+]

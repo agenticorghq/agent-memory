@@ -42,8 +42,8 @@ impl Addition {
             .split_at_checked(2 * values)
             .ok_or_else(|| err("relation", "too few values"))?;
         self.0 = rest;
-        let value = |b: &[u8]| f32::from_bits(u32::from(u16::from_le_bytes([b[0], b[1]])) << 16);
-        Ok(own.chunks_exact(2).map(value).collect())
+        let value = |b: &[u8; 2]| f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16);
+        Ok(own.as_chunks::<2>().0.iter().map(value).collect())
     }
 
     /// Adds the product of the next two thin matrices to `weight`, which has a row of `inputs` per output.
@@ -51,7 +51,7 @@ impl Addition {
         let outputs = weight.len() / inputs;
         let (a, b) = (self.next(inputs * RANK)?, self.next(RANK * outputs)?);
         for (o, row) in weight.chunks_exact_mut(inputs).enumerate() {
-            for (w, a) in row.iter_mut().zip(a.chunks_exact(RANK)) {
+            for (w, a) in row.iter_mut().zip(a.as_chunks::<RANK>().0) {
                 *w += a.iter().zip(b[o..].iter().step_by(outputs)).map(|(a, b)| a * b).sum::<f32>();
             }
         }

@@ -180,7 +180,9 @@ impl Activation {
     }
 
     pub fn decode_events(b: &[u8]) -> Vec<(Millis, f32)> {
-        b.chunks_exact(12)
+        b.as_chunks::<12>()
+            .0
+            .iter()
             .map(|c| {
                 let mut t = [0u8; 8];
                 t.copy_from_slice(&c[..8]);

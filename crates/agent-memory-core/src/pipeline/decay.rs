@@ -254,7 +254,7 @@ pub fn step(txn: &mut dyn WriteTxn, now: Millis) -> Result<Step, ApiError> {
     for rid in arch {
         let retention = protected.get(&rid).copied().unwrap_or_default();
         let next = mems.get(&rid).and_then(|m| archive_check_at(m, retention, now));
-        let archived = mems.get(&rid).is_none() || next.is_some_and(|at| at <= now);
+        let archived = !mems.contains_key(&rid) || next.is_some_and(|at| at <= now);
         txn.set_archive(rid, next.filter(|&at| at > now), archived)?;
         out.archived += u32::from(archived);
     }

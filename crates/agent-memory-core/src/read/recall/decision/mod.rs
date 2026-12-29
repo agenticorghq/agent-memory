@@ -10,7 +10,7 @@ use super::{
     trace::{Operator, ReviewTrace},
 };
 use crate::config::RecallConfig;
-use crate::ports::{QueryIntent, Verifier};
+use crate::ports::{QueryIntent, SecondStageChecker, Verifier};
 use crate::read::{lexical::LexResult, privacy::Privacy};
 use crate::storage::*;
 
@@ -66,6 +66,7 @@ pub(super) fn decide(
     lex: &LexResult,
     link_scope: Option<&Privacy>,
     verifier: Option<&dyn Verifier>,
+    second_stage: Option<&dyn SecondStageChecker>,
     rc: &RecallConfig,
     deadline: Option<Instant>,
     degraded: &mut Vec<String>,
@@ -123,9 +124,15 @@ pub(super) fn decide(
         speakers,
         lex,
         if rc.verify_on_read { verifier } else { None },
+        if rc.verify_on_read && rc.second_stage_check {
+            second_stage
+        } else {
+            None
+        },
         rc.verify_on_read,
         rc.verifier_top,
         rc.verifier_budget_ms,
+        rc.second_stage_budget_ms,
         deadline,
         degraded,
         operator,

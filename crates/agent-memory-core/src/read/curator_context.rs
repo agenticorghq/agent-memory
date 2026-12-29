@@ -100,7 +100,7 @@ fn select_idf_terms(txn: &dyn ReadTxn, unique: &[String]) -> Result<Vec<String>,
     let dfs = txn.term_docs(LexIndex::Memories, unique)?;
     let mut present: Vec<(&str, u64)> = unique
         .iter()
-        .zip(dfs.into_iter())
+        .zip(dfs)
         .filter(|(_, df)| *df > 0)
         .map(|(t, df)| (t.as_str(), df))
         .collect();

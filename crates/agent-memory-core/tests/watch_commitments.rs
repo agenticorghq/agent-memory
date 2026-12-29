@@ -303,7 +303,7 @@ fn due_cursor_keeps_the_original_position_when_the_anchor_is_deferred() {
     let second = f.add(scheduled("Second reminder", NOW - 2));
     let third = f.add(scheduled("Third reminder", NOW - 1));
     let page = f.due(None, 1);
-    assert_eq!(page.watchpoints, [first.clone()]);
+    assert_eq!(page.watchpoints, std::slice::from_ref(&first));
     let deferred = f.done(WatchDoneInput {
         defer_until: Some(ms_timestamp(NOW + 1)),
         ..action(&first, "defer")
@@ -355,7 +355,7 @@ fn automatic_commitments_respect_the_bound_person_and_forgetting_fences_all_oper
     let other_due = f.add(scheduled("Review the deployment", NOW));
     let public = f.add(scheduled("Check the build", NOW + 2));
     let early_page = f.due(None, 1);
-    assert_eq!(early_page.watchpoints, [private_watch.clone()]);
+    assert_eq!(early_page.watchpoints, std::slice::from_ref(&private_watch));
     assert!(early_page.next_ref.is_some());
 
     let unbound = f.context(brief()).brief.unwrap();
@@ -389,11 +389,11 @@ fn automatic_commitments_respect_the_bound_person_and_forgetting_fences_all_oper
         Some(ErrorCode::NotFound)
     );
     let due = f.due(early_page.next_ref, 1);
-    assert_eq!(due.watchpoints, [other_due.clone()]);
+    assert_eq!(due.watchpoints, std::slice::from_ref(&other_due));
     assert!(due.next_ref.is_none());
     f.done(action(&other_due, "complete"));
     let rest: WatchListOutput = data(&f.call("WatchList", WatchListInput::default()));
-    assert_eq!(rest.watchpoints, [public.clone()]);
+    assert_eq!(rest.watchpoints, std::slice::from_ref(&public));
     let after = f.context(bound_request).brief.unwrap();
     assert!(!after.entries.iter().any(|e| e.section == "reminder"));
     assert_eq!(after.remaining_due, 0);

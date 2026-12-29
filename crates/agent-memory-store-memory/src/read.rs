@@ -340,6 +340,17 @@ macro_rules! read_impl {
             fn episodes_by_ref(&self, r: &str) -> Result<Vec<EpisodeRid>, StoreError> {
                 Ok(crate::threads::episodes_by_ref(self.st(), r))
             }
+            fn session_episodes(&self, session: &str, limit: u32) -> Result<Vec<EpisodeRid>, StoreError> {
+                let mut eps: Vec<(i64, EpisodeRid)> = self
+                    .st()
+                    .episodes
+                    .values()
+                    .filter(|(ep, _)| ep.session.as_deref() == Some(session))
+                    .map(|(ep, _)| (ep.occurred_at, ep.rid))
+                    .collect();
+                eps.sort_by(|a, b| b.cmp(a));
+                Ok(eps.into_iter().take(limit as usize).map(|(_, rid)| rid).collect())
+            }
             fn session_infos(&self, ids: &[String]) -> Result<Vec<agent_memory_core::model::thread::SessionInfo>, StoreError> {
                 Ok(crate::threads::session_infos(self.st(), ids))
             }

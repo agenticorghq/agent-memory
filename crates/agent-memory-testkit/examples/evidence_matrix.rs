@@ -185,7 +185,7 @@ fn timeline_histories(histories: &mut Vec<History>, seed: &Timeline, ordinal: us
         }
         writes.push(Write::event(seed.subject, seed.distracting_event, dates.outside));
         let mut history = History::new(format!("timeline/{}", seed.name), arm, writes);
-        history.reverse = ordinal % 2 == 0;
+        history.reverse = ordinal.is_multiple_of(2);
         if matches!(arm, "present" | "outside_window") {
             history.add(
                 Control {
