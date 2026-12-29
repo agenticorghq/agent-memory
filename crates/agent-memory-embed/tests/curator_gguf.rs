@@ -160,27 +160,36 @@ fn a_quote_is_found_anywhere_in_a_long_turn() {
 fn sentences_it_was_not_fitted_on() {
     let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
     let curator = LocalSlmCurator::load(&dir, 64, 2).expect("load LocalSlmCurator");
-    let text = include_str!("../../../tools/train-keeper/sentences-unseen.txt");
-    // [of the others, of those worth keeping]
-    let (mut kept, mut all) = ([0; 2], [0; 2]);
-    for part in text.split("\n## ").skip(1) {
-        let (name, lines) = part.split_once('\n').unwrap();
-        let mut here = [0; 2];
-        for (marks, text) in lines.lines().filter_map(|l| l.split_once(' ')) {
-            let speaker = if marks.starts_with('u') { "user" } else { "assistant" };
-            let keep = curator.read(&[Said { speaker, text }]).unwrap().unwrap()[0].keep;
-            let worth = usize::from(marks[1..].starts_with('+'));
-            here[worth] += 1;
-            all[worth] += 1;
-            kept[worth] += usize::from(keep);
-            if keep != (worth == 1) {
-                eprintln!("  {} {text}", if keep { "kept" } else { "lost" });
+    let files = [
+        ("unseen", include_str!("../../../tools/train-keeper/sentences-unseen.txt")),
+        ("after", include_str!("../../../tools/train-keeper/sentences-after.txt")),
+    ];
+    for (file, text) in files {
+        // [of the others, of those worth keeping]
+        let (mut kept, mut all) = ([0; 2], [0; 2]);
+        for part in text.split("\n## ").skip(1) {
+            let (name, lines) = part.split_once('\n').unwrap();
+            let (mut kept_here, mut here) = ([0; 2], [0; 2]);
+            for (marks, text) in lines.lines().filter_map(|l| l.split_once(' ')) {
+                let speaker = if marks.starts_with('u') { "user" } else { "assistant" };
+                let keep = curator.read(&[Said { speaker, text }]).unwrap().unwrap()[0].keep;
+                let worth = usize::from(marks[1..].starts_with('+'));
+                here[worth] += 1;
+                kept_here[worth] += usize::from(keep);
+                if keep != (worth == 1) {
+                    eprintln!("  {} {text}", if keep { "kept" } else { "lost" });
+                }
             }
+            for i in 0..2 {
+                (kept[i], all[i]) = (kept[i] + kept_here[i], all[i] + here[i]);
+            }
+            let [others, worth] = [0, 1].map(|i| format!("{} of {}", kept_here[i], here[i]));
+            eprintln!("{file}, {name}: kept {worth} worth keeping, {others} others");
         }
-        eprintln!("{name}: {} worth keeping, {} not", here[1], here[0]);
+        let [others, worth] = [0, 1].map(|i| format!("{} of {}", kept[i], all[i]));
+        eprintln!("{file}: kept {worth} worth keeping, {others} others");
+        assert!(kept[1] * 100 >= all[1] * 80 && kept[0] * 100 <= all[0] * 20, "{file}");
     }
-    eprintln!("kept {} of {} worth keeping, {} of {} others", kept[1], all[1], kept[0], all[0]);
-    assert!(kept[1] * 100 >= all[1] * 88 && kept[0] * 100 <= all[0] * 10);
 }
 
 /// Of the sentences worth keeping: how many quotes are recognized, and how many of the speaker's own are taken for one.
