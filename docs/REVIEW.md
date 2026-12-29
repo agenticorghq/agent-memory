@@ -152,6 +152,16 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 63 (2026-12-29): keywords that meet a conflict
+
+A query that is only keywords is settled by its words, without the verifier. "Porto office parking" gave the two closing times that disagree and nothing about parking.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-150 | **Keywords show the conflict that they are about, and hide no other memory.** Any known conflict among the memories that match the words used to be the whole reply. It is now `conflict` when no other memory has more of the words than its sides, and the other memories that match follow as related ones. Messages of conversations are left out next to a conflict, as for a question. The rank doesn't decide this, as it does for a question (AM-ADR-138): a memory can owe its place to its tags, and no verifier corrects that for keywords. |
+
+Rejected: to show the conflict when the first memory in rank order is part of it, as for a question. With "staging server postgres", a memory that its tag had put first hid that two versions were saved.
+
 ## Round 62 (2026-12-29): a deleted fact is gone from its conversation too
 
 `forget --purge` deleted the memory and left the conversation it came from. Recall then answered from that, and called it
