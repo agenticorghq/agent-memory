@@ -82,6 +82,7 @@
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
   answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
+  A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the

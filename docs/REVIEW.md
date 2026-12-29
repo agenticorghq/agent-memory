@@ -150,6 +150,17 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 59 (2026-12-29): a guess from the length settles nothing
+
+Without a question mark the verifier tells whether a query is a question or keywords, and keywords are settled by their words. When it had no time for that, a query of up to eight words
+counted as keywords. So on a busy server "where does Marcos live" was `answerable` with any memory that shares two words with it, and `abstain` when only the name was in a memory.
+With the real models, 8 clients at once and questions without their marks (1,224 that memory answers, 360 that it doesn't), Recall said `answerable` 211 times without a check and "no memory
+matches" 26 times about a memory that was there. Both are 0 now, and as many answers as before are checked (601 before, 644 now, within what varies from run to run).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-144 | **What no verifier read stays open.** When the verifier can tell what a query asks for and didn't (no time, busy, not loaded, failed), Recall returns the closest memories unchecked and says why in `meta.degraded`, as for a question with its mark. Each query gets one try: the verifier isn't asked again in the same call, unless a mark inside the query already says that it is a question. A verifier that is unloaded when idle is loaded by such a query too. Servers without a verifier, or with one that can't tell, still go by marks and length. |
+
 ## Round 58 (2026-12-29): the text says whether memory answers
 
 An agent that uses memory over MCP or the command line gets text. It had no word on what Recall found out: not that no memory answers, not that two disagree, not that nothing was

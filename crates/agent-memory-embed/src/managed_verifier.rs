@@ -123,9 +123,9 @@ impl Verifier for ManagedVerifier {
         self.second.as_deref().map(|v| v as &dyn Verifier)
     }
 
-    /// `false` while the model is out of memory: the first recall loads it for the ones that follow.
+    /// True while unloaded too: being asked is what loads the model.
     fn reads_intent(&self) -> bool {
-        self.model.loaded().is_some_and(|m| m.reads_intent())
+        self.model.loaded().is_none_or(|m| m.reads_intent())
     }
 }
 
@@ -181,6 +181,22 @@ mod tests {
         // The load goes on: `verify` waits for that one instead of starting another.
         v.verify(&[("a", "b")]).unwrap();
         assert_eq!(v.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().unwrap().len(), 1);
+        assert_eq!(v.loads(), 1);
+    }
+
+    /// Recall asks only a verifier that can tell, so one that is out of memory must not say no: nothing
+    /// would load it again for queries without a question mark.
+    #[test]
+    fn a_query_without_a_question_mark_loads_it_again() {
+        let v = slow_stub(Duration::from_secs(60), Arc::default());
+        assert!(v.reads_intent());
+        assert!(v
+            .verify_within(&[("where is it", "[intent]")], Duration::from_millis(5))
+            .unwrap()
+            .is_none());
+        v.verify(&[("a", "b")]).unwrap();
+        // The stub was never trained for that, and now it can say so.
+        assert!(!v.reads_intent());
         assert_eq!(v.loads(), 1);
     }
 
