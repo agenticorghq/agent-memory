@@ -47,7 +47,7 @@ const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 /// Maximum support-score spread from top candidate to stay in the verified answer set.
 const TOP_MARGIN: f32 = 0.45;
 /// Memories that are read when the best `recall.verifier_top` don't answer. In a memory of thousands, many are about the same kind
-/// of fact, and the right one is often not among the first.
+/// of fact, and the right one is often not among the first. Only with a deeper verifier: the first one alone takes too many of them.
 const READ_ON: usize = 14;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
@@ -203,7 +203,8 @@ pub(super) fn run(
         )
     };
     let mut choice = read(0..top, snippets, operator, proof);
-    let more = scoped.eligible.len() > top && has_budget(verifier_budget_ms + second_stage_budget_ms, deadline);
+    let twice = second_stage.is_none() && v.deeper().is_some();
+    let more = twice && scoped.eligible.len() > top && has_budget(verifier_budget_ms + second_stage_budget_ms, deadline);
     if more && choice.as_ref().is_ok_and(Choice::answers_nothing) {
         let before = (*operator, proof.review.result);
         match read(top..top + READ_ON, &[], operator, proof) {

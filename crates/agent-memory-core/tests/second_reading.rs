@@ -289,6 +289,21 @@ fn before_recall_says_no_it_reads_the_memories_behind_the_first() {
     ]);
     assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.96, second 0.8")));
     assert_eq!(read, vec![4]);
+    // The first verifier alone says yes too easily for that.
+    let a = ask(Bank {
+        memories: &[
+            "first 0.9, as somebody said on the phone a long time ago when the old tenant moved out",
+            "first 0.11",
+            "first 0.12",
+            "first 0.13",
+            "first 0.14",
+            "first 0.15",
+            "first 0.16",
+        ],
+        deeper: false,
+        ..Default::default()
+    });
+    assert_eq!(a.status, "abstain", "{a:?}");
 }
 
 /// The message that a fact came from says the same, but it must not take the place of a memory that says otherwise.
