@@ -49,7 +49,7 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench durability [--dir <dir on the real disk>] [--secs <n>] [--no-syncfs] [--fs-root] [--json <file>]
        agent-memory-bench powerloss [--faults <n>] [--case-faults <n>] [--control-faults <n>] [--variants a,b-files,b-syncfs,normal-control,b-nosync-control] [--cases steady,wal-creation,...] [--threads <n>] [--run-ms <lo,hi>]
        agent-memory-bench fleet [--root <dir on the real disk>] [--agents <n>] [--memories <n>] [--max-open <n>] [--requests <n>] [--clients <n>] [--zipf <s,s,s>] [--cold <n>] [--reuse] [--keep]
-       agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--latency-only] [--messages <n>] [--clients <n,...>] [--answers <file>] [--budgets <tokens:k,...>] [--out <report.md>]
+       agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--latency-only] [--messages <n>] [--clients <n,...>] [--answers <file>] [--recall-only [--deadline-ms <n>]] [--budgets <tokens:k,...>] [--out <report.md>]
        agent-memory-bench years --out <dir> [--ages <days,...>] [--seed <n>] [--pace <x>] [--read <file>] [--ask-again]
        agent-memory-bench capacity [--dir <dir>] [--secs <n>] [--clients <n>] [--agents <n>] [--pool <n>] [--designs a,b-files,b-syncfs] [--cases one,many]
        agent-memory-bench blocklevel check|record|verify [--dir <dir>] [--secs <n>] [--disk-mib <n>] [--states <n>] [--no-reorder] [--seed <n>]

@@ -987,7 +987,7 @@ team).
 
 ### 14.2 What was said about a deleted memory
 
-A purge by ref, subject or source also covers the conversations (AM-ADR-146). Otherwise Recall would go on quoting the
+A purge by ref, subject or source also covers the conversations (AM-ADR-149). Otherwise Recall would go on quoting the
 fact, background learning would find it again, and `maintain relearn` would have it read once more.
 
 1. **What is looked for:** each sentence of the memories' texts and details. One after the first can lean on it ("She

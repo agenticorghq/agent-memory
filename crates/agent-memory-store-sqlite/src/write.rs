@@ -85,7 +85,7 @@ impl SqliteWriteTxn {
     }
 
     pub(crate) fn reads(&self) -> Reads<'_> {
-        Reads(self.c())
+        Reads(self.c(), None)
     }
 
     fn exec(&self, op: &str, sql: &str, p: impl rusqlite::Params) -> Result<usize, StoreError> {

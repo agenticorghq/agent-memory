@@ -330,7 +330,7 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 
 **Recall plans to a deadline** (round 18, RC-72, [recall §3.5](agent-memory-recall.md#35-deadline-driven-recall)).
 `recall` starts the query embedding at once and runs the lexical and graph generators while it
-computes; the query is embedded from its first 32 tokens. At the cut-off (the deadline, 80 ms by
+computes; the query is embedded from its first 32 tokens. At the cut-off (the deadline, 250 ms by
 default or `RequestMeta.deadline_ms`, less a 4 ms fusion reserve: A13 measured fuse + pack at p99.9 2.2 ms, max 3.4 ms; it was 15 ms) it fuses what is done and leaves
 out a late vector branch (`vector_late`, at most 5 % of recalls at 10k and 100k). The rows "with the
 vector branch in time" are the 32-token embedding's p95 budget (55 ms) plus the vector generator
@@ -549,8 +549,8 @@ frequent_term_window = 2000                 # frequent-only queries take the new
 frequent_term_floor = 500                   # no term is "frequent" in fewer than 500 memories: small stores run plain BM25
 
 [recall]                                    # recall §3.5 (round 18)
-deadline_ms = 80                            # from the call's receipt; RequestMeta.deadline_ms replaces it; 20 .. 10000
-fusion_reserve_ms = 4                       # cut-off = deadline - reserve (76 ms at the default; A13: fuse + pack p99.9 2.2 ms, was 15): a vector branch not done then is left out (vector_late)
+deadline_ms = 250                           # from the call's receipt; RequestMeta.deadline_ms replaces it; 20 .. 10000
+fusion_reserve_ms = 4                       # cut-off = deadline - reserve (246 ms at the default; A13: fuse + pack p99.9 2.2 ms, was 15): a vector branch not done then is left out (vector_late)
 query_embed_max_tokens = 32                 # the query is embedded from its first 32 tokens (64 with ort); lexical uses all of it
 embed_first = false                         # experiment (round 19): queue the query embedding before spotting, rules and the walk
 lexical_max_terms = 24                      # experiment: fewer keeps only the highest-IDF terms; the lexical candidate limit stays 50 (AM-ADR-82)

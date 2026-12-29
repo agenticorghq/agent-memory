@@ -26,6 +26,7 @@ mod history;
 mod identity;
 mod json;
 mod lease;
+mod lengths;
 mod lexical;
 mod links;
 mod maintain;

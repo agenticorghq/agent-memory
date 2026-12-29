@@ -168,6 +168,18 @@ pub fn has_pending_lex(c: &Connection) -> Result<bool, StoreError> {
         .map_err(|e| err("has_pending_lex", e))
 }
 
+/// When the first job that [`has_claimable_jobs`] counts is one.
+pub fn next_job_at(c: &Connection, kinds: &[JobKind]) -> Result<Option<Millis>, StoreError> {
+    let kinds_sql = kinds.iter().map(|k| (*k as i64).to_string()).collect::<Vec<_>>().join(",");
+    let sql = format!(
+        "SELECT min(CASE state WHEN 0 THEN next_attempt_at ELSE max(next_attempt_at, lease_expires_at) END)
+         FROM pipeline_jobs WHERE state IN (0,1) AND kind IN ({kinds_sql})"
+    );
+    c.prepare_cached(&sql)
+        .and_then(|mut st| st.query_row([], |r| r.get(0)))
+        .map_err(|e| err("next_job_at", e))
+}
+
 pub fn has_claimable_jobs(c: &Connection, kinds: &[JobKind], now: Millis) -> Result<bool, StoreError> {
     if kinds.is_empty() {
         return Ok(false);

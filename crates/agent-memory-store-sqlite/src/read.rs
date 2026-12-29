@@ -6,10 +6,11 @@ use agent_memory_core::storage::*;
 use rusqlite::{params, params_from_iter, Connection};
 
 use crate::json;
+use crate::lengths::Lengths;
 use crate::rows::{self, err, ints, marks};
 
-/// The reads of one connection.
-pub struct Reads<'c>(pub &'c Connection);
+/// The reads of one connection, with what the store keeps in memory for its readers.
+pub struct Reads<'c>(pub &'c Connection, pub Option<&'c Lengths>);
 
 /// Implements `ReadTxn` for a type with `fn reads(&self) -> Reads<'_>`.
 macro_rules! read_impl {
@@ -212,6 +213,9 @@ macro_rules! read_impl {
             }
             fn has_claimable_jobs(&self, kinds: &[JobKind], now: Millis) -> Result<bool, StoreError> {
                 crate::lease::has_claimable_jobs(self.reads().0, kinds, now)
+            }
+            fn next_job_at(&self, kinds: &[JobKind]) -> Result<Option<Millis>, StoreError> {
+                crate::lease::next_job_at(self.reads().0, kinds)
             }
             fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
                 crate::ops::idempotent_response(self.reads().0, caller, key)

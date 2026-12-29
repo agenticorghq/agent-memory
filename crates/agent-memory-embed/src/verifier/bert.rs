@@ -2,7 +2,6 @@
 //! allocations on the hot path. Attention heads and feed-forward blocks may have been thinned out
 //! (`tools/train-verifier/distill.py`), so their sizes need not follow from the hidden width.
 
-use std::ops::Range;
 use std::sync::Arc;
 
 use agent_memory_core::ports::{EmbedError, VerifierScores};
@@ -10,7 +9,7 @@ use agent_memory_core::ports::{EmbedError, VerifierScores};
 use super::LabelMap;
 use crate::crew::{Crew, Pass};
 use crate::granite::math::{self, Act, Activate, Attention, LayerNorm};
-use crate::granite::short::{shares, PackedInput, PackedWeight};
+use crate::granite::short::{PackedInput, PackedWeight};
 use crate::quant::WeightQuant;
 use crate::relation;
 use crate::stfile::StFile;
@@ -46,9 +45,6 @@ impl BertConfig {
         })
     }
 }
-
-/// The rows of a pair, and those of its rows that something is computed for.
-type Queries = (Range<usize>, Range<usize>);
 
 struct LayerNormWeights {
     gamma: Vec<f32>,
@@ -229,121 +225,127 @@ impl FastBert {
     /// Scores pairs of token and type ids.
     pub(super) fn forward(self: &Arc<Self>, pairs: &[Encoded], crew: &Crew) -> Vec<VerifierScores> {
         let (n, h) = (pairs.len(), self.hidden);
-        let scores = self.run(pairs, &self.layers, false, crew, |last| {
-            let mut pooled = vec![0.0f32; n * h];
-            self.pool_w.matmul_single(&last.x, n, &mut pooled, false, &mut PackedInput::new());
-            pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect()
-        });
-        scores.unwrap_or(vec![VerifierScores::default(); n])
+        let first = self.run(pairs, &self.layers, false, crew);
+        if first.is_empty() {
+            return vec![VerifierScores::default(); n];
+        }
+        let mut pooled = vec![0.0f32; n * h];
+        self.pool_w.matmul_single(&first, n, &mut pooled, false, &mut PackedInput::new());
+        pooled.chunks_exact_mut(h).map(|row| self.classify(row)).collect()
     }
 
     /// [`relation::STATES`] rows per pair, as `layers` leave them: the first token after the last layer, and
     /// the mean of what goes into the last layer and into the one before it.
     pub(super) fn states(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, crew: &Crew) -> Vec<f32> {
-        let (n, h) = (pairs.len(), self.hidden);
-        let states = self.run(pairs, layers, true, crew, |last| {
-            let rows = [&last.x, &last.means[1], &last.means[0]];
-            let of = |i: usize| rows.map(|r| &r[i * h..(i + 1) * h]).concat();
-            (0..n).flat_map(of).collect()
-        });
-        states.unwrap_or(vec![0.0; n * relation::STATES * h])
+        let states = self.run(pairs, layers, true, crew);
+        if states.is_empty() {
+            return vec![0.0; pairs.len() * relation::STATES * self.hidden];
+        }
+        states
     }
 
-    /// Reads `pairs` with `layers`. The rows of all pairs go through each projection together, so its weights
-    /// are read from memory once instead of once per pair, and the threads share these rows evenly, wherever
-    /// a pair ends. Attention stays inside each pair, without padding. `None` when there is nothing to read.
-    fn run<R>(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, states: bool, crew: &Crew, read: impl FnOnce(&Rows) -> R) -> Option<R> {
-        let cap = self.max_pos.saturating_sub(self.pos_offset);
-        let mut spans = Vec::with_capacity(pairs.len());
-        let mut total = 0usize;
-        for (ids, _) in pairs {
-            let len = ids.len().min(cap);
-            spans.push(total..total + len);
-            total += len;
+    /// Reads `pairs` with `layers`: the first token's last state of each, or with `states` the rows that
+    /// [`FastBert::states`] describes. Empty when there is nothing to read.
+    fn run(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, states: bool, crew: &Crew) -> Vec<f32> {
+        if pairs.iter().any(|(ids, _)| ids.is_empty()) {
+            return Vec::new();
         }
-        if pairs.is_empty() || spans.iter().any(|span| span.is_empty()) {
-            return None;
-        }
-        let first = Rows {
-            x: Arc::new(self.embed(pairs, &spans, total)),
-            qkv: Vec::new(),
-            means: Vec::new(),
-        };
+        let mut order: Vec<usize> = (0..pairs.len()).collect();
+        order.sort_by_key(|&i| std::cmp::Reverse(pairs[i].0.len()));
         let pass = Reading {
             model: self.clone(),
             layers: layers.clone(),
-            spans,
-            total,
+            pairs: pairs.to_vec(),
+            order,
             states,
         };
-        Some(crew.run(pass, first, read))
+        crew.run(pass, Vec::new(), Clone::clone)
     }
 
-    /// The rows that go into the first layer.
-    fn embed(&self, pairs: &[Encoded], spans: &[Range<usize>], total: usize) -> Vec<f32> {
+    /// The rows of a pair that go into the first layer.
+    fn embed(&self, (ids, types): &Encoded) -> Vec<f32> {
         let h = self.hidden;
-        let mut x = Vec::with_capacity(total * h);
-        let mut rows = Vec::new();
+        let ids = &ids[..ids.len().min(self.max_pos.saturating_sub(self.pos_offset))];
         let type_cnt = (self.type_emb.len() / h).max(1);
-        for ((ids, types), span) in pairs.iter().zip(spans) {
-            self.word_emb.lookup_rows(&ids[..span.len()], h, &mut rows);
-            for (t, dst) in rows.chunks_exact_mut(h).enumerate() {
-                let tid = (types[t] as usize).min(type_cnt - 1);
-                let pos = (t + self.pos_offset).min(self.max_pos.saturating_sub(1));
-                let p = &self.pos_emb[pos * h..(pos + 1) * h];
-                let ty = &self.type_emb[tid * h..(tid + 1) * h];
-                for d in 0..h {
-                    dst[d] += p[d] + ty[d];
-                }
+        let mut x = Vec::new();
+        self.word_emb.lookup_rows(ids, h, &mut x);
+        for (t, dst) in x.chunks_exact_mut(h).enumerate() {
+            let tid = (types[t] as usize).min(type_cnt - 1);
+            let pos = (t + self.pos_offset).min(self.max_pos.saturating_sub(1));
+            let p = &self.pos_emb[pos * h..(pos + 1) * h];
+            let ty = &self.type_emb[tid * h..(tid + 1) * h];
+            for d in 0..h {
+                dst[d] += p[d] + ty[d];
             }
-            x.extend_from_slice(&rows);
         }
         self.emb_ln.apply_in_place(&mut x);
         x
     }
 
-    /// What follows the projections in `layer`, for the rows `x` of `queries`: attention over the whole of each
-    /// one's pair, then the feed-forward block.
-    fn mix(&self, layer: &BertLayer, qkv: &[f32], queries: &[Queries], x: &mut [f32]) {
+    /// Reads one pair with `layers`; what it returns is in [`FastBert::run`].
+    fn read(&self, pair: &Encoded, layers: &[BertLayer], states: bool) -> Vec<f32> {
+        let (h, stride) = (self.hidden, 3 * self.heads * self.head_dim);
+        let mut x = self.embed(pair);
+        let n = x.len() / h;
+        let (mut qkv, mut xp) = (vec![0.0f32; n * stride], PackedInput::new());
+        let mut means = Vec::new();
+        for (i, layer) in layers.iter().enumerate() {
+            if states && i + 2 >= layers.len() {
+                means.push(mean(&x, h));
+            }
+            layer.qkv_w.matmul_single(&x, n, &mut qkv, false, &mut xp);
+            for row in qkv.chunks_exact_mut(stride) {
+                for (v, &b) in row.iter_mut().zip(&layer.qkv_b) {
+                    *v += b;
+                }
+            }
+            if i + 1 == layers.len() {
+                // Only the first token is read after the last layer.
+                x.truncate(h);
+            }
+            self.mix(layer, &qkv, n, &mut x, &mut xp);
+        }
+        for mean in means.into_iter().rev() {
+            x.extend(mean);
+        }
+        x
+    }
+
+    /// What follows the projections in `layer`, for the first rows `x` of a pair of `tokens`: attention over the
+    /// whole pair, then the feed-forward block.
+    fn mix(&self, layer: &BertLayer, qkv: &[f32], tokens: usize, x: &mut [f32], xp: &mut PackedInput) {
         let (h, a) = (self.hidden, self.heads * self.head_dim);
         let n = x.len() / h;
-        let mut xp = PackedInput::new();
         let mut ctx = vec![0.0f32; n * a];
-        let mut scores = vec![0.0f32; queries.iter().map(|q| q.0.len()).max().unwrap_or(0)];
-        let mut at = 0;
-        for (span, rows) in queries {
-            let own = &qkv[span.start * 3 * a..span.end * 3 * a];
-            math::run(Attention {
-                q: own,
-                q_stride: 3 * a,
-                kv: own,
-                kv_stride: 3 * a,
-                k_off: a,
-                v_off: 2 * a,
-                q_start: rows.start - span.start,
-                q_count: rows.len(),
-                tokens: span.len(),
-                h: a,
-                head_dim: self.head_dim,
-                scale: (self.head_dim as f32).powf(-0.5),
-                half_window: None,
-                out: &mut ctx[at * a..(at + rows.len()) * a],
-                scores: &mut scores,
-            });
-            at += rows.len();
-        }
+        math::run(Attention {
+            q: qkv,
+            q_stride: 3 * a,
+            kv: qkv,
+            kv_stride: 3 * a,
+            k_off: a,
+            v_off: 2 * a,
+            q_start: 0,
+            q_count: n,
+            tokens,
+            h: a,
+            head_dim: self.head_dim,
+            scale: (self.head_dim as f32).powf(-0.5),
+            half_window: None,
+            out: &mut ctx,
+            scores: &mut vec![0.0f32; tokens],
+        });
         let (mut proj, mut ffn) = (vec![0.0f32; n * h], vec![0.0f32; n * self.inter]);
-        layer.out_w.matmul_single(&ctx, n, &mut proj, false, &mut xp);
+        layer.out_w.matmul_single(&ctx, n, &mut proj, false, xp);
         add_residual(x, &proj, &layer.out_b);
         layer.attn_ln.apply_in_place(x);
 
-        layer.inter_w.matmul_single(x, n, &mut ffn, false, &mut xp);
+        layer.inter_w.matmul_single(x, n, &mut ffn, false, xp);
         math::run(Activate {
             act: Act::GeluErf,
             rows: &mut ffn,
             bias: Some(&layer.inter_b),
         });
-        layer.down_w.matmul_single(&ffn, n, &mut proj, false, &mut xp);
+        layer.down_w.matmul_single(&ffn, n, &mut proj, false, xp);
         add_residual(x, &proj, &layer.down_b);
         layer.out_ln.apply_in_place(x);
     }
@@ -371,95 +373,43 @@ impl FastBert {
     }
 }
 
-/// One pass over a batch of pairs, two steps per layer: the projections of all rows, then the rest.
+/// One pass over a batch of pairs, in one step: each pair is a part, and whoever takes it reads it through all
+/// layers. So no thread waits for another before the end, and a pair's rows stay in its thread's cache.
 struct Reading {
     model: Arc<FastBert>,
     layers: Layers,
-    /// The rows of each pair.
-    spans: Vec<Range<usize>>,
-    total: usize,
-    /// Whether to keep the means that [`FastBert::states`] describes.
+    pairs: Vec<Encoded>,
+    /// The longest pairs first, so that the threads end at about the same time.
+    order: Vec<usize>,
     states: bool,
 }
 
-struct Rows {
-    x: Arc<Vec<f32>>,
-    /// The projections of `x`, after the first step of a layer.
-    qkv: Vec<f32>,
-    means: Vec<Arc<Vec<f32>>>,
-}
-
 impl Pass for Reading {
-    type State = Rows;
+    /// What [`FastBert::read`] says of each pair, in order.
+    type State = Vec<f32>;
 
-    fn parts(&self, step: usize, _: &Rows, most: usize) -> usize {
-        let steps = 2 * self.layers.len();
-        match step {
-            // Only the first token of each pair is read after the last layer.
-            _ if step + 1 == steps => 1,
-            _ if step < steps => shares(self.total, most).len(),
-            _ => 0,
+    fn parts(&self, step: usize, _: &Vec<f32>, _: usize) -> usize {
+        if step == 0 {
+            self.pairs.len()
+        } else {
+            0
         }
     }
 
-    fn part(&self, step: usize, s: &Rows, part: usize, of: usize) -> Vec<f32> {
-        let (m, layer) = (&self.model, &self.layers[step / 2]);
-        let (h, stride) = (m.hidden, 3 * m.heads * m.head_dim);
-        if step + 1 == 2 * self.layers.len() {
-            let first: Vec<Queries> = self.spans.iter().map(|s| (s.clone(), s.start..s.start + 1)).collect();
-            let mut x: Vec<f32> = first
-                .iter()
-                .flat_map(|(_, row)| &s.x[row.start * h..row.end * h])
-                .copied()
-                .collect();
-            m.mix(layer, &s.qkv, &first, &mut x);
-            return x;
-        }
-        let share = shares(self.total, of).swap_remove(part);
-        let rows = &s.x[share.start * h..share.end * h];
-        if step.is_multiple_of(2) {
-            let mut out = vec![0.0f32; share.len() * stride];
-            layer
-                .qkv_w
-                .matmul_single(rows, share.len(), &mut out, false, &mut PackedInput::new());
-            for row in out.chunks_exact_mut(stride) {
-                for (v, &b) in row.iter_mut().zip(&layer.qkv_b) {
-                    *v += b;
-                }
-            }
-            return out;
-        }
-        let own = |span: &Range<usize>| span.start.max(share.start)..span.end.min(share.end);
-        let queries: Vec<Queries> = self
-            .spans
-            .iter()
-            .map(|span| (span.clone(), own(span)))
-            .filter(|q| !q.1.is_empty())
-            .collect();
-        let mut x = rows.to_vec();
-        m.mix(layer, &s.qkv, &queries, &mut x);
-        x
+    fn work(&self, _: usize, part: usize) -> u64 {
+        self.pairs[self.order[part]].0.len() as u64
     }
 
-    fn next(&self, step: usize, s: &Rows, parts: Vec<Vec<f32>>) -> Rows {
-        let (rows, mut means) = (parts.concat(), s.means.clone());
-        if step % 2 == 1 {
-            return Rows {
-                x: Arc::new(rows),
-                qkv: Vec::new(),
-                means,
-            };
+    fn part(&self, _: usize, _: &Vec<f32>, part: usize, _: usize) -> Vec<f32> {
+        self.model.read(&self.pairs[self.order[part]], &self.layers, self.states)
+    }
+
+    fn next(&self, _: usize, _: &Vec<f32>, mut parts: Vec<Vec<f32>>) -> Vec<f32> {
+        let mut back = vec![0; parts.len()];
+        for (part, &i) in self.order.iter().enumerate() {
+            back[i] = part;
         }
-        if self.states && step / 2 + 2 >= self.layers.len() {
-            let h = self.model.hidden;
-            let mean = |span: &Range<usize>| mean(&s.x[span.start * h..span.end * h], h);
-            means.push(Arc::new(self.spans.iter().flat_map(mean).collect()));
-        }
-        Rows {
-            x: s.x.clone(),
-            qkv: rows,
-            means,
-        }
+        back.into_iter().flat_map(|part| std::mem::take(&mut parts[part])).collect()
     }
 }
 

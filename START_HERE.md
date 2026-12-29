@@ -29,9 +29,11 @@
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
   before, goal 50) and 49 to 55 with it (64 to 80), with identical answers ([numbers](docs/plans/v2.2-results.md#after-v22-recall-on-a-busy-cpu)).
-  Threads that share a model pass no longer wait for one that Linux has paused (`agent-memory-embed/src/crew.rs`). At 1M memories 8 clients at
-  once are no longer refused, but 4 clients fill 4 cores and most answers then go out unchecked, unless `recall.deadline_ms` is
-  raised ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
+  Threads that share a model pass no longer wait long for one that Linux has paused (`agent-memory-embed/src/crew.rs`). At 1M memories 8 clients at
+  once are no longer refused ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
+- **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
+  out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same. **Still open:** 8 clients at once on 1M
+  memories (40 of 95 unchecked), and reading long conversations, which is most of a busy agent's bill.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
@@ -86,7 +88,7 @@
   has quoted since `v2.2`; since #73 `Reconcile` and `auto_curate_writes` keep the caller's words too (not in `v2.2.0-alpha.4`). **Banks that learned with `v2.1.0-alpha.8` or older still hold such entries**:
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.
 - **A permanent delete covers the conversation too** ([cause, results and limits](docs/plans/v2.2-really-forget.md)): after `forget --purge` Recall still answered from the stored conversation, and background
-  learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. Not in `v2.2.0-alpha.5`. Told in other words, 119 of 138 are found, and
+  learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. In the test over years 0 of 8 deleted secrets show after a year (8 before). The same words said by another known person stay and are named. Not in `v2.2.0-alpha.5`. Told in other words, 119 of 138 are found, and
   6 of 179 neighboring facts go by mistake (22 of 25 and 3 of 36 on sentences never used for fitting). So the answer quotes what went in other words and names what may still say it: read it, or use `--dry-run` first. **A new embedder or verifier needs its formula fitted again**
   ([how](tools/train-said/README.md)). `memory_forget` over MCP only retracts.
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the

@@ -190,7 +190,7 @@ fn core_filters(q: &MemoryQuery) -> bool {
 /// Every matching row, ordered, the core's filters applied.
 fn all(c: &Connection, q: &MemoryQuery) -> Result<Vec<Memory>, StoreError> {
     let (w, args) = where_sql(q);
-    let reads = Reads(c);
+    let reads = Reads(c, None);
     let mut rows = reads.memories_where("query", &format!("{w}{}", order_sql(q.order)), args)?;
     rows.retain(|m| q.tags.iter().all(|t| m.tags.contains(t)));
     if let Some(text) = &q.text {
@@ -223,7 +223,7 @@ pub fn query(c: &Connection, q: &MemoryQuery) -> Result<Page<Memory>, StoreError
         .map_err(|e| err("query count", e))?;
     let mut page_args = args;
     page_args.extend([Value::Integer(i64::from(q.limit)), Value::Integer(i64::from(q.offset))]);
-    let items = Reads(c).memories_where("query", &format!("{w}{} LIMIT ? OFFSET ?", order_sql(q.order)), page_args)?;
+    let items = Reads(c, None).memories_where("query", &format!("{w}{} LIMIT ? OFFSET ?", order_sql(q.order)), page_args)?;
     let end = u64::from(q.offset) + items.len() as u64;
     Ok(Page {
         items,

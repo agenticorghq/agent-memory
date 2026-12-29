@@ -138,42 +138,54 @@ pub fn lexical_episodes(
         return Ok(vec![]);
     }
     let Split { ranked, common, stats } = split(r, &q.terms)?;
-    // The top `4 × limit` eligible messages by BM25 leave room for the author boost.
-    let n = limit.saturating_mul(4).max(16) as usize;
-    let mut hits = if ranked.is_empty() {
-        if common.is_empty() {
-            return Ok(vec![]);
+    let (stems, docs): (Vec<String>, Vec<u64>) = common.into_iter().unzip();
+    // What the common words can add to a score at most, and the boost.
+    let most: f64 = docs.iter().map(|d| idf(stats.rows, *d) * (K1 + 1.0)).sum();
+    let boost = if authors.is_empty() { 1.0 } else { AUTHOR_BOOST };
+    let mut hits: Vec<EpisodeHit> = Vec::new();
+    let mut add = |found: &[(i64, f64)]| -> Result<(usize, f64), StoreError> {
+        for mut hit in eligible(r.0, found, scope)? {
+            if !stems.is_empty() {
+                let (freq, len) = row_frequencies(&[hit.text.as_str()], &[1.0], &stems);
+                hit.score += bm25(&stats, &docs, &freq, len);
+            }
+            if hit.author.is_some_and(|a| authors.contains(&a)) {
+                hit.score *= AUTHOR_BOOST;
+            }
+            hits.push(hit);
         }
-        let stems: Vec<String> = common.iter().map(|x| x.0.clone()).collect();
-        eligible(r.0, &r.newest_matches(EPISODES, &stems, NEWEST)?, scope)?
-    } else {
-        // Common words reorder the candidates, so more of them are read.
-        let want = if common.is_empty() { n } else { 4 * n };
-        let found = r.best_matches(EPISODES, &COLUMNS, &ranked, want)?;
-        let hits = eligible(r.0, &found, scope)?;
-        if hits.len() < want && found.len() == want {
-            // Many matches may not be used here (tool results, other revisions): rank them all.
-            eligible(r.0, &r.best_matches(EPISODES, &COLUMNS, &ranked, usize::MAX)?, scope)?
-        } else {
-            hits
-        }
+        hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.episode.cmp(&b.episode)).then(a.seq.cmp(&b.seq)));
+        let used = hits.len();
+        Ok((used, hits.get(limit as usize - 1).map_or(f64::NEG_INFINITY, |h| h.score)))
     };
-    if !common.is_empty() {
-        let (stems, docs): (Vec<String>, Vec<u64>) = common.into_iter().unzip();
-        for hit in &mut hits {
-            let (freq, len) = row_frequencies(&[hit.text.as_str()], &[1.0], &stems);
-            hit.score += bm25(&stats, &docs, &freq, len);
+    if ranked.is_empty() {
+        if !stems.is_empty() {
+            add(&r.newest_matches(EPISODES, &stems, NEWEST)?)?;
+        }
+    } else {
+        // The best messages by the rarer words leave room for the boost, and more of them where
+        // common words reorder them. Each step reads only what can still enter the answer.
+        let n = limit.saturating_mul(if stems.is_empty() { 4 } else { 16 }).max(16) as usize;
+        let mut want = n;
+        let mut seen = 0;
+        'search: loop {
+            let found = r.best_matches(EPISODES, &COLUMNS, &ranked, want)?;
+            let mut used = 0;
+            for step in found[seen..].chunks(limit as usize) {
+                let last;
+                (used, last) = add(step)?;
+                seen += step.len();
+                if found.get(seen).is_some_and(|next| (next.1 + most) * boost < last) {
+                    break 'search;
+                }
+            }
+            // Many matches may not be used here (tool results, other revisions): then more are read.
+            if found.len() < want || used >= n {
+                break;
+            }
+            want = want.saturating_mul(8);
         }
     }
-    let order = |a: &EpisodeHit, b: &EpisodeHit| b.score.total_cmp(&a.score).then(a.episode.cmp(&b.episode)).then(a.seq.cmp(&b.seq));
-    hits.sort_by(order);
-    hits.truncate(n);
-    for hit in &mut hits {
-        if hit.author.is_some_and(|a| authors.contains(&a)) {
-            hit.score *= AUTHOR_BOOST;
-        }
-    }
-    hits.sort_by(order);
     hits.truncate(limit as usize);
     Ok(hits)
 }
@@ -200,4 +212,65 @@ pub fn set_message_authors(c: &Connection, episode: EpisodeRid, authors: &[(u32,
             .map_err(|e| err("set_message_authors", e))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lengths::Lengths;
+    use crate::lexical::create_vocab;
+
+    /// A search for a few messages reads only some of the matches, and finds what a ranking of all of them does:
+    /// with common words, with the boost, and when most messages that match were removed.
+    #[test]
+    fn a_short_answer_is_the_start_of_the_full_ranking() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE store_meta (key TEXT, value TEXT);
+             CREATE TABLE episodes (rid INTEGER PRIMARY KEY, ref TEXT, occurred_at INTEGER, purged_at INTEGER);
+             CREATE TABLE episode_messages (rid INTEGER PRIMARY KEY, episode_rid INTEGER, seq INTEGER, author_rid INTEGER, text TEXT);
+             CREATE VIRTUAL TABLE memory_fts USING fts5(text, content = '', contentless_delete = 1);
+             CREATE VIRTUAL TABLE detail_fts USING fts5(text, content = '', contentless_delete = 1);
+             CREATE VIRTUAL TABLE episode_fts USING fts5(text, content = '', contentless_delete = 1,
+                                                         tokenize = 'porter unicode61 remove_diacritics 2');
+             WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9000)
+             INSERT INTO episode_messages SELECT i, i, 0, i / 7 % 3,
+                 iif(i % 30 = 0, 'heron ', '') || iif(i % 41 = 0, 'heron lagoon ', '') || iif(i % 3 = 0, 'boat ', '')
+                 || iif(i % 7 < 3, 'river boat ', '') || replace(hex(zeroblob(i * 7919 % 60)), '00', 'and ') FROM n;
+             INSERT INTO episodes SELECT rid, 'e-' || rid, rid, NULL FROM episode_messages;
+             INSERT INTO episode_fts(rowid, text) SELECT rid, text FROM episode_messages;",
+        )
+        .unwrap();
+        create_vocab(&c).unwrap();
+        let lengths = Lengths::default();
+        let r = Reads(&c, Some(&lengths));
+        for purged in [false, true] {
+            if purged {
+                c.execute("UPDATE episodes SET purged_at = 1 WHERE rid % 20 > 0", []).unwrap();
+            }
+            for terms in ["heron", "heron lagoon", "heron boat", "lagoon river boat"] {
+                let q = LexQuery {
+                    terms: terms.split(' ').map(String::from).collect(),
+                    index: LexIndex::Memories,
+                    shape: LexShape::Ranked,
+                    exclude_rules: false,
+                };
+                for authors in [vec![], vec![NodeRid(1)]] {
+                    let search = |limit| {
+                        let hits = lexical_episodes(&r, &q, &authors, limit, None).unwrap();
+                        hits.iter().map(|h| (h.episode, h.score)).collect::<Vec<_>>()
+                    };
+                    let all = search(9_000);
+                    assert!(all.len() >= 10, "{terms}: {}", all.len());
+                    for limit in [1, 5, 10] {
+                        assert_eq!(
+                            search(limit),
+                            all[..limit as usize],
+                            "{terms}, {limit} best, {authors:?}, purged: {purged}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

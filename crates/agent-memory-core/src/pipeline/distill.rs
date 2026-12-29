@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
+use crate::pipeline::due::Due;
 use crate::pipeline::jobs;
 use crate::pipeline::listen::{self, Quote, Sentence};
 use crate::ports::{CuratorAction, IdSource, MemoryCurator};
@@ -457,13 +458,18 @@ impl Heard {
 
 /// Runs one round for every active agent and hands it to `done` when it took a job or broke off, so that the caller
 /// can wake the stage pipeline. A bank that is in trouble does not keep the others waiting. Says whether there was
-/// any job that did not break off.
-pub fn run_all_agents(engine: &Engine, max_per_agent: usize, mut done: impl FnMut(&AgentId, &Round)) -> Result<bool, ApiError> {
+/// any job that did not break off. `due` remembers from call to call which banks have nothing to read.
+pub fn run_all_agents(
+    engine: &Engine,
+    due: &mut Due,
+    max_per_agent: usize,
+    mut done: impl FnMut(&AgentId, &Round),
+) -> Result<bool, ApiError> {
     if engine.curator().filter(|c| c.ready()).is_none() {
         return Ok(false);
     }
     let mut any = false;
-    for agent in crate::pipeline::control::all_agents(engine)? {
+    for agent in due.agents(engine, &[JobKind::Extract])? {
         let round = run_round(engine, &agent, max_per_agent).unwrap_or_else(|e| Round {
             broken: Some(e),
             ..Default::default()

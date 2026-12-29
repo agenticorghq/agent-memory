@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use agent_memory_core::model::enums::Kind;
-use agent_memory_core::pipeline::{distill, PipelineControl};
+use agent_memory_core::pipeline::{distill, due::Due, PipelineControl};
 use agent_memory_core::ports::{CuratorAction, ExistingMemoryView, MemoryCurator, SeqIds, VirtualClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::read::inspect::{Listing, Show};
@@ -482,9 +482,10 @@ fn a_result_that_cannot_be_saved_does_not_keep_others_waiting() {
         capture_for(&engine, agent, heard.clone());
         capture_for(&engine, agent, heard);
     }
-    let rounds = || {
+    let mut due = Due::default();
+    let mut rounds = || {
         let mut out = vec![];
-        distill::run_all_agents(&engine, 2, |agent, r| {
+        distill::run_all_agents(&engine, &mut due, 2, |agent, r| {
             out.push((agent.clone(), r.conversations, r.failed, r.broken.is_some()))
         })
         .unwrap();

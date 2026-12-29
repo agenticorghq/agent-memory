@@ -61,6 +61,10 @@ pub(crate) struct Options {
     pub latency_only: bool,
     /// Where each row's answers go, to compare two builds on one store.
     pub answers: Option<PathBuf>,
+    /// Only the rows of recall with the captured messages, on a store that is built.
+    pub recall_only: bool,
+    /// `recall.deadline_ms` for these rows. A long one leaves no answer unchecked, so that two builds can be compared.
+    pub deadline_ms: Option<u64>,
     /// With `messages`: how many clients ask at once, a row for each.
     pub clients: Vec<usize>,
 }
@@ -78,6 +82,8 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
         messages: 0,
         latency_only: false,
         answers: None,
+        recall_only: false,
+        deadline_ms: None,
         clients: Vec::new(),
     };
     while let Some(a) = it.next() {
@@ -92,6 +98,8 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str) -> Result<Options,
             "--reuse" => o.reuse = true,
             "--out" => o.out = Some(val()?.into()),
             "--latency-only" => o.latency_only = true,
+            "--recall-only" => o.recall_only = true,
+            "--deadline-ms" => o.deadline_ms = Some(num(val()?)? as u64),
             "--messages" => o.messages = num(val()?)?,
             "--answers" => o.answers = Some(val()?.into()),
             "--clients" => o.clients = val()?.split(',').map(|n| num(n.into())).collect::<Result<_, _>>()?,
@@ -330,6 +338,8 @@ pub(crate) struct Timed {
     pub branches: Branches,
     /// The answer of each call: its status, then the refs it returned, in order.
     pub answers: Vec<String>,
+    /// Processor time of all calls together, in milliseconds.
+    pub cpu: f64,
 }
 
 impl Timed {
@@ -337,15 +347,16 @@ impl Timed {
     pub fn rows(&self, name: &str) -> String {
         let (p50, p95, p99) = stats(self.ms.clone());
         let mut out = format!(
-            "| {name} | {} | {p50:.1} | {p95:.1} | {p99:.1} | {} | {} |\n",
+            "| {name} | {} | {p50:.1} | {p95:.1} | {p99:.1} | {} | {} | {:.0} |\n",
             self.ms.len(),
             self.late,
-            self.unchecked
+            self.unchecked,
+            self.cpu / self.ms.len().max(1) as f64
         );
         for (b, v) in &self.branches {
             if v.iter().any(|x| *x > 0.0) {
                 let (b50, b95, b99) = stats(v.clone());
-                out.push_str(&format!("| &nbsp;&nbsp;{b} | | {b50:.1} | {b95:.1} | {b99:.1} | | |\n"));
+                out.push_str(&format!("| &nbsp;&nbsp;{b} | | {b50:.1} | {b95:.1} | {b99:.1} | | | |\n"));
             }
         }
         out
@@ -359,6 +370,27 @@ impl Timed {
     }
 }
 
+/// The questions that every row asks.
+pub(crate) fn questions(o: &Options) -> Result<Vec<String>, String> {
+    let rows = jsonl(&o.corpora.join("nq/queries.jsonl"))?;
+    let texts = rows.iter().filter_map(|q| q.get("text").and_then(Value::as_str));
+    Ok(texts.map(str::to_string).take(o.queries).collect())
+}
+
+/// Processor time of this process so far, in milliseconds.
+pub(crate) fn cpu_ms() -> f64 {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+    let after = stat.rsplit(')').next().unwrap_or_default();
+    // Fields 14 and 15 of the line, in hundredths of a second.
+    after
+        .split_whitespace()
+        .skip(11)
+        .take(2)
+        .filter_map(|t| t.parse::<f64>().ok())
+        .sum::<f64>()
+        * 10.0
+}
+
 /// The default configuration without the answer check, as every run before v2.1 measured recall.
 pub(crate) fn unchecked() -> EngineConfig {
     let mut config = EngineConfig::default();
@@ -367,7 +399,7 @@ pub(crate) fn unchecked() -> EngineConfig {
 }
 
 pub(crate) const RECALL_HEAD: &str =
-    "| recall (warm) | calls | p50 ms | p95 ms | p99 ms | vector late | check skipped |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n";
+    "| recall (warm) | calls | p50 ms | p95 ms | p99 ms | vector late | check skipped | processor ms |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n";
 
 /// Warm `recall` calls with the per-branch timing of each.
 pub(crate) fn recalls(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Timed, String> {
@@ -408,7 +440,9 @@ fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Time
         unchecked: 0,
         branches: Vec::new(),
         answers: Vec::with_capacity(qs.len()),
+        cpu: 0.0,
     };
+    let cpu = cpu_ms();
     let mut br: Branches = [
         "before embedding",
         "  spotting",
@@ -449,6 +483,7 @@ fn traced(eng: &Engine, qs: &[String], extra: &serde_json::Value) -> Result<Time
         }
     }
     out.branches = br;
+    out.cpu = cpu_ms() - cpu;
     Ok(out)
 }
 
@@ -473,6 +508,9 @@ fn answer(r: &agent_memory_core::Reply) -> String {
 /// `scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--out <file>]`.
 pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> {
     let o = options(it, usage)?;
+    if o.recall_only {
+        return crate::scale_use::recall_only(&o);
+    }
     let wiki = o.corpora.join("wiki");
     let (corpus, vec_file) = if o.rows > 100_000 {
         (wiki.join("corpus.jsonl"), wiki.join("c1m.f32"))
@@ -600,11 +638,7 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
     drop(ix);
 
     // H16: the lexical generator, mixed and frequent-only questions.
-    let nq: Vec<String> = jsonl(&o.corpora.join("nq/queries.jsonl"))?
-        .iter()
-        .filter_map(|q| q.get("text").and_then(Value::as_str).map(str::to_string))
-        .take(o.queries)
-        .collect();
+    let nq = questions(&o)?;
     let f = MemoryFilter::current(i64::MAX / 4);
     let txn = store.read().map_err(|e| e.to_string())?;
     let st = txn.lexical_stats(LexIndex::Memories).map_err(|e| e.to_string())?;

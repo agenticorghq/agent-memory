@@ -414,11 +414,8 @@ pub trait ReadTxn {
     /// Ascending, unique rids allow a batched read. The dot product sums the shared dimensions
     /// from left to right in f32.
     fn score_vectors(&self, space: SpaceId, rids: &[VecRid], query: &[f32]) -> Result<Vec<(MemRid, f32)>, StoreError> {
-        Ok(self
-            .vectors(space, rids)?
-            .into_iter()
-            .map(|r| (r.memory, r.vec.iter().zip(query).map(|(a, b)| a * b).sum::<f32>()))
-            .collect())
+        let dot = |v: &[f32]| v.iter().zip(query).map(|(a, b)| a * b).sum::<f32>();
+        Ok(self.vectors(space, rids)?.iter().map(|r| (r.memory, dot(&r.vec))).collect())
     }
     // pipeline and idempotency
     fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError>;
@@ -427,6 +424,10 @@ pub trait ReadTxn {
     }
     fn has_claimable_jobs(&self, _kinds: &[JobKind], _now: Millis) -> Result<bool, StoreError> {
         Ok(true)
+    }
+    /// When the first job of these kinds is due and nobody holds its lease. A store that cannot tell: always.
+    fn next_job_at(&self, _kinds: &[JobKind]) -> Result<Option<Millis>, StoreError> {
+        Ok(Some(Millis::MIN))
     }
     fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError>;
     /// A leased job (any worker) with the token it is leased under; `None` when it is not leased.
@@ -513,8 +514,7 @@ pub trait ReadTxn {
     // P1b-B2: appraisal (model §4)
     /// The calibration statistics of one `(model, dimension)` (model §4.3), once it reported any.
     fn self_report_stats(&self, model: &str, dimension: &str) -> Result<Option<SelfReportStat>, StoreError>;
-    /// Memories of one trajectory recorded in `[from, to]`, oldest first, at most `limit`: the
-    /// window of behavioural tagging (model §4.4).
+    /// Memories of one trajectory recorded in `[from, to]`, oldest first, at most `limit`: what tagging looks at (model §4.4).
     fn trajectory_window(&self, trajectory: &str, from: Millis, to: Millis, limit: u32) -> Result<Vec<MemRid>, StoreError>;
     /// A `store_meta` value (the backfill's cursor); no migration, the table is key-value.
     fn meta_value(&self, key: &str) -> Result<Option<String>, StoreError>;
