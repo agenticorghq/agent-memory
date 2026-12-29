@@ -999,20 +999,23 @@ fact, background learning would find it again, and `maintain relearn` would have
    not read, and all of it without these models, is compared by its words in a row only, and `meta.warnings` has
    `reworded_unchecked`.
 4. **Messages:** the sentence becomes `[…]`. The rest of the message, its author and its hash stay, so a fork's copy of
-   the conversation is still recognized. The message's earlier versions leave the history too. A message that no deleted
+   the conversation is still recognized. The message's earlier versions leave the history too, so at an
+   earlier `known_at_revision` the memories that cite it are not known either. A message that no deleted
    memory came from is only changed when the writer's trust reaches that of its source. The answer counts the others.
 5. **Memories of background learning** go as well when they have the same words, or when the models are sure (log odds
    from 2, where a message needs 0). When one says more, it keeps its ref and everything else and only loses the sentence.
+   One with a triple goes as a whole, since the triple would go on saying it, and what else it said is quoted.
 6. **What stays and is named**, with `said_elsewhere` in `meta.warnings`: memories that somebody saved, pinned ones and those
    of the identity, ones that a deleted memory replaced, was replaced by or is in conflict with (unless they have its very
    words), and all that only come close. The sentence that such a memory was made of stays in the conversation too.
 7. **What goes in other words is quoted.** It can be another fact by mistake, and there is no way back. So the answer lists
-   these sentences, with `reworded_deleted` in `meta.warnings`, and whoever asked can save one again. `--dry-run` says all
-   of it beforehand. A replay with the same idempotency key repeats the counts only.
+   all of these sentences, with who said them, when, and the episode, and `reworded_deleted` in `meta.warnings`. Whoever asked
+   can save one again. `--dry-run` says all of it beforehand. A caller that asks for no text gets the sentences and refs in
+   the warnings. A replay with the same idempotency key repeats the answer for an hour, unless the server was restarted.
 8. **Said once more while deleting:** for an hour what was deleted is also taken out of what is captured, since the
    turn with "please forget that …" arrives after the memory is gone, and so does the answer with its quotes. In other words
-   only where the models are sure, because nobody is told. This is kept in memory only, so a restart ends it. A `Remember`
-   is never touched.
+   only where the models are sure. The answer to the capture counts the messages (`deleted_said_again`). What somebody saves
+   again meanwhile may be said again. This is kept in memory only, so a restart ends it. A `Remember` is never touched.
 
 The models read before the transaction. Inside it, what was stored meanwhile is searched for the same words, and a text that
 changed in between is left as it is (`reworded_unchecked`). Not covered: notes, watchpoints, identity, the names of

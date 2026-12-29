@@ -81,7 +81,7 @@
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.
 - **A permanent delete covers the conversation too** ([cause, results and limits](docs/plans/v2.2-really-forget.md)): after `forget --purge` Recall still answered from the stored conversation, and background
   learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. Not in `v2.2.0-alpha.5`. Told in other words, 119 of 138 are found, and
-  6 of 179 neighboring facts go by mistake. So the answer quotes what went in other words and names what may still say it: read it, or use `--dry-run` first. **A new embedder or verifier needs its formula fitted again**
+  6 of 179 neighboring facts go by mistake (22 of 25 and 3 of 36 on sentences never used for fitting). So the answer quotes what went in other words and names what may still say it: read it, or use `--dry-run` first. **A new embedder or verifier needs its formula fitted again**
   ([how](tools/train-said/README.md)). `memory_forget` over MCP only retracts.
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
   answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`

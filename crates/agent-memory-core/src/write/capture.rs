@@ -31,7 +31,7 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, Limits, Models, Passage, GAP, SURE};
+use crate::write::said::{cut, words, Limits, Models, Passage, GAP, SURE};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -190,6 +190,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         .collect();
     authors::announce(ctx, &named)?;
     let mut deleted = said_again(ctx, &prepared)?;
+    let said_again: usize = deleted.values().map(Vec::len).sum();
     let may_create = ctx.is_admin();
     let credential = ctx.caller.credential.clone();
     let trust = ctx.grant.trust;
@@ -303,6 +304,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             .collect::<Vec<_>>()
             .join(" ")
     ));
+    if said_again > 0 {
+        out.warnings.push(format!("deleted_said_again: {said_again} messages"));
+    }
     Ok(out)
 }
 
@@ -310,11 +314,11 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
 const SAID_AGAIN: usize = 32;
 const SAID_AGAIN_TIME: Duration = Duration::from_secs(1);
 
-/// By event, the messages that say what was deleted for good within the last hour, without those sentences. Nobody is told
-/// here, so the models have to be sure.
+/// By event, the messages that say what was deleted for good within the last hour, without those sentences, except what
+/// was saved again since. The answer only counts them, so the models have to be sure.
 fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>, ApiError> {
     let mut out: HashMap<usize, Vec<Edit>> = HashMap::new();
-    let deleted = ctx.engine.recently_deleted.of(ctx.agent()?, ctx.now);
+    let (deleted, saved) = ctx.engine.recently_deleted.of(ctx.agent()?, ctx.now);
     if deleted.is_empty() || idempotency::answered(ctx)? {
         return Ok(out);
     }
@@ -333,7 +337,15 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
         });
         let found = deleted.find(Models::of(ctx.engine), &passages.collect::<Vec<_>>(), limits);
         for (m, hits) in messages.iter().zip(found.hits) {
-            let gone: Vec<_> = hits.into_iter().filter(|h| h.odds >= SURE).map(|h| h.part).collect();
+            let kept = |part: &std::ops::Range<usize>| {
+                let said = words(&m.text[part.clone()]);
+                saved.iter().any(|s| said.windows(s.len()).any(|w| w == s))
+            };
+            let gone: Vec<_> = hits
+                .into_iter()
+                .filter(|h| h.odds >= SURE && !kept(&h.part))
+                .map(|h| h.part)
+                .collect();
             if !gone.is_empty() {
                 out.entry(i).or_default().push(Edit {
                     seq: m.seq,

@@ -26,6 +26,7 @@ use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tomb
 
 use super::forget_said::{look, statements, Plan};
 use super::intake::resolve;
+use super::recent::Answer;
 use super::said::Statements;
 
 /// The most refs one call forgets.
@@ -122,51 +123,71 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut out = applied.output(revision);
     let o = ForgetOutput::decode(out.data.as_slice()).unwrap_or_default();
     let mut text = format!("ok retracted {} purged {}\n", o.retracted, o.purged);
-    if let Some(plan) = plan.lock().ok().and_then(|mut p| p.take()) {
-        tell(&plan, &mut text, &mut out.warnings);
-    }
+    let (agent, key) = (ctx.agent()?, format!("{} {}", ctx.caller.credential, ctx.meta.idempotency_key));
+    let told = match plan.lock().ok().and_then(|mut p| p.take()) {
+        Some(plan) => {
+            let told = tell(&plan, dry_run, ctx.render_text());
+            if !dry_run && !ctx.meta.idempotency_key.is_empty() {
+                ctx.engine.recently_deleted.answered(agent, now, key, told.clone());
+            }
+            told
+        }
+        None => ctx.engine.recently_deleted.answer(agent, now, &key).unwrap_or_default(),
+    };
+    text.push_str(&told.0);
+    out.warnings.extend(told.1);
     out.text = Some(text);
     Ok(out)
 }
 
-/// The most sentences the answer quotes.
-const MAX_QUOTED: usize = 20;
-
-/// What else a purge did, and what it left for the caller to decide. A repeated answer doesn't have it.
-fn tell(plan: &Plan, text: &mut String, warnings: &mut Vec<String>) {
+/// What else a purge did or would do, and what it leaves for the caller to decide: as text and as warnings. A caller that gets
+/// no text finds the sentences and refs in the warnings, since nothing may go unseen.
+fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> Answer {
+    let (mut text, mut warnings) = (String::new(), vec![]);
+    let mut warn = |code: &str, detail: String| {
+        warnings.push(if as_text { code.to_string() } else { format!("{code}: {detail}") });
+    };
+    let goes = if dry_run { "to be taken" } else { "taken" };
     match plan.taken_out {
         (0, 0) => {}
-        (n, 0) => text.push_str(&format!("taken out of {n} stored messages\n")),
-        (n, m) => text.push_str(&format!("taken out of {n} stored messages and {m} memories\n")),
+        (n, 0) => text.push_str(&format!("{goes} out of {n} stored messages\n")),
+        (n, m) => text.push_str(&format!("{goes} out of {n} stored messages and {m} memories\n")),
     }
-    if !plan.reworded.is_empty() {
-        text.push_str("these sentences went too, because they seem to say the same. If one is another fact, save it again:\n");
-        for said in plan.reworded.iter().take(MAX_QUOTED) {
-            text.push_str(&format!("- {}\n", for_render(said)));
+    if !plan.quotes.is_empty() {
+        text.push_str(match dry_run {
+            true => {
+                "these sentences would go too, because they seem to say the same. If one is another fact, save it again after the delete:\n"
+            }
+            false => "these sentences went too, because they seem to say the same. If one is another fact, save it again:\n",
+        });
+        for quote in &plan.quotes {
+            text.push_str(&format!("- {quote}\n"));
+            if !as_text {
+                warn("reworded_deleted", quote.to_string());
+            }
         }
-        if plan.reworded.len() > MAX_QUOTED {
-            text.push_str(&format!("- and {} more\n", plan.reworded.len() - MAX_QUOTED));
+        if as_text {
+            warn("reworded_deleted", String::new());
         }
-        warnings.push("reworded_deleted".into());
     }
+    let mut stays = vec![];
     if !plan.left.is_empty() {
-        text.push_str(&format!(
-            "these memories stay. Delete them too if they still say it: {}\n",
-            plan.left.join(" ")
-        ));
+        let refs = plan.left.join(" ");
+        text.push_str(&format!("these memories stay. Delete them too if they still say it: {refs}\n"));
+        stays.push(refs);
     }
     if plan.trusted > 0 {
-        text.push_str(&format!(
-            "{} messages of a more trusted source stay and still say it\n",
-            plan.trusted
-        ));
+        let n = plan.trusted;
+        text.push_str(&format!("{n} messages of a more trusted source stay and still say it\n"));
+        stays.push(format!("{n} messages of a more trusted source"));
     }
-    if !plan.left.is_empty() || plan.trusted > 0 {
-        warnings.push("said_elsewhere".into());
+    if !stays.is_empty() {
+        warn("said_elsewhere", stays.join(", "));
     }
     if plan.unread > 0 {
         warnings.push("reworded_unchecked".into());
     }
+    (text, warnings)
 }
 
 /// What is deleted and kept in mind, and what goes with it.
@@ -191,8 +212,9 @@ fn said(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError
     }
     let plan = look(ctx, &memories, &all[0]).inspect_err(|_| recent.remove(agent, &all))?;
     // The answer quotes these, so they can be captured with it.
-    if !ctx.meta.dry_run && !plan.reworded_alone.is_empty() {
-        all.push(Arc::new(Statements::of(&plan.reworded_alone)));
+    let reworded = Statements::of(plan.reworded());
+    if !ctx.meta.dry_run && !reworded.is_empty() {
+        all.push(Arc::new(reworded));
         recent.add(agent, ctx.now, &all[1]);
     }
     Ok(Some((all, plan)))

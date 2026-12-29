@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex};
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::*;
 use agent_memory_core::proto::v1::*;
-use agent_memory_core::storage::{EpisodeRid, JobKind, MemRid, Memory, MemoryChange, NewEpisode, NewJob, NewMemory, Store, WriteOpts};
+use agent_memory_core::storage::{
+    CoreRid, CoreStatus, EpisodeRid, Facet, JobKind, MemRid, Memory, MemoryChange, NewCore, NewEpisode, NewJob, NewMemory, RawTriple,
+    Store, WriteOpts,
+};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
@@ -410,21 +413,100 @@ fn the_answer_quotes_what_went_in_other_words() {
         let refs = || forget_input::Target::Refs(RefList { refs: vec![saved.clone()] });
         let dry = b.purge_of(refs(), true, "");
         let (out, warnings, text) = b.purge_of(refs(), false, "once");
-        assert_eq!((&out, &warnings, &text), (&dry.0, &dry.1, &dry.2), "a dry run says all of it");
+        assert_eq!((&out, &warnings), (&dry.0, &dry.1), "a dry run says all of it");
+        assert!(
+            dry.2.contains("would go too") && dry.2.contains(&text[text.find("\n- ").unwrap()..]),
+            "{}",
+            dry.2
+        );
         // Not certain enough for a memory. So that stays, with the sentence that it was made of, and is named.
         assert_eq!(b.memories(), [maybe]);
         assert_eq!(b.messages(), [maybe, GONE]);
         assert_eq!(warnings, ["reworded_deleted", "said_elsewhere"]);
-        assert!(text.contains("save it again:\n- Livia maybe likes Hill.\n"), "{text}");
+        let quote = |by: &str, said: &str| text.contains(&format!("save it again:\n- {by}, 2026-03-01, e-")) && text.contains(said);
+        assert!(quote("tool", ": Livia maybe likes Hill.\n"), "{text}");
         assert!(text.contains(&format!("if they still say it: {kept}\n")), "{text}");
-        // The same call again changes nothing and doesn't search again.
-        let (again, warnings, _) = b.purge_of(refs(), false, "once");
-        assert_eq!((again, warnings), (out, vec![]));
+        // The same call again changes nothing and gives the same answer, in case the first one got lost.
+        assert_eq!(b.purge_of(refs(), false, "once"), (out, warnings, text));
         b.purge(vec![kept], false);
         assert_eq!(b.messages(), [GONE, GONE]);
         // The answer was part of the conversation, too.
         b.capture(&[("tool", "- Livia maybe likes Hill.")]);
         assert_eq!(b.messages().last().unwrap(), GONE);
+        // It was another fact, so the agent saves it again. From then on it can be said.
+        b.remember("Livia maybe likes Hill.");
+        b.capture(&[("user", "No, keep that: Livia maybe likes Hill.")]);
+        assert_eq!(b.messages().last().unwrap(), "No, keep that: Livia maybe likes Hill.");
+    }
+}
+
+#[test]
+fn a_caller_without_text_gets_the_quotes_and_refs_as_warnings() {
+    for kind in KINDS {
+        let b = Bank::open(kind, true);
+        let many: Vec<String> = (0..30).map(|i| format!("Livia maybe likes Hill {i}.")).collect();
+        let turns: Vec<(&str, &str)> = many.iter().map(|t| ("tool", t.as_str())).collect();
+        b.capture(&turns);
+        let own = b.remember("Hill is where Livia learns.");
+        let saved = b.remember("Livia goes to Hill School.");
+        let input = ForgetInput {
+            target: Some(forget_input::Target::Refs(RefList { refs: vec![saved] })),
+            purge: true,
+            ..Default::default()
+        };
+        let r = b.call(&Caller::agent(A, "dev"), "Forget", RequestMeta::default(), input);
+        let warnings = r.raw().meta.unwrap().warnings;
+        assert!(warnings.contains(&format!("said_elsewhere: {own}")), "{warnings:?}");
+        for said in &many {
+            let quoted = |w: &String| w.starts_with("reworded_deleted: tool, 2026-03-01, e-") && w.ends_with(said);
+            assert_eq!(warnings.iter().filter(|w| quoted(w)).count(), 1, "{warnings:?}");
+        }
+    }
+}
+
+#[test]
+fn a_short_sentence_or_a_triple_does_not_go_unseen() {
+    for kind in KINDS {
+        let b = Bank::open(kind, false);
+        b.capture(&[("user", "Livia goes to Hill School. It is 学校.")]);
+        assert_eq!(b.memories(), ["Livia goes to Hill School. It is 学校."]);
+        let refs = |text: &str| {
+            forget_input::Target::Refs(RefList {
+                refs: vec![b.remember(text)],
+            })
+        };
+        b.purge_of(refs("Livia goes to Hill School."), false, "");
+        assert_eq!(b.memories(), ["It is 学校."]);
+
+        // An extractor also gives a triple, which would go on saying it. So this one goes as a whole.
+        let b = Bank::open(kind, false);
+        b.capture(&[("user", "Livia goes to Hill School. It has a blue gate.")]);
+        let mut learned = b.rows().remove(0);
+        let store = b.store();
+        let mut txn = store.write(WriteOpts::default()).unwrap();
+        (learned.id, learned.r#ref) = (uuid_v7_from(1, [7; 16]), "m-7777777777".into());
+        learned.triple = Some(RawTriple {
+            subject: "Livia".into(),
+            predicate: "GOES_TO".into(),
+            object: "Hill School".into(),
+        });
+        let evidence = txn.evidence_of(&[learned.rid]).unwrap();
+        let new = NewMemory {
+            memory: learned,
+            link_hints: Default::default(),
+        };
+        let rid = txn.insert_memories(&[new]).unwrap()[0];
+        txn.put_evidence(rid, evidence[0].episode, &[0]).unwrap();
+        txn.commit().unwrap();
+        drop(store);
+        let refs = |text: &str| {
+            forget_input::Target::Refs(RefList {
+                refs: vec![b.remember(text)],
+            })
+        };
+        let (out, _, text) = b.purge_of(refs("Livia goes to Hill School."), false, "");
+        assert_eq!((out.purged, b.memories()), (2, vec!["It has a blue gate.".to_string()]));
+        assert!(text.contains("- a learned memory: It has a blue gate.\n"), "{text}");
     }
 }
 
@@ -464,6 +546,43 @@ fn what_is_pinned_or_of_a_more_trusted_source_stays() {
         assert_eq!(warnings, ["said_elsewhere", "reworded_unchecked"][..warnings.len()]);
         assert!(text.contains("1 messages of a more trusted source stay"), "{text}");
         assert!(text.contains(&pinned.r#ref), "{text}");
+    }
+}
+
+#[test]
+fn what_is_part_of_the_identity_stays() {
+    for kind in KINDS {
+        let b = Bank::open(kind, false);
+        b.capture(&[("user", "Livia goes to Hill School.")]);
+        let m = b.rows().remove(0);
+        let store = b.store();
+        let mut txn = store.write(WriteOpts::default()).unwrap();
+        let core = NewCore {
+            rid: CoreRid(0),
+            id: uuid_v7_from(1, [5; 16]),
+            r#ref: "c-0505050505".into(),
+            memory: m.rid,
+            facet: Facet::SelfKnowledge,
+            counterpart: None,
+            status: CoreStatus::Active,
+            strength: 1.0,
+            evidence_count: 1,
+            supersedes: None,
+            last_change: None,
+            proposed_at: 0,
+            activated_at: Some(0),
+            probation_until: None,
+            ended_at: None,
+        };
+        txn.put_core(&core).unwrap();
+        txn.commit().unwrap();
+        let saved = b.remember("Livia goes to Hill School. The gate is blue.");
+        let (out, warnings, text) = b.purge_of(forget_input::Target::Refs(RefList { refs: vec![saved] }), false, "");
+        assert_eq!((out.purged, b.memories()), (1, vec![m.text]));
+        assert!(
+            warnings.contains(&"said_elsewhere".to_string()) && text.contains(&m.r#ref),
+            "{text}"
+        );
     }
 }
 

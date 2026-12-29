@@ -22,6 +22,7 @@ pub mod maintain;
 pub mod merges;
 pub mod notes;
 pub mod outcomes;
+pub(crate) mod recent;
 pub mod reconcile;
 pub mod reconcile_call;
 pub mod reflect;

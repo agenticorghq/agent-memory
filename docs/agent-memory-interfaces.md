@@ -161,8 +161,9 @@ version and is documented here first):
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
 | `answer_unchecked` | Recall found memories, but nothing judged whether they answer the question, and `answer_status` is left out ([§8.2](#82-recall)) |
-| `reworded_deleted` | `forget` with `purge`: sentences went that say the same in other words. The text quotes them, since one can be another fact by mistake ([§8.6](#86-forget)) |
-| `said_elsewhere` | `forget` with `purge`: other memories or messages say the same as the deleted ones, or may, and stay. The text names or counts them ([§8.6](#86-forget)) |
+| `reworded_deleted` | `forget` with `purge`: sentences went that say the same in other words. The text quotes them, since one can be another fact by mistake. Without `render: text` there is one such warning for each, as `reworded_deleted: <who, when, episode>: <sentence>` ([§8.6](#86-forget)) |
+| `said_elsewhere` | `forget` with `purge`: other memories or messages say the same as the deleted ones, or may, and stay. The text names or counts them, and without `render: text` the warning does: `said_elsewhere: <refs>` ([§8.6](#86-forget)) |
+| `deleted_said_again: <n> messages` | `capture`: these messages said what was deleted for good within the last hour, and were stored without it ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)) |
 | `reworded_unchecked` | `forget` with `purge`: no model read some of the stored conversations, so the fact may still be there in other words |
 | `event_span_unverified` | Since protocol 1.3, Recall packed two relevant observations but cannot verify the requested comparison. Do not infer the order or duration from these timestamps. |
 | `lexical_window` | A frequent-term-only query ranked only the newest matches ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) |
@@ -725,14 +726,14 @@ admin can fan out.
   `PersonForgotten` result per store) and emits `person_forgotten` when complete; `dry_run` returns
   the counts it would change.
 - `purged` also counts the memories of background learning that said the same. The rendered text, also of a dry run, says
-  how many messages and memories lost a sentence, quotes up to 20 sentences that went in other words, and names the memories
+  how many messages and memories lost a sentence, quotes every sentence that went in other words, and names the memories
   that stay although they say the same, or may:
 
   ```text
   ok retracted 0 purged 2
   taken out of 2 stored messages
   these sentences went too, because they seem to say the same. If one is another fact, save it again:
-  - Livia will be going to Montessori, so I need to leave earlier in the mornings.
+  - user, 2026-03-01, e-5b0c9d1e2f: Livia will be going to Montessori, so I need to leave earlier in the mornings.
   these memories stay. Delete them too if they still say it: m-bbd2e68ea7
   ```
 - Purges write tombstones (id, kind, time, reason), so imports cannot resurrect forgotten memories.

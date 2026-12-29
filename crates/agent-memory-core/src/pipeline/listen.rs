@@ -16,6 +16,8 @@ use crate::ports::{Reading, Said};
 const REACH: usize = 3;
 /// Longer than this is pasted text, not a sentence somebody said.
 pub(crate) const MAX_SENTENCE_CHARS: usize = 400;
+/// Titles of more than two letters.
+const TITLES: [&str; 6] = ["Mrs", "Prof", "Sra", "Srta", "Dra", "Eng"];
 /// A quote stops growing here.
 pub(super) const MAX_QUOTE_CHARS: usize = 600;
 
@@ -40,7 +42,7 @@ pub struct Quote {
 }
 
 /// Splits a text after `.`, `!`, `?` or `…` and a space, and at line ends. A full stop does not split
-/// after an initial, a short title (`Dr.`) or the number of a list item. A colon splits before a quote:
+/// after an initial, a title (`Dr.`, `Mrs.`) or the number of a list item. A colon splits before a quote:
 /// from there on somebody else may be speaking. Every part has a word in it.
 pub(crate) fn parts(text: &str) -> Vec<Range<usize>> {
     let mut out = Vec::new();
@@ -67,7 +69,7 @@ pub(crate) fn parts(text: &str) -> Vec<Range<usize>> {
                     let short = match word.chars().count() {
                         1 => word.chars().all(char::is_alphabetic),
                         2 => word.starts_with(char::is_uppercase),
-                        _ => false,
+                        _ => TITLES.contains(&word),
                     };
                     !short && line[start..i].contains(char::is_alphabetic)
                 }

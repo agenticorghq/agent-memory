@@ -174,7 +174,7 @@ pub struct Engine {
     /// Bounded cache for immutable zero-LLM episode/session sketches (keyed by privacy epoch).
     pub(crate) sketch_cache: crate::read::sketch::SketchCache,
     /// What was deleted for good within the last hour, taken out of what is captured meanwhile.
-    pub(crate) recently_deleted: crate::write::said::Recent,
+    pub(crate) recently_deleted: crate::write::recent::Recent,
     /// The sessions that already had their first `context` call (the primer, interfaces §8.8).
     pub(crate) context_sessions: Mutex<std::collections::HashSet<(String, String)>>,
     /// Weak seeds: the entities each session's recent calls touched (recall §2.3).

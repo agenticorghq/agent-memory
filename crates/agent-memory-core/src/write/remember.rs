@@ -18,6 +18,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::Remember)?;
     let prepared = intake::prepare(ctx, &input, Origin::Remember, None, "")?;
     let now = ctx.now;
+    let said = format!("{}\n{}", input.text, input.detail.as_deref().unwrap_or_default());
     let written_ref = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
     let written_ref_in = written_ref.clone();
     let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| {
@@ -35,6 +36,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected: vec![id],
         })
     })?;
+    if !ctx.meta.dry_run {
+        ctx.engine.recently_deleted.saved(ctx.agent()?, now, &said);
+    }
     let mut out = applied.output(revision);
     let text = match written_ref.lock().ok().and_then(|mut s| s.take()) {
         Some(r) => format!("ok {r}\n"),

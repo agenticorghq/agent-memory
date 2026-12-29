@@ -7,13 +7,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use crate::engine::Engine;
 use crate::pipeline::listen::{parts, MAX_SENTENCE_CHARS};
 use crate::ports::{EmbedError, Embedder, Purpose, Relation, Verifier, VerifierScores};
-use crate::storage::{AgentId, Millis};
 use crate::text::fts::{unicode61, FtsToken};
 
 /// What stands where a sentence was taken out. It has no word in it, so nothing is learned from it.
@@ -39,7 +38,7 @@ pub(super) const MOST: usize = 256;
 /// Sentences read by a model at once.
 const BATCH: usize = 16;
 
-/// How much the models may read for one call. What is left over is compared by its words only.
+/// How much the models may read for one call. What is left over is compared by its words in a row only.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
     pub sentences: usize,
@@ -158,7 +157,7 @@ impl Statements {
     }
 
     /// All of these as one, with the vectors that are known.
-    fn join(some: &[Arc<Statements>]) -> Statements {
+    pub(super) fn join(some: &[Arc<Statements>]) -> Statements {
         let mut out = Statements::default();
         out.all.extend(some.iter().flat_map(|s| s.first()).cloned());
         out.all.extend(some.iter().flat_map(|s| &s.all[s.first().len()..]).cloned());
@@ -170,6 +169,12 @@ impl Statements {
             let _ = out.vectors.set(vectors.concat());
         }
         out
+    }
+
+    /// Whether one of them has just these words.
+    pub(super) fn has(&self, words: &[String]) -> bool {
+        let starting = words.first().and_then(|w| self.starts.get(w));
+        starting.into_iter().flatten().any(|i| self.all[*i].words == words)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -205,10 +210,6 @@ impl Statements {
         hits
     }
 
-    pub fn is_in(&self, text: &str) -> bool {
-        !self.same_words(text).is_empty()
-    }
-
     /// The sentences of the passages that say what one of these says.
     pub fn find(&self, models: Option<Models>, passages: &[Passage], limits: Limits) -> Found {
         let mut found = Found::default();
@@ -216,6 +217,10 @@ impl Statements {
         for (passage, p) in passages.iter().enumerate() {
             let (gone, rest) = self.word_for_word(passage, p);
             found.hits.push(gone);
+            if Instant::now() >= limits.until {
+                found.unread += rest.len();
+                continue;
+            }
             open.extend(rest.into_iter().map(|s| (s.shares(self.first()), s)));
         }
         found.close = vec![false; passages.len()];
@@ -247,7 +252,7 @@ impl Statements {
             found.close[s.passage] |= *shared == 1.0;
         }
         let half = |x: &&(f32, Sentence)| x.1.cited || x.0 >= 0.5;
-        found.unread = open.len() - read + long.iter().filter(half).count() + self.all.len() - self.first().len();
+        found.unread += open.len() - read + long.iter().filter(half).count() + self.all.len() - self.first().len();
 
         // "She starts in May." is about somebody else in another conversation.
         let known: HashSet<usize> = (passages.iter().zip(&found.hits))
@@ -294,8 +299,15 @@ impl Statements {
             if !held.is_empty() && held.iter().all(|h| *h) || p.cited && self.starting(words.first()).any(whole) {
                 gone.push(hit(part, !alone[from..to].contains(&true)));
             } else if held.contains(&true) {
-                let hits = words.iter().zip(held).zip(&alone[from..to]).filter(|x| *x.0 .1);
-                gone.extend(hits.map(|((t, _), alone)| hit(t.start..t.end, !alone)));
+                // Each run of held words is one place.
+                let mut at = from;
+                for run in held.chunk_by(|a, b| a == b) {
+                    let end = at + run.len();
+                    if run[0] {
+                        gone.push(hit(tokens[at].start..tokens[end - 1].end, !alone[at..end].contains(&true)));
+                    }
+                    at = end;
+                }
             } else {
                 rest.push(Sentence {
                     passage,
@@ -400,52 +412,6 @@ pub(crate) fn cut(text: &str, gone: &[Range<usize>], mark: &str) -> String {
     }
     out.push_str(&text[at..]);
     out
-}
-
-/// How long a deleted fact is still taken out of what is captured. The turn in which somebody asks to forget it, and
-/// often says it once more, is captured only after the memory is gone.
-const RECENT_MS: i64 = 3_600_000;
-/// The most deletions kept in mind for one agent.
-const MAX_RECENT: usize = 64;
-
-/// What was deleted, and until when it is kept in mind.
-type Deleted = (Millis, Arc<Statements>);
-
-/// What was deleted within the last hour, by agent. Only in memory: nothing of it is written down.
-#[derive(Default)]
-pub(crate) struct Recent(Mutex<HashMap<AgentId, Vec<Deleted>>>);
-
-impl Recent {
-    pub fn add(&self, agent: &AgentId, now: Millis, statements: &Arc<Statements>) {
-        if let Ok(mut all) = self.0.lock() {
-            let mine = all.entry(agent.clone()).or_default();
-            mine.push((now + RECENT_MS, statements.clone()));
-            let too_many = mine.len().saturating_sub(MAX_RECENT);
-            mine.drain(..too_many);
-        }
-    }
-
-    pub fn remove(&self, agent: &AgentId, statements: &[Arc<Statements>]) {
-        if let Ok(mut all) = self.0.lock() {
-            if let Some(mine) = all.get_mut(agent) {
-                mine.retain(|x| !statements.iter().any(|s| Arc::ptr_eq(&x.1, s)));
-            }
-        }
-    }
-
-    /// Those of the agent, as one. Forgets what is over for everybody.
-    pub fn of(&self, agent: &AgentId, now: Millis) -> Statements {
-        Statements::join(&self.kept(agent, now))
-    }
-
-    fn kept(&self, agent: &AgentId, now: Millis) -> Vec<Arc<Statements>> {
-        let Ok(mut all) = self.0.lock() else { return vec![] };
-        all.retain(|_, mine| {
-            mine.retain(|x| x.0 > now);
-            !mine.is_empty()
-        });
-        all.get(agent).into_iter().flatten().map(|x| x.1.clone()).collect()
-    }
 }
 
 #[cfg(test)]
@@ -602,7 +568,7 @@ mod tests {
         let said = [(0, "Livia is at the Hill School."), (0, "Livia goes to Hill School.")];
         assert_eq!(find("Livia goes to Hill School.", &said, true, 9).2, 0);
         let found = find("Livia goes to Hill School.", &said, true, 0);
-        assert_eq!((found.0, found.2), (vec![false, true], 1));
+        assert_eq!((found.0, found.2), (vec![false, true], 1), "the same words are still found");
         let long = format!("Livia, Hill, School, goes to: {}", "x ".repeat(300));
         assert_eq!(find("Livia goes to Hill School.", &[(0, &long)], true, 9).2, 1, "pasted text");
     }
@@ -614,18 +580,5 @@ mod tests {
             "Да, […]! 🅱️ Ок."
         );
         assert_eq!(word_for_word(&["Livia goes to Hill School."], "🅱️\n²", true), "🅱️\n²");
-    }
-
-    #[test]
-    fn what_was_deleted_is_kept_in_mind_for_an_hour() {
-        let (recent, a, b) = (Recent::default(), "agt_a".to_string(), "agt_b".to_string());
-        let deleted = Arc::new(Statements::of(["Livia goes to Hill School."]));
-        recent.add(&a, 0, &deleted);
-        assert_eq!((recent.kept(&a, RECENT_MS - 1).len(), recent.kept(&b, 0).len()), (1, 0));
-        assert!(recent.kept(&a, RECENT_MS).is_empty() && recent.0.lock().unwrap().is_empty());
-        (0..100).for_each(|at| recent.add(&a, at, &deleted));
-        assert_eq!(recent.kept(&a, 100).len(), MAX_RECENT);
-        recent.remove(&a, &[deleted]);
-        assert!(recent.kept(&a, 100).is_empty());
     }
 }
