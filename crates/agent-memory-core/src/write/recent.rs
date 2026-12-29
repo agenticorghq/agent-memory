@@ -75,20 +75,20 @@ impl Recent {
         keep(&mut mine.saved, now, sentences.filter(|w| !w.is_empty()).collect());
     }
 
-    pub fn answered(&self, agent: &AgentId, now: Millis, key: String, answer: Arc<Plan>) {
+    pub(super) fn answered(&self, agent: &AgentId, now: Millis, key: String, answer: Arc<Plan>) {
         if let Ok(mut all) = self.0.lock() {
             keep(&mut all.entry(agent.clone()).or_default().answers, now, (key, answer));
         }
     }
 
-    pub fn answer(&self, agent: &AgentId, now: Millis, key: &str) -> Option<Arc<Plan>> {
+    pub(super) fn answer(&self, agent: &AgentId, now: Millis, key: &str) -> Option<Arc<Plan>> {
         let all = self.0.lock().ok()?;
         let mut answers = all.get(agent)?.answers.iter().rev();
         answers.find(|a| a.0 > now && a.1 .0 == key).map(|a| a.1 .1.clone())
     }
 
     /// What the agent deleted, as one, and the sentences saved since. Forgets what is over for everybody.
-    pub fn of(&self, agent: &AgentId, now: Millis) -> (Statements, Saved) {
+    pub(super) fn of(&self, agent: &AgentId, now: Millis) -> (Statements, Saved) {
         let (deleted, saved) = self.kept(agent, now);
         (Statements::join(&deleted), Saved(saved))
     }
