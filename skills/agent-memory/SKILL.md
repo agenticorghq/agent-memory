@@ -31,7 +31,7 @@ Use `agent-memory` (via shell CLI or the `memory_*` MCP tools when attached via 
 | **Inspect one entity** | `agent-memory about "<person\|agent\|repo\|service>"` | `memory_about` | Get the full dossier (facts, preferences, relations) for one entity. |
 | **Before adopting a tool** | `agent-memory check <library\|service>` | `memory_check` | Check active admin rules for conflicts before adopting a dependency or tool. |
 | **Save atomic memory** | `agent-memory remember "<fact>" [--kind fact\|preference\|lesson\|event\|observation] [--about <entity>] [--replaces m-...]` | `memory_remember` | Save one clear, atomic decision (use `--kind fact`), fact, preference, or procedure (use `--kind lesson`). System-1 asynchronously maintains conflicts and bi-temporal supersession off-path. |
-| **Distill runbook / rich update** | `agent-memory reconcile "<observation or runbook>"` | `memory_reconcile` | Reconcile multi-fact notes, procedural playbooks, or relationship updates through the System-2 Curator. |
+| **Distill runbook / rich update** | `agent-memory reconcile "<observation or runbook>"` | `memory_reconcile` | Save a multi-fact note, playbook or relationship update and let the server settle what it means for older memories. The local curator keeps your words as they are; a `command` or API curator may split and rewrite them. |
 | **Task completion** | `agent-memory reflect --outcome success\|partial\|failure --lesson "<takeaway>" --helped m-... --misled m-...` | `memory_reflect` | Record lessons and feed back which recalled memories helped or misled so rankings stay sharp. |
 | **Wrong / obsolete ref** | `agent-memory forget m-... --reason "<why>"` | `memory_forget` | Retract a bad or obsolete memory explicitly. |
 

@@ -534,10 +534,14 @@ impl Engine {
             return Err(crate::error::ApiError::not_found("agent not found"));
         };
         let now = self.now();
-        let existing = crate::read::curator_context::gather(self, agent, store.as_ref(), now, observation, max_existing.clamp(1, 200))?;
-        let actions = curator
-            .reconcile(observation, &existing)
-            .map_err(|e| crate::error::ApiError::internal(format!("curator: {e}")))?;
+        let actions = if curator.writes() {
+            let existing = crate::read::curator_context::gather(self, agent, store.as_ref(), now, observation, max_existing.clamp(1, 200))?;
+            curator
+                .reconcile(observation, &existing)
+                .map_err(|e| crate::error::ApiError::internal(format!("curator: {e}")))?
+        } else {
+            vec![crate::ports::CuratorAction::said(observation, now)]
+        };
         if actions.is_empty() {
             return Ok(Default::default());
         }

@@ -465,6 +465,20 @@ pub enum CuratorAction {
     },
 }
 
+impl CuratorAction {
+    /// Keeps what was said, word for word. It holds since `at`.
+    pub fn said(text: &str, at: crate::storage::Millis) -> Self {
+        Self::Add {
+            kind: crate::model::enums::Kind::Fact,
+            text: text.trim().into(),
+            about: vec![],
+            triple: None,
+            valid_from_ms: Some(at),
+            salience: None,
+        }
+    }
+}
+
 /// A sentence of a conversation, and who said it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Said<'a> {
@@ -538,6 +552,13 @@ pub trait MemoryCurator: Send + Sync {
         false
     }
     fn reconcile(&self, observation: &str, existing: &[ExistingMemoryView]) -> Result<Vec<CuratorAction>, String>;
+
+    /// Whether the text in its actions is fit to be remembered. A small model reads well and writes badly: it
+    /// copies what it was shown, mixes notes and drops what it was told. One that says `false` is never asked to
+    /// write, and what somebody told it is kept word for word.
+    fn writes(&self) -> bool {
+        true
+    }
 
     /// Reads a conversation sentence by sentence. A curator that writes well says `None` and gets the
     /// whole conversation through [`Self::reconcile`]; for the others, what they keep is quoted.

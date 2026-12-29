@@ -350,7 +350,7 @@ droppable under back-pressure ([ingestion §3.8](agent-memory-ingestion.md#38-si
 | Op (CLI) | Purpose | Writes | Role | P |
 | --- | --- | --- | --- | --- |
 | `capture` | Automatic capture: episodes, outcomes, feedback, observations; harness hooks with an agent credential | yes | agent (hooks: trust `agent`, source `hook`) / admin (relayed trust) | P1b |
-| `reconcile` | Conscious observation reconciliation through the configured curator (supersession, conflicts, procedural playbooks, relationships) | yes | agent | P2 |
+| `reconcile` | Saves an observation and settles what it means for older memories. A curator that writes well (`command`, API) says what to add, replace or link. With the local one the words are kept as they came, and the background compares them with the bank | yes | agent | P2 |
 | `feedback` | Helpful / harmful / irrelevant for used memories | yes | agent | P1b (utility P2) |
 | `trajectory resolve` | Commit or abort staged lessons; record the outcome | yes | agent | P2 |
 | `source read`, `source changed` | Register a document read (chunk hashes) and queue the agent's projection; mark projections stale (`source changed` fans out) | yes | admin | P2 |
