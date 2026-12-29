@@ -74,10 +74,10 @@ fn what_another_person_says_about_themselves_stays() {
             let (warnings, text) = b.purge_one(&desks[0], dry_run);
             assert_eq!(warnings, ["said_elsewhere"], "{text}");
             assert!(!text.contains("these memories stay"), "{text}");
-            assert!(text.contains(&format!("\n- Henrik, {}: {DESK}\n", desks[1])), "{text}");
+            assert!(text.contains(&format!("\n* Henrik, {}: {DESK}\n", desks[1])), "{text}");
             let from = |who: &str, said: &str| {
                 text.lines()
-                    .any(|l| l.starts_with(&format!("- {who}, 2026-03-01, e-")) && l.ends_with(said))
+                    .any(|l| l.starts_with(&format!("* {who}, 2026-03-01, e-")) && l.ends_with(said))
             };
             assert!(from("Henrik", DESK) && from("assistant", ECHO), "{text}");
         }

@@ -479,3 +479,76 @@ fn mcp_http_enforces_bearer_auth_bank_isolation_origin_and_size_limits() {
     running.shutdown();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_permanent_delete_takes_two_calls() {
+    let (running, root, tok, _, _) = start_server(false);
+    let addr = running.mcp_http_addr.expect("mcp_http_addr");
+    let as_caller = |who: agent_memory_core::Caller, method: &str, input: serde_json::Value| {
+        let env = serde_json::json!({ "meta": { "agent": "agt_alpha" }, "input": input }).to_string();
+        let conn = agent_memory_server::ConnInfo::in_process();
+        let who = agent_memory_server::Credential::Trusted(who);
+        let rep = running.gateway.call(&conn, &who, method, agent_memory_server::Payload::Json(&env));
+        assert!(rep.ok(), "{method}: {:?}", rep.raw().error);
+        rep.to_amp_json().to_compact()
+    };
+    // The answer's text, and whether it is an error.
+    let tool = |name: &str, args: serde_json::Value| {
+        let params = serde_json::json!({ "name": name, "arguments": args });
+        let body = serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
+        let resp = send_http(addr, &post_mcp(Some(&tok), None, "", &body.to_string()));
+        let v: serde_json::Value = serde_json::from_str(&resp.body).unwrap();
+        let text = v["result"]["content"][0]["text"].as_str().unwrap().to_string();
+        (text, v["result"]["isError"].as_bool().unwrap())
+    };
+    let forget = |args: serde_json::Value| tool("memory_forget", args);
+    let ref_in = |text: &str| {
+        let at = text.find("m-").unwrap_or_else(|| panic!("no ref in {text}"));
+        text[at..at + 12].to_string()
+    };
+    let said = "Livia goes to Hill School.";
+    let messages = [serde_json::json!({ "role": "user", "text": format!("{said} The door code is 4711.") })];
+    let host = agent_memory_core::Caller::agent("agt_alpha", "dev_alpha");
+    as_caller(
+        host,
+        "Capture",
+        serde_json::json!({ "events": [{ "episode": { "messages": messages } }] }),
+    );
+    let saved = ref_in(&tool("memory_remember", serde_json::json!({ "text": said })).0);
+
+    let (shown, is_err) = forget(serde_json::json!({ "refs": [saved], "purge": true }));
+    assert!(!is_err && shown.starts_with("NOTHING IS DELETED YET"), "{shown}");
+    assert!(shown.contains(&format!("- {saved}: {said}\n")), "{shown}");
+    assert!(shown.contains("to be taken out of 1 stored messages"), "{shown}");
+    let code = shown.trim_end().rsplit('"').nth(1).unwrap().to_string();
+    let (text, is_err) = forget(serde_json::json!({ "refs": [saved], "purge": true, "confirm": "yes" }));
+    assert!(is_err && text.starts_with("NOTHING WAS DELETED") && text.contains(said), "{text}");
+    let (text, is_err) = forget(serde_json::json!({ "refs": [saved], "purge": true, "confirm": code }));
+    assert!(!is_err && text.contains("purged 1\ntaken out of 1 stored messages"), "{text}");
+    let (text, is_err) = forget(serde_json::json!({ "refs": [saved], "purge": true }));
+    assert!(is_err && text.starts_with("NOTHING WAS DELETED"), "{text}");
+
+    // Without `purge` one call is enough, and it can be undone. A rule of the admin is not the agent's to delete.
+    let other = ref_in(&tool("memory_remember", serde_json::json!({ "text": "The door code is 4711." })).0);
+    let (text, is_err) = forget(serde_json::json!({ "refs": [other] }));
+    assert!(!is_err && text.contains("retracted 1 purged 0"), "{text}");
+    let rule = serde_json::json!({ "key": "door", "text": "Never share the door code.", "target": "door", "polarity": "forbid", "scope": "always" });
+    let rule = ref_in(&as_caller(
+        agent_memory_core::Caller::admin("adm_test"),
+        "RuleApply",
+        serde_json::json!({ "rule": rule, "agents": ["agt_alpha"] }),
+    ));
+    for args in [
+        serde_json::json!({ "refs": [rule], "purge": true }),
+        serde_json::json!({ "refs": [rule], "purge": true, "confirm": code }),
+        serde_json::json!({ "refs": [rule] }),
+    ] {
+        let (text, is_err) = forget(args);
+        assert!(
+            is_err && text.contains(&format!("you may not forget {rule}")) && text.contains("only the admin"),
+            "{text}"
+        );
+    }
+    running.shutdown();
+    let _ = std::fs::remove_dir_all(&root);
+}

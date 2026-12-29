@@ -34,7 +34,7 @@ Use `agent-memory` (via shell CLI or the `memory_*` MCP tools when attached via 
 | **Distill runbook / rich update** | `agent-memory reconcile "<observation or runbook>"` | `memory_reconcile` | Save a multi-fact note, playbook or relationship update and let the server settle what it means for older memories. The local curator keeps your words as they are; a `command` or API curator may split and rewrite them. |
 | **Task completion** | `agent-memory reflect --outcome success\|partial\|failure --lesson "<takeaway>" --helped m-... --misled m-...` | `memory_reflect` | Record lessons and feed back which recalled memories helped or misled so rankings stay sharp. |
 | **Wrong / obsolete ref** | `agent-memory forget m-... --reason "<why>"` | `memory_forget` | Retract a bad or obsolete memory explicitly. |
-| **Delete for good** | `agent-memory forget m-... --purge --dry-run`, then without `--dry-run` | (command line only) | Only when somebody asks for it: there is no way back. It also takes the fact out of the stored conversations. The answer quotes sentences that went in other words: `remember` one again if it was another fact. It also names memories that may still say it. |
+| **Delete for good** | `agent-memory forget m-... --purge --dry-run`, then without `--dry-run` | `memory_forget` with `purge: true`, then again with the `confirm` code that it gives | Only when somebody asks for it: there is no way back. It also takes the fact out of the stored conversations. The first call only shows what would go: read every sentence, and `remember` one again after the delete if it is another fact. It also names memories that may still say it. |
 
 ---
 

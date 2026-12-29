@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 61](#round-61-2026-12-29-what-a-server-costs-while-it-runs) (quiet agents cost next to nothing, and a busy
-server takes up to 250 ms to check an answer), comes first. After rounds 60 to 56 below comes
+[round 64](#round-64-2026-12-29-the-curator-loads-for-a-third-of-the-price) (the model that learns from
+conversations loads only what it uses), comes first. After rounds 63 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,29 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 65 (2026-12-29): an agent on MCP deletes for good in two calls
+
+Over MCP `memory_forget` was described as retracting only, and no agent there could delete something that a user wants gone.
+It also never worked as its schema says: `refs` as a list was refused with "expected an object", so even a retraction failed.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-152 | **Over MCP the first call with `purge` only shows, and the second one deletes.** The first is a dry run. It shows every memory and sentence that would go, and a code. The code has 16 bits of a hash of each of them. The call that brings it back runs the dry run again and deletes only when everything that this one finds was shown. Otherwise it marks what is new and gives another code. The delete searches a third time. It can find a sentence more when a dry run had no time for every message, or when one was captured just before. The answer quotes that as "(not shown before)". To refuse then would leave a big or busy server unable to delete. Who said a sentence and where is left out of the hash, since talking about the delete says the same sentences again, and so does an answer of the tool that was captured. A memory that the caller named is known by its ref as well, one that background learning made only by its words, since learning goes on during that talk. What stays has another bullet and no mark. So nothing is stored between the calls, both MCP servers share the code (`agent-memory-cli/src/mcp_forget.rs`), and it survives a restart. The tool takes only the arguments of its schema, so none gets past the first call. AMP v1 stays as it is: `purge`, `dry_run` and the trust rule decide as for every other caller. The text of a dry run now also shows the memories themselves, all quotes in the answer stand in the memory fence (I-13), and a refusal says which memory it is about and why |
+
+Rejected: a fixed word such as `confirm: true` (an agent can send it with the first call, and nobody has seen anything), a list of
+pending deletes in the server (state that a restart loses, and stdio and HTTP would each need one), one hash over the whole
+answer (it changes when the same sentence is said again, and with how much the models had time to read), and a permission of its
+own for `purge` (who may retract may delete today, over every door).
+
+## Round 64 (2026-12-29): the curator loads for a third of the price
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-151 | **The curator loads only what it uses, when it uses it.** For an agent with two conversations a day, loading the model was more than half of all processor time ([numbers](plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price)). The first 12 layers, which every conversation needs, are read when the model loads, a later one when a pass first needs it, the table for writing when something is written, and the rows of the word table each time. So the model's file stays open while the model is in memory: a replaced file is noticed at the next load, and a file that is changed in place while in use is not supported. The hash and the state after the fixed instructions are kept between loads and count as long as size, time of change and inode of the model's two files stay the same, as for the embedder. |
+
+Rejected: collecting talks before one load (what was said would be known later, and a load now costs less than a short talk), keeping the model loaded (250 MB more for every server, all day), and a second file with the
+packed weights (about 0.3 s less by estimate, for another 300 MB on disk that has to fit the processor).
 
 ## Round 63 (2026-12-29): keywords that meet a conflict
 

@@ -7,7 +7,7 @@
 //! learned of it (`forget_said`). `person` is P1b. `source` (C4a) retracts or purges the memories anchored
 //! to a document, within the writer's trust; the source row stays.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use agent_memory_proto::v1::{forget_input::Target, EventKind, ForgetInput, ForgetOutput};
@@ -21,10 +21,10 @@ use crate::model::forget::{next_privacy_epoch, PRIVACY_EPOCH_KEY};
 use crate::model::query::{MemoryFilter, MemoryQuery, TimeSel};
 use crate::read::entities::{ambiguous, resolve as resolve_entity, Resolved};
 use crate::runtime::lanes::Priority;
-use crate::sanitize::for_render;
+use crate::sanitize::{for_render, FENCE_CLOSE, FENCE_OPEN};
 use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tombstone, WriteTxn};
 
-use super::forget_said::{look, statements, Plan};
+use super::forget_said::{look, statements, Plan, Quote};
 use super::intake::resolve;
 use super::said::Statements;
 
@@ -97,6 +97,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 let rids = memories.iter().map(|m| m.rid).collect();
                 plan.catch_up(txn, &statements[0], trust)?;
                 memories.extend(plan.apply(txn, &rids, now)?);
+                if dry_run {
+                    plan.going = going(txn, &memories)?;
+                }
             }
             apply_memories(txn, &memories, purge, &reason, now)?
         };
@@ -121,7 +124,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     }
     let mut out = applied.output(revision);
     let o = ForgetOutput::decode(out.data.as_slice()).unwrap_or_default();
-    let mut text = format!("ok retracted {} purged {}\n", o.retracted, o.purged);
+    let mut text = match dry_run {
+        true => format!("dry run: would retract {} and purge {}\n", o.retracted, o.purged),
+        false => format!("ok retracted {} purged {}\n", o.retracted, o.purged),
+    };
     let (agent, key) = (ctx.agent()?, format!("{} {}", ctx.caller.credential, ctx.meta.idempotency_key));
     let recent = &ctx.engine.recently_deleted;
     let plan = match plan.lock().ok().and_then(|mut p| p.take()) {
@@ -148,6 +154,14 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
     let mut warn = |code: &str, detail: String| {
         warnings.push(if as_text { code.to_string() } else { format!("{code}: {detail}") });
     };
+    // I-13: whatever was stored is shown inside a fence.
+    let fenced = |lines: Vec<String>| format!("{FENCE_OPEN}\n{}{FENCE_CLOSE}\n", lines.concat());
+    let list = |bullet: &str, quotes: &[Quote]| fenced(quotes.iter().map(|q| format!("{bullet} {q}\n")).collect());
+    if !plan.going.is_empty() {
+        let lines = plan.going.iter().map(|m| format!("- {m}\n")).collect();
+        text.push_str("these memories would be deleted for good, and the same words in stored messages:\n");
+        text.push_str(&fenced(lines));
+    }
     let goes = if dry_run { "to be taken" } else { "taken" };
     match plan.taken_out {
         (0, 0) => {}
@@ -161,30 +175,26 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
             }
             false => "these sentences went too, because they seem to say the same or stood in a memory that did. If one is another fact, save it again:\n",
         });
-        for quote in &plan.quotes {
-            text.push_str(&format!("- {quote}\n"));
-            if !as_text {
-                warn("reworded_deleted", quote.to_string());
-            }
-        }
-        if as_text {
-            warn("reworded_deleted", String::new());
+        text.push_str(&list("-", &plan.quotes));
+        match as_text {
+            true => warn("reworded_deleted", String::new()),
+            false => plan.quotes.iter().for_each(|q| warn("reworded_deleted", q.to_string())),
         }
     }
     let mut stays = vec![];
     if !plan.left.is_empty() {
         let refs = plan.left.join(" ");
-        text.push_str(&format!("these memories stay. Delete them too if they still say it: {refs}\n"));
+        let too = if dry_run { "in the same call" } else { "too" };
+        text.push_str(&format!("these memories stay. Delete them {too} if they still say it: {refs}\n"));
         stays.push(refs);
     }
     if !plan.theirs.is_empty() {
         text.push_str(
             "another person said the same, which stays, since it can be about themselves. If it is the same fact, delete the memory of it. To delete a message that has no memory, save its sentence with Remember and purge that new memory:\n",
         );
-        for quote in &plan.theirs {
-            text.push_str(&format!("- {quote}\n"));
-            stays.push(quote.to_string());
-        }
+        // Another bullet, since these stay.
+        text.push_str(&list("*", &plan.theirs));
+        stays.extend(plan.theirs.iter().map(Quote::to_string));
     }
     if plan.trusted > 0 {
         let n = plan.trusted;
@@ -198,6 +208,10 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
         warn("said_elsewhere", detail);
     }
     if plan.unread > 0 {
+        text.push_str("not every stored message could be compared, so one may still say it in other words\n");
+        if dry_run {
+            text.push_str("the delete compares them again, so it can take a sentence that is not shown here, and quotes it then\n");
+        }
         warnings.push("reworded_unchecked".into());
     }
     (text, warnings)
@@ -215,7 +229,7 @@ fn said(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError
         let statements = statements(&*txn, &memories)?;
         (memories, statements)
     };
-    if statements.is_empty() {
+    if statements.is_empty() && !ctx.meta.dry_run {
         return Ok(None);
     }
     let (recent, agent) = (&ctx.engine.recently_deleted, ctx.agent()?);
@@ -233,6 +247,26 @@ fn said(ctx: &Ctx, select: impl Fn(&dyn ReadTxn) -> Result<Vec<Memory>, ApiError
     Ok(Some((all, plan)))
 }
 
+/// The memories that a delete takes, in words, for a dry run.
+fn going(txn: &dyn ReadTxn, memories: &[Memory]) -> Result<Vec<String>, ApiError> {
+    let rids: Vec<_> = memories.iter().map(|m| m.rid).collect();
+    let details: HashMap<_, _> = txn.details(&rids)?.into_iter().collect();
+    let line = |m: &Memory| {
+        let detail = details.get(&m.rid).map(|d| format!(" / {}", for_render(d))).unwrap_or_default();
+        format!("{}: {}{detail}", m.r#ref, for_render(&m.text))
+    };
+    Ok(memories.iter().map(line).collect())
+}
+
+/// Why a writer can't forget a memory.
+fn refused(m: &Memory, field: String) -> ApiError {
+    let why = match m.is_rule() {
+        true => "is a rule of your admin, and only the admin can remove it".into(),
+        false => format!("comes from a more trusted source ({}) than you, so ask your admin", m.trust.word()),
+    };
+    ApiError::forbidden(format!("you may not forget {}: it {why}", m.r#ref)).field(field)
+}
+
 fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<Memory>, ApiError> {
     let mut selected = Vec::new();
     let mut seen = HashSet::new();
@@ -240,19 +274,14 @@ fn resolve_refs(txn: &dyn ReadTxn, refs: &[String], trust: Trust) -> Result<Vec<
         let field = format!("refs.refs[{i}]");
         let m = resolve(txn, r, &field)?;
         if !trust.may_supersede(m.trust) {
-            let what = if m.is_rule() {
-                "an admin rule is retracted only by the admin"
-            } else {
-                "a writer cannot forget a memory of higher trust"
-            };
-            return Err(ApiError::forbidden(what).field(field));
+            return Err(refused(&m, field));
         }
         if seen.contains(&m.rid) {
             continue;
         }
         for fragment in super::interval::fragments(txn, &m)? {
             if !trust.may_supersede(fragment.trust) {
-                return Err(ApiError::forbidden("a writer cannot forget a fragment of higher trust").field(field));
+                return Err(refused(&fragment, field));
             }
             if seen.insert(fragment.rid) {
                 selected.push(fragment);

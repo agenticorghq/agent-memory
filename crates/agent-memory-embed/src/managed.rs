@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use agent_memory_core::ports::{EmbedError, Embedder, EmbedderState, EmbeddingSpaceSpec, Purpose, QueryCut};
 
 use crate::cache::ModelCache;
-use crate::{EmbedConfig, GraniteEmbedder};
+use crate::{stamp, EmbedConfig, GraniteEmbedder, Stamp};
 
 /// The model stays loaded this long without embedding work (§6.3).
 pub const UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
@@ -41,9 +41,9 @@ struct Inner {
     /// The directory the model loads from.
     dir: Option<PathBuf>,
     loads: u64,
-    /// Size, mtime and inode of every file when the model last verified, so that a reload after
+    /// The stamp of every file when the model last verified, so that a reload after
     /// an unload skips re-hashing 220 MB when nothing changed (the cache directory is `0500`).
-    stamp: Option<Vec<(u64, i64, u64)>>,
+    stamp: Option<Vec<Stamp>>,
 }
 
 /// An embedder that loads, unloads and reloads its model.
@@ -55,18 +55,9 @@ pub struct ManagedEmbedder {
     reload: Mutex<()>,
 }
 
-/// `(size, mtime, inode)` of every manifest file in `dir`; `None` when one is missing.
-fn stamp_of(dir: &std::path::Path, cfg: &EmbedConfig) -> Option<Vec<(u64, i64, u64)>> {
-    use std::os::unix::fs::MetadataExt;
-    cfg.manifest
-        .files
-        .iter()
-        .map(|f| {
-            std::fs::metadata(dir.join(f.name))
-                .ok()
-                .map(|m| (m.len(), m.mtime_nsec() + m.mtime() * 1_000_000_000, m.ino()))
-        })
-        .collect()
+/// The [`Stamp`] of every manifest file in `dir`; `None` when one is missing.
+fn stamp_of(dir: &std::path::Path, cfg: &EmbedConfig) -> Option<Vec<Stamp>> {
+    cfg.manifest.files.iter().map(|f| stamp(&dir.join(f.name)).ok()).collect()
 }
 
 fn spec_of(cfg: &EmbedConfig) -> EmbeddingSpaceSpec {

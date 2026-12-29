@@ -1021,7 +1021,8 @@ fact, background learning would find it again, and `maintain relearn` would have
    ref. A memory without a speaker, such as one saved with `Remember`, is deleted from what everybody said.
 7. **What goes in other words is quoted.** It can be another fact by mistake, and there is no way back. So the answer lists
    all of these sentences, with who said them, when, and the episode, and `reworded_deleted` in `meta.warnings`. Whoever asked
-   can save one again. `--dry-run` says all of it beforehand. A caller that asks for no text gets the sentences and refs in
+   can save one again. `--dry-run` says all of it beforehand, with the memories that would go. Over MCP the first call is always such a dry
+   run (AM-ADR-152). A caller that asks for no text gets the sentences and refs in
    the warnings. A replay with the same idempotency key repeats the answer for an hour, unless the server was restarted.
 8. **Said once more while deleting:** for an hour what was deleted is also taken out of what is captured, since the
    turn with "please forget that …" arrives after the memory is gone, and so does the answer with its quotes. In other words
