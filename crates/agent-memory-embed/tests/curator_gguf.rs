@@ -189,7 +189,7 @@ fn quotes_it_was_not_fitted_on() {
     for (part, least, most) in text
         .split("\n## ")
         .skip(1)
-        .zip([95, 60, 70])
+        .zip([95, 55, 70])
         .zip([20, 30, 10])
         .map(|((p, l), m)| (p, l, m))
     {

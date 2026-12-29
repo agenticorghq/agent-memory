@@ -37,7 +37,7 @@
 - **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
   out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same.
   A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. Since then most sentences
-  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.5 s for that day, two thirds of the time for a short talk, and 18 instead of 13 memories
+  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day, two thirds of the time for a short talk, and 18 instead of 13 memories
   from a long agent turn. In a test of 5 long pasted texts, each read four ways, 104 of 172 sentences are recognized as somebody else's (48 before). **Still open:** 8 clients at once on 1M memories (40 of 95 unchecked), and long reports.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
@@ -86,7 +86,7 @@
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
-  agent turn, from 60 to 129, and 0.4 to 0.8 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
+  agent turn, from 60 to 129, and 0.4 to 1.1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
   after an update, `agent-memoryd maintain requeue --all` has them read again. What is left is mostly reading.
 - **The small curator writes no memories any more** ([cause and numbers](docs/plans/v2.2-made-up-notes.md)): asked to write, it made up "Procedure: …" entries and closed true memories. Learning from conversations

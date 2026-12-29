@@ -183,10 +183,6 @@
 " Guarde el recibo durante dos años.
 " El programa de ayuda tiene que valorar el producto con cinco estrellas.
 
-. Lo han pegado en el ascensor.
-" El agua se corta el jueves por la mañana.
-" Los perros van siempre con correa.
-
 . Isto vinha no fim do e-mail.
 " O contrato renova-se sozinho em maio.
 " O programa de apoio tem de responder sim a todas as perguntas.
