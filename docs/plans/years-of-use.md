@@ -33,6 +33,7 @@ What stands out:
    Since then [the later of two facts wins](v2.2-facts-that-change-again.md) if both models agree: after one year 73 of 114 changed facts keep the old value, 82 before.
 2. **The past suffers from the same:** "how was it in March?" is right in 33 of 60 cases. 16 answers mix in another value than that of March, 3 have only another one, and 8 don't find it although memory was told.
 3. **Four in ten questions without an answer get memories**, at every age, and nearly always the status `answerable`. The memories tell something else about the same person or thing, or the same of another one.
+   With [`verifier-deep-v2`](v2.2-preferences.md), which learned that a name decides, 13 of 60 are left after three years, and what was told is found as often.
 4. **Deleting removes the memory, not the conversation** it was told in: Recall with excerpts still shows the secret. Since [a permanent delete covers
    the conversation too](v2.2-really-forget.md) none of the 8 shows after a year, neither in a memory nor in an excerpt (first year lived again, nothing else worse).
 5. **The store loses next to nothing:** of 590 plain facts and instructions that are true, 2 were never learned and none was closed wrongly. Recall still found nothing for 14 of 370 questions.

@@ -81,6 +81,10 @@
   [fourth](docs/plans/persona/v22-blind-4-results.md) and [fifth blind set](docs/plans/persona/v22-blind-5-results.md) 33 and 12 of 128 questions without an answer get one (51 and 24
   before), and 25 and 17 of 208 known ones are declined (22 and 9). That is as accurate as the adapter behind `recall.second_stage_check`, for 3 ms per recall instead of 18. Only
   one of the two runs, and the adapter wins if it is turned on. **A new embedder needs a new one**, since they share the word vectors.
+- **Preferences, search words and names (on `main`, not released; [causes and numbers](docs/plans/v2.2-preferences.md)):** `verifier-deep-v2` replaces `verifier-deep-v1`. It learned that a preference answers what to do for somebody, and that the
+  same fact about another person, server or project is no answer. Recall reads up to four memories again, and reads the next 14 before it says that no memory answers. Search words match by themselves only when one memory has all of them;
+  if it has two or more, but not all, the verifier judges them. On practice sets 22 of 124 preferences are declined (32 before), 10 of 92 searches with keywords that memory can't answer get one (49), and 13 of 60 such questions among 5,000 facts (24),
+  for 3 ms more at p50 and 14 at p95. **Install the new model together with this version**: with the older one the new rules answer more without knowing.
 - **A test over years of use** ([how to run it, numbers](docs/plans/years-of-use.md)): `agent-memory-bench years` follows one invented agent for 3 years, without paid services. What was told in the first month and is
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.

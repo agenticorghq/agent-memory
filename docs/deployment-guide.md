@@ -122,7 +122,7 @@ After writing `config.toml` in Section 3, start `agent-memoryd serve` normally. 
 - `runtime ... verify_on_read=true curator=local` confirms your active profile.
 - If no verifier is installed, the startup log warns: `no verifier is installed: Recall does not check its answers...`.
 
-**Program and verifier belong together.** The verifiers of `models-v2.2-alpha` need `v2.2.0-alpha.3` or newer (`verifier-deep-v1` needs `v2.2.0-alpha.4` or newer). Earlier alphas refuse them (`blake3 does not match the manifest`).
+**Program and verifier belong together.** The verifiers of `models-v2.2-alpha` need `v2.2.0-alpha.3` or newer (`verifier-deep-v1` needs `v2.2.0-alpha.4` or newer, `verifier-deep-v2` a version after `v2.2.0-alpha.5`). Earlier alphas refuse them (`blake3 does not match the manifest`).
 
 **Coming from an older version?** The verifiers up to `v4.5` are no longer in the code: they descend from data that allows non-commercial use only
 ([details](plans/v2.2-open-checkers.md)). The daemon does not use one that is still installed. Until `verifier-v5` or `verifier-v5-multilingual` is
@@ -231,6 +231,10 @@ extractor = "curator"
 ```
 
 #### A second reading of the best memories
+
+> **After `v2.2.0-alpha.5`: `verifier-deep-v2`.** It declines fewer known preferences and tells names apart ([results](plans/v2.2-preferences.md)). The steps are those for `verifier-deep-v1` below, with
+> the other name. **Install it right after that update:** the newer program reads more memories again, which `verifier-deep-v1` was not made for. When both are installed the server takes the new one, and the log
+> names its folder, `a117faab…`. Going back to `v2.2.0-alpha.5` needs `verifier-deep-v1`, so leave that one installed until you are sure.
 
 With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets that takes the questions that
 get an answer although memory has none from 51 and 24 of 128 to about 30 and 12, and declines a few more known ones. There are two such models, equally accurate. Only one runs. When

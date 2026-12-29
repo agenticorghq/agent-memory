@@ -152,6 +152,20 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 67 (2026-12-29): preferences, search words and names
+
+The deep verifier declined 14 of 48 known preferences on two blind sets, searches with keywords got an answer whether memory had one or not, and in a memory of 5,000 facts 24 of 60 questions
+about what nobody had told got one ([causes and numbers](plans/v2.2-preferences.md)).
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-154 | **Keywords match by their words only when one memory has all of them.** When the closest one has two or more, but not all, the missing word may be the one that is looked for ("Porto office parking" and a note on its desks), so the verifier judges the search like a question, and Recall says `answerable` or `abstain` as for one. Before, two shared words were enough. With fewer than two in any memory nothing matches, as before: the verifier would take whatever is closest. Where all words match, the rule for conflicts (AM-ADR-150) holds. Without a verifier two shared words stay the guess, and it is called unchecked. |
+| AM-ADR-155 | **Before Recall says that no memory answers, it reads on.** The verifier reads the best 6 memories. When none answers, it reads the next 14, if there is time. With thousands of memories, many are about the same kind of fact, and the right one is often behind the first six. Only where a deeper verifier reads again: the small one alone takes too many of them for the answer. |
+| AM-ADR-156 | **The deep verifier reads up to 4 memories again, from 1 % on** (AM-ADR-141 had two, from 5 %). The small one gives many a preference only a few percent, because the question doesn't have its words. This needs a deep verifier that tells names apart (`verifier-deep-v2`), and `verifier-deep-v1` answers more without knowing under this rule. |
+
+Rejected: every search with a missing word goes to the verifier (a search with one known word then gets whatever is closest), the larger of both verdicts when both take a memory for the answer
+(five preferences lost for a few conflicts), a new deep verifier without examples in which only the name decides (31 to 35 of the 60 questions about what nobody had told got an answer).
+
 ## Round 66 (2026-12-29): the later of two facts
 
 | Id | Decision |
