@@ -103,6 +103,11 @@ impl MemoryCurator for ManagedCurator {
         self.model.acquire().map_err(|e| e.to_string())?.reconcile(observation, existing)
     }
 
+    /// Every [`LocalSlmCurator`] answers so: asking it would load the model.
+    fn writes(&self) -> bool {
+        false
+    }
+
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         if said.is_empty() {
             return Ok(Some(vec![]));

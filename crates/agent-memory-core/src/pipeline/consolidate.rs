@@ -25,7 +25,7 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, distill, jobs, listen, StageCtx};
+use super::{decay, jobs, listen, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -205,7 +205,7 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], p: &mut Co
 pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<HashMap<JobRid, ConsolidatePlan>, ApiError> {
     let verifier = engine.verifier().filter(|v| v.ready());
     let listener = engine.curator().filter(|c| c.ready());
-    let curator = listener.filter(|_| engine.cfg.auto_curate_writes);
+    let curator = listener.filter(|c| engine.cfg.auto_curate_writes && c.writes());
     if verifier.is_none() && listener.is_none() {
         return Ok(HashMap::new());
     }
@@ -248,7 +248,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 Some(near) => near,
                 None => gather_neighbors(txn.as_ref(), m, &filter)?,
             };
-            if !neighbors.is_empty() || (curator.is_some() && !is_curator_generated(m) && worth_solo_curation(m)) {
+            if !neighbors.is_empty() {
                 work.push(Work {
                     job,
                     m: m.clone(),
@@ -265,9 +265,9 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
-        // The curator has just read a conversation, but for a saved fact its model may have to be loaded.
+        // What a curator was told or heard is put to it. For a saved fact its model may have to be loaded.
         let saved = m.origin == Origin::Remember && !is_curator_generated(&m);
-        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR || (saved_too && saved)) {
+        if let Some(c) = listener.filter(|_| m.created_by.starts_with("curator:") || (saved_too && saved)) {
             overtake(c.as_ref(), &m, &neighbors, &mut p);
         }
         if let Some(c) = curator {
@@ -282,9 +282,11 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 .into_iter()
                 .filter(|n| !p.supersedes.iter().any(|s| s.1 == n.rid))
                 .collect();
-                if !close.is_empty() || worth_solo_curation(&m) {
+                if !close.is_empty() {
                     let views: Vec<ExistingMemoryView> = close.iter().map(|n| view(n)).collect();
-                    if let Ok(actions) = c.reconcile(&m.text, &views) {
+                    if let Ok(mut actions) = c.reconcile(&m.text, &views) {
+                        // `m` is stored already: a text made from it alone would only say it again.
+                        actions.retain(|a| !matches!(a, CuratorAction::Add { .. } | CuratorAction::UpsertProcedure { .. }));
                         // If System 2 resolved a pair as clean Supersede (evolved state), drop any
                         // provisional System-1 Contradicts edge on that retired target ref.
                         let superseded_refs: HashSet<&str> = actions
@@ -336,10 +338,6 @@ fn curator_neighbors<'a>(m: &Memory, neighbors: &'a [Memory]) -> Vec<&'a Memory>
         .collect();
     scored.sort_by_key(|a| std::cmp::Reverse(a.0));
     scored.into_iter().take(MAX_CURATOR_NEIGHBORS).map(|(_, n)| n).collect()
-}
-
-fn worth_solo_curation(m: &Memory) -> bool {
-    m.kind() == Kind::Lesson
 }
 
 fn gather_neighbors(txn: &dyn ReadTxn, m: &Memory, filter: &MemoryFilter) -> Result<Vec<Memory>, StoreError> {

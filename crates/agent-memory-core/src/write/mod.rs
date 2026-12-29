@@ -22,6 +22,7 @@ pub mod merges;
 pub mod notes;
 pub mod outcomes;
 pub mod reconcile;
+pub mod reconcile_call;
 pub mod reflect;
 pub mod remember;
 pub mod revise;

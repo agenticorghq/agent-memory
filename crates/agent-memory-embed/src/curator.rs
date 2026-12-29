@@ -469,6 +469,10 @@ impl MemoryCurator for LocalSlmCurator {
         parse_actions(&raw)
     }
 
+    fn writes(&self) -> bool {
+        false
+    }
+
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         let Some(readout) = &self.readout else { return Ok(None) };
         let read = || -> Result<Vec<Reading>, EmbedError> {

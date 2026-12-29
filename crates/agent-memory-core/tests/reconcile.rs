@@ -650,3 +650,121 @@ fn a_replaced_memory_is_closed_and_as_of_still_finds_it() {
     );
     assert!(!hist_texts.iter().any(|t| t.contains("oolong")), "{hist_texts:?}");
 }
+
+/// An engine with a bank for [`AGENT`], in which saved facts are put to the curator.
+fn curated(curator: Arc<dyn MemoryCurator>) -> (Engine, Arc<VirtualClock>) {
+    let clock = Arc::new(VirtualClock::new(T0));
+    let mut cfg = EngineConfig {
+        auto_curate_writes: true,
+        ..Default::default()
+    };
+    cfg.recall.verify_on_read = false;
+    let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(606))).with_curator(curator);
+    let input = AgentCreateInput {
+        agent_id: Some(AGENT.into()),
+        display_name: "Curated".into(),
+        ..Default::default()
+    };
+    let _: (AgentCreateOutput, _) = call(&engine, &Caller::admin("adm"), "AgentCreate", RequestMeta::default(), input);
+    (engine, clock)
+}
+
+/// `(created_by, text)` of all that is in the bank.
+fn texts(engine: &Engine) -> Vec<(String, String)> {
+    use agent_memory_core::storage::MemRid;
+    let store = engine.store(AGENT).unwrap().unwrap();
+    let rows = store.read().unwrap().memories(&(1..50).map(MemRid).collect::<Vec<_>>()).unwrap();
+    rows.into_iter().map(|m| (m.created_by, m.text)).collect()
+}
+
+fn reconcile(engine: &Engine, meta: RequestMeta, text: &str) -> ReconcileOutput {
+    let input = ReconcileInput {
+        text: text.into(),
+        ..Default::default()
+    };
+    call(engine, &Caller::agent(AGENT, "dev"), "Reconcile", meta, input).0
+}
+
+#[test]
+fn a_curator_that_writes_badly_is_never_asked_to_write() {
+    struct Reader;
+    impl MemoryCurator for Reader {
+        fn writes(&self) -> bool {
+            false
+        }
+        fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
+            panic!("asked to write");
+        }
+        fn outdated(&self, said: &str, older: &[&str]) -> std::result::Result<Option<Vec<f32>>, String> {
+            let ends = |o: &&str| said.contains("port 5440") && o.contains("port 5433");
+            Ok(Some(older.iter().map(|o| f32::from(ends(o))).collect()))
+        }
+    }
+    let (engine, clock) = curated(Arc::new(Reader));
+    let agent = Caller::agent(AGENT, "dev");
+    let step = || {
+        agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+        clock.advance(60_000).unwrap();
+    };
+    let old = remember(&engine, &agent, MemoryKind::Fact, "The staging database runs on port 5433.", None);
+    step();
+    remember(
+        &engine,
+        &agent,
+        MemoryKind::Lesson,
+        "Drain the staging database before a restart.",
+        None,
+    );
+    step();
+
+    let preview = RequestMeta { dry_run: true, ..meta() };
+    assert_eq!(reconcile(&engine, preview, "Never saved.").added, 1);
+    let told = "The staging database moved to port 5440. The password=hunter2secret99 stays.";
+    let keyed = || RequestMeta {
+        idempotency_key: "k1".into(),
+        ..meta()
+    };
+    let out = reconcile(&engine, keyed(), told);
+    assert_eq!((out.added, out.procedures_upserted, out.refs.len()), (1, 0, 1), "{out:?}");
+    assert_eq!(reconcile(&engine, keyed(), told).refs, out.refs, "asked again, saved once");
+    step();
+
+    let all = texts(&engine);
+    assert_eq!(all.len(), 3, "{all:?}");
+    assert_eq!(all[2].0, "curator:dev");
+    assert!(all[2].1.starts_with("The staging database moved to port 5440."), "{all:?}");
+    assert!(!all[2].1.contains("hunter2"), "no secret is kept: {all:?}");
+    let store = engine.store(AGENT).unwrap().unwrap();
+    let txn = store.read().unwrap();
+    let old = txn.memories(&txn.by_ref(&old).unwrap()).unwrap().remove(0);
+    assert!(old.valid_to.is_some(), "what it was told ends the older fact");
+    drop(txn);
+
+    // More than a memory holds: the start of it is the memory, and all of it is the detail.
+    let long = format!("Notes on the move. {}", "Each service gets its own cluster. ".repeat(100));
+    assert_eq!(reconcile(&engine, meta(), &long).added, 1);
+    assert!(texts(&engine)[3].1.starts_with("Notes on the move."));
+}
+
+#[test]
+fn the_background_makes_no_second_memory_of_a_saved_one() {
+    let playbook = CuratorAction::UpsertProcedure {
+        title: "Staging Deploy".into(),
+        trigger: "upsert_procedure".into(),
+        steps: vec!["Clear cache volume first".into()],
+        about: vec![],
+        supersedes_ref: None,
+    };
+    let again = CuratorAction::said("Something about deploys.", T0);
+    let (engine, clock) = curated(Arc::new(StaticCurator(vec![playbook, again])));
+    let agent = Caller::agent(AGENT, "dev");
+    for text in [
+        "Clear the cache volume before a staging deploy.",
+        "Tag the release before a staging deploy.",
+    ] {
+        remember(&engine, &agent, MemoryKind::Lesson, text, None);
+        agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
+        clock.advance(60_000).unwrap();
+    }
+    assert_eq!(texts(&engine).len(), 2);
+}

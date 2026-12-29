@@ -14,7 +14,6 @@ use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
-use crate::model::enums::Kind;
 use crate::pipeline::jobs;
 use crate::pipeline::listen::{self, Quote, Sentence};
 use crate::ports::{CuratorAction, IdSource, MemoryCurator};
@@ -120,19 +119,6 @@ fn sources(memory: &str, turns: &[Turn]) -> Vec<u32> {
         return vec![];
     }
     turns.iter().filter(|t| shared(t) == most).map(|t| t.0).collect()
-}
-
-/// The memory a quote becomes. It holds since it was said: a conversation that is read late says nothing about
-/// what came after it.
-fn remember(q: &Quote, said_at: Millis) -> CuratorAction {
-    CuratorAction::Add {
-        kind: Kind::Fact,
-        text: q.text.clone(),
-        about: vec![],
-        triple: None,
-        valid_from_ms: Some(said_at),
-        salience: None,
-    }
 }
 
 /// What one round did for one agent.
@@ -241,8 +227,11 @@ fn distill(
     let outcome = match curator.read(&listen::said(&said)) {
         Ok(Some(readings)) => {
             quotes = listen::quotes(&said, &readings);
-            Ok(quotes.iter().map(|q| remember(q, episode.occurred_at.min(now))).collect())
+            // It holds since it was said: a conversation that is read late says nothing about what came after it.
+            let said_at = episode.occurred_at.min(now);
+            Ok(quotes.iter().map(|q| CuratorAction::said(&q.text, said_at)).collect())
         }
+        Ok(None) if !curator.writes() => Err("this curator cannot tell which sentences to keep".into()),
         Ok(None) => {
             let existing = curator_context::gather(engine, agent, store.as_ref(), now, &transcript, MAX_EXISTING_CONTEXT)?;
             curator.reconcile(&transcript, &existing)

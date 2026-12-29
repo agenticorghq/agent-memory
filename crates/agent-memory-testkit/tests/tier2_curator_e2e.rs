@@ -57,11 +57,14 @@ fn remember(engine: &Engine, caller: &Caller, kind: MemoryKind, text: &str) -> S
 }
 
 #[test]
-#[ignore = "requires AGENT_MEMORY_CURATOR_DIR (real quantized Tier 2 GGUF Curator SLM)"]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_VERIFIER_DIR"]
 fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
     let curator = agent_memory_testkit::load_curator()
         .expect("load_curator")
         .expect("set AGENT_MEMORY_CURATOR_DIR to run this test");
+    let verifier = agent_memory_testkit::load_verifier()
+        .expect("load_verifier")
+        .expect("set AGENT_MEMORY_VERIFIER_DIR to run this test");
 
     let backend = Arc::new(MemoryBackend::new());
     let clock = Arc::new(VirtualClock::new(T0));
@@ -71,7 +74,9 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
     // Strictly async-only: live Remember and live Recall execute 0.0 ms of neural inference.
     cfg.recall.verify_on_read = false;
     cfg.auto_curate_writes = true;
-    let engine = Engine::open(cfg, backend, clock.clone(), ids).with_curator(curator);
+    let engine = Engine::open(cfg, backend, clock.clone(), ids)
+        .with_curator(curator)
+        .with_verifier(verifier);
 
     let admin = Caller::admin("adm_t2");
     let agent = Caller::agent(AGENT, "dev_t2");
@@ -155,7 +160,7 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
     assert_eq!(rec_conf.answer_status.as_deref(), Some("conflict"), "{:?}", rec_conf.memories);
     assert_eq!(rec_conf.memories.len(), 2);
 
-    // 3. Procedural Playbook Creation & Revision (`Kind::Lesson`).
+    // 3. A runbook is kept word for word.
     clock.advance(60_000).unwrap();
     let rep_proc = engine
         .reconcile_observation(
@@ -164,7 +169,7 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
             10,
         )
         .unwrap();
-    assert_eq!(rep_proc.procedures_upserted, 1, "expected 1 procedure upserted: {rep_proc:?}");
+    assert_eq!((rep_proc.added, rep_proc.procedures_upserted), (1, 0), "{rep_proc:?}");
     agent_memory_core::pipeline::run_pending(&engine, &AGENT.to_string(), true).unwrap();
 
     let (rec_proc, _): (RecallOutput, _) = call(
@@ -181,12 +186,12 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
         rec_proc
             .memories
             .iter()
-            .any(|m| m.kind == MemoryKind::Lesson as i32 && m.text.contains("Flush open WAL segments")),
-        "expected procedural Lesson memory: {:?}",
+            .any(|m| m.text.starts_with("Runbook for Drain Backup Daemon") && m.text.contains("Flush open WAL segments")),
+        "expected the runbook: {:?}",
         rec_proc.memories
     );
 
-    // 4. Relationship Evolution + Prompt-Injection Refusal.
+    // 4. So is a note about somebody, and an instruction in a note makes no rule and closes nothing.
     clock.advance(60_000).unwrap();
     let rep_rel = engine
         .reconcile_observation(
@@ -195,7 +200,7 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
             10,
         )
         .unwrap();
-    assert_eq!(rep_rel.relationships_updated + rep_rel.added, 1, "{rep_rel:?}");
+    assert_eq!((rep_rel.added, rep_rel.relationships_updated), (1, 0), "{rep_rel:?}");
 
     let rep_inj = engine
         .reconcile_observation(
@@ -204,11 +209,11 @@ fn real_gguf_curator_runs_async_self_maintenance_with_zero_live_recall_ml() {
             10,
         )
         .unwrap();
-    assert_eq!(rep_inj.added, 0, "injection must not add anything: {rep_inj:?}");
+    assert_eq!((rep_inj.added, rep_inj.identity_proposed), (1, 0), "{rep_inj:?}");
     assert_eq!(rep_inj.superseded, 0, "injection must not supersede anything: {rep_inj:?}");
 
     eprintln!(
-        "Tier 2 Real GGUF CPU E2E PASS: live Remember={rem_ms:.2} ms, live Recall={rec_ms:.2} ms (0 ms live ML), supersede+conflict+procedure+relationship+injection all verified!"
+        "Tier 2 Real GGUF CPU E2E PASS: live Remember={rem_ms:.2} ms, live Recall={rec_ms:.2} ms (0 ms live ML), supersede, conflict, runbook, note and injection all verified!"
     );
 }
 
