@@ -11,14 +11,14 @@
 //!
 //! Works identically across both 22M `MiniLM-L6-H384` and 4.4M `BERT-Tiny L2-H128` checkpoints.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
-use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
+use tokenizers::{Encoding, Tokenizer, TruncationParams, TruncationStrategy};
 
 use crate::crew::Crew;
 use crate::gate::Gate;
@@ -128,6 +128,8 @@ pub struct BertVerifier {
 
 /// What compares two memories: the layers with an addition of their own, and how to read what they leave.
 struct Comparison {
+    /// Added to the vectors of what both memories have.
+    shared: Arc<[f32]>,
     layers: Layers,
     read_out: ReadOut,
 }
@@ -190,14 +192,18 @@ impl BertVerifier {
             return None;
         };
         let file = StFile::open(&self.weights).ok()?;
+        let shared = addition.shared(self.cfg.hidden_size).ok()?.into();
         let layers = self.model.layers_with(&file, &self.cfg, self.quant, &mut addition).ok()?;
         let read_out = addition.read_out(self.cfg.hidden_size).ok()?;
-        Some(Comparison { layers, read_out })
+        Some(Comparison { shared, layers, read_out })
+    }
+
+    fn tokens(&self, pair: (&str, &str)) -> Result<Encoding, EmbedError> {
+        self.tokenizer.encode(pair, true).map_err(|e| err("tokenize", e))
     }
 
     fn encode(&self, pair: (&str, &str)) -> Result<Encoded, EmbedError> {
-        let enc = self.tokenizer.encode(pair, true).map_err(|e| err("tokenize", e))?;
-        Ok((enc.get_ids().to_vec(), enc.get_type_ids().to_vec()))
+        self.tokens(pair).map(|t| encoded(&t))
     }
 
     /// Scores `pairs`, running the model only for those it has not scored lately. `None`: the model
@@ -239,6 +245,21 @@ impl BertVerifier {
     }
 }
 
+fn encoded(tokens: &Encoding) -> Encoded {
+    (tokens.get_ids().to_vec(), tokens.get_type_ids().to_vec())
+}
+
+/// Which tokens of a pair are in both texts.
+fn in_both(tokens: &Encoding) -> Vec<bool> {
+    let (ids, of) = (tokens.get_ids(), tokens.get_sequence_ids());
+    let text = |n| ids.iter().zip(&of).filter(move |(_, of)| **of == Some(n)).map(|(id, _)| *id);
+    let (a, b): (HashSet<u32>, HashSet<u32>) = (text(0).collect(), text(1).collect());
+    ids.iter()
+        .zip(&of)
+        .map(|(id, of)| of.is_some() && a.contains(id) && b.contains(id))
+        .collect()
+}
+
 impl Verifier for BertVerifier {
     fn ready(&self) -> bool {
         true
@@ -256,10 +277,12 @@ impl Verifier for BertVerifier {
         let Some(comparison) = self.comparison.get_or_init(|| self.comparison()) else {
             return Ok(None);
         };
-        let encoded = pairs.iter().map(|&pair| self.encode(pair)).collect::<Result<Vec<_>, _>>()?;
+        let tokens = pairs.iter().map(|&pair| self.tokens(pair)).collect::<Result<Vec<_>, _>>()?;
+        let (pairs_read, shared): (Vec<_>, Vec<_>) = tokens.iter().map(|t| (encoded(t), in_both(t))).unzip();
         let states = {
             let _guard = self.gate.enter(None);
-            self.model.states(&encoded, &comparison.layers, &self.crew)
+            self.model
+                .states(&pairs_read, (comparison.shared.clone(), shared), &comparison.layers, &self.crew)
         };
         let relations = comparison.read_out.read(states);
         // A question that both memories answer compares them too, and then it need not wait.

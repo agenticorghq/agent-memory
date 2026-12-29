@@ -225,7 +225,7 @@ impl FastBert {
     /// Scores pairs of token and type ids.
     pub(super) fn forward(self: &Arc<Self>, pairs: &[Encoded], crew: &Crew) -> Vec<VerifierScores> {
         let (n, h) = (pairs.len(), self.hidden);
-        let first = self.run(pairs, &self.layers, false, crew);
+        let first = self.run(pairs, &self.layers, None, crew);
         if first.is_empty() {
             return vec![VerifierScores::default(); n];
         }
@@ -236,17 +236,17 @@ impl FastBert {
 
     /// [`relation::STATES`] rows per pair, as `layers` leave them: the first token after the last layer, and
     /// the mean of what goes into the last layer and into the one before it.
-    pub(super) fn states(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, crew: &Crew) -> Vec<f32> {
-        let states = self.run(pairs, layers, true, crew);
+    pub(super) fn states(self: &Arc<Self>, pairs: &[Encoded], shared: Shared, layers: &Layers, crew: &Crew) -> Vec<f32> {
+        let states = self.run(pairs, layers, Some(shared), crew);
         if states.is_empty() {
             return vec![0.0; pairs.len() * relation::STATES * self.hidden];
         }
         states
     }
 
-    /// Reads `pairs` with `layers`: the first token's last state of each, or with `states` the rows that
+    /// Reads `pairs` with `layers`: the first token's last state of each, or with `shared` the rows that
     /// [`FastBert::states`] describes. Empty when there is nothing to read.
-    fn run(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, states: bool, crew: &Crew) -> Vec<f32> {
+    fn run(self: &Arc<Self>, pairs: &[Encoded], layers: &Layers, shared: Option<Shared>, crew: &Crew) -> Vec<f32> {
         if pairs.iter().any(|(ids, _)| ids.is_empty()) {
             return Vec::new();
         }
@@ -257,13 +257,13 @@ impl FastBert {
             layers: layers.clone(),
             pairs: pairs.to_vec(),
             order,
-            states,
+            shared,
         };
         crew.run(pass, Vec::new(), Clone::clone)
     }
 
-    /// The rows of a pair that go into the first layer.
-    fn embed(&self, (ids, types): &Encoded) -> Vec<f32> {
+    /// The rows of a pair that go into the first layer. `shared` is added to those that `true` marks.
+    fn embed(&self, (ids, types): &Encoded, shared: Option<(&[f32], &[bool])>) -> Vec<f32> {
         let h = self.hidden;
         let ids = &ids[..ids.len().min(self.max_pos.saturating_sub(self.pos_offset))];
         let type_cnt = (self.type_emb.len() / h).max(1);
@@ -277,20 +277,23 @@ impl FastBert {
             for d in 0..h {
                 dst[d] += p[d] + ty[d];
             }
+            if let Some((value, _)) = shared.filter(|(_, marks)| marks[t]) {
+                dst.iter_mut().zip(value).for_each(|(d, v)| *d += v);
+            }
         }
         self.emb_ln.apply_in_place(&mut x);
         x
     }
 
     /// Reads one pair with `layers`; what it returns is in [`FastBert::run`].
-    fn read(&self, pair: &Encoded, layers: &[BertLayer], states: bool) -> Vec<f32> {
+    fn read(&self, pair: &Encoded, layers: &[BertLayer], shared: Option<(&[f32], &[bool])>) -> Vec<f32> {
         let (h, stride) = (self.hidden, 3 * self.heads * self.head_dim);
-        let mut x = self.embed(pair);
+        let mut x = self.embed(pair, shared);
         let n = x.len() / h;
         let (mut qkv, mut xp) = (vec![0.0f32; n * stride], PackedInput::new());
         let mut means = Vec::new();
         for (i, layer) in layers.iter().enumerate() {
-            if states && i + 2 >= layers.len() {
+            if shared.is_some() && i + 2 >= layers.len() {
                 means.push(mean(&x, h));
             }
             layer.qkv_w.matmul_single(&x, n, &mut qkv, false, &mut xp);
@@ -381,7 +384,8 @@ struct Reading {
     pairs: Vec<Encoded>,
     /// The longest pairs first, so that the threads end at about the same time.
     order: Vec<usize>,
-    states: bool,
+    /// Set when two memories are compared: then the rows of [`FastBert::states`] are wanted.
+    shared: Option<Shared>,
 }
 
 impl Pass for Reading {
@@ -401,7 +405,9 @@ impl Pass for Reading {
     }
 
     fn part(&self, _: usize, _: &Vec<f32>, part: usize, _: usize) -> Vec<f32> {
-        self.model.read(&self.pairs[self.order[part]], &self.layers, self.states)
+        let i = self.order[part];
+        let shared = self.shared.as_ref().map(|(value, marks)| (value.as_ref(), marks[i].as_slice()));
+        self.model.read(&self.pairs[i], &self.layers, shared)
     }
 
     fn next(&self, _: usize, _: &Vec<f32>, mut parts: Vec<Vec<f32>>) -> Vec<f32> {
@@ -432,6 +438,9 @@ fn mean(rows: &[f32], h: usize) -> Vec<f32> {
     out.iter_mut().for_each(|o| *o /= n);
     out
 }
+
+/// What is added to the vector of a token that both texts of its pair have, and which tokens of each pair those are.
+pub(super) type Shared = (Arc<[f32]>, Vec<Vec<bool>>);
 
 /// Token ids and type ids of one pair.
 pub(super) type Encoded = (Vec<u32>, Vec<u32>);

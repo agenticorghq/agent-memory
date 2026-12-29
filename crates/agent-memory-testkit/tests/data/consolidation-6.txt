@@ -1,0 +1,226 @@
+# Several people with the same kinds of facts ("Adaeze sits at desk 27", "Ines sits at desk 21"), which are all true, among a few
+# that did change or contradict each other. For `consolidation_quality.rs`; format as in `consolidation.txt`. Written after the comparison of
+# two memories had called such facts about two people a conflict; `held6` was written before the fix. Every candidate was scored on it, but not looked at pair by pair.
+
+
+@ dev6 an office
+> Tomasz sits at desk 14. | Tomasz has moved to desk 40.
+> Lucia works on the search team. | Lucia works on the data team now.
+> Freya commutes by car. | Freya sold the car and commutes by bus now.
+! Yuki's phone extension is 413. | Yuki's phone extension is 431.
+! Henrik's birthday is on 2 December. | The staff list says Henrik's birthday is on 12 December.
+- Adaeze sits at desk 27.
+- Ines sits at desk 21.
+- Freya sits at desk 33.
+- Kwame sits at desk 8.
+- Lucia sits at desk 19.
+- Henrik sits at desk 25.
+- Yuki sits at desk 30.
+- Adaeze's phone extension is 417.
+- Ines's phone extension is 432.
+- Tomasz's phone extension is 409.
+- Freya's phone extension is 455.
+- Kwame's phone extension is 421.
+- Lucia's phone extension is 440.
+- Henrik's phone extension is 468.
+- Adaeze works on the billing team.
+- Ines works on the search team.
+- Tomasz works on the mobile team.
+- Freya works on the platform team.
+- Kwame works on the design team.
+- Henrik works on the billing team.
+- Yuki works on the support team.
+- Adaeze is allergic to peanuts.
+- Ines is allergic to shellfish.
+- Freya is allergic to pollen.
+- Kwame is allergic to latex.
+- Henrik is allergic to strawberries.
+- Yuki is allergic to soy.
+- Adaeze commutes by bike.
+- Ines commutes by train.
+- Tomasz commutes by bus.
+- Kwame commutes by tram.
+- Lucia commutes by bike.
+- Henrik commutes by ferry.
+- Yuki commutes by train.
+- Adaeze's birthday is on 3 May.
+- Ines's birthday is on 19 October.
+- Tomasz's birthday is on 7 January.
+- Freya's birthday is on 22 August.
+- Kwame's birthday is on 14 March.
+- Lucia's birthday is on 30 June.
+- Yuki's birthday is on 11 April.
+
+@ dev6 a family practice
+> Peter Novak takes enalapril for blood pressure. | Peter Novak was switched from enalapril to valsartan.
+> Anna Berger comes in on Friday mornings. | Anna Berger now comes in on Monday mornings.
+! Mateo Ruiz was born in 1975. | The insurance card says Mateo Ruiz was born in 1957.
+- Omar Said takes ramipril for blood pressure.
+- Bridget Doyle takes amlodipine for blood pressure.
+- Mateo Ruiz takes losartan for blood pressure.
+- Anna Berger takes ramipril for blood pressure.
+- Dmitri Orlov takes bisoprolol for blood pressure.
+- Maria Costa takes candesartan for blood pressure.
+- Omar Said comes in on Monday mornings.
+- Bridget Doyle comes in on Tuesday mornings.
+- Mateo Ruiz comes in on Thursday mornings.
+- Peter Novak comes in on Monday mornings.
+- Dmitri Orlov comes in on Wednesday mornings.
+- Maria Costa comes in on Tuesday mornings.
+- Omar Said was born in 1961.
+- Bridget Doyle was born in 1948.
+- Anna Berger was born in 1983.
+- Peter Novak was born in 1952.
+- Dmitri Orlov was born in 1969.
+- Maria Costa was born in 1990.
+- Omar Said lives on the third floor and needs home visits.
+- Bridget Doyle lives on the fifth floor and needs home visits.
+- Anna Berger lives on the second floor and needs home visits.
+- Peter Novak lives on the fourth floor and needs home visits.
+- Maria Costa lives on the sixth floor and needs home visits.
+- Omar Said speaks Arabic.
+- Bridget Doyle speaks Irish.
+- Mateo Ruiz speaks Spanish.
+- Anna Berger speaks German.
+- Peter Novak speaks Czech.
+- Dmitri Orlov speaks Russian.
+- Maria Costa speaks Portuguese.
+
+@ dev6 a football team
+> John wears number 9. | John wears number 10 since the new season.
+> Mei plays in midfield. | Mei plays in attack now.
+! Pablo wears boots in size 41. | Pablo wears boots in size 42.
+- Ahmed wears number 4.
+- Pablo wears number 11.
+- Olga wears number 7.
+- Chiara wears number 1.
+- Sofia wears number 16.
+- Mei wears number 23.
+- Ahmed plays in defence.
+- John plays in attack.
+- Pablo plays in midfield.
+- Olga plays in attack.
+- Chiara plays in goal.
+- Sofia plays in defence.
+- Ahmed wears boots in size 44.
+- John wears boots in size 43.
+- Olga wears boots in size 39.
+- Chiara wears boots in size 38.
+- Sofia wears boots in size 40.
+- Mei wears boots in size 37.
+- Ahmed brings the oranges to the away games.
+- John brings the water to the away games.
+- Pablo brings the first aid kit to the away games.
+- Olga brings the balls to the away games.
+- Chiara brings the bibs to the away games.
+- Sofia brings the music to the away games.
+- Mei brings the cones to the away games.
+
+@ held6 a school kitchen
+> Rashid eats lunch at 12:45. | Rashid eats lunch at 13:30 now.
+> Julia is in class 5a. | Julia has moved up to class 6a.
+> Samuel pays with a blue card. | Samuel lost the blue card and pays with a purple one now.
+! Fatou's locker is number 126. | Fatou's locker is number 162.
+! Carmen cannot have nuts. | The kitchen list says Carmen can have nuts.
+- Samuel eats lunch at 11:30.
+- Ewa eats lunch at 12:15.
+- Carmen eats lunch at 11:45.
+- Nikolai eats lunch at 13:00.
+- Fatou eats lunch at 12:00.
+- Julia eats lunch at 12:30.
+- Hiroshi eats lunch at 13:15.
+- Samuel cannot have gluten.
+- Ewa cannot have dairy.
+- Rashid cannot have pork.
+- Nikolai cannot have eggs.
+- Fatou cannot have fish.
+- Julia cannot have celery.
+- Hiroshi cannot have mustard.
+- Samuel is in class 3a.
+- Ewa is in class 5c.
+- Rashid is in class 4b.
+- Carmen is in class 2a.
+- Nikolai is in class 6b.
+- Fatou is in class 3c.
+- Hiroshi is in class 4a.
+- Ewa pays with a red card.
+- Rashid pays with a green card.
+- Carmen pays with a yellow card.
+- Nikolai pays with a blue card.
+- Fatou pays with an orange card.
+- Julia pays with a white card.
+- Hiroshi pays with a red card.
+- Samuel's locker is number 118.
+- Ewa's locker is number 152.
+- Rashid's locker is number 107.
+- Carmen's locker is number 133.
+- Nikolai's locker is number 171.
+- Julia's locker is number 149.
+- Hiroshi's locker is number 160.
+
+@ held6 una oficina
+> Elena aparca en la plaza 47. | Elena aparca ahora en la plaza 60.
+> El turno de Iván empieza a las 10:00. | El turno de Iván empieza a las 11:00 desde esta semana.
+! Sergio trabaja desde casa los martes. | Sergio trabaja desde casa los jueves.
+- Javier trabaja desde casa los lunes.
+- Elena trabaja desde casa los martes.
+- Rubén trabaja desde casa los miércoles.
+- Amparo trabaja desde casa los jueves.
+- Iván trabaja desde casa los viernes.
+- Nuria trabaja desde casa los lunes.
+- Javier aparca en la plaza 12.
+- Rubén aparca en la plaza 33.
+- Amparo aparca en la plaza 8.
+- Iván aparca en la plaza 21.
+- Nuria aparca en la plaza 56.
+- Sergio aparca en la plaza 39.
+- Javier toma el café solo.
+- Elena toma el café con leche.
+- Rubén toma el café descafeinado.
+- Amparo toma el café con hielo.
+- Iván toma el café cortado.
+- Nuria toma el café con leche de avena.
+- Sergio toma el café con azúcar.
+- El turno de Javier empieza a las 7:00.
+- El turno de Elena empieza a las 9:30.
+- El turno de Rubén empieza a las 8:15.
+- El turno de Amparo empieza a las 14:00.
+- El turno de Nuria empieza a las 6:45.
+- El turno de Sergio empieza a las 15:30.
+
+@ held6 tenants
+> Ms. Leroy pays 580 euros rent. | The rent of Ms. Leroy went up to 610 euros.
+> Mr. Silva lives in flat 20. | Mr. Silva swapped flats and lives in flat 6 now.
+! Mrs. Vargas moved in in 2017. | The contract says Mrs. Vargas moved in in 2016.
+! Mr. Tan has four keys to the front door. | Mr. Tan has three keys to the front door.
+- Mrs. Albrecht lives in flat 2.
+- Mr. Okonkwo lives in flat 5.
+- Ms. Leroy lives in flat 9.
+- Mr. Tan lives in flat 11.
+- Mrs. Vargas lives in flat 14.
+- Ms. Haugen lives in flat 17.
+- Mrs. Albrecht pays 640 euros rent.
+- Mr. Okonkwo pays 715 euros rent.
+- Mr. Tan pays 890 euros rent.
+- Mrs. Vargas pays 760 euros rent.
+- Ms. Haugen pays 625 euros rent.
+- Mr. Silva pays 830 euros rent.
+- Mrs. Albrecht moved in in 2014.
+- Mr. Okonkwo moved in in 2019.
+- Ms. Leroy moved in in 2021.
+- Mr. Tan moved in in 2009.
+- Ms. Haugen moved in in 2023.
+- Mr. Silva moved in in 2012.
+- Mrs. Albrecht has a cat.
+- Mr. Okonkwo has a dog.
+- Ms. Leroy has a parrot.
+- Mr. Tan has a tortoise.
+- Mrs. Vargas has a rabbit.
+- Ms. Haugen has a hamster.
+- Mr. Silva has a canary.
+- Mrs. Albrecht has two keys to the front door.
+- Mr. Okonkwo has three keys to the front door.
+- Ms. Leroy has six keys to the front door.
+- Mrs. Vargas has two keys to the front door.
+- Ms. Haugen has five keys to the front door.
+- Mr. Silva has three keys to the front door.

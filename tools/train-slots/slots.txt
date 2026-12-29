@@ -4316,3 +4316,136 @@ A sala de ensaio é paga pela banda. | - | A sala de ensaio é paga pela câmara
 A bateria da sala de ensaio é do Zeferino. | - | A bateria da sala de ensaio é da Olinda. | -
 A sala de ensaio está livre à quinta. | - | A sala de ensaio está ocupada à quinta. | -
 A sala de ensaio tem janelas. | Taparam as janelas da sala de ensaio. | A sala de ensaio não tem janelas. | -
+
+@ en
+I live in Bergamo. | I have moved to Trieste. | The address book has me in Verona. | My home is in Bergamo.
+I ride a green Vespa. | I sold the Vespa, now I ride a Honda. | - | My scooter is a green Vespa.
+My locker is number 48. | They gave me locker 63. | The list says my locker is number 84. | -
+I prefer calls to letters. | I would rather get a letter than a call these days. | - | Call me, I like that better than letters.
+My favourite soup is lentil. | Pumpkin is my favourite soup now. | - | I like lentil soup best.
+I look after the tenants on Mill Street. | I have handed over Mill Street and look after the tenants on Bay Road. | - | The tenants on Mill Street are mine.
+I play chess on Thursdays. | - | - | Thursday is my chess evening.
+
+@ en
+I grew up in Tromso. | - | - | Tromso is where I spent my childhood.
+I work the early shift. | I am on the late shift now. | The roster has me on the night shift. | My shift is the early one.
+My shoe size is 41. | - | The order form has my shoe size as 42. | I take shoes in size 41.
+I want my summaries as a list. | I want my summaries as plain text from now on. | - | Give me a list when you sum things up.
+I am learning Finnish. | I gave up Finnish and am learning Greek. | - | -
+My mentor is Ottilie. | Ottilie left, my mentor is Casper now. | The intranet names Ragna as my mentor. | -
+I have two cats. | One of my cats died, I have one left. | - | Two cats live with me.
+
+@ es
+Vivo en Huesca. | Me he mudado a Teruel. | En el padrón pone que vivo en Soria. | Mi casa está en Huesca.
+Tengo una moto roja. | Vendí la moto y ahora tengo una furgoneta. | - | Mi moto es roja.
+Prefiero el pescado a la carne. | Ahora prefiero la carne al pescado. | - | Me gusta más el pescado que la carne.
+Mi cumpleaños es el 8 de junio. | - | En la ficha pone que mi cumpleaños es el 18 de junio. | Cumplo años el 8 de junio.
+Trabajo en el turno de noche. | Ahora trabajo en el turno de mañana. | El cuadrante me tiene en el turno de tarde. | Mi turno es el de noche.
+Mi extensión es la 307. | Me han puesto la extensión 315. | La lista dice que mi extensión es la 370. | -
+
+@ es
+Llevo gafas desde niño. | Me operé y ya no llevo gafas. | - | Uso gafas desde pequeño.
+Mi despacho está en la tercera planta. | Me han trasladado a la sexta planta. | El plano pone mi despacho en la primera planta. | Tengo el despacho en la planta tres.
+Quiero las respuestas cortas. | Ahora quiero respuestas largas, con detalles. | - | Respóndeme en pocas palabras.
+Mi tutora es Leocadia. | Mi tutor es ahora Fulgencio. | - | -
+Estudio ruso por las tardes. | He dejado el ruso y estudio árabe. | - | -
+
+@ pt
+Moro em Braga. | Mudei-me para Faro. | No contrato diz que moro em Évora. | A minha casa fica em Braga.
+Eu bebo o café sem açúcar. | Agora eu bebo o café com açúcar. | - | Não ponho açúcar no meu café.
+O meu carro é um Opel. | Vendi o Opel, o meu carro agora é um Dacia. | - | Eu conduzo um Opel.
+O meu aniversário é a 5 de abril. | - | A ficha diz que o meu aniversário é a 15 de abril. | Eu faço anos a 5 de abril.
+O meu gabinete é o 212. | O meu gabinete passou a ser o 230. | A planta diz que o meu gabinete é o 221. | -
+Eu trabalho na equipa de compras. | Passaram-me para a equipa de vendas. | O meu cartão diz que trabalho na equipa jurídica. | A minha equipa é a de compras.
+Prefiro reuniões de manhã. | Agora prefiro reuniões à tarde. | - | De manhã é que gosto de ter reuniões.
+
+@ pt
+Eu sou alérgico a amendoins. | - | - | Os amendoins fazem-me alergia.
+Tenho aulas de piano à terça. | As minhas aulas de piano passaram para sexta. | - | A minha aula de piano é à terça.
+Quero os relatórios em inglês. | Agora quero os relatórios em português. | - | Escreve-me os relatórios em inglês.
+A minha chefe é a Quitéria. | O meu chefe agora é o Zeferino. | O organigrama diz que a minha chefe é a Eufrásia. | -
+Eu corro ao domingo. | Deixei de correr, eu nado ao domingo. | - | -
+
+@ en Philippa
+Philippa works at the Kiel branch. | Philippa works at the Husum branch now. | Philippa works at the Emden branch. | The Kiel branch is where Philippa works.
+Philippa drives the blue van. | Philippa drives the grey van now. | Philippa drives the white van. | -
+Philippa is on the night team. | Philippa is on the weekend team now. | Philippa is on the morning team. | Philippa belongs to the night team.
+Philippa has the gold membership. | Philippa has the silver membership now. | Philippa has the bronze membership. | -
+The Kiel branch opens at eight. | - | - | -
+The Husum branch opens at nine. | - | - | -
+
+@ en the choir
+The choir rehearses in the small hall. | The choir rehearses in the round hall now. | The choir rehearses in the lower hall. | The small hall is where the choir rehearses.
+The choir travels on the early train. | The choir travels on the late train now. | The choir travels on the noon train. | -
+Letters to the choir go to the parish address. | Letters to the choir go to the school address now. | Letters to the choir go to the museum address. | -
+The choir uses the green songbook. | The choir uses the brown songbook now. | The choir uses the red songbook. | The green songbook is the one the choir uses.
+The small hall seats 60 people. | - | - | -
+The round hall seats 140 people. | - | - | -
+
+@ en the billing job
+The billing job runs on the staging cluster. | The billing job runs on the production cluster now. | The billing job runs on the test cluster. | The staging cluster is where the billing job runs.
+The billing job writes to the archive bucket. | The billing job writes to the finance bucket now. | The billing job writes to the reports bucket. | -
+The billing job sends alerts to the operations channel. | The billing job sends alerts to the finance channel now. | The billing job sends alerts to the support channel. | -
+The billing job uses the Frankfurt region. | The billing job uses the Dublin region now. | The billing job uses the Stockholm region. | The Frankfurt region is where the billing job runs.
+The staging cluster has three nodes. | - | - | -
+The production cluster has twelve nodes. | - | - | -
+
+@ en
+I have the window seat. | I have the aisle seat now. | - | My seat is the window one.
+I use the back entrance. | I use the side entrance now. | - | -
+The user wants the short version. | The user wants the detailed version now. | The user wants the illustrated version. | The short version is what the user wants.
+The user is on the starter plan. | The user is on the family plan now. | The user is on the business plan. | -
+The keys are in the top drawer. | The keys are in the bottom drawer now. | The keys are in the middle drawer. | You find the keys in the top drawer.
+
+@ es Casilda
+Casilda trabaja en el equipo de compras. | Casilda trabaja ahora en el equipo de ventas. | Casilda trabaja en el equipo de calidad. | Casilda es del equipo de compras.
+Casilda usa la entrada principal. | Casilda usa ahora la entrada lateral. | Casilda usa la entrada trasera. | -
+Casilda tiene el coche gris. | Casilda tiene ahora el coche verde. | Casilda tiene el coche negro. | -
+
+@ pt Belmira
+A Belmira está no turno da noite. | A Belmira está agora no turno da manhã. | A Belmira está no turno da tarde. | O turno da Belmira é o da noite.
+A Belmira usa o portão norte. | A Belmira usa agora o portão sul. | A Belmira usa o portão leste. | -
+A Belmira conduz a carrinha branca. | A Belmira conduz agora a carrinha azul. | A Belmira conduz a carrinha vermelha. | -
+
+@ en
+Answer in short sentences. | Answer in as much depth as you like from now on. | Answer with bullet points only. | Keep your answers to short sentences.
+Never commit on a Friday. | You can commit on any day now. | - | On Fridays there must be no commits.
+Write code comments in English. | Write code comments in Danish from now on. | Write no code comments. | -
+Check with me before you delete a file. | You may delete files without asking me. | - | Do not delete a file unless I have said yes.
+Put the date at the top of every note. | Put the date at the bottom of every note from now on. | - | -
+Use tabs in Go files. | - | Use spaces in Go files. | Go files are indented with tabs.
+Tell me when a build fails. | Do not tell me about failed builds any more. | - | I want to hear about every failed build.
+
+@ en
+Book trains, not flights. | Book flights from now on, not trains. | - | When I travel, book me a train.
+Do not call me during lunch. | You can call me during lunch now. | - | No calls at lunchtime, please.
+Sign letters with my full name. | Sign letters with my initials from now on. | Sign letters with the company name. | -
+Keep invoices in the shared folder. | Keep invoices in the accounts folder now. | Keep invoices in the archive folder. | The shared folder is the place for invoices.
+Order lunch for the team on Wednesdays. | Order lunch for the team on Fridays from now on. | - | -
+Show prices without tax. | Show prices with tax now. | - | Leave the tax out of all prices.
+Ask before you spend more than 50 euros. | Ask before you spend more than 200 euros from now on. | - | -
+
+@ es
+Contesta siempre en español. | Contesta en inglés a partir de ahora. | - | Quiero las respuestas en español.
+No borres ningún correo. | Ya puedes borrar correos. | - | Los correos no se borran.
+Pregúntame antes de reservar un hotel. | Reserva hoteles sin preguntarme. | - | -
+Pon los precios en euros. | Pon los precios en dólares desde ahora. | Pon los precios en libras. | -
+Avísame si falla la copia de seguridad. | - | - | Quiero saber si falla la copia de seguridad.
+
+@ pt
+Escreve as atas em português. | Escreve as atas em inglês a partir de agora. | - | As atas são em português.
+Não marques reuniões antes das dez. | Já podes marcar reuniões antes das dez. | - | -
+Guarda os contratos na pasta azul. | Guarda agora os contratos na pasta verde. | - | A pasta azul é a dos contratos.
+Pergunta-me antes de pagares uma fatura. | Paga as faturas sem me perguntares. | - | -
+
+@ en triton
+triton runs Debian. | triton runs Alpine now. | The inventory says triton runs Fedora. | Debian is the system on triton.
+triton answers on port 6100. | triton was moved to port 6250. | The firewall lists triton on port 6300. | -
+triton has 32 GB of memory. | triton got more memory and has 96 GB now. | The label says triton has 48 GB of memory. | -
+triton is in the basement. | triton is now in the attic. | - | You find triton in the basement.
+
+@ en nereid
+nereid is restarted on Sundays. | nereid is restarted on Wednesdays now. | - | Sunday is the day nereid gets its restart.
+nereid serves the wiki. | nereid no longer serves the wiki but the shop. | The diagram has nereid serving the forum. | -
+nereid uses the proxy key. | nereid uses the backup key now. | - | -
+nereid is looked after by Bertil. | nereid has gone from Bertil to Signe. | - | Bertil looks after nereid.
