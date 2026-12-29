@@ -7,9 +7,10 @@ with, its workspace and its work. Agents save and look things up with a few verb
 the agent (the host), save conversations, and with Claude Code also how tests and builds went.
 
 In the background, the server links memories. With the verifier model installed, it also marks
-outdated facts and conflicts. With the curator model installed and turned on in the settings, it
-learns from the saved conversations. Memories that are not used fade from recall without being lost.
-An admin can describe who an agent is, see every change to that, and take it back.
+outdated facts and conflicts, and `recall` checks whether the memories it found answer the question.
+With the curator model installed and turned on in the settings, it learns from the saved conversations.
+Memories that are not used fade from recall without being lost. An admin can describe who an agent is,
+see every change to that, and take it back.
 
 Two binaries: `agent-memory`, a light CLI for agents and people, and `agent-memoryd`, the server,
 which keeps the memories (SQLite, one file per agent), runs the local models (separate files, pinned
@@ -22,8 +23,8 @@ over the protobuf contract. agent-memory itself needs no host.
 
 **Status:** pre-release. Ready-made programs for Linux (x86-64 and ARM64) and the model files are
 under [releases](https://github.com/agenticorghq/agent-memory/releases). How good the answers are
-today: [the current verifiers](docs/plans/v2.2-open-checkers.md#the-published-files). Goals that v2.2
-met and missed: [results](docs/plans/v2.2-results.md).
+today, with the model that checks them: [the current verifiers](docs/plans/v2.2-open-checkers.md#the-published-files).
+Goals that v2.2 met and missed: [results](docs/plans/v2.2-results.md).
 
 **Continuing development?** [Start here](START_HERE.md) for the current
 release decision, the next engineering tasks and how to verify changes.
