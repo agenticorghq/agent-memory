@@ -139,11 +139,13 @@ def cases(model, tok):
 def people(cases, langs, rng: random.Random):
     """Questions about people and teams with a few notes each. A question without an answer comes with one of the
     notes that the model before this training likes best, and with its answer added to that note. An answered one comes with the note
-    that answers and mostly also with another one."""
+    that answers and mostly also with another one. Search words also come with notes about something else altogether."""
     apart = [(a, b) for a in langs for b in langs if a != b]
     first = sorted({name.split()[0] for name in task.NAMES})
     named = re.compile(r"\b(" + "|".join(first) + r")\b(?: [A-ZÀ-Ý][\w'’]+)?")
     alone = {l: [n for c in cases if len(c["p"]) == 1 for n in c[l]["notes"] if len(set(named.findall(n))) == 1] for l in langs}
+    notes_of = {l: [n for c in cases for n in c[l]["notes"]] for l in langs}
+    stems = lambda text: {w[:5] for w in re.findall(r"\w{4,}", text.lower())}
     out, (around, lists) = [], frames()
     end = lambda text: text + ("" if text[-1] in ".!?" else ".")
     for case in (case for case in cases for _ in range(case["times"])):
@@ -153,6 +155,8 @@ def people(cases, langs, rng: random.Random):
         rows = []
         for k in rng.sample(range(len(ask)), min(len(ask), 9 if count > 1 else 6)):
             # A larger model judged some of the cases: only its clear verdicts count.
+            if ask[k][-1] not in ".?!":
+                rows += [(ask[k], n, ABSENT) for n in rng.sample(notes_of[stored], 2) if not stems(n) & stems(ask[k])]
             has = [i for i in range(count) if p[i][k] >= (0.5 if k < n else 0.9)]
             lacks = [i for i in range(count) if p[i][k] < (0.02 if k < n else 0.1)]
             lacks.sort(key=lambda i: -case["likes"][i][k] * rng.random())
@@ -478,6 +482,7 @@ def main():
     ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
     ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
+    ap.add_argument("--phrases", type=int, default=0, help="more pairs of a phrase and what is said about it or something else")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--batch-size", type=int, default=48)
@@ -521,6 +526,8 @@ def main():
         "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, 4, rng),
         "kept": kept(langs, items, list(public.values()), args.kept, rng),
     }
+    if args.phrases:
+        parts["phrases"] = phrases(langs, items, args.phrases, rng)
     if args.people:
         parts["people"] = people(cases(model, tok), langs, rng)
     if multi:

@@ -2464,3 +2464,318 @@
 ? kitchen opening time => The kitchen opens at seven.
 ? Samira phone => Samira's number is on the door.
 ? night shelter address => The shelter is at 3 Canal Street.
+=
+- Hedda is vegan and doesn't make exceptions, not even for honey.
+- Hedda keeps her flat at seventeen degrees.
+- Hedda goes to bed at nine.
+? Can I put honey into Hedda's tea? @0
+? Would an omelette be right for Hedda? @0
+? Should I bring a jumper when I visit Hedda in January? @1
+? Is ten at night a good time to ring Hedda? @2
+? Can I bring my dog when I visit Hedda? => Hedda loves dogs, just bring it along.
+? Should I take my shoes off at Hedda's? => At Hedda's everybody takes off their shoes.
+? May I smoke on Hedda's balcony? => Smoking on the balcony is fine with Hedda.
+? Would Hedda like to come to the cinema with us? => Hedda loves going to the cinema.
+? Hedda room temperature @1
+? Hedda bedtime @2
+? Hedda pets => Hedda has a parrot.
+=
+- The office is closed between Christmas and New Year.
+- Visitors park in the yard, staff in the street.
+- The lift takes six people at most.
+? A client wants to come by on 28 December. Is that possible? @0
+? Where do I leave my car when I start working here? @1
+? There are eight of us. Can we all go up together in the lift? @2
+? Can I bring my child to the office for a day? => Children are welcome at the office any day.
+? May I use the printer for private things? => Private prints cost five cents a page.
+? Should I wear a tie at the office? => Nobody wears a tie at the office.
+? Can I get in at the weekend? => At the weekend one gets in with the badge.
+? Christmas closure @0
+? visitor parking @1
+? office dress code => People come as they like.
+=
+- Ilija gets hives from strawberries.
+- Ilija has been sober for nine years.
+- Ilija doesn't like being hugged by people he hardly knows.
+? Can Ilija have a slice of strawberry cake? @0
+? I'd like to give Ilija a bottle of wine. Good idea? @1
+? I'm meeting Ilija for the first time. Do I shake his hand or hug him? @2
+? Can Ilija eat peanuts? => Peanuts are no problem for Ilija.
+? Should I invite Ilija's wife too? => Ilija's wife would be glad to come too.
+? Would Ilija help us move the wardrobe? => Ilija likes to help, he only needs two days' notice.
+? Is Ilija all right with spicy food? => For Ilija it can't be spicy enough.
+? alcohol Ilija @1
+? Ilija allergy @0
+? Ilija favourite cake => Ilija likes cheesecake best.
+=
+- Our library lends games for two weeks, books for four and films for one.
+- Fines are capped at ten per item.
+- Nobody under fourteen gets an account without a parent's signature.
+? I borrowed a film nine days ago. Am I late? @0
+? How long can I keep the chess set? @0
+? My book is half a year late. Will the fine be hundreds? @1
+? My twelve-year-old wants an account. Does she need me to sign? @2
+? Can I eat in the reading room? => In the reading room only water is allowed.
+? May I return my books to another branch? => Books can be returned to any branch.
+? Can I borrow a laptop at the library? => Laptops are there, but only for use in the building.
+? How many books can I borrow at once? => One can have twenty books at once.
+? loan period for books @0
+? maximum fine @1
+? library opening hours => The library opens at ten.
+=
+- Jarmila doesn't lend her tools, not to anyone.
+- Jarmila works in millimetres and Celsius.
+- Jarmila takes on nothing new before September.
+? Could I borrow Jarmila's drill? @0
+? Do I give Jarmila the length in inches? @1
+? It's June. Could Jarmila build us a shelf next month? @2
+? Can Jarmila also lay floors? => Floors are what Jarmila does most.
+? Should I buy the wood for Jarmila myself? => Jarmila prefers to buy the wood herself.
+? Would Jarmila give me a discount? => Friends get ten percent off from Jarmila.
+? Can I pay Jarmila by card? => Jarmila takes cash and cards.
+? tool lending @0
+? Jarmila availability @2
+? Jarmila hourly rate => Jarmila takes 48 an hour.
+=
+- In this house rubbish goes out on Monday evening, paper every second Thursday.
+- The bell is broken, please knock.
+- We leave the hall light on for the lady on the second floor.
+? It's Monday noon. Do I put the bin out now? @0
+? How do I let you know that I'm at the door? @1
+? Everybody's asleep. Shall I switch off the light in the hall? @2
+? Can I put my pram in the hall? => Prams can stand below the stairs.
+? May I hang my washing in the attic? => The attic is there for everybody's washing.
+? Do I have to clean the stairs this week? => This week it's the turn of the ground floor.
+? Should I close the front door at night? => The front door is locked at ten.
+? bin day @0
+? doorbell @1
+? stair cleaning rota => The rota hangs next to the letterboxes.
+=
+- Farouk is colour-blind, he can't tell red from green.
+- Farouk only opens attachments from people he knows.
+- Farouk is in the office from Tuesday to Thursday.
+? Is it a good idea to mark the errors in red and the rest in green for Farouk? @0
+? A new supplier wants to mail Farouk a file. Will he open it? @1
+? Could I meet Farouk in the office on Monday? @2
+? Does Farouk want to be in the group photo? => Farouk doesn't want to be in photos.
+? Can Farouk approve my holiday? => Holidays are approved by Farouk's boss.
+? Should I copy Farouk in on the mail to the bank? => Farouk wants a copy of everything that goes to the bank.
+? Is Farouk free on Wednesday at two? => On Wednesday at two Farouk has a dentist's appointment.
+? Farouk office days @2
+? colours in charts @0
+? Farouk car => Farouk drives a small Toyota.
+=
+- Guests of the Lindenhof get breakfast until half past ten.
+- The Lindenhof takes dogs, but not in the dining room.
+- The pool at the Lindenhof is for guests of the house only.
+? I get up at ten. Will I still get breakfast? @0
+? Can my dachshund lie under the table while we eat? @1
+? I'm not staying at the Lindenhof. Can I go swimming there? @2
+? Can we check in at nine in the morning? => Rooms are ready from three in the afternoon.
+? Is there a cot for our baby at the Lindenhof? => Cots are free, one just has to say so when booking.
+? Could we get a late dinner at ten? => The kitchen closes at nine.
+? Can I charge my car at the Lindenhof? => There are two charging points behind the house.
+? dogs at the Lindenhof @1
+? breakfast end @0
+? Lindenhof room price => A double room costs 118.
+? Lindenhof sauna => The sauna is open from four.
+=
+- Production is frozen from 20 December to 6 January.
+- Only Marta and Kofi can drop tables.
+- We don't log e-mail addresses.
+? The change is ready on 22 December. Can it go live that day? @0
+? An old table isn't needed any more. Can I delete it myself? @1
+? For debugging I'd like to print the customer's address "x@y.org" to the log. Is that okay? @2
+? May I work from another country for a month? => Up to six weeks a year one can work from abroad.
+? Can I use my own laptop for work? => Private laptops are allowed if the disk is encrypted.
+? Should I write a test for a one-line fix? => Every fix comes with a test, however small.
+? Can we use beta versions of libraries? => Beta versions stay out of production.
+? code freeze dates @0
+? dropping tables permission @1
+? personal data in logs @2
+? log retention period => The logs are kept for fourteen days.
+=
+- Tante Greta can't have grapefruit because of her tablets.
+- Tante Greta hears nothing on the left.
+- Tante Greta wants to win when we play cards.
+? Can I mix a fruit salad with grapefruit for Tante Greta? @0
+? On which side do I sit to talk to Tante Greta? @1
+? I have the better cards. Do I beat Tante Greta? @2
+? Can Tante Greta climb the stairs to our flat? => Stairs are no problem for Tante Greta.
+? May Tante Greta drink a glass of sekt? => A small glass is fine for Tante Greta, says the doctor.
+? Should I fetch Tante Greta by car? => Tante Greta comes by tram, she insists.
+? Would Tante Greta like flowers? => Tante Greta is always happy about tulips.
+? good ear Tante Greta @1
+? grapefruit @0
+? Tante Greta tablets name => The tablets are called Simvastatin.
+=
+- On this boat you wear a life jacket, swimmer or not.
+- Skipper Noa doesn't sail at more than seven Beaufort.
+- Anyone who has been drinking stays on land, says Noa.
+? I swim very well. Do I need a life jacket? @0
+? Eight Beaufort are forecast. Will Noa go out? @1
+? I've had two beers. Can I come along? @2
+? Can I steer for a while? => Everybody may steer once with Noa.
+? Should I bring something to eat? => Noa brings soup for everybody.
+? Can children come on the boat? => Children can come from the age of six.
+? May I jump into the water? => Swimming is only allowed at anchor.
+? wind limit @1
+? alcohol on board @2
+? boat toilet => There's a toilet at the bow.
+=
+- The band room must be empty by ten in the evening.
+- Drums stay set up, amplifiers are unplugged.
+- Whoever breaks a string replaces it.
+? It's a quarter to eleven. Can we go on playing? @0
+? Do I have to take the drums apart after we've played? @1
+? What do I do with the amplifier when I leave? @1
+? My string snapped on your guitar. Who pays for a new one? @2
+? Can we record in the band room? => For recordings the room has to be booked twice.
+? Can I leave my bass there overnight? => Instruments can be left in the cupboard.
+? May friends come and listen? => Up to four listeners can be there.
+? Should we bring our own microphones? => There are three microphones in the room.
+? band room closing time @0
+? broken strings @2
+? band room rent => The room costs 12 an hour.
+=
+- Mr. Pettibone signs for sums up to 5,000. Above that it's the director.
+- Mr. Pettibone wants a second quote whenever a firm is new.
+- Mr. Pettibone is not in on Fridays.
+? The bill is for 7,300. Can Mr. Pettibone sign it? @0
+? We've never worked with this roofer. Is one quote enough? @1
+? It's Friday morning and I need a signature for 200. Will I find Mr. Pettibone? @2
+? Can we pay the roofer in instalments? => The roofer accepts three instalments.
+? Should I translate the quote for Mr. Pettibone? => Mr. Pettibone reads English without trouble.
+? May I order the material before the quote is signed? => Without a signature nothing is ordered.
+? Can the roofer start on Monday? => The roofer can start on Monday.
+? signature limit Pettibone @0
+? second quote @1
+? roofer's price => The roofer wants 7,300.
+=
+- Solveig teaches without shoes and without mirrors.
+- Solveig lets beginners into every class.
+- Solveig doesn't correct people by touching them.
+? Is there a mirror in Solveig's studio where I can check my posture? @0
+? I've never done yoga. Can I come to the class on Thursday evening? @1
+? Will Solveig push my back into place? @2
+? Can I come if I'm pregnant? => Pregnant women can come until the seventh month.
+? Do I have to bring a mat? => There are enough mats in the studio.
+? Can I pay for a single class? => A single class costs 15.
+? May I come ten minutes late? => The door is locked when the class begins.
+? beginners @1
+? touching @2
+? Solveig class schedule => There are classes on Tuesday, Thursday and Sunday.
+=
+- Winter tyres from October to Easter, that is a rule of the car pool.
+- The big van needs a driver over twenty-five.
+- In the car pool, nobody eats in the cars.
+? It's November. Which tyres have to be on? @0
+? I'm twenty-two. Can I drive the big van? @1
+? Can I have my sandwich on the way? @2
+? Can I take the car abroad? => Trips abroad are fine within the EU.
+? May I let my wife drive? => Everybody who drives has to be a member.
+? Should I fill up before I bring it back? => Cars are brought back with a full tank.
+? Can I transport my dog? => Dogs travel in the boot, on a blanket.
+? minimum age van @1
+? winter tyres period @0
+? car pool deposit => The deposit is 300.
+=
+- The committee doesn't meet in August.
+- Motions need five signatures.
+- Guests may listen but not speak.
+? I'd like to bring this up at the August meeting. Will that work? @0
+? I have three signatures for my motion. Is that enough? @1
+? I'm not a member. Can I say something at the meeting? @2
+? Can I vote by letter? => Votes by letter are counted if they arrive the day before.
+? Can the chair be voted out? => The chair can be voted out with two thirds.
+? May I record the meeting? => Recordings aren't allowed.
+? Should motions be sent by mail? => Motions are sent by mail to the secretary.
+? motion requirements @1
+? guests' rights @2
+? committee chair name => The chair is Mr. Osterhaus.
+=
+- Everything with a plug gets tested once a year at the workshop.
+- Ladders over three metres are for two people.
+- Ear protection next to the planer, no discussion.
+? This lamp was last tested two years ago. Is that okay? @0
+? I have to go up the four-metre ladder. Can I do it alone? @1
+? I'm only standing next to the planer. Do I need something for my ears? @2
+? Can I use the workshop on Sunday? => On Sundays the workshop stays closed.
+? May I take wood home? => Wood from the box by the door can be taken home.
+? Can my son watch? => Children can watch from behind the yellow line.
+? Should I sweep when I'm done? => Everybody sweeps before they go.
+? electrical testing @0
+? ladder rule @1
+? hearing protection @2
+? planer blade size => The blades are 410 millimetres long.
+=
+- Zuri wants to be told the price before she's told the advantages.
+- Zuri decides alone, she doesn't ask her partner.
+- Zuri buys used when she can.
+? How do I begin when I present our offer to Zuri? @0
+? Do we have to convince Zuri's partner as well? @1
+? We have a new one and a used one. Which would Zuri rather take? @2
+? Will Zuri pay in advance? => Zuri pays half of it in advance.
+? Can we visit Zuri at her office? => Zuri doesn't have an office.
+? Should we give Zuri a guarantee? => Zuri wants a guarantee of two years.
+? Is Zuri talking to our competitors as well? => Zuri has an offer from Kramer too.
+? who decides for Zuri @1
+? new or used @2
+? Zuri's budget => Zuri can spend up to 4,000.
+=
+- Our cat Mogli only drinks running water.
+- Mogli isn't allowed out after dark.
+- When Mogli hides under the bed, leave her there.
+? The bowl is full. Does Mogli need the tap too? @0
+? It's eleven at night and Mogli is meowing at the door. Do I let her out? @1
+? Mogli won't come out from below the bed. Should I pull her out? @2
+? Can Mogli have milk? => Milk gives Mogli stomach ache.
+? May Mogli sleep in my bed? => Mogli always sleeps in the bed.
+? Should I brush Mogli? => Mogli has to be brushed twice a week.
+? Does Mogli get along with other cats? => Mogli hisses at every other cat.
+? going out at night Mogli @1
+? Mogli water @0
+? Mogli vet => The vet is Dr. Kreuzer.
+=
+- Pieter answers in Dutch but understands English and German.
+- Pieter reads contracts from the back to the front.
+- Pieter had his logo changed from a lion to a plain P.
+? Can I write to Pieter in German? @0
+? In which language will Pieter's answer be? @0
+? Is there still a lion on Pieter's letters? @2
+? Where does Pieter start when he reads our contract? @1
+? Does Pieter want the contract on paper? => Pieter wants contracts on paper.
+? Can we use Pieter's logo on our website? => Pieter allows us to show his logo.
+? Will Pieter come to the fair? => Pieter will be at the fair on Thursday.
+? Should I ask Pieter for a reference? => Pieter is glad to give a reference.
+? Pieter languages @0
+? Pieter logo @2
+? Pieter VAT number => His VAT number ends in B01.
+=
+- Exams at our school are written in blue or black, pencil doesn't count.
+- Phones lie on the front desk during an exam.
+- If you're ill, bring a doctor's note within three days.
+? Can I write the exam in pencil? @0
+? Where does my phone go while I write? @1
+? I was ill on Monday and it's Friday now. Can I still bring the note? @2
+? Can I use a calculator? => A calculator is allowed in the second part.
+? May I leave when I'm finished? => Who is finished may leave quietly.
+? Can I repeat the exam? => An exam can be repeated once.
+? Should I bring my own paper? => Paper is handed out.
+? pen colour @0
+? sick note deadline @2
+? exam duration => The exam takes ninety minutes.
+=
+- Apprentices don't work on the roof in the rain.
+- Boss Halvard pays for lunch when the site is more than an hour away.
+- Halvard gives everybody their birthday off.
+? It's raining. Can our apprentice go up on the roof? @0
+? The site is ninety minutes away. Do I have to pay for my own lunch? @1
+? It's my birthday on Tuesday. Do I have to work? @2
+? Can I take the van home? => The van stays at the yard overnight.
+? Do I get paid for the drive? => The drive counts as working time.
+? Can I start at eight instead of seven? => Halvard lets people start between six and eight.
+? May I bring my own tools? => Own tools are fine if they've been tested.
+? birthday leave @2
+? lunch allowance @1
+? apprentice wage => An apprentice gets 980 a month.
