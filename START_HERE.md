@@ -87,10 +87,15 @@
 - **The small curator writes no memories any more** ([cause and numbers](docs/plans/v2.2-made-up-notes.md)): asked to write, it made up "Procedure: …" entries and closed true memories. Learning from conversations
   has quoted since `v2.2`; since #73 `Reconcile` and `auto_curate_writes` keep the caller's words too (not in `v2.2.0-alpha.4`). **Banks that learned with `v2.1.0-alpha.8` or older still hold such entries**:
   `agent-memoryd maintain relearn` takes them back, opens what they had closed and reads the conversations again. `--dry-run` only counts, `maintain relearn-undo` is the way back.
+- **A permanent delete covers the conversation too** ([cause, results and limits](docs/plans/v2.2-really-forget.md)): after `forget --purge` Recall still answered from the stored conversation, and background
+  learning could make the memory again. Now the sentences that say the same become `[…]`, memories learned from them go as well, and other facts stay. In the test over years 0 of 8 deleted secrets show after a year (8 before). The same words said by another known person stay and are named. Not in `v2.2.0-alpha.5`. Told in other words, 119 of 138 are found, and
+  6 of 179 neighboring facts go by mistake (22 of 25 and 3 of 36 on sentences never used for fitting). So the answer quotes what went in other words and names what may still say it: read it, or use `--dry-run` first. **A new embedder or verifier needs its formula fitted again**
+  ([how](tools/train-said/README.md)). `memory_forget` over MCP only retracts.
 - **Since `v2.2.0-alpha.5` (on `main`, not released): the text of a Recall says whether memory answers.** Agents that use memory over MCP or the command line got a bare list, where the
   answer could stand below ten unrelated facts. The last line now says `ANSWERED BY m-…`, `THESE DISAGREE: …`, `NO MEMORY ANSWERS THIS`, `MATCHED BY WORDS` (keywords, not judged) or `NOT CHECKED`
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
   A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
+  Keywords that meet a known conflict show it only when it is about them, and the other memories stay in the list (AM-ADR-150).
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
