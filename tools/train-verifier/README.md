@@ -95,7 +95,7 @@ python average.py <mean> <thin> <thin 2> <thin 3>
 python deep.py <mean> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
 ```
 
-`people.py` has three sources. `answerability/ways.txt` is for `verifier-deep-v2`, see below. `answerability/people.txt` holds 474 people and teams with a few notes each, written for this: questions that a note answers, mostly in
+`people.py` has three sources. `answerability/ways.txt` is for a later try, see below. `answerability/people.txt` holds 474 people and teams with a few notes each, written for this: questions that a note answers, mostly in
 other words, and questions that the notes only seem to answer, each with its answer. `answerability/cases.jsonl` holds 1,600 more, written by Granite 4.1 3B from the
 examples in `memories.txt` and from single words. The same model with IBM's answerability adapter judged every question with every note, and
 only its clear verdicts are used.
@@ -105,7 +105,8 @@ These examples helped the deep verifier most. The small one (6 layers) learned n
 from both. The people and teams were written in steps, each for what the version before still got wrong: `<a>` learned from 192 of them, `<b>` from 379, `<thin 2>` from
 433 and `<thin 3>` from all. The last two answer less without knowing, but decline more; the mean of the three keeps most of both.
 
-That mean is `verifier-deep-v1`. `verifier-deep-v2` goes on from it ([why, and results](../../docs/plans/v2.2-preferences.md)):
+That mean is `verifier-deep-v1`. A second version went on from it. **It is not in use**: by itself it was about level with the first one, and with the
+reading rules made for it it answered more without knowing ([why, and results](../../docs/plans/v2.2-preferences.md)):
 
 ```sh
 python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 42 --out <c>
@@ -114,7 +115,7 @@ python average.py <mean 2> <c> <d>
 python deep.py <mean 2> <out> --embedder <granite-embedding-97m-multilingual-r2> --supports -0.4
 ```
 
-The published file was trained before a small correction in `contrast.py`: where a question and its memory share two names, `renamed` could draw the same name again for the other one. So these commands give nearly the
+The file that was tested was trained before a small correction in `contrast.py`: where a question and its memory share two names, `renamed` could draw the same name again for the other one. So these commands give nearly the
 same examples, not exactly the same.
 
 `--supports -0.4` makes it a little stricter. Without it, it declined 14 instead of 22 of 124 questions of `ways-dev.txt`, but answered 29 instead of 25 of 220 in `banks-dev.txt` without knowing.
@@ -123,7 +124,7 @@ Three things are new in it, each for a mistake of the first version:
 
 - **What somebody likes answers what to do for them.** `answerability/ways.txt` has the form of `people.txt`: 149 people and teams with notes on how they want things, and
   questions of someone who acts on them ("Which wine do I put in front of Ida?"), next to notes about the same person that don't help with that.
-- **Search words are judged like questions** (`--phrases`). Recall now has them read when a memory has only some of them, so the examples have short search words with a note that is about all of
+- **Search words are judged like questions** (`--phrases`). Recall was to have them read when a memory has only some of them, so the examples have short search words with a note that is about all of
   them, with one that lacks the point, and with notes about something else.
 - **A name decides** (`--names`). `task.NAMES` has 35 first names, and nothing in training had a name for a server or a project. So the same fact about another one
   passed for the answer: "Where is reticulum hosted?" with "pavo is hosted in Zurich". `answerability/named.txt` has 400 names of people, projects, servers and firms, and what one says about them. As many

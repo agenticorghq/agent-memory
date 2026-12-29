@@ -102,14 +102,6 @@ impl Choice {
         }
     }
 
-    /// Whether the verifier found no memory that answers. Related ones may have been found.
-    pub(super) fn answers_nothing(&self) -> bool {
-        matches!(
-            self.decision,
-            Decision::Abstain(AbstainReason::VerifierAbstain) | Decision::Context(_)
-        )
-    }
-
     /// What the reader of the text has to know about it.
     pub(in crate::read::recall) fn finding(&self) -> Finding {
         match (&self.decision, self.check) {

@@ -47,8 +47,6 @@ impl Verifier for Closes {
                 // What the query asks for: `support` stands for keywords, `contradict` for a question.
                 _ if *b == QueryIntent::PAIR && a.split(' ').count() <= 3 => yes(1.0, 0.0, 0.0),
                 _ if *b == QueryIntent::PAIR => yes(0.0, 1.0, 0.0),
-                // Keywords, which no memory answers.
-                _ if a.split(' ').count() <= 3 => yes(0.02, 0.0, 0.98),
                 (true, _) if b.contains("closes") => yes(0.95, 0.0, 0.05),
                 (true, _) if b.contains("mused") => VerifierScores {
                     context_only: 0.95,
@@ -442,7 +440,7 @@ fn a_busy_verifier_is_asked_again_only_about_a_question() {
     }
 }
 
-/// Keywords that one memory has all of ask nothing that it could answer, and the verifier doesn't read it.
+/// Keywords ask nothing that a memory could answer, and the verifier doesn't read them.
 #[test]
 fn memories_that_match_keywords_are_not_called_an_answer() {
     let bank = Bank::new(true);
@@ -453,20 +451,7 @@ fn memories_that_match_keywords_are_not_called_an_answer() {
         assert_eq!(out.answer_status.as_deref(), Some("answerable"));
         assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{query}: {}", out.text);
     }
-    // With only two of the three words in a memory, the verifier judges the keywords like a question.
-    assert!(verdict(&bank.ask("Porto office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
     assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
-    // A message that has them all may only have asked the same, so it changes nothing.
-    bank.hear("Do we have hinges for the Porto office?");
-    assert!(verdict(&bank.ask("Porto office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
-    // One word alone lacks nothing, so a message is enough.
-    bank.hear("The heron stood on the roof again.");
-    let out = bank.ask("heron");
-    assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{}", out.text);
-    // On a server that doesn't check, the words alone decide.
-    let unchecked = Bank::new(false);
-    unchecked.save("The office plants need water.", MemoryKind::Fact);
-    assert!(verdict(&unchecked.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
 }
 
 #[test]

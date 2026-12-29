@@ -314,9 +314,9 @@ fn four_fragments_become_one_memory_and_history_keeps_them() {
         }
         assert_eq!(replaced, 3);
 
-        assert_eq!(b.recall("Lantern VPN", None), vec![FRAGMENTS[3]]);
+        assert_eq!(b.recall("Lantern VPN deploy", None), vec![FRAGMENTS[3]]);
         // As things stood before the fourth was written, the third was current.
-        let then = b.recall("Lantern VPN", Some(before - 9 * HOUR));
+        let then = b.recall("Lantern VPN deploy", Some(before - 9 * HOUR));
         assert_eq!(then, vec![FRAGMENTS[2]]);
 
         // The next round has nothing left to look at.
@@ -518,7 +518,7 @@ fn recall_never_waits_for_a_review() {
     let b = Bank::new(None);
     FRAGMENTS.iter().for_each(|f| b.remember(f));
     b.unrelated();
-    b.recall("Lantern VPN", None);
+    b.recall("Lantern VPN deploy", None);
     assert!(b.curator.asked.lock().unwrap().is_empty(), "reads do not call the curator");
 }
 

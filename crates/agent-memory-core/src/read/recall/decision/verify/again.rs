@@ -6,10 +6,9 @@ use std::time::Instant;
 use super::{grounds, has_budget, max_wait};
 use crate::ports::{Verifier, VerifierScores};
 
-/// Texts of each kind that the deeper model reads again, and the `support` that the first reading must leave them.
-/// The first model gives many a right memory only one percent.
-const READ_AGAIN: usize = 4;
-const READ_AGAIN_FLOOR: f32 = 0.01;
+/// Texts of each kind that the larger model reads again, and the `support` that the first reading must leave them.
+const READ_AGAIN: usize = 2;
+const READ_AGAIN_FLOOR: f32 = 0.05;
 
 /// The best of `part` by the first reading.
 fn best(scores: &[VerifierScores], part: Range<usize>) -> Vec<usize> {

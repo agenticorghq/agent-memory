@@ -3,7 +3,6 @@
 //! over already-authorized, privacy-filtered, entity-scoped candidates.
 
 use std::collections::HashSet;
-use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use super::plan::{Intent, Plan};
@@ -13,7 +12,6 @@ use super::{AbstainReason, Proof};
 
 mod again;
 mod fallback;
-mod wording;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
     feedback,
@@ -29,8 +27,7 @@ use crate::read::{
 };
 use crate::storage::*;
 use crate::text::fts;
-use fallback::{label_match, offline_fallback, semantic_label, Words};
-use wording::{format_memory, format_snippet};
+use fallback::{label_match, offline_fallback, semantic_label};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
@@ -46,11 +43,6 @@ const CONTRADICT_PEAK_FLOOR: f32 = 0.58;
 const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 /// Maximum support-score spread from top candidate to stay in the verified answer set.
 const TOP_MARGIN: f32 = 0.22;
-/// The same for finding a memory that disagrees, when a deeper model read them: its verdicts on two notes that both answer lie further apart.
-const RIVAL_MARGIN: f32 = 0.45;
-/// Memories that are read when the best `recall.verifier_top` don't answer. In a memory of thousands, many are about the same kind
-/// of fact, and the right one is often not among the first. Only with a deeper verifier: the first one alone takes too many of them.
-const READ_ON: usize = 14;
 /// Minimum calibrated `context_only` probability when no direct support exists.
 const CONTEXT_FLOOR: f32 = 0.55;
 /// Calibrated probability boundary for Stage-1/Stage-2 log-odds fusion (`fused_open_w050`:
@@ -84,6 +76,52 @@ fn fused_support(p1: f32, p2: f32) -> f32 {
     let w = f64::from(SECOND_STAGE_LOGIT_WEIGHT);
     let logit = (1.0 - w) * safe_logit(p1) + w * safe_logit(p2);
     (1.0 / (1.0 + (-logit).exp())) as f32
+}
+
+/// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
+pub(super) fn iso_date(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    // Howard Hinnant's civil-from-days algorithm (Gregorian proleptic calendar).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn format_memory(m: &Memory, clock: i64, said_by: &SaidBy) -> String {
+    let text = spoken(said_by.name(m.rid), &m.text);
+    if m.kind() == Kind::Event {
+        let days_ago = clock.div_euclid(86_400_000) - m.valid_from.div_euclid(86_400_000);
+        let rel = match days_ago {
+            0 => "today".to_string(),
+            1 => "yesterday".to_string(),
+            -1 => "tomorrow".to_string(),
+            d if d > 1 => format!("{d} days ago"),
+            d => format!("in {} days", -d),
+        };
+        format!("[Event {} ({}) | Today {}] {}", rel, iso_date(m.valid_from), iso_date(clock), text)
+    } else {
+        text
+    }
+}
+
+fn format_snippet(s: &Snippet) -> String {
+    spoken(s.author_name.as_deref(), &s.text)
+}
+
+/// Words with who said them, as the verifier reads both memories and messages.
+fn spoken(speaker: Option<&str>, text: &str) -> String {
+    match speaker {
+        Some(name) => format!("[Speaker: {name}] {text}"),
+        None => text.to_string(),
+    }
 }
 
 fn content_terms(text: &str) -> HashSet<String> {
@@ -137,12 +175,13 @@ pub(super) fn run(
         return Decision::Abstain(AbstainReason::EntityScopedEmpty).into();
     }
 
-    // Search words need no model when one memory has them all ("kingfisher", "walnut bench"), which also surfaces
-    // pre-computed `Contradicts` conflicts in any language, or when they are up to three and none has two of them. In between, the
-    // missing word may be just what is looked for ("walnut bench price"), so the verifier judges them like a question.
+    // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
+    // term coverage without spending neural verifier cycles, while still surfacing pre-computed
+    // verified `Contradicts` conflicts in O(1) across any language. A longer phrase that shares no
+    // words with memory goes on to the verifier like a question.
     let label = plan.intent == Intent::Label;
     if label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, Words::All, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             return match verifier {
                 Some(v) if v.ready() => choice,
@@ -174,51 +213,37 @@ pub(super) fn run(
     };
 
     let fallback = |operator: &mut Operator| {
-        let guess = if label {
-            label_match(plan.query, scoped, snippets, Words::Two, operator)
-                .unwrap_or_else(|| semantic_label(scoped, v_hits, operator).into())
+        if label {
+            semantic_label(scoped, v_hits, operator)
         } else {
-            offline_fallback(plan, scoped, snippets, lex, operator).into()
-        };
-        guess.not_checked()
+            offline_fallback(plan, scoped, snippets, lex, operator)
+        }
     };
     let Some(v) = ready_verifier else {
-        return fallback(operator);
+        return Choice::unchecked(fallback(operator));
     };
 
-    let top = verifier_top.clamp(2, 16);
-    let read = |part: Range<usize>, snippets: &[Snippet], degraded: &mut Vec<String>, operator: &mut Operator, proof: &mut Proof| {
-        neural_verify(
-            plan,
-            clock,
-            scoped,
-            part,
-            snippets,
-            speakers,
-            v,
-            second_stage,
-            second_stage_budget_ms,
-            deadline,
-            degraded,
-            operator,
-            proof,
-        )
-    };
-    let missed = degraded.len();
-    let mut choice = read(0..top, snippets, degraded, operator, proof);
-    let twice = second_stage.is_none() && v.deeper().is_some() && degraded.len() == missed;
-    let more = twice && scoped.eligible.len() > top && has_budget(verifier_budget_ms + second_stage_budget_ms, deadline);
-    if more && choice.as_ref().is_ok_and(Choice::answers_nothing) {
-        let before = (*operator, proof.review.result);
-        match read(top..top + READ_ON, &[], degraded, operator, proof) {
-            Ok(next) if !next.answers_nothing() => choice = Ok(next),
-            _ => (*operator, proof.review.result) = before,
+    match neural_verify(
+        plan,
+        clock,
+        scoped,
+        snippets,
+        speakers,
+        v,
+        second_stage,
+        verifier_top,
+        second_stage_budget_ms,
+        deadline,
+        degraded,
+        operator,
+        proof,
+    ) {
+        Ok(choice) => choice,
+        Err(why) => {
+            degraded.push(why.to_string());
+            Choice::unchecked(fallback(operator))
         }
     }
-    choice.unwrap_or_else(|why| {
-        degraded.push(why.to_string());
-        fallback(operator)
-    })
 }
 
 pub(super) fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Vec<VerifierScores>, &'static str> {
@@ -271,18 +296,16 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
-/// Judges the memories at `part` of the eligible ones, and the messages. Behind the first part only what the deeper
-/// model read counts: the first one alone takes too many memories for the answer. So without it that is an error.
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
     clock: i64,
     scoped: &Scoped<'_>,
-    part: Range<usize>,
     snippets: &[Snippet],
     speakers: &Speakers,
     verifier: &dyn Verifier,
     second_stage: Option<&dyn SecondStageChecker>,
+    verifier_top: usize,
     second_stage_budget_ms: u64,
     deadline: Option<Instant>,
     degraded: &mut Vec<String>,
@@ -290,9 +313,9 @@ fn neural_verify(
     proof: &mut Proof,
 ) -> Result<Choice, &'static str> {
     let wait = max_wait(deadline);
-    let reads_on = part.start > 0;
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
-    let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(part.end).skip(part.start).collect();
+    let max_mems = verifier_top.clamp(2, 16);
+    let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
     let snip_cands: Vec<(usize, &Snippet)> = snippets
         .iter()
         .enumerate()
@@ -338,7 +361,7 @@ fn neural_verify(
     }
 
     let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
-    proof.review.considered += pairs.len();
+    proof.review.considered = pairs.len();
     // The batch rarely fills every thread, so what a marked query asks for is read along with it.
     let settles = plan.open && verifier.reads_intent();
     if settles {
@@ -349,25 +372,22 @@ fn neural_verify(
         Some(s) => QueryIntent::from_scores(&s, true),
         None => plan.intent,
     };
-    proof.review.scored += scores.len();
-    if settles && intent == Intent::Label && !reads_on {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, Words::All, operator) {
+    proof.review.scored = scores.len();
+    if settles && intent == Intent::Label {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
             return Ok(choice);
         }
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison if !reads_on => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
+        Intent::Comparison => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
-    let mut margin = TOP_MARGIN;
     // Who turned on the second-stage adapter below gets that one instead.
     if let Some(deeper) = verifier.deeper().filter(|_| second_stage.is_none() && best_cmp.is_none()) {
         let pairs = &pairs[..scores.len()];
-        match again::read_again(deeper, pairs, mem_cands.len(), &mut scores, second_stage_budget_ms, deadline) {
-            Ok(()) => margin = RIVAL_MARGIN,
-            Err(why) if reads_on => return Err(why),
-            Err(why) => degraded.push(why.to_string()),
+        if let Err(why) = again::read_again(deeper, pairs, mem_cands.len(), &mut scores, second_stage_budget_ms, deadline) {
+            degraded.push(why.to_string());
         }
     }
 
@@ -662,7 +682,7 @@ fn neural_verify(
     let top_sup = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
     let top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
         .into_iter()
-        .filter(|(_, s)| s.support >= (top_sup - margin).max(SUPPORT_FLOOR))
+        .filter(|(_, s)| s.support >= (top_sup - TOP_MARGIN).max(SUPPORT_FLOOR))
         .collect();
 
     // Fast O(1) check for pre-computed write-time / async-background `Contradicts` edges ONLY
@@ -731,8 +751,7 @@ fn neural_verify(
     }
 
     // Standard grounded answer: keep the top-margin supporting memory(s) and/or snippet(s).
-    let answer = top_mems.into_iter().filter(|(_, s)| s.support >= top_sup - TOP_MARGIN);
-    let mems: Vec<&Memory> = answer.take(3).map(|(m, _)| m).collect();
+    let mems: Vec<&Memory> = top_mems.into_iter().take(3).map(|(m, _)| m).collect();
     let snips: Vec<(usize, &Snippet)> = if mems.is_empty() {
         supported_snips.into_iter().take(2).map(|(i, s, _)| (i, s)).collect()
     } else {
@@ -754,6 +773,12 @@ fn neural_verify(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn iso_date_formats_known_epochs() {
+        assert_eq!(iso_date(0), "1970-01-01");
+        assert_eq!(iso_date(1_735_689_600_000), "2025-01-01");
+    }
 
     #[test]
     fn fused_support_matches_open_w050_log_odds_symmetry() {

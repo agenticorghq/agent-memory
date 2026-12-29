@@ -170,26 +170,6 @@ pub const VERIFIER_DEEP_V1: Manifest = Manifest {
     ..VERIFIER_V5
 };
 
-/// The deep verifier that goes on from [`VERIFIER_DEEP_V1`]: it declines fewer known preferences, and tells apart what is said about
-/// different people, projects and servers.
-pub const VERIFIER_DEEP_V2: Manifest = Manifest {
-    model: "verifier-deep-v2",
-    repo: "agenticorghq/agent-memory-verifier-deep-v2",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 1_497,
-            blake3: "73a39aec52cea5301b800b9412f76bdcc8e19d53146dd1c8454417a90561b248",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 24_237_532,
-            blake3: "a117faabbffe77b2ac1d412fdfa7c600a2446682d782047a78d1a68bc850ad46",
-        },
-    ],
-    ..VERIFIER_DEEP_V1
-};
-
 /// v2 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
 /// vocab, 500.8 MiB, 54.8 tok/s CPU, 100% JSON syntax & prompt-injection refusal).
 pub const CURATOR_0_5B_V2_Q8: Manifest = Manifest {

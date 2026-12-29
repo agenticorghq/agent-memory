@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_memory_core::ports::{EmbedError, QueryIntent, SecondStageChecker, SeqIds, Verifier, VerifierScores, VirtualClock};
+use agent_memory_core::ports::{EmbedError, SecondStageChecker, SeqIds, Verifier, VerifierScores, VirtualClock};
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
@@ -15,15 +15,11 @@ const ABOUT: &str = "The spare keys of the workshop: ";
 
 type Scored<T> = std::result::Result<T, EmbedError>;
 
-/// Each text names its two scores: "first 0.9, second 0.1". Two memories contradict each other, unless one of them is "beside" the point.
+/// Each text names its two scores: "first 0.9, second 0.1". Two memories contradict each other.
 #[derive(Default)]
 struct First {
     deeper: Option<Second>,
     takes: Duration,
-    /// Whether the question compares two dates or gives keywords.
-    intent: Option<QueryIntent>,
-    /// How many texts it read each time.
-    read: Mutex<Vec<usize>>,
 }
 
 /// The deeper model, and how many texts it read each time. It is busy with "second busy" and fails on "second broken".
@@ -51,27 +47,14 @@ impl Verifier for First {
     }
     fn verify(&self, pairs: &[(&str, &str)]) -> Scored<Vec<VerifierScores>> {
         std::thread::sleep(self.takes);
-        self.read.lock().unwrap().push(pairs.len());
         let one = |&(question, text): &(&str, &str)| match question.starts_with(ABOUT) {
-            _ if text == QueryIntent::PAIR => VerifierScores {
-                context_only: f32::from(self.intent == Some(QueryIntent::Comparison)),
-                support: f32::from(self.intent == Some(QueryIntent::Label)),
-                ..Default::default()
-            },
             true => VerifierScores {
-                contradict: if question.contains("beside") || text.contains("beside") {
-                    0.0
-                } else {
-                    0.9
-                },
+                contradict: 0.9,
                 ..Default::default()
             },
             false => score(named(text, "first").parse().unwrap()),
         };
         Ok(pairs.iter().map(one).collect())
-    }
-    fn reads_intent(&self) -> bool {
-        self.intent.is_some()
     }
     fn deeper(&self) -> Option<&dyn Verifier> {
         self.deeper.as_ref().map(|v| v as &dyn Verifier)
@@ -112,7 +95,6 @@ fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I, de
     let meta = RequestMeta {
         agent: if method == "AgentCreate" { String::new() } else { AGENT.into() },
         deadline_ms,
-        render: Some(Render::Text as i32),
         ..Default::default()
     };
     let mut request = Vec::new();
@@ -125,9 +107,6 @@ fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I, de
 
 /// A bank of memories and of messages that were captured, and how it is asked.
 struct Bank {
-    question: &'static str,
-    intent: Option<QueryIntent>,
-    kind: MemoryKind,
     memories: &'static [&'static str],
     messages: &'static [&'static str],
     deeper: bool,
@@ -139,9 +118,6 @@ struct Bank {
 impl Default for Bank {
     fn default() -> Self {
         Self {
-            question: "Where are the spare keys of the workshop kept?",
-            intent: None,
-            kind: MemoryKind::Fact,
             memories: &[],
             messages: &[],
             deeper: true,
@@ -157,12 +133,9 @@ struct Answer {
     /// The memory that comes first.
     first: Option<String>,
     memories: usize,
-    /// How many of them the reply names as the answer.
-    answers: usize,
     messages: usize,
-    /// How many texts the deeper model read each time, and the first one.
+    /// How many texts the deeper model read each time.
     read: Vec<usize>,
-    first_read: Vec<usize>,
     degraded: Vec<String>,
 }
 
@@ -170,8 +143,6 @@ fn ask(bank: Bank) -> Answer {
     let verifier = Arc::new(First {
         deeper: bank.deeper.then(Second::default),
         takes: Duration::from_millis(bank.first_takes),
-        intent: bank.intent,
-        read: Mutex::default(),
     });
     let mut config = EngineConfig::default();
     config.recall.second_stage_check = bank.adapter;
@@ -192,7 +163,7 @@ fn ask(bank: Bank) -> Answer {
     let agent = Caller::agent(AGENT, "dev");
     for reading in bank.memories {
         let input = RememberInput {
-            kind: Some(bank.kind as i32),
+            kind: Some(MemoryKind::Fact as i32),
             text: format!("{ABOUT}{reading}"),
             ..Default::default()
         };
@@ -218,26 +189,19 @@ fn ask(bank: Bank) -> Answer {
         call(&engine, &agent, "Capture", input, None);
     }
     let input = RecallInput {
-        query: Some(bank.question.into()),
+        query: Some("Where are the spare keys of the workshop kept?".into()),
         ..Default::default()
     };
     let reply = call(&engine, &agent, "Recall", input, Some(500));
     let raw = reply.raw();
     let out = RecallOutput::decode(raw.data.unwrap_or_default().as_slice()).unwrap();
     let read = verifier.deeper.as_ref().map(|v| v.read.lock().unwrap().clone());
-    let first_read = verifier.read.lock().unwrap().clone();
     Answer {
         status: out.answer_status.unwrap_or_default(),
         first: out.memories.first().and_then(|m| m.text.strip_prefix(ABOUT).map(str::to_string)),
         memories: out.memories.len(),
-        answers: out
-            .text
-            .lines()
-            .find(|l| l.starts_with("ANSWERED BY"))
-            .map_or(0, |l| l.matches("m-").count()),
         messages: out.evidence.len(),
         read: read.unwrap_or_default(),
-        first_read,
         degraded: raw.meta.map(|m| m.degraded).unwrap_or_default(),
     }
 }
@@ -272,19 +236,10 @@ fn without_a_second_model_the_first_reading_stays() {
 }
 
 #[test]
-fn only_the_four_best_are_read_again_and_nothing_hopeless() {
-    let (status, first, read) = of(&[
-        "first 0.9, second 0.1",
-        "first 0.8, second 0.1",
-        "first 0.7, second 0.1",
-        "first 0.6, second 0.1",
-        "first 0.5, second 0.9",
-    ]);
-    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![4]));
-    let (status, first, read) = of(&["first 0.02, second 0.9"]);
-    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.02, second 0.9")));
-    assert_eq!(read, vec![1]);
-    let (status, first, read) = of(&["first 0.005, second 0.9"]);
+fn only_the_two_best_are_read_again_and_nothing_hopeless() {
+    let (status, first, read) = of(&["first 0.9, second 0.1", "first 0.8, second 0.1", "first 0.7, second 0.9"]);
+    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![2]));
+    let (status, first, read) = of(&["first 0.01, second 0.9"]);
     assert_eq!((status.as_str(), first, read), ("abstain", None, vec![]));
 }
 
@@ -298,203 +253,10 @@ fn a_doubtful_one_is_read_only_when_no_better_one_stays_an_answer() {
     assert_eq!(read, vec![1, 1]);
 }
 
-/// In a large memory the right one is often not among the first, because many are about the same kind of fact.
-#[test]
-fn before_recall_says_no_it_reads_the_memories_behind_the_first() {
-    const LAST: &str = "first 0.9, second 0.9, as somebody said on the phone a long time ago when the old tenant moved out";
-    let (status, first, read) = of(&[
-        LAST,
-        "first 0.91, second 0.1",
-        "first 0.92, second 0.1",
-        "first 0.93, second 0.1",
-        "first 0.94, second 0.1",
-        "first 0.95, second 0.1",
-        "first 0.96, second 0.1",
-    ]);
-    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some(LAST)));
-    assert_eq!(read, vec![4, 1], "the best of the first six, then the rest");
-    // One of the first answers, so nothing else is read.
-    let (status, first, read) = of(&[
-        LAST,
-        "first 0.91, second 0.1",
-        "first 0.92, second 0.1",
-        "first 0.93, second 0.1",
-        "first 0.94, second 0.1",
-        "first 0.95, second 0.1",
-        "first 0.96, second 0.8",
-    ]);
-    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.96, second 0.8")));
-    assert_eq!(read, vec![4]);
-    // The first verifier alone says yes too easily for that.
-    let a = ask(Bank {
-        memories: &[
-            "first 0.9, as somebody said on the phone a long time ago when the old tenant moved out",
-            "first 0.11",
-            "first 0.12",
-            "first 0.13",
-            "first 0.14",
-            "first 0.15",
-            "first 0.16",
-        ],
-        deeper: false,
-        ..Default::default()
-    });
-    assert_eq!(a.status, "abstain", "{a:?}");
-}
-
-/// Behind the first six only what the deeper model read counts. A busy server says no as it did before it read on.
-#[test]
-fn what_is_read_on_counts_only_if_the_deeper_model_read_it() {
-    // The last of seven, by its length, and what the deeper model says to it.
-    let ask = |last: &'static str, first_takes| {
-        let mut memories = vec![last];
-        memories.extend([
-            "first 0.91, second 0.1",
-            "first 0.92, second 0.1",
-            "first 0.93, second 0.1",
-            "first 0.94, second 0.1",
-            "first 0.95, second 0.1",
-            "first 0.96, second 0.1",
-        ]);
-        ask(Bank {
-            memories: memories.leak(),
-            first_takes,
-            ..Default::default()
-        })
-    };
-    for (last, first_takes, read) in [
-        (
-            "first 0.9, second busy, as somebody said on the phone a long time ago",
-            0,
-            &[4, 1][..],
-        ),
-        (
-            "first 0.9, second broken, as somebody said on the phone a long time ago",
-            0,
-            &[4, 1],
-        ),
-        // The first model takes most of the time for the first six, and the rest for the last one.
-        ("first 0.9, second 0.9, as somebody said on the phone a long time ago", 238, &[4]),
-    ] {
-        let a = ask(last, first_takes);
-        assert_eq!((a.status.as_str(), a.memories, a.read.as_slice()), ("abstain", 0, read), "{a:?}");
-        assert!(
-            a.degraded.iter().all(|d| !d.starts_with("second")),
-            "the first six were read twice: {a:?}"
-        );
-    }
-}
-
-/// Reading on is left out when it can't change anything or would be cut short.
-#[test]
-fn nothing_is_read_on_in_vain() {
-    let seven = |question, intent, first_takes| {
-        ask(Bank {
-            question,
-            intent,
-            memories: &[
-                "first 0.11, second 0.1",
-                "first 0.12, second 0.1",
-                "first 0.13, second 0.1",
-                "first 0.14, second 0.1",
-                "first 0.15, second 0.1",
-                "first 0.16, second 0.1",
-                "first 0.17, second 0.1",
-            ],
-            first_takes,
-            ..Default::default()
-        })
-    };
-    let question = "Where are the spare keys of the workshop kept?";
-    for (question, intent, first_takes, first_read) in [
-        (question, None, 0, &[6, 1][..]),
-        // Less time is left than both models need.
-        (question, None, 455, &[6]),
-        // Keywords of which no memory has two. That is only known when the first six and the question's kind are read.
-        ("Porto keys?", Some(QueryIntent::Label), 0, &[7]),
-    ] {
-        let a = seven(question, intent, first_takes);
-        assert_eq!(
-            (a.status.as_str(), a.first_read.as_slice()),
-            ("abstain", first_read),
-            "{question}: {a:?}"
-        );
-    }
-}
-
-/// When the deeper model didn't read the first six, its first verdict on them stands and nothing else is read.
-#[test]
-fn nothing_is_read_on_while_the_deeper_model_is_busy() {
-    let a = ask(Bank {
-        memories: &[
-            "first 0.9, second 0.9, as somebody said on the phone a long time ago",
-            "first 0.11, second busy",
-            "first 0.12, second busy",
-            "first 0.13, second busy",
-            "first 0.14, second busy",
-            "first 0.15, second busy",
-            "first 0.16, second busy",
-        ],
-        ..Default::default()
-    });
-    assert_eq!((a.status.as_str(), a.read.as_slice()), ("abstain", &[4][..]), "{a:?}");
-    assert_eq!(a.degraded.iter().filter(|d| *d == "second_stage_late").count(), 1, "{a:?}");
-}
-
-/// The first model alone judges two dates together, so that is done for the first six only.
-#[test]
-fn dates_behind_the_first_six_are_not_compared() {
-    let compared = |memories: &'static [&'static str]| {
-        ask(Bank {
-            question: "How many days passed between the first and the second change of the spare keys of the workshop?",
-            intent: Some(QueryIntent::Comparison),
-            kind: MemoryKind::Event,
-            memories,
-            ..Default::default()
-        })
-    };
-    let a = compared(&["first 0.9, second 0.1", "first 0.8, second 0.1"]);
-    assert_eq!((a.status.as_str(), a.memories), ("answerable", 2), "among the first six: {a:?}");
-    let a = compared(&[
-        "first 0.9, second 0.1, as somebody said on the phone a long time ago",
-        "first 0.8, second 0.1, as somebody else said on the phone a long time ago",
-        "first 0.11, second 0.1",
-        "first 0.12, second 0.1",
-        "first 0.13, second 0.1",
-        "first 0.14, second 0.1",
-        "first 0.15, second 0.1",
-        "first 0.16, second 0.1",
-    ]);
-    assert_eq!((a.status.as_str(), a.memories), ("abstain", 0), "{a:?}");
-}
-
-/// A memory of which the deeper model is much less sure can disagree with the best one, but it is no part of the answer.
-#[test]
-fn a_much_weaker_memory_is_not_called_an_answer() {
-    for (memories, answers) in [
-        (&["first 0.9, second 0.9", "first 0.8, second 0.6, beside"], 1),
-        (&["first 0.9, second 0.9", "first 0.8, second 0.7, beside"], 2),
-    ] {
-        let a = ask(Bank {
-            memories,
-            ..Default::default()
-        });
-        assert_eq!((a.status.as_str(), a.memories, a.answers), ("answerable", 2, answers), "{a:?}");
-    }
-    // Without the deeper model a memory that is so much weaker is no rival either.
-    let a = ask(Bank {
-        memories: &["first 0.9", "first 0.6"],
-        deeper: false,
-        ..Default::default()
-    });
-    assert_eq!((a.status.as_str(), a.answers), ("answerable", 1), "{a:?}");
-}
-
 /// The message that a fact came from says the same, but it must not take the place of a memory that says otherwise.
 #[test]
 fn a_message_does_not_hide_a_conflict_between_two_memories() {
-    // The deeper model can be much surer of one side than of the other.
-    let memories: &[&str] = &["first 0.9, second 0.9", "first 0.8, second 0.5"];
+    let memories: &[&str] = &["first 0.9, second 0.9", "first 0.8, second 0.85"];
     for messages in [
         &[][..],
         &["first 0.95, second 0.9"],
