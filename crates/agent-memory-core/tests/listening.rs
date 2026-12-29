@@ -128,13 +128,20 @@ impl Bank {
         Self::with_options(false, Some(Arc::new(DayChanged)))
     }
 
+    /// With `check_saved_facts`, which is off by default.
     fn with_options(auto_curate_writes: bool, verifier: Option<Arc<dyn Verifier>>) -> Bank {
-        let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
         let cfg = EngineConfig {
-            extract_jobs: true,
             auto_curate_writes,
+            check_saved_facts: true,
             ..Default::default()
         };
+        Self::with_config(cfg, verifier)
+    }
+
+    fn with_config(cfg: EngineConfig, verifier: Option<Arc<dyn Verifier>>) -> Bank {
+        let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
+        let auto_curate_writes = cfg.auto_curate_writes;
+        let cfg = EngineConfig { extract_jobs: true, ..cfg };
         let space = EmbeddingSpaceSpec {
             model: "mock-flat".into(),
             weights_hash: "0011223344556677".into(),
@@ -298,6 +305,31 @@ fn a_fact_stored_directly_closes_an_implied_outdated_fact_and_only_it() {
     let closed = all.iter().find(|m| m.text == BY_HAND).expect("old fact kept in history");
     assert_eq!(closed.valid_to, Some(newer.valid_from));
     assert!(closed.retired_at.is_none());
+}
+
+#[test]
+fn by_default_only_what_was_said_is_put_to_the_curator() {
+    let bank = Bank::with_config(EngineConfig::default(), Some(Arc::new(DayChanged)));
+    bank.remember(BY_HAND);
+    bank.remember(AUTOMATED);
+    assert_eq!(bank.outdated_calls(), 0, "a saved fact wakes no model of 500 MB");
+    assert_eq!(bank.texts(), [BY_HAND, AUTOMATED]);
+
+    let bank = Bank::with_config(EngineConfig::default(), Some(Arc::new(DayChanged)));
+    bank.remember(BY_HAND);
+    bank.hear(&[("user", AUTOMATED)]);
+    assert!(bank.outdated_calls() > 0);
+    assert_eq!(bank.texts(), [AUTOMATED]);
+
+    // With `auto_curate_writes` the curator reads every saved fact anyway.
+    let cfg = EngineConfig {
+        auto_curate_writes: true,
+        ..Default::default()
+    };
+    let bank = Bank::with_config(cfg, Some(Arc::new(DayChanged)));
+    bank.remember(BY_HAND);
+    bank.remember(AUTOMATED);
+    assert_eq!(bank.texts(), [AUTOMATED]);
 }
 
 #[test]

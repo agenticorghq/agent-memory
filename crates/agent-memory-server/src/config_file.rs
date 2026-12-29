@@ -122,6 +122,7 @@ const SCHEMA: &[(&str, Kind, bool)] = &[
     ("curator.max_tokens", Kind::Int(16, 512), true),
     ("curator.threads", Kind::Int(1, 16), true),
     ("curator.auto_curate_writes", Kind::Bool, true),
+    ("curator.check_saved_facts", Kind::Bool, true),
     ("curator.unload_after_minutes", Kind::Int(0, 1 << 20), true),
     ("curator.rem_interval_minutes", Kind::Int(0, 1 << 20), true),
     ("worker.extractor", Kind::Word(&["none", "command", "curator", "http"]), true),
@@ -630,6 +631,9 @@ impl FileConfig {
         }
         if let Some(b) = self.bool("curator.auto_curate_writes") {
             e.auto_curate_writes = b;
+        }
+        if let Some(b) = self.bool("curator.check_saved_facts") {
+            e.check_saved_facts = b;
         }
         if let Some(n) = self.int("limits.rules_always_max_tokens") {
             e.rules_always_max_tokens = n as u32;

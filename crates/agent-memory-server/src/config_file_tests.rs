@@ -146,6 +146,19 @@ fn a_missing_default_file_is_empty_and_a_named_one_must_exist() {
 }
 
 #[test]
+fn saved_facts_are_put_to_the_curator_only_when_asked() {
+    let engine = |text: &str| {
+        let c = FileConfig::from_text(text, "c").unwrap();
+        assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+        let mut e = agent_memory_core::EngineConfig::default();
+        c.apply_engine(&mut e);
+        e
+    };
+    assert!(!engine("[curator]\nmode = \"local\"\n").check_saved_facts);
+    assert!(engine("[curator]\ncheck_saved_facts = true\n").check_saved_facts);
+}
+
+#[test]
 fn curator_unload_after_minutes_parses_zero_and_positive_and_rejects_negative() {
     let c15 = FileConfig::from_text("[curator]\nmode = \"local\"\nunload_after_minutes = 15\n", "c").unwrap();
     assert_eq!(c15.int("curator.unload_after_minutes"), Some(15));
