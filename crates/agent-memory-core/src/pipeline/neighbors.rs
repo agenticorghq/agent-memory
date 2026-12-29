@@ -44,8 +44,8 @@ impl<'a> Finder<'a> {
     /// `None` when the bank has no vectors of the configured embedder.
     pub fn open(engine: &'a Engine, agent: &'a AgentId, txn: &'a dyn ReadTxn, now: Millis) -> Result<Option<Self>, ApiError> {
         let Some(embedder) = engine.embedder() else { return Ok(None) };
-        let name = embedder.space().space_name();
-        let Some(space) = txn.spaces()?.into_iter().find(|s| s.name == name) else {
+        let spaces = txn.spaces()?;
+        let Some(space) = embedder.space().find_space(&spaces, false).cloned() else {
             return Ok(None);
         };
         Ok(Some(Self {
