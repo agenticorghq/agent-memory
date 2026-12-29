@@ -505,3 +505,304 @@
 " O elevador não pode ser usado para mudanças.
 " As festas acabam às onze.
 . Vou perguntar se há exceções.
+
+. The sports club wrote to all parents:
+" Training moves to the hall on Elm Street from October.
+" The younger group starts at four, the older one at half past five.
+" Everybody needs shoes with light soles.
+" Our coach Nils is on leave until November.
+" Vera takes his groups until then.
+" The fee stays at 18 euros a month.
+" Please pay it by the tenth.
+" The hall has no parking spaces.
+" Bicycles can stand in the yard.
+" The Christmas tournament is on 9 December.
+" We still look for people who sell cake.
+. My son is in the older group.
+. I signed up for the cake.
+
+. Pasted from the supplier's documentation, so that you have it all in one place:
+" The pump runs at 230 volts.
+" It must stand on a level floor.
+" The filter is changed every 500 hours.
+" Original filters have a green ring.
+" The motor switches off at 90 degrees.
+" After that it needs twenty minutes to cool down.
+" The display shows the last ten errors.
+" Error 4 means that air is in the pipe.
+" Oil is only refilled when the pump is cold.
+" The warranty covers three years.
+. Ours has run for 460 hours, so I ordered the filter today.
+. It comes on Thursday.
+
+. Here's the whole message from my cousin:
+" "Hi, we finally found a house in Tarbert.
+" It has a garden that goes down to the water.
+" Donal works from home now.
+" The kids start at the new school in August.
+" We sold the van because the road is so narrow.
+" The nearest shop is eleven miles away.
+" I keep six hens.
+" The roof needs work before winter.
+" My mother will move in with us next year.
+" Come and visit us in September."
+. I haven't answered yet.
+. September would suit me.
+
+. The old agent's handover note says:
+" The nightly export writes to the bucket `reports-eu`.
+" Its password is rotated on the first of each month.
+" The finance team reads the files at seven.
+" Two shops send their numbers by mail.
+" These are typed in by hand by Greta.
+" The table `sales_old` is no longer used.
+" The chart library is pinned to version 4.
+" Version 5 breaks the legend.
+" The tests need the variable `TZ` to be set to UTC.
+" Holidays are kept in a text file.
+. I checked the first three points and they still hold.
+. The table is gone since last week.
+. I moved the holidays into the database.
+
+. Protocol of the residents' meeting, as it was mailed to me:
+" Fourteen of twenty flats were present.
+" The stairwell will be painted white.
+" The offer of the firm Lindner was accepted.
+" It costs 7,400 euros.
+" The work starts after Easter.
+" Smoking in the lift is forbidden.
+" The cellar gets new lamps.
+" Mr. Osei takes care of the garden again.
+" The dog of the ground floor must be kept on a leash.
+" The next meeting is in October.
+. I was not there.
+. I would have voted for the cheaper offer.
+
+. Translate this for me please:
+" Our workshop is closed for two weeks.
+" Repairs that are ready can be picked up on Friday.
+" Urgent cases go to our partner in Delft.
+" He has the same spare parts.
+" Invoices are sent by mail from now on.
+" Cash is no longer accepted.
+" The new entrance is at the back.
+" Our phone is staffed from ten to twelve.
+. It's for the door of the shop.
+
+. La carta de la escuela dice todo esto:
+" El curso empieza el nueve de septiembre.
+" Las clases son de nueve a dos.
+" El comedor cuesta cinco euros al día.
+" Los libros se recogen en la biblioteca.
+" El profesor de música es nuevo.
+" El uniforme ya no es obligatorio.
+" Las excursiones se pagan por separado.
+" La reunión con los padres es el día veinte.
+" El patio pequeño está en obras.
+. Mi hija empieza tercero.
+. Yo no puedo ir el día veinte.
+
+. Copio aquí el informe del taller:
+" El coche tiene 140.000 kilómetros.
+" Los frenos delanteros están gastados.
+" La batería es del año pasado.
+" Falta líquido de dirección.
+" La rueda de repuesto no tiene aire.
+" El aceite se cambió en mayo.
+" La correa aguanta un año más.
+. Voy a cambiar los frenos esta semana.
+
+. O e-mail completo da agência:
+" O voo sai de Faro às sete e dez.
+" A bagagem de mão pode ter oito quilos.
+" O hotel fica a cem metros da praia.
+" O pequeno-almoço está incluído.
+" O jantar custa vinte euros por pessoa.
+" O autocarro do aeroporto passa de meia em meia hora.
+" O guia chama-se Tomé.
+" O passeio de barco é na terça-feira.
+. Eu já paguei a primeira parte.
+. A minha irmã não come peixe.
+
+. O relatório da empresa de limpeza, tal como chegou:
+" As janelas são limpas uma vez por mês.
+" A cozinha é limpa todos os dias.
+" Os produtos ficam no armário do corredor.
+" A equipa trabalha das seis às oito.
+" A alcatifa da sala grande tem uma mancha antiga.
+" O elevador esteve parado dois dias.
+. Pedi que limpassem também a varanda.
+
+. Everything I know about our new house, in no order:
+. It was built in 1931.
+. The kitchen looks onto the yard.
+. The neighbours on the left have twins.
+. The stove needs wood that is not longer than 30 centimetres.
+. The attic is dry and we store the winter things there.
+. The bus to the station leaves every quarter of an hour.
+. We pay 1,150 euros a month.
+. The key for the shed hangs behind the door.
+. The well in the garden is covered.
+. My desk stands in the small room.
+
+. Status of the shop project, item by item:
+. The product pages are finished.
+. The search finds words with typing errors now.
+. The payment by invoice is still missing.
+. The tax for Switzerland is calculated wrongly.
+. Pavel works on that until Wednesday.
+. The pictures are on a separate server.
+. The old shop stays online until the end of June.
+. We have 340 test orders in the database.
+. They must be deleted before the start.
+. The newsletter form is hidden for now.
+
+. I got a long letter from my old school and won't bother you with it.
+. They want me to talk about my job in May.
+. I said yes.
+. It is on a Friday at eleven.
+. I'll take the train, because the car is at the garage.
+. Afterwards I meet Lotte for lunch.
+. She teaches chemistry there now.
+. I haven't seen her since her wedding.
+. I should buy her a present.
+
+. Lo que he decidido sobre la cocina:
+. Los armarios serán blancos.
+. La mesa vieja se queda.
+. El horno va al lado de la ventana.
+. No quiero lámparas colgantes.
+. El suelo lo pone mi cuñado.
+. Empezamos el lunes.
+. Tenemos seis mil euros.
+
+. O que combinei com os vizinhos:
+. O muro fica como está.
+. Eu corto a sebe na primavera.
+. Eles tratam do portão.
+. O cão deles pode passar pelo nosso quintal.
+. Dividimos a conta da água.
+
+. The bank's letter about my account was two pages long:
+" From April the monthly fee is 4.90 euros.
+" Transfers on paper cost 1.50 euros each.
+" The branch on Market Square closes in June.
+" Your adviser is now Ms. Tran.
+" The old card works until the end of May.
+" The new one comes by post in two parts.
+" Interest is paid once a year.
+. I'm thinking about changing the bank.
+. My salary comes on the 28th.
+. The rent goes out on the first.
+. I need the account number for my employer.
+
+. The review of our tool in the magazine, in full:
+" The first start takes a while.
+" After that everything is quick.
+" The manual has 80 pages and no index.
+" The search ignores accents.
+" Tables with more than a thousand rows cannot be printed.
+" The support answered within a day.
+" The licence costs 90 euros a year.
+" Students pay half.
+. The point about the tables is fixed since version 3.
+. I'd answer the magazine and thank them for the rest.
+. We work on the index of the manual.
+. It will be ready in two weeks.
+
+. I went through the whole contract, and this is what matters in it, as I understand it:
+. The lease runs until the end of 2028.
+. The rent rises every January.
+. The heating is included.
+. The cellar room belongs to flat six.
+. We may paint the walls but not the doors.
+. The owner must give notice half a year ahead.
+. The deposit lies in a separate account.
+. Ivo has signed it already.
+. The second copy is in my desk.
+
+. My summary of the workshop with the port authority:
+. The cranes report their position every second.
+. Nobody uses the old radio channel any more.
+. The harbour master wants the arrivals on one screen.
+. Ships from the north berth come in at night.
+. The weather data is bought from a company in Bergen.
+. The licence for it ends in February.
+. Two of the cameras are broken.
+. The next workshop is on the ship.
+
+. After reading all the comments of the testers I'd put it like this:
+. The colours are fine.
+. The text is too small on old phones.
+. Nobody found the button for the print view.
+. The map loads in under a second.
+. Three testers wanted a dark mode.
+. The sound at the start annoys everybody.
+. The help page is never opened.
+. We ship on the ninth.
+
+. The migration from the old billing system, step by step:
+. The customers were copied on Monday.
+. Their numbers stayed the same.
+. The open invoices followed on Tuesday.
+. 48 of them had no address.
+. Halina looked these up by hand.
+. The old system is read-only now.
+. Its database takes 90 GB.
+. It is deleted at the end of the year.
+. The new one sends reminders after two weeks.
+. The accountant has access since this morning.
+
+. What I found out about the noise in the machine room:
+. It comes from the left fan.
+. The fan was replaced two years ago.
+. The new one is a different model.
+. It turns faster than the old one.
+. The screws at the back are loose.
+. The temperature is fine.
+. The spare part costs 60 euros.
+. The delivery takes four days.
+
+. Resumen de la reunión, escrito por mí:
+. El almacén nuevo abre en noviembre.
+. Los camiones entran por la calle de atrás.
+. El turno de noche tiene seis personas.
+. Las etiquetas se imprimen en la oficina.
+. El contrato con el transportista termina en junio.
+. Lola busca otro.
+. La báscula grande está rota.
+
+. O que aprendi hoje sobre a rede do escritório:
+. O router está no armário da entrada.
+. A impressora tem um endereço fixo.
+. O cabo do segundo andar é antigo.
+. A palavra-passe dos convidados muda todos os meses.
+. O servidor de ficheiros faz cópias às três.
+. O contrato com a operadora acaba em agosto.
+
+. The tenant's list of defects, copied from the form:
+" The bell doesn't ring.
+" The tap in the bathroom drips.
+" One window in the bedroom can't be opened.
+" The light in the hall flickers.
+" The floor under the sink is wet.
+" The mailbox has no lock.
+" The balcony door scrapes over the floor.
+. I sent Bogdan there this morning.
+. The bell and the tap work again.
+. The window needs a new handle.
+. It costs 35 euros.
+. The tenant pays nothing for it.
+. The rest is planned for next week.
+
+. This was in the newsletter of the town, all of it:
+" The bridge at the mill is closed until autumn.
+" The bus takes the road along the river.
+" The swimming pool opens on the first of June.
+" A ticket costs four euros.
+" The library stays open until eight on Tuesdays.
+" The town looks for people who count birds.
+" The mayor's office has a new phone number.
+. My way to work gets ten minutes longer.
+. I count the birds in our street every spring.
+. I'll ask Wim to come along.

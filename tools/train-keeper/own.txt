@@ -1,62 +1,6 @@
 # Text without a quote that one agent writes: parts of the documentation of this repository, cut into
 # sentences as a capture is. The marks are those of `turns.txt`.
 
-. 1. I'll look at how the exporter picks its rows first.
-. 2. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
-. 3. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
-. 4. The first run of the tests failed because the fixture still expects the old order.
-. 5. I changed the fixture and all 212 tests pass now.
-. 6. The build takes four minutes, so I'm waiting for it before I push.
-. 7. Pushed.
-. The pull request is open and the checks are running.
-. 8. Two checks passed, the third is still queued.
-. 9. The reviewer asked for a smaller batch size, so I set it to 500.
-. 10. Done: the export of last month takes 9 seconds instead of 140.
-. 11. I'll look at how the exporter picks its rows first.
-. 12. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
-. 13. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
-. 14. The first run of the tests failed because the fixture still expects the old order.
-. 15. I changed the fixture and all 212 tests pass now.
-. 16. The build takes four minutes, so I'm waiting for it before I push.
-. 17. Pushed.
-. The pull request is open and the checks are running.
-. 18. Two checks passed, the third is still queued.
-. 19. The reviewer asked for a smaller batch size, so I set it to 500.
-. 20. Done: the export of last month takes 9 seconds instead of 140.
-. 21. I'll look at how the exporter picks its rows first.
-. 22. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
-. 23. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
-. 24. The first run of the tests failed because the fixture still expects the old order.
-. 25. I changed the fixture and all 212 tests pass now.
-. 26. The build takes four minutes, so I'm waiting for it before I push.
-. 27. Pushed.
-. The pull request is open and the checks are running.
-. 28. Two checks passed, the third is still queued.
-. 29. The reviewer asked for a smaller batch size, so I set it to 500.
-. 30. Done: the export of last month takes 9 seconds instead of 140.
-. 31. I'll look at how the exporter picks its rows first.
-. 32. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
-. 33. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
-. 34. The first run of the tests failed because the fixture still expects the old order.
-. 35. I changed the fixture and all 212 tests pass now.
-. 36. The build takes four minutes, so I'm waiting for it before I push.
-. 37. Pushed.
-. The pull request is open and the checks are running.
-. 38. Two checks passed, the third is still queued.
-. 39. The reviewer asked for a smaller batch size, so I set it to 500.
-. 40. Done: the export of last month takes 9 seconds instead of 140.
-. 41. I'll look at how the exporter picks its rows first.
-. 42. The query filters on `created_at` but the index is on `finished_at`, so every run scans the whole table.
-. 43. I'm adding a migration with an index on `created_at` and keeping the old one until the next release.
-. 44. The first run of the tests failed because the fixture still expects the old order.
-. 45. I changed the fixture and all 212 tests pass now.
-. 46. The build takes four minutes, so I'm waiting for it before I push.
-. 47. Pushed.
-. The pull request is open and the checks are running.
-. 48. Two checks passed, the third is still queued.
-. 49. The reviewer asked for a smaller batch size, so I set it to 500.
-. 50. Done: the export of last month takes 9 seconds instead of 140.
-
 . 2. **Real Overload Bug Caught & Fixed by Single-Flight Load Shedding:** On 20-word `long` queries at 25 calls/s on 2 vCPUs, spawning `4`-thread unconstrained `BertVerifier` batches across 8 concurrent readers caused 32 threads to thrash 2 vCPUs (`110 ms` p50, `788 ms` p99, `22` SQLite `busy` failures).
 . Bounding `BertVerifier` to `<= 2` threads + a `Condvar` single-flight `verify_within(..., max_wait)` gate cut `sync long` p50 by **`3.7×` (`110.2 → 29.3 ms`)**, p99 by **`8.2×` (`787.8 → 95.5 ms`)**, and eliminated `busy` failures on unthrottled trials (`0` on T1 & T2) while keeping uncontended blind accuracy at **`165/176 (93.75%)`**.
 . 3. **Honest Host Thermal Disclosure:** During the back-to-back 12-minute container run on a fanless Apple M2 MacBook, macOS thermally throttled the VM during late trials (`T3`, where even non-verifier `async` Recalls ramped from `30 ms` to `148–606 ms` mid-trial with zero WAL growth, producing `47` fails in `async-long-3` and `4` in `sync-long-3`).
@@ -228,8 +172,8 @@
 . conflicts.
 . Run them without it too, and count the wrong ones:
 . ## The same sentence with another value
-. A check of the second version on a real server, with notes from outside our tests, found that "The staff kitchen is on the second floor."
-. and, saved later, "The staff kitchen is on the fifth floor."
+~ A check of the second version on a real server, with notes from outside our tests, found that "The staff kitchen is on the second floor."
+~ and, saved later, "The staff kitchen is on the fifth floor."
 . were not linked any more.
 . So we wrote 64 such pairs, each next to the same sentence about another thing (`dev5` and `held5`).
 . Every version was weak at it:
@@ -248,8 +192,8 @@
 . 24 new subjects bring more of them, half of
 . them about users, servers and tasks:
 
-. - **A few words don't start the model.** While it is not in memory, a conversation in which nobody says more than three words at a time ("ok,
-. thanks") waits until something else has loaded the model, but at most an hour.
+~ - **A few words don't start the model.** While it is not in memory, a conversation in which nobody says more than three words at a time ("ok,
+~ thanks") waits until something else has loaded the model, but at most an hour.
 . It is not dropped, because "I'm diabetic" is as short.
 . Then, because nobody could see what kept the processor busy:
 . - **One line in the log for each pass**: `curator read 2 conversations of <bank> in 8.1 s: 5 new memories, 1 failed`.
@@ -318,7 +262,7 @@
 . - **Between one in ten and one in four questions without an answer still get one.** Keywords are the worst: in the small banks 7 of 10 such searches on the fourth set and all 10 on the fifth.
 . - **Preferences are declined too often**: 14 of 48 questions about them on the two sets, against 11 without a second reading and 6 with the adapter.
 . This is the next thing to train.
-. - **It takes a question at its word.** Asked "what did Ana say about billing", it declines the memory that Ana reviews every billing change.
+~ - **It takes a question at its word.** Asked "what did Ana say about billing", it declines the memory that Ana reviews every billing change.
 . The small verifier lets it pass.
 . - The texts of the blind sets are by language models, and no native speaker has read the Spanish and Portuguese ones.
 . ## Tried without success
@@ -440,7 +384,7 @@
 . about 0.7 extra vectors per memory here (the share of user turns with two sentences or more), so 70 %
 . more vector rows and encode work; `EngineConfig.aside_keys` switches them.
 . Why: in the 21 questions whose evidence was outside the fused top 50, the evidence was a fact said in
-. passing in a message about something else ("by the way, an ENT specialist diagnosed my sinusitis").
+~ passing in a message about something else ("by the way, an ENT specialist diagnosed my sinusitis").
 . Word keys per sentence (BM25 over sentences, fused) gained nothing (95.0 % to 95.2 % in the top 50);
 . meaning keys did.
 . Reproduce: the round-28 recipe plus `--rerank-best <dir>`, `--tune b30:rr=30`, and for aside keys the
@@ -582,62 +526,6 @@
 . Overfitting the fit half (mitigated by the confirm half and S3); temporal spotting that helps
 . LongMemEval's phrasing but not real agents (keep it to
 
-. The OpenAI
-. GPT-4o judge could not be used: the OpenAI account had no credits left.
-. This folder holds no
-. dataset text, only a label per question.
-. ## The aid
-. `tools/lme_timeline.py` reads the user messages in the packed context and resolves every date
-. expression ("on July 17th", "2/5", "last Thursday", "two weeks ago", "in June", "last weekend")
-. to a calendar date from the message's session date.
-. The mentions go after the history, oldest
-. first, with repeats on the same date merged:
-. - 2023/07/17 (Mon):
-. (said 2023/11/29; mentioned 2 times)
-. Up to 30 lines, preferring the sentences that share the most words with the question.
-. It adds
-. about 640 tokens to a 12k context.
-. No LLM is involved, so the same thing could come out of
-. recall.
-. ## Result
-. | condition | correct of 118 |
-. | baseline (round-48 prompts) | 109 |
-. | with the timeline | 109 (5 fixed, 5 broken) |
-. Because a single run flips about 5 questions either way, the 10 questions that changed were run
-. 3 more times under each condition (`repeats.json`):
-. | question | baseline, 4 runs | timeline, 4 runs | reworded timeline, 3 runs |
-. | 2ce6a0f2 (art events in the past month) | 0 | 3 | 2 |
-. | 76d63226, 9aaed6a3, a3838d2b | 3, 3, 3 | 4, 4, 4 | 3, 3, 3 of 3 |
-. | d851d5ba (charity total) | 1 | 1 | 1 |
-. | 15745da0, 75832dbd, gpt4_21adecb5 | 4, 3, 4 | 3, 3, 3 | 3, 3, 3 of 3 |
-. | 73d42213 (clinic arrival time) | 4 | **0** | **0** |
-. | gpt4_ab202e7f (kitchen items fixed) | 3 | **0** | 1 |
-. | total | 28 / 40 | 25 / 40 | |
-. Three of the first run's "fixes" (76d63226, 9aaed6a3, a3838d2b) were baseline noise: the
-. baseline gets them right in 3 of 4 runs.
-. Only one question is really fixed (2ce6a0f2, where the
-. timeline puts a February 10th exhibition in view).
-. Two are broken every time.
-. The reader treats
-. the list as the full record: it abstains when the answer isn't on the list (73d42213, where the
-. list shows that day's "back at the office around 1 PM" but not the arrival), and it counts only the
-. items that are listed (gpt4_ab202e7f, where the undated repairs are left out).
-. Calling the list
-. The
-. reworded runs are labelled by reading the answers, not by the grader.
-. ## Conclusion
-. A partial structured digest next to the raw context anchors a small reader.
-. It wins where the
-. digest holds the whole answer and loses where it doesn't, and the two roughly cancel.
-. This is
-. the third memory-side aid with no gain, after relative session dates (round 48, gpt-5.4-mini 447
-. vs 443) and the reader notes of round 46.
-. Nothing ships.
-. The context already holds the evidence
-. for 99.5 % of the questions, and what is left is reader judgment (what counts as an event,
-. abstaining versus estimating).
-. Labels: `labels_118.jsonl` (baseline and timeline, per question), `repeat
-
 . [Before](before.md) is `main` at 01283ba (`v2.2.0-alpha.5`), [after](after.md) the change described in [what a server costs while it runs](../../../../docs/plans/v2.2-running-cost.md),
 . which also sums up the numbers.
 . The two tables with a long deadline give each call 10,000 ms, as MCP does.
@@ -692,8 +580,8 @@
 . | reader | correct | accuracy | reference |
 . | **gpt-5.4-mini** (reasoning effort medium) | **443 / 500** | **88.6 %** | Mastra, gpt-5-mini: 94.9 % |
 . | **gpt-4o-2024-08-06** (temperature 0, 800 tokens, official) | **425 / 500** | **85.0 %** | Mastra, gpt-4o: 84.2 %; ours in I2: 85.3 % |
-. OpenAI has retired gpt-5-mini (and its `2025-08-07` snapshot), and the API returns "model
-. deprecated" for both.
+~ OpenAI has retired gpt-5-mini (and its `2025-08-07` snapshot), and the API returns "model
+~ deprecated" for both.
 . gpt-5.4-mini is its successor, run at medium effort, which was gpt-5-mini's
 . default.
 . It is not the model Mastra used, so its row is not a like-for-like comparison.
@@ -765,14 +653,14 @@
 . | 64 memories, each next to the same sentence with another value and about another thing | multilingual | 64 of 64 | 2 of 128 | 0 of 12,096 |
 . | | English | 64 of 64 | 2 of 128 | 4 of 12,096 |
 . A first version took 9 of the 179 along.
-. **Most were the same sentence with another value**, often the one that is true today: with "the team meeting is on Thursdays at ten" went "…
-. on Mondays at ten".
+~ **Most were the same sentence with another value**, often the one that is true today: with "the team meeting is on Thursdays at ten" went "…
+~ on Mondays at ten".
 . That is why
 . two values now never count as the same.
 . It costs 6 of the 138.
 . On the memories never used for fitting the multilingual verifier still takes 3 of 36 along.
-. What goes by mistake is mostly about the same day or place, such as "the conference starts on the 14th of April" with "the release is planned for
-. the 14th of April".
+~ What goes by mistake is mostly about the same day or place, such as "the conference starts on the 14th of April" with "the release is planned for
+~ the 14th of April".
 . Some hits in other conversations are right, since two sets of sentences are about the same school.
 . What is missed talks around the fact:
 . **What an agent sees when a neighboring fact went too:** its sentence, word for word, with who said it, when and in which conversation, in the answer to the delete or to the dry run before it.
@@ -794,7 +682,7 @@
 . Then 119
 . conversations were read again.
 . Neither fact came back.
-. What is left is "She starts on 4 May.", which no longer says who.
+~ What is left is "She starts on 4 May.", which no longer says who.
 . Another fact from the same con
 
 . - `conflict` (`THESE DISAGREE: m-..., m-...`): present both sides explicitly and ask for resolution — do not silently guess.
@@ -821,7 +709,7 @@
 . The answer quotes sentences that went in other words: `remember` one again if it was another fact.
 . It also names memories that may still say it.
 . ## Writing High-Quality Memories
-. - **One idea per `remember`:** Use exact entity/service/file names (`"payroll-engine deploys o
+~ - **One idea per `remember`:** Use exact entity/service/file names (`"payroll-engine deploys o
 
 . Status: plan, 2026-12-07 (owner decision: apply the I2 follow-up fixes now; **no paid evaluation runs**
 . in this cycle).

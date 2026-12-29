@@ -500,22 +500,34 @@ impl MemoryCurator for LocalSlmCurator {
                 let range = start..start + stretch.len();
                 start = range.end;
                 let alone = with_neighbours(&states[range.clone()]);
-                let doubtful: Vec<usize> = (0..stretch.len())
-                    .filter(|i| readings[range.start + i].keep || range.start + i < leaning)
-                    .filter(|&i| readout.may_be_quoted(&alone[i]))
-                    .collect();
+                let matters = |i: &usize| readings[range.start + i].keep || range.start + i < leaning;
+                let Some(end) = (0..stretch.len()).rfind(matters) else { continue };
+                let doubtful: Vec<usize> = (0..=end).filter(|i| matters(i) && readout.may_be_quoted(&alone[*i])).collect();
                 // Reading a sentence in its place costs as much as reading it alone, so only what is near a doubtful
                 // one is read again.
+                let mut done = 0;
                 for near in doubtful.chunk_by(|a, b| b - a <= readout::NEAR) {
-                    let (first, last) = (near[0], near[near.len() - 1]);
-                    let from = first.saturating_sub(readout::NEAR);
-                    // The one after it helps to judge.
-                    let to = stretch.len().min(last + 2);
-                    let texts: Vec<&str> = stretch[from..to].iter().map(|s| s.text).collect();
-                    let placed = self.stretch_states(stretch[0].speaker, &texts)?;
-                    for i in first..=last {
-                        readings[range.start + i].quoted = readout.quoted(&placed[i - from]);
+                    let (first, mut last) = (near[0].max(done), near[near.len() - 1]);
+                    if last < done {
+                        continue;
                     }
+                    let from = first.saturating_sub(readout::NEAR);
+                    let mut judge = |last: usize| -> Result<bool, EmbedError> {
+                        // The one after it helps to judge.
+                        let to = stretch.len().min(last + 2);
+                        let texts: Vec<&str> = stretch[from..to].iter().map(|s| s.text).collect();
+                        let placed = self.stretch_states(stretch[0].speaker, &texts)?;
+                        for i in first..=last {
+                            readings[range.start + i].quoted = readout.quoted(&placed[i - from]);
+                        }
+                        Ok(readings[range.start + last].quoted)
+                    };
+                    // In the middle of a long quote nothing looks like one, so the rest is read as well.
+                    if judge(last)? && last < end {
+                        last = end;
+                        judge(last)?;
+                    }
+                    done = last + 1;
                 }
             }
             Ok(readings)

@@ -27,6 +27,7 @@ def states(name):
 
 
 wanted = sys.argv[3:]
+assert set(wanted) <= {"keep", "leans", "may be quoted", "quoted"}, wanted
 before = np.fromfile(sys.argv[2], dtype="<f4") if wanted else None
 out = []
 
@@ -39,7 +40,7 @@ def model(x, y, weight, c):
     return weights, fitted.intercept_[0] - weights @ mean
 
 
-def fit(name, x, y, folds, groups=None, sure=0.5, others=None, others_weight=0.3):
+def fit(name, x, y, folds, groups=None, sure=0.5, others=None, others_weight=0.0):
     """`sure`: from which probability on it says yes. `others`: more examples of no, which are only trained on."""
     x, y = np.array(x), np.array(y).astype(int)
     if wanted and name not in wanted:
@@ -84,10 +85,10 @@ fit("leans", [v for _, v in sentences], [m[2] == "<" for m, _ in sentences], shu
 turns = [(name + m[:-1], m[-1] == '"', v) for name in ("turns", "work") for m, v in states(name + ".tsv")]
 groups, quoted = [g for g, _, _ in turns], [q for _, q, _ in turns]
 whole = GroupKFold(8)
-# A sentence that this one passes over is not looked at again, so a small doubt is enough. Without the text of one
-# writer it takes every technical report for a quote.
-own = [v[0] for _, v in states("own.tsv")]
-fit("may be quoted", [v[0] for _, _, v in turns], quoted, whole, groups, sure=0.05, others=own)
+# Without text of one writer they take technical reports for quotes. It counts less, since it is all of one kind.
+alone, placed = zip(*[v for _, v in states("own.tsv")])
+# What this one passes over is not looked at again, so a small doubt is enough.
+fit("may be quoted", [v[0] for _, _, v in turns], quoted, whole, groups, sure=0.05, others=alone, others_weight=0.3)
 # A quote that ends up as the speaker's own fact does more harm than a fact that is lost.
-fit("quoted", [v[1] for _, _, v in turns], quoted, whole, groups, sure=0.3)
+fit("quoted", [v[1] for _, _, v in turns], quoted, whole, groups, sure=0.3, others=placed, others_weight=0.1)
 np.array(out, dtype="<f4").tofile(sys.argv[2])

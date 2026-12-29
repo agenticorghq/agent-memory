@@ -154,6 +154,34 @@ fn a_quote_is_found_anywhere_in_a_long_turn() {
     }
 }
 
+/// Of the sentences worth keeping: how many quotes are recognized, and how many of the speaker's own are taken for one.
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn quotes_it_was_not_fitted_on() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let curator = LocalSlmCurator::load(&dir, 192, 2).expect("load LocalSlmCurator");
+    let text = include_str!("../../../tools/train-keeper/quotes-unseen.txt");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+    // [recognized, quotes, taken for one, own]
+    let mut seen = [0; 4];
+    for speaker in ["user", "assistant"] {
+        for stretch in lines.split(|l| l.is_empty()).filter(|s| !s.is_empty()) {
+            let marked: Vec<(&str, &str)> = stretch.iter().map(|l| l.split_once(' ').unwrap()).collect();
+            let said: Vec<Said<'_>> = marked.iter().map(|(_, text)| Said { speaker, text }).collect();
+            let readings = curator.read(&said).unwrap().unwrap();
+            for ((mark, _), r) in marked.iter().zip(readings).filter(|(_, r)| r.keep) {
+                let at = if *mark == "\"" { 0 } else { 2 };
+                seen[at] += usize::from(r.quoted);
+                seen[at + 1] += 1;
+            }
+        }
+    }
+    let [found, quotes, wrong, own] = seen;
+    eprintln!("quotes recognized {found} of {quotes}, own words taken for one {wrong} of {own}");
+    // The read-outs before these: 41 of 107 and 19 of 65.
+    assert!(found * 100 >= quotes * 55 && wrong * 100 <= own * 20, "{seen:?}");
+}
+
 /// Evaluates the pure-Rust CPU quantized GGUF Curator on disjoint held-out scenarios, measuring
 /// JSON validity, 7-class macro-F1, exact ref accuracy, injection refusal, PyTorch parity, and
 /// CPU latency / tok/s.
@@ -383,8 +411,7 @@ fn write_the_states_of_sentences() {
 }
 
 /// The marks come after the number of the stretch. Two vectors for each sentence: read alone, for "may be
-/// quoted", and in its place, for "quoted", which `own.txt` is not used for. Users and agents both quote, so each
-/// speaker says all of it.
+/// quoted", and in its place, for "quoted". Users and agents both quote, so each speaker says all of it.
 #[test]
 #[ignore = "requires AGENT_MEMORY_CURATOR_DIR and AGENT_MEMORY_STATES_OUT"]
 fn write_the_states_of_turns() {
@@ -403,10 +430,7 @@ fn write_the_states_of_turns() {
             for speaker in ["user", "assistant"] {
                 let heard: Vec<Said<'_>> = texts.iter().map(|text| Said { speaker, text }).collect();
                 let alone = with_neighbours(&curator.sentence_states(&heard).unwrap());
-                let placed = match name {
-                    "own" => vec![vec![]; texts.len()],
-                    _ => curator.stretch_states(speaker, &texts).unwrap(),
-                };
+                let placed = curator.stretch_states(speaker, &texts).unwrap();
                 for ((mark, _), states) in said.iter().zip(alone.iter().zip(&placed)).filter(|(s, _)| s.0 != "~") {
                     writeln!(out, "{n}{mark}\t{}", serde_json::to_string(&states).unwrap()).unwrap();
                 }
