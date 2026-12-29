@@ -97,7 +97,7 @@ pub(super) fn of_messages(
     Ok(out)
 }
 
-/// Whose words these memories hold. Background learning also quotes the assistant, which has no `author`. Such a memory has
+/// Whose words these memories hold. Background learning also quotes the assistant, which is no person. Such a memory has
 /// the words of the person in the conversation that it came from.
 pub(super) fn of_memories(
     txn: &dyn ReadTxn,
@@ -114,9 +114,10 @@ pub(super) fn of_memories(
         Some((*m, Speaker::new(Some(node), said_by.name(*m).filter(|_| person)?)))
     };
     let mut out: HashMap<MemRid, Speaker> = rids.iter().filter_map(author).collect();
-    let quotes = memories.iter().filter(|m| learned(m) && said_by.node(m.rid).is_none());
+    let quotes = memories.iter().filter(|m| learned(m) && !out.contains_key(&m.rid));
+    let quotes: Vec<MemRid> = quotes.map(|m| m.rid).collect();
     let mut talks = BTreeMap::new();
-    for e in txn.evidence_of(&quotes.map(|m| m.rid).collect::<Vec<_>>())? {
+    for e in txn.evidence_of(&quotes)? {
         if let Entry::Vacant(talk) = talks.entry(e.episode) {
             let messages = txn.episode(e.episode)?.map(|e| e.1).unwrap_or_default();
             talk.insert(of_messages(txn, &voices(txn, e.episode, &messages)?, &messages, deleted)?);

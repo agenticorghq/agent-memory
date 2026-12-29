@@ -17,13 +17,17 @@ fn person(name: &str) -> Author {
 impl Bank {
     /// What somebody said, and the assistant after them.
     fn told_by(&self, author: Author, said: &str, answer: &str) {
+        self.talk(author, said, None, answer);
+    }
+
+    fn talk(&self, author: Author, said: &str, assistant: Option<Author>, answer: &str) {
         let one = |role: &str, text: &str, author| CapturedMessage {
             role: role.into(),
             text: text.into(),
             author,
             ..Default::default()
         };
-        self.capture_all(None, vec![one("user", said, Some(author)), one("assistant", answer, None)]);
+        self.capture_all(None, vec![one("user", said, Some(author)), one("assistant", answer, assistant)]);
     }
 
     fn admin<I: Message>(&self, method: &str, input: I) {
@@ -99,10 +103,22 @@ fn what_another_person_says_about_themselves_stays() {
 
 #[test]
 fn what_the_assistant_repeats_belongs_to_whom_it_answers() {
-    for kind in KINDS {
+    let agent = Author {
+        name: "Bot".into(),
+        kind: "agent".into(),
+        identity: Some("slack:B1".into()),
+    };
+    for (kind, assistant) in KINDS.into_iter().flat_map(|k| [(k, None), (k, Some(agent.clone()))]) {
         let b = Bank::open(kind, false);
-        b.told_by(person("Marta"), "Hi.", ECHO);
-        b.told_by(person("Henrik"), DESK, ECHO);
+        let bot = EntityLinkInput {
+            name: Some("Bot".into()),
+            kind: Some("agent".into()),
+            identity: agent.identity.clone(),
+            ..Default::default()
+        };
+        b.admin("EntityLink", bot);
+        b.talk(person("Marta"), "Hi.", assistant.clone(), ECHO);
+        b.talk(person("Henrik"), DESK, assistant.clone(), ECHO);
         let (_, text) = b.purge_one(&b.refs_of(ECHO)[0], false);
         assert_eq!(b.messages(), ["Hi.", GONE, DESK, ECHO], "{text}");
         assert!(text.contains(&format!(": {ECHO}\n")), "{text}");
