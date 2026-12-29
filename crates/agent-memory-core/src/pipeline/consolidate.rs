@@ -10,8 +10,8 @@
 //! A memory is compared with the few closest to it. The verifier says how likely each answers the same
 //! question, and if so, whether it says the same, was replaced or disagrees ([`Relation`]). People also
 //! tell a change without repeating the question ("he left the bakery"). That takes more knowledge of the
-//! world than the verifier has, so conversation facts and facts an agent stores directly are also put
-//! to the curator.
+//! world than the verifier has, so what a conversation taught is also put to the curator that read it, and
+//! what an agent stores directly too if `check_saved_facts` is on.
 
 use std::collections::{HashMap, HashSet};
 
@@ -209,6 +209,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     if verifier.is_none() && listener.is_none() {
         return Ok(HashMap::new());
     }
+    let saved_too = engine.cfg.check_saved_facts || engine.cfg.auto_curate_writes;
 
     let targets: Vec<(JobRid, MemRid)> = leases
         .iter()
@@ -264,8 +265,9 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let suspects = verifier
             .and_then(|v| matches(v.as_ref(), &m, &neighbors))
             .map(|found| settle(&m, found, &mut p));
-        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR || (m.origin == Origin::Remember && !is_curator_generated(&m)))
-        {
+        // The curator has just read a conversation, but for a saved fact its model may have to be loaded.
+        let saved = m.origin == Origin::Remember && !is_curator_generated(&m);
+        if let Some(c) = listener.filter(|_| m.created_by == distill::ACTOR || (saved_too && saved)) {
             overtake(c.as_ref(), &m, &neighbors, &mut p);
         }
         if let Some(c) = curator {
