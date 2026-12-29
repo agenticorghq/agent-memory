@@ -46,16 +46,15 @@ pub(super) fn format_snippet(s: &Snippet) -> String {
     spoken(s.author_name.as_deref(), &s.text)
 }
 
-/// Whether a message is only a question that adds no word to the one asked now. It cannot answer it, but the verifier takes a
-/// question that somebody asked before for the closest thing to an answer.
+/// Whether a message only asks for the same as the query: it has the same text, or is a question that adds no word. It cannot
+/// answer, but the verifier takes a question that somebody asked before for the closest thing to an answer.
 pub(super) fn asks_the_same(query: &str, message: &str) -> bool {
-    let words = |text: &str| -> HashSet<String> {
-        let told = fts::unicode61(text)
-            .into_iter()
-            .filter(|t| !feedback::STOP.contains(&t.text.as_str()));
-        told.map(|t| fts::stem(&t.text)).collect()
-    };
-    message.trim_end().ends_with(['?', '？', '؟']) && words(message).is_subset(&words(query))
+    let (asked, said) = (fts::unicode61(query), fts::unicode61(message));
+    let told = |t: &&fts::FtsToken| !feedback::STOP.contains(&t.text.as_str());
+    let known: HashSet<String> = asked.iter().filter(told).map(|t| fts::stem(&t.text)).collect();
+    let question = message.trim_end().ends_with(['?', '？', '؟']);
+    said.iter().map(|t| &t.text).eq(asked.iter().map(|t| &t.text))
+        || question && said.iter().filter(told).all(|t| known.contains(&fts::stem(&t.text)))
 }
 
 /// Words with who said them, as the verifier reads both memories and messages.
@@ -81,6 +80,8 @@ mod tests {
         ] {
             assert!(asks_the_same(asked, same), "{same}");
         }
+        assert!(asks_the_same("porto office hours", "Porto office hours"));
+        assert!(!asks_the_same("Is the gate locked?", "The gate is locked."));
         for more in [
             "The office in Porto closes at 6?",
             "The office in Porto closes.",
