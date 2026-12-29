@@ -53,7 +53,9 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench blocklevel check|record|verify [--dir <dir>] [--secs <n>] [--disk-mib <n>] [--states <n>] [--no-reorder] [--seed <n>]
        agent-memory-bench recall-e2e, remember-e2e, recall-fusion: see e2e/cli.rs
        agent-memory-bench event-dates --cache <dir> --out <file>
-       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--verifier <dir>] [--no-aside-keys]";
+       agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--verifier <dir>] [--no-aside-keys]
+       agent-memory-bench beam --data <dir> --out <dir> --model <dir> [--tiers 100K,500K,1M] [--verifier <dir>] [--deep-verifier <dir>] [--limit <n>] [--workers <n>] [--embed-threads <n>] [--reuse] [--k <n>] [--max-tokens <n>] [--reader-k <n>] [--reader-max-tokens <n>]
+       agent-memory-bench memora --data <dir> --out <dir> --model <dir> [--periods weekly,monthly,quarterly] [--verifier <dir>] [--deep-verifier <dir>] [--limit <n>] [--workers <n>] [--embed-threads <n>] [--reuse] [--k <n>] [--max-tokens <n>] [--reader-k <n>] [--reader-max-tokens <n>]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -190,6 +192,14 @@ fn main() {
             let rest: Vec<String> = it.cloned().collect();
             return powerloss::child(&rest).unwrap_or_else(|e| fail(&e, 1));
         }
+        Some("beam") => {
+            beam_cmd(it);
+            return;
+        }
+        Some("memora") => {
+            memora_cmd(it);
+            return;
+        }
         Some("lexical") => {
             let (mut rows, mut queries, mut backend) = (10_000usize, 300usize, "sqlite".to_string());
             while let Some(a) = it.next() {
@@ -271,4 +281,92 @@ fn main() {
 pub(crate) fn fail(msg: &str, code: i32) -> ! {
     eprintln!("agent-memory-bench: {msg}");
     std::process::exit(code)
+}
+
+fn beam_cmd(mut it: std::slice::Iter<'_, String>) {
+    let mut o = agent_memory_testkit::beam::Options {
+        data: std::path::PathBuf::new(),
+        out: std::path::PathBuf::new(),
+        tiers: vec!["100K".into()],
+        model_dir: std::env::var_os("AGENT_MEMORY_MODEL_DIR").map(std::path::PathBuf::from).unwrap_or_default(),
+        verifier_dir: None,
+        deep_verifier_dir: None,
+        limit_chats: None,
+        workers: 2,
+        embed_threads: 2,
+        reuse: false,
+        default_k: 20,
+        default_max_tokens: 1_000,
+        reader_k: 200,
+        reader_max_tokens: 32_000,
+    };
+    while let Some(a) = it.next() {
+        let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
+        match a.as_str() {
+            "--data" => o.data = val().into(),
+            "--out" => o.out = val().into(),
+            "--model" => o.model_dir = val().into(),
+            "--tiers" => o.tiers = val().split(',').map(str::to_string).collect(),
+            "--verifier" => o.verifier_dir = Some(val().into()),
+            "--deep-verifier" => o.deep_verifier_dir = Some(val().into()),
+            "--limit" => o.limit_chats = Some(val().parse().unwrap_or_else(|_| fail(USAGE, 2))),
+            "--workers" => o.workers = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--embed-threads" => o.embed_threads = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--reuse" => o.reuse = true,
+            "--k" => o.default_k = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--max-tokens" => o.default_max_tokens = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--reader-k" => o.reader_k = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--reader-max-tokens" => o.reader_max_tokens = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            _ => fail(USAGE, 2),
+        }
+    }
+    if o.data.as_os_str().is_empty() || o.out.as_os_str().is_empty() || o.model_dir.as_os_str().is_empty() {
+        fail(USAGE, 2);
+    }
+    let md = agent_memory_testkit::beam::run(&o).unwrap_or_else(|e| fail(&e, 1));
+    print!("{md}");
+}
+
+fn memora_cmd(mut it: std::slice::Iter<'_, String>) {
+    let mut o = agent_memory_testkit::memora::Options {
+        data: std::path::PathBuf::new(),
+        out: std::path::PathBuf::new(),
+        periods: vec!["weekly".into()],
+        model_dir: std::env::var_os("AGENT_MEMORY_MODEL_DIR").map(std::path::PathBuf::from).unwrap_or_default(),
+        verifier_dir: None,
+        deep_verifier_dir: None,
+        limit_personas: None,
+        workers: 2,
+        embed_threads: 2,
+        reuse: false,
+        default_k: 20,
+        default_max_tokens: 1_000,
+        reader_k: 200,
+        reader_max_tokens: 32_000,
+    };
+    while let Some(a) = it.next() {
+        let mut val = || it.next().cloned().unwrap_or_else(|| fail(USAGE, 2));
+        match a.as_str() {
+            "--data" => o.data = val().into(),
+            "--out" => o.out = val().into(),
+            "--model" => o.model_dir = val().into(),
+            "--periods" => o.periods = val().split(',').map(str::to_string).collect(),
+            "--verifier" => o.verifier_dir = Some(val().into()),
+            "--deep-verifier" => o.deep_verifier_dir = Some(val().into()),
+            "--limit" => o.limit_personas = Some(val().parse().unwrap_or_else(|_| fail(USAGE, 2))),
+            "--workers" => o.workers = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--embed-threads" => o.embed_threads = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--reuse" => o.reuse = true,
+            "--k" => o.default_k = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--max-tokens" => o.default_max_tokens = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--reader-k" => o.reader_k = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--reader-max-tokens" => o.reader_max_tokens = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            _ => fail(USAGE, 2),
+        }
+    }
+    if o.data.as_os_str().is_empty() || o.out.as_os_str().is_empty() || o.model_dir.as_os_str().is_empty() {
+        fail(USAGE, 2);
+    }
+    let md = agent_memory_testkit::memora::run(&o).unwrap_or_else(|e| fail(&e, 1));
+    print!("{md}");
 }
