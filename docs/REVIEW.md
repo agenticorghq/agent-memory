@@ -150,6 +150,17 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 58 (2026-12-29): the text says whether memory answers
+
+An agent that uses memory over MCP or the command line gets text. It had no word on what Recall found out: not that no memory answers, not that two disagree, not that nothing was
+checked. An answer that is a lesson or a preference stood below all facts, also below those that were only related. Programs that read the typed reply had `answer_status` all along.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-143 | **A recall's text ends with its verdict.** One line under the fence names the memories that answer or disagree, or says that none answers, that they only match keywords, that nothing was checked, or that the budget had no room ([wording](agent-memory-interfaces.md#9-rendering-and-token-budgets)). It stands outside the fence because the server says it, not a memory, so it repeats the label of an untrusted, stale or suspect one. It takes the room of memories that are only related or not judged, never that of a judged answer. The typed reply has the same fields and words. As budgets don't depend on `render`, a tight `max_tokens` can hold one or a few related memories less there too (the line takes up to 40 tokens). |
+
+Rejected: a section of its own for what answers (the sections tell a fact from a preference or an outdated note, and that would be lost), sections in the order of their best memory (the order is fixed so that readers can rely on it), and `answer_status=…` as a word (it doesn't say which memories).
+
 ## Round 57 (2026-12-29): a name in the question hides nothing
 
 | Id | Decision |

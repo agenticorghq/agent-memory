@@ -174,7 +174,9 @@ fn recall_renders_rules_outside_one_fence_and_reports_unmatched_terms() {
     assert!(t.starts_with("RULES (set by your admin; they apply to you)\n- "), "{t}");
     assert_eq!(t.matches("<<<MEMORY").count(), 1, "{t}");
     assert_eq!(t.matches("MEMORY>>>").count(), 1, "{t}");
-    assert!(t.ends_with("NOT IN MEMORY: zyxwvut\nMEMORY>>>\n"), "{t}");
+    let (memories, verdict) = t.split_once("MEMORY>>>\n").unwrap();
+    assert!(memories.ends_with("NOT IN MEMORY: zyxwvut\n"), "{t}");
+    assert!(verdict.starts_with("NOT CHECKED: ") && verdict.lines().count() == 1, "{t}");
     let fence = t.find("<<<MEMORY").unwrap();
     assert!(
         t[fence..].contains("CONFLICTS\n- BLOCK Docling -REQUIRES_RUNTIME-> Python_Runtime"),

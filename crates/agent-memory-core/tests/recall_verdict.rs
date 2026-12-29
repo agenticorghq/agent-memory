@@ -1,0 +1,485 @@
+//! What an agent reads under a recall. The typed reply has `answer_status`; an agent that uses memory
+//! over MCP or the command line gets only text, so the text has to say what the memories are worth.
+#![forbid(unsafe_code)]
+
+use std::sync::Arc;
+
+use agent_memory_core::ports::{EmbedError, QueryIntent, SeqIds, Verifier, VerifierScores, VirtualClock};
+use agent_memory_core::proto::v1::*;
+use agent_memory_core::{Caller, Engine, EngineConfig};
+use agent_memory_store_memory::MemoryBackend;
+use prost::Message;
+
+const AGENT: &str = "agt_verdict";
+const QUESTION: &str = "When does the office in Porto close?";
+
+/// A memory answers a question when it says "closes", and is only about it when it says "mused". Two
+/// memories disagree when one of them says "disputed", and mean the same unless one says "branch".
+struct Closes;
+
+impl Verifier for Closes {
+    fn ready(&self) -> bool {
+        true
+    }
+    /// Reads up to three words as keywords, with or without a question mark.
+    fn reads_intent(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        let yes = |support, contradict, absent| VerifierScores {
+            support,
+            contradict,
+            absent,
+            ..Default::default()
+        };
+        Ok(pairs
+            .iter()
+            .map(
+                |(a, b)| match (a.ends_with('?'), a.contains("disputed") || b.contains("disputed")) {
+                    // What the query asks for: `support` stands for keywords, `contradict` for a question.
+                    _ if *b == QueryIntent::PAIR && a.split(' ').count() <= 3 => yes(1.0, 0.0, 0.0),
+                    _ if *b == QueryIntent::PAIR => yes(0.0, 1.0, 0.0),
+                    (true, _) if b.contains("closes") => yes(0.95, 0.0, 0.05),
+                    (true, _) if b.contains("mused") => VerifierScores {
+                        context_only: 0.95,
+                        absent: 0.05,
+                        ..Default::default()
+                    },
+                    (true, _) => yes(0.02, 0.0, 0.98),
+                    (false, true) => yes(0.0, 0.98, 0.02),
+                    (false, false) if a.contains("branch") || b.contains("branch") => yes(0.1, 0.0, 0.9),
+                    (false, false) => yes(0.95, 0.0, 0.05),
+                },
+            )
+            .collect())
+    }
+}
+
+struct Bank(Engine);
+
+impl Bank {
+    fn new(checked: bool) -> Bank {
+        let mut cfg = EngineConfig::default();
+        cfg.recall.verify_on_read = checked;
+        let engine = Engine::open(
+            cfg,
+            Arc::new(MemoryBackend::new()),
+            Arc::new(VirtualClock::new(1_760_000_000_000)),
+            Arc::new(SeqIds::new(7)),
+        )
+        .with_verifier(Arc::new(Closes));
+        let bank = Bank(engine);
+        let create = AgentCreateInput {
+            agent_id: Some(AGENT.into()),
+            display_name: "Verdict".into(),
+            ..Default::default()
+        };
+        bank.call::<_, AgentCreateOutput>(&Caller::admin("adm"), "AgentCreate", "", create);
+        bank
+    }
+
+    fn call<I: Message, O: Message + Default>(&self, caller: &Caller, method: &str, agent: &str, input: I) -> (O, ResponseMeta) {
+        self.call_with(caller, method, agent, input, None)
+    }
+
+    fn call_with<I: Message, O: Message + Default>(
+        &self,
+        caller: &Caller,
+        method: &str,
+        agent: &str,
+        input: I,
+        trust: Option<Trust>,
+    ) -> (O, ResponseMeta) {
+        let meta = RequestMeta {
+            agent: agent.into(),
+            content_trust: trust.map(|t| t as i32),
+            render: Some(Render::Text as i32),
+            ..Default::default()
+        };
+        let mut request = Vec::new();
+        prost::encoding::message::encode(1, &meta, &mut request);
+        prost::encoding::message::encode(2, &input, &mut request);
+        let reply = self.0.handle(caller, method, &request);
+        assert!(reply.ok(), "{method}: {:?}", reply.raw().error);
+        let raw = reply.raw();
+        (
+            O::decode(raw.data.unwrap_or_default().as_slice()).unwrap(),
+            raw.meta.unwrap_or_default(),
+        )
+    }
+
+    /// A message of a conversation, in which nothing was learned yet.
+    fn hear(&self, text: &str) {
+        let message = CapturedMessage {
+            role: "user".into(),
+            text: text.into(),
+            ..Default::default()
+        };
+        let event = CaptureEvent {
+            at: Some(prost_types::Timestamp {
+                seconds: 1_759_999_000,
+                nanos: 0,
+            }),
+            event: Some(capture_event::Event::Episode(EpisodeEvent { messages: vec![message] })),
+        };
+        let input = CaptureInput {
+            events: vec![event],
+            hook: None,
+        };
+        self.call::<_, CaptureOutput>(&Caller::agent(AGENT, "tok"), "Capture", AGENT, input);
+    }
+
+    fn rule(&self, text: &str) {
+        let rule = RuleSpec {
+            text: text.into(),
+            polarity: Polarity::Forbid as i32,
+            target: "Python".into(),
+            scope: Some(RuleScope::Always as i32),
+            ..Default::default()
+        };
+        self.call::<_, RuleAddOutput>(&Caller::admin("adm"), "RuleAdd", AGENT, RuleAddInput { rule: Some(rule) });
+    }
+
+    /// Saves a memory and returns its ref.
+    fn save(&self, text: &str, kind: MemoryKind) -> String {
+        self.remember(text, kind, None)
+    }
+
+    fn save_from(&self, text: &str, trust: Trust) -> String {
+        self.remember(text, MemoryKind::Fact, Some(trust))
+    }
+
+    fn remember(&self, text: &str, kind: MemoryKind, trust: Option<Trust>) -> String {
+        let input = RememberInput {
+            text: text.into(),
+            kind: Some(kind as i32),
+            ..Default::default()
+        };
+        let caller = match trust {
+            Some(_) => Caller::admin("adm"),
+            None => Caller::agent(AGENT, "tok"),
+        };
+        let (out, _) = self.call_with::<_, RememberOutput>(&caller, "Remember", AGENT, input, trust);
+        out.written.first().expect("the saved memory").r#ref.clone()
+    }
+
+    fn recall(&self, input: RecallInput) -> (RecallOutput, ResponseMeta) {
+        self.call(&Caller::agent(AGENT, "tok"), "Recall", AGENT, input)
+    }
+
+    fn ask(&self, query: &str) -> RecallOutput {
+        self.recall(asked(query)).0
+    }
+}
+
+fn asked(query: &str) -> RecallInput {
+    RecallInput {
+        query: Some(query.into()),
+        ..Default::default()
+    }
+}
+
+/// The lines after the fence, or all of them without one.
+fn verdict(out: &RecallOutput) -> &str {
+    out.text.rsplit("MEMORY>>>\n").next().unwrap()
+}
+
+#[test]
+fn the_text_names_the_memory_that_answers() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto has a new door.", MemoryKind::Fact);
+    let lesson = bank.save("The office in Porto closes at six, so ship before that.", MemoryKind::Lesson);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    // The sections go by kind, so the answer stands below a fact that says nothing about it.
+    assert!(
+        out.text.find("new door").unwrap() < out.text.find("closes at six").unwrap(),
+        "{}",
+        out.text
+    );
+    assert_eq!(
+        verdict(&out),
+        format!("ANSWERED BY {lesson}. The others are related and may add to it.\n")
+    );
+}
+
+#[test]
+fn an_answer_alone_has_no_others() {
+    let bank = Bank::new(true);
+    let fact = bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    assert_eq!(verdict(&bank.ask(QUESTION)), format!("ANSWERED BY {fact}.\n"));
+}
+
+#[test]
+fn the_text_says_that_no_memory_answers() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto has a new door.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("abstain"));
+    assert!(verdict(&out).starts_with("NO MEMORY ANSWERS THIS."), "{}", out.text);
+}
+
+#[test]
+fn a_disagreement_names_both_sides() {
+    let bank = Bank::new(true);
+    let one = bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    let two = bank.save("The office in Porto closes at seven, which is disputed.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("conflict"));
+    let said = verdict(&out);
+    assert!(
+        said.starts_with("THESE DISAGREE: ") && said.contains(&one) && said.contains(&two),
+        "{}",
+        out.text
+    );
+}
+
+#[test]
+fn two_answers_for_different_cases_are_both_named() {
+    let bank = Bank::new(true);
+    let one = bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    let two = bank.save("The office in Porto, branch two, closes at nine.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("ambiguous"));
+    let said = verdict(&out);
+    assert!(
+        said.starts_with("MORE THAN ONE ANSWER: ") && said.contains(&one) && said.contains(&two),
+        "{}",
+        out.text
+    );
+}
+
+#[test]
+fn memories_that_nothing_judged_are_not_called_an_answer() {
+    let bank = Bank::new(false);
+    bank.save("The office in Porto has a new door.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status, None);
+    assert!(verdict(&out).starts_with("NOT CHECKED: "), "{}", out.text);
+}
+
+#[test]
+fn an_answer_that_does_not_fit_is_not_called_missing() {
+    let bank = Bank::new(true);
+    bank.save(
+        &format!("The office in Porto closes at six. {}", "It is a long story. ".repeat(18)),
+        MemoryKind::Fact,
+    );
+    let (out, meta) = bank.recall(RecallInput {
+        max_tokens: Some(64),
+        ..asked(QUESTION)
+    });
+    assert!(out.memories.is_empty() && meta.dropped > 0);
+    assert!(verdict(&out).starts_with("NO ROOM"), "{}", out.text);
+}
+
+/// The verdict is part of the budget. It takes the place of related memories, never of the answer.
+#[test]
+fn the_verdict_stays_within_the_budget() {
+    let bank = Bank::new(true);
+    let answer = bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    for n in 0..12 {
+        bank.save(
+            &format!("The office in Porto has {n} spare chairs in the room behind the kitchen."),
+            MemoryKind::Fact,
+        );
+    }
+    // 46 tokens hold the fence, a header and the answer. The verdict must not raise that.
+    for max_tokens in 46..300 {
+        let (out, meta) = bank.recall(RecallInput {
+            max_tokens: Some(max_tokens),
+            ..asked(QUESTION)
+        });
+        assert!(meta.tokens <= max_tokens, "{} of {max_tokens}: {}", meta.tokens, out.text);
+        assert_eq!(
+            out.memories.first().map(|m| m.r#ref.as_str()),
+            Some(answer.as_str()),
+            "{max_tokens}: {}",
+            out.text
+        );
+        if out.memories.len() > 1 {
+            assert!(verdict(&out).starts_with("ANSWERED BY "), "{max_tokens}: {}", out.text);
+        }
+    }
+}
+
+/// Without a question there is nothing to answer.
+#[test]
+fn a_recall_without_a_question_has_no_verdict() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    let (out, _) = bank.recall(RecallInput {
+        about: vec!["Porto".into()],
+        ..Default::default()
+    });
+    assert!(verdict(&out).is_empty(), "{}", out.text);
+}
+
+/// Keywords ask nothing that a memory could answer, and the verifier doesn't read them.
+#[test]
+fn memories_that_match_keywords_are_not_called_an_answer() {
+    let bank = Bank::new(true);
+    bank.save("The Porto office closes at six.", MemoryKind::Fact);
+    bank.save("The office plants need water.", MemoryKind::Fact);
+    for query in ["Porto office", "Porto office?", "plants"] {
+        let out = bank.ask(query);
+        assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+        assert!(verdict(&out).starts_with("MATCHED BY WORDS, not judged."), "{query}: {}", out.text);
+    }
+    assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
+}
+
+#[test]
+fn a_full_budget_still_says_that_nothing_was_judged() {
+    let unchecked = Bank::new(false);
+    let checked = Bank::new(true);
+    for n in 0..40 {
+        for bank in [&unchecked, &checked] {
+            bank.save(
+                &format!("The office in Porto has {n} spare chairs in the room behind the kitchen."),
+                MemoryKind::Fact,
+            );
+        }
+    }
+    for (bank, query, said) in [
+        (&unchecked, QUESTION, "NOT CHECKED: "),
+        (&checked, "Porto office chairs", "MATCHED BY WORDS"),
+    ] {
+        for (max_tokens, oneline) in [(120, false), (350, false), (1000, false), (350, true), (1000, true)] {
+            let (out, meta) = bank.recall(RecallInput {
+                max_tokens: Some(max_tokens),
+                k: Some(50),
+                oneline,
+                ..asked(query)
+            });
+            assert!(meta.tokens <= max_tokens && meta.truncated, "{max_tokens}: {}", out.text);
+            assert!(verdict(&out).starts_with(said), "{max_tokens} {oneline}: {}", out.text);
+        }
+    }
+}
+
+/// What counts only together is withheld when `k` or the budget has no room for all of it.
+#[test]
+fn a_disagreement_without_room_is_still_one() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    bank.save("The office in Porto closes at seven, which is disputed.", MemoryKind::Fact);
+    let (out, _) = bank.recall(RecallInput {
+        k: Some(1),
+        ..asked(QUESTION)
+    });
+    assert_eq!(out.answer_status.as_deref(), Some("conflict"));
+    assert!(out.memories.is_empty());
+    assert_eq!(
+        verdict(&out),
+        "NO ROOM for memories that disagree. Ask again with a larger max_tokens or k.\n"
+    );
+}
+
+/// A rule is delivered, not judged: it may be the answer.
+#[test]
+fn rules_above_the_verdict_still_count() {
+    let bank = Bank::new(true);
+    bank.rule("Never use Python for services.");
+    bank.save("The office in Porto has a new door.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.rules.len(), 1);
+    assert!(
+        verdict(&out).starts_with("NO MEMORY ANSWERS THIS. What stands above still counts."),
+        "{}",
+        out.text
+    );
+}
+
+/// The server vouches for no web page: the line outside the fence repeats the label.
+#[test]
+fn an_untrusted_answer_is_called_untrusted() {
+    let bank = Bank::new(true);
+    let page = bank.save_from("The office in Porto closes at six.", Trust::External);
+    assert_eq!(verdict(&bank.ask(QUESTION)), format!("ANSWERED BY {page} (untrusted).\n"));
+}
+
+#[test]
+fn a_narrowed_recall_does_not_speak_for_the_whole_memory() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    bank.save("Lock the office in Porto twice.", MemoryKind::Lesson);
+    let (out, _) = bank.recall(RecallInput {
+        kinds: vec![MemoryKind::Lesson as i32],
+        ..asked(QUESTION)
+    });
+    assert!(
+        verdict(&out).starts_with("NO MEMORY ANSWERS THIS among those you asked for."),
+        "{}",
+        out.text
+    );
+}
+
+#[test]
+fn memories_that_are_only_about_it_say_so() {
+    let bank = Bank::new(true);
+    let talk = bank.save("They mused about the hours of the office in Porto.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("ambiguous"));
+    assert!(
+        verdict(&out).starts_with(&format!("RELATED ONLY, none says the answer: {talk}.")),
+        "{}",
+        out.text
+    );
+}
+
+#[test]
+fn a_message_can_be_the_answer() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto has a new door.", MemoryKind::Fact);
+    bank.hear("By the way, the office in Porto closes at six.");
+    for max_tokens in 60..400 {
+        let (out, meta) = bank.recall(RecallInput {
+            max_tokens: Some(max_tokens),
+            ..asked(QUESTION)
+        });
+        assert!(meta.tokens <= max_tokens, "{} of {max_tokens}: {}", meta.tokens, out.text);
+        let Some(message) = out.evidence.first() else { continue };
+        let said = verdict(&out);
+        assert!(
+            said.is_empty() || said.starts_with(&format!("ANSWERED BY {}.", message.episode)),
+            "{}",
+            out.text
+        );
+        assert!(out.memories.is_empty() || !said.is_empty(), "{max_tokens}: {}", out.text);
+    }
+}
+
+/// A message that nothing judged doesn't make the best memory give way to the verdict.
+#[test]
+fn the_verdict_never_costs_the_best_memory() {
+    let bank = Bank::new(false);
+    let best = bank.save(
+        &format!(
+            "The office in Porto closes at six, says the sign on its door{}.",
+            " and on its gate".repeat(3)
+        ),
+        MemoryKind::Fact,
+    );
+    bank.save("Porto is wet.", MemoryKind::Fact);
+    bank.hear("By the way, the office in Porto has a new sign.");
+    let mut with_message = 0;
+    for max_tokens in 60..400 {
+        let (out, _) = bank.recall(RecallInput {
+            max_tokens: Some(max_tokens),
+            oneline: true,
+            ..asked(QUESTION)
+        });
+        if out.evidence.is_empty() {
+            continue;
+        }
+        with_message += 1;
+        assert_eq!(
+            out.memories.first().map(|m| m.r#ref.as_str()),
+            Some(best.as_str()),
+            "{max_tokens}: {}",
+            out.text
+        );
+    }
+    assert!(with_message > 0);
+}
