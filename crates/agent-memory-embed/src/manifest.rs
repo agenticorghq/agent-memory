@@ -43,8 +43,8 @@ pub const GGUF_WEIGHTS: &str = "model.gguf";
 
 /// The default model (S-2): granite-embedding-97m-multilingual-r2 at revision 835ad140….
 ///
-/// The centre is the mean of the 100,000 Simple English Wikipedia sentences of spike S-6
-/// (`data/wiki/c100k.f32`, embedded at this revision), whose norm is 0.834 as S-6 measured
+/// The centre is the mean of 20,000 English Wikinews sentences (CC BY 2.5, dump 2026-12-01,
+/// strided across 9,624 articles, embedded at this revision), whose norm is 0.8464
 /// (storage §10.3: "computed once per model revision from a pinned reference corpus").
 pub const GRANITE_R2: Manifest = Manifest {
     model: "granite-embedding-97m-multilingual-r2",
@@ -76,7 +76,7 @@ pub const GRANITE_R2: Manifest = Manifest {
     sep_id: 179_938,
     pad_id: 179_935,
     centre: include_bytes!("../model/granite-r2.center.f32"),
-    centre_blake3: "f7c1a2dffe638ae63cf9abefa7f8dfec7387b57ee1de583d62f8e22a248eb33f",
+    centre_blake3: "19d08f1503d89d63468fa08483ccc00bd2ead06d37002e9404455d9eeef5362a",
 };
 
 /// blake3 of no bytes: only an embedder has a code centre.
@@ -331,8 +331,9 @@ mod tests {
     fn centre_is_pinned() {
         let c = GRANITE_R2.centre();
         assert_eq!(c.len(), GRANITE_R2.dims as usize);
+        assert_eq!(blake3::hash(GRANITE_R2.centre).to_hex().as_str(), GRANITE_R2.centre_blake3);
         let norm = c.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>().sqrt();
-        assert!((norm - 0.8336).abs() < 1e-3, "{norm}");
+        assert!((norm - 0.8464).abs() < 1e-3, "{norm}");
         assert!(verify(&GRANITE_R2, Path::new("/nonexistent")).is_err_and(|e| e == VerifyError::Missing("config.json")));
     }
 }
