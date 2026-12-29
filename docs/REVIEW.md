@@ -150,6 +150,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 57 (2026-12-29): a name in the question hides nothing
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-142 | **Only `about` narrows a Recall.** When a question held exactly one known name, Recall looked only at memories that are linked to it or hold it. The small curator had saved "I", "She" and "user" as names, and a person speaks of themselves without any, so "How does the user want business letters?" missed "No exclamation marks in business letters, please". On our sets the narrowing earned nothing ([numbers](plans/v2.2-small-banks.md#a-name-in-the-question)). Names still start the graph search and bring their rules. |
+
+Rejected: a list of words that are no names (it has no end, and "user" is a name that agents use themselves), and ignoring only names that no current memory is linked to (more code, and what agents save about "user" would still hide the rest).
+
 ## Round 56 (2026-12-29): a second reading before Recall answers
 
 Recall answered 51 of 128 questions that memory has no answer to. More training of the small verifier only traded these for known answers. A deeper one that

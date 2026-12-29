@@ -137,6 +137,19 @@ fn a_named_subject_does_not_hide_memories_that_only_name_it_in_their_text() {
     assert_eq!(bank.recall("Which port does Harbor listen on?")[0], port);
 }
 
+/// "User" and even "I" get saved as names, and a person speaks of themselves without either.
+#[test]
+fn a_name_in_the_question_does_not_hide_memories_that_do_not_name_it() {
+    let bank = Bank::new();
+    let letters = "No exclamation marks in business letters, please.";
+    bank.remember("The user works from Leith.", &["user"]);
+    bank.remember("I had to rebuild two caches.", &["I"]);
+    bank.remember(letters, &[]);
+    for question in ["How does the user want business letters?", "How should I write business letters?"] {
+        assert!(bank.recall(question).iter().any(|m| m == letters), "{question}");
+    }
+}
+
 #[test]
 fn recall_resolves_readable_mention_names_and_clears_on_historical() {
     let bank = Bank::new();

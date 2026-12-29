@@ -14,7 +14,7 @@ pub(super) struct Scoped<'a> {
     pub eligible: Vec<&'a Memory>,
     /// Map from memory RID to the set of graph nodes mentioning it.
     pub mem_nodes: HashMap<MemRid, Vec<NodeRid>>,
-    /// Direct entity RIDs named by the query (empty when unscoped).
+    /// Memories about what the call names in `about` (empty when it names nothing).
     pub direct: HashSet<MemRid>,
     /// Memories reachable via a 1-hop bridge entity from a direct memory.
     pub bridged: HashSet<MemRid>,
