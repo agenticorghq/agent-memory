@@ -382,3 +382,25 @@ impl Embedder for GraniteEmbedder {
         QueryCut { text: cut, key }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn models_of_one_directory_share_a_tokenizer_while_one_holds_it() {
+        let root = std::env::temp_dir().join(format!("am-shared-tokenizer-{}", std::process::id()));
+        let dirs = [root.join("a"), root.join("b")];
+        for dir in &dirs {
+            std::fs::create_dir_all(dir).unwrap();
+            let words = tokenizers::models::wordlevel::WordLevel::default();
+            Tokenizer::new(words).save(dir.join("tokenizer.json"), false).unwrap();
+        }
+        let first = shared_tokenizer(&dirs[0], 32).unwrap();
+        assert!(Arc::ptr_eq(&first, &shared_tokenizer(&dirs[0], 32).unwrap()));
+        assert!(!Arc::ptr_eq(&first, &shared_tokenizer(&dirs[0], 16).unwrap()), "another length");
+        assert!(!Arc::ptr_eq(&first, &shared_tokenizer(&dirs[1], 32).unwrap()), "another directory");
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(shared_tokenizer(&dirs[0], 32).is_err());
+    }
+}

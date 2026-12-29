@@ -9,7 +9,7 @@ use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 
 use crate::deep::DeepVerifier;
 use crate::idle::IdleModel;
-use crate::manifest::WEIGHTS;
+use crate::manifest::GRANITE_R2;
 use crate::quant::WeightQuant;
 use crate::verifier::BertVerifier;
 
@@ -44,7 +44,7 @@ impl ManagedVerifier {
         unload_after: Duration,
     ) -> Result<Self, EmbedError> {
         DeepVerifier::check_dir(&dir)?;
-        let later = unload_after.is_zero() && !embedder.join(WEIGHTS).is_file();
+        let later = unload_after.is_zero() && GRANITE_R2.files.iter().any(|f| !embedder.join(f.name).is_file());
         Self::with_loader(if later { Duration::MAX } else { unload_after }, move || {
             Ok(Arc::new(DeepVerifier::load(&dir, &embedder, threads, quant)?) as Arc<dyn Verifier>)
         })
@@ -60,7 +60,7 @@ impl ManagedVerifier {
         })
     }
 
-    /// Adds a deeper verifier, which [`Verifier::read_again`] asks.
+    /// Adds a deeper verifier, which reads the best memories again ([`Verifier::deeper`]).
     pub fn with_second(mut self, second: ManagedVerifier) -> Self {
         self.second = Some(Box::new(second));
         self
@@ -119,8 +119,8 @@ impl Verifier for ManagedVerifier {
         Ok(None)
     }
 
-    fn read_again(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
-        self.second.as_ref().map_or(Ok(None), |v| v.verify_within(pairs, max_wait))
+    fn deeper(&self) -> Option<&dyn Verifier> {
+        self.second.as_deref().map(|v| v as &dyn Verifier)
     }
 
     /// `false` while the model is out of memory: the first recall loads it for the ones that follow.
@@ -207,6 +207,21 @@ mod tests {
         assert!(v.is_loaded());
         std::thread::sleep(Duration::from_millis(5));
         assert!(!v.unload_if_idle() && v.is_loaded());
+    }
+
+    #[test]
+    fn the_deeper_one_unloads_when_idle_too() {
+        let first = slow_stub(Duration::from_millis(20), Arc::default());
+        assert!(first.deeper().is_none());
+        let started = Arc::new(AtomicUsize::new(0));
+        let v = first.with_second(slow_stub(Duration::from_millis(20), started.clone()));
+        let deeper = v.deeper().unwrap();
+        assert!(deeper.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().is_none());
+        deeper.verify(&[("a", "b")]).unwrap();
+        assert_eq!((v.is_loaded(), deeper.state(), started.load(Ordering::SeqCst)), (false, "ready", 1));
+        std::thread::sleep(Duration::from_millis(30));
+        assert!(v.unload_if_idle());
+        assert_eq!(v.deeper().unwrap().state(), "unloaded");
     }
 
     #[test]

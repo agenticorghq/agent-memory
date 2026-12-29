@@ -1,5 +1,5 @@
 //! The second verifier: twice as deep as the first one, it reads the few memories that Recall is about to
-//! answer with once more ([`agent_memory_core::ports::Verifier::read_again`]).
+//! answer with once more ([`agent_memory_core::ports::Verifier::deeper`]).
 //!
 //! It is the encoder of the embedder, trained to say whether a memory answers a question. The word vectors did
 //! not change in that training, so they and the tokenizer are the embedder's own, and the model directory only
@@ -56,8 +56,8 @@ impl DeepVerifier {
         let json = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         let config = Config::parse(&json).map_err(|e| err("config.json", e))?;
         let labels = LabelMap::from_config(&json)?;
-        let open = |dir: &Path| StFile::open(&dir.join(WEIGHTS)).map_err(|e| err("weights", e));
-        let (file, words) = (open(dir)?, open(embedder)?);
+        let open = |dir: &Path, what| StFile::open(&dir.join(WEIGHTS)).map_err(|e| err(what, e));
+        let (file, words) = (open(dir, "weights")?, open(embedder, "weights of the embedder")?);
         let read = |name: &str, dims: &[usize]| match file.f32_vec(name) {
             Ok((found, values)) if found == dims => Ok(values),
             Ok((found, _)) => Err(err(name, format!("expected {dims:?}, got {found:?}"))),

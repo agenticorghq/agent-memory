@@ -185,6 +185,35 @@ fn weight_quant(
         .or_env()
 }
 
+/// Adds the deep verifier in `dir`, which shares the files of the embedder. Recall answers without it too, so a server
+/// whose embedder is damaged starts all the same. A directory that holds no such verifier is a mistake in the settings.
+#[cfg(feature = "embed")]
+fn with_deep_verifier(
+    verifier: agent_memory_embed::managed_verifier::ManagedVerifier,
+    cfg: &ServeConfig,
+    cache: &agent_memory_embed::cache::ModelCache,
+    dir: PathBuf,
+    threads: usize,
+    idle: std::time::Duration,
+) -> Result<agent_memory_embed::managed_verifier::ManagedVerifier, String> {
+    use agent_memory_embed::managed_verifier::ManagedVerifier;
+    let shown = dir.display().to_string();
+    agent_memory_embed::deep::DeepVerifier::check_dir(&dir).map_err(|e| format!("loading the deep verifier from {shown}: {e}"))?;
+    let of_embedder = || cache.dir_for(&agent_memory_embed::GRANITE_R2);
+    let embedder = cfg.model_dir.clone().unwrap_or_else(of_embedder);
+    let quant = weight_quant(&cfg.file, "embedding.quant", agent_memory_embed::WeightQuant::default());
+    match ManagedVerifier::open_deep(dir, embedder, threads, quant, idle) {
+        Ok(deep) => {
+            eprintln!("agent-memoryd: Recall has the best memories read again by {shown}");
+            Ok(verifier.with_second(deep))
+        }
+        Err(e) => {
+            eprintln!("agent-memoryd: Recall goes on without the deep verifier from {shown}: {e}");
+            Ok(verifier)
+        }
+    }
+}
+
 #[cfg(feature = "embed")]
 pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
     let cfg = agent_memory_embed::EmbedConfig {
@@ -459,29 +488,20 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         let quant = weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
         let mut verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
+        // Only Recall reads again, so without `verify_on_read` there is nothing for it to do.
         if let Some(dir) = cfg
             .file
             .path("recall.deep_verifier_model_dir")
             .or_else(|| std::env::var_os(agent_memory_embed::deep::DEEP_VERIFIER_DIR_ENV).map(std::path::PathBuf::from))
             .or_else(|| cache.preferred_deep_verifier_dir())
             .filter(|p| !p.as_os_str().is_empty() && (cfg.model_dir.is_some() || cfg.models.is_some()))
-            .filter(|_| {
-                let other = engine.second_stage().is_some();
-                if other {
-                    eprintln!("agent-memoryd: recall.second_stage_check is on, so the deep verifier is not used");
-                }
-                !other
-            })
+            .filter(|_| engine.recall_config().verify_on_read)
         {
-            let embedder = cfg
-                .model_dir
-                .clone()
-                .unwrap_or_else(|| cache.dir_for(&agent_memory_embed::GRANITE_R2));
-            let quant = weight_quant(&cfg.file, "embedding.quant", agent_memory_embed::WeightQuant::default());
-            let deep = ManagedVerifier::open_deep(dir.clone(), embedder, threads, quant, idle)
-                .map_err(|e| format!("loading the deep verifier from {}: {e}", dir.display()))?;
-            eprintln!("agent-memoryd: Recall has the best memories read again by {}", dir.display());
-            verifier = verifier.with_second(deep);
+            if engine.second_stage().is_some() {
+                eprintln!("agent-memoryd: recall.second_stage_check is on, so the deep verifier is not used");
+            } else {
+                verifier = with_deep_verifier(verifier, &cfg, &cache, dir, threads, idle)?;
+            }
         }
         engine = engine.with_verifier(Arc::new(verifier));
     } else {

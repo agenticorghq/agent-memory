@@ -359,10 +359,6 @@ fn neural_verify(
         None => plan.intent,
     };
     proof.review.scored = scores.len();
-    // Who turned on the second-stage adapter below gets that one instead.
-    if second_stage.is_none() {
-        again::read_again(verifier, &pairs[..scores.len()], &mut scores, wait);
-    }
     if settles && intent == Intent::Label {
         if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
             return Ok(decision.into());
@@ -373,6 +369,13 @@ fn neural_verify(
         Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
+    // Who turned on the second-stage adapter below gets that one instead.
+    if let Some(deeper) = verifier.deeper().filter(|_| second_stage.is_none() && best_cmp.is_none()) {
+        let pairs = &pairs[..scores.len()];
+        if let Err(why) = again::read_again(deeper, pairs, mem_cands.len(), &mut scores, second_stage_budget_ms, deadline) {
+            degraded.push(why.to_string());
+        }
+    }
 
     let mut supported_mems: Vec<(&Memory, VerifierScores)> = Vec::new();
     let mut context_mems: Vec<(&Memory, f32)> = Vec::new();
