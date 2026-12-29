@@ -39,6 +39,10 @@ fn word_vec(w: &str) -> Vec<f32> {
 
 impl FakeEmbedder {
     fn new() -> Self {
+        Self::with_center(vec![0.3; DIMS])
+    }
+
+    fn with_center(code_center: Vec<f32>) -> Self {
         Self {
             spec: EmbeddingSpaceSpec {
                 model: "fake".into(),
@@ -48,7 +52,7 @@ impl FakeEmbedder {
                 query_prefix: String::new(),
                 doc_prefix: String::new(),
                 max_tokens: 512,
-                code_center: vec![0.3; DIMS],
+                code_center,
             },
             ready: AtomicBool::new(true),
             calls: AtomicUsize::new(0),
@@ -441,4 +445,135 @@ fn a_restored_memory_is_an_aside_candidate_again() {
         assert_eq!(top().as_deref(), Some(aside.as_str()), "{kind:?}: restored");
         assert_eq!(top().as_deref(), Some(aside.as_str()), "{kind:?}: and stays found");
     });
+}
+
+#[test]
+fn existing_bank_keeps_stored_centre_while_new_bank_uses_new_centre() {
+    let dir = agent_memory_testkit::backends::TempDir::new("centre-upgrade").unwrap();
+    let old_center = vec![0.3; DIMS];
+    let new_center = vec![0.25; DIMS];
+    let old_embedder = Arc::new(FakeEmbedder::with_center(old_center.clone()));
+    let new_embedder = Arc::new(FakeEmbedder::with_center(new_center.clone()));
+    let old_space_name = old_embedder.space().space_name();
+    let new_space_name = new_embedder.space().space_name();
+    assert_ne!(old_space_name, new_space_name);
+
+    let open = |emb: Arc<FakeEmbedder>| {
+        let backend = agent_memory_store_sqlite::SqliteBackend::open(agent_memory_store_sqlite::SqliteConfig::new(
+            dir.path.clone(),
+        ))
+        .unwrap();
+        let engine = Engine::open(
+            EngineConfig::default(),
+            Arc::new(backend),
+            Arc::new(VirtualClock::new(T0)),
+            Arc::new(SeqIds::new(100)),
+        )
+        .with_embedder(emb);
+        engine.set_recall_generators(agent_memory_core::read::recall::Generators {
+            lexical: false,
+            vector: true,
+            graph: false,
+        });
+        Arc::new(engine)
+    };
+    let call_engine = |engine: &Engine, caller: &Caller, method: &str, req: Value| -> Value {
+        engine.handle_json(caller, method, &req.to_string()).to_amp_json().to_value()
+    };
+    let drain_agent = |engine: &Engine, agent: &str| {
+        engine
+            .drain(Some(&agent.to_string()), Instant::now() + Duration::from_secs(30))
+            .unwrap();
+    };
+
+    // 1. Create an existing bank under the old centre and encode one memory.
+    let existing_mem = {
+        let engine = open(old_embedder.clone());
+        let r = call_engine(
+            &engine,
+            &Caller::admin("adm"),
+            "AgentCreate",
+            json!({"meta": {}, "input": {"agent_id": "agt_old", "display_name": "Old"}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        let r = call_engine(
+            &engine,
+            &Caller::agent("agt_old", "dev_agt_old"),
+            "Remember",
+            json!({"meta": {"agent": "agt_old"}, "input": {"text": "The lighthouse lens rotates every twelve seconds"}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        drain_agent(&engine, "agt_old");
+        r["data"]["written"][0]["ref"].as_str().unwrap().to_string()
+    };
+
+    // 2. Reopen the same data root with the new centre (simulating an upgrade).
+    let added_mem = {
+        let engine = open(new_embedder.clone());
+        // Pre-existing memory is found via vector-only recall without rewriting stored data.
+        let r = call_engine(
+            &engine,
+            &Caller::agent("agt_old", "dev_agt_old"),
+            "Recall",
+            json!({"meta": {"agent": "agt_old"}, "input": {"query": "lighthouse lens rotates", "k": 1}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        assert_eq!(r["data"]["memories"][0]["ref"].as_str(), Some(existing_mem.as_str()), "{r}");
+
+        // New memory in the existing bank reuses the old space (no second space created).
+        let r = call_engine(
+            &engine,
+            &Caller::agent("agt_old", "dev_agt_old"),
+            "Remember",
+            json!({"meta": {"agent": "agt_old"}, "input": {"text": "Harbor foghorn sounds twice at dusk"}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        let added_mem = r["data"]["written"][0]["ref"].as_str().unwrap().to_string();
+        drain_agent(&engine, "agt_old");
+
+        // A brand-new bank created after the upgrade gets the new centre.
+        let r = call_engine(
+            &engine,
+            &Caller::admin("adm"),
+            "AgentCreate",
+            json!({"meta": {}, "input": {"agent_id": "agt_new", "display_name": "New"}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        let r = call_engine(
+            &engine,
+            &Caller::agent("agt_new", "dev_agt_new"),
+            "Remember",
+            json!({"meta": {"agent": "agt_new"}, "input": {"text": "Tide charts are posted near the pier"}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        drain_agent(&engine, "agt_new");
+
+        // Verify spaces on both banks directly.
+        let old_store = engine.store("agt_old").unwrap().unwrap();
+        let old_spaces = old_store.read().unwrap().spaces().unwrap();
+        assert_eq!(old_spaces.len(), 1, "existing bank keeps a single space: {old_spaces:?}");
+        assert_eq!(old_spaces[0].name, old_space_name);
+        assert_eq!(old_spaces[0].code_center, old_center);
+
+        let new_store = engine.store("agt_new").unwrap().unwrap();
+        let new_spaces = new_store.read().unwrap().spaces().unwrap();
+        assert_eq!(new_spaces.len(), 1, "new bank uses new space: {new_spaces:?}");
+        assert_eq!(new_spaces[0].name, new_space_name);
+        assert_eq!(new_spaces[0].code_center, new_center);
+        added_mem
+    };
+
+    // 3. Reopen under the old centre (simulating downgrade): existing bank finds both pre-upgrade
+    // and post-upgrade memories via vector-only recall.
+    {
+        let engine = open(old_embedder);
+        let r = call_engine(
+            &engine,
+            &Caller::agent("agt_old", "dev_agt_old"),
+            "Recall",
+            json!({"meta": {"agent": "agt_old"}, "input": {"query": "harbor foghorn dusk", "k": 1}}),
+        );
+        assert!(r["error"].is_null(), "{r}");
+        assert_eq!(r["data"]["memories"][0]["ref"].as_str(), Some(added_mem.as_str()), "{r}");
+    }
 }

@@ -408,8 +408,17 @@ fn read_batch(r: &mut BufReader<File>, mut at: u64, end: u64, max: usize) -> Res
 /// store already holds it, or when the server has no embedder at all (nothing else could ever read
 /// or write vectors, so the stream's space is adopted). The memories left without a vector get a
 /// `reembed` job at the end of the import.
+fn strip_centre(s: &str) -> Option<&str> {
+    let base = s.strip_suffix(agent_memory_core::model::vectors::ASIDE_SUFFIX).unwrap_or(s);
+    base.rsplit_once("/c").map(|(prefix, _)| prefix)
+}
+
+fn same_space_model(name: &str, embedder: &str) -> bool {
+    name == embedder || matches!((strip_centre(name), strip_centre(embedder)), (Some(a), Some(b)) if a == b)
+}
+
 pub(crate) fn keep_space(r: &ExportRecord, embedder: Option<&str>, have: &[String]) -> bool {
-    let ok = |name: &str| embedder.is_none_or(|e| e == name) || have.iter().any(|h| h == name);
+    let ok = |name: &str| embedder.is_none_or(|e| same_space_model(name, e)) || have.iter().any(|h| h == name);
     match r {
         ExportRecord::Space(s) => ok(&s.name),
         ExportRecord::Vector(v) => ok(&v.space),
@@ -675,8 +684,15 @@ mod tests {
     #[test]
     fn vectors_come_only_for_a_matching_space() {
         let have = vec!["held@h/2/c1".to_string()];
-        // The server's embedder is one space: the stream's other space and its vectors are left out.
-        for (name, kept) in [("model-a@h/2/c1", true), ("model-b@h/2/c1", false), ("held@h/2/c1", true)] {
+        // The server's embedder is one space: the stream's other space and its vectors are left out,
+        // while a space for the same model with an older centre (and its #aside) is kept.
+        for (name, kept) in [
+            ("model-a@h/2/c1", true),
+            ("model-a@h/2/c2", true),
+            ("model-a@h/2/c2#aside", true),
+            ("model-b@h/2/c1", false),
+            ("held@h/2/c1", true),
+        ] {
             assert_eq!(keep_space(&space(name), Some("model-a@h/2/c1"), &have), kept, "space {name}");
             assert_eq!(keep_space(&vector(name), Some("model-a@h/2/c1"), &have), kept, "vector {name}");
         }

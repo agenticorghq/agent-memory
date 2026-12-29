@@ -237,6 +237,57 @@ impl EmbeddingSpaceSpec {
             &c[..8]
         )
     }
+
+    /// Whether `space` was produced by the same embedding model and settings (independent of the
+    /// code centre stored in `space.code_center`).
+    pub fn matches_model(&self, space: &crate::model::vectors::EmbeddingSpace) -> bool {
+        space.model == self.model
+            && space.weights_hash == self.weights_hash
+            && space.dims == self.dims
+            && space.pooling == self.pooling
+            && space.query_prefix == self.query_prefix
+            && space.doc_prefix == self.doc_prefix
+            && space.max_tokens == self.max_tokens
+    }
+
+    /// Finds the bank's active space for this model (main or `#aside`).
+    ///
+    /// Prefers an exact `space_name()` match (the current default centre) and falls back to any
+    /// active space built by the same model so existing banks keep their stored `code_center`
+    /// without rewriting stored codes on upgrade.
+    pub fn find_space<'a>(
+        &self,
+        spaces: &'a [crate::model::vectors::EmbeddingSpace],
+        aside: bool,
+    ) -> Option<&'a crate::model::vectors::EmbeddingSpace> {
+        let suffix = crate::model::vectors::ASIDE_SUFFIX;
+        let exact = if aside {
+            format!("{}{}", self.space_name(), suffix)
+        } else {
+            self.space_name()
+        };
+        if let Some(s) = spaces
+            .iter()
+            .find(|s| s.state == crate::model::vectors::SpaceState::Active && s.name == exact)
+        {
+            return Some(s);
+        }
+        spaces.iter().find(|s| {
+            s.state == crate::model::vectors::SpaceState::Active
+                && s.name.ends_with(suffix) == aside
+                && self.matches_model(s)
+        })
+    }
+
+    /// Resolves the bank's active base space name (without `#aside`) for vector search.
+    pub fn resolve_space_name(&self, spaces: &[crate::model::vectors::EmbeddingSpace]) -> Option<String> {
+        if let Some(main) = self.find_space(spaces, false) {
+            return Some(main.name.clone());
+        }
+        self.find_space(spaces, true)
+            .and_then(|aside| aside.name.strip_suffix(crate::model::vectors::ASIDE_SUFFIX))
+            .map(str::to_string)
+    }
 }
 
 /// An embedding failure; never carries input text.

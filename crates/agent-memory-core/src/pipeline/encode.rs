@@ -154,6 +154,9 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     let now = engine.now();
     let encoding: std::collections::HashSet<JobRid> = leases.iter().filter(|l| l.kind == JobKind::Encode).map(|l| l.job).collect();
     let spec = space_spec(engine);
+    let active_space = spec
+        .as_ref()
+        .and_then(|s| snap.spaces().ok().and_then(|spaces| s.find_space(&spaces, false).map(|x| x.name.clone())));
     Ok(wanted
         .into_iter()
         .filter_map(|(job, rid)| {
@@ -163,10 +166,10 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             let (mut novelty, mut spotted) = (None, vec![]);
             if encoding.contains(&job) {
                 spotted = spot_nodes(snap.as_ref(), m);
-                if let (Some(v), Some(spec)) = (vector.as_ref(), spec.as_ref()) {
+                if let (Some(v), Some(space_name)) = (vector.as_ref(), active_space.as_deref()) {
                     let f = MemoryFilter::current(now);
                     let q = crate::runtime::codes::VectorQuery {
-                        space: &spec.space_name(),
+                        space: space_name,
                         vector: v,
                         k: 2,
                         filter: &f,
@@ -196,17 +199,18 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         .collect())
 }
 
-/// The active space of the embedder in this store, created on first use.
-fn space_id(txn: &mut dyn WriteTxn, spec: &EmbeddingSpaceSpec, now: Millis) -> Result<SpaceId, ApiError> {
-    put_space(txn, spec, spec.space_name(), now)
-}
-
 /// The aside space of the active space (`<space>#aside`, recall §3.1): same model, its own codes.
 pub fn aside_space_name(spec: &EmbeddingSpaceSpec) -> String {
     format!("{}{}", spec.space_name(), crate::model::vectors::ASIDE_SUFFIX)
 }
 
-fn put_space(txn: &mut dyn WriteTxn, spec: &EmbeddingSpaceSpec, name: String, now: Millis) -> Result<SpaceId, ApiError> {
+fn put_space_with_center(
+    txn: &mut dyn WriteTxn,
+    spec: &EmbeddingSpaceSpec,
+    name: String,
+    code_center: &[f32],
+    now: Millis,
+) -> Result<SpaceId, ApiError> {
     Ok(txn.put_space(&EmbeddingSpace {
         id: 0,
         name,
@@ -217,11 +221,47 @@ fn put_space(txn: &mut dyn WriteTxn, spec: &EmbeddingSpaceSpec, name: String, no
         query_prefix: spec.query_prefix.clone(),
         doc_prefix: spec.doc_prefix.clone(),
         max_tokens: spec.max_tokens,
-        code_center: spec.code_center.clone(),
-        center_hash: crate::model::vectors::center_hash(&spec.code_center),
+        code_center: code_center.to_vec(),
+        center_hash: crate::model::vectors::center_hash(code_center),
         state: SpaceState::Active,
         created_at: now,
     })?)
+}
+
+/// Resolves the bank's active main space for `spec` (reusing any existing space of the same model
+/// and its stored `code_center`), creating a new space with `spec`'s centre on first use.
+fn resolve_or_create_main_space(
+    txn: &mut dyn WriteTxn,
+    spec: &EmbeddingSpaceSpec,
+    now: Millis,
+) -> Result<(SpaceId, String, Vec<f32>), ApiError> {
+    let spaces = txn.spaces()?;
+    if let Some(existing) = spec.find_space(&spaces, false) {
+        return Ok((existing.id, existing.name.clone(), existing.code_center.clone()));
+    }
+    let name = spec.space_name();
+    let id = put_space_with_center(txn, spec, name.clone(), &spec.code_center, now)?;
+    Ok((id, name, spec.code_center.clone()))
+}
+
+/// Resolves the bank's active `#aside` space for `spec`, matching the main space's name and centre
+/// when an existing main space is already present.
+fn resolve_or_create_aside_space(
+    txn: &mut dyn WriteTxn,
+    spec: &EmbeddingSpaceSpec,
+    now: Millis,
+) -> Result<(SpaceId, String, Vec<f32>), ApiError> {
+    let spaces = txn.spaces()?;
+    if let Some(existing) = spec.find_space(&spaces, true) {
+        return Ok((existing.id, existing.name.clone(), existing.code_center.clone()));
+    }
+    let (base_name, base_center) = match spec.find_space(&spaces, false) {
+        Some(main) => (main.name.clone(), main.code_center.clone()),
+        None => (spec.space_name(), spec.code_center.clone()),
+    };
+    let name = format!("{base_name}{}", crate::model::vectors::ASIDE_SUFFIX);
+    let id = put_space_with_center(txn, spec, name.clone(), &base_center, now)?;
+    Ok((id, name, base_center))
 }
 
 /// A vector row added by a commit, for the resident code index.
@@ -255,8 +295,8 @@ pub fn apply(
     let mut added = Vec::new();
     match (plan.and_then(|p| p.vector.as_ref()), spec) {
         (Some(v), Some(spec)) if v.len() == spec.dims as usize => {
-            let space = space_id(txn, spec, ctx.now)?;
-            let code = centred_code(v, &spec.code_center);
+            let (space, space_name, center) = resolve_or_create_main_space(txn, spec, ctx.now)?;
+            let code = centred_code(v, &center);
             let rids = txn.put_vectors(
                 space,
                 &[VectorWrite {
@@ -267,7 +307,7 @@ pub fn apply(
             )?;
             if let Some(rid) = rids.first() {
                 added.push(Added {
-                    space: spec.space_name(),
+                    space: space_name,
                     memory: m.rid,
                     row: CodeRow {
                         rid: *rid,
@@ -284,9 +324,8 @@ pub fn apply(
     }
     if let (Some(v), Some(spec)) = (plan.and_then(|p| p.aside.as_ref()), spec) {
         if v.len() == spec.dims as usize {
-            let name = aside_space_name(spec);
-            let space = put_space(txn, spec, name.clone(), ctx.now)?;
-            let code = centred_code(v, &spec.code_center);
+            let (space, name, center) = resolve_or_create_aside_space(txn, spec, ctx.now)?;
+            let code = centred_code(v, &center);
             let rids = txn.put_vectors(
                 space,
                 &[VectorWrite {
