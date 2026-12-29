@@ -1,12 +1,9 @@
 //! How the verifier is shown memories and messages.
 
-use std::collections::HashSet;
-
 use super::Snippet;
-use crate::model::{enums::Kind, feedback};
+use crate::model::enums::Kind;
 use crate::read::said_by::SaidBy;
 use crate::storage::Memory;
-use crate::text::fts;
 
 /// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
 fn iso_date(ms: i64) -> String {
@@ -46,17 +43,6 @@ pub(super) fn format_snippet(s: &Snippet) -> String {
     spoken(s.author_name.as_deref(), &s.text)
 }
 
-/// Whether a message only asks for the same as the query: it has the same text, or is a question that adds no word. It cannot
-/// answer, but the verifier takes a question that somebody asked before for the closest thing to an answer.
-pub(super) fn asks_the_same(query: &str, message: &str) -> bool {
-    let (asked, said) = (fts::unicode61(query), fts::unicode61(message));
-    let told = |t: &&fts::FtsToken| !feedback::STOP.contains(&t.text.as_str());
-    let known: HashSet<String> = asked.iter().filter(told).map(|t| fts::stem(&t.text)).collect();
-    let question = message.trim_end().ends_with(['?', '？', '؟']);
-    said.iter().map(|t| &t.text).eq(asked.iter().map(|t| &t.text))
-        || question && said.iter().filter(told).all(|t| known.contains(&fts::stem(&t.text)))
-}
-
 /// Words with who said them, as the verifier reads both memories and messages.
 fn spoken(speaker: Option<&str>, text: &str) -> String {
     match speaker {
@@ -68,29 +54,6 @@ fn spoken(speaker: Option<&str>, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_question_that_adds_nothing_asks_the_same() {
-        let asked = "When does the office in Porto close?";
-        for same in [
-            asked,
-            "when does the Porto office close?",
-            "The Porto office closes when?",
-            "¿Porto office?",
-        ] {
-            assert!(asks_the_same(asked, same), "{same}");
-        }
-        assert!(asks_the_same("porto office hours", "Porto office hours"));
-        assert!(!asks_the_same("Is the gate locked?", "The gate is locked."));
-        for more in [
-            "The office in Porto closes at 6?",
-            "The office in Porto closes.",
-            "I'm back from the office in Porto, when does it close?",
-            "Does the office in Lisbon close?",
-        ] {
-            assert!(!asks_the_same(asked, more), "{more}");
-        }
-    }
 
     #[test]
     fn iso_date_formats_known_epochs() {

@@ -30,7 +30,7 @@ use crate::read::{
 use crate::storage::*;
 use crate::text::fts;
 use fallback::{label_match, offline_fallback, semantic_label, Words};
-use wording::{asks_the_same, format_memory, format_snippet};
+use wording::{format_memory, format_snippet};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
@@ -296,7 +296,7 @@ fn neural_verify(
     let snip_cands: Vec<(usize, &Snippet)> = snippets
         .iter()
         .enumerate()
-        .filter(|&(i, s)| speakers.reviewable.get(i).copied().unwrap_or(true) && !asks_the_same(plan.query, &s.text))
+        .filter(|&(i, _)| speakers.reviewable.get(i).copied().unwrap_or(true))
         .take(4)
         .collect();
 
