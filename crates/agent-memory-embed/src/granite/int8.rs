@@ -102,14 +102,17 @@ impl WithSimd for Bytes<'_> {
     fn with_simd<S: Simd>(self, _: S) -> u64 {
         // The largest number below a half: adding it and cutting off rounds halves away from zero, as `round` does.
         const HALF: f32 = 0.499_999_97;
+        // A small whole number plus this one has that number in its lowest bits. The compiler turns `as i32` into
+        // one comparison after another instead.
+        const WHOLE: f32 = 12_582_912.0;
         let mut squares = 0u64;
         for (row, bytes) in self.row.chunks(64).zip(self.bytes.chunks_mut(64)) {
             let mut sum = 0i32;
             for (w, byte) in row.iter().zip(bytes) {
                 let w = (w / self.scale).clamp(-127.0, 127.0);
-                let q = (w + HALF.copysign(w)) as i32;
-                sum += q * q;
-                *byte = (q + 128) as u8;
+                let q = ((w + HALF.copysign(w)).trunc() + WHOLE).to_bits().wrapping_sub(WHOLE.to_bits()) as i32;
+                sum = sum.wrapping_add(q.wrapping_mul(q));
+                *byte = q.wrapping_add(128) as u8;
             }
             squares += sum as u64;
         }

@@ -122,9 +122,12 @@ impl PackedWeight {
 
     /// Quantizes f32 rows to per-output INT8 at load time.
     pub(crate) fn from_f32_rows_int8(raw: &[f32], outputs: usize, depth: usize) -> Self {
-        Self::Int8(Int8Weight::quantize(outputs, depth, tile_for(outputs), |o, row| {
-            row.copy_from_slice(&raw[o * depth..(o + 1) * depth]);
-        }))
+        Self::int8(outputs, depth, |o, row| row.copy_from_slice(&raw[o * depth..(o + 1) * depth]))
+    }
+
+    /// As [`Self::from_f32_rows_int8`], from rows that `fill(o, row)` writes one at a time.
+    pub(crate) fn int8(outputs: usize, depth: usize, fill: impl FnMut(usize, &mut [f32])) -> Self {
+        Self::Int8(Int8Weight::quantize(outputs, depth, tile_for(outputs), fill))
     }
 
     /// Quantizes little-endian BF16 rows to per-output INT8 at load time.

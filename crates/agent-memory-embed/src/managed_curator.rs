@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Choice, CuratorAction, EmbedError, ExistingMemoryView, MemoryCurator, Reading, Said};
 
-use crate::curator::{ce, find_gguf, LocalSlmCurator};
+use crate::curator::{ce, find_gguf, Kept, LocalSlmCurator};
 use crate::idle::IdleModel;
 
 /// Environment variable overriding `[curator] unload_after_minutes` (`0` = keep permanently loaded).
@@ -37,8 +37,9 @@ impl ManagedCurator {
         if !tok.is_file() {
             return Err(ce("tokenizer.json", format!("missing {}", tok.display())));
         }
+        let kept = Kept::default();
         Self::open_with_loader(unload_after, move || {
-            let loaded = LocalSlmCurator::load_with(&dir, max_new_tokens, threads, yields)?;
+            let loaded = LocalSlmCurator::load_with(&dir, max_new_tokens, threads, yields, &kept)?;
             Ok(Arc::new(loaded) as Arc<dyn MemoryCurator>)
         })
     }

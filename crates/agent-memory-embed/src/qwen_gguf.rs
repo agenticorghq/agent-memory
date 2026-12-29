@@ -5,15 +5,15 @@
 //! cloneable prefix KV caches — zero `unsafe`, zero external server, zero extra crates.
 
 use std::fs::File;
-use std::io::BufReader;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::OnceLock;
 
 use candle_core::quantized::{gguf_file, GgmlDType, QMatMul, QTensor};
 use candle_core::{bail, DType, Device, Error, Module, Result, Tensor, D};
 use candle_nn::ops::{rms_norm, silu, softmax_last_dim};
 use candle_nn::rotary_emb::rope;
 
+use crate::gguf::Gguf;
 use crate::granite::short::{PackedInput, PackedWeight};
 use crate::stfile::StFile;
 
@@ -167,13 +167,11 @@ enum Linear {
 }
 
 impl Linear {
-    fn new(weights: QTensor) -> Result<Self> {
-        let (outputs, depth) = weights.shape().dims2()?;
-        if weights.dtype() == GgmlDType::Q8_0 && PackedWeight::fits_integers(outputs) {
-            let rows: Vec<f32> = weights.dequantize(&Device::Cpu)?.flatten_all()?.to_vec1()?;
-            return Ok(Self::Packed(PackedWeight::from_f32_rows_int8(&rows, outputs, depth)));
+    fn load(gguf: &Gguf, name: &str, raw: &mut Vec<u8>) -> Result<Self> {
+        match gguf.packed(name, raw)? {
+            Some(weights) => Ok(Self::Packed(weights)),
+            None => Ok(Self::Gguf(QMatMul::from_qtensor(gguf.tensor(name)?)?)),
         }
-        Ok(Self::Gguf(QMatMul::from_qtensor(weights)?))
     }
 
     /// `x` for each token, `[1, tokens, depth]`.
@@ -223,16 +221,28 @@ impl Adapter {
     }
 }
 
-/// Quantized Qwen2 / Qwen2.5 causal language model running purely on CPU.
+/// Quantized Qwen2 / Qwen2.5 causal language model running purely on CPU. Whoever only reads with the first layers
+/// never loads the later ones, nor the table of all tokens that writing needs.
 pub struct QwenGguf {
     cfg: QwenConfig,
-    embed_tokens: QMatMul,
-    lm_head: QMatMul,
-    layers: Vec<Layer>,
+    gguf: Gguf,
+    lm_head: OnceLock<QMatMul>,
+    layers: Vec<OnceLock<Layer>>,
     final_norm: Tensor,
     cos: Tensor,
     sin: Tensor,
     max_seq: usize,
+}
+
+const TOKENS: &str = "model.embed_tokens.weight";
+
+/// What `slot` holds, made by the first who needs it.
+fn once<T>(slot: &OnceLock<T>, make: impl FnOnce() -> Result<T>) -> Result<&T> {
+    if let Some(made) = slot.get() {
+        return Ok(made);
+    }
+    let made = make()?;
+    Ok(slot.get_or_init(|| made))
 }
 
 fn precompute_rope(max_seq: usize, head_dim: usize, rope_theta: f32) -> Result<(Tensor, Tensor)> {
@@ -255,71 +265,47 @@ fn precompute_rope(max_seq: usize, head_dim: usize, rope_theta: f32) -> Result<(
     Ok((cos, sin))
 }
 
-fn load_qmatmul<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &mut R, name: &str) -> Result<QMatMul> {
-    let qt = ct.tensor(r, name, &Device::Cpu)?;
-    QMatMul::from_qtensor(qt)
-}
-
-fn load_linear<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &mut R, name: &str) -> Result<Linear> {
-    Linear::new(ct.tensor(r, name, &Device::Cpu)?)
-}
-
-fn load_f32<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &mut R, name: &str) -> Result<Tensor> {
-    ct.tensor(r, name, &Device::Cpu)?.dequantize(&Device::Cpu)
-}
-
-fn load_opt_f32<R: std::io::Seek + std::io::Read>(ct: &gguf_file::Content, r: &mut R, name: &str) -> Result<Option<Tensor>> {
-    if ct.tensor_infos.contains_key(name) {
-        Ok(Some(load_f32(ct, r, name)?))
-    } else {
-        Ok(None)
+impl Layer {
+    fn load(gguf: &Gguf, i: usize) -> Result<Self> {
+        let mut raw = Vec::new();
+        let mut linear = |name: &str| Linear::load(gguf, &format!("model.layers.{i}.{name}.weight"), &mut raw);
+        let floats = |name: &str| gguf.floats(&format!("model.layers.{i}.{name}"));
+        let maybe = |name: &str| {
+            let name = format!("model.layers.{i}.{name}");
+            gguf.has(&name).then(|| gguf.floats(&name)).transpose()
+        };
+        Ok(Self {
+            input_norm: floats("input_layernorm.weight")?,
+            q_proj: linear("self_attn.q_proj")?,
+            q_bias: maybe("self_attn.q_proj.bias")?,
+            q_norm: maybe("self_attn.q_norm.weight")?,
+            k_proj: linear("self_attn.k_proj")?,
+            k_bias: maybe("self_attn.k_proj.bias")?,
+            k_norm: maybe("self_attn.k_norm.weight")?,
+            v_proj: linear("self_attn.v_proj")?,
+            v_bias: maybe("self_attn.v_proj.bias")?,
+            o_proj: linear("self_attn.o_proj")?,
+            post_attn_norm: floats("post_attention_layernorm.weight")?,
+            gate_proj: linear("mlp.gate_proj")?,
+            up_proj: linear("mlp.up_proj")?,
+            down_proj: linear("mlp.down_proj")?,
+        })
     }
 }
 
 impl QwenGguf {
-    /// Loads a quantized Qwen2/Qwen2.5 GGUF file onto CPU.
+    /// Opens a quantized Qwen2/Qwen2.5 GGUF file. Each layer is read when it is first used.
     pub fn load(path: &Path, max_seq: usize) -> Result<Self> {
-        let mut reader = BufReader::new(File::open(path)?);
-        let ct = gguf_file::Content::read(&mut reader)?;
-        let cfg = QwenConfig::from_gguf(&ct)?;
+        let gguf = Gguf::open(path)?;
+        let cfg = QwenConfig::from_gguf(&gguf.content)?;
         let max_seq = max_seq.min(cfg.max_position_embeddings).max(256);
-
-        let embed_qt = Arc::new(ct.tensor(&mut reader, "model.embed_tokens.weight", &Device::Cpu)?);
-        let embed_tokens = QMatMul::from_arc(embed_qt.clone())?;
-        let lm_head = if ct.tensor_infos.contains_key("lm_head.weight") {
-            load_qmatmul(&ct, &mut reader, "lm_head.weight")?
-        } else {
-            QMatMul::from_arc(embed_qt)?
-        };
-        let final_norm = load_f32(&ct, &mut reader, "model.norm.weight")?;
-
-        let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
-        for i in 0..cfg.num_hidden_layers {
-            let p = format!("model.layers.{i}");
-            layers.push(Layer {
-                input_norm: load_f32(&ct, &mut reader, &format!("{p}.input_layernorm.weight"))?,
-                q_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.q_proj.weight"))?,
-                q_bias: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.q_proj.bias"))?,
-                q_norm: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.q_norm.weight"))?,
-                k_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.k_proj.weight"))?,
-                k_bias: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.k_proj.bias"))?,
-                k_norm: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.k_norm.weight"))?,
-                v_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.v_proj.weight"))?,
-                v_bias: load_opt_f32(&ct, &mut reader, &format!("{p}.self_attn.v_proj.bias"))?,
-                o_proj: load_linear(&ct, &mut reader, &format!("{p}.self_attn.o_proj.weight"))?,
-                post_attn_norm: load_f32(&ct, &mut reader, &format!("{p}.post_attention_layernorm.weight"))?,
-                gate_proj: load_linear(&ct, &mut reader, &format!("{p}.mlp.gate_proj.weight"))?,
-                up_proj: load_linear(&ct, &mut reader, &format!("{p}.mlp.up_proj.weight"))?,
-                down_proj: load_linear(&ct, &mut reader, &format!("{p}.mlp.down_proj.weight"))?,
-            });
-        }
         let (cos, sin) = precompute_rope(max_seq, cfg.head_dim(), cfg.rope_theta)?;
         Ok(Self {
+            lm_head: OnceLock::new(),
+            layers: (0..cfg.num_hidden_layers).map(|_| OnceLock::new()).collect(),
+            final_norm: gguf.floats("model.norm.weight")?,
+            gguf,
             cfg,
-            embed_tokens,
-            lm_head,
-            layers,
-            final_norm,
             cos,
             sin,
             max_seq,
@@ -338,7 +324,11 @@ impl QwenGguf {
     /// `cache`, and returns the next-token logits `[vocab_size]` on CPU.
     pub fn forward(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
         let state = self.state(tokens, cache)?;
-        self.lm_head.forward(&state)?.squeeze(0)?.squeeze(0)
+        let head = once(&self.lm_head, || {
+            let own = "lm_head.weight";
+            QMatMul::from_qtensor(self.gguf.tensor(if self.gguf.has(own) { own } else { TOKENS })?)
+        })?;
+        head.forward(&state)?.squeeze(0)?.squeeze(0)
     }
 
     /// As [`Self::forward`], but returns the normed state of the last token, `[1, 1, hidden]`.
@@ -388,10 +378,10 @@ impl QwenGguf {
         }
         let tokens: Vec<u32> = parts.iter().flat_map(|p| p.tokens).copied().collect();
         // `[tokens, hidden]` -> `[1, tokens, hidden]`
-        let ids = Tensor::new(tokens, &Device::Cpu)?;
-        let mut h = self.embed_tokens.embedding(&ids)?.unsqueeze(0)?;
+        let mut h = self.gguf.rows(TOKENS, &tokens)?.unsqueeze(0)?;
 
         for (idx, layer) in self.layers.iter().take(layers).enumerate() {
+            let layer = once(layer, || Layer::load(&self.gguf, idx))?;
             let residual = h.clone();
             let norm = rms_norm(&h, &layer.input_norm, self.cfg.rms_norm_eps)?;
 
@@ -557,12 +547,15 @@ mod tests {
     /// 896 is the width of Qwen2.5 0.5B. 24 fits no kernel of ours, so candle multiplies there.
     #[test]
     fn every_product_is_close_to_the_exact_one() {
+        let path = std::env::temp_dir().join(format!("am-linear-{}", std::process::id()));
         for (outputs, depth) in [(896, 128), (128, 896), (24, 64)] {
             let values = |n: usize, step: f32| (0..n).map(|i| (i as f32 * step).sin()).collect::<Vec<f32>>();
             let weights = Tensor::from_vec(values(outputs * depth, 0.7), (outputs, depth), &Device::Cpu).unwrap();
             let x = Tensor::from_vec(values(3 * depth, 1.3), (1, 3, depth), &Device::Cpu).unwrap();
             let exact = x.broadcast_matmul(&weights.t().unwrap()).unwrap();
-            let linear = Linear::new(QTensor::quantize(&weights, GgmlDType::Q8_0).unwrap()).unwrap();
+            let tensor = QTensor::quantize(&weights, GgmlDType::Q8_0).unwrap();
+            gguf_file::write(&mut File::create(&path).unwrap(), &[], &[("w", &tensor)]).unwrap();
+            let linear = Linear::load(&Gguf::open(&path).unwrap(), "w", &mut vec![]).unwrap();
             let got = linear.forward(&x).unwrap();
             assert_eq!(got.dims(), exact.dims());
             let off = (got - exact).unwrap().abs().unwrap().max_all().unwrap().to_scalar::<f32>().unwrap();
@@ -570,5 +563,6 @@ mod tests {
             let most = depth as f32 / 2.0;
             assert!(off < 0.005 * most, "{outputs} x {depth}: off by {off} of {most}");
         }
+        std::fs::remove_file(path).unwrap();
     }
 }
