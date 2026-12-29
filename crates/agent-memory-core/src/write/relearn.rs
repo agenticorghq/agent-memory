@@ -83,7 +83,10 @@ struct Plan {
     replaced: usize,
     /// Written ones left alone: pinned, or part of what the agent says about itself.
     kept: usize,
+    /// To be read again.
     conversations: Vec<EpisodeRid>,
+    /// None of the conversations from that time is stored any more.
+    unheard: bool,
 }
 
 /// A memory the model closed, and the one it wrote instead.
@@ -154,25 +157,27 @@ fn closed(txn: &dyn ReadTxn, written: &BTreeMap<MemRid, Memory>, now: Millis) ->
     Ok((found, saved_again))
 }
 
-/// The conversations up to `until` that have not been quoted yet. Marks what of `closed` one of them replaces.
-fn conversations(txn: &dyn ReadTxn, until: Millis, closed: &mut [Closed]) -> Result<Vec<EpisodeRid>, ApiError> {
-    let mut found = vec![];
+/// Goes through the conversations up to `until`, for those that have not been quoted yet. Marks what of `closed` one of
+/// them replaces.
+fn hear(txn: &dyn ReadTxn, until: Millis, closed: &mut [Closed], p: &mut Plan) -> Result<(), ApiError> {
+    p.unheard = true;
     let mut after = 0;
     loop {
         let page = txn.export_rids(ExportTable::Episode, after, PAGE)?;
-        let Some(last) = page.last() else { return Ok(found) };
+        let Some(last) = page.last() else { return Ok(()) };
         after = *last;
         for rid in page.into_iter().map(EpisodeRid) {
             let Some((episode, messages)) = txn.episode(rid)?.filter(|e| e.0.recorded_at <= until) else {
                 continue;
             };
+            p.unheard = false;
             let (_, turns, _) = distill::format_transcript(&messages);
             for c in closed.iter_mut().filter(|c| c.disagree && episode.recorded_at <= c.new.recorded_at) {
                 let new = distill::words(&c.new.text);
                 c.said |= turns.iter().any(|t| new.is_subset(&t.1));
             }
             if txn.evidence_in(rid)?.is_empty() {
-                found.push(rid);
+                p.conversations.push(rid);
             }
         }
     }
@@ -200,7 +205,7 @@ fn plan(store: &dyn Store, verifier: &dyn Verifier, now: Millis) -> Result<Plan,
     }
 
     let txn = store.read()?;
-    p.conversations = conversations(txn.as_ref(), until, &mut closed)?;
+    hear(txn.as_ref(), until, &mut closed, &mut p)?;
     let (stay, reopen): (Vec<Closed>, Vec<Closed>) = closed.into_iter().partition(|c| c.said);
     p.replaced += stay.len();
     p.reopen = reopen.into_iter().map(|c| c.old).collect();
@@ -240,9 +245,9 @@ pub(super) fn run(engine: &Engine, agent: &AgentId, store: Arc<dyn Store>, now: 
         p.replaced,
         p.kept
     );
-    if p.conversations.is_empty() {
+    if p.unheard {
         return Ok(format!(
-            "nothing changed, no conversation is stored that could be read again. It would be: {counts}"
+            "nothing changed, no conversation from that time is stored any more. It would be: {counts}"
         ));
     }
     if dry_run {

@@ -91,6 +91,13 @@ impl Bank {
 
     /// A bank in which the small model wrote.
     fn spoiled() -> Bank {
+        Self::spoiled_by(Some(
+            "We had lunch. The backups run on Fridays now. Parking costs three euros from today!",
+        ))
+    }
+
+    /// Without `heard`, the conversation is no longer stored.
+    fn spoiled_by(heard: Option<&str>) -> Bank {
         let clock = Arc::new(VirtualClock::new(1_760_000_000_000));
         let b = Self::open(Arc::new(MemoryBackend::new()), clock, Arc::new(Writer), 1);
         let create = AgentCreateInput {
@@ -106,7 +113,7 @@ impl Bank {
             ("Parking costs two euros.", "Parking costs three euros."),
         ];
         written.iter().for_each(|(saved, _)| b.remember(saved));
-        b.capture("We had lunch. The backups run on Fridays now. Parking costs three euros from today!");
+        heard.iter().for_each(|text| b.capture(text));
         // As the model did up to v2.1.0-alpha.8, which also left out where it had a memory from.
         let rows = b.rows();
         let target = |text: &str| rows.iter().find(|m| m.text == text).unwrap().r#ref.clone();
@@ -264,6 +271,12 @@ fn what_nobody_said_goes_and_what_it_closed_comes_back() {
     let joana = b.rows().into_iter().find(|m| m.text == "Joana leads design.").unwrap();
     assert_eq!(clara.valid_to, Some(joana.valid_from));
     assert!(b.maintain("relearn-undo", false).contains("ok 0 opened again, 0 closed again"));
+
+    // And once more. The conversation is quoted already.
+    let report = b.maintain("relearn", false);
+    assert!(report.contains("1 opened again") && report.contains("0 conversations"), "{report}");
+    b.drain();
+    assert_eq!(b.current(), relearned);
 }
 
 #[test]
@@ -297,6 +310,16 @@ fn what_somebody_pinned_or_replaced_stays_as_it_is() {
         b.current(),
         ["Clara leads design.", RIGHT, PROCEDURE, "The backups run on Fridays now."]
     );
+}
+
+#[test]
+fn nothing_goes_when_no_conversation_is_left_to_read() {
+    let b = Bank::spoiled_by(None).updated();
+    let before = b.current();
+    let report = b.maintain("relearn", false);
+    assert!(report.contains("nothing changed, no conversation from that time"), "{report}");
+    b.drain();
+    assert_eq!(b.current(), before);
 }
 
 #[test]
