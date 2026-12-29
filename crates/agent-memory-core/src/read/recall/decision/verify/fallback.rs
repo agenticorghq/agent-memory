@@ -1,13 +1,28 @@
 use super::*;
 
-/// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
-/// too few of them with any candidate, so its meaning has to be judged some other way.
-pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Decision> {
+/// How many of its content terms a label must share with a candidate.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Words {
+    /// All of them. Without such a candidate the verifier judges the label.
+    All,
+    /// Two, or its only one: the guess when no verifier runs.
+    Two,
+}
+
+/// Matches a label by its words. `None`: it has to be judged by its meaning, because no candidate has all of its words, or, for
+/// [`Words::Two`], because a phrase of at least [`PHRASE_TERMS`] content terms shares too few with any.
+pub(super) fn label_match(
+    query: &str,
+    scoped: &Scoped<'_>,
+    snippets: &[Snippet],
+    words: Words,
+    operator: &mut Operator,
+) -> Option<Decision> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
         return Some(Decision::Answerable);
     }
-    let needed = q_terms.len().min(2);
+    let needed = if words == Words::All { q_terms.len() } else { q_terms.len().min(2) };
     let mems: Vec<MemRid> = scoped
         .eligible
         .iter()
@@ -30,7 +45,7 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {
-        return (q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain(AbstainReason::LabelLexicalMiss));
+        return (words == Words::Two && q_terms.len() < PHRASE_TERMS).then_some(Decision::Abstain(AbstainReason::LabelLexicalMiss));
     }
     if mems.len() >= 2 && !scoped.explicit_conflicts.is_empty() {
         let matched: HashSet<MemRid> = mems.iter().copied().collect();

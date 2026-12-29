@@ -26,7 +26,7 @@ use crate::read::{
 };
 use crate::storage::*;
 use crate::text::fts;
-use fallback::{label_match, offline_fallback, semantic_label};
+use fallback::{label_match, offline_fallback, semantic_label, Words};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
@@ -172,13 +172,12 @@ pub(super) fn run(
         return Decision::Abstain(AbstainReason::EntityScopedEmpty).into();
     }
 
-    // Short keyword/label queries (e.g. "kingfisher", "walnut bench") match directly by lexical
-    // term coverage without spending neural verifier cycles, while still surfacing pre-computed
-    // verified `Contradicts` conflicts in O(1) across any language. A longer phrase that shares no
-    // words with memory goes on to the verifier like a question.
+    // Search words that all stand in one memory ("kingfisher", "walnut bench") need no model: they match
+    // directly, and pre-computed `Contradicts` conflicts surface in any language. If a word is missing, that word
+    // may be just what is looked for ("walnut bench price"), so the verifier judges them like a question.
     let label = plan.intent == Intent::Label;
     if label {
-        if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(decision) = label_match(plan.query, scoped, snippets, Words::All, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             let checked = verifier.is_some_and(|v| v.ready());
             return if checked { decision.into() } else { Choice::unchecked(decision) };
@@ -205,7 +204,7 @@ pub(super) fn run(
 
     let fallback = |operator: &mut Operator| {
         if label {
-            semantic_label(scoped, v_hits, operator)
+            label_match(plan.query, scoped, snippets, Words::Two, operator).unwrap_or_else(|| semantic_label(scoped, v_hits, operator))
         } else {
             offline_fallback(plan, scoped, snippets, lex, operator)
         }
@@ -360,7 +359,7 @@ fn neural_verify(
     };
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
-        if let Some(decision) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(decision) = label_match(plan.query, scoped, snippets, Words::All, operator) {
             return Ok(decision.into());
         }
     }

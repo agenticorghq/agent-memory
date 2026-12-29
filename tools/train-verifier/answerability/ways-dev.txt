@@ -1,0 +1,580 @@
+# What people and teams prefer, how they work and what they decided, with questions and search words. Only used to measure, never trained on.
+# `= name`, `+ statement`, `? question | the statements that answer it`, `! question that none of them answers`.
+= Rosalind Achterberg
++ Rosalind Achterberg takes her tea with oat milk, never with sugar.
++ For long drives Rosalind likes audiobooks better than music.
++ Rosalind used to print her maps; since the trip to Wales she loads them onto the watch.
++ Rosalind asked that nobody ring before nine on Sundays.
++ When a parcel comes and she is out, Rosalind wants it left with the tailor next door.
++ Rosalind sleeps badly in rooms facing a street and always asks for one at the back.
++ Rosalind keeps a list of birds she has seen in a green notebook.
++ Rosalind has given up on hiking poles and walks with a single stick.
+? How do I make Rosalind's tea? | 1
+? What should I put on in the car for Rosalind? | 2
+? Where does Rosalind have her maps on a hike nowadays? | 3
+? Is it all right to phone Rosalind at eight on a Sunday morning? | 4
+? Nobody is home at Rosalind's. Who gets the parcel? | 5
+? I'm booking Rosalind's hotel. Which room should I ask for? | 6
+? What does Rosalind lean on when she walks? | 8
+? parcel when out | 5
+! Which biscuits go with Rosalind's tea?
+! Which audiobook is Rosalind listening to at the moment?
+! What brand is Rosalind's watch?
+! How should I reach Rosalind on a weekday?
+! What is the tailor's phone number?
+! Does Rosalind want breakfast included at the hotel?
+! How many birds has Rosalind seen?
+! Rosalind coffee order
+! hotel loyalty number
+? Rosalind Sunday phone calls | 4
+? Rosalind quiet hotel room | 6
+? navigation on hikes | 3
+! Rosalind watch brand
+! Rosalind tailor address
+! Rosalind bird count
+= Platform team
++ The platform team writes commit messages in the imperative and keeps the first line under sixty characters.
++ Since the outage in May the platform team deploys on Tuesdays and Thursdays only, no longer every day.
++ Reviews go to two people; for documentation one is enough.
++ The platform team wants feature flags to be removed within a month of the full rollout.
++ Logs are kept in JSON because the old text format broke the search.
++ Secrets are never put into tickets; they go through the vault.
++ The platform team decided against Kubernetes for the internal tools and stays with plain virtual machines.
++ New services are written in Go. Python is accepted for scripts.
+? How long may the first line of a commit be? | 1
+? Can I ship this on a Wednesday? | 2
+? How many approvals does a change to the docs need? | 3
+? The flag is fully rolled out. When does it have to be gone? | 4
+? What do our log lines look like? | 5
+? A colleague needs the database password. How do I hand it over? | 6
+? What do the internal tools run on? | 7
+? Which language should I pick for the new service? | 8
+? deployment days | 2
+? log format | 5
+! Who approves a change on a holiday?
+! How long do we keep the logs?
+! What caused the outage in May?
+! Who has access to the vault?
+! Which version of Go do we use?
+! How many virtual machines do the internal tools have?
+! Which tool do we use for feature flags?
+! code coverage target
+! on-call schedule
+! branch naming
+? commit message style | 1
+? reviewers for documentation | 3
+? feature flag cleanup deadline | 4
+? password sharing | 6
+! platform team size
+! commit message template link
+! feature flags tool name
+! internal tools Kubernetes costs
+= Ignatius Obuya
++ Ignatius Obuya wants his invoices as one PDF per project, not one per month.
++ The accountant sent paper copies at first. Ignatius has told her to stop, because he scans everything anyway.
++ Ignatius prefers to discuss money by phone and everything else by mail.
++ During harvest Ignatius answers only after dark.
++ Ignatius would rather pay a deposit than sign for a loan.
++ For the farm shop, Ignatius insists on handwritten price tags.
++ Ignatius tried the milking robot for a season and went back to doing it by hand.
+? How should the invoices for Ignatius be split up? | 1
+? Does Ignatius still want paper copies? | 2
+? I have a question about the price. Mail or call? | 3
+? When can I expect a reply from Ignatius in the harvest weeks? | 4
+? How are prices shown in Ignatius's farm shop? | 6
+? How are the cows milked now? | 7
+? loan or deposit | 5
+! How high is the deposit?
+! What is the accountant called?
+! When does the harvest begin?
+! What does Ignatius sell in the farm shop?
+! Why did Ignatius give up the robot?
+! Which bank does Ignatius use?
+! When is Ignatius's next invoice due?
+! farm shop opening hours
+! number of cows
+? invoice format Ignatius | 1
+? Ignatius milking | 7
+? how to discuss prices with Ignatius | 3
+! Ignatius farm shop address
+! Ignatius milking robot price
+! Ignatius loan amount
+= Odalys Ferreiro
++ Odalys Ferreiro doesn't eat anything with coriander in it; to her it tastes of soap.
++ Odalys likes her steak well done, whatever the cook says.
++ Odalys picks the seat by the door in any restaurant, so she can step out for calls.
++ At home Odalys cooks on gas and won't hear of induction.
++ Birthday presents embarrass Odalys. She has asked for donations to the lifeboat instead.
++ Odalys moved her weekly dinner with friends from Friday to Wednesday.
++ Odalys drinks red wine only in winter.
+? Which herb should I leave out for Odalys? | 1
+? How does Odalys want her meat? | 2
+? Where do I seat Odalys? | 3
+? What sort of cooker does Odalys have at home? | 4
+? It's Odalys's birthday soon. What would she like? | 5
+? On which evening does Odalys have her friends over? | 6
+? Would a red be right for Odalys in July? | 7
+? birthday gift Odalys | 5
+! What does Odalys like for dessert?
+! Is Odalys allergic to nuts?
+! When is Odalys's birthday?
+! Which restaurant does Odalys like best?
+! Who comes to the weekly dinner?
+! What does Odalys drink in summer?
+! Which lifeboat station does Odalys support?
+! Odalys breakfast
+! Odalys phone number
+? Odalys dinner evening | 6
+? Odalys table reservation seat | 3
+? Odalys disliked herbs | 1
+! Odalys steak restaurant name
+! Odalys birthday date
+! Odalys gas supplier
+= Workshop rules at Brunner Joinery
++ At Brunner Joinery the big saw may only be used by two people together.
++ Brunner Joinery oils all table tops now. Varnish was dropped because it cracked in heated rooms.
++ Customers of Brunner Joinery get a sample board before any staining is done.
++ Offcuts longer than forty centimetres are kept on the upper rack, the rest is burned.
++ The Brunners count hours in quarters and round down.
++ Drawings are to be made in millimetres, even for customers who think in inches.
++ For deliveries the Brunners rent a van; they sold their own.
+? May I use the big saw on my own? | 1
+? What finish do our table tops get? | 2
+? What does the customer have to see before we stain? | 3
+? Where do I put a piece of half a metre that is left over? | 4
+? I worked an hour and ten minutes. What do I write down? | 5
+? Which unit do we use in drawings? | 6
+? How do we get a finished table to the customer? | 7
+? table top finish | 2
+! Which oil do we use?
+! How thick is a sample board?
+! Who are the two people on the saw?
+! What does the van cost per day?
+! What is our hourly rate?
+! When does the workshop close?
+! Which wood do most customers choose?
+! glue drying time
+! apprentice holidays
+? big saw safety rule | 1
+? recording hours | 5
+? leftover wood storage | 4
+! big saw manufacturer
+! sample board price
+! van rental company phone
+= Tamsin Oyelaran
++ Tamsin Oyelaran wants feedback on her drafts in the margin, not as a separate letter.
++ Until the thesis is handed in, Tamsin works at the library from six to noon and sees nobody before that.
++ Tamsin has dropped footnotes in favour of endnotes.
++ Tamsin writes the first version by hand and only then types it.
++ Meetings with her supervisor used to be monthly; Tamsin asked for every two weeks.
++ Tamsin quotes in the original language and puts the translation below.
++ Tamsin can't stand the serif font of the faculty template and replaced it with Fira Sans.
+? How do I give Tamsin my comments on chapter three? | 1
+? Where would I find Tamsin at eight in the morning? | 2
+? Where do the notes go in Tamsin's text? | 3
+? How does a new chapter of Tamsin's come into being? | 4
+? How often do Tamsin and her supervisor meet now? | 5
+? How should a French quotation appear in Tamsin's thesis? | 6
+? Which typeface does Tamsin use? | 7
+? thesis font | 7
+! What is Tamsin's thesis about?
+! When does Tamsin hand in the thesis?
+! What is the name of Tamsin's supervisor?
+! How many chapters will there be?
+! What does Tamsin do in the afternoon?
+! Which citation software does Tamsin use?
+! Who reads Tamsin's drafts besides me?
+! page limit
+! Tamsin's scholarship
+? feedback on Tamsin's drafts | 1
+? Tamsin supervisor meeting frequency | 5
+? Tamsin library hours | 2
+! Tamsin supervisor name
+! Tamsin thesis title
+! Tamsin library card number
+= Marek and the allotment
++ Marek waters in the evening because the midday sun burns the leaves.
++ Marek has stopped using pellets against slugs and collects them by hand after rain.
++ Of all the tomatoes he tried, Marek only grows the small yellow ones any more.
++ Marek wants the gate locked even when somebody is there.
++ The compost is turned with the fork with the red handle, never with the spade.
++ Marek gives surplus courgettes to the kitchen of the school.
++ Marek refuses to use the hose; he carries cans.
+? What time of day should I water for Marek? | 1
+? There are slugs everywhere. What does Marek do about them? | 2
+? Which tomatoes should I buy as seedlings for Marek? | 3
+? I'm at the allotment all afternoon. Can the gate stay open? | 4
+? What do I turn the compost with? | 5
+? We have far too many courgettes. Where do they go? | 6
+? How does the water get to the beds? | 7
+? slugs | 2
+! How often does the compost have to be turned?
+! Where is the key to the gate?
+! What does the allotment cost per year?
+! Which potatoes does Marek grow?
+! Who is Marek's neighbour at the allotment?
+! When does Marek sow the beans?
+! How big is the plot?
+! greenhouse
+! lawnmower
+? surplus courgettes | 6
+? gate rule | 4
+? watering time | 1
+! gate key location
+! compost delivery date
+! tomatoes harvest weight
+= Dr. Leocadia Stamm
++ Dr. Leocadia Stamm sees children first thing in the morning and adults after ten.
++ For results, Dr. Stamm calls her patients herself; letters only go out if nobody answers twice.
++ Dr. Stamm prescribes generics unless a patient objects.
++ After trying a tablet, Dr. Stamm has gone back to taking notes on index cards.
++ Dr. Stamm wants the window in the waiting room open, whatever the weather.
++ Home visits are done on Mondays, by bicycle.
++ Dr. Stamm no longer accepts gifts from drug companies, not even pens.
+? A mother wants an appointment for her son. Which time of day do I offer? | 1
+? How will I get my blood results from Dr. Stamm? | 2
+? Does Dr. Stamm give out brand-name drugs? | 3
+? What does Dr. Stamm write her notes on? | 4
+? It's freezing in the waiting room. May I shut the window? | 5
+? On which day could Dr. Stamm come to our house? | 6
+? The sales rep brought calendars. Can we keep them? | 7
+? home visits | 6
+! When does the practice open?
+! Is Dr. Stamm taking new patients?
+! What does a home visit cost?
+! How long do results take?
+! Who stands in when Dr. Stamm is on holiday?
+! Which generics does Dr. Stamm prescribe most?
+! Does Dr. Stamm vaccinate against flu?
+! parking
+! fax number
+? children's appointments | 1
+? Dr. Stamm test results | 2
+? gifts from drug companies | 7
+! Dr. Stamm waiting room size
+! home visits fee
+! Dr. Stamm holiday dates
+= The user
++ User wants answers in bullet points when there are more than three items.
++ User said: I hate it when code examples come without the imports.
++ User is vegetarian but eats fish on holidays.
++ User switched from the bus to the bike in April.
++ User prefers metric units and a 24-hour clock.
++ User wants to be reminded of deadlines two days ahead, not on the same day.
++ User likes to be told when something is a guess.
++ User keeps Friday afternoons free of meetings.
+? In what form should I list seven options? | 1
+? What must a code sample for the user contain? | 2
+? Can I suggest a steak recipe to the user? | 3
+? How does the user get to work these days? | 4
+? Should I write 5 pm or 17:00? | 5
+? The report is due on the 20th. When do I remind the user? | 6
+? I'm not certain about this figure. What do I do? | 7
+? Could we put the call on Friday at three? | 8
+? diet | 3
+? units | 5
+! Which programming language does the user like most?
+! What is the user's job?
+! How far does the user cycle?
+! What does the user want for lunch today?
+! When does the user get up?
+! How long should my answers be?
+! Which report is due on the 20th?
+! favourite colour
+! user's time zone
+? user meeting-free time | 8
+? user commuting | 4
+? deadline reminder timing | 6
+! user bike model
+! user vegetarian since when
+! user deadline tax return
+= Priyanka and Ewald's wedding
++ Priyanka and Ewald want a small ceremony in the garden and no church.
++ They first planned a buffet; now everyone is to be served at the table.
++ No children after eight in the evening, the couple have decided.
++ Ewald won't wear a tie.
++ Priyanka asked for wild flowers from the meadow instead of roses.
++ Guests should give money for the boat, not things.
++ The couple prefer a brass band to a DJ.
++ Photos may be taken, but must not be put online before the couple have seen them.
+? Where will the ceremony be held? | 1
+? How will the food be served? | 2
+? Until when can we have the kids with us? | 3
+? Does Ewald need a tie to go with the suit? | 4
+? What flowers do we order for the tables? | 5
+? What do we give Priyanka and Ewald? | 6
+? Who plays at the party? | 7
+? May I post a picture from the wedding the same night? | 8
+? wedding gift | 6
+? wedding music | 7
+! What is the date of the wedding?
+! How many guests are invited?
+! What does Priyanka wear?
+! Which meadow do the flowers come from?
+! What will be on the menu?
+! Who takes the photos?
+! What happens if it rains?
+! wedding hotel
+! honeymoon
+? children at the wedding | 3
+? wedding photos online | 8
+? wedding dinner serving style | 2
+! wedding garden address
+! brass band price
+! Priyanka and Ewald boat name
+= Support desk
++ The support desk greets customers by first name, unless they sign with a title.
++ The desk used to answer in the order of arrival. Since March, outages go first and billing goes last.
++ Refunds up to fifty may be given without asking anyone.
++ Tickets without a reply from the customer are closed after ten days.
++ The team doesn't promise dates; it says "in one of the next versions".
++ Screenshots are preferred to descriptions.
++ Angry customers are called, not written to.
++ Swearing is not repeated in the notes.
+? How do I address somebody who signs as "Prof. Lindgren"? | 1
+? Ten new tickets this morning. Which do I take first? | 2
+? A customer wants 35 back. Do I need permission? | 3
+? She hasn't answered for two weeks. What happens to the ticket? | 4
+? The customer asks when the bug will be fixed. What may I say? | 5
+? What should I ask for when someone reports a display error? | 6
+? This man is furious. What is the best way to deal with him? | 7
+? refund limit | 3
+? ticket priority | 2
+! Who decides about refunds over fifty?
+! How many tickets do we get per week?
+! Which languages does the desk answer in?
+! Until what time is the desk open?
+! What is the number for outages?
+! Which program do we use for tickets?
+! When does the next version come out?
+! holiday cover
+! customer satisfaction score
+? inactive tickets | 4
+? angry customers | 7
+? promising release dates | 5
+! refunds processed last month
+! support desk phone number
+! outages in March cause
+= Bartholomew Nkemelu
++ Bartholomew Nkemelu takes the stairs, even to the ninth floor.
++ Bartholomew has his hair cut every third Saturday by the same man in Peckham.
++ On stage Bartholomew wants the monitor on his left, since he hears little on the right.
++ Bartholomew plays the old Selmer at concerts and leaves the new horn at home.
++ Reeds of strength three were too soft for Bartholomew; he has moved up to three and a half.
++ Bartholomew eats after the show, never before.
++ For solo pieces Bartholomew asks for a single warm light.
++ Bartholomew doesn't sign records, only programmes.
+? On which side does Bartholomew's monitor go? | 3
+? Which horn should I bring to the concert for Bartholomew? | 4
+? What strength of reed do I buy for Bartholomew? | 5
+? When should the caterer have Bartholomew's meal ready? | 6
+? What lighting do we set up for the solo? | 7
+? A fan wants an LP signed. Will Bartholomew do it? | 8
+? Where does Bartholomew go for a haircut? | 2
+? reeds | 5
+! What does Bartholomew want to eat?
+! How long is Bartholomew's solo?
+! What fee does Bartholomew ask for?
+! What brand of reeds does Bartholomew use?
+! When does Bartholomew arrive at the hall?
+! What is the barber's name?
+! How old is the Selmer?
+! dressing room
+! sound engineer
+? Bartholomew stage monitor | 3
+? Bartholomew autographs | 8
+? Bartholomew meal time | 6
+! Bartholomew Selmer serial number
+! Bartholomew concert fee
+! Bartholomew hearing test date
+= Data policy of the research group
++ Only data that patients have agreed to share may be used in the group's studies.
++ The group publishes under CC BY; anything with a non-commercial clause is turned down.
++ Raw data stay on the server in Uppsala and are never copied to laptops.
++ The group has moved its analyses from SPSS to R.
++ Names are replaced by numbers before anybody but the study nurse sees a file.
++ Authors are listed by contribution, the head of the group last.
++ Negative results are to be published as well.
++ Preprints go online on the day of submission.
+? Which data are we allowed to use for the study? | 1
+? What licence do our papers have to have? | 2
+? Can I take the raw data home with me? | 3
+? Which program do we do the statistics with? | 4
+? What has to happen to a file before I get to see it? | 5
+? In what order do we put the authors? | 6
+? The trial showed no effect. Do we still write it up? | 7
+? When does the preprint go up? | 8
+? raw data location | 3
+? licence | 2
+! How long do we have to keep the raw data?
+! Who pays the publication fees?
+! What is the study nurse called?
+! How many patients have agreed?
+! Which journal do we submit to?
+! Why did we give up SPSS?
+! Who is the head of the group?
+! ethics approval number
+! server password
+? statistics software | 4
+? author order | 6
+? patient names anonymisation | 5
+! Uppsala server name
+! study nurse phone
+! preprints published this year
+= Ghislaine Thibodeau
++ Ghislaine Thibodeau books flights with a stop rather than fly longer than six hours at a stretch.
++ Ghislaine travels with hand luggage only since her suitcase was lost in Lisbon.
++ An aisle seat is a must for Ghislaine because of her leg.
++ Ghislaine pays for everything abroad in cash.
++ In cities Ghislaine takes taxis; she gave up on undergrounds after the business in Madrid.
++ Ghislaine wants to be at the airport three hours early.
++ Ghislaine has her post held at the office while she travels.
+? The direct flight takes eleven hours. Is that fine for Ghislaine? | 1
+? Do I need to add a checked bag for Ghislaine? | 2
+? Window or aisle for Ghislaine? | 3
+? How does Ghislaine pay on her trips? | 4
+? How will Ghislaine get from the station to the hotel in Vienna? | 5
+? The plane leaves at noon. When should the driver drop Ghislaine off? | 6
+? What happens to Ghislaine's letters while she is away? | 7
+? luggage | 2
+? seat | 3
+! What happened in Madrid?
+! What is wrong with Ghislaine's leg?
+! Which airline does Ghislaine like?
+! When does Ghislaine fly next?
+! How many stars should the hotel have?
+! What did Ghislaine have in the lost suitcase?
+! Who drives Ghislaine to the airport?
+! passport number
+! travel insurance
+? Ghislaine maximum flight length | 1
+? Ghislaine airport arrival | 6
+? Ghislaine paying abroad | 4
+! Ghislaine suitcase brand
+! Ghislaine seat number
+! Ghislaine office address
+= Night shift at the bakery
++ At the bakery the sourdough is fed at midnight and again at four.
++ The night shift switched from tins to baskets for the rye loaves.
++ Whoever comes last turns on the slicer, nobody else touches it.
++ The boss wants the radio off after two, because of the neighbours.
++ Burnt rolls go to the pig farmer, not into the bin.
++ Flour is ordered by phone; the web form lost an order once.
++ Salt is weighed twice.
+? When does the sourdough need feeding? | 1
+? What do the rye loaves rise in? | 2
+? It's half past two. Can I put some music on? | 4
+? I burned a tray of rolls. Where do they go? | 5
+? How do I order more flour? | 6
+? Who switches on the slicer? | 3
+? flour order | 6
+? burnt rolls | 5
+! How much flour do we need per night?
+! What is the pig farmer's name?
+! When does the night shift end?
+! How long do the rye loaves bake?
+! How much salt goes into the dough?
+! What do we earn on Sundays?
+! Who is the boss?
+! oven temperature
+! allergen list
+? sourdough feeding times | 1
+? radio at night | 4
+? rye loaves proofing | 2
+! sourdough recipe
+! pig farmer phone number
+! rye loaves price
+= Eskil Brandvold
++ Eskil Brandvold wants his boat wintered indoors, however much it costs.
++ Eskil had the hull painted with copper paint for years; he now insists on silicone.
++ For repairs Eskil accepts used parts, except for the rigging.
++ Eskil asked us to text him before we go on board.
++ Eskil sails without an engine whenever there's any wind at all.
++ The ropes are to be coiled clockwise, says Eskil.
++ Eskil doesn't want the boat's name repainted.
+? Where does Eskil's boat go in winter? | 1
+? What coating do we put on Eskil's hull? | 2
+? Is a second-hand winch all right for Eskil? | 3
+? We need a used shroud for Eskil's boat. Is he fine with that? | 3
+? What do we do before stepping onto Eskil's boat? | 4
+? Which way round do we coil Eskil's lines? | 6
+? The lettering on Eskil's stern is worn. Do we redo it? | 7
+? hull paint | 2
+! What is Eskil's boat called?
+! What does the indoor berth cost?
+! When does Eskil want the boat back in the water?
+! How long is Eskil's boat?
+! Who sails with Eskil?
+! Which engine does the boat have?
+! What colour is the hull?
+! sail repair
+! insurance
+? Eskil winter storage | 1
+? Eskil spare parts second-hand | 3
+? coiling ropes | 6
+! Eskil boat length
+! Eskil boat name
+! Eskil engine oil change
+= Yevgenia Lindqvist-Rao
++ Yevgenia Lindqvist-Rao wants her name written with the hyphen everywhere.
++ Yevgenia prefers short trains of thought: one topic per mail.
++ Slides bore Yevgenia. She asks for a two-page paper before each meeting.
++ Yevgenia stopped taking part in calls after five when her son was born.
++ Yevgenia signs contracts on paper only, with a fountain pen.
++ If something goes wrong, Yevgenia wants to hear it from us before she hears it from a client.
++ Yevgenia thinks open offices are a mistake and works behind a closed door.
+? How do I spell the name on Yevgenia's badge? | 1
+? I have three things to ask Yevgenia. One mail or several? | 2
+? What do I prepare for the meeting with Yevgenia? | 3
+? Can Yevgenia join a call at half past five? | 4
+? Can we send Yevgenia the contract for an electronic signature? | 5
+? The server lost data. When do I tell Yevgenia? | 6
+? Yevgenia's door is shut. Is that unusual? | 7
+? contract signature | 5
+! What is Yevgenia's son called?
+! What position does Yevgenia hold?
+! When is the next meeting with Yevgenia?
+! Which clients does Yevgenia look after?
+! What does Yevgenia think of the new logo?
+! How old is Yevgenia's son?
+! In which room does Yevgenia work?
+! Yevgenia assistant
+! holiday dates
+? Yevgenia name spelling | 1
+? Yevgenia latest call time | 4
+? meeting preparation Yevgenia | 3
+! Yevgenia office room number
+! Yevgenia son age
+! Yevgenia contracts signed in 2026
+= Climbing club
++ The climbing club lends shoes for one evening only.
++ Beginners must be belayed by a trainer; that is what the committee settled on.
++ The club changed from chalk powder to liquid chalk because of the dust.
++ On the last Thursday of the month the hall belongs to the youth group.
++ Ropes are retired after two years, no matter how they look.
++ The committee doesn't want dogs in the hall.
++ New routes are marked with coloured tape instead of paper tags.
+? Can I keep the club's shoes until next week? | 1
+? A friend of mine has never climbed. Who can belay her? | 2
+? What sort of chalk do I bring? | 3
+? Can I climb on the last Thursday of the month? | 4
+? This rope is three years old but looks like new. Do we keep it? | 5
+? Can I bring my dog along? | 6
+? How do I tell which holds belong to a route? | 7
+? chalk | 3
+? dogs | 6
+! What does membership cost?
+! Who is on the committee?
+! How many members does the club have?
+! Which shoe sizes does the club lend?
+! When does the hall close?
+! Where do we buy new ropes?
+! What grade is the hardest route?
+! first aid kit
+! locker key
+? borrowing shoes | 1
+? rope replacement | 5
+? youth group evening | 4
+! climbing club membership fee
+! climbing club committee members
+! coloured tape supplier

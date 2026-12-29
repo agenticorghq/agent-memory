@@ -173,7 +173,7 @@ def people(cases, langs, rng: random.Random):
                 if other != notes[0]:
                     rows.append((named.sub(lambda _: who[1] if rng.random() < 0.7 else who[0], ask[k]), other, ABSENT))
         for q, text, label in rows:
-            if rng.random() < 0.2:
+            if q[-1] == "?" and rng.random() < 0.2:
                 q = framed(q, rng.choice(around[asked]), lists, rng)
             q = q[: -1 if q[-1] == "?" and rng.random() < 0.12 else None]
             out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
