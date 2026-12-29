@@ -23,14 +23,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use agent_memory_core::pipeline::PipelineControl;
-use agent_memory_core::ports::{Embedder, SeqIds, Verifier, VirtualClock};
+use agent_memory_core::pipeline::{distill, PipelineControl};
+use agent_memory_core::ports::{Embedder, MemoryCurator, SeqIds, Verifier, VirtualClock};
 use agent_memory_core::proto::time::ms_timestamp;
 use agent_memory_core::proto::v1::{
-    AgentCreateInput, AgentCreateRequest, MemoryKind, RecallInput, RecallRequest, RecallResponse, RememberInput, RememberRequest,
-    RequestMeta, Session as WireSession, Trust,
+    capture_event, AgentCreateInput, AgentCreateRequest, CaptureEvent, CaptureInput, CaptureRequest, CapturedMessage,
+    EpisodeEvent, MemoryKind, RecallInput, RecallRequest, RecallResponse, RememberInput, RememberRequest, RequestMeta,
+    Session as WireSession, Trust,
 };
 use agent_memory_core::{Caller, Engine, EngineConfig};
+use agent_memory_embed::curator::{LocalSlmCurator, DEFAULT_MAX_NEW_TOKENS};
 use agent_memory_embed::managed_verifier::ManagedVerifier;
 use agent_memory_embed::quant::WeightQuant;
 use agent_memory_embed::{EmbedConfig, GraniteEmbedder};
@@ -47,6 +49,26 @@ use dataset::{ndcg_at_u64, percentiles, sess_tag, split_utf8};
 const MAX_CHUNK_BYTES: usize = 2_000;
 const SETTLE_DEADLINE: Duration = Duration::from_secs(1_800);
 
+/// How sessions are ingested into `agent-memory` before querying.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IngestMode {
+    /// Main mode: `Capture` full sessions and run background learning (`curator` distillation)
+    /// plus background comparison (`verifier` + `curator` consolidation), waiting until all
+    /// background work finishes before querying.
+    Learn,
+    /// Secondary baseline: save raw user turns directly via `Remember`.
+    Raw,
+}
+
+impl IngestMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Learn => "learn",
+            Self::Raw => "raw",
+        }
+    }
+}
+
 /// CLI options for `agent-memory-bench memora`.
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -56,6 +78,10 @@ pub struct Options {
     pub model_dir: PathBuf,
     pub verifier_dir: Option<PathBuf>,
     pub deep_verifier_dir: Option<PathBuf>,
+    pub curator_dir: Option<PathBuf>,
+    pub curator_threads: usize,
+    pub mode: IngestMode,
+    pub compare_on_ingest: bool,
     pub limit_personas: Option<usize>,
     pub workers: usize,
     pub embed_threads: usize,
@@ -135,13 +161,23 @@ struct PersonaResult {
 /// Runs the Memora retrieval-level FAMA evaluation and writes `summary.json`,
 /// `per_question.jsonl`, and `report.md` into `o.out`.
 pub fn run(o: &Options) -> Result<String, String> {
+    if o.mode == IngestMode::Learn && o.curator_dir.is_none() {
+        return Err("memora --mode learn requires --curator <dir> for background learning".into());
+    }
     std::fs::create_dir_all(&o.out).map_err(|e| format!("{}: {e}", o.out.display()))?;
     let runs = load_personas(&o.data, &o.periods, o.limit_personas)?;
     if runs.is_empty() {
         return Err(format!("no Memora personas found under {} for {:?}", o.data.display(), o.periods));
     }
-    eprintln!("memora: loaded {} persona-period runs across {:?}", runs.len(), o.periods);
+    eprintln!(
+        "memora: loaded {} persona-period runs across {:?} (mode={}, compare_on_ingest={})",
+        runs.len(),
+        o.periods,
+        o.mode.as_str(),
+        o.mode == IngestMode::Learn || o.compare_on_ingest
+    );
     let embedder = load_embedder(&o.model_dir, o.embed_threads)?;
+    let curator = load_curator(o)?;
     let stores = o.out.join("stores");
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Result<PersonaResult, String>>>> = Mutex::new((0..runs.len()).map(|_| None).collect());
@@ -163,7 +199,7 @@ pub fn run(o: &Options) -> Result<String, String> {
                         break;
                     }
                     let pr = &runs[i];
-                    let res = run_persona(pr, o, &stores, embedder.clone(), verifier.clone());
+                    let res = run_persona(pr, o, &stores, embedder.clone(), verifier.clone(), curator.clone());
                     if let Ok(ref r) = res {
                         eprintln!(
                             "memora: [{}/{}] {}/{} sess={} turns={} rem={} ingest={:.1}s settle={:.1}s",
@@ -227,10 +263,14 @@ pub fn run(o: &Options) -> Result<String, String> {
         o.reader_k,
         o.reader_max_tokens
     ));
+    let compare_on_ingest = o.mode == IngestMode::Learn || o.compare_on_ingest;
     md.push_str(&format!(
-        "- Verifier: {} | Deep Verifier: {}\n\n",
+        "- Mode: `{}` (compare_on_ingest={}) | Verifier: {} | Deep Verifier: {} | Curator: {}\n\n",
+        o.mode.as_str(),
+        compare_on_ingest,
         o.verifier_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string()),
-        o.deep_verifier_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string())
+        o.deep_verifier_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string()),
+        o.curator_dir.as_ref().map_or("off".to_string(), |p| p.display().to_string())
     ));
 
     for (period, tasks) in &by_period {
@@ -291,6 +331,8 @@ pub fn run(o: &Options) -> Result<String, String> {
 
     let summary = json!({
         "benchmark": "Memora",
+        "mode": o.mode.as_str(),
+        "compare_on_ingest": compare_on_ingest,
         "wall_s": wall_s,
         "default_k": o.default_k,
         "default_max_tokens": o.default_max_tokens,
@@ -298,6 +340,7 @@ pub fn run(o: &Options) -> Result<String, String> {
         "reader_max_tokens": o.reader_max_tokens,
         "verifier": o.verifier_dir.as_ref().map(|p| p.display().to_string()),
         "deep_verifier": o.deep_verifier_dir.as_ref().map(|p| p.display().to_string()),
+        "curator": o.curator_dir.as_ref().map(|p| p.display().to_string()),
         "periods": periods_json,
     });
     std::fs::write(
@@ -334,15 +377,26 @@ fn load_verifier(o: &Options) -> Result<Option<Arc<dyn Verifier>>, String> {
     Ok(Some(Arc::new(mv)))
 }
 
+fn load_curator(o: &Options) -> Result<Option<Arc<dyn MemoryCurator>>, String> {
+    let Some(dir) = &o.curator_dir else {
+        return Ok(None);
+    };
+    let c = LocalSlmCurator::load(dir, DEFAULT_MAX_NEW_TOKENS, o.curator_threads.max(1))
+        .map_err(|e| format!("load curator {}: {e}", dir.display()))?;
+    Ok(Some(Arc::new(c)))
+}
+
 fn run_persona(
     pr: &PersonaRun,
     o: &Options,
     stores: &Path,
     embedder: Arc<dyn Embedder>,
     verifier: Option<Arc<dyn Verifier>>,
+    curator: Option<Arc<dyn MemoryCurator>>,
 ) -> Result<PersonaResult, String> {
-    let agent = format!("memora-{}-{}", pr.period, pr.persona);
-    let root = stores.join(&pr.period).join(&pr.persona);
+    let compare_on_ingest = o.mode == IngestMode::Learn || o.compare_on_ingest;
+    let agent = format!("memora-{}-{}-{}", o.mode.as_str(), pr.period, pr.persona);
+    let root = stores.join(o.mode.as_str()).join(&pr.period).join(&pr.persona);
     let marker = root.join(".ingested");
     let reused = o.reuse && marker.is_file();
     if !reused && root.exists() {
@@ -358,6 +412,8 @@ fn run_persona(
     let cfg = EngineConfig {
         commit_threads: 2,
         max_open_stores: 4,
+        extract_jobs: o.mode == IngestMode::Learn,
+        check_saved_facts: o.mode == IngestMode::Raw && o.compare_on_ingest && curator.is_some(),
         recall: agent_memory_core::config::RecallConfig {
             deadline_ms: 10_000,
             verify_on_read: verifier.is_some(),
@@ -366,7 +422,16 @@ fn run_persona(
         ..EngineConfig::default()
     };
     let mut engine = Engine::open(cfg, backend, clock.clone(), Arc::new(SeqIds::new(seed))).with_embedder(embedder);
+    if compare_on_ingest {
+        if let Some(v) = verifier.clone() {
+            engine = engine.with_verifier(v);
+        }
+        if let Some(c) = curator.clone() {
+            engine = engine.with_curator(c);
+        }
+    }
     let admin = Caller::admin("adm_memora");
+    let user = Caller::agent(agent.clone(), format!("dev_{agent}"));
     let mut tag_to_sid: HashMap<String, u64> = HashMap::new();
     for t in &pr.turns {
         tag_to_sid.insert(sess_tag(t.session_id), t.session_id);
@@ -389,58 +454,136 @@ fn run_persona(
         if !r.ok() {
             return Err(format!("{agent}: AgentCreate failed: {:?}", r.raw().error));
         }
-        for t in &pr.turns {
-            let chunks = split_utf8(t.text.trim(), MAX_CHUNK_BYTES);
-            let tag = sess_tag(t.session_id);
-            for chunk in chunks {
-                if chunk.len() < 8 {
-                    continue;
-                }
-                let at = (t.date_ms + (t.turn_num as i64) * 1_000).max(last_at + 1);
-                last_at = at;
-                clock.set(at)?;
-                let req = RememberRequest {
-                    meta: Some(RequestMeta {
-                        agent: agent.clone(),
-                        session: Some(WireSession {
-                            id: format!("memora-s-{}", t.session_id),
+        match o.mode {
+            IngestMode::Learn => {
+                let mut idx = 0;
+                while idx < pr.turns.len() {
+                    let sid = pr.turns[idx].session_id;
+                    let date_ms = pr.turns[idx].date_ms;
+                    let mut msgs = Vec::new();
+                    while idx < pr.turns.len() && pr.turns[idx].session_id == sid {
+                        let t = &pr.turns[idx];
+                        if msgs.len() < 200 {
+                            msgs.push(CapturedMessage {
+                                role: t.role.clone(),
+                                text: t.text.clone(),
+                                ..Default::default()
+                            });
+                        }
+                        idx += 1;
+                    }
+                    if msgs.is_empty() {
+                        continue;
+                    }
+                    let at = date_ms.max(last_at + 1);
+                    last_at = at;
+                    clock.set(at)?;
+                    let req = CaptureRequest {
+                        meta: Some(RequestMeta {
+                            agent: agent.clone(),
+                            session: Some(WireSession {
+                                id: sess_tag(sid),
+                                ..Default::default()
+                            }),
+                            content_trust: Some(Trust::Person as i32),
                             ..Default::default()
                         }),
-                        content_trust: Some(Trust::Person as i32),
-                        ..Default::default()
-                    }),
-                    input: Some(RememberInput {
-                        text: chunk,
-                        kind: Some(MemoryKind::Event as i32),
-                        valid_from: Some(ms_timestamp(at)),
-                        tags: vec![tag.clone()],
-                        ..Default::default()
-                    }),
-                };
-                let reply = engine.handle(&admin, "Remember", &req.encode_to_vec());
-                if reply.ok() {
+                        input: Some(CaptureInput {
+                            events: vec![CaptureEvent {
+                                at: Some(ms_timestamp(at)),
+                                event: Some(capture_event::Event::Episode(EpisodeEvent { messages: msgs })),
+                            }],
+                            hook: None,
+                        }),
+                    };
+                    let reply = engine.handle(&user, "Capture", &req.encode_to_vec());
+                    if !reply.ok() {
+                        return Err(format!("{agent}: Capture session {sid} failed: {:?}", reply.raw().error));
+                    }
                     remembers += 1;
+                    let ts = Instant::now();
+                    while distill::distill_pending(&engine, &agent).map_err(|e| format!("{agent}: distill: {e}"))? > 0 {}
+                    let rep = engine
+                        .drain(Some(&agent), Instant::now() + SETTLE_DEADLINE)
+                        .map_err(|e| format!("{agent}: settle: {e}"))?;
+                    settle_ms += ts.elapsed().as_secs_f64() * 1e3;
+                    if !rep.pending.is_empty() {
+                        return Err(format!("{agent}: pending after session {sid} settle: {:?}", rep.pending));
+                    }
+                }
+                ingest_ms = (t0.elapsed().as_secs_f64() * 1e3 - settle_ms).max(0.0);
+                // Advance past FEW_WORDS_WAIT_MS (1h) so any deferred short episodes also finish.
+                last_at += 3_600_000;
+                clock.set(last_at)?;
+                let ts = Instant::now();
+                while distill::distill_pending(&engine, &agent).map_err(|e| format!("{agent}: final distill: {e}"))? > 0 {}
+                let rep = engine
+                    .drain(Some(&agent), Instant::now() + SETTLE_DEADLINE)
+                    .map_err(|e| format!("{agent}: final settle: {e}"))?;
+                settle_ms += ts.elapsed().as_secs_f64() * 1e3;
+                if !rep.pending.is_empty() {
+                    return Err(format!("{agent}: pending after final settle: {:?}", rep.pending));
                 }
             }
-        }
-        ingest_ms = t0.elapsed().as_secs_f64() * 1e3;
-        let t1 = Instant::now();
-        let rep = engine
-            .drain(Some(&agent), Instant::now() + SETTLE_DEADLINE)
-            .map_err(|e| format!("{agent}: settle: {e}"))?;
-        settle_ms = t1.elapsed().as_secs_f64() * 1e3;
-        if !rep.pending.is_empty() {
-            return Err(format!("{agent}: pending after settle: {:?}", rep.pending));
+            IngestMode::Raw => {
+                for t in &pr.turns {
+                    if t.role != "user" {
+                        continue;
+                    }
+                    let chunks = split_utf8(t.text.trim(), MAX_CHUNK_BYTES);
+                    let tag = sess_tag(t.session_id);
+                    for chunk in chunks {
+                        if chunk.len() < 8 {
+                            continue;
+                        }
+                        let at = (t.date_ms + (t.turn_num as i64) * 1_000).max(last_at + 1);
+                        last_at = at;
+                        clock.set(at)?;
+                        let req = RememberRequest {
+                            meta: Some(RequestMeta {
+                                agent: agent.clone(),
+                                session: Some(WireSession {
+                                    id: format!("memora-s-{}", t.session_id),
+                                    ..Default::default()
+                                }),
+                                content_trust: Some(Trust::Person as i32),
+                                ..Default::default()
+                            }),
+                            input: Some(RememberInput {
+                                text: chunk,
+                                kind: Some(MemoryKind::Event as i32),
+                                valid_from: Some(ms_timestamp(at)),
+                                tags: vec![tag.clone()],
+                                ..Default::default()
+                            }),
+                        };
+                        let reply = engine.handle(&admin, "Remember", &req.encode_to_vec());
+                        if reply.ok() {
+                            remembers += 1;
+                        }
+                    }
+                }
+                ingest_ms = t0.elapsed().as_secs_f64() * 1e3;
+                let t1 = Instant::now();
+                let rep = engine
+                    .drain(Some(&agent), Instant::now() + SETTLE_DEADLINE)
+                    .map_err(|e| format!("{agent}: settle: {e}"))?;
+                settle_ms = t1.elapsed().as_secs_f64() * 1e3;
+                if !rep.pending.is_empty() {
+                    return Err(format!("{agent}: pending after settle: {:?}", rep.pending));
+                }
+            }
         }
         std::fs::write(&marker, format!("{remembers}\n")).map_err(|e| format!("{}: {e}", marker.display()))?;
     } else if let Some(last) = pr.turns.last() {
         last_at = last.date_ms.max(last_at);
     }
 
-    if let Some(v) = verifier {
-        engine = engine.with_verifier(v);
+    if !compare_on_ingest {
+        if let Some(v) = verifier {
+            engine = engine.with_verifier(v);
+        }
     }
-    let user = Caller::agent(agent.clone(), format!("dev_{agent}"));
     let mut by_task: BTreeMap<String, TaskStats> = BTreeMap::new();
     let mut def_lat_ms = Vec::with_capacity(pr.questions.len());
     let mut rdr_lat_ms = Vec::with_capacity(pr.questions.len());
@@ -563,6 +706,13 @@ fn do_recall(
     for mem in &data.memories {
         text_buf.push_str(&mem.text.to_ascii_lowercase());
         text_buf.push('\n');
+        if let Some(sess) = &mem.session {
+            if let Some(&sid) = tag_to_sid.get(sess) {
+                if seen.insert(sid) {
+                    ranked.push(sid);
+                }
+            }
+        }
         for tag in &mem.tags {
             if let Some(&sid) = tag_to_sid.get(tag) {
                 if seen.insert(sid) {

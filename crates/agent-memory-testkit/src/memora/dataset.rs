@@ -10,6 +10,7 @@ pub struct MemoraTurn {
     pub session_id: u64,
     pub date_ms: i64,
     pub turn_num: u64,
+    pub role: String,
     pub text: String,
 }
 
@@ -165,16 +166,21 @@ pub fn load_personas(data: &Path, periods: &[String], limit_personas: Option<usi
                 if let Some(conv) = sv.get("conversation").and_then(Value::as_array) {
                     for t in conv {
                         let speaker = t.get("speaker").and_then(Value::as_str).unwrap_or("");
-                        if speaker != "user_agent" && speaker != "user" {
-                            continue;
-                        }
+                        let role = if speaker == "user_agent" || speaker == "user" {
+                            "user"
+                        } else {
+                            "assistant"
+                        };
                         if let Some(msg) = t.get("message").and_then(Value::as_str) {
-                            turns.push(MemoraTurn {
-                                session_id: sid,
-                                date_ms,
-                                turn_num: t.get("turn").and_then(Value::as_u64).unwrap_or(0),
-                                text: msg.to_string(),
-                            });
+                            if !msg.trim().is_empty() {
+                                turns.push(MemoraTurn {
+                                    session_id: sid,
+                                    date_ms,
+                                    turn_num: t.get("turn").and_then(Value::as_u64).unwrap_or(0),
+                                    role: role.to_string(),
+                                    text: msg.to_string(),
+                                });
+                            }
                         }
                     }
                 }

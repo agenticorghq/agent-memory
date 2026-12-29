@@ -55,7 +55,7 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench event-dates --cache <dir> --out <file>
        agent-memory-bench longmemeval --data <dir> --backend <memory|sqlite|sqlite-normal> --out <dir> [--model <dir>] [--workers <n>] [--limit <n>] [--only <id,id>] [--no-cache] [--reuse] [--grid] [--split-seed <n>] [--embed-threads <n>] [--extra-emb <stem>] [--no-tags] [--tune <name:key=value,...>]... [--episodes] [--extract-cache <dir>] [--prompt <agent|conversation|conversation-i2>] [--no-date-events] [--no-supersede-extracted] [--k <n>] [--max-tokens <n>] [--verifier <dir>] [--no-aside-keys]
        agent-memory-bench beam --data <dir> --out <dir> --model <dir> [--tiers 100K,500K,1M] [--verifier <dir>] [--deep-verifier <dir>] [--limit <n>] [--workers <n>] [--embed-threads <n>] [--reuse] [--k <n>] [--max-tokens <n>] [--reader-k <n>] [--reader-max-tokens <n>]
-       agent-memory-bench memora --data <dir> --out <dir> --model <dir> [--periods weekly,monthly,quarterly] [--verifier <dir>] [--deep-verifier <dir>] [--limit <n>] [--workers <n>] [--embed-threads <n>] [--reuse] [--k <n>] [--max-tokens <n>] [--reader-k <n>] [--reader-max-tokens <n>]";
+       agent-memory-bench memora --data <dir> --out <dir> --model <dir> [--periods weekly,monthly,quarterly] [--mode learn|raw] [--curator <dir>] [--curator-threads <n>] [--compare] [--verifier <dir>] [--deep-verifier <dir>] [--limit <n>] [--workers <n>] [--embed-threads <n>] [--reuse] [--k <n>] [--max-tokens <n>] [--reader-k <n>] [--reader-max-tokens <n>]";
 
 fn parse_fusion(s: &str) -> Option<agent_memory_core::read::recall::rank::FusionConfig> {
     let v: Vec<f64> = s.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
@@ -328,6 +328,7 @@ fn beam_cmd(mut it: std::slice::Iter<'_, String>) {
 }
 
 fn memora_cmd(mut it: std::slice::Iter<'_, String>) {
+    let mut mode_explicit: Option<agent_memory_testkit::memora::IngestMode> = None;
     let mut o = agent_memory_testkit::memora::Options {
         data: std::path::PathBuf::new(),
         out: std::path::PathBuf::new(),
@@ -335,6 +336,10 @@ fn memora_cmd(mut it: std::slice::Iter<'_, String>) {
         model_dir: std::env::var_os("AGENT_MEMORY_MODEL_DIR").map(std::path::PathBuf::from).unwrap_or_default(),
         verifier_dir: None,
         deep_verifier_dir: None,
+        curator_dir: None,
+        curator_threads: 2,
+        mode: agent_memory_testkit::memora::IngestMode::Raw,
+        compare_on_ingest: false,
         limit_personas: None,
         workers: 2,
         embed_threads: 2,
@@ -351,6 +356,16 @@ fn memora_cmd(mut it: std::slice::Iter<'_, String>) {
             "--out" => o.out = val().into(),
             "--model" => o.model_dir = val().into(),
             "--periods" => o.periods = val().split(',').map(str::to_string).collect(),
+            "--mode" => {
+                mode_explicit = Some(match val().as_str() {
+                    "learn" => agent_memory_testkit::memora::IngestMode::Learn,
+                    "raw" => agent_memory_testkit::memora::IngestMode::Raw,
+                    _ => fail(USAGE, 2),
+                });
+            }
+            "--curator" => o.curator_dir = Some(val().into()),
+            "--curator-threads" => o.curator_threads = val().parse().unwrap_or_else(|_| fail(USAGE, 2)),
+            "--compare" => o.compare_on_ingest = true,
             "--verifier" => o.verifier_dir = Some(val().into()),
             "--deep-verifier" => o.deep_verifier_dir = Some(val().into()),
             "--limit" => o.limit_personas = Some(val().parse().unwrap_or_else(|_| fail(USAGE, 2))),
@@ -364,6 +379,13 @@ fn memora_cmd(mut it: std::slice::Iter<'_, String>) {
             _ => fail(USAGE, 2),
         }
     }
+    o.mode = mode_explicit.unwrap_or_else(|| {
+        if o.curator_dir.is_some() {
+            agent_memory_testkit::memora::IngestMode::Learn
+        } else {
+            agent_memory_testkit::memora::IngestMode::Raw
+        }
+    });
     if o.data.as_os_str().is_empty() || o.out.as_os_str().is_empty() || o.model_dir.as_os_str().is_empty() {
         fail(USAGE, 2);
     }
