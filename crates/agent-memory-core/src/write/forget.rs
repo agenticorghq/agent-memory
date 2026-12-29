@@ -178,20 +178,24 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
         stays.push(refs);
     }
     if !plan.theirs.is_empty() {
-        let theirs: Vec<String> = plan.theirs.iter().map(|q| q.to_string()).collect();
-        text.push_str(&format!(
-            "another person said the same. That stays, since it can be about themselves. If it should go too, save it and delete that memory:\n- {}\n",
-            theirs.join("\n- ")
-        ));
-        stays.extend(theirs);
+        text.push_str(
+            "another person said the same, which stays, since it can be about themselves. If it is the same fact, delete the memory of it. A message without one goes when you save the fact and delete that memory:\n",
+        );
+        for quote in &plan.theirs {
+            text.push_str(&format!("- {quote}\n"));
+            stays.push(quote.to_string());
+        }
     }
     if plan.trusted > 0 {
         let n = plan.trusted;
         text.push_str(&format!("{n} messages of a more trusted source stay and still say it\n"));
         stays.push(format!("{n} messages of a more trusted source"));
     }
-    if !stays.is_empty() {
-        warn("said_elsewhere", stays.join(", "));
+    if as_text {
+        stays.truncate(1);
+    }
+    for detail in stays {
+        warn("said_elsewhere", detail);
     }
     if plan.unread > 0 {
         warnings.push("reworded_unchecked".into());

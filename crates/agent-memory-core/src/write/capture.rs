@@ -22,6 +22,7 @@ use crate::error::ApiError;
 use crate::model::enums::{Stage, Trust};
 use crate::model::thread::message_hash;
 use crate::model::{short_ref, RefKind};
+use crate::pipeline::distill::{Voice, Voices};
 use crate::redact::{elide_base64_data_uris, redact};
 use crate::runtime::lanes::Priority;
 use crate::sanitize::sanitize;
@@ -31,7 +32,8 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, Limits, Models, Passage, Speaker, GAP, SURE};
+use crate::write::said::{cut, Limits, Models, Passage, GAP, SURE};
+use crate::write::speaker;
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
 pub const MAX_EVENTS: usize = 50;
@@ -334,20 +336,35 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
         sentences: SAID_AGAIN,
         until: Instant::now() + SAID_AGAIN_TIME,
     };
+    let store = ctx.store()?;
+    let txn = store.read()?;
     for (i, item) in prepared.iter().enumerate() {
         let Item::Episode(e) = item else { continue };
         let messages = &e.0.messages;
-        let speaker = |m: &EpisodeMessage| {
-            let author = e.1.iter().find(|a| a.0 == m.seq && a.1.kind == "person");
-            let name = author.map(|a| a.1.name.clone()).or_else(|| authors::told_name(m));
-            name.filter(|_| m.role == "user").map(|name| Speaker::new(None, &name))
-        };
-        let speakers: Vec<_> = messages.iter().map(speaker).collect();
-        let passages = messages.iter().zip(&speakers).map(|(m, by)| Passage {
+        let mut voices = Voices::new();
+        for (seq, a) in e.1.iter().filter(|_| deleted.spoken()) {
+            let node = authors::known(&*txn, a)?;
+            if node.is_some() || a.kind == "person" {
+                voices.insert(
+                    *seq,
+                    Voice {
+                        node,
+                        name: a.name.clone(),
+                    },
+                );
+            }
+        }
+        for m in messages {
+            if let Some(name) = authors::told_name(m).filter(|_| e.1.iter().all(|a| a.0 != m.seq)) {
+                voices.insert(m.seq, Voice { node: None, name });
+            }
+        }
+        let speakers = speaker::of_messages(&*txn, &voices, messages, &deleted)?;
+        let passages = messages.iter().map(|m| Passage {
             text: &m.text,
             talk: i,
             cited: false,
-            by: by.as_ref(),
+            by: speakers.get(&m.seq),
         });
         let found = deleted.find(Models::of(ctx.engine), &passages.collect::<Vec<_>>(), limits);
         for (m, hits) in messages.iter().zip(found.hits) {

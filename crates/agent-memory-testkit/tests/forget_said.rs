@@ -16,6 +16,9 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
 
+#[path = "forget_said/people.rs"]
+mod people;
+
 const A: &str = "agt_school";
 const KINDS: [BackendKind; 2] = [BackendKind::Memory, BackendKind::Sqlite];
 const MINUTE: i64 = 60_000;
@@ -189,21 +192,6 @@ impl Bank {
             ..Default::default()
         });
         self.capture_all(session, messages.collect());
-    }
-
-    /// What a person of this name said, and the assistant after them.
-    fn told_by(&self, name: &str, said: &str, answer: &str) {
-        let one = |role: &str, text: &str, name: Option<&str>| CapturedMessage {
-            role: role.into(),
-            text: text.into(),
-            author: name.map(|name| Author {
-                name: name.into(),
-                kind: "person".into(),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        self.capture_all(None, vec![one("user", said, Some(name)), one("assistant", answer, None)]);
     }
 
     fn capture_all(&self, session: Option<Session>, messages: Vec<CapturedMessage>) {
@@ -455,52 +443,6 @@ fn the_answer_quotes_what_went_in_other_words() {
         b.remember("Livia maybe likes Hill.");
         b.capture(&[("user", "No, keep that: Livia maybe likes Hill.")]);
         assert_eq!(b.messages().last().unwrap(), "No, keep that: Livia maybe likes Hill.");
-    }
-}
-
-#[test]
-fn what_another_person_says_about_themselves_stays() {
-    const DESK: &str = "I sit next to the door.";
-    const NOTED: &str = "Noted, I sit next to the door.";
-    for kind in KINDS {
-        let b = Bank::open(kind, false);
-        b.told_by("Marta", DESK, NOTED);
-        b.told_by("Henrik", DESK, "Ok.");
-        let [marta, henrik] = &b.refs_of(DESK)[..] else {
-            panic!("{:?}", b.memories())
-        };
-        let purge = |m: &String, dry_run| b.purge_of(forget_input::Target::Refs(RefList { refs: vec![m.clone()] }), dry_run, "");
-        for dry_run in [true, false] {
-            let (_, warnings, text) = purge(marta, dry_run);
-            assert_eq!(warnings, ["said_elsewhere"], "{text}");
-            assert!(text.contains(&format!("still say it: {henrik}\n")), "{text}");
-            assert!(
-                text.contains("\n- Henrik, 2026-03-01, e-") && text.contains(&format!(": {DESK}\n")),
-                "{text}"
-            );
-        }
-        assert_eq!(b.messages(), [GONE, "Noted, […].", DESK, "Ok."]);
-        b.read_again();
-        assert!(b.refs_of(DESK).contains(henrik));
-        let store = b.store();
-        let txn = store.read().unwrap();
-        let rids: Vec<MemRid> = b.rows().iter().map(|m| m.rid).collect();
-        let nodes: Vec<_> = txn.mentions_in(&rids).unwrap().iter().map(|m| m.node).collect();
-        let names: Vec<String> = txn.nodes(&nodes).unwrap().into_iter().map(|n| n.name).collect();
-        assert!(
-            names.iter().all(|n| n == "Henrik"),
-            "nothing is learned from Marta's again: {names:?}"
-        );
-        drop(txn);
-        // Whoever said it says it again, and so does the other.
-        b.told_by("Marta", DESK, "Ok.");
-        b.told_by("Henrik", DESK, "Ok.");
-        assert_eq!(b.messages()[4..], [GONE, "Ok.", DESK, "Ok."]);
-        // A memory without a speaker is about everybody.
-        let saved = b.remember(DESK);
-        purge(&saved, false);
-        assert!(!b.messages().contains(&DESK.to_string()), "{:?}", b.messages());
-        assert!(b.refs_of(DESK).is_empty());
     }
 }
 

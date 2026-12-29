@@ -36,6 +36,7 @@ pub mod source_changed;
 pub mod source_read;
 pub mod source_rules;
 pub mod sources;
+mod speaker;
 pub mod threads;
 pub mod trajectory;
 pub(crate) mod utility;

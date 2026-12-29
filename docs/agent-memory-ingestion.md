@@ -1012,9 +1012,11 @@ fact, background learning would find it again, and `maintain relearn` would have
    of the identity, ones that a deleted memory replaced, was replaced by or is in conflict with (unless they have its very
    words), and all that only come close. The sentence that such a memory was made of stays in the conversation too.
    What **another person** said stays as well, also in the same words: "I prefer tea" is one fact about Marta and one about
-   Henrik, and no model tells reliably whether a sentence is about its speaker. This needs the speaker of both to be known
-   (the `author` of the memory, the author or name of the `user` message). The answer quotes these sentences with the
-   name. A memory without a speaker, such as one saved with `Remember`, is deleted from what everybody said.
+   Henrik, and no model tells reliably whether a sentence is about its speaker. This needs the speaker of both to be known:
+   the `author` of the memory, and the author or name of the `user` message, also under an alias or after a merge. What an
+   assistant says counts as said by the only person in that conversation. In other words a sentence that names the deleted
+   memory's speaker ("Marta prefers tea") is about them, whoever says it. The answer quotes what stays with the name and
+   ref. A memory without a speaker, such as one saved with `Remember`, is deleted from what everybody said.
 7. **What goes in other words is quoted.** It can be another fact by mistake, and there is no way back. So the answer lists
    all of these sentences, with who said them, when, and the episode, and `reworded_deleted` in `meta.warnings`. Whoever asked
    can save one again. `--dry-run` says all of it beforehand. A caller that asks for no text gets the sentences and refs in

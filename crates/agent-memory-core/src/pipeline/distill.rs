@@ -70,7 +70,11 @@ pub(crate) type Voices = BTreeMap<u32, Voice>;
 
 /// Who said which of the messages. A host's name for the assistant is no person's.
 pub(crate) fn voices(txn: &dyn ReadTxn, episode: EpisodeRid, messages: &[EpisodeMessage]) -> Result<Voices, StoreError> {
-    let authors = txn.message_authors(episode)?;
+    let mut authors = txn.message_authors(episode)?;
+    let merged = txn.merged_into(&authors.iter().map(|a| a.1).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>())?;
+    for (_, node) in &mut authors {
+        *node = merged.iter().find(|m| m.0 == *node).map_or(*node, |m| m.1);
+    }
     let nodes = txn.nodes(&authors.iter().map(|a| a.1).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>())?;
     let mut out = Voices::new();
     for m in messages.iter().filter(|m| m.role != "tool") {

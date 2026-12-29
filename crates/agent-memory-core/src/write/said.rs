@@ -13,9 +13,9 @@ use std::time::Instant;
 use crate::engine::Engine;
 use crate::pipeline::listen::{parts, MAX_SENTENCE_CHARS};
 use crate::ports::{EmbedError, Embedder, Purpose, Relation, Verifier, VerifierScores};
-use crate::storage::NodeRid;
 use crate::text::fts::{unicode61, FtsToken};
-use crate::text::name_key;
+
+use super::speaker::{differ, Speaker};
 
 /// What stands where a sentence was taken out. It has no word in it, so nothing is learned from it.
 pub(crate) const GAP: &str = "[…]";
@@ -45,30 +45,6 @@ const BATCH: usize = 16;
 pub(crate) struct Limits {
     pub sentences: usize,
     pub until: Instant,
-}
-
-/// Who said something, as far as the memory knows them.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct Speaker {
-    node: Option<NodeRid>,
-    name: String,
-}
-
-impl Speaker {
-    /// `node`: none for somebody known only by the name that came with a message.
-    pub fn new(node: Option<NodeRid>, name: &str) -> Self {
-        let name = name_key(name);
-        Self { node, name }
-    }
-}
-
-/// Whether two different people speak. The same words of both are two facts ("I prefer tea").
-fn differ(a: Option<&Speaker>, b: Option<&Speaker>) -> bool {
-    let (Some(a), Some(b)) = (a, b) else { return false };
-    match (a.node, b.node) {
-        (Some(a), Some(b)) => a != b,
-        _ => a.name != b.name,
-    }
 }
 
 /// A text to search.
@@ -231,6 +207,11 @@ impl Statements {
         self.all.iter().any(|s| s.by.is_some())
     }
 
+    /// Whether all of them are the words of other people.
+    pub fn of_others(&self, by: &Speaker) -> bool {
+        self.all.iter().all(|s| differ(s.by.as_ref(), Some(by)))
+    }
+
     /// Those that are looked for in other words too.
     fn first(&self) -> &[Statement] {
         &self.all[..self.all.len().min(MOST)]
@@ -284,14 +265,13 @@ impl Statements {
         let mut read = 0;
         if let Some(models) = models {
             for batch in open[..open.len().min(limits.sentences)].chunks(BATCH) {
-                let texts: Vec<_> = batch.iter().map(|x| (x.1.text, x.1.by)).collect();
-                let Ok(Some(odds)) = self.in_other_words(models, &texts, limits.until) else {
+                let Ok(Some(odds)) = self.in_other_words(models, batch, limits.until) else {
                     break;
                 };
                 for ((_, s), [alone, leaning, theirs]) in batch.iter().zip(odds) {
                     let leans = alone < SAME;
                     let odds = alone.max(leaning);
-                    found.close[s.passage] |= odds.max(theirs) >= CLOSE;
+                    found.close[s.passage] |= odds >= CLOSE;
                     if odds >= SAME {
                         let (part, odds) = (s.part.clone(), if leans { leaning } else { alone });
                         found.hits[s.passage].push(Hit { part, odds, leans });
@@ -333,7 +313,8 @@ impl Statements {
                 let end = at + s.words.len();
                 if end <= tokens.len() && tokens[at..end].iter().map(|t| &t.text).eq(&s.words) {
                     if differ(s.by.as_ref(), p.by) {
-                        others[at..end].fill(true);
+                        // What leans on another sentence can be about anybody.
+                        others[at..end].iter_mut().for_each(|o| *o |= !s.leans);
                         continue;
                     }
                     held[at..end].fill(true);
@@ -383,13 +364,9 @@ impl Statements {
     }
 
     /// For each sentence the log odds that it says the same as one of the statements: of those that stand alone, of those that
-    /// lean on another, and of those that another person said. `None`: the time is over, or this verifier cannot compare.
-    fn in_other_words(
-        &self,
-        models: Models,
-        said: &[(&str, Option<&Speaker>)],
-        until: Instant,
-    ) -> Result<Option<Vec<[f32; 3]>>, EmbedError> {
+    /// lean on another, and of those that are another person's words. What names that person ("Marta prefers tea") is about
+    /// them, whoever says it. `None`: the time is over, or this verifier cannot compare.
+    fn in_other_words(&self, models: Models, said: &[(f32, Sentence)], until: Instant) -> Result<Option<Vec<[f32; 3]>>, EmbedError> {
         let over = || Instant::now() >= until;
         let embed = |texts: &[&str]| -> Result<Option<Vec<Vec<f32>>>, EmbedError> {
             let mut out = vec![];
@@ -407,16 +384,22 @@ impl Statements {
             };
             let _ = self.vectors.set(vectors);
         }
-        let Some(vectors) = embed(&said.iter().map(|s| s.0).collect::<Vec<_>>())? else {
+        let Some(vectors) = embed(&said.iter().map(|s| s.1.text).collect::<Vec<_>>())? else {
             return Ok(None);
+        };
+        let theirs = |i: usize, s: &Statement| {
+            let named = |by: &Speaker| by.is_named(&said[i].1.words);
+            differ(s.by.as_ref(), said[i].1.by) && !s.by.as_ref().is_some_and(named)
         };
         let mut near: Vec<(usize, &Statement, f32)> = vec![];
         for (i, v) in vectors.iter().enumerate() {
             let alike = |w: &Vec<f32>| v.iter().zip(w).map(|(a, b)| a * b).sum::<f32>();
             let all = self.first().iter().zip(self.vectors.get().into_iter().flatten());
-            let mut mine: Vec<_> = all.map(|(s, w)| (i, s, alike(w))).filter(|x| x.2 >= ALIKE).collect();
-            mine.sort_by(|a, b| b.2.total_cmp(&a.2));
-            near.extend(mine.into_iter().take(NEAREST));
+            let mut all: Vec<_> = all.map(|(s, w)| (i, s, alike(w))).filter(|x| x.2 >= ALIKE).collect();
+            all.sort_by(|a, b| b.2.total_cmp(&a.2));
+            let (theirs, own): (Vec<_>, Vec<_>) = all.into_iter().partition(|x| theirs(i, x.1));
+            near.extend(own.into_iter().take(NEAREST));
+            near.extend(theirs.into_iter().filter(|x| !x.1.leans).take(NEAREST));
         }
         let mut odds = vec![[f32::NEG_INFINITY; 3]; said.len()];
         for near in near.chunks(BATCH) {
@@ -425,16 +408,15 @@ impl Statements {
             }
             let mut pairs: Vec<(&str, &str)> = vec![];
             for (i, statement, _) in near {
-                pairs.push((said[*i].0, &statement.text));
-                pairs.push((&statement.text, said[*i].0));
+                pairs.push((said[*i].1.text, &statement.text));
+                pairs.push((&statement.text, said[*i].1.text));
             }
             let Some(relations) = models.verifier.relate(&pairs)? else {
                 return Ok(None);
             };
             let scores = models.verifier.verify(&pairs)?;
             for (((i, statement, alike), r), s) in near.iter().zip(relations.chunks(2)).zip(scores.chunks(2)) {
-                let theirs = differ(statement.by.as_ref(), said[*i].1);
-                let best = &mut odds[*i][if theirs { 2 } else { usize::from(statement.leans) }];
+                let best = &mut odds[*i][if theirs(*i, statement) { 2 } else { usize::from(statement.leans) }];
                 *best = best.max(same_odds(*alike, r, s));
             }
         }
@@ -487,6 +469,7 @@ pub(crate) fn cut(text: &str, gone: &[Range<usize>], mark: &str) -> String {
 mod tests {
     use super::*;
     use crate::ports::{EmbedderState, EmbeddingSpaceSpec};
+    use crate::storage::NodeRid;
 
     fn word_for_word(deleted: &[&str], text: &str, cited: bool) -> String {
         let p = Passage {
