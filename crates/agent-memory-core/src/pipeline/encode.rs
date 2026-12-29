@@ -14,6 +14,7 @@
 //! applying transaction, and computes the memory's novelty, `1 − max cosine` to the current
 //! memories (lexical overlap without a vector), written as the `novelty` signal.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use crate::engine::Engine;
@@ -21,6 +22,7 @@ use crate::error::ApiError;
 use crate::model::enums::Stage;
 use crate::ports::{EmbedderState, EmbeddingSpaceSpec, Purpose};
 use crate::read::lexical::{LexConfig, SnapshotSearch};
+use crate::read::said_by::SaidBy;
 use crate::storage::*;
 
 use super::{jobs, StageCtx};
@@ -111,9 +113,10 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     if wanted.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows = {
+    let (rows, said_by) = {
         let snap = store.read()?;
-        snap.memories(&wanted.iter().map(|w| w.1).collect::<Vec<_>>())?
+        let rids: Vec<MemRid> = wanted.iter().map(|w| w.1).collect();
+        (snap.memories(&rids)?, SaidBy::load(snap.as_ref(), &rids)?)
     };
     let by_rid: HashMap<MemRid, &Memory> = rows.iter().map(|m| (m.rid, m)).collect();
     let mut vectors: HashMap<MemRid, Vec<f32>> = HashMap::new();
@@ -127,9 +130,11 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         } else {
             vec![]
         };
+        let voices: Vec<Cow<str>> = rows.iter().map(|m| said_by.voice(m)).collect();
         let texts: Vec<(MemRid, &str, bool)> = rows
             .iter()
-            .map(|m| (m.rid, m.text.as_str(), false))
+            .zip(&voices)
+            .map(|(m, voice)| (m.rid, voice.as_ref(), false))
             .chain(aside.iter().map(|(r, t)| (*r, t.as_str(), true)))
             .collect();
         // Batches of at most 32 gists, and at most `embedding.background_threads` of them being

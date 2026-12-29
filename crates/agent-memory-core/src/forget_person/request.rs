@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use agent_memory_proto::v1::{ForgetOutput, ForgetPerson, PersonForgotten};
 use prost::Message;
 
+use super::job::said;
 use super::{forget_job, label_of, mark_message_memories, redact_forms, scan_forms, Checkpoint, Counts, PersonGroup, Step, BATCH};
 use crate::dispatch::idempotency::{self, Done};
 use crate::dispatch::{check_id_grammar, check_len, Ctx, Output};
@@ -19,29 +20,45 @@ use crate::read::entities::{ambiguous, resolve, Resolved};
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 use crate::text::{is_identity, name_key};
+use crate::write::authors::{by_name, person_name};
 
 /// Every stored text matching a form, once: `(kind, rid)` with the row.
 pub(super) fn scan_all(txn: &dyn ReadTxn, forms: &[String], mut f: impl FnMut(&TextRow) -> Result<(), ApiError>) -> Result<(), ApiError> {
+    TextKind::ALL.into_iter().try_for_each(|kind| scan(txn, forms, kind, &mut f))
+}
+
+/// Those of one kind.
+fn scan(txn: &dyn ReadTxn, forms: &[String], kind: TextKind, mut f: impl FnMut(&TextRow) -> Result<(), ApiError>) -> Result<(), ApiError> {
     let scan = scan_forms(forms);
-    for kind in TextKind::ALL {
-        let mut after = 0;
-        loop {
-            let limit = if kind == TextKind::Note { u32::MAX } else { BATCH };
-            let rows = txn.texts_containing(&scan, kind, after, limit)?;
-            for r in &rows {
-                f(r)?;
-            }
-            match rows.last() {
-                Some(last) if kind != TextKind::Note && rows.len() as u32 == BATCH => after = last.rid,
-                _ => break,
-            }
+    let mut after = 0;
+    loop {
+        let limit = if kind == TextKind::Note { u32::MAX } else { BATCH };
+        let rows = txn.texts_containing(&scan, kind, after, limit)?;
+        for r in &rows {
+            f(r)?;
+        }
+        match rows.last() {
+            Some(last) if kind != TextKind::Note && rows.len() as u32 == BATCH => after = last.rid,
+            _ => return Ok(()),
         }
     }
-    Ok(())
+}
+
+/// Whether a message came with this name. Somebody who never said anything worth keeping is no entity yet.
+fn told(txn: &dyn ReadTxn, name: &str) -> Result<bool, ApiError> {
+    let mut found = false;
+    if let Some(name) = person_name(name) {
+        let key = name_key(&name);
+        scan(txn, &[name], TextKind::Message, |r| {
+            found |= r.extra.as_deref().is_some_and(|x| name_key(x) == key);
+            Ok(())
+        })?;
+    }
+    Ok(found)
 }
 
 /// What forgetting the person would change (a dry run, and the first counts of the job).
-fn count(txn: &dyn ReadTxn, root: NodeRid, group: &PersonGroup) -> Result<(Counts, Vec<u64>), ApiError> {
+fn count(txn: &dyn ReadTxn, root: NodeRid, group: &PersonGroup, now: Millis) -> Result<(Counts, Vec<u64>), ApiError> {
     let forms = group.forms.as_slice();
     let spans = txn.spans_of(root)?;
     let mut by: [HashSet<u64>; 3] = Default::default();
@@ -78,6 +95,10 @@ fn count(txn: &dyn ReadTxn, root: NodeRid, group: &PersonGroup) -> Result<(Count
         }
         Ok(())
     })?;
+    // Vectors of what they said hold the name even where the words do not.
+    for rid in &group.rids {
+        rewritten.extend(said(txn, *rid, now)?.iter().map(|m| m.0));
+    }
     c.reembedded = rewritten.len() as u32;
     Ok((c, matched_messages))
 }
@@ -115,7 +136,9 @@ struct Begin {
     attribution: Option<String>,
     credential: String,
     now: Millis,
+    /// Of the placeholder, and of the person if they are no entity yet.
     node_id: Uuid,
+    person_id: Uuid,
     agent: String,
 }
 
@@ -127,6 +150,10 @@ struct Plan {
     seq: u64,
     label: String,
     queued: bool,
+}
+
+fn forgotten_so_far(txn: &dyn ReadTxn) -> Result<u64, ApiError> {
+    Ok(txn.meta_value("forgotten_seq")?.and_then(|v| v.parse().ok()).unwrap_or(0))
 }
 
 fn plan(txn: &dyn ReadTxn, b: &Begin) -> Result<Plan, ApiError> {
@@ -155,8 +182,8 @@ fn plan(txn: &dyn ReadTxn, b: &Begin) -> Result<Plan, ApiError> {
             }
         }
     }
-    let (counts, messages) = count(txn, node.rid, &group)?;
-    let seq = txn.meta_value("forgotten_seq")?.and_then(|v| v.parse().ok()).unwrap_or(0);
+    let (counts, messages) = count(txn, node.rid, &group, b.now)?;
+    let seq = forgotten_so_far(txn)?;
     Ok(Plan {
         node: node.rid,
         group,
@@ -169,6 +196,16 @@ fn plan(txn: &dyn ReadTxn, b: &Begin) -> Result<Plan, ApiError> {
 }
 
 fn preview(txn: &dyn ReadTxn, b: &Begin) -> Result<PersonForgotten, ApiError> {
+    if matches!(resolve(txn, &b.person)?, Resolved::NotFound) && told(txn, &b.person)? {
+        let group = PersonGroup {
+            rids: vec![],
+            forms: vec![b.person.clone()],
+            identities: vec![],
+            aliases: 0,
+        };
+        let (counts, _) = count(txn, NodeRid(0), &group, b.now)?;
+        return Ok(wire(&b.agent, &label_of(forgotten_so_far(txn)?), "", "queued", counts));
+    }
     let p = plan(txn, b)?;
     Ok(wire(&b.agent, &p.label, "", "queued", p.counts))
 }
@@ -182,7 +219,13 @@ fn begin(txn: &mut dyn WriteTxn, b: Begin) -> Result<Done, ApiError> {
         seq: n,
         label,
         queued,
-    } = plan(txn, &b)?;
+    } = {
+        // The job finds what it has to clean through the person's node.
+        if matches!(resolve(txn, &b.person)?, Resolved::NotFound) && told(txn, &b.person)? {
+            by_name(txn, &b.person, b.person_id, b.now)?;
+        }
+        plan(txn, &b)?
+    };
     if queued {
         let out = wire(&b.agent, &label, "", "queued", counts);
         return Ok(Done {
@@ -305,6 +348,7 @@ pub fn request(ctx: &mut Ctx, p: ForgetPerson, reason: &str) -> Result<Output, A
             credential: ctx.caller.credential.clone(),
             now: ctx.now,
             node_id: if dry { Uuid([0; 16]) } else { ctx.engine.ids.uuid_v7(ctx.now) },
+            person_id: if dry { Uuid([0; 16]) } else { ctx.engine.ids.uuid_v7(ctx.now) },
             agent: agent.clone(),
         };
         // A rolled-back savepoint still commits a writer batch and advances the

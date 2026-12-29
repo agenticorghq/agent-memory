@@ -23,6 +23,9 @@ const OPENING_QUOTES: [char; 5] = ['"', '“', '«', '„', '\''];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sentence {
     pub turn: u32,
+    /// `user` or `assistant`: what the curator is told about who speaks. It learned to read with these.
+    pub role: String,
+    /// Tells the speakers apart, for nobody to read.
     pub speaker: String,
     pub text: String,
 }
@@ -40,7 +43,7 @@ pub struct Quote {
 /// Splits a turn after `.`, `!`, `?` or `…` and a space, and at line ends. A full stop does not split
 /// after an initial, a short title (`Dr.`) or the number of a list item. A colon splits before a quote:
 /// from there on somebody else may be speaking.
-pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
+pub fn sentences(turn: u32, role: &str, speaker: &str, text: &str) -> Vec<Sentence> {
     let mut out = Vec::new();
     for line in text.lines() {
         let mut start = 0;
@@ -49,6 +52,7 @@ pub fn sentences(turn: u32, speaker: &str, text: &str) -> Vec<Sentence> {
             if part.chars().any(char::is_alphanumeric) && part.chars().count() <= MAX_SENTENCE_CHARS {
                 out.push(Sentence {
                     turn,
+                    role: role.into(),
                     speaker: speaker.into(),
                     text: part.into(),
                 });
@@ -89,7 +93,7 @@ pub fn said(sentences: &[Sentence]) -> Vec<Said<'_>> {
     sentences
         .iter()
         .map(|s| Said {
-            speaker: &s.speaker,
+            speaker: &s.role,
             text: &s.text,
         })
         .collect()
@@ -153,7 +157,7 @@ mod tests {
     use super::*;
 
     fn split(text: &str) -> Vec<String> {
-        sentences(1, "user", text).into_iter().map(|s| s.text).collect()
+        sentences(1, "user", "user", text).into_iter().map(|s| s.text).collect()
     }
 
     /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans, `"` quoted.
@@ -161,7 +165,7 @@ mod tests {
         let (mut said, mut readings) = (vec![], vec![]);
         for (turn, parts) in turns.iter().enumerate() {
             for (marks, text) in *parts {
-                said.extend(sentences(turn as u32, "user", text));
+                said.extend(sentences(turn as u32, "user", "user", text));
                 readings.push(Reading {
                     keep: marks.contains('+'),
                     leans: marks.contains('<'),

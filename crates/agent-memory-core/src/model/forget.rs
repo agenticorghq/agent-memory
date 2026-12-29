@@ -32,7 +32,7 @@ pub enum TextKind {
     Gist = 1,
     /// A memory's detail.
     Detail = 2,
-    /// An episode message.
+    /// An episode message (and the name of who said it).
     Message = 3,
     /// A committed note (`rid` is the notes scope, `key` its section).
     Note = 4,
@@ -78,7 +78,7 @@ pub struct TextRow {
     /// A note's section; empty for every other kind.
     pub key: String,
     pub text: String,
-    /// A gist's `search_extra`, which names entities for the lexical index.
+    /// A gist's `search_extra`, which names entities for the lexical index, or the name of who said a message.
     pub extra: Option<String>,
 }
 

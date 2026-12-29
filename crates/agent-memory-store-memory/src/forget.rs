@@ -102,8 +102,9 @@ pub(crate) fn texts_containing(st: &State, forms: &[String], kind: TextKind, aft
             for (ep, (_, msgs)) in &st.episodes {
                 for m in msgs {
                     let rid = msg_rid(*ep, m.seq);
-                    if rid > after && has(&m.text, &forms) {
-                        out.push(row(rid, "", &m.text, None));
+                    let name = m.name.as_deref();
+                    if rid > after && (has(&m.text, &forms) || name.is_some_and(|n| has(n, &forms))) {
+                        out.push(row(rid, "", &m.text, name));
                     }
                 }
             }
@@ -201,6 +202,9 @@ impl Txn<'_> {
                     if let Some(m) = e.1.iter_mut().find(|m| m.seq == seq) {
                         self.invalidate_message_history(ep, seq);
                         m.text = w.text.clone();
+                        if w.extra.is_some() {
+                            m.name = w.extra.clone();
+                        }
                         self.log(|st| st.set_episode(ep, Some(e)));
                         n += 1;
                     }
