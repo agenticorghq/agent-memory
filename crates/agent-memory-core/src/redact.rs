@@ -250,7 +250,7 @@ fn urls(line: &str, r: &mut Vec<(usize, usize)>) {
                     let name = line[p..p + eq].to_ascii_lowercase();
                     if SECRET_PARAMS.contains(&name.as_str()) {
                         let vs = p + eq + 1;
-                        if pe > vs && !is_harmless_value(&line[vs..pe], false) {
+                        if pe > vs && !is_harmless_value(&name, &line[vs..pe], false) {
                             r.push((vs, pe));
                         }
                     }
@@ -265,12 +265,15 @@ fn urls(line: &str, r: &mut Vec<(usize, usize)>) {
     }
 }
 
-fn sensitive_key(key: &str) -> bool {
-    let k: String = key
-        .chars()
+fn normalize_key(key: &str) -> String {
+    key.chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .map(|c| c.to_ascii_lowercase())
-        .collect();
+        .collect()
+}
+
+fn sensitive_key(key: &str) -> bool {
+    let k = normalize_key(key);
     const EXACT: &[&str] = &[
         "password",
         "passwd",
@@ -291,8 +294,80 @@ fn sensitive_key(key: &str) -> bool {
         "cookie",
         "setcookie",
         "sessionid",
+        "pin",
+        "pincode",
+        "passcode",
+        "authcode",
+        "secretcode",
+        "accesscode",
+        "securitycode",
+        "verificationcode",
+        "mfacode",
+        "otpcode",
     ];
-    const SUFFIX: &[&str] = &["token", "secret", "apikey", "password", "privatekey", "signature"];
+    const SUFFIX: &[&str] = &[
+        "token",
+        "secret",
+        "apikey",
+        "password",
+        "passwd",
+        "passphrase",
+        "privatekey",
+        "signature",
+        "pincode",
+        "passcode",
+        "authcode",
+        "secretcode",
+        "accesscode",
+        "securitycode",
+        "verificationcode",
+        "mfacode",
+        "otpcode",
+    ];
+    !k.is_empty() && (EXACT.contains(&k.as_str()) || SUFFIX.iter().any(|s| k.ends_with(s)))
+}
+
+/// Keys that directly hold a human-chosen password, PIN, code, or secret value. Even a plain word
+/// or short number on these keys (e.g. `password: default`, `pin: 1234`, `secret: 42`) stays
+/// redacted; only an unquoted nullish literal or `[REDACTED]` is left unchanged.
+fn strict_secret_key(key: &str) -> bool {
+    let k = normalize_key(key);
+    const EXACT: &[&str] = &[
+        "password",
+        "passwd",
+        "pwd",
+        "passphrase",
+        "secret",
+        "secretkey",
+        "privatekey",
+        "clientsecret",
+        "pin",
+        "pincode",
+        "passcode",
+        "authcode",
+        "secretcode",
+        "accesscode",
+        "securitycode",
+        "verificationcode",
+        "mfacode",
+        "otpcode",
+    ];
+    const SUFFIX: &[&str] = &[
+        "password",
+        "passwd",
+        "passphrase",
+        "secret",
+        "privatekey",
+        "pincode",
+        "passcode",
+        "authcode",
+        "secretcode",
+        "accesscode",
+        "securitycode",
+        "verificationcode",
+        "mfacode",
+        "otpcode",
+    ];
     !k.is_empty() && (EXACT.contains(&k.as_str()) || SUFFIX.iter().any(|s| k.ends_with(s)))
 }
 
@@ -347,7 +422,7 @@ fn key_values(line: &str, r: &mut Vec<(usize, usize)>) {
                 .unwrap_or(b.len());
             (j, end)
         };
-        if ve > vs && (header || !is_harmless_value(&line[vs..ve], quoted)) {
+        if ve > vs && (header || !is_harmless_value(key, &line[vs..ve], quoted)) {
             r.push((vs, ve));
         }
         i = ve.max(i);
@@ -356,13 +431,19 @@ fn key_values(line: &str, r: &mut Vec<(usize, usize)>) {
 
 /// Values that cannot be a secret when attached to a sensitive-looking key (e.g. `refreshToken:true`
 /// or `apiKey: null`). Strict by default: anything outside this closed set is redacted.
-fn is_harmless_value(raw: &str, quoted: bool) -> bool {
+fn is_harmless_value(key: &str, raw: &str, quoted: bool) -> bool {
     if raw.is_empty() {
         return true;
     }
     let v = if quoted { raw } else { raw.strip_suffix('.').unwrap_or(raw) };
     if v.is_empty() {
         return false;
+    }
+    if v.eq_ignore_ascii_case(MARK) {
+        return true;
+    }
+    if strict_secret_key(key) {
+        return !quoted && matches!(v.to_ascii_lowercase().as_str(), "null" | "nil" | "undefined");
     }
     if is_small_number(v) {
         return true;
@@ -404,7 +485,6 @@ fn is_harmless_value(raw: &str, quoted: bool) -> bool {
         "integer",
         "object",
         "array",
-        "[redacted]",
     ];
     SAFE_WORDS.iter().any(|w| v.eq_ignore_ascii_case(w))
 }
@@ -663,12 +743,13 @@ mod tests {
             "Set refreshToken:true.",
             "{\"refreshToken\": true, \"apiKey\": false, \"secret\": null}",
             "{\"refreshToken\": \"true\", \"auth\": \"enabled\"}",
-            "token: enabled, password: required, session_id: none",
+            "token: enabled, auth: required, session_id: none",
             "refreshToken=false; access_token=null; auth=auto",
             "refreshToken: 3600, token: 0, auth: 1, timeout_token: 86400",
             "token: -1, retry_token: 0.5",
             "type Config = { refreshToken: boolean, apiKey: string };",
             "https://example.com/auth?token=true&b=1",
+            "status_code: 200, exit_code: 0, code: 404",
             "already password: [REDACTED] stays",
         ] {
             let r = redact(t);
@@ -690,6 +771,19 @@ mod tests {
             ("password: true!", "password: [REDACTED]"),
             ("password: \"true.\"", "password: \"[REDACTED]\""),
             ("password: sunshine", "password: [REDACTED]"),
+            ("password: true", "password: [REDACTED]"),
+            ("password: default", "password: [REDACTED]"),
+            ("password: 1234", "password: [REDACTED]"),
+            ("password: \"null\"", "password: \"[REDACTED]\""),
+            ("secret: 42", "secret: [REDACTED]"),
+            ("secret: active", "secret: [REDACTED]"),
+            ("pin: 1234", "pin: [REDACTED]"),
+            ("passcode: 5678", "passcode: [REDACTED]"),
+            ("auth_code: 9012", "auth_code: [REDACTED]"),
+            (
+                "https://example.com/login?password=1234&secret=true",
+                "https://example.com/login?password=[REDACTED]&secret=[REDACTED]",
+            ),
             ("token: 482910", "token: [REDACTED]"),
             ("password: 0123", "password: [REDACTED]"),
             ("token: 1234567890", "token: [REDACTED]"),
