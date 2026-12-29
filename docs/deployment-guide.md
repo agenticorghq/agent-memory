@@ -82,33 +82,34 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 ### 2.3 Start the server, install models, and restart
 
-`agent-memoryd model install` sends an admin request to the **running** daemon, which verifies every file's size and `blake3` hash before placing it in `<data_root>/models/<blake3>`. Start the daemon first (use `--download manual` if you are installing the embedder from the `.tar` offline):
+`agent-memoryd model install` sends an admin request to the **running** daemon, which verifies every file's size and `blake3` hash before placing it in `<data_root>/models/<blake3>`. Because `--from` is resolved by the **daemon** (not the CLI), always pass an absolute path readable by the daemon process. Start the daemon first (use `--download manual` if you are installing the embedder from the `.tar` offline):
 
 ```sh
 # 1. Start the daemon for initial model installation (in another terminal, or temporarily in the background)
 agent-memoryd serve --download manual &
 DAEMON_PID=$!
+sleep 1   # wait for the local socket to bind
 
 # 2. Install the embedder (skip if using --download auto from Hugging Face)
 agent-memoryd model install --name granite-embedding-97m-multilingual-r2 \
-  --from ./granite-embedding-97m-multilingual-r2.tar
+  --from "$PWD/granite-embedding-97m-multilingual-r2.tar"
 
 # 3. Install the verifier (checks which memories answer a question, and finds outdated facts & conflicts):
 #    - `verifier-v5-multilingual` (229 MB tar, recommended): English, Spanish, Portuguese and other languages
 #    - `verifier-v5` (68 MB tar): English only, when disk/RAM is tight
 #    Both are Apache 2.0 (see docs/plans/v2.2-open-checkers.md).
 agent-memoryd model install --name verifier-v5-multilingual \
-  --from ./verifier-v5-multilingual.tar
+  --from "$PWD/verifier-v5-multilingual.tar"
 
 # 4. Optional, with `verify_on_read = true`: `verifier-deep-v1` (24 MB tar) reads the best memories again
 #    before Recall answers with them, cutting wrong answers on unanswerable questions. It shares the embedder's
 #    word vectors and turns on automatically once installed.
 agent-memoryd model install --name verifier-deep-v1 \
-  --from ./verifier-deep-v1.tar
+  --from "$PWD/verifier-deep-v1.tar"
 
 # 5. Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab)
 agent-memoryd model install --name curator-0.5b-v3-q8 \
-  --from ./curator-0.5b-v3-q8.tar
+  --from "$PWD/curator-0.5b-v3-q8.tar"
 
 # 6. Verify all installed models and stop the bootstrap daemon before writing config.toml
 agent-memoryd model list
@@ -323,11 +324,11 @@ agent-memoryd maintain backup --agent-id <agent_id>
 agent-memoryd maintain backup --all
 ```
 
-Each snapshot is written (`0600`) to `<data_root>/backups/<agent_id>-<timestamp_ms>.db`. Copy those files to off-host storage on your backup schedule.
+Each snapshot is written to `<data_root>/backups/<agent_id>-<timestamp_ms>.db` under the `0700` `<data_root>` directory. Keep restricted permissions (`0600`) when copying snapshot files to off-host storage on your backup schedule.
 
 **Restore an agent from a SQLite backup:**
 1. Stop `agent-memoryd`.
-2. Find the agent's store folder under `<data_root>/agents/` (named `<handle>--<hash>/memory.db`).
+2. Find the agent's store folder under `<data_root>/agents/` (named `<name-slug>--<hash>/memory.db`, where `<hash>` is the first 12 hex characters of `blake3(agent_id)`).
 3. Replace `memory.db` with the backup `.db` file and remove any stale `memory.db-wal` and `memory.db-shm` files beside it:
    ```sh
    cp <data_root>/backups/<agent_id>-<timestamp>.db <data_root>/agents/<agent_dir>/memory.db
@@ -337,14 +338,14 @@ Each snapshot is written (`0600`) to `<data_root>/backups/<agent_id>-<timestamp_
 
 ### 4.2 Portable bank export & import (verified by `blake3`)
 
-Export an agent's bank as a self-checking `agent-memory-export/1` JSONL stream (status prints to `stderr`, data and `blake3` footer go to `stdout`):
+Export an agent's bank as a self-checking `agent-memory-export/1` JSONL stream (`--out` writes a `0600` file directly; without `--out`, data and the `blake3` footer go to `stdout` and status prints to `stderr`). Because `agent import --path` is resolved by the **daemon** on the server side, pass an absolute server-local path; to import onto another server, copy the file to that server first or upload it with `agent-memoryd agent upload` and pass `--upload <id>`:
 
 ```sh
 # Export active + historical memories (add --episodes --vectors --events to include raw episodes/vectors)
-agent-memoryd agent export <agent_id> > agent-backup.export
+agent-memoryd agent export <agent_id> --out "$PWD/agent-backup.export"
 
-# Restore into a new bank (non-destructive clone, or import onto another server)
-agent-memoryd agent import --path agent-backup.export --as-agent <new_agent_id>
+# Restore into a new bank on the same server (non-destructive clone)
+agent-memoryd agent import --path "$PWD/agent-backup.export" --as-agent <new_agent_id>
 ```
 
 ### 4.3 Full server cold backup (data root + keys & config)
