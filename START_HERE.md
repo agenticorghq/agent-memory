@@ -33,7 +33,7 @@
   once are no longer refused ([numbers](crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)).
 - **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
   out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same.
-  A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-quarter-of-the-price) takes 0.9 s instead of 3.1. **Still open:** 8 clients at once on 1M
+  A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. **Still open:** 8 clients at once on 1M
   memories (40 of 95 unchecked), and reading long conversations, which is most of a busy agent's bill.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal

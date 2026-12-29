@@ -63,6 +63,7 @@ pub(super) fn tile_for(outputs: usize) -> usize {
 /// - `F32`: `[outputs / tile_n, depth, tile_n]` of `f32`.
 /// - `Int8`: four weights per `u32` word (see [`super::int8`]).
 /// - `Int16`: two weights per `u32` word (see [`super::pairs`]).
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) enum PackedWeight {
     Int8(Int8Weight),
     Int16(Int16Weight),

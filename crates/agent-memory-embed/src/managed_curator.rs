@@ -22,7 +22,7 @@ pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
 /// - When `unload_after > 0` (default 15 minutes): validates model files at startup without
 ///   allocating weights (`state() == "unloaded"`), loads single-flight on first `reconcile()`,
 ///   and releases weights back to the OS once idle with zero in-flight calls.
-/// - When `unload_after == 0`: eagerly loads weights at startup and keeps them permanently warm.
+/// - When `unload_after == 0`: eagerly loads the weights that every conversation needs at startup and keeps them permanently warm.
 pub struct ManagedCurator {
     model: IdleModel<dyn MemoryCurator>,
 }
@@ -122,7 +122,9 @@ impl MemoryCurator for ManagedCurator {
 
     fn warm(&self) {
         // A failed load is reported by the call that needs the model.
-        let _ = self.model.acquire();
+        if let Ok(model) = self.model.acquire() {
+            model.warm();
+        }
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {

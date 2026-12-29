@@ -78,9 +78,9 @@ struct Run {
     kv: KvCache,
 }
 
-/// What the first load of a model finds out and the later ones need not, as long as its file stays the same.
+/// What the first load of a model finds out and the later ones need not, as long as its two files stay the same.
 #[derive(Default)]
-pub(crate) struct Kept(Mutex<Option<(Stamp, blake3::Hash, KvCache)>>);
+pub(crate) struct Kept(Mutex<Option<([Stamp; 2], blake3::Hash, KvCache)>>);
 
 /// Pure-Rust CPU local SLM implementing [`MemoryCurator`] with system-prompt KV prefix caching.
 pub struct LocalSlmCurator {
@@ -115,7 +115,8 @@ impl LocalSlmCurator {
     /// As [`Self::load`]. The threads that work in the background call `yields` first.
     pub(crate) fn load_with(dir: &Path, max_new_tokens: usize, threads: usize, yields: fn(), kept: &Kept) -> Result<Self, EmbedError> {
         let gguf = find_gguf(dir)?;
-        let stamp = stamp(&gguf).map_err(|e| ce("gguf", e))?;
+        let words = stamp(&dir.join("tokenizer.json")).map_err(|e| ce("tokenizer.json", e))?;
+        let stamps = [stamp(&gguf).map_err(|e| ce("gguf", e))?, words];
         let tokenizer = read_tokenizer(dir)?;
         let threads = |name: &'static str, on_start: fn()| {
             rayon::ThreadPoolBuilder::new()
@@ -140,13 +141,15 @@ impl LocalSlmCurator {
             }
         }
 
+        // Every conversation needs these. A file that can't be read is found out here, where the load is tried again.
+        quiet.install(|| model.prepare(readout::LAYERS)).map_err(|e| ce("gguf load", e))?;
         let mut kept = kept.0.lock().unwrap_or_else(|e| e.into_inner());
         let (hash, reader_kv) = match &*kept {
-            Some((of, hash, kv)) if *of == stamp => (*hash, kv.clone()),
+            Some((of, hash, kv)) if *of == stamps => (*hash, kv.clone()),
             _ => {
                 let kv = prefix(&model, &tokenizer, &quiet, readout::SYSTEM, readout::LAYERS)?;
                 let hash = quiet.install(|| hash_file(&gguf)).map_err(|e| ce("hash", e))?;
-                *kept = Some((stamp, hash, kv.clone()));
+                *kept = Some((stamps, hash, kv.clone()));
                 (hash, kv)
             }
         };
@@ -512,6 +515,11 @@ impl MemoryCurator for LocalSlmCurator {
 
     fn outdated(&self, said: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
         self.odds_outdated(said, older).map_err(|e| e.to_string())
+    }
+
+    fn warm(&self) {
+        // The call that needs it reports the error.
+        let _ = self.system_kv();
     }
 
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {

@@ -1,11 +1,12 @@
 //! The weights of a GGUF file, read when they are needed: a matrix straight into the form it is multiplied in, and
-//! the token table row by row.
+//! the token table row by row. Several threads may read at once: each says where, and none moves a common cursor.
 
 use std::fs::File;
 use std::io::BufReader;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 
+use candle_core::quantized::ggml_file::qtensor_from_ggml;
 use candle_core::quantized::{gguf_file, GgmlDType, QTensor};
 use candle_core::{bail, Device, Error, Result, Tensor};
 
@@ -32,11 +33,27 @@ impl Gguf {
     }
 
     pub(crate) fn tensor(&self, name: &str) -> Result<QTensor> {
-        self.content.tensor(&mut &self.file, name, &Device::Cpu)
+        let Some(info) = self.content.tensor_infos.get(name) else {
+            bail!("no tensor {name}");
+        };
+        let (kind, mut raw) = (info.ggml_dtype, vec![]);
+        let bytes = info.shape.elem_count() / kind.block_size() * kind.type_size();
+        self.read(self.content.tensor_data_offset + info.offset, bytes, &mut raw)?;
+        qtensor_from_ggml(kind, &raw, info.shape.dims().to_vec(), &Device::Cpu)
     }
 
     pub(crate) fn floats(&self, name: &str) -> Result<Tensor> {
         self.tensor(name)?.dequantize(&Device::Cpu)
+    }
+
+    /// Fills `raw` with `bytes` of the file from `start` on.
+    fn read(&self, start: u64, bytes: usize, raw: &mut Vec<u8>) -> Result<()> {
+        let size = self.file.metadata()?.len();
+        if start.saturating_add(bytes as u64) > size {
+            bail!("{bytes} bytes from {start} in a file of {size}");
+        }
+        raw.resize(bytes, 0);
+        Ok(self.file.read_exact_at(raw, start)?)
     }
 
     /// Where a matrix of Q8_0 begins, and its rows and columns. `None` for any other tensor.
@@ -53,16 +70,15 @@ impl Gguf {
             return Ok(None);
         };
         let row_bytes = depth / BLOCK * BLOCK_BYTES;
-        raw.resize(outputs * row_bytes, 0);
-        self.file.read_exact_at(raw, start)?;
+        self.read(start, outputs * row_bytes, raw)?;
         let weight = PackedWeight::int8(outputs, depth, |o, row| floats(&raw[o * row_bytes..(o + 1) * row_bytes], row));
         Ok(Some(weight))
     }
 
-    /// The rows `ids` of a matrix, `[ids, columns]`.
-    pub(crate) fn rows(&self, name: &str, ids: &[u32]) -> Result<Tensor> {
+    /// The rows `ids` of a matrix of Q8_0, `[ids, columns]`. `None` for any other tensor.
+    pub(crate) fn rows(&self, name: &str, ids: &[u32]) -> Result<Option<Tensor>> {
         let Some((start, rows, columns)) = self.blocks(name) else {
-            return self.floats(name)?.index_select(&Tensor::new(ids, &Device::Cpu)?, 0);
+            return Ok(None);
         };
         let mut raw = vec![0u8; columns / BLOCK * BLOCK_BYTES];
         let mut out = vec![0.0f32; ids.len() * columns];
@@ -74,13 +90,13 @@ impl Gguf {
             self.file.read_exact_at(&mut raw, at).map_err(Error::from)?;
             floats(&raw, row);
         }
-        Tensor::from_vec(out, (ids.len(), columns), &Device::Cpu)
+        Tensor::from_vec(out, (ids.len(), columns), &Device::Cpu).map(Some)
     }
 }
 
 /// The weights in `blocks` of Q8_0.
 fn floats(blocks: &[u8], row: &mut [f32]) {
-    for (block, out) in blocks.chunks_exact(BLOCK_BYTES).zip(row.chunks_exact_mut(BLOCK)) {
+    for (block, out) in blocks.as_chunks::<BLOCK_BYTES>().0.iter().zip(row.as_chunks_mut::<BLOCK>().0) {
         let (scale, weights) = block.split_at(2);
         let scale = half(u16::from_le_bytes([scale[0], scale[1]]));
         for (o, w) in out.iter_mut().zip(weights) {
@@ -129,7 +145,7 @@ mod tests {
 
     /// Every way to read a matrix gives what candle reads.
     #[test]
-    fn rows_are_what_candle_reads() {
+    fn a_matrix_is_what_candle_reads() {
         let (rows, columns) = (64, 96);
         let values: Vec<f32> = (0..rows * columns)
             .map(|i| (i as f32 * 0.7).sin() / (i / columns + 1) as f32)
@@ -141,11 +157,24 @@ mod tests {
             gguf_file::write(&mut File::create(&path).unwrap(), &[], &[("first", &tensor), ("w", &tensor)]).unwrap();
             let gguf = Gguf::open(&path).unwrap();
             let all: Vec<Vec<f32>> = tensor.dequantize(&Device::Cpu).unwrap().to_vec2().unwrap();
-            let some = gguf.rows("w", &[3, 63, 3, 0]).unwrap().to_vec2::<f32>().unwrap();
+            assert_eq!(gguf.floats("w").unwrap().to_vec2::<f32>().unwrap(), all);
+            let some = gguf.rows("w", &[3, 63, 3, 0]).unwrap();
+            let packed = gguf.packed("w", &mut vec![]).unwrap();
+            if dtype == GgmlDType::F32 {
+                assert!(some.is_none() && packed.is_none());
+                continue;
+            }
+            let some = some.unwrap().to_vec2::<f32>().unwrap();
             assert_eq!(some, [&all[3][..], &all[63], &all[3], &all[0]]);
             assert!(gguf.rows("w", &[64]).is_err());
-            assert_eq!(gguf.floats("w").unwrap().to_vec2::<f32>().unwrap(), all);
+            assert_eq!(packed.is_some(), PackedWeight::fits_integers(rows));
+            if let Some(packed) = packed {
+                assert!(packed == PackedWeight::from_f32_rows_int8(&all.concat(), rows, columns));
+            }
         }
+        let whole = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &whole[..whole.len() - 1]).unwrap();
+        assert!(Gguf::open(&path).unwrap().tensor("w").is_err(), "cut off");
         std::fs::remove_file(path).unwrap();
     }
 }

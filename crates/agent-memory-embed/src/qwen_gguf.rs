@@ -226,6 +226,9 @@ impl Adapter {
 pub struct QwenGguf {
     cfg: QwenConfig,
     gguf: Gguf,
+    /// The table of all tokens. Reading needs it only when single rows can't be read from the file.
+    tokens: OnceLock<QMatMul>,
+    /// `None` until something is written, and always when the table of all tokens does that work too.
     lm_head: OnceLock<QMatMul>,
     layers: Vec<OnceLock<Layer>>,
     final_norm: Tensor,
@@ -301,6 +304,7 @@ impl QwenGguf {
         let max_seq = max_seq.min(cfg.max_position_embeddings).max(256);
         let (cos, sin) = precompute_rope(max_seq, cfg.head_dim(), cfg.rope_theta)?;
         Ok(Self {
+            tokens: OnceLock::new(),
             lm_head: OnceLock::new(),
             layers: (0..cfg.num_hidden_layers).map(|_| OnceLock::new()).collect(),
             final_norm: gguf.floats("model.norm.weight")?,
@@ -324,11 +328,25 @@ impl QwenGguf {
     /// `cache`, and returns the next-token logits `[vocab_size]` on CPU.
     pub fn forward(&self, tokens: &[u32], cache: &mut KvCache) -> Result<Tensor> {
         let state = self.state(tokens, cache)?;
-        let head = once(&self.lm_head, || {
-            let own = "lm_head.weight";
-            QMatMul::from_qtensor(self.gguf.tensor(if self.gguf.has(own) { own } else { TOKENS })?)
-        })?;
+        let own = "lm_head.weight";
+        let head = if self.gguf.has(own) {
+            once(&self.lm_head, || QMatMul::from_qtensor(self.gguf.tensor(own)?))?
+        } else {
+            self.tokens()?
+        };
         head.forward(&state)?.squeeze(0)?.squeeze(0)
+    }
+
+    fn tokens(&self) -> Result<&QMatMul> {
+        once(&self.tokens, || QMatMul::from_qtensor(self.gguf.tensor(TOKENS)?))
+    }
+
+    /// Reads the first `layers` layers from the file now, and not when they are first used.
+    pub(crate) fn prepare(&self, layers: usize) -> Result<()> {
+        for (i, layer) in self.layers.iter().take(layers).enumerate() {
+            once(layer, || Layer::load(&self.gguf, i))?;
+        }
+        Ok(())
     }
 
     /// As [`Self::forward`], but returns the normed state of the last token, `[1, 1, hidden]`.
@@ -378,7 +396,11 @@ impl QwenGguf {
         }
         let tokens: Vec<u32> = parts.iter().flat_map(|p| p.tokens).copied().collect();
         // `[tokens, hidden]` -> `[1, tokens, hidden]`
-        let mut h = self.gguf.rows(TOKENS, &tokens)?.unsqueeze(0)?;
+        let rows = match self.gguf.rows(TOKENS, &tokens)? {
+            Some(rows) => rows,
+            None => self.tokens()?.embedding(&Tensor::new(tokens, &Device::Cpu)?)?,
+        };
+        let mut h = rows.unsqueeze(0)?;
 
         for (idx, layer) in self.layers.iter().take(layers).enumerate() {
             let layer = once(layer, || Layer::load(&self.gguf, idx))?;

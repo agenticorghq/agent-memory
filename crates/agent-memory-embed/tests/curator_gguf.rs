@@ -106,7 +106,14 @@ fn a_reloaded_curator_reads_the_same() {
     let first = read();
     assert!(first.0.is_some() && first.1.is_some());
     assert!(curator.unload_if_idle_for(Duration::from_nanos(1)));
-    assert_eq!(read(), first);
+    // At first four threads want the same layers, and one also those that only writing needs.
+    std::thread::scope(|s| {
+        s.spawn(|| curator.warm());
+        let again: Vec<_> = (0..3).map(|_| s.spawn(read)).collect();
+        for r in again {
+            assert_eq!(r.join().unwrap(), first);
+        }
+    });
     assert_eq!(curator.loads(), 2);
 }
 

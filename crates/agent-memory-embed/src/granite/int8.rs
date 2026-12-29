@@ -19,6 +19,7 @@ const BYTE: u32 = 0x007F_8000;
 const ONE: u32 = 0x3F80_0000;
 const BIAS: f32 = 1.5;
 
+#[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Int8Weight {
     data: Vec<u32>,
     scale: Vec<f32>,

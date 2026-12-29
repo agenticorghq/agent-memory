@@ -36,7 +36,7 @@ What stands out:
    the conversation too](v2.2-really-forget.md) none of the 8 shows after a year, neither in a memory nor in an excerpt (first year lived again, nothing else worse).
 5. **The store loses next to nothing:** of 590 plain facts and instructions that are true, 2 were never learned and none was closed wrongly. Recall still found nothing for 14 of 370 questions.
 6. **Recall, saving and learning cost the same at every age, and most of a day is loading.** Loading the curator takes 5 to 6 s of processor time, for each of two conversations a day, against 1.4 s for learning from a short one: about 60 % of the day.
-   Since then [loading takes a quarter of that](v2.2-running-cost.md#the-model-that-learns-loads-for-a-quarter-of-the-price), and a working day a little over half.
+   Since then [loading takes a third of that](v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price), and a working day a little over half.
    Upkeep in the background grows from 0.4 to 1.8 s a day, and the disk to 34 MiB.
 7. **Clutter grows:** 552 current memories repeat another one, and 1,652 pairs are marked as a conflict, for 590 known facts.
 
