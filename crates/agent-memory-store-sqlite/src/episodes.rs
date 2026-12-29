@@ -146,6 +146,15 @@ pub fn linked_messages_of(c: &Connection, memories: &[MemRid]) -> Result<Vec<Evi
     Ok(out)
 }
 
+pub fn message_rows(c: &Connection, episode: EpisodeRid) -> Result<Vec<(u32, u64)>, StoreError> {
+    c.prepare_cached("SELECT seq, rid FROM episode_messages WHERE episode_rid = ? ORDER BY seq")
+        .and_then(|mut st| {
+            st.query_map([episode.0 as i64], |r| Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u64)))?
+                .collect()
+        })
+        .map_err(|e| err("message_rows", e))
+}
+
 pub fn memories_from_messages(c: &Connection, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
     let mut memories = std::collections::BTreeSet::new();
     for (column, ids) in [

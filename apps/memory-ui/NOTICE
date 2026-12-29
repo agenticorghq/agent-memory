@@ -1,0 +1,9 @@
+# Third-Party Notices — Memory Explorer (`apps/memory-ui`)
+
+Memory Explorer bundles the following web fonts via `@fontsource-variable/*` so the built UI loads nothing from external hosts:
+
+- **Schibsted Grotesk** (`@fontsource-variable/schibsted-grotesk`) — SIL Open Font License 1.1 (`OFL-1.1`).
+- **Source Serif 4** (`@fontsource-variable/source-serif-4`) — SIL Open Font License 1.1 (`OFL-1.1`).
+- **Spline Sans Mono** (`@fontsource-variable/spline-sans-mono`) — SIL Open Font License 1.1 (`OFL-1.1`).
+
+The font files remain licensed under the SIL Open Font License 1.1 (`https://openfontlicense.org/`) and are not covered by the Apache 2.0 licence of the surrounding source code.

@@ -403,6 +403,7 @@ pub trait ReadTxn {
     fn episode_by_id(&self, id: &Uuid) -> Result<Option<EpisodeRid>, StoreError>;
     fn evidence_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;   // memory_evidence, by memory
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;   // and by episode
+    fn message_rows(&self, episode: EpisodeRid) -> Result<Vec<(u32, u64)>, StoreError>; // seq and row id, for rewrite_texts
     fn leased_job(&self, job: JobRid) -> Result<Option<Lease>, StoreError>;           // the worker protocol's lease check
     /// The payload stored with a leased job by `set_job_payload` (an extraction claim's ref mapping,
     /// §7.4); `None` once the job was finished, released or claimed again (round 19, audit finding 3).

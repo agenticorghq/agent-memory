@@ -116,10 +116,10 @@ const CURATED: &[Curated] = &[
     Curated {
         cli: "forget",
         purpose: "retract memories that are wrong",
-        use_when: "a memory is wrong or out of date",
+        use_when: "a memory is wrong or out of date. --purge deletes for good, also what was said about it: read its --dry-run first",
         examples: [
             "agent-memory forget m-3f9a1c2b7d",
-            "agent-memory forget m-3f9a1c2b7d m-2d3e4f5a6b --reason \"superseded\"",
+            "agent-memory forget m-3f9a1c2b7d --purge --dry-run",
         ],
     },
     Curated {
