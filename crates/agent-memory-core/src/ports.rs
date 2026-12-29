@@ -317,6 +317,11 @@ impl Relation {
     pub fn covers(&self) -> f32 {
         self.same + self.replaces
     }
+
+    /// How likely they answer it differently, whether or not one says that the answer changed.
+    pub fn disagree(&self) -> f32 {
+        self.replaces + self.conflicts
+    }
 }
 
 /// Local neural semantic verifier (read path, implemented in `agent-memory-embed`).

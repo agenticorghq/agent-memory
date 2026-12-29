@@ -23,8 +23,11 @@
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
   on its middle layers ([results](docs/plans/v2.2-indirect-changes.md)). On 30 sealed conversations 11 of 16 outdated facts are closed (2 before), as many
   true ones are kept, no quoted text becomes a fact (4 of 12 before), and a conversation takes 0.8 s (2.4). Facts that an agent stores itself
-  with `Remember` are put to the curator only with `[curator] check_saved_facts = true` (`T-A796`; `v2.2.0-alpha.3` always does it): that takes 1 to 3 s of processor time for each and closes 46 instead of 39 of 70 outdated facts
+  with `Remember` are put to the curator only with `[curator] check_saved_facts = true`, or if they surely disagree with another one (`T-A796`; `v2.2.0-alpha.3` always does it): that takes 1 to 3 s of processor time for each and closes 46 instead of 39 of 70 outdated facts
   ([numbers](docs/plans/v2.2-indirect-changes.md#facts-that-an-agent-stores-itself)). **A new curator needs new read-outs and a new adapter** ([how](tools/train-keeper/README.md)).
+- **Facts that change again** ([cause, rule, numbers](docs/plans/v2.2-facts-that-change-again.md)): "The server is in Oslo", later "The server is in Turin" was a conflict, and both stayed current. Now the later one wins
+  if the verifier is sure that they disagree and the curator finds it likelier than not that the older one is over: 44 of 64 such pairs close (0 before), and no more true facts on the labelled sets, but 3 more of 80 disputes
+  between two named sources lose a side. What another person said is not closed by this rule. A changed fact that changes once more ("moved to Oslo", then "moved to Turin") mostly still keeps its old value: that needs the next verifier and curator adapter. Not yet in a release.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
