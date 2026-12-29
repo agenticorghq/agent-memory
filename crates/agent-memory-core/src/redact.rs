@@ -16,6 +16,12 @@
 /// The replacement marker.
 pub const MARK: &str = "[REDACTED]";
 
+/// Human- and machine-readable notice attached to a save response when redaction replaced values.
+pub fn notice(redactions: u32) -> String {
+    let noun = if redactions == 1 { "value" } else { "values" };
+    format!("redacted: {redactions} {noun} replaced with {MARK}")
+}
+
 /// The replacement marker for elided inline base64 `data:` URI payloads.
 pub const ELIDED: &str = "[elided]";
 
@@ -243,7 +249,10 @@ fn urls(line: &str, r: &mut Vec<(usize, usize)>) {
                 if let Some(eq) = line[p..pe].find('=') {
                     let name = line[p..p + eq].to_ascii_lowercase();
                     if SECRET_PARAMS.contains(&name.as_str()) {
-                        r.push((p + eq + 1, pe));
+                        let vs = p + eq + 1;
+                        if pe > vs && !is_harmless_value(&line[vs..pe], false) {
+                            r.push((vs, pe));
+                        }
                     }
                 }
                 if pe < end && b[pe] == b'#' {
@@ -320,7 +329,12 @@ fn key_values(line: &str, r: &mut Vec<(usize, usize)>) {
             j += 1;
         }
         let header = matches!(key.to_ascii_lowercase().as_str(), "authorization" | "proxy-authorization");
-        let (vs, ve) = if j < b.len() && (b[j] == b'"' || b[j] == b'\'') {
+        let quoted = j < b.len() && (b[j] == b'"' || b[j] == b'\'');
+        if !quoted && !header && line[j..].starts_with(MARK) {
+            i = j + MARK.len();
+            continue;
+        }
+        let (vs, ve) = if quoted {
             let q = b[j];
             let end = line[j + 1..].find(q as char).map(|e| e + j + 1).unwrap_or(b.len());
             (j + 1, end)
@@ -328,15 +342,96 @@ fn key_values(line: &str, r: &mut Vec<(usize, usize)>) {
             (j, b.len())
         } else {
             let end = line[j..]
-                .find(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '&' | '"' | '\'' | '}' | ')'))
+                .find(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '&' | '"' | '\'' | '}' | ')' | ']' | '`'))
                 .map(|e| e + j)
                 .unwrap_or(b.len());
             (j, end)
         };
-        if ve > vs {
+        if ve > vs && (header || !is_harmless_value(&line[vs..ve], quoted)) {
             r.push((vs, ve));
         }
         i = ve.max(i);
+    }
+}
+
+/// Values that cannot be a secret when attached to a sensitive-looking key (e.g. `refreshToken:true`
+/// or `apiKey: null`). Strict by default: anything outside this closed set is redacted.
+fn is_harmless_value(raw: &str, quoted: bool) -> bool {
+    if raw.is_empty() {
+        return true;
+    }
+    let v = if quoted { raw } else { raw.strip_suffix('.').unwrap_or(raw) };
+    if v.is_empty() {
+        return false;
+    }
+    if is_small_number(v) {
+        return true;
+    }
+    const SAFE_WORDS: &[&str] = &[
+        "true",
+        "false",
+        "null",
+        "none",
+        "nil",
+        "undefined",
+        "yes",
+        "no",
+        "on",
+        "off",
+        "empty",
+        "unset",
+        "enabled",
+        "disabled",
+        "active",
+        "inactive",
+        "required",
+        "optional",
+        "auto",
+        "manual",
+        "default",
+        "expired",
+        "revoked",
+        "rotated",
+        "present",
+        "missing",
+        "ok",
+        "unknown",
+        "string",
+        "bool",
+        "boolean",
+        "number",
+        "int",
+        "integer",
+        "object",
+        "array",
+        "[redacted]",
+    ];
+    SAFE_WORDS.iter().any(|w| v.eq_ignore_ascii_case(w))
+}
+
+/// Small numbers that appear as config values (counts, flags, timeouts, TTLs, ports) without
+/// matching 6+ digit OTPs, long numeric tokens, or zero-padded PINs.
+fn is_small_number(v: &str) -> bool {
+    let s = v.strip_prefix('-').unwrap_or(v);
+    if s.is_empty() {
+        return false;
+    }
+    if let Some((int_part, frac_part)) = s.split_once('.') {
+        if int_part.is_empty()
+            || frac_part.is_empty()
+            || int_part.len() > 4
+            || frac_part.len() > 3
+            || !int_part.bytes().all(|b| b.is_ascii_digit())
+            || !frac_part.bytes().all(|b| b.is_ascii_digit())
+        {
+            return false;
+        }
+        int_part == "0" || !int_part.starts_with('0')
+    } else {
+        if s.len() > 5 || !s.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        s == "0" || !s.starts_with('0')
     }
 }
 
@@ -557,6 +652,54 @@ mod tests {
             "Run_0302 failed at 06:00 UTC; see Rust_Decimal 0.9.",
         ] {
             assert_eq!(red(t), t);
+        }
+    }
+
+    #[test]
+    fn harmless_config_values_on_sensitive_keys_stay() {
+        for t in [
+            "refreshToken:true",
+            "Use `refreshToken:true` so sessions renew.",
+            "Set refreshToken:true.",
+            "{\"refreshToken\": true, \"apiKey\": false, \"secret\": null}",
+            "{\"refreshToken\": \"true\", \"auth\": \"enabled\"}",
+            "token: enabled, password: required, session_id: none",
+            "refreshToken=false; access_token=null; auth=auto",
+            "refreshToken: 3600, token: 0, auth: 1, timeout_token: 86400",
+            "token: -1, retry_token: 0.5",
+            "type Config = { refreshToken: boolean, apiKey: string };",
+            "https://example.com/auth?token=true&b=1",
+            "already password: [REDACTED] stays",
+        ] {
+            let r = redact(t);
+            assert_eq!(r.text, t, "should keep harmless value: {t}");
+            assert_eq!(r.redactions, 0, "should report zero redactions: {t}");
+        }
+    }
+
+    #[test]
+    fn strict_on_ambiguous_or_real_secrets_on_sensitive_keys() {
+        let cases = [
+            (
+                "refreshToken: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_part-1",
+                "refreshToken: [REDACTED]",
+            ),
+            ("refreshToken: ghp_abcdefghijklmnopqrstuvwxyz0123456789", "refreshToken: [REDACTED]"),
+            ("refreshToken: secret_val_123", "refreshToken: [REDACTED]"),
+            ("`api_key:s3cr3t`", "`api_key:[REDACTED]`"),
+            ("password: true!", "password: [REDACTED]"),
+            ("password: \"true.\"", "password: \"[REDACTED]\""),
+            ("password: sunshine", "password: [REDACTED]"),
+            ("token: 482910", "token: [REDACTED]"),
+            ("password: 0123", "password: [REDACTED]"),
+            ("token: 1234567890", "token: [REDACTED]"),
+            ("Authorization: Bearer true", "Authorization: [REDACTED]"),
+            ("Proxy-Authorization: Basic dXNlcjpwYXNz", "Proxy-Authorization: [REDACTED]"),
+        ];
+        for (input, want) in cases {
+            let r = redact(input);
+            assert_eq!(r.text, want, "{input}");
+            assert!(r.redactions >= 1, "expected redaction for {input}");
         }
     }
 

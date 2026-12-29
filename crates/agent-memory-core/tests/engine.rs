@@ -631,3 +631,97 @@ fn forget_revise_rules_and_list() {
     );
     assert_eq!(code(&r), Some(ErrorCode::NotFound), "no source named doc (C4a)");
 }
+
+#[test]
+fn save_keeps_harmless_settings_and_reports_when_redacted() {
+    let f = fx();
+    let a = agent("agt_a");
+    let text_meta = || RequestMeta {
+        agent: "agt_a".into(),
+        render: Some(Render::Text as i32),
+        ..Default::default()
+    };
+    let warnings = |r: &Reply| r.raw().meta.unwrap_or_default().warnings;
+
+    // Harmless config values stay intact and emit no redaction warning.
+    let harmless = "Auth config sets refreshToken:true, apiKey: null, auth: enabled, token: 3600.";
+    let reply = f.call(&a, "Remember", text_meta(), remember(harmless));
+    assert!(warnings(&reply).is_empty(), "unexpected warnings: {:?}", warnings(&reply));
+    let rendered = reply.rendered.as_deref().unwrap_or("");
+    assert!(rendered.starts_with("ok m-"), "rendered: {rendered:?}");
+    assert!(!rendered.contains("redacted"), "rendered: {rendered:?}");
+    let out: RememberOutput = Fx::data(&reply);
+    assert_eq!(f.get("agt_a", &out.written[0].r#ref, false).text, harmless);
+
+    // Real secrets are redacted, and the save answer tells the caller (both text and warnings)
+    // without echoing the secret.
+    let secret = "refreshToken: ghp_abcdefghijklmnopqrstuvwxyz0123456789 and api_key: s3cr3t";
+    let reply = f.call(&a, "Remember", text_meta(), remember(secret));
+    assert_eq!(warnings(&reply), vec!["redacted: 2 values replaced with [REDACTED]".to_string()]);
+    let rendered = reply.rendered.as_deref().unwrap_or("");
+    assert!(rendered.starts_with("ok m-"), "rendered: {rendered:?}");
+    assert!(
+        rendered.contains("redacted: 2 values replaced with [REDACTED]"),
+        "rendered: {rendered:?}"
+    );
+    assert!(!rendered.contains("ghp_") && !rendered.contains("s3cr3t"), "rendered: {rendered:?}");
+    let out: RememberOutput = Fx::data(&reply);
+    let saved_ref = out.written[0].r#ref.clone();
+    assert_eq!(
+        f.get("agt_a", &saved_ref, false).text,
+        "refreshToken: [REDACTED] and api_key: [REDACTED]"
+    );
+
+    // Redaction in detail also notifies the caller.
+    let reply = f.call(
+        &a,
+        "Remember",
+        text_meta(),
+        RememberInput {
+            detail: Some("password: hunter2".into()),
+            ..remember("Deployment note without secrets in gist")
+        },
+    );
+    assert_eq!(warnings(&reply), vec!["redacted: 1 value replaced with [REDACTED]".to_string()]);
+    assert!(reply
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    // Revise (supersede) and Reflect (lesson) also notify on redaction.
+    f.clock.advance(1000).unwrap();
+    let rev = f.call(
+        &a,
+        "Revise",
+        text_meta(),
+        ReviseInput {
+            r#ref: saved_ref,
+            action: ReviseAction::Supersede as i32,
+            replacement: Some(remember("updated client_secret='xyz'")),
+            ..Default::default()
+        },
+    );
+    assert_eq!(warnings(&rev), vec!["redacted: 1 value replaced with [REDACTED]".to_string()]);
+    assert!(rev
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    let refl = f.call(
+        &a,
+        "Reflect",
+        text_meta(),
+        ReflectInput {
+            lesson: Some("Never log DB_PASSWORD=s3cr3t in traces".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(warnings(&refl), vec!["redacted: 1 value replaced with [REDACTED]".to_string()]);
+    assert!(refl
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+}
