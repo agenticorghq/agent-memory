@@ -162,8 +162,9 @@ finds at `received` is exact ([evaluation §2](agent-memory-evaluation.md#2-harn
 | Rate limits (token buckets, defaults) | Agent writes 20/s (burst 200); per session 10/s (burst 100), so one runaway sub-agent cannot starve its siblings; host capture 200 events/s (burst 2,000). These protect against runaway agents; they are configuration. The engine-capacity bench (≥ 2,000 acks/s for one agent, [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) runs with them raised |
 | Read side effects | Dropped first (and counted in `status`) when the lane queue passes 1,024 |
 
-Pipeline workers serve agents round-robin by priority (`100 + 800 · S`, `admin` and `person` sources +100), so
-one busy agent cannot starve the others.
+Pipeline workers serve agents round-robin, so one busy agent cannot starve the others. An agent's jobs are
+claimed by priority (`100 + 800 · S`, `admin` and `person` sources +100). `consolidate` jobs all have 100 and
+run in the order they were queued, so newer memories never keep an older one from being compared.
 
 The thresholds count **memories** not yet consolidated, one stage job each, not every pending job
 (round 19, as built in P1a A2): a `reembed` job waits for the model as long as the model is missing

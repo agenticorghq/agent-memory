@@ -317,7 +317,7 @@ fn run(
     let input = raw.input.unwrap_or_default();
     rate_limit(&ctx, &input)?;
     // route (idempotency is applied inside the agent's lane by the write helper)
-    let out = route::route(&mut ctx, &input)?;
+    let mut out = route::route(&mut ctx, &input)?;
     if let Some(store) = ctx.store.as_ref().map(|(_, s)| s.clone()) {
         // The write is committed: a busy or failing read for `pending` and `revision` must not
         // turn it into an error, so it becomes a warning.
@@ -329,6 +329,14 @@ fn run(
             meta_out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
             if crate::runtime::backpressure::backlog(&depth, &engine.cfg.backpressure) {
                 meta_out.warnings.push("pipeline_backlog".into());
+            }
+            if depth.pending_memories > 0 && SAYS_INDEXING.contains(&ctx.spec.name) {
+                if let Some(text) = out.text.as_mut() {
+                    // Every job not dead, leased or waiting for a retry included.
+                    if store.read()?.has_claimable_jobs(&crate::pipeline::INDEX_KINDS, i64::MAX)? {
+                        text.push_str(INDEXING);
+                    }
+                }
             }
             if out.revision.is_none() {
                 meta_out.revision = store.read()?.revision()?.0;
@@ -345,6 +353,11 @@ fn run(
     }
     Ok(out)
 }
+
+/// The operations whose answer says that the newest memories are not fully indexed yet: a save, and the
+/// reads that would otherwise look as if they had missed it.
+const SAYS_INDEXING: &[&str] = &["Remember", "Recall", "About"];
+const INDEXING: &str = "indexing: the newest memories are found by their words, not yet fully by meaning or subject\n";
 
 /// The operations that spend the agent's write budget (ingestion §3.5: agent writes, per session,
 /// host capture); reads, admin and credential operations never do.

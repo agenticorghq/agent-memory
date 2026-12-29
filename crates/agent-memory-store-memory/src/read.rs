@@ -282,6 +282,13 @@ macro_rules! read_impl {
             fn pipeline_depth(&self) -> Result<PipelineDepth, StoreError> {
                 Ok(crate::read::pipeline_depth(self.st()))
             }
+            fn has_claimable_jobs(&self, kinds: &[JobKind], now: Millis) -> Result<bool, StoreError> {
+                Ok(self.st().jobs.values().any(|j| {
+                    kinds.contains(&j.kind)
+                        && j.next_attempt_at <= now
+                        && (j.state == JobState::Ready || (j.state == JobState::Leased && j.lease_expires_at.is_some_and(|t| t <= now)))
+                }))
+            }
             fn idempotent_response(&self, caller: &CredentialId, key: &str) -> Result<Option<StoredResponse>, StoreError> {
                 Ok(self.st().idem.get(&(caller.clone(), key.to_string())).cloned())
             }
