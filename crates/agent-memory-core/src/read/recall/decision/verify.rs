@@ -10,6 +10,7 @@ use super::projection::{Choice, Decision};
 use super::scope::Scoped;
 use super::{AbstainReason, Proof};
 
+mod again;
 mod fallback;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
@@ -244,6 +245,11 @@ fn ask(verifier: &dyn Verifier, pairs: &[(&str, &str)], max_wait: Duration) -> R
     }
 }
 
+/// Whether the memory answers the question.
+fn grounds(score: &VerifierScores) -> bool {
+    score.support >= SUPPORT_FLOOR && score.support >= score.context_only
+}
+
 /// The two dated events that together answer a comparison such as "How many days passed between A
 /// and B?", the earlier one first. Each pair of events goes to the verifier as one text.
 fn compare<'m>(
@@ -275,7 +281,7 @@ fn compare<'m>(
     Ok(both
         .into_iter()
         .zip(&scores)
-        .filter(|(_, sc)| sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only)
+        .filter(|(_, sc)| grounds(sc))
         .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
         .map(|(pair, _)| pair))
 }
@@ -363,11 +369,18 @@ fn neural_verify(
         Intent::Comparison => compare(plan.query, clock, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
+    // Who turned on the second-stage adapter below gets that one instead.
+    if let Some(deeper) = verifier.deeper().filter(|_| second_stage.is_none() && best_cmp.is_none()) {
+        let pairs = &pairs[..scores.len()];
+        if let Err(why) = again::read_again(deeper, pairs, mem_cands.len(), &mut scores, second_stage_budget_ms, deadline) {
+            degraded.push(why.to_string());
+        }
+    }
 
     let mut supported_mems: Vec<(&Memory, VerifierScores)> = Vec::new();
     let mut context_mems: Vec<(&Memory, f32)> = Vec::new();
     for (m, &sc) in mem_cands.iter().zip(&scores[..mem_cands.len()]) {
-        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
+        if grounds(&sc) {
             supported_mems.push((*m, sc));
             proof.review.above_floor += 1;
         } else if sc.context_only >= CONTEXT_FLOOR && sc.context_only > sc.absent {
@@ -379,7 +392,7 @@ fn neural_verify(
     let hop_start = snip_start + snip_cands.len();
     let mut supported_snips: Vec<(usize, &Snippet, VerifierScores)> = Vec::new();
     for (&(idx, s), &sc) in snip_cands.iter().zip(&scores[snip_start..hop_start]) {
-        if sc.support >= SUPPORT_FLOOR && sc.support >= sc.context_only {
+        if grounds(&sc) {
             supported_snips.push((idx, s, sc));
             proof.review.above_floor += 1;
         }

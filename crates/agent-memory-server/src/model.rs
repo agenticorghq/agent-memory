@@ -426,15 +426,7 @@ mod imp {
                 // the active model and the loaded one are kept and everything else goes.
                 let mut keep = vec![cache::cache_id(svc.manifest()).to_string()];
                 // The verifiers and the curators stay too.
-                keep.extend(
-                    [
-                        &agent_memory_embed::VERIFIER_V5_MULTILINGUAL,
-                        &agent_memory_embed::VERIFIER_V5,
-                        &agent_memory_embed::CURATOR_0_5B_V3_Q8,
-                        &agent_memory_embed::CURATOR_0_5B_V2_Q8,
-                    ]
-                    .map(|m| cache::cache_id(m).to_string()),
-                );
+                keep.extend(cache::auxiliary_manifests().iter().map(|m| cache::cache_id(m).to_string()));
                 let rep = svc.cache.gc(&keep);
                 done(
                     &ModelGcOutput {

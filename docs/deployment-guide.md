@@ -41,6 +41,10 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 --from 
 # What they are made of, and how well they do: docs/plans/v2.2-open-checkers.md
 agent-memoryd model install --name verifier-v5-multilingual --from ~/.cache/agent-memory/models/verifier-v5-multilingual
 
+# Optional, with `verify_on_read = true`: a deeper verifier (24 MB) that reads the best memories again before Recall answers with them, so that fewer
+# questions that memory cannot answer get an answer. It needs the embedder above, whose word vectors it shares. See "A second reading of the best memories" below.
+agent-memoryd model install --name verifier-deep-v1 --from ~/.cache/agent-memory/models/verifier-deep-v1
+
 # Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab, multi-turn + EN/ES/PT)
 agent-memoryd model install --name curator-0.5b-v3-q8 --from ~/.cache/agent-memory/models/curator-0.5b-v3-q8
 ```
@@ -148,6 +152,32 @@ auto_curate_writes = false
 [worker]
 extractor = "curator"
 ```
+
+#### A second reading of the best memories
+
+With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets that takes the questions that
+get an answer although memory has none from 51 and 24 of 128 to about 30 and 12, and declines a few more known ones. There are two such models, equally accurate. Only one runs. When
+`verifier-deep-v1` is installed, the start-up log says whether it is used:
+
+| | Turned on by | Added to a recall, on average | Results |
+| --- | --- | ---: | --- |
+| `verifier-deep-v1` | installing it (`model install`), or `recall.deep_verifier_model_dir` | 3 ms | [here](plans/v2.2-deep-verifier.md) |
+| The second-stage adapter | `recall.second_stage_check = true` and `recall.second_stage_adapter` | 18 ms | [compared here](plans/v2.2-deep-verifier.md#next-to-the-second-stage-adapter) |
+
+**From the adapter to `verifier-deep-v1`:**
+
+1. Update the server first. Versions up to `v2.2.0-alpha.3` don't know the model.
+2. Install `verifier-deep-v1` while the server runs. A server that was started with `--model-dir` can't install models: unpack the archive and name its folder in
+   `recall.deep_verifier_model_dir`.
+3. Set `second_stage_check = false` in the configuration file and restart. The file wins over `AGENT_MEMORY_SECOND_STAGE_CHECK` in the environment. The log then says
+   `Recall has the best memories read again by …`.
+
+**The way back:** `second_stage_check = true` and a restart. The installed model can stay; it is not loaded then.
+
+**No second reading at all:** `second_stage_check = false` and `deep_verifier_model_dir = ""`.
+
+Either one takes about 13 MiB of memory beside the loaded embedder. When a call has less than `recall.second_stage_budget_ms` (25) left, or the model is busy, the first verdict counts and
+`meta.degraded` has `second_stage_late`.
 
 ### Profile C · Small Edge CPU (English Verifier, No Generative Curator)
 - **Live `Recall`:** `~3.5 ms` p50. The verifier only works in the background.

@@ -345,6 +345,10 @@ pub trait Verifier: Send + Sync {
     fn verify_within(&self, pairs: &[(&str, &str)], _max_wait: std::time::Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
         self.verify(pairs).map(Some)
     }
+    /// A larger model that Recall has read the best memories again: slower, and right more often.
+    fn deeper(&self) -> Option<&dyn Verifier> {
+        None
+    }
     /// How each `(later, earlier)` pair of memories is related. `None`: this model cannot tell, so the
     /// background pipeline links and closes nothing by meaning.
     fn relate(&self, _pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {

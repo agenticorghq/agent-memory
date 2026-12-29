@@ -274,6 +274,7 @@ fn synthetic_granite_scores_with_adapter_without_mutating_embeddings() {
         hidden_size: h,
         num_hidden_layers: layers,
         num_attention_heads: heads,
+        head_dim: h / heads,
         intermediate_size: inter,
         norm_eps: 1e-5,
         global_attn_every_n_layers: 1,
@@ -284,7 +285,7 @@ fn synthetic_granite_scores_with_adapter_without_mutating_embeddings() {
         pad_token_id: 0,
         biases: false,
     };
-    let granite = Arc::new(Granite::load(st, &cfg, 64, WeightQuant::Bf16).unwrap());
+    let granite = Arc::new(Granite::load(&st, st.clone(), &cfg, 64, WeightQuant::Bf16).unwrap());
     let crew = Crew::alone();
     let seqs: [&[u32]; 2] = [&[1, 3, 4, 2, 5, 2], &[1, 6, 2, 7, 8, 9, 2]];
 
@@ -396,6 +397,7 @@ fn synthetic_granite_multithread_wi_lora_splits_and_matches_single_thread() {
         hidden_size: h,
         num_hidden_layers: layers,
         num_attention_heads: heads,
+        head_dim: h / heads,
         intermediate_size: inter,
         norm_eps: 1e-5,
         global_attn_every_n_layers: 1,
@@ -406,7 +408,7 @@ fn synthetic_granite_multithread_wi_lora_splits_and_matches_single_thread() {
         pad_token_id: 0,
         biases: false,
     };
-    let granite = Arc::new(Granite::load(st, &cfg, 64, WeightQuant::Bf16).unwrap());
+    let granite = Arc::new(Granite::load(&st, st.clone(), &cfg, 64, WeightQuant::Bf16).unwrap());
     let seq1: Vec<u32> = (0..50).map(|i| ((i * 7 + 1) % (vocab - 2) + 1) as u32).collect();
     let seq2: Vec<u32> = (0..50).map(|i| ((i * 11 + 3) % (vocab - 2) + 1) as u32).collect();
     let seqs: [&[u32]; 2] = [&seq1, &seq2];

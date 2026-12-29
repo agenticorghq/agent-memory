@@ -31,6 +31,7 @@ import contrast
 import open_data
 import train as base
 from distill import keep, phrases
+from thinned import words
 
 LABELS = base.LABELS
 
@@ -76,11 +77,13 @@ def gather(langs, scale: float, rng: random.Random):
 def save(model, start: Path, out: Path, report):
     out.mkdir(parents=True, exist_ok=True)
     # The many word vectors of a multilingual model in half the size: the daemon reads BF16.
-    halved = lambda k, v: v.bfloat16() if "word_embeddings" in k and len(v) > 100_000 else v
+    halved = lambda k, v: v.bfloat16() if ("word_embeddings" in k or "tok_embeddings" in k) and len(v) > 100_000 else v
     save_file({k: halved(k, v).contiguous() for k, v in model.state_dict().items()}, str(out / "model.safetensors"), metadata={"format": "pt"})
     config = model.config.to_dict() | {"query_intent": True, "architectures": [type(model).__name__]}
     (out / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
     (out / "tokenizer.json").write_bytes((start / "tokenizer.json").read_bytes())
+    if (start / "tokenizer_config.json").exists():
+        (out / "tokenizer_config.json").write_bytes((start / "tokenizer_config.json").read_bytes())
     (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
@@ -103,9 +106,9 @@ def main():
     langs = args.lang.split(",")
     names = {"num_labels": len(LABELS), "id2label": base.ID2LABEL, "label2id": base.LABEL2ID}
     tok = AutoTokenizer.from_pretrained(args.base)
-    model = AutoModelForSequenceClassification.from_pretrained(
-        args.base, attn_implementation="eager", hidden_dropout_prob=args.dropout, attention_probs_dropout_prob=args.dropout, **names
-    ).float()
+    modern = json.loads((Path(args.base) / "config.json").read_text())["model_type"] == "modernbert"
+    drop = {} if modern else {"hidden_dropout_prob": args.dropout, "attention_probs_dropout_prob": args.dropout}
+    model = AutoModelForSequenceClassification.from_pretrained(args.base, attn_implementation="eager", **drop, **names).float()
 
     dev = [i for i in task.read_items(task.HERE / "dev.txt") if i[0] in langs]
     checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
@@ -130,7 +133,7 @@ def main():
     encoded = task.encode(tok, rows, 192)
     goal = torch.full((len(rows), len(LABELS)), 0.0075).scatter_(1, torch.tensor([r[2] for r in rows])[:, None], 0.97)
     if langs != ["en"]:  # 250,000 of them, most in no text here, and the daemon reads them from the disk
-        model.base_model.embeddings.word_embeddings.weight.requires_grad_(False)
+        words(model).requires_grad_(False)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
     steps = args.epochs * ((len(rows) + args.batch_size - 1) // args.batch_size)

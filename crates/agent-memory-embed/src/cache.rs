@@ -64,6 +64,7 @@ pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
         &manifest::VERIFIER_V5_MULTILINGUAL,
         &manifest::VERIFIER_V5,
+        &manifest::VERIFIER_DEEP_V1,
         &manifest::CURATOR_0_5B_V3_Q8,
         &manifest::CURATOR_0_5B_V2_Q8,
     ]
@@ -144,6 +145,12 @@ impl ModelCache {
             .into_iter()
             .find(|m| self.is_installed(m))
             .map(|m| self.dir_for(m))
+    }
+
+    /// The installed verifier that reads the best memories again ([`crate::deep`]).
+    pub fn preferred_deep_verifier_dir(&self) -> Option<PathBuf> {
+        let m = &manifest::VERIFIER_DEEP_V1;
+        self.is_installed(m).then(|| self.dir_for(m))
     }
 
     /// Returns the preferred installed local Curator directory, preferring the latest pinned
@@ -466,6 +473,25 @@ mod tests {
             assert_eq!(cache.preferred_verifier_dir(), Some(cache.dir_for(m)), "{}", m.model);
         }
 
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_deep_verifier_is_found_beside_the_others_and_kept_with_them() {
+        let root = std::env::temp_dir().join(format!("am-cache-deep-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let cache = ModelCache::new(&root);
+        seed_manifest_files(&cache, &manifest::VERIFIER_V5_MULTILINGUAL);
+        assert!(cache.preferred_deep_verifier_dir().is_none());
+        seed_manifest_files(&cache, &manifest::VERIFIER_DEEP_V1);
+        let deep = cache.dir_for(&manifest::VERIFIER_DEEP_V1);
+        assert_eq!(cache.preferred_deep_verifier_dir(), Some(deep.clone()));
+        assert_ne!(cache.preferred_verifier_dir(), Some(deep.clone()), "it only reads again");
+        let keep: Vec<String> = auxiliary_manifests().iter().map(|m| cache_id(m).to_string()).collect();
+        cache.gc(&keep);
+        assert!(cache.is_installed(&manifest::VERIFIER_DEEP_V1));
+        cache.gc(&[]);
+        assert!(!deep.exists());
         let _ = fs::remove_dir_all(&root);
     }
 }

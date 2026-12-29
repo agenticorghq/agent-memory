@@ -1,3 +1,4 @@
+use super::columns::{glu_columns, packed_for_glu, side_by_side};
 use super::*;
 
 /// One adapted pass over a batch, four steps per layer, applying runtime LoRA deltas without
@@ -16,6 +17,52 @@ pub(super) struct AdaptedRows {
     pub(super) count: usize,
     pub(super) input: PackedInput,
     pub(super) cls_states: Arc<Vec<Vec<f32>>>,
+}
+
+impl Granite {
+    #[cfg(test)]
+    pub(crate) fn wi_parts(&self, tokens: usize, most: usize) -> usize {
+        self.layers[0].wi_act.parts(2 * tokens, most)
+    }
+
+    /// Attention of each sequence over itself, from the projections of all rows; for the CLS rows only in
+    /// the last layer.
+    fn attend(&self, l: &Layer, spans: &[Range<usize>], mut qkv: Vec<f32>, cls_only: bool) -> Vec<f32> {
+        let h = self.hidden();
+        let stride = 3 * h;
+        let rope = if l.local { &self.local_rope } else { &self.global_rope };
+        let rows = |span: &Range<usize>| if cls_only { 1 } else { span.len() };
+        let mut out = vec![0.0f32; spans.iter().map(rows).sum::<usize>() * h];
+        let mut scores = vec![0.0f32; spans.iter().map(Range::len).max().unwrap_or(0)];
+        let mut at = 0;
+        for span in spans {
+            let own = &mut qkv[span.start * stride..span.end * stride];
+            for (t, row) in own.chunks_exact_mut(stride).enumerate() {
+                for head in row[..2 * h].chunks_exact_mut(self.head_dim) {
+                    rope.apply_inplace(head, t);
+                }
+            }
+            math::run(Attention {
+                q: own,
+                q_stride: stride,
+                kv: own,
+                kv_stride: stride,
+                k_off: h,
+                v_off: 2 * h,
+                q_start: 0,
+                q_count: rows(span),
+                tokens: span.len(),
+                h,
+                head_dim: self.head_dim,
+                scale: (self.head_dim as f32).powf(-0.5),
+                half_window: l.local.then_some(self.half_window),
+                out: &mut out[at * h..(at + rows(span)) * h],
+                scores: &mut scores,
+            });
+            at += rows(span);
+        }
+        out
+    }
 }
 
 impl AdaptedEncode {
@@ -94,7 +141,7 @@ impl Pass for AdaptedEncode {
                     }
                     act_pre
                 } else {
-                    short::glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of)
+                    glu_columns(&s.input, s.count, (&l.wi_act, &l.wi_gate), self.model.act, part, of)
                 }
             }
             _ => {
@@ -109,7 +156,7 @@ impl Pass for AdaptedEncode {
         let layer_idx = step / 4;
         let (l, h) = (&self.model.layers[layer_idx], self.model.hidden());
         let la = self.adapter.layer(layer_idx);
-        let out = short::side_by_side(parts, s.count);
+        let out = side_by_side(parts, s.count);
         let mut cls_states = Arc::clone(&s.cls_states);
         let (x, lora_mid, count, input) = match step % 4 {
             0 => {
@@ -139,7 +186,7 @@ impl Pass for AdaptedEncode {
                     .and_then(|a| a.wi.as_ref())
                     .map(|wi_lora| wi_lora.project_a(&normed, s.count))
                     .unwrap_or_default();
-                let input = short::packed_for_glu(&normed, s.count, &l.wi_act, &l.wi_gate);
+                let input = packed_for_glu(&normed, s.count, &l.wi_act, &l.wi_gate);
                 (x, lora_mid, s.count, input)
             }
             2 => {

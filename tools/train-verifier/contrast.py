@@ -17,6 +17,7 @@ and `intent-dev.txt` are only used to measure, and no persona or benchmark file 
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import re
 import sys
@@ -32,8 +33,8 @@ import answerability as task
 import open_data
 import train as base
 from distill import as_stored, keep, phrases, save
-from public_data import SENTENCES
-from thinned import load
+from public_data import CACHE, SENTENCES
+from thinned import load, words
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "train-slots"))
 import fit as slots  # noqa: E402
@@ -122,6 +123,61 @@ JOINED = [
         ("por", "o", "pelo"), ("por", "a", "pela"), ("por", "os", "pelos"), ("por", "as", "pelas"),
     )
 ]  # fmt: skip
+
+
+def cases(model, tok):
+    """The people and teams of `people.py`, with how much the model likes each note as an answer to each question."""
+    out = [json.loads(line) for line in (CACHE / "people.jsonl").read_text().splitlines()]
+    asks = [case["en"]["yes"] + [q for q, _ in case["en"]["no"]] for case in out]
+    pairs = [(q, note, 0) for case, ask in zip(out, asks) if len(case["p"]) > 1 for note in case["en"]["notes"] for q in ask]
+    likes = iter(task.predict(model, task.encode(tok, pairs), tok.pad_token_id).softmax(-1)[:, SUPPORTS].tolist())
+    for case, ask in zip(out, asks):
+        case["likes"] = [[next(likes) for _ in ask] for _ in case["p"]] if len(case["p"]) > 1 else [[0.5] * len(ask)]
+    return out
+
+
+def people(cases, langs, rng: random.Random):
+    """Questions about people and teams with a few notes each. A question without an answer comes with one of the
+    notes that the model before this training likes best, and with its answer added to that note. An answered one comes with the note
+    that answers and mostly also with another one."""
+    apart = [(a, b) for a in langs for b in langs if a != b]
+    first = sorted({name.split()[0] for name in task.NAMES})
+    named = re.compile(r"\b(" + "|".join(first) + r")\b(?: [A-ZÀ-Ý][\w'’]+)?")
+    alone = {l: [n for c in cases if len(c["p"]) == 1 for n in c[l]["notes"] if len(set(named.findall(n))) == 1] for l in langs}
+    out, (around, lists) = [], frames()
+    end = lambda text: text + ("" if text[-1] in ".!?" else ".")
+    for case in (case for case in cases for _ in range(case["times"])):
+        p, count, n = case["p"], len(case["p"]), len(case["en"]["yes"])
+        asked, stored = rng.choice(apart) if apart and rng.random() < 0.4 else [rng.choice([langs[0], *langs])] * 2
+        ask, notes, no = case[asked]["yes"] + [q for q, _ in case[asked]["no"]], case[stored]["notes"], case[stored]["no"]
+        rows = []
+        for k in rng.sample(range(len(ask)), min(len(ask), 9 if count > 1 else 6)):
+            # A larger model judged some of the cases: only its clear verdicts count.
+            has = [i for i in range(count) if p[i][k] >= (0.5 if k < n else 0.9)]
+            lacks = [i for i in range(count) if p[i][k] < (0.02 if k < n else 0.1)]
+            lacks.sort(key=lambda i: -case["likes"][i][k] * rng.random())
+            if has:
+                rows.append((ask[k], notes[rng.choice(has)], SUPPORTS))
+            elif k >= n and len(lacks) == count:
+                with_answer = end(notes[lacks[0]]) + " " + no[k - n][1]
+                rows += [(ask[k], notes[lacks[0]], ABSENT), (ask[k], with_answer, SUPPORTS)]
+                others = [j for j in range(n, len(ask)) if j != k and p[lacks[0]][j] < 0.1]
+                if others and rng.random() < 0.5:
+                    rows.append((ask[rng.choice(others)], with_answer, ABSENT))
+                lacks = lacks[1:]
+            if lacks and rng.random() < 0.6:
+                rows.append((ask[k], notes[lacks[0]], ABSENT))
+            elif count == 1 and rng.random() < 0.4 and len(set(named.findall(ask[k]))) == 1:  # a note about something else, with the same name
+                other = rng.choice(alone[stored])
+                who = named.search(other)
+                if other != notes[0]:
+                    rows.append((named.sub(lambda _: who[1] if rng.random() < 0.7 else who[0], ask[k]), other, ABSENT))
+        for q, text, label in rows:
+            if rng.random() < 0.2:
+                q = framed(q, rng.choice(around[asked]), lists, rng)
+            q = q[: -1 if q[-1] == "?" and rng.random() < 0.12 else None]
+            out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
+    return out
 
 
 def mentions(path: Path, langs, copies: int, rng: random.Random):
@@ -417,10 +473,11 @@ def main():
     ap.add_argument("--base", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--lang", default="en,es,pt", help="en trains on English only")
-    ap.add_argument("--copies", type=int, default=2, help="times each statement is used, with other names and answers")
+    ap.add_argument("--copies", type=float, default=2, help="times each statement is used, with other names and answers")
     ap.add_argument("--questions", type=int, default=3000, help="questions of `open_data.py`, shared by the languages")
     ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
     ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
+    ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--batch-size", type=int, default=48)
@@ -464,6 +521,8 @@ def main():
         "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, 4, rng),
         "kept": kept(langs, items, list(public.values()), args.kept, rng),
     }
+    if args.people:
+        parts["people"] = people(cases(model, tok), langs, rng)
     if multi:
         other = [(a, b) for a in langs for b in langs if a != b]
         for asked, stored in other:
@@ -481,7 +540,7 @@ def main():
     goal = torch.full((len(rows), len(base.LABELS)), 0.0075).scatter_(1, label.clamp(min=0)[:, None], 0.97)
     goal[own] = task.predict(model, [encoded[i] for i in own], tok.pad_token_id).softmax(-1)
 
-    model.base_model.embeddings.word_embeddings.weight.requires_grad_(False)
+    words(model).requires_grad_(False)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
     steps = args.epochs * ((len(rows) + args.batch_size - 1) // args.batch_size)

@@ -11,6 +11,8 @@
 //! against a contiguous pre-packed activation panel `x_pack: [depth, MR]` (zero strided loads,
 //! zero bounds checks, zero stack spills, and `tile` stays L1-hot across all token panels).
 
+use std::ops::Range;
+
 use pulp::{Arch, Simd, WithSimd};
 
 use super::int8::Int8Weight;
@@ -18,8 +20,8 @@ use super::math::{self, Act, Activate};
 pub(crate) use super::pack::PackedInput;
 use super::pairs::{self, Int16Weight};
 
-/// Multiply-adds that are worth a part of their own.
-const PARALLEL_THRESHOLD: usize = 750_000;
+/// Rows that the matrix kernels take at a time on AVX2, and half of what they take on AVX-512.
+const PANEL: usize = 6;
 
 struct QueryLanes;
 impl WithSimd for QueryLanes {
@@ -229,27 +231,6 @@ impl PackedWeight {
         self.run_block_range_packed(xp, 0..self.blocks(), y, outputs, add);
     }
 
-    /// Packs `x: [tokens, depth]` for [`PackedWeight::columns`].
-    pub(super) fn packed(&self, x: &[f32], tokens: usize) -> PackedInput {
-        let mut xp = PackedInput::new();
-        xp.pack(x, tokens, self.depth(), self.input_limit());
-        xp
-    }
-
-    /// Part `part` of `of` of `x * W^T`: some of its columns, for all tokens.
-    pub(super) fn columns(&self, xp: &PackedInput, tokens: usize, part: usize, of: usize) -> Vec<f32> {
-        let blocks = share(self.blocks(), part, of);
-        let width = blocks.len() * self.tile_n();
-        let mut y = vec![0.0f32; tokens * width];
-        self.run_block_range_packed(xp, blocks, &mut y, width, false);
-        y
-    }
-
-    /// How many parts of [`PackedWeight::columns`] are worth computing apart, at most `most`.
-    pub(super) fn parts(&self, tokens: usize, most: usize) -> usize {
-        (tokens * self.outputs() * self.depth() / PARALLEL_THRESHOLD).clamp(1, most.min(self.blocks()))
-    }
-
     /// Computes a contiguous subset of output tiles into `y` (`[tokens, y_stride]`) from a
     /// pre-packed input.
     pub(super) fn run_block_range_packed(
@@ -297,52 +278,26 @@ impl PackedWeight {
     }
 }
 
-/// Part `part` of `of` of `n` things in a row.
-fn share(n: usize, part: usize, of: usize) -> std::ops::Range<usize> {
-    n * part / of..n * (part + 1) / of
+/// Cuts `rows` rows into at most `most` shares, as even as whole panels allow.
+pub(crate) fn shares(rows: usize, most: usize) -> Vec<Range<usize>> {
+    let panels = rows.div_ceil(PANEL);
+    let n = most.clamp(1, panels.max(1));
+    (0..n)
+        .map(|i| (panels * i / n * PANEL).min(rows)..(panels * (i + 1) / n * PANEL).min(rows))
+        .collect()
 }
 
-/// Puts the parts of a matrix of `tokens` rows, each some of its columns, side by side.
-pub(super) fn side_by_side(mut parts: Vec<Vec<f32>>, tokens: usize) -> Vec<f32> {
-    if parts.len() == 1 {
-        return parts.swap_remove(0);
-    }
-    let mut out = Vec::with_capacity(parts.iter().map(Vec::len).sum());
-    for t in 0..tokens {
-        for part in &parts {
-            let width = part.len() / tokens;
-            out.extend_from_slice(&part[t * width..(t + 1) * width]);
-        }
-    }
-    out
-}
-
-/// Packs `x: [tokens, depth]` once for both projections of [`glu_columns`].
-pub(super) fn packed_for_glu(x: &[f32], tokens: usize, wi_act: &PackedWeight, wi_gate: &PackedWeight) -> PackedInput {
+/// `act(x * W_act^T) * (x * W_gate^T)`. Goes tile by tile (`tile_n` columns), so the gate projection never leaves the
+/// L1 cache.
+pub(super) fn glu(x: &[f32], tokens: usize, (wi_act, wi_gate): (&PackedWeight, &PackedWeight), act: Act, xp: &mut PackedInput) -> Vec<f32> {
+    let (tile_n, width) = (wi_act.tile_n(), wi_act.outputs());
+    debug_assert_eq!((width, tile_n), (wi_gate.outputs(), wi_gate.tile_n()));
     let limit = wi_act.input_limit().zip(wi_gate.input_limit()).map(|(a, b)| a.min(b));
-    let mut xp = PackedInput::new();
     xp.pack(x, tokens, wi_act.depth(), limit);
-    xp
-}
-
-/// Part `part` of `of` of `act(x * W_act^T) * (x * W_gate^T)`: some of its columns, for all tokens. Goes tile
-/// by tile (`tile_n` columns), so the gate projection never leaves the L1 cache.
-pub(super) fn glu_columns(
-    xp: &PackedInput,
-    tokens: usize,
-    (wi_act, wi_gate): (&PackedWeight, &PackedWeight),
-    act: Act,
-    part: usize,
-    of: usize,
-) -> Vec<f32> {
-    let tile_n = wi_act.tile_n();
-    debug_assert_eq!((wi_act.outputs(), tile_n), (wi_gate.outputs(), wi_gate.tile_n()));
-    let blocks = share(wi_act.blocks(), part, of);
-    let width = blocks.len() * tile_n;
     let mut out = vec![0.0f32; tokens * width];
     let mut a_buf = vec![0.0f32; tokens * tile_n];
     let mut g_buf = vec![0.0f32; tokens * tile_n];
-    for (idx, b) in blocks.enumerate() {
+    for b in 0..wi_act.blocks() {
         wi_act.run_block_range_packed(xp, b..(b + 1), &mut a_buf, tile_n, false);
         wi_gate.run_block_range_packed(xp, b..(b + 1), &mut g_buf, tile_n, false);
         math::run(Activate {
@@ -350,7 +305,7 @@ pub(super) fn glu_columns(
             rows: &mut a_buf,
             bias: None,
         });
-        let col = idx * tile_n;
+        let col = b * tile_n;
         for t in 0..tokens {
             let dst = &mut out[t * width + col..t * width + col + tile_n];
             let a_row = &a_buf[t * tile_n..(t + 1) * tile_n];
@@ -666,10 +621,15 @@ mod tests {
                 let mut got_f32 = vec![0.0f32; tokens * outputs];
                 packed_bf16.matmul_single(&x, tokens, &mut got_bf16, false, &mut xp);
                 packed_f32.matmul_single(&x, tokens, &mut got_f32, false, &mut xp);
-                let xp = packed_f32.packed(&x, tokens);
                 for of in 1..4 {
-                    let parts = (0..of).map(|part| packed_f32.columns(&xp, tokens, part, of)).collect();
-                    assert_eq!(side_by_side(parts, tokens), got_f32, "{of} parts ({tokens},{depth},{outputs})");
+                    let mut parts = Vec::new();
+                    for share in shares(tokens, of) {
+                        let mut y = vec![0.0f32; share.len() * outputs];
+                        let rows = &x[share.start * depth..share.end * depth];
+                        packed_f32.matmul_single(rows, share.len(), &mut y, false, &mut xp);
+                        parts.extend(y);
+                    }
+                    assert_eq!(parts, got_f32, "{of} parts ({tokens},{depth},{outputs})");
                 }
                 for (i, ((&r, &a), &b)) in ref_y.iter().zip(&got_bf16).zip(&got_f32).enumerate() {
                     assert!(
@@ -690,11 +650,7 @@ mod tests {
         let (_, x) = bf16_values(tokens * depth, 29);
         let wa = PackedWeight::from_bf16_le_bytes(&a_raw, inter, depth);
         let wg = PackedWeight::from_bf16_le_bytes(&g_raw, inter, depth);
-        let xp = packed_for_glu(&x, tokens, &wa, &wg);
-        let parts = (0..2)
-            .map(|part| glu_columns(&xp, tokens, (&wa, &wg), Act::Silu, part, 2))
-            .collect();
-        let got = side_by_side(parts, tokens);
+        let got = glu(&x, tokens, (&wa, &wg), Act::Silu, &mut PackedInput::new());
         for t in 0..tokens {
             for o in 0..inter {
                 let mut a = 0.0f32;
@@ -705,6 +661,23 @@ mod tests {
                 }
                 let want = (a / (1.0 + (-a).exp())) * g;
                 assert!((want - got[t * inter + o]).abs() < 1e-4);
+            }
+        }
+    }
+
+    #[test]
+    fn shares_cover_every_row_once_and_differ_by_a_panel_at_most() {
+        for rows in 1..200 {
+            for threads in 1..9 {
+                let shares = shares(rows, threads);
+                assert!(
+                    shares.len() <= threads && shares.iter().all(|s| !s.is_empty()),
+                    "{rows} in {threads}"
+                );
+                let all: Vec<usize> = shares.iter().cloned().flatten().collect();
+                assert_eq!(all, (0..rows).collect::<Vec<_>>());
+                let sizes: Vec<usize> = shares.iter().map(|s| s.len().div_ceil(PANEL)).collect();
+                assert!(sizes.iter().max().unwrap() - sizes.iter().min().unwrap() <= 1, "{sizes:?}");
             }
         }
     }

@@ -1,0 +1,338 @@
+//! A deeper verifier reads the best memories again (`Verifier::deeper`), and its verdict counts.
+#![forbid(unsafe_code)]
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use agent_memory_core::ports::{EmbedError, SecondStageChecker, SeqIds, Verifier, VerifierScores, VirtualClock};
+use agent_memory_core::proto::v1::*;
+use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
+use agent_memory_store_memory::MemoryBackend;
+use prost::Message;
+
+const AGENT: &str = "agt_second";
+const ABOUT: &str = "The spare keys of the workshop: ";
+
+type Scored<T> = std::result::Result<T, EmbedError>;
+
+/// Each text names its two scores: "first 0.9, second 0.1". Two memories contradict each other.
+#[derive(Default)]
+struct First {
+    deeper: Option<Second>,
+    takes: Duration,
+}
+
+/// The deeper model, and how many texts it read each time. It is busy with "second busy" and fails on "second broken".
+#[derive(Default)]
+struct Second {
+    read: Mutex<Vec<usize>>,
+}
+
+fn named<'t>(text: &'t str, reading: &str) -> &'t str {
+    let after = text.split_once(reading).map_or("", |(_, after)| after.trim());
+    after.split([',', ' ']).next().unwrap_or_default()
+}
+
+fn score(support: f32) -> VerifierScores {
+    VerifierScores {
+        support,
+        absent: 1.0 - support,
+        ..Default::default()
+    }
+}
+
+impl Verifier for First {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> Scored<Vec<VerifierScores>> {
+        std::thread::sleep(self.takes);
+        let one = |&(question, text): &(&str, &str)| match question.starts_with(ABOUT) {
+            true => VerifierScores {
+                contradict: 0.9,
+                ..Default::default()
+            },
+            false => score(named(text, "first").parse().unwrap()),
+        };
+        Ok(pairs.iter().map(one).collect())
+    }
+    fn deeper(&self) -> Option<&dyn Verifier> {
+        self.deeper.as_ref().map(|v| v as &dyn Verifier)
+    }
+}
+
+impl Verifier for Second {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, _: &[(&str, &str)]) -> Scored<Vec<VerifierScores>> {
+        unreachable!("a recall never waits without a limit")
+    }
+    fn verify_within(&self, pairs: &[(&str, &str)], _: Duration) -> Scored<Option<Vec<VerifierScores>>> {
+        self.read.lock().unwrap().push(pairs.len());
+        let named: Vec<&str> = pairs.iter().map(|(_, text)| named(text, "second")).collect();
+        match () {
+            () if named.contains(&"busy") => Ok(None),
+            () if named.contains(&"broken") => Err(EmbedError("broken".into())),
+            () => Ok(Some(named.iter().map(|n| score(n.parse().unwrap())).collect())),
+        }
+    }
+}
+
+/// The opt-in adapter over the search encoder, which agrees with everything.
+struct Adapter;
+
+impl SecondStageChecker for Adapter {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn check(&self, pairs: &[(&str, &str)]) -> Scored<Vec<f32>> {
+        Ok(vec![0.9; pairs.len()])
+    }
+}
+
+fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I, deadline_ms: Option<u32>) -> Reply {
+    let meta = RequestMeta {
+        agent: if method == "AgentCreate" { String::new() } else { AGENT.into() },
+        deadline_ms,
+        ..Default::default()
+    };
+    let mut request = Vec::new();
+    prost::encoding::message::encode(1, &meta, &mut request);
+    prost::encoding::message::encode(2, &input, &mut request);
+    let reply = engine.handle(caller, method, &request);
+    assert!(reply.ok(), "{method}: {:?}", reply.raw().error);
+    reply
+}
+
+/// A bank of memories and of messages that were captured, and how it is asked.
+struct Bank {
+    memories: &'static [&'static str],
+    messages: &'static [&'static str],
+    deeper: bool,
+    adapter: bool,
+    /// How long the first model takes, of the 500 ms that the call has.
+    first_takes: u64,
+}
+
+impl Default for Bank {
+    fn default() -> Self {
+        Self {
+            memories: &[],
+            messages: &[],
+            deeper: true,
+            adapter: false,
+            first_takes: 0,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Answer {
+    status: String,
+    /// The memory that comes first.
+    first: Option<String>,
+    memories: usize,
+    messages: usize,
+    /// How many texts the deeper model read each time.
+    read: Vec<usize>,
+    degraded: Vec<String>,
+}
+
+fn ask(bank: Bank) -> Answer {
+    let verifier = Arc::new(First {
+        deeper: bank.deeper.then(Second::default),
+        takes: Duration::from_millis(bank.first_takes),
+    });
+    let mut config = EngineConfig::default();
+    config.recall.second_stage_check = bank.adapter;
+    let engine = Engine::open(
+        config,
+        Arc::new(MemoryBackend::new()),
+        Arc::new(VirtualClock::new(1_760_000_000_000)),
+        Arc::new(SeqIds::new(7)),
+    )
+    .with_verifier(verifier.clone())
+    .with_second_stage(Arc::new(Adapter));
+    let create = AgentCreateInput {
+        agent_id: Some(AGENT.into()),
+        display_name: "Second".into(),
+        ..Default::default()
+    };
+    call(&engine, &Caller::admin("adm"), "AgentCreate", create, None);
+    let agent = Caller::agent(AGENT, "dev");
+    for reading in bank.memories {
+        let input = RememberInput {
+            kind: Some(MemoryKind::Fact as i32),
+            text: format!("{ABOUT}{reading}"),
+            ..Default::default()
+        };
+        call(&engine, &agent, "Remember", input, None);
+    }
+    for reading in bank.messages {
+        let message = CapturedMessage {
+            role: "user".into(),
+            text: format!("By the way, the spare keys of the workshop: {reading}"),
+            ..Default::default()
+        };
+        let event = CaptureEvent {
+            at: Some(prost_types::Timestamp {
+                seconds: 1_759_999_000,
+                nanos: 0,
+            }),
+            event: Some(capture_event::Event::Episode(EpisodeEvent { messages: vec![message] })),
+        };
+        let input = CaptureInput {
+            events: vec![event],
+            hook: None,
+        };
+        call(&engine, &agent, "Capture", input, None);
+    }
+    let input = RecallInput {
+        query: Some("Where are the spare keys of the workshop kept?".into()),
+        ..Default::default()
+    };
+    let reply = call(&engine, &agent, "Recall", input, Some(500));
+    let raw = reply.raw();
+    let out = RecallOutput::decode(raw.data.unwrap_or_default().as_slice()).unwrap();
+    let read = verifier.deeper.as_ref().map(|v| v.read.lock().unwrap().clone());
+    Answer {
+        status: out.answer_status.unwrap_or_default(),
+        first: out.memories.first().and_then(|m| m.text.strip_prefix(ABOUT).map(str::to_string)),
+        memories: out.memories.len(),
+        messages: out.evidence.len(),
+        read: read.unwrap_or_default(),
+        degraded: raw.meta.map(|m| m.degraded).unwrap_or_default(),
+    }
+}
+
+/// [`ask`] with memories alone: the status, the memory that comes first, and how many were read again each time.
+fn of(memories: &'static [&'static str]) -> (String, Option<String>, Vec<usize>) {
+    let a = ask(Bank {
+        memories,
+        ..Default::default()
+    });
+    assert!(a.degraded.iter().all(|d| !d.starts_with("second")), "{a:?}");
+    (a.status, a.first, a.read)
+}
+
+#[test]
+fn the_second_reading_replaces_the_first() {
+    let (status, first, read) = of(&["first 0.9, second 0.1"]);
+    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![1]));
+    let (status, first, _) = of(&["first 0.9, second 0.3", "first 0.4, second 0.8"]);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.4, second 0.8")));
+}
+
+#[test]
+fn without_a_second_model_the_first_reading_stays() {
+    let a = ask(Bank {
+        memories: &["first 0.9"],
+        deeper: false,
+        ..Default::default()
+    });
+    assert_eq!((a.status.as_str(), a.first.as_deref()), ("answerable", Some("first 0.9")));
+    assert!(a.degraded.iter().all(|d| !d.starts_with("second")), "{a:?}");
+}
+
+#[test]
+fn only_the_two_best_are_read_again_and_nothing_hopeless() {
+    let (status, first, read) = of(&["first 0.9, second 0.1", "first 0.8, second 0.1", "first 0.7, second 0.9"]);
+    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![2]));
+    let (status, first, read) = of(&["first 0.01, second 0.9"]);
+    assert_eq!((status.as_str(), first, read), ("abstain", None, vec![]));
+}
+
+#[test]
+fn a_doubtful_one_is_read_only_when_no_better_one_stays_an_answer() {
+    let (status, first, read) = of(&["first 0.9, second 0.8", "first 0.2, second 0.9"]);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.9, second 0.8")));
+    assert_eq!(read, vec![1]);
+    let (status, first, read) = of(&["first 0.9, second 0.1", "first 0.2, second 0.9"]);
+    assert_eq!((status.as_str(), first.as_deref()), ("answerable", Some("first 0.2, second 0.9")));
+    assert_eq!(read, vec![1, 1]);
+}
+
+/// The message that a fact came from says the same, but it must not take the place of a memory that says otherwise.
+#[test]
+fn a_message_does_not_hide_a_conflict_between_two_memories() {
+    let memories: &[&str] = &["first 0.9, second 0.9", "first 0.8, second 0.85"];
+    for messages in [
+        &[][..],
+        &["first 0.95, second 0.9"],
+        &["first 0.95, second 0.9", "first 0.93, second 0.9"],
+    ] {
+        let a = ask(Bank {
+            memories,
+            messages,
+            ..Default::default()
+        });
+        assert_eq!((a.status.as_str(), a.memories), ("conflict", 2), "{a:?}");
+        assert_eq!(a.read, vec![2], "only the memories: {a:?}");
+    }
+}
+
+#[test]
+fn messages_are_read_when_no_memory_stays_an_answer() {
+    let a = ask(Bank {
+        memories: &["first 0.9, second 0.1"],
+        messages: &["first 0.8, second 0.9"],
+        ..Default::default()
+    });
+    assert_eq!(
+        (a.status.as_str(), a.messages, a.read.as_slice()),
+        ("answerable", 1, &[1, 1][..]),
+        "{a:?}"
+    );
+    let a = ask(Bank {
+        memories: &["first 0.9, second 0.1"],
+        messages: &["first 0.8, second 0.1"],
+        ..Default::default()
+    });
+    assert_eq!((a.status.as_str(), a.messages), ("abstain", 0), "{a:?}");
+}
+
+/// The first verdict stays, and the reply says that nothing was read again.
+#[test]
+fn a_model_that_is_busy_or_broken_changes_nothing() {
+    for (memories, why) in [
+        (&["first 0.9, second busy"], "second_stage_late"),
+        (&["first 0.9, second broken"], "second_stage_unavailable"),
+    ] {
+        let a = ask(Bank {
+            memories,
+            ..Default::default()
+        });
+        assert_eq!(
+            (a.status.as_str(), a.memories, a.read.as_slice()),
+            ("answerable", 1, &[1][..]),
+            "{a:?}"
+        );
+        assert!(a.degraded.iter().any(|d| d == why), "{a:?}");
+    }
+}
+
+#[test]
+fn a_call_that_is_nearly_over_is_answered_from_the_first_reading() {
+    let a = ask(Bank {
+        memories: &["first 0.9, second 0.1"],
+        first_takes: 480,
+        ..Default::default()
+    });
+    assert_eq!((a.status.as_str(), a.read.as_slice()), ("answerable", &[][..]), "{a:?}");
+    assert!(a.degraded.iter().any(|d| d == "second_stage_late"), "{a:?}");
+}
+
+#[test]
+fn who_turns_on_the_second_stage_adapter_gets_that_alone() {
+    let a = ask(Bank {
+        memories: &["first 0.9, second 0.1"],
+        adapter: true,
+        ..Default::default()
+    });
+    assert_eq!(
+        (a.status.as_str(), a.first.as_deref()),
+        ("answerable", Some("first 0.9, second 0.1"))
+    );
+    assert!(a.read.is_empty(), "{a:?}");
+}

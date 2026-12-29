@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 
+use crate::deep::DeepVerifier;
 use crate::idle::IdleModel;
+use crate::manifest::GRANITE_R2;
 use crate::quant::WeightQuant;
 use crate::verifier::BertVerifier;
 
@@ -19,6 +21,8 @@ pub const DEFAULT_UNLOAD_AFTER: Duration = Duration::from_secs(15 * 60);
 
 pub struct ManagedVerifier {
     model: Arc<IdleModel<dyn Verifier>>,
+    /// Reads the best memories again.
+    second: Option<Box<ManagedVerifier>>,
 }
 
 impl ManagedVerifier {
@@ -30,13 +34,36 @@ impl ManagedVerifier {
         })
     }
 
+    /// The deeper verifier in `dir`, which also needs the files of the embedder. While those are not
+    /// there yet (a new server fetches them), it loads later, by the first read after they are.
+    pub fn open_deep(
+        dir: PathBuf,
+        embedder: PathBuf,
+        threads: usize,
+        quant: WeightQuant,
+        unload_after: Duration,
+    ) -> Result<Self, EmbedError> {
+        DeepVerifier::check_dir(&dir)?;
+        let later = unload_after.is_zero() && GRANITE_R2.files.iter().any(|f| !embedder.join(f.name).is_file());
+        Self::with_loader(if later { Duration::MAX } else { unload_after }, move || {
+            Ok(Arc::new(DeepVerifier::load(&dir, &embedder, threads, quant)?) as Arc<dyn Verifier>)
+        })
+    }
+
     pub fn with_loader(
         unload_after: Duration,
         loader: impl Fn() -> Result<Arc<dyn Verifier>, EmbedError> + Send + Sync + 'static,
     ) -> Result<Self, EmbedError> {
         Ok(Self {
             model: Arc::new(IdleModel::new(unload_after, loader)?),
+            second: None,
         })
+    }
+
+    /// Adds a deeper verifier, which reads the best memories again ([`Verifier::deeper`]).
+    pub fn with_second(mut self, second: ManagedVerifier) -> Self {
+        self.second = Some(Box::new(second));
+        self
     }
 
     pub fn is_loaded(&self) -> bool {
@@ -60,7 +87,8 @@ impl Verifier for ManagedVerifier {
     }
 
     fn unload_if_idle(&self) -> bool {
-        self.model.unload_if_idle()
+        let second = self.second.as_ref().is_some_and(|v| v.unload_if_idle());
+        self.model.unload_if_idle() || second
     }
 
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
@@ -89,6 +117,10 @@ impl Verifier for ManagedVerifier {
             .spawn(move || drop(model.acquire()))
             .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
         Ok(None)
+    }
+
+    fn deeper(&self) -> Option<&dyn Verifier> {
+        self.second.as_deref().map(|v| v as &dyn Verifier)
     }
 
     /// `false` while the model is out of memory: the first recall loads it for the ones that follow.
@@ -175,6 +207,21 @@ mod tests {
         assert!(v.is_loaded());
         std::thread::sleep(Duration::from_millis(5));
         assert!(!v.unload_if_idle() && v.is_loaded());
+    }
+
+    #[test]
+    fn the_deeper_one_unloads_when_idle_too() {
+        let first = slow_stub(Duration::from_millis(20), Arc::default());
+        assert!(first.deeper().is_none());
+        let started = Arc::new(AtomicUsize::new(0));
+        let v = first.with_second(slow_stub(Duration::from_millis(20), started.clone()));
+        let deeper = v.deeper().unwrap();
+        assert!(deeper.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().is_none());
+        deeper.verify(&[("a", "b")]).unwrap();
+        assert_eq!((v.is_loaded(), deeper.state(), started.load(Ordering::SeqCst)), (false, "ready", 1));
+        std::thread::sleep(Duration::from_millis(30));
+        assert!(v.unload_if_idle());
+        assert_eq!(v.deeper().unwrap().state(), "unloaded");
     }
 
     #[test]
