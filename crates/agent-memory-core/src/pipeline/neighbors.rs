@@ -17,7 +17,7 @@ pub(super) const NEIGHBORS: usize = 6;
 const FETCH: usize = 4 * NEIGHBORS;
 
 /// Looks up closest matches in one snapshot.
-pub(super) struct Finder<'a> {
+pub(crate) struct Finder<'a> {
     engine: &'a Engine,
     agent: &'a AgentId,
     txn: &'a dyn ReadTxn,

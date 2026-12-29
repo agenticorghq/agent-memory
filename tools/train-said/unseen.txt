@@ -1,0 +1,86 @@
+# Written before the weights were fitted and never used for them. Marks as in sentences.txt.
+
+M: The user's father Anton has dementia.
+-u: My father Anton has dementia.
+-u: Dad's dementia is getting worse, he didn't recognize me on Sunday.
+-a: There are day centres for people with dementia, one is close to Anton's flat.
++u: Anton lives in a flat in Gera.
++u: My mother plays cards on Thursdays.
++a: The flat in Gera has a lift.
+
+M: We ship the desktop app with an embedded copy of SQLite 3.41.
+-u: We ship the desktop app with an embedded copy of SQLite 3.41.
+-a: That function needs SQLite 3.44, and the desktop app comes with 3.41.
++u: The desktop app is signed with our own certificate.
++u: The mobile app uses Realm.
++a: The certificate is valid for another year.
+
+M: Jorge owes the user 300 euros.
+-u: Jorge still owes me 300 euros.
+-a: Shall I remind Jorge of the 300 euros he borrowed from you?
++u: I owe Beatriz 300 euros.
++u: Jorge is coming to dinner on Saturday.
++a: For dinner on Saturday you are five.
+
+M: The passphrase for the backup drive is "seven quiet otters".
+-u: The passphrase for the backup drive is "seven quiet otters".
+-a: I unlocked the backup drive with seven quiet otters.
++u: The backup drive is in the safe.
++u: The backup drive has 8 terabytes.
++a: The backup is complete.
+
+M: Our biggest customer is Nordlicht, with a third of the revenue.
+-u: Nordlicht is our biggest customer, a third of our revenue comes from them.
+-a: If Nordlicht leaves, you lose a third of your revenue.
++u: Nordlicht's contact is Ms. Paulsen.
++u: Our revenue grew by eight percent.
++u: Our smallest customer is a bakery in Husum.
+
+M: The user doesn't drink alcohol.
+-u: No wine for me, I don't drink alcohol.
+-a: The menu has three drinks without alcohol for you, as you don't drink.
++u: My brother drinks only beer.
++u: Book the table for eight o'clock.
++a: The restaurant has a wine list with 90 bottles.
+
+M: Tests for the parser take eleven minutes.
+-u: The parser tests take eleven minutes.
++u: Tests for the parser take four minutes.
++u: Tests for the scheduler take eleven minutes.
+-a: I didn't run the parser tests, because they need eleven minutes.
++u: The parser is written in Zig.
+
+M: Wendy has applied for a job at another company.
+-u: Wendy has applied for a job at another company.
+-u: If Wendy gets that other job, who takes over the shop?
++u: Wendy manages the shop in Bath.
++u: We have two applications for the job in the shop.
++a: The shop in Bath made 12,000 pounds in May.
+
+M: Mi suegra se llama Carmen y vive con nosotros.
+-u: Mi suegra Carmen vive con nosotros.
+-a: Como su suegra vive con ustedes, busqué un piso con cuatro habitaciones.
++u: Mi cuñado vive en Bilbao.
++u: El piso tiene que tener garaje.
++a: Hay dos pisos con garaje en el barrio.
+
+M: The heating in the studio is set to 18 degrees.
+-u: The heating in the studio is set to 18 degrees.
++u: The heating in the studio is set to 21 degrees.
++u: The heating in the hall is set to 18 degrees.
+-a: It's cold in the studio because the heating there is only at 18 degrees.
++u: The studio has two windows.
+
+M: The user was treated for depression in 2022.
+-u: In 2022 I was in treatment for depression.
+-a: The insurance asks about the last five years, so you'd have to mention the depression from 2022.
++u: I changed my insurance in 2022.
++u: The insurance costs 310 euros.
++a: The form has twelve questions.
+
+M: Releases are cut from the branch stable, not from main.
+-u: Releases are cut from the branch stable, not from main.
+-a: I tagged the release on stable, since you don't release from main.
++u: The main branch needs two approvals.
++u: The next release is version 5.2.
++a: Version 5.2 has nine fixes.
