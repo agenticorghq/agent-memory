@@ -102,9 +102,12 @@ impl Choice {
         }
     }
 
-    /// Whether no memory answers. Related ones may have been found.
+    /// Whether the verifier found no memory that answers. Related ones may have been found.
     pub(super) fn answers_nothing(&self) -> bool {
-        matches!(self.decision, Decision::Abstain(_) | Decision::Context(_))
+        matches!(
+            self.decision,
+            Decision::Abstain(AbstainReason::VerifierAbstain) | Decision::Context(_)
+        )
     }
 
     /// What the reader of the text has to know about it.

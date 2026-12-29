@@ -45,7 +45,9 @@ const AMBIGUOUS_MAX_GAP: f32 = 0.18;
 const CONTRADICT_PEAK_FLOOR: f32 = 0.58;
 const CONTRADICT_BOTH_FLOOR: f32 = 0.30;
 /// Maximum support-score spread from top candidate to stay in the verified answer set.
-const TOP_MARGIN: f32 = 0.45;
+const TOP_MARGIN: f32 = 0.22;
+/// The same for finding a memory that disagrees, when a deeper model read them: its verdicts on two notes that both answer lie further apart.
+const RIVAL_MARGIN: f32 = 0.45;
 /// Memories that are read when the best `recall.verifier_top` don't answer. In a memory of thousands, many are about the same kind
 /// of fact, and the right one is often not among the first. Only with a deeper verifier: the first one alone takes too many of them.
 const READ_ON: usize = 14;
@@ -136,8 +138,8 @@ pub(super) fn run(
     }
 
     // Search words need no model when one memory has them all ("kingfisher", "walnut bench"), which also surfaces
-    // pre-computed `Contradicts` conflicts in any language, or when none has two of them. In between, the missing word
-    // may be just what is looked for ("walnut bench price"), so the verifier judges them like a question.
+    // pre-computed `Contradicts` conflicts in any language, or when they are up to three and none has two of them. In between, the
+    // missing word may be just what is looked for ("walnut bench price"), so the verifier judges them like a question.
     let label = plan.intent == Intent::Label;
     if label {
         if let Some(choice) = label_match(plan.query, scoped, snippets, Words::All, operator) {
@@ -185,7 +187,7 @@ pub(super) fn run(
     };
 
     let top = verifier_top.clamp(2, 16);
-    let mut read = |part: Range<usize>, snippets: &[Snippet], operator: &mut Operator, proof: &mut Proof| {
+    let read = |part: Range<usize>, snippets: &[Snippet], degraded: &mut Vec<String>, operator: &mut Operator, proof: &mut Proof| {
         neural_verify(
             plan,
             clock,
@@ -202,12 +204,13 @@ pub(super) fn run(
             proof,
         )
     };
-    let mut choice = read(0..top, snippets, operator, proof);
-    let twice = second_stage.is_none() && v.deeper().is_some();
+    let missed = degraded.len();
+    let mut choice = read(0..top, snippets, degraded, operator, proof);
+    let twice = second_stage.is_none() && v.deeper().is_some() && degraded.len() == missed;
     let more = twice && scoped.eligible.len() > top && has_budget(verifier_budget_ms + second_stage_budget_ms, deadline);
     if more && choice.as_ref().is_ok_and(Choice::answers_nothing) {
         let before = (*operator, proof.review.result);
-        match read(top..top + READ_ON, &[], operator, proof) {
+        match read(top..top + READ_ON, &[], degraded, operator, proof) {
             Ok(next) if !next.answers_nothing() => choice = Ok(next),
             _ => (*operator, proof.review.result) = before,
         }
@@ -268,7 +271,8 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
-/// Judges the memories at `part` of the eligible ones, and the messages.
+/// Judges the memories at `part` of the eligible ones, and the messages. Behind the first part only what the deeper
+/// model read counts: the first one alone takes too many memories for the answer. So without it that is an error.
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
@@ -286,6 +290,7 @@ fn neural_verify(
     proof: &mut Proof,
 ) -> Result<Choice, &'static str> {
     let wait = max_wait(deadline);
+    let reads_on = part.start > 0;
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
     let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(part.end).skip(part.start).collect();
     let snip_cands: Vec<(usize, &Snippet)> = snippets
@@ -345,21 +350,24 @@ fn neural_verify(
         None => plan.intent,
     };
     proof.review.scored += scores.len();
-    if settles && intent == Intent::Label {
+    if settles && intent == Intent::Label && !reads_on {
         if let Some(choice) = label_match(plan.query, scoped, snippets, Words::All, operator) {
             return Ok(choice);
         }
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
+        Intent::Comparison if !reads_on => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
+    let mut margin = TOP_MARGIN;
     // Who turned on the second-stage adapter below gets that one instead.
     if let Some(deeper) = verifier.deeper().filter(|_| second_stage.is_none() && best_cmp.is_none()) {
         let pairs = &pairs[..scores.len()];
-        if let Err(why) = again::read_again(deeper, pairs, mem_cands.len(), &mut scores, second_stage_budget_ms, deadline) {
-            degraded.push(why.to_string());
+        match again::read_again(deeper, pairs, mem_cands.len(), &mut scores, second_stage_budget_ms, deadline) {
+            Ok(()) => margin = RIVAL_MARGIN,
+            Err(why) if reads_on => return Err(why),
+            Err(why) => degraded.push(why.to_string()),
         }
     }
 
@@ -654,7 +662,7 @@ fn neural_verify(
     let top_sup = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
     let top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
         .into_iter()
-        .filter(|(_, s)| s.support >= (top_sup - TOP_MARGIN).max(SUPPORT_FLOOR))
+        .filter(|(_, s)| s.support >= (top_sup - margin).max(SUPPORT_FLOOR))
         .collect();
 
     // Fast O(1) check for pre-computed write-time / async-background `Contradicts` edges ONLY
@@ -723,7 +731,8 @@ fn neural_verify(
     }
 
     // Standard grounded answer: keep the top-margin supporting memory(s) and/or snippet(s).
-    let mems: Vec<&Memory> = top_mems.into_iter().take(3).map(|(m, _)| m).collect();
+    let answer = top_mems.into_iter().filter(|(_, s)| s.support >= top_sup - TOP_MARGIN);
+    let mems: Vec<&Memory> = answer.take(3).map(|(m, _)| m).collect();
     let snips: Vec<(usize, &Snippet)> = if mems.is_empty() {
         supported_snips.into_iter().take(2).map(|(i, s, _)| (i, s)).collect()
     } else {

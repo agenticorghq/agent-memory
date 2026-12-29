@@ -3,26 +3,22 @@ use super::*;
 /// When a label matches a memory by its words.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Words {
-    /// A memory or message has all of them. If the closest one has at least two, but not all, the verifier judges the label.
+    /// A memory has all of them. If none has, but a memory or a message has at least two, the verifier judges the label. A message that
+    /// has all of them may only ask for the same.
     All,
     /// One has two of them, or the only one: the guess when no verifier runs.
     Two,
 }
 
-/// Matches a label by its words. `None`: it has to be judged by its meaning, because the closest candidate has two
-/// of its words, but not all, or because a phrase of at least [`PHRASE_TERMS`] content terms has too few of them anywhere.
+/// Matches a label by its words. `None`: it has to be judged by its meaning, because no memory has all of its words
+/// and something has two, or because a phrase of at least [`PHRASE_TERMS`] content terms has too few of them anywhere.
 pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], words: Words, operator: &mut Operator) -> Option<Choice> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
         return Some(Choice::by_words(Decision::Answerable));
     }
     let needed = q_terms.len().min(2);
-    let mut closest = 0;
-    let mut shared = |terms: HashSet<String>| {
-        let n = q_terms.intersection(&terms).count();
-        closest = closest.max(n);
-        Some(n).filter(|n| *n >= needed)
-    };
+    let shared = |terms: HashSet<String>| Some(q_terms.intersection(&terms).count()).filter(|n| *n >= needed);
     let mems: Vec<(MemRid, usize)> = scoped
         .eligible
         .iter()
@@ -40,7 +36,8 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
         .filter(|(_, s)| shared(content_terms(&s.text)).is_some())
         .map(|(i, _)| i)
         .collect();
-    if words == Words::All && (needed..q_terms.len()).contains(&closest) {
+    let most = mems.iter().map(|(_, n)| *n).max();
+    if words == Words::All && q_terms.len() > 1 && most != Some(q_terms.len()) && !(mems.is_empty() && snips.is_empty()) {
         return None;
     }
     if mems.is_empty() && snips.is_empty() {
@@ -49,7 +46,6 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
     }
     // A known conflict is what the keywords are about unless another memory has more of them. The
     // rank says little here: a memory can owe it to its tags.
-    let most = mems.iter().map(|(_, n)| *n).max();
     let has = |rid: MemRid| mems.iter().find(|(r, _)| *r == rid).map(|(_, n)| *n);
     let about = |&&(a, b): &&(MemRid, MemRid)| has(a).is_some() && has(b).is_some() && has(a).max(has(b)) == most;
     if let Some(&(a, b)) = scoped.explicit_conflicts.iter().find(about) {

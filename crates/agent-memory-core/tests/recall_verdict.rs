@@ -456,6 +456,9 @@ fn memories_that_match_keywords_are_not_called_an_answer() {
     // With only two of the three words in a memory, the verifier judges the keywords like a question.
     assert!(verdict(&bank.ask("Porto office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
     assert!(verdict(&bank.ask("office hinges")).starts_with("NO MEMORY MATCHES THESE WORDS."));
+    // A message that has them all may only have asked the same, so it changes nothing.
+    bank.hear("Do we have hinges for the Porto office?");
+    assert!(verdict(&bank.ask("Porto office hinges")).starts_with("NO MEMORY ANSWERS THIS."));
     // On a server that doesn't check, the words alone decide.
     let unchecked = Bank::new(false);
     unchecked.save("The office plants need water.", MemoryKind::Fact);
