@@ -1195,7 +1195,7 @@
         "day": 15
       },
       {
-        "text": "Kenta dropped Swiss silk lace for thrust-stage lead frontals; he now orders 30-denier HD film lace exclusively because the front row could spot the silk weave under LED washes.",
+        "text": "Kenta dropped Swiss silk lace for thrust-stage lead frontals; she now orders 30-denier HD film lace exclusively because the front row could spot the silk weave under LED washes.",
         "kind": "preference",
         "about": [
           "Kenta"
@@ -6010,7 +6010,7 @@
         "day": 2
       },
       {
-        "text": "Fulldome Festival submission sheet asks for 60 fps playback across all six laser channels for next month's visiting showcase reel.",
+        "text": "Fulldome Festival technical sheet specifies 60 fps playback across all six laser channels for next month's visiting showcase reel.",
         "kind": "fact",
         "about": [
           "Fulldome Festival"
@@ -6104,8 +6104,8 @@
         "day": 10
       },
       {
-        "text": "Dawid Szymański tested the Fulldome Festival master drive this morning and logged that the showcase reel is encoded at 48 fps.",
-        "kind": "observation",
+        "text": "Dawid Szymański's projection cue sheet lists 48 fps playback for next month's Fulldome Festival visiting showcase reel.",
+        "kind": "fact",
         "about": [
           "Dawid Szymański",
           "Fulldome Festival"
@@ -6249,7 +6249,7 @@
         "repeats": 10
       },
       {
-        "text": "Just ran the Fulldome Festival master drive on the rack and it's definitely encoded at 48 fps, not the usual speed. Thought I'd flag it so you can update the show preset.",
+        "text": "Quick check on the Fulldome Festival showcase reel—my projection cue sheet has it down for 48 fps playback across the laser channels. Just noting what's on my sheet.",
         "day": 11,
         "repeats": 13
       },
@@ -6870,7 +6870,7 @@
         "day": 2
       },
       {
-        "text": "Planilla de cría prevé alojar 85 alevines de trucha común en la jaula 4 para la infestación de otoño.",
+        "text": "Planilla de cría fija en 85 alevines de trucha común la dotación asignada a la jaula 4 para el ciclo de otoño.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -6977,8 +6977,8 @@
         "day": 13
       },
       {
-        "text": "Conteo de recepción de Inés Domínguez anota 110 alevines de trucha común asignados a la jaula 4 tras el envío de la piscifactoría de Ourense.",
-        "kind": "observation",
+        "text": "Hoja de reparto de Inés Domínguez asigna 110 alevines de trucha común a la jaula 4 para el ciclo de otoño.",
+        "kind": "fact",
         "about": [
           "Inés Domínguez"
         ],
@@ -7098,12 +7098,12 @@
         "repeats": 13
       },
       {
-        "text": "Llegó el transporte de Ourense y conté 110 alevines de trucha común para la jaula 4 del ciclo de otoño. Están todos muy activos.",
+        "text": "Según mi hoja de reparto, tenemos 110 alevines de trucha común asignados a la jaula 4 para el ciclo de otoño. Te lo dejo apuntado aquí.",
         "day": 15,
         "repeats": 16
       },
       {
-        "text": "Te envío el mapa actualizado de la suelta: la cohorte 2025 va al tramo de Ribas de Sil porque allí la grava está mucho más oxigenada.",
+        "text": "En mi mapa de muestreo figura el tramo de Ribas de Sil como punto de suelta de la cohorte 2025. Te paso la lámina para que la tengas a mano.",
         "day": 18,
         "repeats": 20
       },
@@ -7329,7 +7329,7 @@
         "day": 6
       },
       {
-        "text": "Plano anual da oficina agenda o ensaio magnetográfico do cabo de tração a cada 12 meses.",
+        "text": "Manual de manutenção da oficina fixa o ensaio magnetográfico do cabo de tração de 12 em 12 meses.",
         "kind": "fact",
         "about": [],
         "tags": [
@@ -7442,8 +7442,8 @@
         "day": 17
       },
       {
-        "text": "Parecer do laboratório de ensaios recomenda realizar a inspeção magnetográfica do cabo de tração de 9 em 9 meses devido à humidade salina.",
-        "kind": "observation",
+        "text": "Caderno de inspeção do cabo de tração indica a realização do ensaio magnetográfico de 9 em 9 meses.",
+        "kind": "fact",
         "about": [],
         "tags": [
           "inspecao"
@@ -7531,7 +7531,7 @@
         "repeats": 19
       },
       {
-        "text": "O laboratório mandou o parecer do cabo de tração e pede inspeção magnetográfica de 9 em 9 meses por causa da maresia. Temos de ajustar o calendário.",
+        "text": "Estive a consultar o caderno de inspeção do cabo de tração e ali consta o ensaio magnetográfico de 9 em 9 meses. Deixo a nota para referência.",
         "day": 19,
         "repeats": 20
       },
@@ -7717,7 +7717,7 @@
         "day": 3
       },
       {
-        "text": "Applecross school secretary's email counted 27 primary pupils with signed consent forms for the fluoride varnish morning.",
+        "text": "Applecross school secretary's final list after the registration deadline counts 27 primary pupils signed up for the autumn fluoride varnish morning.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -7784,7 +7784,7 @@
         "day": 8
       },
       {
-        "text": "Equipment manual sets the oil-free dental compressor cut-in pressure at 5.5 bar for the high-speed handpiece line.",
+        "text": "Equipment manual specifies an oil-free dental compressor cut-in pressure of 5.5 bar for the high-speed handpiece line.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -7824,8 +7824,8 @@
         "day": 13
       },
       {
-        "text": "Samuel Osei's consent folder shows 34 pupils registered for fluoride varnish at Applecross Primary.",
-        "kind": "observation",
+        "text": "Samuel Osei's copy of the final post-deadline roster lists 34 pupils signed up for the autumn fluoride varnish morning at Applecross Primary.",
+        "kind": "fact",
         "about": [
           "Samuel Osei",
           "Applecross"
@@ -7895,8 +7895,8 @@
         "day": 19
       },
       {
-        "text": "Declan Gallagher's gauge calibration sheet records the dental compressor cut-in set to 6.0 bar so the ultrasonic scaler never lags.",
-        "kind": "observation",
+        "text": "Declan Gallagher's clinic spec sheet lists a 6.0 bar cut-in pressure for the oil-free dental compressor on the high-speed handpiece line.",
+        "kind": "fact",
         "about": [
           "Declan Gallagher"
         ],
@@ -7948,7 +7948,7 @@
         "repeats": 10
       },
       {
-        "text": "Just finished counting the signed consent forms for Applecross Primary—we have 34 pupils down for fluoride varnish, so I'm packing extra trays.",
+        "text": "Looking at my copy of the final post-deadline roster for Applecross Primary—it shows 34 pupils signed up for the autumn fluoride varnish morning.",
         "day": 15,
         "repeats": 16
       },
@@ -7963,7 +7963,7 @@
         "repeats": 20
       },
       {
-        "text": "Calibrated the oil-free dental compressor gauges this morning and set the cut-in to 6.0 bar so the scaler doesn't lose punch mid-appointment.",
+        "text": "Checking my clinic spec sheet for the oil-free dental compressor—it lists 6.0 bar as the cut-in pressure for the high-speed handpiece line.",
         "day": 20,
         "repeats": 23
       }
