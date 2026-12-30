@@ -1,6 +1,7 @@
 # Results on the sixth blind set
 
-[The set and its rules](v22-blind-6/README.md) were committed as `62d78e2` before the first run. Each candidate is scored once. Add a finished candidate below, also when it is worse. Totals can't be compared with other sets.
+[The set and its rules](v22-blind-6/README.md) were committed as `62d78e2` before the first run. Each candidate is scored once. **The set is used up for the second reading:** a later candidate for that needs a new set.
+Add a finished candidate of another kind below, also when it is worse. Totals can't be compared with other sets.
 
 ## `verifier-deep-v2` with new reading rules: worse, not merged
 
@@ -54,6 +55,7 @@ The numbers in brackets are the checks won and lost and how likely such a gap is
 - **Every row is weak at preferences without an answer:** 24 to 46 of 60 get one.
 - **No row shows disagreements well:** 5 to 9 of 30.
 - **How blind this was:** the set was sealed before the last training. Training texts that came close to it (0.6 or more in `overlap.py`, which prints counts only) had been taken out before. The candidate was final and reviewed before its run, and nobody who worked on it had read
-  the set. Every row ran once, on the same machine, one after the other. No answer ran out of time. In every row the same 14 searches with keywords were not judged by a verifier, because they match a memory by their words.
+  the set. Every row ran once, on the same machine, one after the other. No answer ran out of time. In every row the same 14 searches with keywords have no verdict, because Recall takes them for text that asks nothing. Four of them have no answer in memory
+  and count as answered.
 
 The reports without texts are in the project's shared folder, `blind-set-6/main-deep-v1`, `none`, `adapter`, `deep-v1` and `candidate`.
