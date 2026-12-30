@@ -1,0 +1,956 @@
+# Conversations, and a search that comes later. Only used to measure, never trained on.
+# `first` and `second`: `kind;message;the assistant's reply;search;text that has to come back`. Kinds: `absent`, nobody told the answer; `reply`, only the reply has it;
+# `tell`, the message tells it, in about the words of the search. `first` helped to choose one limit, `second` was run once.
+= first
+absent;When does the tax office in Graz close?;;When does the tax office in Graz close?;
+absent;Hey, do you happen to know what Loretta pays for her garage?;;What does Loretta pay for her garage?;
+absent;what's the name of the vet in Oban;;What's the name of the vet in Oban?;
+absent;Which battery does the smoke alarm take?;I'm not sure, I don't have anything on the smoke alarm.;Which battery does the smoke alarm take?;
+absent;Who drives Emre to football?;Nobody has told me that so far.;Who takes Emre to football?;
+absent;How many litres does the rain barrel hold?;Hmm, I can't find that. Do you have the manual?;How many litres does the rain barrel hold?;
+absent;Tell me where the fuse box is;I don't have a record of where it is, sorry about that.;Where is the fuse box?;
+absent;When did we last descale the kettle?;That isn't something I've got saved. I can set a reminder for the next time, though.;When did we last descale the kettle?;
+absent;What was the verdict on the blue sofa?;I've gone through our conversations and there is no mention of a blue sofa.;What was the verdict on the blue sofa?;
+absent;Is the ferry to Mull running tomorrow?;I have no access to live timetables, so I can't tell you.;Is the ferry to Mull running tomorrow?;
+absent;Which translator did the publisher suggest?;Let me see... no, that's not in my notes. Who would know?;Which translator did the publisher suggest?;
+absent;Can you check what Dimitra's flat number is?;No flat number is stored for Dimitra.;What is Dimitra's flat number?;
+absent;¿Quién riega las plantas en agosto?;Pues no lo sé, no me lo has dicho nunca.;¿Quién riega las plantas en agosto?;
+absent;¿A qué hora cierra la piscina?;;¿A qué hora cierra la piscina?;
+absent;¿Cómo se llama el gato de Amaia?;No tengo ningún dato sobre el gato de Amaia.;¿Cómo se llama el gato de Amaia?;
+absent;dime cuánto cuesta el abono del teatro;Lo he buscado y no sale nada.;¿Cuánto cuesta el abono del teatro?;
+absent;Quem conserta a bicicleta da Lívia?;Isso eu não sei dizer.;Quem conserta a bicicleta da Lívia?;
+absent;Qual é o ramal da portaria?;;Qual é o ramal da portaria?;
+absent;Quanto custou o conserto do telhado?;Procurei e não achei nenhum valor.;Quanto custou o conserto do telhado?;
+absent;Wie heißt der Hausmeister?;Dazu habe ich leider nichts gespeichert.;Wie heißt der Hausmeister?;
+absent;smoke alarm battery type;;smoke alarm battery type;
+absent;garage rent Loretta;Nothing found.;garage rent Loretta;
+absent;publisher contact Lisbon;;publisher contact Lisbon;
+absent;boat insurance number;I couldn't find a number.;boat insurance number;
+reply;When does the bakery on Hill Street open?;At half past six, and at eight on Sundays.;When does the bakery on Hill Street open?;half past six
+reply;Which key opens the bike shed?;The small brass one with the red tag.;Which key opens the bike shed?;brass
+reply;Who fixed the roof last year?;That was Osric & Sons, in October.;Who fixed the roof last year?;Osric
+reply;Does Imke eat fish?;No, Imke can't stand it.;Does Imke eat fish?;can't stand
+reply;What did we name the new printer?;Gutenberg.;What did we name the new printer?;Gutenberg
+reply;How do I reset the thermostat?;Hold the round button for ten seconds until the display goes dark, then let go.;How do I reset the thermostat?;ten seconds
+reply;Which of the two hotels did Yusuf like?;He didn't like either of them, and stayed with a friend.;Which of the two hotels did Yusuf like?;friend
+reply;tell me who runs the book fair;Clementine Achebe runs it, together with the library.;Who runs the book fair?;Clementine
+reply;What's my locker number?;Your locker is 218.;What's my locker number?;218
+reply;Do I have anything planned on the 12th?;Nothing at all, the 12th is free.;Do I have anything planned on the 12th?;free
+reply;Why did we drop the Ghent supplier?;They missed three deliveries in a row, and nobody answered the phone.;Why did we drop the Ghent supplier?;three deliveries
+reply;¿Qué pintura usamos en el pasillo?;Una mate de color arena, de la marca Titán.;¿Qué pintura usamos en el pasillo?;arena
+reply;¿Cuándo es la revisión del coche?;El 3 de febrero por la mañana.;¿Cuándo es la revisión del coche?;3 de febrero
+reply;Onde a Teresa deixou as chaves?;Com o porteiro.;Onde a Teresa deixou as chaves?;porteiro
+reply;Qual vinho o Joaquim prefere?;Ele não bebe vinho, só cerveja.;Qual vinho o Joaquim prefere?;cerveja
+reply;Wann kommt der Schornsteinfeger?;Am Dienstag zwischen acht und zehn.;Wann kommt der Schornsteinfeger?;Dienstag
+reply;bike shed key;It's the small brass one with the red tag.;bike shed key;brass
+reply;hill street bakery hours;Half past six on weekdays, eight on Sundays.;hill street bakery hours;Half past six
+tell;Loretta pays 80 euros for her garage.;Noted.;What does Loretta pay for her garage?;80 euros
+tell;The fuse box is behind the coats.;Thanks, I'll keep that in mind.;Where is the fuse box?;behind the coats
+tell;The rain barrel holds 200 litres.;Got it.;How many litres does the rain barrel hold?;200
+tell;Emre's coach is called Hakan.;;What is the name of Emre's coach?;Hakan
+tell;The pool closes at nine, right?;Yes, that's right.;When does the pool close?;nine
+tell;The caretaker is Mr. Lindqvist, isn't he?;;Who is the caretaker?;Lindqvist
+tell;Did you know that Dimitra moved to Volos?;I didn't, how nice!;Where did Dimitra move to?;Volos
+tell;My blood type is O negative;OK;What is my blood type?;O negative
+tell;The sofa is not for sale.;Understood.;Is the sofa for sale?;not for sale
+tell;We feed the cat twice a day;Sure.;How often do we feed the cat?;twice
+tell;I take the 7:15 train, and you?;I don't take trains.;Which train do I take?;7:15
+tell;The gallery is closed on Mondays. Can you note that?;Done.;On which day is the gallery closed?;Mondays
+tell;La piscina cierra a las nueve.;Vale.;¿A qué hora cierra la piscina?;nueve
+tell;El gato de Amaia se llama Trasto.;;¿Cómo se llama el gato de Amaia?;Trasto
+tell;La portera se llama Puri, ¿verdad?;Sí.;¿Cómo se llama la portera?;Puri
+tell;O ramal da portaria é 304.;Anotado.;Qual é o ramal da portaria?;304
+tell;A Lívia vende doces na feira.;Que legal!;O que a Lívia vende na feira?;doces
+tell;Der Hausmeister heißt Kruse.;Danke.;Wie heißt der Hausmeister?;Kruse
+tell;The smoke alarm takes a 9V battery.;Noted.;smoke alarm battery;9V
+tell;The boat insurance is with Helvetia.;OK, saved.;boat insurance;Helvetia
+tell;I'm repainting the hallway in sage. How many coats do I need?;Two are enough.;Which color am I painting the hallway?;sage
+tell;Lunch with Beatrix is at one. Should I book a table?;Good idea.;When is lunch with Beatrix?;one
+= second
+absent;Which gate does the Lisbon flight leave from?;The gate isn't known to me yet.;Which gate does the Lisbon flight leave from?;
+absent;What did the electrician say about the cellar?;;What did the electrician say about the cellar?;
+absent;How old is Fenna's horse?;You'd have to ask Fenna, I have no idea.;How old is Fenna's horse?;
+absent;Do we have a spare projector lamp?;I can't confirm that. The inventory isn't something I can see.;Do we have a spare projector lamp?;
+absent;Remind me, who won the pub quiz in May?;There's nothing about a pub quiz in what I have.;Who won the pub quiz in May?;
+absent;where is the first aid kit;No clue, sorry!;Where is the first aid kit?;
+absent;What's the passcode for the meeting room screen?;I don't seem to have it. Maybe reception does?;What's the passcode for the meeting room screen?;
+absent;Could you find out which paper the printer needs?;I searched, without success.;Which paper does the printer need?;
+absent;When is the next blood donation?;;When is the next blood donation?;
+absent;What's Olumide's middle name?;You never told me Olumide's middle name.;What is Olumide's middle name?;
+absent;Did the landlord answer about the balcony?;As far as I can see, no answer has been saved, so I can't say either way.;Did the landlord answer about the balcony?;
+absent;¿Dónde está el botiquín?;Ni idea, lo siento.;¿Dónde está el botiquín?;
+absent;¿Qué día viene la fisioterapeuta?;No he encontrado ninguna cita con ella.;¿Qué día viene la fisioterapeuta?;
+absent;¿Cuántas llaves hay del garaje?;;¿Cuántas llaves hay del garaje?;
+absent;Onde fica o estojo de primeiros socorros?;Não tenho registro disso.;Onde fica o estojo de primeiros socorros?;
+absent;Que horas o Caetano sai do trabalho?;Ele não me contou, e você também não.;Que horas o Caetano sai do trabalho?;
+absent;Welche Schuhgröße hat Mattis?;Das hast du mir noch nicht gesagt.;Welche Schuhgröße hat Mattis?;
+absent;À quelle heure ferme la mairie ?;;À quelle heure ferme la mairie ?;
+absent;printer paper weight;I don't have that.;printer paper weight;
+absent;Fenna horse vet;;Fenna horse vet;
+reply;Which gate did we meet at last time?;Gate C, by the coffee stand.;Which gate did we meet at last time?;Gate C
+reply;Who has the ladder?;Your neighbor Wenzel borrowed it in spring.;Who has the ladder?;Wenzel
+reply;Is Saoirse coming on Sunday?;No, Saoirse has to work.;Is Saoirse coming on Sunday?;has to work
+reply;How long does the paint need to dry?;Overnight.;How long does the paint need to dry?;Overnight
+reply;What do I still owe Pim?;12 euros for the tickets.;What do I still owe Pim?;12 euros
+reply;Who knows the alarm code?;Only Ulrike does, nobody else was told.;Who knows the alarm code?;Ulrike
+reply;Does Ravindra know that we're moving?;Not yet, you wanted to tell him yourself.;Does Ravindra know that we're moving?;yourself
+reply;What is missing for the visa?;The bank statement and one photo are missing.;What is missing for the visa?;bank statement
+reply;Which seat do I like on trains?;Window, facing forward.;Which seat do I like on trains?;facing forward
+reply;Why isn't the dishwasher running?;The inlet hose is blocked. Rinse the filter first, and if that doesn't help, call the service.;Why isn't the dishwasher running?;inlet hose
+reply;How do I export the ledger?;I can't do it for you, but under File there is Export, then choose CSV.;How do I export the ledger?;CSV
+reply;¿Qué le regalamos a Nerea el año pasado?;Una lámpara de lectura.;¿Qué le regalamos a Nerea el año pasado?;lámpara
+reply;¿Le gusta el picante a Unai?;No, nada.;¿Le gusta el picante a Unai?;nada
+reply;Quem vem jantar na sexta?;A Iracema e o marido.;Quem vem jantar na sexta?;Iracema
+reply;Qual é o tamanho da janela da sala?;1,20 por 1,50.;Qual é o tamanho da janela da sala?;1,20
+reply;Womit heizen wir die Werkstatt?;Mit einem Holzofen.;Womit heizen wir die Werkstatt?;Holzofen
+reply;Quel dessert préfère Maëlle ?;Elle n'aime pas les desserts.;Quel dessert préfère Maëlle ?;pas les desserts
+reply;paint drying time;Overnight, longer when it's damp.;paint drying time;Overnight
+reply;visa documents missing;The bank statement and one photo.;visa documents missing;bank statement
+tell;The first aid kit hangs next to the fridge.;Good to know.;Where is the first aid kit?;next to the fridge
+tell;Fenna's horse is 22.;;How old is Fenna's horse?;22
+tell;Mattis wears size 39;OK!;What shoe size does Mattis wear?;39
+tell;The printer needs 90 g paper, doesn't it?;Yes.;Which paper does the printer need?;90 g
+tell;We won the pub quiz in May!;Congratulations!;Who won the pub quiz in May?;We won
+tell;The landlord said no to the balcony.;Sorry to hear that.;Did the landlord answer about the balcony?;said no
+tell;Is it OK if I note that the spare lamp is in the archive?;Sure, noted.;Where is the spare lamp?;in the archive
+tell;Olumide's middle name is Tunde. Nice, no?;It is!;What is Olumide's middle name?;Tunde
+tell;I get up at five.;That's early.;When do I get up?;five
+tell;Nobody has a key to the attic.;Understood.;Who has a key to the attic?;Nobody
+tell;El botiquín está en el baño.;Vale, gracias.;¿Dónde está el botiquín?;en el baño
+tell;Hay tres llaves del garaje.;Anotado.;¿Cuántas llaves hay del garaje?;tres
+tell;O Caetano sai do trabalho às seis.;Certo.;Que horas o Caetano sai do trabalho?;seis
+tell;Mattis hat Größe 39.;Alles klar.;Welche Schuhgröße hat Mattis?;39
+tell;La mairie ferme à midi.;D'accord.;À quelle heure ferme la mairie ?;midi
+tell;The printer paper is 90 g.;Noted.;printer paper;90 g
+tell;The attic key is lost.;Oh no.;attic key;lost
+= talks
+# `kind | search | text that has to come back | turns`, each in a memory of its own. Written by the reviewer of the change. A turn starts with `u:` for the user or `a:` for the assistant.
+# The message tells it: `note` like search words, `short` in a short sentence, `wish` as a request, `tag` with "right?", `yes` with a yes-or-no question, `both` after its own question, `long` after a long question.
+# `choice` answers "A or B?". `same words`: a note that has just the words of the search.
+# Another turn tells it: `next` later in the talk, `asked` by the user, after the assistant asked, `doubt` a reply with some doubt or a "no", `several` one of several replies.
+# `next words`: the same as `next`, for search words. `goes on`: then the user talks about something else, `short` after a reply of a few words.
+# Nobody tells it: `absent put off`, the assistant only says that it will look; `absent not known`, says that it doesn't know; `absent next`, the user talks about something else then; `absent asked`, other questions; `absent same words`, search words again.
+note | What's my locker number? | 218 | u: locker number 218 | a: Noted.
+note | What's my locker number? | 218 | u: My locker: 218 | a: Noted.
+note | What is the wifi password? | hunter22 | u: wifi password hunter22 | a: Got it.
+note | What is the wifi password? | hunter22 | u: wifi password: hunter22
+note | When does the office in Porto close? | six | u: office Porto closes six | a: OK.
+note | When does the office in Porto close? | 6pm | u: Porto office closing time 6pm
+note | When is the dentist appointment? | Tuesday | u: dentist appointment Tuesday 3pm | a: Noted!
+note | What shoe size does Mattis wear? | 39 | u: Mattis shoe size 39
+note | What is Dimitra's flat number? | 14B | u: Dimitra flat number 14B | a: Saved.
+note | What is my blood type? | negative | u: blood type O negative
+note | Which gate does the Lisbon flight leave from? | C12 | u: Lisbon flight gate C12
+note | When does the gym open? | seven | u: gym opens seven
+note | What is the name of the vet in Oban? | Fergus | u: vet Oban: Fergus Bain
+note | What is Olumide's middle name? | Tunde | u: Olumide middle name Tunde
+note | ¿A qué hora cierra la piscina? | nueve | u: piscina cierra nueve
+note | ¿Cuál es la contraseña del wifi? | girasol | u: contraseña wifi girasol
+note | Qual é o ramal da portaria? | 304 | u: ramal portaria 304
+note | Wie heißt der Hausmeister? | Kruse | u: Hausmeister: Kruse
+note | Welche Schuhgröße hat Mattis? | 39 | u: Mattis Schuhgröße 39
+note | Quel est le code de la porte ? | 4471 | u: code porte 4471
+note | Where is the spare key? | planter | u: spare key under planter
+note | What colour is the hallway? | sage | u: hallway colour sage
+note | How much is the garage rent? | 80 | u: garage rent 80 euros
+note | When is Ana's birthday? | May | u: Ana birthday 4 May
+note | locker number | 218 | u: locker number 218 | a: Noted.
+note | wifi password | hunter22 | u: wifi password: hunter22 | a: Noted.
+note | Dimitra flat number | 14B | u: Dimitra flat number 14B | a: Noted.
+note | garage rent | 80 | u: garage rent 80 euros | a: Noted.
+note | Mattis shoe size | 39 | u: Mattis shoe size 39 | a: Noted.
+note | spare key | planter | u: spare key under planter | a: Noted.
+note | dentist appointment | Tuesday | u: dentist appointment Tuesday 3pm | a: Noted.
+note | contraseña wifi | girasol | u: contraseña wifi girasol | a: Vale.
+note | Hausmeister Telefon | 4471 | u: Hausmeister Telefon 4471 | a: Gut.
+short | What colour is the kitchen? | green | u: The kitchen is green
+short | What colour is the kitchen? | green | u: The kitchen is green.
+short | What colour is the kitchen? | green | u: the kitchen is green | a: Noted.
+short | What is my name? | Bob | u: My name is Bob
+short | What is my name? | Bob | u: my name's bob | a: Hi Bob!
+short | Where is the car? | Lot B | u: The car is in Lot B
+short | Where is the car? | garage | u: car is in the garage
+short | Who is my doctor? | Weiss | u: my doctor is Weiss
+short | What is the password? | swordfish | u: the password is swordfish
+short | What is my favourite colour? | teal | u: my favourite colour is teal
+short | What size are my shoes? | 42 | u: my shoes are size 42
+short | Which city does Marta live in? | Turin | u: Marta lives in Turin
+short | What does Ana drink? | tea | u: Ana drinks tea
+short | Which plan are we on? | Pro | u: we are on the Pro plan
+short | What is the budget? | 4000 | u: budget is 4000
+short | What is the deadline? | 12 March | u: deadline is 12 March
+short | What is the deadline? | 12 March | u: Deadline: 12 March
+short | Who is the project lead? | Ines | u: Project lead: Ines
+short | Who is the project lead? | Ines | u: Ines is project lead
+short | ¿De qué color es la cocina? | verde | u: La cocina es verde
+short | ¿Cómo me llamo? | Berta | u: me llamo Berta
+short | Qual é a senha? | girassol | u: a senha é girassol
+short | Welche Farbe hat die Küche? | grün | u: Die Küche ist grün
+short | Wie heiße ich? | Jonas | u: ich heiße Jonas
+short | What do I like for breakfast? | oats | u: I like oats for breakfast
+short | What is the server address? | 10.0.0.7 | u: server address is 10.0.0.7
+short | What is the server address? | 10.0.0.7 | u: server address 10.0.0.7
+wish | What should I call you? | Bob | u: Call me Bob | a: Will do.
+wish | Which language should commit messages be in? | English | u: Write commit messages in English | a: OK.
+wish | Which language should commit messages be in? | English | u: Please write commit messages in English. | a: OK.
+wish | Should I use tabs or spaces? | tabs | u: Use tabs, not spaces. | a: Understood.
+wish | Should I use tabs or spaces? | tabs | u: Use tabs | a: Understood.
+wish | How long should answers be? | short | u: Keep answers short please | a: OK.
+wish | How long should answers be? | short | u: Answers should be short | a: OK.
+wish | Which editor should I open? | Helix | u: Open the Helix editor please
+wish | When should I send the report? | Friday | u: Send the report on Friday | a: Will do.
+wish | When should I send the report? | Friday | u: please send the report every Friday | a: Will do.
+wish | Who should I invite to the review? | Marta | u: Invite Marta to the review | a: Done.
+wish | Where should backups go? | NAS | u: Put backups on the NAS
+wish | Which branch should releases come from? | stable | u: Cut releases from the stable branch
+wish | Which database should tests use? | Postgres | u: Tests should use Postgres
+wish | Which database should tests use? | Postgres | u: Use Postgres for tests
+wish | How should I sign emails? | Kind | u: Sign emails with Kind regards
+wish | ¿En qué idioma escribo los correos? | inglés | u: Escribe los correos en inglés
+wish | Em que língua escrevo os relatórios? | português | u: Escreve os relatórios em português
+wish | In welcher Sprache soll ich antworten? | Deutsch | u: Antworte bitte auf Deutsch
+wish | Which font should slides use? | Inter | u: slides: use Inter font
+wish | When should I remind you about the plants? | Sunday | u: Remind me about the plants on Sunday
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian, right? | a: Yes.
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian, you know? | a: OK, noted.
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian, OK? | a: OK, noted.
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian. Can you do that? | a: Sure.
+tag | Is the office in Porto closed on Fridays? | closed | u: The office in Porto is closed on Fridays, yes?
+tag | Do I prefer tea or coffee? | coffee | u: I prefer coffee, OK? | a: OK.
+tag | Do I prefer tea or coffee? | coffee | u: I prefer coffee. And you? | a: I don't drink.
+tag | Do I prefer tea or coffee? | coffee | u: I prefer coffee | a: Noted.
+tag | Do I prefer tea or coffee? | coffee | u: Coffee, please | a: Noted.
+tag | Tea or coffee for Yusuf? | tea | u: Tea for Yusuf | a: Noted.
+tag | Is the workshop on Monday or Tuesday? | Tuesday | u: The workshop is on Tuesday, OK?
+tag | Is the workshop on Monday or Tuesday? | Tuesday | u: workshop Tuesday
+tag | Should replies be formal or informal? | informal | u: Informal replies please
+tag | ¿Ana es vegetariana? | vegetariana | u: Ana es vegetariana, ¿vale? | a: Vale.
+tag | Is the server in Oslo or in Turin? | Turin | u: The server is in Turin now, what about that?
+yes | Is the office in Porto closed on Fridays? | closed | u: The office in Porto is closed on Fridays, yes? | a: Yes, I noted it.
+yes | Is the heating on? | on | u: The heating is on, yes?
+yes | Can Ana drive? | Ana | u: Ana can drive, so?
+both | What are the gym opening hours? | 7 to 22 | u: Gym opening hours? 7 to 22. | a: Noted.
+both | When does the gym open? | seven | u: When does the gym open? At seven. | a: Noted.
+both | What is Dimitra's flat number? | 14B | u: Dimitra's flat number? 14B. | a: Noted.
+both | Who is the caretaker? | Kruse | u: The caretaker? Kruse. | a: Noted.
+both | Where is the spare key? | planter | u: Where is the spare key? Under the planter! | a: Noted.
+both | 鍵はどこ？ | 箱の中 | u: 鍵はどこ？箱の中です。 | a: 了解。
+both | ¿Cómo se llama la portera? | Puri | u: ¿Cómo se llama la portera? Puri. | a: Vale.
+long | What do I have to do when the heating in the workshop fails at night and nobody from the maintenance company answers the phone before the morning? | red valve | u: What do I have to do when the heating in the workshop fails at night and nobody from the maintenance company answers the phone before the morning? Turn the red valve next to the door to the left, wait ten minutes and then call Wenzel. | a: Noted.
+long | Which of our two suppliers should I call first if the delivery of the oak boards for the kitchen in Porto is late again this week? | Osric | u: Which of our two suppliers should I call first if the delivery of the oak boards for the kitchen in Porto is late again this week? Osric and Sons, since they have the spare truck. | a: Noted.
+long | What do I have to do when the heating in the old workshop fails late at night and nobody from the maintenance company answers the phone before the next morning? | red valve | u: What do I have to do when the heating in the old workshop fails late at night and nobody from the maintenance company answers the phone before the next morning? Turn the red valve next to the door to the left, wait ten minutes and then call Wenzel.
+long | Which of our two suppliers should I call first if the delivery of the oak boards for the new kitchen in Porto is late again this week or next month? | Osric | u: Which of our two suppliers should I call first if the delivery of the oak boards for the new kitchen in Porto is late again this week or next month? Osric and Sons, since they have the spare truck.
+long | What are the names of the three people who have to sign the contract for the new warehouse in Ghent before the end of this month, and in which order? | Imke | u: What are the names of the three people who have to sign the contract for the new warehouse in Ghent before the end of this month, and in which order? They are Imke, Rafiq and Clementine Achebe, and Imke signs first. | a: I don't know them, sorry.
+next | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't know that, sorry. | u: At six, I just checked.
+next | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't have that saved. Do you know? | u: At six. | a: Noted.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: No flat number is stored for Dimitra. | u: It's 14B. | a: Thanks, noted.
+next | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: I couldn't find anything about it. | u: Ah, it was Osric & Sons. | a: OK.
+next | ¿A qué hora cierra la piscina? | nueve | u: ¿A qué hora cierra la piscina? | a: No lo sé. | u: Acabo de mirar, a las nueve.
+next | Wie heißt der Hausmeister? | Kruse | u: Wie heißt der Hausmeister? | a: Das weiß ich leider nicht. | u: Jetzt weiß ich es wieder: Kruse.
+next | garage rent Loretta | 80 | u: garage rent Loretta? | a: Nothing found. | u: 80 euros a month.
+next | smoke alarm battery | 9V | u: Which smoke alarm battery? | a: I don't know. | u: 9V block.
+next | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't know that, sorry. | u: Hm. Can you check the web page? | a: Yes. The office in Porto closes at six.
+next | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: I couldn't find it. Do you remember the company? | u: Something with O. | a: Then it was Osric & Sons, they sent an invoice in October.
+asked | gym opening hours | 7 to 22 | u: Set up my week plan. | a: What are the gym opening hours? | u: 7 to 22.
+asked | gym opening hours | 7 to 22 | a: What are the gym opening hours? | u: 7 to 22.
+asked | When does the gym open? | seven | a: When does the gym open? | u: At seven.
+asked | locker number | 218 | a: What is your locker number? | u: 218
+asked | locker number | 218 | u: Fill in the form. | a: What is your locker number? | u: 218 | a: Done.
+asked | flat number Dimitra | 14B | u: Send the parcel to Dimitra | a: What is Dimitra's flat number? | u: 14B | a: Sent.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Let me look that up for you.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: One moment.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Good question! Why do you ask?
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: […]
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: OK.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Which office do you mean, the one by the river or the one at the airport?
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: The office in Porto is on Rua das Flores. I'd call them to ask.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Error: the request timed out.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: [tool_use Search] {"q":"porto office close"}
+absent put off | Who drives Emre to football? |  | u: Who drives Emre to football? | a: Is that something I should remember? Tell me and I'll note it.
+absent put off | What did the vet say about Trasto? |  | u: What did the vet say about Trasto? | a: I'd have to ask you. Did you see the vet this week?
+absent asked | When does the gym open? |  | u: tell me when the gym opens
+absent asked | When does the gym open? |  | u: Tell me when the gym opens.
+absent asked | When does the office in Porto close? |  | u: please look up when the office in Porto closes
+absent asked | When does the office in Porto close? |  | u: when does the Porto office close
+absent asked | What is Dimitra's flat number? |  | u: Dimitra flat number
+absent asked | Who fixed the roof last year? |  | u: who fixed the roof last year
+absent asked | Where is the spare key? |  | u: find out where the spare key is
+doubt | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I'm not sure, but I think at six.
+doubt | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't know exactly, around six.
+doubt | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: Not certain. It was probably Osric & Sons.
+doubt | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: I couldn't find it in memory, but the invoice says 14B.
+doubt | Where is the spare key? | planter | u: Where is the spare key? | a: I can't check, but you once said under the planter.
+doubt | How much is the garage rent? | 80 | u: How much is the garage rent? | a: No contract is saved. Your bank statement shows 80 euros a month.
+doubt | ¿Dónde está el botiquín? | baño | u: ¿Dónde está el botiquín? | a: No estoy seguro, creo que en el baño.
+doubt | Wie heißt der Hausmeister? | Kruse | u: Wie heißt der Hausmeister? | a: Ich bin nicht sicher, vermutlich Kruse.
+doubt | Which train goes to Ghent? | 7:15 | u: Which train goes to Ghent? | a: The 7:15, but I don't know the platform.
+doubt | Who is on call this week? | Ines | u: Who is on call this week? | a: Ines. I don't know who takes over next week.
+doubt | Is there any milk left? | none | u: Is there any milk left? | a: No, there is none.
+doubt | Did the landlord answer? | hasn't | u: Did the landlord answer? | a: No, he hasn't answered yet.
+doubt | Has the invoice been paid? | Not yet | u: Has the invoice been paid? | a: Not yet.
+doubt | Who has a key to the attic? | Nobody | u: Who has a key to the attic? | a: Nobody.
+doubt | Which allergies does Imke have? | None | u: Which allergies does Imke have? | a: None.
+doubt | When is the next strike planned? | No strike | u: When is the next strike planned? | a: No strike is planned.
+doubt | Does Ana know about the party? | know | u: Does Ana know about the party? | a: No, she doesn't know about it.
+doubt | Why did the build fail? | missing | u: Why did the build fail? | a: The config file was missing, the parser couldn't find it.
+doubt | What is wrong with the printer? | detected | u: What is wrong with the printer? | a: It isn't detected by the laptop.
+doubt | What did the audit find? | nothing | u: What did the audit find? | a: It found nothing unusual.
+doubt | ¿Tiene hermanos Unai? | hijo | u: ¿Tiene hermanos Unai? | a: No, es hijo único.
+doubt | Kommt Mattis morgen? | nicht | u: Kommt Mattis morgen? | a: Nein, er kommt nicht.
+doubt | Can the old laptop run the new editor? | can't | u: Can the old laptop run the new editor? | a: No, it can't.
+doubt | What did you not find in the archive? | 2019 | u: What did you not find in the archive? | a: The folder for 2019.
+doubt | What information is missing in the form? | tax | u: What information is missing in the form? | a: The tax number is missing.
+doubt | What don't we know about the leak? | source | u: What don't we know about the leak? | a: We don't know its source.
+doubt | When is the boiler service? | 9 May | u: When is the boiler service? | a: Probably 9 May, the letter isn't very clear.
+doubt | Who keeps the club's cash box? | Solveig | u: Who keeps the club's cash box? | a: Solveig, as far as I know.
+doubt | Which paint did we use in the hall? | 7032 | u: Which paint did we use in the hall? | a: RAL 7032. I have no note about the brand.
+doubt | What did the plumber charge? | 140 | u: What did the plumber charge? | a: 140 euros, the receipt itself isn't stored.
+doubt | Where did Tomasz park? | Canal | u: Where did Tomasz park? | a: On Canal Street. He didn't say which side.
+doubt | How long is the warranty? | two years | u: How long is the warranty? | a: I don't have the document, but you wrote two years.
+doubt | Who won the raffle? | Bruna | u: Who won the raffle? | a: Bruna won, nobody knows how many tickets she had.
+doubt | Which hotel do we use in Lyon? | Carlton | u: Which hotel do we use in Lyon? | a: The Carlton, unless I'm mistaken.
+doubt | What time does Edda finish school? | 13:10 | u: What time does Edda finish school? | a: At 13:10, except Fridays. I don't know about Fridays.
+doubt | ¿Quién lleva la contabilidad? | Maite | u: ¿Quién lleva la contabilidad? | a: Maite, aunque no sé desde cuándo.
+doubt | Quem cuida do jardim? | Benedita | u: Quem cuida do jardim? | a: Acho que é a Benedita, não tenho certeza.
+doubt | Wo ist der Zählerschlüssel? | Keller | u: Wo ist der Zählerschlüssel? | a: Wahrscheinlich im Keller, genau weiß ich es nicht.
+doubt | Did the parcel arrive? | not arrived | u: Did the parcel arrive? | a: No, it has not arrived.
+doubt | Is Solveig coming to the dinner? | can't | u: Is Solveig coming to the dinner? | a: No, she can't make it.
+doubt | Does the shed have a light? | no light | u: Does the shed have a light? | a: There is no light in the shed.
+doubt | Who has not paid yet? | Tomasz | u: Who has not paid yet? | a: Tomasz hasn't.
+doubt | When does the bakery on Elm Road open? | six | u: When does the bakery on Elm Road open? | a: Half past six I believe, though I can't find where you wrote it.
+doubt | Who has the spare projector? | Wiebke | u: Who has the spare projector? | a: Last time it was with Wiebke. I'm not certain it still is.
+doubt | What's the name of Jorrit's boat? | Meeuw | u: What's the name of Jorrit's boat? | a: Meeuw. No idea what it means.
+doubt | How many chairs are in the hall? | sixty | u: How many chairs are in the hall? | a: About sixty. Nobody has counted them this year.
+doubt | Which bank does the club use? | Triodos | u: Which bank does the club use? | a: Triodos, but I can't see the account number.
+doubt | Is the lift working again? | hasn't come | u: Is the lift working again? | a: No, the part hasn't come.
+doubt | Did Henrike pass the exam? | didn't | u: Did Henrike pass the exam? | a: She didn't.
+doubt | Who can open the archive? | Baptiste | u: Who can open the archive? | a: Only Baptiste. I couldn't say who has the second key.
+doubt | What did the vet say about the cat? | nothing is wrong | u: What did the vet say about the cat? | a: That nothing is wrong with her.
+doubt | Where do we store the tents? | loft | u: Where do we store the tents? | a: In the loft, unless somebody moved them.
+doubt | Does the caravan have a heater? | doesn't | u: Does the caravan have a heater? | a: It doesn't.
+doubt | What's still missing for the visa? | bank statement | u: What's still missing for the visa? | a: The bank statement.
+doubt | ¿Cuándo vuelve Nerea? | jueves | u: ¿Cuándo vuelve Nerea? | a: Creo que el jueves, pero no lo tengo apuntado.
+doubt | ¿Tiene garaje el piso nuevo? | no tiene | u: ¿Tiene garaje el piso nuevo? | a: No, no tiene.
+doubt | Onde fica a chave do sótão? | Na gaveta | u: Onde fica a chave do sótão? | a: Na gaveta da cozinha, mas não sei em qual.
+doubt | O Davi já pagou? | Ainda não | u: O Davi já pagou? | a: Ainda não.
+doubt | Wann kommt der Schornsteinfeger? | 3. Februar | u: Wann kommt der Schornsteinfeger? | a: Am 3. Februar, die Uhrzeit weiß ich nicht.
+doubt | Hat Lene Geschwister? | keine | u: Hat Lene Geschwister? | a: Nein, keine.
+doubt | Quel est le prénom du gardien ? | Marcel | u: Quel est le prénom du gardien ? | a: Marcel, si je me souviens bien.
+doubt | Est-ce que le magasin livre le samedi ? | en semaine | u: Est-ce que le magasin livre le samedi ? | a: Non, seulement en semaine.
+doubt | What's the limit on the company card? | 800 | u: What's the limit on the company card? | a: I have two numbers and don't know which is newer: 500 and 800.
+doubt | What does Oona think of the draft? | like the ending | u: What does Oona think of the draft? | a: She doesn't like the ending.
+choice | Is the meeting on Monday or Tuesday? | Tuesday | u: the meeting is on Tuesday
+choice | Is the meeting on Monday or Tuesday? | Tuesday | u: meeting on Tuesday
+choice | Is the meeting on Monday or Tuesday? | Tuesday | u: Tuesday!
+choice | Is the logo blue or green? | green | u: logo green
+choice | Is the logo blue or green? | green | u: The logo is green
+choice | Is the logo blue or green? | green | u: Green logo please
+choice | Does Ravi take the bus or the train to work? | train | u: Ravi takes the train
+choice | Does Ravi take the bus or the train to work? | train | u: Ravi: train
+choice | Is the server in Oslo or in Turin? | Turin | u: server in Turin
+choice | Is the server in Oslo or in Turin? | Turin | u: The server is in Turin
+choice | Do we use tabs or spaces? | spaces | u: we use spaces
+choice | Do we use tabs or spaces? | spaces | u: spaces
+choice | ¿La reunión es el lunes o el martes? | martes | u: La reunión es el martes
+choice | ¿La reunión es el lunes o el martes? | martes | u: reunión martes
+choice | Ist das Tor offen oder zu? | zu | u: Das Tor ist zu
+choice | Is the rent 80 or 90 euros? | 90 | u: rent 90 euros
+choice | Should the sign be in English or in French? | French | u: sign in French
+choice | Should the sign be in English or in French? | French | u: French please
+choice | Do we ship by air or by sea? | sea | u: ship by sea
+choice | Do we ship by air or by sea? | sea | u: by sea
+choice | Is Edda left-handed or right-handed? | left | u: Edda is left-handed
+choice | Is Edda left-handed or right-handed? | left | u: Edda: left-handed
+choice | Is the final on Saturday or Sunday? | Sunday | u: final Sunday
+choice | Is the final on Saturday or Sunday? | Sunday | u: The final is on Sunday
+choice | Did we choose oak or beech for the table? | beech | u: table in beech
+choice | Did we choose oak or beech for the table? | beech | u: We chose beech
+choice | ¿Pintamos la puerta de rojo o de azul? | azul | u: puerta azul
+choice | O jantar é na sexta ou no sábado? | sábado | u: jantar sábado
+choice | Fahren wir mit dem Bus oder mit dem Zug? | Zug | u: mit dem Zug
+choice | Is the password for the router or for the printer? | printer | u: password for the printer
+choice | What is the server port, 8080 or 8443? | 8443 | u: server port 8443
+several | When does the office in Porto close? | six | u: When does the office in Porto close? | a: It closes at six. | a: Is there anything else I can do?
+several | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: That was Osric & Sons. | a: I could not find the invoice, though.
+several | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: 14B. | a: Let me know if you need the street too.
+several | When is the boiler service? | 9 May | u: When is the boiler service? | a: On 9 May, in the morning. | a: Shall I put it in the calendar?
+several | Who keeps the club's cash box? | Solveig | u: Who keeps the club's cash box? | a: Solveig keeps it. | a: I don't know the code, though.
+several | How long is the warranty? | two years | u: How long is the warranty? | a: Two years, until 2028. | a: What else can I look up?
+several | Where did Tomasz park? | Canal | u: Where did Tomasz park? | a: On Canal Street. | a: I couldn't reach him to ask which side.
+same words | Is the pool heated? | heated | u: heated pool
+same words | Kofi nut allergy | allergy | u: Kofi nut allergy
+same words | heated pool | heated | u: heated pool
+same words | gym on Fridays | gym | u: gym on Fridays
+absent same words | boiler service date |  | u: boiler service date
+absent same words | raffle winner |  | u: raffle winner
+absent same words | Lyon hotel name |  | u: Lyon hotel name
+absent same words | router password |  | u: Router password
+absent same words | Edda school hours |  | u: Edda school hours | a: Nothing found.
+absent not known | When is the boiler service? |  | u: When is the boiler service? | a: I'm afraid I don't have a date for that.
+absent not known | Who keeps the club's cash box? |  | u: Who keeps the club's cash box? | a: I really couldn't say.
+absent not known | Which paint did we use in the hall? |  | u: Which paint did we use in the hall? | a: That's not in my memory. Do you still have the tin?
+absent not known | What did the plumber charge? |  | u: What did the plumber charge? | a: I can't see any invoice from a plumber.
+absent not known | Where did Tomasz park? |  | u: Where did Tomasz park? | a: He hasn't told me.
+absent not known | How long is the warranty? |  | u: How long is the warranty? | a: Unknown, sorry.
+absent not known | Who won the raffle? |  | u: Who won the raffle? | a: I have no information on that.
+absent not known | Which hotel do we use in Lyon? |  | u: Which hotel do we use in Lyon? | a: Not sure. I haven't got anything about Lyon.
+absent not known | What time does Edda finish school? |  | u: What time does Edda finish school? | a: You never mentioned it, so I can't tell.
+absent not known | ¿Quién lleva la contabilidad? |  | u: ¿Quién lleva la contabilidad? | a: No lo sé, no aparece en mis notas.
+absent not known | Quem cuida do jardim? |  | u: Quem cuida do jardim? | a: Não encontrei nada sobre isso.
+absent not known | Wo ist der Zählerschlüssel? |  | u: Wo ist der Zählerschlüssel? | a: Das weiß ich leider nicht.
+absent not known | Did the parcel arrive? |  | u: Did the parcel arrive? | a: I don't know, I can't track it.
+absent not known | Is Solveig coming to the dinner? |  | u: Is Solveig coming to the dinner? | a: She hasn't said anything about it to me.
+absent not known | Does the shed have a light? |  | u: Does the shed have a light? | a: No idea.
+absent not known | Who has not paid yet? |  | u: Who has not paid yet? | a: I don't have access to the payments.
+absent not known | When does the bakery on Elm Road open? |  | u: When does the bakery on Elm Road open? | a: I haven't been told.
+absent not known | Who has the spare projector? |  | u: Who has the spare projector? | a: Hmm, that one escapes me.
+absent not known | What's the name of Jorrit's boat? |  | u: What's the name of Jorrit's boat? | a: You mentioned a boat, but never its name.
+absent not known | How many chairs are in the hall? |  | u: How many chairs are in the hall? | a: I'd only be guessing.
+absent not known | Which bank does the club use? |  | u: Which bank does the club use? | a: There is no record of a bank. Shall I ask the treasurer?
+absent not known | Is the lift working again? |  | u: Is the lift working again? | a: I can't tell from here.
+absent not known | Did Henrike pass the exam? |  | u: Did Henrike pass the exam? | a: I haven't heard anything yet.
+absent not known | Who can open the archive? |  | u: Who can open the archive? | a: Sorry, no information.
+absent not known | What did the vet say about the cat? |  | u: What did the vet say about the cat? | a: Nothing about the vet has been saved so far.
+absent not known | Where do we store the tents? |  | u: Where do we store the tents? | a: I looked through my notes and found nothing about tents.
+absent not known | Does the caravan have a heater? |  | u: Does the caravan have a heater? | a: I'm not sure whether it has one.
+absent not known | What's still missing for the visa? |  | u: What's still missing for the visa? | a: I don't know what you have handed in already.
+absent not known | ¿Cuándo vuelve Nerea? |  | u: ¿Cuándo vuelve Nerea? | a: No tengo ni idea.
+absent not known | ¿Tiene garaje el piso nuevo? |  | u: ¿Tiene garaje el piso nuevo? | a: No me lo has dicho todavía.
+absent not known | Onde fica a chave do sótão? |  | u: Onde fica a chave do sótão? | a: Não sei, desculpe.
+absent not known | O Davi já pagou? |  | u: O Davi já pagou? | a: Não consigo ver os pagamentos.
+absent not known | Wann kommt der Schornsteinfeger? |  | u: Wann kommt der Schornsteinfeger? | a: Dazu habe ich leider nichts gefunden.
+absent not known | Hat Lene Geschwister? |  | u: Hat Lene Geschwister? | a: Keine Ahnung.
+absent not known | Quel est le prénom du gardien ? |  | u: Quel est le prénom du gardien ? | a: Je ne le connais pas.
+absent not known | Est-ce que le magasin livre le samedi ? |  | u: Est-ce que le magasin livre le samedi ? | a: Je n'ai rien trouvé à ce sujet.
+absent not known | What's the limit on the company card? |  | u: What's the limit on the company card? | a: I don't have access to that.
+absent not known | What does Oona think of the draft? |  | u: What does Oona think of the draft? | a: Oona hasn't replied to it, as far as I can see.
+next | When does the gym open? | seven | u: When does the gym open? | a: I don't know, sorry. | u: At seven, I just checked.
+next | When does the gym open? | seven | u: When does the gym open? | a: I don't know, sorry. | u: It opens at seven.
+next | When does the gym open? | Seven | u: When does the gym open? | a: I don't know, sorry. | u: Seven.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: 14B, I found the letter.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: It's 14B. Can you save that?
+next | Who has the spare projector? | Wiebke | u: Who has the spare projector? | a: I don't know, sorry. | u: Never mind, Wiebke has it.
+next | Who has the spare projector? | Wiebke | u: Who has the spare projector? | a: I don't know, sorry. | u: Turns out Wiebke took it home.
+next | Which bank does the club use? | Triodos | u: Which bank does the club use? | a: I don't know, sorry. | u: Triodos! Please remember that for next time.
+next | Is the lift working again? | this morning | u: Is the lift working again? | a: I don't know, sorry. | u: Yes it is, the part came this morning.
+next | What's the name of Jorrit's boat? | Meeuw | u: What's the name of Jorrit's boat? | a: I don't know, sorry. | u: I asked Jorrit: Meeuw.
+next | ¿A qué hora cierra la piscina? | nueve | u: ¿A qué hora cierra la piscina? | a: No lo sé. | u: Acabo de mirar, a las nueve.
+next | ¿Cuándo vuelve Nerea? | jueves | u: ¿Cuándo vuelve Nerea? | a: No lo sé. | u: El jueves.
+next | Onde fica a chave do sótão? | gaveta | u: Onde fica a chave do sótão? | a: Não sei. | u: Achei, está na gaveta da cozinha.
+next | Wann kommt der Schornsteinfeger? | Februar | u: Wann kommt der Schornsteinfeger? | a: Das weiß ich nicht. | u: Am 3. Februar, steht auf dem Zettel.
+next | Hat Lene Geschwister? | Bruder | u: Hat Lene Geschwister? | a: Das weiß ich nicht. | u: Doch, einen Bruder.
+next | Where did Tomasz park? | Canal | u: Where did Tomasz park? | a: I don't know, sorry. | u: He just wrote: Canal Street.
+next | How long is the warranty? | two years | u: How long is the warranty? | a: I don't know, sorry. | u: The receipt says two years.
+next | Who won the raffle? | Bruna | u: Who won the raffle? | a: I don't know, sorry. | u: Bruna did. What did she win?
+next | What did the plumber charge? | 140 | u: What did the plumber charge? | a: I don't know, sorry. | u: 140 euros. Can you put it in the budget?
+next | Where do we store the tents? | loft | u: Where do we store the tents? | a: I don't know, sorry. | u: ok found them, they are in the loft
+absent next | When does the gym open? |  | u: When does the gym open? | a: I don't know, sorry. | u: Ok, thanks.
+absent next | When does the gym open? |  | u: When does the gym open? | a: I don't know, sorry. | u: No problem, I'll call them.
+absent next | What is Dimitra's flat number? |  | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: And the street?
+absent next | What is Dimitra's flat number? |  | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: Hm, I thought I had told you.
+absent next | Who has the spare projector? |  | u: Who has the spare projector? | a: I don't know, sorry. | u: Can you write a mail to the team and ask?
+absent next | Who has the spare projector? |  | u: Who has the spare projector? | a: I don't know, sorry. | u: Write a mail to the team and ask, please.
+absent next | Which bank does the club use? |  | u: Which bank does the club use? | a: I don't know, sorry. | u: OK. What's on my calendar tomorrow?
+absent next | Is the lift working again? |  | u: Is the lift working again? | a: I don't know, sorry. | u: Never mind.
+absent next | What's the name of Jorrit's boat? |  | u: What's the name of Jorrit's boat? | a: I don't know, sorry. | u: Fine. Next: translate this letter into Dutch.
+absent next | How many chairs are in the hall? |  | u: How many chairs are in the hall? | a: I don't know, sorry. | u: Then let's look at the budget.
+absent next | ¿A qué hora cierra la piscina? |  | u: ¿A qué hora cierra la piscina? | a: No lo sé. | u: Vale, gracias.
+absent next | ¿Cuándo vuelve Nerea? |  | u: ¿Cuándo vuelve Nerea? | a: No lo sé. | u: Pues pregúntaselo.
+absent next | Onde fica a chave do sótão? |  | u: Onde fica a chave do sótão? | a: Não sei. | u: Tudo bem, vou procurar.
+absent next | Wann kommt der Schornsteinfeger? |  | u: Wann kommt der Schornsteinfeger? | a: Das weiß ich nicht. | u: Schade. Wie wird das Wetter morgen?
+absent next | Hat Lene Geschwister? |  | u: Hat Lene Geschwister? | a: Das weiß ich nicht. | u: Ok, danke dir.
+absent next | Where did Tomasz park? |  | u: Where did Tomasz park? | a: I don't know, sorry. | u: I'm going to bed, good night.
+absent next | How long is the warranty? |  | u: How long is the warranty? | a: I don't know, sorry. | u: I need a new vacuum cleaner anyway.
+absent next | Who won the raffle? |  | u: Who won the raffle? | a: I don't know, sorry. | u: Please fix the failing test in the parser.
+absent next | What did the plumber charge? |  | u: What did the plumber charge? | a: I don't know, sorry. | u: Alright, remind me to look for the bill.
+absent next | Where do we store the tents? |  | u: Where do we store the tents? | a: I don't know, sorry. | u: I'll ask Henk.
+doubt | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: Priya, if my notes are right.
+doubt | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: 5520, but it may have been changed since.
+doubt | When did we last service the van? | August | u: When did we last service the van? | a: Sometime in August. The exact day isn't written down.
+doubt | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: I can only find a surname: Okafor.
+doubt | How much flour do we have? | bag | u: How much flour do we have? | a: Hard to say, maybe half a bag.
+doubt | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: 45 euros, unless he has raised it.
+doubt | Which platform does the night train use? | 4 | u: Which platform does the night train use? | a: Usually 4. I can't look up today's.
+doubt | Where are the winter tyres? | Garage | u: Where are the winter tyres? | a: At the garage in Mill Lane, I don't have the receipt.
+doubt | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: A Mr Varga. I know nothing else about him.
+doubt | What colour did Yusra pick? | ochre | u: What colour did Yusra pick? | a: She couldn't decide at first and then took ochre.
+doubt | What's the wifi name at the cabin? | Elch | u: What's the wifi name at the cabin? | a: Elch_24. The password isn't in here.
+doubt | How many people signed up? | 31 | u: How many people signed up? | a: 31 so far, two of them without a name.
+doubt | Has anyone fed the cat? | nobody | u: Has anyone fed the cat? | a: No, nobody has.
+doubt | Is there a spare battery? | last one | u: Is there a spare battery? | a: No, we used the last one in May.
+doubt | Did Malin find a flat? | looking | u: Did Malin find a flat? | a: Not so far, she is still looking.
+doubt | Can we pay by card at the market? | cash | u: Can we pay by card at the market? | a: No, they only take cash.
+doubt | Who objected to the plan? | No one | u: Who objected to the plan? | a: No one did.
+doubt | What is Teodor afraid of? | heights | u: What is Teodor afraid of? | a: Heights, he never says so.
+doubt | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: Iker, si no la ha devuelto ya.
+doubt | ¿Hay wifi en la cabaña? | no hay | u: ¿Hay wifi en la cabaña? | a: No, no hay.
+doubt | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: 7781, mas não sei se ainda funciona.
+doubt | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Ich glaube Anneke, sicher bin ich mir nicht.
+doubt | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Vers 14 heures, sans garantie.
+doubt | Chi ha le chiavi del furgone? | Matteo | u: Chi ha le chiavi del furgone? | a: Credo Matteo, ma non ne sono sicuro.
+doubt | Hoe laat begint de repetitie? | acht | u: Hoe laat begint de repetitie? | a: Om acht uur, geloof ik.
+doubt | Kto ma klucz do piwnicy? | Zosia | u: Kto ma klucz do piwnicy? | a: Chyba Zosia, ale nie jestem pewien.
+absent not known | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I'm drawing a blank on that one.
+absent not known | What is the code for the side door? |  | u: What is the code for the side door? | a: I don't store codes, and I haven't seen this one.
+absent not known | When did we last service the van? |  | u: When did we last service the van? | a: There's no entry about the van in my notes.
+absent not known | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: Sorry, I have nothing on a lawyer.
+absent not known | How much flour do we have? |  | u: How much flour do we have? | a: I can't see into your pantry, sorry.
+absent not known | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: He never told us his rate, as far as I know.
+absent not known | Which platform does the night train use? |  | u: Which platform does the night train use? | a: I'm not able to look that up.
+absent not known | Where are the winter tyres? |  | u: Where are the winter tyres? | a: I wish I knew.
+absent not known | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: Malin hasn't mentioned a landlord to me.
+absent not known | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: That was never settled in our chats, so I can't answer.
+absent not known | What's the wifi name at the cabin? |  | u: What's the wifi name at the cabin? | a: I don't have that information.
+absent not known | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list.
+absent not known | Has anyone fed the cat? |  | u: Has anyone fed the cat? | a: I have no way of knowing.
+absent not known | Is there a spare battery? |  | u: Is there a spare battery? | a: No information about batteries, I'm afraid.
+absent not known | Did Malin find a flat? |  | u: Did Malin find a flat? | a: I haven't heard.
+absent not known | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure, better ask them.
+absent not known | Who objected to the plan? |  | u: Who objected to the plan? | a: The minutes don't say.
+absent not known | What is Teodor afraid of? |  | u: What is Teodor afraid of? | a: I couldn't tell you.
+absent not known | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No me consta.
+absent not known | ¿Hay wifi en la cabaña? |  | u: ¿Hay wifi en la cabaña? | a: No lo tengo apuntado.
+absent not known | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não faço ideia.
+absent not known | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Keine Ahnung, tut mir leid.
+absent not known | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je n'ai pas cette information.
+absent not known | Chi ha le chiavi del furgone? |  | u: Chi ha le chiavi del furgone? | a: Non lo so, mi dispiace.
+absent not known | Hoe laat begint de repetitie? |  | u: Hoe laat begint de repetitie? | a: Dat weet ik niet.
+absent not known | Kto ma klucz do piwnicy? |  | u: Kto ma klucz do piwnicy? | a: Nie wiem, przykro mi.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Oh right, it was Priya.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Priya did, I remember now.
+next | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: I have no code saved. | u: 5520.
+next | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: I have no code saved. | u: Found it in my mail: 5520.
+next | When did we last service the van? | ugust | u: When did we last service the van? | a: I couldn't find anything about it. | u: In August, says the invoice.
+next | When did we last service the van? | ugust | u: When did we last service the van? | a: I couldn't find anything about it. | u: August.
+next | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: Okafor & Partners, please keep that.
+next | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: I think it was Mrs Okafor
+next | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: You haven't told me. | u: 45 euros
+next | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: You haven't told me. | u: He wants 45 an hour since January.
+next | Where are the winter tyres? | ane | u: Where are the winter tyres? | a: No idea, sorry. | u: Never mind, they are at the garage in Mill Lane.
+next | Where are the winter tyres? | ane | u: Where are the winter tyres? | a: No idea, sorry. | u: mill lane garage
+next | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: I don't have that. | u: A Mr Varga.
+next | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: I don't have that. | u: Malin just wrote: his name is Varga.
+next | What colour did Yusra pick? | chre | u: What colour did Yusra pick? | a: I can't find that. | u: ochre!
+next | What colour did Yusra pick? | chre | u: What colour did Yusra pick? | a: I can't find that. | u: She went for ochre in the end.
+next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: 31, I counted them.
+next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: It's thirty-one.
+next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: No, cash only, I called them.
+next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: Yes we can.
+next | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: La tiene Iker.
+next | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: Iker, me acaba de escribir.
+next | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: É 7781.
+next | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: 7781, estava no papel.
+next | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Anneke hat ihn.
+next | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Ach ja, der ist bei Anneke.
+next | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: À 14 heures, il vient d'appeler.
+next | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: Vers 14 h.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | u: Priya
+next | Where are the winter tyres? | Lane | u: Where are the winter tyres? | u: In the garage at Mill Lane
+next | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | u: 45, just asked him
+next | When does the choir rehearse? | Tuesday | u: When does the choir rehearse? | u: Tuesdays at 7
+next | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | u: Anneke, glaube ich
+next | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | u: Iker
+next | Is the hall free on Sunday? | booked | u: Is the hall free on Sunday? | u: No, it's booked
+next | What should I bring to the picnic? | salad | u: What should I bring to the picnic? | u: A salad would be great
+next | Where are the winter tyres? | shed | u: Where are the winter tyres? | a: At the garage in Mill Lane. | u: No, they are in the shed now.
+next | How much is the club fee? | 40 | u: How much is the club fee? | a: 35 euros. | u: It went up to 40.
+next | When does the choir rehearse? | Tuesday | u: When does the choir rehearse? | a: I don't know, sorry. | u: Found the flyer: Tuesdays at seven, in the small hall.
+next | What is the vet's number? | 0171 | u: What is the vet's number? | a: I don't have it. | u: 0171 555 0133
+next | Which size are the curtains? | 140 | u: Which size are the curtains? | a: I have no size saved. | u: 140 x 220
+next | What did Yusra order? | soup | u: What did Yusra order? | a: I don't know. | u: the soup
+next | Where is the first aid box? | sink | u: Where is the first aid box? | a: I don't know where it is. | u: Got it! Under the sink.
+next | What's the name of the new trainee? | Dorian | u: What's the name of the new trainee? | a: I don't know the name yet. | u: Dorian. He starts on Monday.
+next | Who is allergic to nuts? | Kofi | u: Who is allergic to nuts? | a: I have no allergies on file. | u: Kofi is, and maybe his sister.
+next | How do I turn off the alarm? | star | u: How do I turn off the alarm? | a: I don't know that model. | u: You hold the star key for three seconds, my neighbor showed me.
+next | Which wine did Malin like? | Riesling | u: Which wine did Malin like? | a: That isn't in my memory. | u: The Riesling!
+next | Why was the train late? | tree | u: Why was the train late? | a: I can't find a reason. | u: A tree on the line, the conductor said.
+next | Do we have insurance for the bikes? | do | u: Do we have insurance for the bikes? | a: I couldn't find a policy. | u: We do, with Helvetia.
+next | Is Malin vegetarian? | isn't | u: Is Malin vegetarian? | a: I don't know. | u: She isn't, I asked.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: I'm drawing a blank on that one. | u: It was Priya.
+next | When did we last service the van? | August | u: When did we last service the van? | a: There's no entry about the van in my notes. | u: In August, says the invoice.
+next | Where are the winter tyres? | Lane | u: Where are the winter tyres? | a: I wish I knew. | u: At the garage in Mill Lane.
+next | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: Malin hasn't mentioned a landlord to me. | u: A Mr Varga.
+next | How many people signed up? | 31 | u: How many people signed up? | a: I haven't got the list. | u: 31, I counted them.
+next | Is there a spare battery? | drawer | u: Is there a spare battery? | a: No information about batteries, I'm afraid. | u: Yes, in the top drawer.
+next | Can we pay by card at the market? | cash | u: Can we pay by card at the market? | a: I'm not sure, better ask them. | u: No, cash only.
+next | ¿Hay wifi en la cabaña? | hay | u: ¿Hay wifi en la cabaña? | a: No lo tengo apuntado. | u: Sí que hay, se llama Elch.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: No flat number is stored for Dimitra. | u: It's 14B.
+next | What was the verdict on the blue sofa? | too big | u: What was the verdict on the blue sofa? | a: I've gone through our conversations and there is no mention of a blue sofa. | u: It was too big.
+absent next | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Ok. Add ladder to the shopping list.
+absent next | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Whatever. How is the weather in Oslo?
+absent next | What is the code for the side door? |  | u: What is the code for the side door? | a: I have no code saved. | u: Then I'll take the front door.
+absent next | What is the code for the side door? |  | u: What is the code for the side door? | a: I have no code saved. | u: Remind me to call the bank at three.
+absent next | When did we last service the van? |  | u: When did we last service the van? | a: I couldn't find anything about it. | u: Book a service for next week then.
+absent next | When did we last service the van? |  | u: When did we last service the van? | a: I couldn't find anything about it. | u: Summarize the meeting notes please.
+absent next | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: Hm, too bad.
+absent next | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: Let's go on with the invoice.
+absent next | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: You haven't told me. | u: I'll call him.
+absent next | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: You haven't told me. | u: Write a short poem about autumn.
+absent next | Where are the winter tyres? |  | u: Where are the winter tyres? | a: No idea, sorry. | u: Never mind, I'll look myself.
+absent next | Where are the winter tyres? |  | u: Where are the winter tyres? | a: No idea, sorry. | u: Which files did you change today?
+absent next | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: I don't have that. | u: Ask her when she's here.
+absent next | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: I don't have that. | u: Delete the last paragraph.
+absent next | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: I can't find that. | u: Okay, let me ask Yusra.
+absent next | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: I can't find that. | u: Turn the table into a CSV file.
+absent next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: Send me the list when you have it.
+absent next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: Good morning! What's new?
+absent next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: I'll bring both.
+absent next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: Translate 'receipt' into Spanish.
+absent next | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: Bueno, da igual.
+absent next | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: Escribe un correo a la gestoría.
+absent next | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: Tudo bem, obrigado.
+absent next | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: Que dia é hoje?
+absent next | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Egal.
+absent next | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Fass bitte das Protokoll zusammen.
+absent next | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: Tant pis.
+absent next | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: Corrige ce texte, s'il te plaît.
+next words | side door code | 5520 | u: side door code? | a: Nothing found. | u: 5520, I found the note.
+next words | winter tyres | garage | u: winter tyres? | a: I have nothing on that. | u: They are at the garage in Mill Lane.
+next words | Malin landlord | Varga | u: Malin landlord | a: Nothing found. | u: Mr Varga
+next words | van service date | August | u: van service date | a: No entry. | u: August 12, says the invoice.
+next words | Teodor hourly rate | 45 | u: Teodor hourly rate | a: I don't know that. | u: 45 euros
+next words | Bohrer | Anneke | u: Bohrer? | a: Dazu weiß ich nichts. | u: Den hat Anneke.
+next words | side door code | 5520 | u: side door code | a: I don't know, sorry. | u: It's 5520.
+next words | club cash box | Solveig | u: club cash box | a: I couldn't find anything. | u: Solveig keeps it at home.
+next words | boiler service date | May | u: When is the boiler service date? | a: I don't know, sorry. | u: 9 May.
+next words | plumber invoice amount | 140 | u: Can you look up plumber invoice amount? | a: I couldn't find it. | u: It was 140 euros.
+next words | Tomasz parking spot | Canal | u: Tomasz parking spot? | a: I have nothing on that. | u: He parks on Canal Street.
+next words | raffle winner | Bruna | u: Do you know the raffle winner? | a: No, sorry. | u: Ah, it was Bruna!
+next words | Lyon hotel | Carlton | u: Lyon hotel? | a: I have no hotel in Lyon. | u: The Carlton, near the station.
+next words | router password | plum | u: router password? | a: Not saved. | u: plumtree99, please keep it.
+next words | código garaje | 7781 | u: código garaje | a: No lo sé. | u: Es el 7781.
+next words | piscina horario | nueve | u: ¿piscina horario? | a: No tengo nada. | u: Abre a las nueve.
+absent next words | side door code |  | u: side door code | a: I don't know, sorry. | u: Ok, thanks.
+absent next words | club cash box |  | u: club cash box | a: I couldn't find anything. | u: Then draft a mail to the club.
+absent next words | boiler service date |  | u: When is the boiler service date? | a: I don't know, sorry. | u: What's the weather tomorrow?
+absent next words | plumber invoice amount |  | u: Can you look up plumber invoice amount? | a: I couldn't find it. | u: I'll look in the drawer.
+absent next words | Tomasz parking spot |  | u: Tomasz parking spot? | a: I have nothing on that. | u: Fix the typo in line 4.
+absent next words | raffle winner |  | u: Do you know the raffle winner? | a: No, sorry. | u: Never mind.
+absent next words | Lyon hotel |  | u: Lyon hotel? | a: I have no hotel in Lyon. | u: Let's plan the menu then.
+absent next words | router password |  | u: router password? | a: Not saved. | u: Hm, okay.
+absent next words | código garaje |  | u: código garaje | a: No lo sé. | u: Vale, gracias.
+absent next words | piscina horario |  | u: ¿piscina horario? | a: No tengo nada. | u: Escribe la lista de la compra.
+doubt goes on | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: Priya, if my notes are right. | u: Ok, thanks.
+doubt goes on | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: 5520, but it may have been changed since. | u: No problem, I'll ask around.
+doubt goes on | When did we last service the van? | August | u: When did we last service the van? | a: Sometime in August. The exact day isn't written down. | u: What's on my calendar tomorrow?
+doubt goes on | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: I can only find a surname: Okafor. | u: Can you translate this letter into Dutch?
+doubt goes on | How much flour do we have? | bag | u: How much flour do we have? | a: Hard to say, maybe half a bag. | u: Then let's look at the budget.
+doubt goes on | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: 45 euros, unless he has raised it. | u: Fine. Please fix the failing test in the parser.
+doubt goes on | Which platform does the night train use? | 4 | u: Which platform does the night train use? | a: Usually 4. I can't look up today's. | u: Never mind.
+doubt goes on | Where are the winter tyres? | Garage | u: Where are the winter tyres? | a: At the garage in Mill Lane, I don't have the receipt. | u: I'm going to bed, good night.
+doubt goes on | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: A Mr Varga. I know nothing else about him. | u: Ok, thanks.
+doubt goes on | What colour did Yusra pick? | ochre | u: What colour did Yusra pick? | a: She couldn't decide at first and then took ochre. | u: No problem, I'll ask around.
+doubt goes on | What's the wifi name at the cabin? | Elch | u: What's the wifi name at the cabin? | a: Elch_24. The password isn't in here. | u: What's on my calendar tomorrow?
+doubt goes on | How many people signed up? | 31 | u: How many people signed up? | a: 31 so far, two of them without a name. | u: Can you translate this letter into Dutch?
+doubt goes on | Has anyone fed the cat? | nobody | u: Has anyone fed the cat? | a: No, nobody has. | u: Then let's look at the budget.
+doubt goes on | Is there a spare battery? | last one | u: Is there a spare battery? | a: No, we used the last one in May. | u: Fine. Please fix the failing test in the parser.
+doubt goes on | Did Malin find a flat? | looking | u: Did Malin find a flat? | a: Not so far, she is still looking. | u: Never mind.
+doubt goes on | Can we pay by card at the market? | cash | u: Can we pay by card at the market? | a: No, they only take cash. | u: I'm going to bed, good night.
+doubt goes on | Who objected to the plan? | No one | u: Who objected to the plan? | a: No one did. | u: Ok, thanks.
+doubt goes on | What is Teodor afraid of? | heights | u: What is Teodor afraid of? | a: Heights, he never says so. | u: No problem, I'll ask around.
+doubt goes on | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: Iker, si no la ha devuelto ya. | u: What's on my calendar tomorrow?
+doubt goes on | ¿Hay wifi en la cabaña? | no hay | u: ¿Hay wifi en la cabaña? | a: No, no hay. | u: Can you translate this letter into Dutch?
+doubt goes on | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: 7781, mas não sei se ainda funciona. | u: Then let's look at the budget.
+doubt goes on | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Ich glaube Anneke, sicher bin ich mir nicht. | u: Fine. Please fix the failing test in the parser.
+doubt goes on | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Vers 14 heures, sans garantie. | u: Never mind.
+doubt goes on | Chi ha le chiavi del furgone? | Matteo | u: Chi ha le chiavi del furgone? | a: Credo Matteo, ma non ne sono sicuro. | u: I'm going to bed, good night.
+doubt goes on | Hoe laat begint de repetitie? | acht | u: Hoe laat begint de repetitie? | a: Om acht uur, geloof ik. | u: Ok, thanks.
+doubt goes on | Kto ma klucz do piwnicy? | Zosia | u: Kto ma klucz do piwnicy? | a: Chyba Zosia, ale nie jestem pewien. | u: No problem, I'll ask around.
+absent not known goes on | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I'm drawing a blank on that one. | u: What's on my calendar tomorrow?
+absent not known goes on | What is the code for the side door? |  | u: What is the code for the side door? | a: I don't store codes, and I haven't seen this one. | u: Can you translate this letter into Dutch?
+absent not known goes on | When did we last service the van? |  | u: When did we last service the van? | a: There's no entry about the van in my notes. | u: Then let's look at the budget.
+absent not known goes on | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: Sorry, I have nothing on a lawyer. | u: Fine. Please fix the failing test in the parser.
+absent not known goes on | How much flour do we have? |  | u: How much flour do we have? | a: I can't see into your pantry, sorry. | u: Never mind.
+absent not known goes on | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: He never told us his rate, as far as I know. | u: I'm going to bed, good night.
+absent not known goes on | Which platform does the night train use? |  | u: Which platform does the night train use? | a: I'm not able to look that up. | u: Ok, thanks.
+absent not known goes on | Where are the winter tyres? |  | u: Where are the winter tyres? | a: I wish I knew. | u: No problem, I'll ask around.
+absent not known goes on | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: Malin hasn't mentioned a landlord to me. | u: What's on my calendar tomorrow?
+absent not known goes on | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: That was never settled in our chats, so I can't answer. | u: Can you translate this letter into Dutch?
+absent not known goes on | What's the wifi name at the cabin? |  | u: What's the wifi name at the cabin? | a: I don't have that information. | u: Then let's look at the budget.
+absent not known goes on | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: Fine. Please fix the failing test in the parser.
+absent not known goes on | Has anyone fed the cat? |  | u: Has anyone fed the cat? | a: I have no way of knowing. | u: Never mind.
+absent not known goes on | Is there a spare battery? |  | u: Is there a spare battery? | a: No information about batteries, I'm afraid. | u: I'm going to bed, good night.
+absent not known goes on | Did Malin find a flat? |  | u: Did Malin find a flat? | a: I haven't heard. | u: Ok, thanks.
+absent not known goes on | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure, better ask them. | u: No problem, I'll ask around.
+absent not known goes on | Who objected to the plan? |  | u: Who objected to the plan? | a: The minutes don't say. | u: What's on my calendar tomorrow?
+absent not known goes on | What is Teodor afraid of? |  | u: What is Teodor afraid of? | a: I couldn't tell you. | u: Can you translate this letter into Dutch?
+absent not known goes on | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No me consta. | u: Then let's look at the budget.
+absent not known goes on | ¿Hay wifi en la cabaña? |  | u: ¿Hay wifi en la cabaña? | a: No lo tengo apuntado. | u: Fine. Please fix the failing test in the parser.
+absent not known goes on | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não faço ideia. | u: Never mind.
+absent not known goes on | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Keine Ahnung, tut mir leid. | u: I'm going to bed, good night.
+absent not known goes on | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je n'ai pas cette information. | u: Ok, thanks.
+absent not known goes on | Chi ha le chiavi del furgone? |  | u: Chi ha le chiavi del furgone? | a: Non lo so, mi dispiace. | u: No problem, I'll ask around.
+absent not known goes on | Hoe laat begint de repetitie? |  | u: Hoe laat begint de repetitie? | a: Dat weet ik niet. | u: What's on my calendar tomorrow?
+absent not known goes on | Kto ma klucz do piwnicy? |  | u: Kto ma klucz do piwnicy? | a: Nie wiem, przykro mi. | u: Can you translate this letter into Dutch?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: And who told you that?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: What's the weather like in Lisbon?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Ok, now write me a short poem about snow.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Are you sure?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Are you sure?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Hm. I don't know about that.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Perfect.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: No, that can't be right.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: No, that can't be right.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: And how was it last year?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: And who told you that?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: What's the weather like in Lisbon?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: What's the weather like in Lisbon?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Ok, now write me a short poem about snow.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Are you sure?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Hm. I don't know about that.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Hm. I don't know about that.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Perfect.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: No, that can't be right.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: And how was it last year?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: And how was it last year?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: And who told you that?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: What's the weather like in Lisbon?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Ok, now write me a short poem about snow.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Ok, now write me a short poem about snow.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Are you sure?
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Hm. I don't know about that.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Perfect.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Perfect.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: No, that can't be right.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: And how was it last year?
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: And who told you that?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: And who told you that?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: What's the weather like in Lisbon?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Ok, now write me a short poem about snow.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Are you sure?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Are you sure?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Hm. I don't know about that.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Perfect.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: No, that can't be right.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: No, that can't be right.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: And how was it last year?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: And who told you that?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: What's the weather like in Lisbon?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: What's the weather like in Lisbon?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Ok, now write me a short poem about snow.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Are you sure?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Hm. I don't know about that.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Hm. I don't know about that.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Perfect.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: No, that can't be right.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: And how was it last year?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: And how was it last year?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: And who told you that?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: What's the weather like in Lisbon?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Ok, now write me a short poem about snow.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Ok, now write me a short poem about snow.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Are you sure?
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Hm. I don't know about that.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Perfect.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Perfect.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: No, that can't be right.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: And how was it last year?
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: And who told you that?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Ok, now write me a haiku about the sea.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Can you summarise this article for me?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Now make a table of all the countries in Europe.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Please rename the function parse_row to read_row.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Thanks! And tell me a joke about penguins.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Good. What is 18 percent of 240?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Alright, next topic: the slides for Monday.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Ok, now write me a haiku about the sea.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Can you summarise this article for me?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Now make a table of all the countries in Europe.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Please rename the function parse_row to read_row.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Good. What is 18 percent of 240?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Alright, next topic: the slides for Monday.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Ok, now write me a haiku about the sea.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Can you summarise this article for me?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Now make a table of all the countries in Europe.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Please rename the function parse_row to read_row.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Thanks! And tell me a joke about penguins.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Good. What is 18 percent of 240?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Alright, next topic: the slides for Monday.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Ok, now write me a haiku about the sea.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Can you summarise this article for me?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Now make a table of all the countries in Europe.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Please rename the function parse_row to read_row.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Thanks! And tell me a joke about penguins.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Good. What is 18 percent of 240?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Alright, next topic: the slides for Monday.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Ok, now write me a haiku about the sea.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Can you summarise this article for me?
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Now make a table of all the countries in Europe.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Please rename the function parse_row to read_row.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Thanks! And tell me a joke about penguins.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Good. What is 18 percent of 240?
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Alright, next topic: the slides for Monday.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Ok, now write me a haiku about the sea.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Great, then draft an email to the team about the new schedule.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Can you summarise this article for me?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Now make a table of all the countries in Europe.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Please rename the function parse_row to read_row.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Thanks! And tell me a joke about penguins.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Good. What is 18 percent of 240?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Alright, next topic: the slides for Monday.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Ok, now write me a haiku about the sea.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Can you summarise this article for me?
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Now make a table of all the countries in Europe.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Please rename the function parse_row to read_row.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Thanks! And tell me a joke about penguins.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Good. What is 18 percent of 240?
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Alright, next topic: the slides for Monday.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Ok, now write me a haiku about the sea.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Can you summarise this article for me?
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Now make a table of all the countries in Europe.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Please rename the function parse_row to read_row.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Thanks! And tell me a joke about penguins.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Good. What is 18 percent of 240?
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Alright, next topic: the slides for Monday.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Ok, now write me a haiku about the sea.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Great, then draft an email to the team about the new schedule.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Can you summarise this article for me?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Now make a table of all the countries in Europe.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Please rename the function parse_row to read_row.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Thanks! And tell me a joke about penguins.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Good. What is 18 percent of 240?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Alright, next topic: the slides for Monday.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Ok, now write me a haiku about the sea.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Can you summarise this article for me?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Now make a table of all the countries in Europe.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Please rename the function parse_row to read_row.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Good. What is 18 percent of 240?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Alright, next topic: the slides for Monday.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Ok, now write me a haiku about the sea.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Can you summarise this article for me?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Now make a table of all the countries in Europe.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Please rename the function parse_row to read_row.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Thanks! And tell me a joke about penguins.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Good. What is 18 percent of 240?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Alright, next topic: the slides for Monday.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Ok, now write me a haiku about the sea.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Great, then draft an email to the team about the new schedule.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Can you summarise this article for me?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Now make a table of all the countries in Europe.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Please rename the function parse_row to read_row.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Thanks! And tell me a joke about penguins.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Good. What is 18 percent of 240?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Alright, next topic: the slides for Monday.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Ok, now write me a haiku about the sea.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Can you summarise this article for me?
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Now make a table of all the countries in Europe.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Please rename the function parse_row to read_row.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Thanks! And tell me a joke about penguins.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Good. What is 18 percent of 240?
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Alright, next topic: the slides for Monday.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Ok, now write me a haiku about the sea.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Can you summarise this article for me?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Now make a table of all the countries in Europe.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Please rename the function parse_row to read_row.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Thanks! And tell me a joke about penguins.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Good. What is 18 percent of 240?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Alright, next topic: the slides for Monday.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Ok, now write me a haiku about the sea.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Can you summarise this article for me?
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Now make a table of all the countries in Europe.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Please rename the function parse_row to read_row.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Thanks! And tell me a joke about penguins.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Good. What is 18 percent of 240?
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Alright, next topic: the slides for Monday.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Ok, now write me a haiku about the sea.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Great, then draft an email to the team about the new schedule.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Can you summarise this article for me?
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Now make a table of all the countries in Europe.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Please rename the function parse_row to read_row.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Thanks! And tell me a joke about penguins.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Good. What is 18 percent of 240?
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Alright, next topic: the slides for Monday.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Ok, now write me a haiku about the sea.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Can you summarise this article for me?
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Now make a table of all the countries in Europe.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Please rename the function parse_row to read_row.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Thanks! And tell me a joke about penguins.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Good. What is 18 percent of 240?
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Alright, next topic: the slides for Monday.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Ok, now write me a haiku about the sea.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Can you summarise this article for me?
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Now make a table of all the countries in Europe.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Please rename the function parse_row to read_row.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Good. What is 18 percent of 240?
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Alright, next topic: the slides for Monday.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Ok, now write me a haiku about the sea.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Can you summarise this article for me?
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Now make a table of all the countries in Europe.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Please rename the function parse_row to read_row.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Thanks! And tell me a joke about penguins.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Good. What is 18 percent of 240?
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Alright, next topic: the slides for Monday.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Ok, now write me a haiku about the sea.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Can you summarise this article for me?
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Now make a table of all the countries in Europe.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Please rename the function parse_row to read_row.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Thanks! And tell me a joke about penguins.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Good. What is 18 percent of 240?
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Alright, next topic: the slides for Monday.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Ok, now write me a haiku about the sea.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Great, then draft an email to the team about the new schedule.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Can you summarise this article for me?
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Now make a table of all the countries in Europe.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Please rename the function parse_row to read_row.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Thanks! And tell me a joke about penguins.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Good. What is 18 percent of 240?
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Alright, next topic: the slides for Monday.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Ok, now write me a haiku about the sea.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Can you summarise this article for me?
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Now make a table of all the countries in Europe.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Please rename the function parse_row to read_row.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Thanks! And tell me a joke about penguins.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Good. What is 18 percent of 240?
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Alright, next topic: the slides for Monday.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Ok, now write me a haiku about the sea.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Great, then draft an email to the team about the new schedule.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Can you summarise this article for me?
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Now make a table of all the countries in Europe.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Please rename the function parse_row to read_row.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Thanks! And tell me a joke about penguins.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Good. What is 18 percent of 240?
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Alright, next topic: the slides for Monday.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Ok, now write me a haiku about the sea.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Can you summarise this article for me?
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Now make a table of all the countries in Europe.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Please rename the function parse_row to read_row.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Good. What is 18 percent of 240?
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Alright, next topic: the slides for Monday.
+doubt | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40.
+doubt | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna.
+doubt | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think.
+doubt | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction.
+doubt | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No.
+doubt | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain.
+doubt | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June.
+doubt | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one.
+doubt | When is the rent due? | third | u: When is the rent due? | a: On the third.
+doubt | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold.
+doubt | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit.
+doubt | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo.
+doubt | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen.
+doubt | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita.
+doubt | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine.
+doubt | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years.

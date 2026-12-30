@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 71 (2026-12-30): a question is no answer to itself
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-158 | **A stored message that only asks what the query asks is not read alone, but with what was said then.** The verifier took the question of last week for the answer to the same question, in 121 of 123 cases. A message with at most two new words is now put to the verifier as if it were a query: a question or the same search words ask, everything else tells. Its reply counts unless it hardly answers and fits "What does the assistant not know?". What the user wrote next counts, too, if a question doesn't lose support with it. For search words it always counts. If neither is left, the message is not read. No new model, no list of phrases ([rule, numbers, limits](plans/v2.2-asked-before.md)). Two prices: a known fact that is declined at first is now declined the second time, too, where it used to come back together with everything else. A fact told with a question mark ("The heating is on, yes?") can be taken for a question. |
+
+Rejected: to leave out such messages with their replies (59 of 124 facts that only the reply had were lost), and training the verifier for it now (a new one needs new additions and a new blind set).
+
 ## Round 70 (2026-12-30): the verifier's word list
 
 | Id | Decision |
