@@ -336,8 +336,11 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
             asked.push(a);
         }
     }
-    let ran = run_all(&people, &o)?;
-    let (mut rows, mut closed, mut errors) = (BTreeMap::new(), Closed::default(), String::new());
+    let Some(ran) = run_all(&people, &o)? else {
+        return Ok(());
+    };
+    let (mut rows, mut errors) = (BTreeMap::new(), String::new());
+    let (mut closed, mut todos) = (Closed::default(), Closed::default());
     for (p, asked) in people.iter().zip(&asked) {
         for (a, q) in asked.iter().zip(&ran.answers[&p.name]) {
             for (i, found) in q.found.iter().enumerate() {
@@ -347,7 +350,11 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
                     count(&mut row[i], a, found);
                 }
             }
-            closed.count(&a.over, q.found.last().map_or(q.default(), |f| f));
+            let kept = q.found.last().map_or(q.default(), |f| f);
+            closed.count(&a.over, kept);
+            if a.about == "to-do lists" {
+                todos.count(&a.over, kept);
+            }
             wrong(&p.name, a, q, &mut errors);
         }
     }
@@ -359,6 +366,11 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
         "\nOf {} outdated facts {} were learned when they were told. Of these, {} were closed, and for {} more a memory \
          says that they ended.",
         closed.things, closed.learned, closed.closed, closed.end_kept
+    );
+    let _ = writeln!(
+        out,
+        "Of {} finished to-dos {} were learned, and {} of these were closed.",
+        todos.things, todos.learned, todos.closed
     );
     std::fs::write(o.out.join("wrong.txt"), errors).map_err(|e| e.to_string())?;
     std::fs::write(o.out.join("report.md"), &out).map_err(|e| e.to_string())?;

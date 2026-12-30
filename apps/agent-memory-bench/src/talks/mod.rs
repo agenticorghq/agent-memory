@@ -5,6 +5,8 @@
 //! large recall for reading, and in the ways that `--recalls` names, and all memories are listed. What came back is written
 //! to a file for each person. The two tests count only from these files, so a change in counting needs no new run.
 //!
+//! A run with `--stop-after` stops between two conversations once that time is up, and the same command goes on.
+//!
 //! No model answers or judges: the numbers say what an agent would have had in front of it, and are not
 //! comparable with published ones, where a language model wrote an answer and another one judged it.
 //! `external-results/beam-and-memora/README.md` has the steps and the results.
@@ -14,10 +16,11 @@ mod memora;
 mod words;
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{Embedder, MemoryCurator, Verifier, VirtualClock};
 use agent_memory_core::proto::time::{days_from_civil, format_ms, parse_ms};
@@ -36,6 +39,9 @@ pub const DAY: i64 = 24 * 60 * MINUTE;
 const PIECE: usize = 2_000;
 /// Memories in one page of a list, at most.
 const PAGE: usize = 1_000;
+/// Conversations in one sitting of a run that may stop. The engine starts anew for each, so that a run that
+/// stopped gives what one that didn't gives.
+const SITTING: usize = 10;
 /// A recall for reading: the most memories and tokens that there can be.
 const LARGE: Way = (200, 32_000, None);
 
@@ -66,6 +72,8 @@ struct Options {
     recalls: Vec<Way>,
     /// Recall doesn't check whether a memory answers.
     unchecked: bool,
+    /// No more conversations are told after this.
+    stop: Option<Instant>,
 }
 
 fn options(mut it: std::slice::Iter<'_, String>, usage: &str, part: &str) -> Result<Options, String> {
@@ -79,6 +87,7 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str, part: &str) -> Res
         asked_again: false,
         recalls: Vec::new(),
         unchecked: false,
+        stop: None,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or_else(|| usage.to_string());
@@ -96,6 +105,7 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str, part: &str) -> Res
                 o.recalls = all.ok_or_else(|| usage.to_string())?;
             }
             "--unchecked" => o.unchecked = true,
+            "--stop-after" => o.stop = Some(Instant::now() + Duration::from_secs(val()?.parse().map_err(bad)?)),
             _ => return Err(usage.to_string()),
         }
     }
@@ -208,27 +218,66 @@ fn session(talk: usize) -> Value {
     json!({"id": format!("talk-{talk}"), "kind": "main"})
 }
 
-/// Tells the engine every conversation, in order. Returns which episode came from which conversation, and what
-/// could not be read or saved.
-fn tell(engine: &Engine, clock: &VirtualClock, p: &Person, learn: bool) -> Result<Value, String> {
-    call(
-        engine,
-        &Value::Null,
-        "AgentCreate",
-        json!({"agent_id": AGENT, "display_name": "Reader"}),
-    )?;
-    let (mut episodes, mut failed, mut today) = (serde_json::Map::new(), 0, None);
-    for (i, t) in p.talks.iter().enumerate() {
+/// Tells the engine every conversation that it hasn't heard yet, in order. Returns which episode came from which
+/// conversation, and what could not be read or saved, or nothing when the time of `--stop-after` is up.
+fn tell(store: &Path, p: &Person, o: &Options, models: &Models) -> Result<Option<Value>, String> {
+    let part = store.join("part.json");
+    let mut life = if part.is_file() {
+        read_json(&part)?
+    } else {
+        let _ = std::fs::remove_dir_all(store);
+        std::fs::create_dir_all(store).map_err(|e| e.to_string())?;
+        json!({"next": 0, "episodes": {}, "failed": 0, "seconds": 0.0, "learned": o.learn})
+    };
+    let sitting = if o.stop.is_some() { SITTING } else { p.talks.len() };
+    loop {
+        let from = life["next"].as_u64().unwrap_or(0) as usize;
+        let to = p.talks.len().min(from + sitting);
+        // A run that is cut off within a sitting starts this person over.
+        let _ = std::fs::remove_file(&part);
+        sit(store, p, from..to, o, models, &mut life)?;
+        if to == p.talks.len() {
+            return Ok(Some(life));
+        }
+        life["next"] = to.into();
+        write_json(&part, &life)?;
+        if o.stop.is_some_and(|t| Instant::now() >= t) {
+            eprintln!("  {}: {to} of {} conversations told", p.name, p.talks.len());
+            return Ok(None);
+        }
+    }
+}
+
+/// Tells the engine these conversations, and after the last one reads what still waits.
+fn sit(store: &Path, p: &Person, these: Range<usize>, o: &Options, models: &Models, life: &mut Value) -> Result<(), String> {
+    let started = Instant::now();
+    let before = these.start.checked_sub(1).map(|i| p.talks[i].at);
+    let begin = p.talks.first().map_or(0, |t| t.at);
+    let clock = Arc::new(VirtualClock::new(before.unwrap_or(begin - MINUTE)));
+    // Each sitting draws its ids from elsewhere, or they would repeat.
+    let engine = open(store, clock.clone(), 7 + these.start as u64, models.clone(), !o.unchecked)?;
+    if these.start == 0 {
+        call(
+            &engine,
+            &Value::Null,
+            "AgentCreate",
+            json!({"agent_id": AGENT, "display_name": "Reader"}),
+        )?;
+    }
+    let (mut episodes, mut failed) = (serde_json::Map::new(), 0);
+    let mut today = before.map(|at| at / DAY);
+    for i in these.clone() {
+        let t = &p.talks[i];
         clock.set(t.at)?;
         // The server's daily upkeep.
         if today.replace(t.at / DAY).is_some_and(|d| d != t.at / DAY) {
-            upkeep(engine)?;
+            upkeep(&engine)?;
         }
-        if learn {
+        if o.learn {
             let said: Vec<Value> = t.messages.iter().map(|m| json!({"role": m.role, "text": m.text})).collect();
             let input = json!({"events": [{"at": format_ms(t.at), "episode": {"messages": said}}]});
             // One exchange of BEAM is longer than memory takes at once.
-            match call(engine, &session(i), "Capture", input) {
+            match call(&engine, &session(i), "Capture", input) {
                 Ok(reply) => {
                     let accepted = list(&reply["data"]["accepted"]);
                     episodes.extend(accepted.map(|a| (text(&a["episode"]), i.into())));
@@ -241,19 +290,26 @@ fn tell(engine: &Engine, clock: &VirtualClock, p: &Person, learn: bool) -> Resul
         } else {
             for piece in t.messages.iter().filter(|m| m.saved).flat_map(|m| pieces(&m.text)) {
                 let input = json!({"text": piece, "kind": "event", "valid_from": format_ms(t.at)});
-                if let Err(e) = call(engine, &session(i), "Remember", input) {
+                if let Err(e) = call(&engine, &session(i), "Remember", input) {
                     eprintln!("  {}, a message of conversation {i} was not saved: {e}", p.name);
                     failed += 1;
                 }
             }
         }
-        failed += settle(engine)?;
+        failed += settle(&engine)?;
     }
-    // What waited for more of the same conversation is read an hour later.
-    clock.advance(2 * 60 * MINUTE)?;
-    failed += settle(engine)?;
-    upkeep(engine)?;
-    Ok(json!({"episodes": episodes, "failed": failed, "learned": learn}))
+    if these.end == p.talks.len() {
+        // What waited for more of the same conversation is read an hour later.
+        clock.advance(2 * 60 * MINUTE)?;
+        failed += settle(&engine)?;
+        upkeep(&engine)?;
+    }
+    if let Some(all) = life["episodes"].as_object_mut() {
+        all.extend(episodes);
+    }
+    life["failed"] = (life["failed"].as_u64().unwrap_or(0) + failed).into();
+    life["seconds"] = (life["seconds"].as_f64().unwrap_or(0.0) + started.elapsed().as_secs_f64()).into();
+    Ok(())
 }
 
 fn upkeep(engine: &Engine) -> Result<(), String> {
@@ -381,33 +437,27 @@ fn ways(o: &Options) -> Vec<(String, Value)> {
     all
 }
 
-/// Tells and asks one person, unless an earlier run did.
-fn ask(p: &Person, o: &Options, models: Models) -> Result<(), String> {
+/// Tells and asks one person, unless an earlier run did. False when the time was up before the asking.
+fn ask(p: &Person, o: &Options, models: Models) -> Result<bool, String> {
     let store = o.out.join("stores").join(&p.name);
     let (told, answers) = (store.join("told.json"), o.out.join(format!("{}.json", p.name)));
     if answers.is_file() && !o.asked_again {
-        return Ok(());
+        return Ok(true);
     }
     let begin = p.talks.first().ok_or("nobody said anything")?.at;
-    let known = told.is_file();
-    if !known {
-        let _ = std::fs::remove_dir_all(&store);
-        std::fs::create_dir_all(&store).map_err(|e| e.to_string())?;
-    }
     let fresh = |models: Models| {
         let clock = Arc::new(VirtualClock::new(begin - MINUTE));
         Ok::<_, String>((open(&store, clock.clone(), 7, models, !o.unchecked)?, clock))
     };
     let started = Instant::now();
-    let life = match known {
-        true => read_json(&told)?,
-        false => {
-            let (engine, clock) = fresh(models.clone())?;
-            let mut life = tell(&engine, &clock, p, o.learn)?;
-            life["seconds"] = started.elapsed().as_secs_f64().into();
-            write_json(&told, &life)?;
-            life
-        }
+    let life = if told.is_file() {
+        read_json(&told)?
+    } else {
+        let Some(life) = tell(&store, p, o, &models)? else {
+            return Ok(false);
+        };
+        write_json(&told, &life)?;
+        life
     };
     if life["learned"] != o.learn {
         return Err("this store was filled the other way, with or without --raw: use another --out".into());
@@ -449,7 +499,8 @@ fn ask(p: &Person, o: &Options, models: Models) -> Result<(), String> {
     write_json(
         &answers,
         &json!({"options": options_of(o), "failed": failed, "seconds": life["seconds"], "kept": kept, "answers": all}),
-    )
+    )?;
+    Ok(true)
 }
 
 /// What an answer depends on besides the store: answers with other options don't belong in one report.
@@ -484,19 +535,22 @@ struct Ran {
     about: String,
 }
 
-/// Tells and asks everybody, several at once.
-fn run_all(people: &[Person], o: &Options) -> Result<Ran, String> {
+/// Tells and asks everybody, several at once. Nothing when the time of `--stop-after` was up first.
+fn run_all(people: &[Person], o: &Options) -> Result<Option<Ran>, String> {
     // As a server does: otherwise a pool of the model's library takes every core. Nothing else runs yet.
     std::env::set_var(CANDLE_THREADS_ENV, "1");
     std::fs::create_dir_all(&o.out).map_err(|e| e.to_string())?;
     let embedder = agent_memory_testkit::load_embedder()?.ok_or("the embedder is required (AGENT_MEMORY_MODEL_DIR)")?;
-    let (next, broken) = (AtomicUsize::new(0), Mutex::new(None));
+    let (next, broken, stopped) = (AtomicUsize::new(0), Mutex::new(None), AtomicBool::new(false));
     let work = || -> Result<(), String> {
         let models = models(&embedder, o.learn)?;
         while let Some(p) = people.get(next.fetch_add(1, Ordering::Relaxed)) {
-            if let Err(e) = ask(p, o, models.clone()) {
-                eprintln!("  {}: {e}", p.name);
-                *broken.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!("{}: {e}", p.name));
+            match ask(p, o, models.clone()) {
+                Ok(done) => _ = stopped.fetch_or(!done, Ordering::Relaxed),
+                Err(e) => {
+                    eprintln!("  {}: {e}", p.name);
+                    *broken.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!("{}: {e}", p.name));
+                }
             }
         }
         Ok(())
@@ -514,6 +568,10 @@ fn run_all(people: &[Person], o: &Options) -> Result<Ran, String> {
         return Err(e);
     }
     eprintln!("  {:.0} s of processor time in this run", cpu());
+    if stopped.into_inner() {
+        eprintln!("  stopped by --stop-after: the same command goes on");
+        return Ok(None);
+    }
     let (mut answers, mut failed, mut questions) = (HashMap::new(), 0, 0);
     for p in people {
         let v = read_json(&o.out.join(format!("{}.json", p.name)))?;
@@ -544,7 +602,7 @@ fn run_all(people: &[Person], o: &Options) -> Result<Ran, String> {
         if o.unchecked { ", answers not checked" } else { "" },
     );
     let ways = ways(o).into_iter().map(|(how, _)| how).chain([KEPT.to_string()]).collect();
-    Ok(Ran { answers, ways, about })
+    Ok(Some(Ran { answers, ways, about }))
 }
 
 /// Mean of shares, as a percentage; nothing when there was nothing to count.
@@ -632,7 +690,7 @@ mod tests {
             options(all.iter(), "usage", "part").map(|o| options_of(&o))
         };
         let plain = of(&[]);
-        assert!(plain.is_ok() && plain == of(&["--workers", "4", "--limit", "2", "--ask-again"]));
+        assert!(plain.is_ok() && plain == of(&["--workers", "4", "--limit", "2", "--ask-again", "--stop-after", "9"]));
         for other in [&["--raw"][..], &["--unchecked"], &["--recalls", "50:4000"]] {
             assert!(of(other).is_ok() && of(other) != plain);
         }
