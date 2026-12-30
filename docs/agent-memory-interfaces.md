@@ -1215,7 +1215,7 @@ MEMORY>>>
   | `THESE DISAGREE: <refs>` | `conflict` |
   | `MORE THAN ONE ANSWER: <refs>`, `RELATED ONLY` | `ambiguous`, with memories |
   | `UNCLEAR` | `ambiguous`: a name fits more than one, and no memory is shown |
-  | `NO MEMORY ANSWERS THIS`, `NO MEMORY MATCHES THESE WORDS` | `abstain` |
+  | `NO MEMORY ANSWERS THIS`, `NO MEMORY MATCHES THESE WORDS` | `abstain`. If something close was judged and doesn't answer, the advice is to ask once more in other words, with `k` 60 and 3,000 tokens, which isn't checked (AM-ADR-167). If nothing is close, or only a person who was deleted, the advice gives no hint of it. |
   | `NOT CHECKED` | none, with the warning `answer_unchecked` |
   | `NO ROOM` | `conflict` or `ambiguous` if that is what was found, else `abstain`: it doesn't fit into `max_tokens` or `k` |
 
