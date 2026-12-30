@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 70](#round-70-2026-12-30-the-verifiers-word-list) (the verifier's word list takes a twentieth of the memory),
-comes first. After rounds 69 to 56 below comes
+[round 72](#round-72-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+an agent finds its own fixes again), comes first. After rounds 71 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,16 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 72 (2026-12-30): the past, and an agent's own fixes
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-159 | **A question about an earlier time is searched and checked like one about today.** `as_of` turned vectors off, from a time when they held current memories only. Now only `known_at_revision` does. The search is deep, recent use doesn't rank, and the answer check reads the question and each memory with the month in front ("In March 2031: …"), since that a fact held then is known from the store and not from its words. 8 of 8 in a small test, from 2 ([causes, numbers, limits](plans/v2.2-questions-about-the-past.md)). Changes interfaces §3.2 and §8.2 |
+| AM-ADR-160 | **What the assistant said is found and judged in its place.** "I raised it to 512 MB and it was gone" doesn't say what was gone. The request it replied to and the sentence before it are read from the stored conversation, for the aside key and for the answer check, and the text shows `(asked: "…")`. The memory keeps its own words, so nothing is written twice, and what is deleted from the conversation is gone here, too. Two memories of one exchange are parts of an answer, not a conflict. What an agent repairs is learned by examples, as in AM-ADR-156 |
+| AM-ADR-161 | **What a memory replaced is read only when nothing else answers.** It answers "where was it before?" without a date. Read always, it made 44 checks of answers about today fail, because the old value stood next to them |
+
+Rejected: keywords that say that a question is about the past (F-17), always reading the two closest memories by meaning (as many new wrong answers as right ones), and `repairs.txt` as said by a user, too (fewer of the users' quotes were recognized).
 
 ## Round 71 (2026-12-30): a question is no answer to itself
 
