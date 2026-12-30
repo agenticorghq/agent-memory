@@ -462,11 +462,21 @@ impl Codes {
     }
 }
 
+/// A memory that [`Codes::search_keys`] found.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KeyHit {
+    pub memory: MemRid,
+    /// The higher of its two cosines.
+    pub cosine: f32,
+    /// The aside key is closer to the query than the memory's own text.
+    pub by_aside: bool,
+}
+
 impl Codes {
     /// [`Codes::search`] over a space and its aside space (`<space>#aside`, recall §3.1): a memory
     /// scores the higher of its two cosines; the `k` best memories. `Ok(None)` when neither space
     /// exists.
-    pub fn search_keys(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<(MemRid, f32)>>, ApiError> {
+    pub fn search_keys(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<KeyHit>>, ApiError> {
         let name = format!("{}{}", q.space, crate::model::vectors::ASIDE_SUFFIX);
         let spaces = txn.spaces()?;
         let main = spaces.iter().find(|s| s.name == q.space);
@@ -476,16 +486,19 @@ impl Codes {
         }
         // Both indexes take the same changed memories: a status change reaches the aside codes too.
         let pending = self.drain(agent, txn)?;
-        let main = main.map(|space| self.search_with(agent, txn, space, q, &pending)).transpose()?;
-        let Some(aside) = aside else { return Ok(main) };
-        let aside = self.search_with(agent, txn, aside, q, &pending)?;
-        let mut best: HashMap<MemRid, f32> = HashMap::new();
-        for (r, c) in main.into_iter().flatten().chain(aside) {
-            let e = best.entry(r).or_insert(c);
-            *e = e.max(c);
+        let mut best: HashMap<MemRid, KeyHit> = HashMap::new();
+        for (space, by_aside) in [(main, false), (aside, true)] {
+            let Some(space) = space else { continue };
+            for (memory, cosine) in self.search_with(agent, txn, space, q, &pending)? {
+                let hit = KeyHit { memory, cosine, by_aside };
+                let e = best.entry(memory).or_insert(hit);
+                if cosine > e.cosine {
+                    *e = hit;
+                }
+            }
         }
-        let mut out: Vec<(MemRid, f32)> = best.into_iter().collect();
-        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut out: Vec<KeyHit> = best.into_values().collect();
+        out.sort_by(|a, b| b.cosine.total_cmp(&a.cosine).then(a.memory.cmp(&b.memory)));
         out.truncate(q.k);
         Ok(Some(out))
     }

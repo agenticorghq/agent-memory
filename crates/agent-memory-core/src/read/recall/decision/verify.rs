@@ -220,7 +220,8 @@ pub(super) fn run(
         )
     };
     match judge(false) {
-        // What stood around a memory can make it an answer, and can hide that it is one. So it is read when nothing answers alone.
+        // What was said before a memory can make it an answer, but it can also hide one, and makes the verifier less strict if it
+        // has nothing to do with it. So that is read only when nothing answers alone.
         Ok(alone) if alone.none_answers() => {
             let choice = match judge(true) {
                 Ok(placed) if placed.decision.abstain_reason().is_none() => placed,
@@ -254,7 +255,7 @@ fn grounds(score: &VerifierScores) -> bool {
     score.support >= SUPPORT_FLOOR && score.support >= score.context_only
 }
 
-/// Judges the memories alone, together with the messages, or (`in_place`) those that something stood before together with that.
+/// Judges the memories, each alone, and the messages. Or, `in_place`, those of `scoped.in_place` with what was said before them.
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
@@ -278,7 +279,7 @@ fn neural_verify(
     let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
     let mut mem_cands = candidates(&scoped.eligible, v_hits, verifier_top);
-    mem_cands.retain(|m| !in_place || scoped.settings.get(&m.rid).is_some_and(|s| s.around("").is_some()));
+    mem_cands.retain(|m| !in_place || scoped.in_place.contains(&m.rid));
     let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
         .zip(reads)

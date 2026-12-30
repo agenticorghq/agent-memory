@@ -335,14 +335,15 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let mut v_list: Vec<MemRid> = vec![];
     // The vector hits with their cosines, which tell how close each is to the top.
     let mut v_hits: Vec<(MemRid, f64)> = vec![];
+    let mut by_aside: HashSet<MemRid> = HashSet::new();
     if vb.active() {
         match prepared.unwrap_or_else(|| embedded(&vb, cutoff)) {
             Embedded::Ready(v) => {
                 let t = Instant::now();
                 match vector_search(ctx, txn, &filter, &vb.space, &v, (gsize, vsize))? {
-                    Ok(list) => {
-                        v_list = list.iter().map(|x| x.0).collect();
-                        v_hits = list;
+                    Ok(found) => {
+                        (v_hits, by_aside) = found;
+                        v_list = v_hits.iter().map(|x| x.0).collect();
                     }
                     Err(why) => degraded.push(why.to_string()),
                 }
@@ -545,6 +546,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &mut proof,
         &ranked,
         &v_hits,
+        &by_aside,
         &snippets,
         &speakers,
         &lex,

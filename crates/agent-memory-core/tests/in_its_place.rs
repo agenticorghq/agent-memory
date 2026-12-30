@@ -19,7 +19,7 @@ const HOUR: i64 = 3_600_000;
 const DAY: i64 = 24 * HOUR;
 const START: i64 = 1_760_000_000_000; // 9 October 2025
 
-/// Every text is as close to every other. It writes down what it was given.
+/// Texts about the export are the closest to each other, and all others are too. It writes down what it was given.
 struct Flat(EmbeddingSpaceSpec, Arc<Mutex<Vec<String>>>);
 
 impl Embedder for Flat {
@@ -34,7 +34,11 @@ impl Embedder for Flat {
     }
     fn embed(&self, _: Purpose, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
         self.1.lock().unwrap().extend(texts.iter().map(|t| t.to_string()));
-        Ok(texts.iter().map(|_| vec![0.125; 64]).collect())
+        let place = |text: &&str| match text.contains("export") {
+            true => [0.16, 0.076],
+            false => [0.076, 0.16],
+        };
+        Ok(texts.iter().map(place).map(|v| v.repeat(32)).collect())
     }
 }
 
@@ -58,10 +62,26 @@ impl MemoryCurator for Keeper {
     }
 }
 
-/// Takes a text for an answer if it has all words behind the `|` of a question and none that follows a `-`, and writes down
-/// what it read. A text about the harbour replaces one about the hill.
+/// Takes a text for an answer if it has all words behind the `|` of a question and none that follows a `-`, and perhaps for one
+/// if it has a word that follows a `~`. It writes down what it read. A text about the harbour replaces one about the hill.
 #[derive(Default)]
-struct Words(Mutex<Vec<(String, String)>>);
+struct Words(Mutex<Vec<(String, String)>>, Option<Only>);
+
+/// The deeper verifier, for which this text is the only answer.
+struct Only(&'static str);
+
+impl Verifier for Only {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+        let one = |&(_, text): &(&str, &str)| VerifierScores {
+            support: if text == self.0 { 0.9 } else { 0.01 },
+            ..Default::default()
+        };
+        Ok(pairs.iter().map(one).collect())
+    }
+}
 
 impl Verifier for Words {
     fn ready(&self) -> bool {
@@ -70,12 +90,14 @@ impl Verifier for Words {
     fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
         let one = |&(question, text): &(&str, &str)| {
             self.0.lock().unwrap().push((question.into(), text.into()));
-            let words = question.split_once('|').map(|q| q.1.trim_end_matches('?'));
+            let words = question.split_once('|').map_or("", |q| q.1.trim_end_matches('?'));
+            let (doubtful, sure): (Vec<&str>, Vec<&str>) = words.split_whitespace().partition(|w| w.starts_with('~'));
             let fits = |w: &str| w.strip_prefix('-').map_or(text.contains(w), |w| !text.contains(w));
             VerifierScores {
-                support: match words.is_some_and(|words| words.split_whitespace().all(fits)) {
-                    true => 0.9,
-                    false => 0.01,
+                support: match () {
+                    () if !sure.is_empty() && sure.into_iter().all(fits) => 0.9,
+                    () if doubtful.iter().any(|w| text.contains(&w[1..])) => 0.3,
+                    () => 0.01,
                 },
                 contradict: if question.contains("in Go") && text.contains("in Rust")
                     || question.contains("in Rust") && text.contains("in Go")
@@ -88,6 +110,9 @@ impl Verifier for Words {
             }
         };
         Ok(pairs.iter().map(one).collect())
+    }
+    fn deeper(&self) -> Option<&dyn Verifier> {
+        self.1.as_ref().map(|v| v as &dyn Verifier)
     }
     /// Too busy for anything that a request stands before, if the question starts with "Busy".
     fn verify_within(&self, pairs: &[(&str, &str)], _: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
@@ -137,6 +162,10 @@ impl Answer {
 
 impl Bank {
     fn new() -> Bank {
+        Self::with(Words::default())
+    }
+
+    fn with(words: Words) -> Bank {
         let clock = Arc::new(VirtualClock::new(START));
         let space = EmbeddingSpaceSpec {
             model: "mock-flat".into(),
@@ -152,7 +181,7 @@ impl Bank {
             extract_jobs: true,
             ..Default::default()
         };
-        let (words, embedded) = (Arc::new(Words::default()), Arc::new(Mutex::default()));
+        let (words, embedded) = (Arc::new(words), Arc::new(Mutex::default()));
         let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(3)))
             .with_embedder(Arc::new(Flat(space, Arc::clone(&embedded))))
             .with_curator(Arc::new(Keeper))
@@ -298,17 +327,28 @@ fn what_was_said_around_a_memory_does_not_hide_its_answer() {
         "nothing is read twice if something answers: {:?}",
         answer.read
     );
-    // What answers in no way is read in both, and no more often.
-    let answer = bank.answer("What does the export cost |euros?");
-    assert_eq!(answer.status(), "abstain", "{}", answer.out.text);
-    for text in [FIX, &around] {
-        assert_eq!(
-            answer.read.iter().filter(|(_, read)| read == text).count(),
-            1,
-            "{text}: {:?}",
-            answer.read
-        );
+    // If nothing answers, what was said before is read along where that is about what the question is about.
+    let times = |answer: &Answer, text: &str| answer.read.iter().filter(|(_, read)| read == text).count();
+    for (question, again) in [("What does the export cost |euros?", 1), ("What does the train cost |euros?", 0)] {
+        let answer = bank.answer(question);
+        assert_eq!(answer.status(), "abstain", "{}", answer.out.text);
+        assert_eq!((times(&answer, FIX), times(&answer, &around)), (1, again), "{:?}", answer.read);
     }
+}
+
+/// The deeper verifier reads the best two only. Replies to a request that sounds like the question took both places from a
+/// person's own words.
+#[test]
+fn replies_do_not_push_out_a_note_that_answers_alone() {
+    const NOTE: &str = "It hangs on Tuesdays.";
+    let bank = Bank::with(Words(Mutex::default(), Some(Only(NOTE))));
+    bank.hear(&[("user", NOTE)]);
+    for reply in ["I wrote it down.", "I told Ana."] {
+        bank.hear(&[("user", "Thanks, when does the export need a restart?"), ("assistant", reply)]);
+    }
+    let answer = bank.answer("On which day does the export need help |export need ~Tuesdays?");
+    assert_eq!(answer.status(), "answerable", "{}", answer.out.text);
+    assert_eq!(answer.out.memories[0].text, NOTE);
 }
 
 #[test]

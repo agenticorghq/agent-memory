@@ -25,10 +25,14 @@ pub(crate) struct Setting {
 }
 
 impl Setting {
+    pub fn has_before(&self) -> bool {
+        self.request.is_some() || self.before.is_some()
+    }
+
     /// The memory in its place, for whoever judges or finds it by its meaning.
     pub fn around(&self, text: &str) -> Option<String> {
         let before: Vec<&str> = self.request.iter().map(|r| &r.1).chain(&self.before).map(String::as_str).collect();
-        (!before.is_empty()).then(|| format!("{} {text}", before.join(" ")))
+        self.has_before().then(|| format!("{} {text}", before.join(" ")))
     }
 
     fn replies_to(&self, other: &Self) -> bool {

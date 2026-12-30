@@ -1,7 +1,7 @@
 //! Clean Recall decision orchestration: deterministic entity/policy scoping + local neural
 //! semantic verification (`ports::Verifier`). Replaces the legacy 25k-line rule-based verifiers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use super::{
@@ -80,6 +80,7 @@ pub(super) fn decide(
     proof: &mut Proof,
     rows: &[(Memory, f64)],
     v_hits: &[(MemRid, f64)],
+    by_aside: &HashSet<MemRid>,
     snippets: &[Snippet],
     speakers: &Speakers,
     lex: &LexResult,
@@ -140,6 +141,8 @@ pub(super) fn decide(
     if verifier.is_some_and(|v| v.ready()) && !historical {
         let read = verify::candidates(&scoped.eligible, v_hits, rc.verifier_top);
         scoped.settings = settings(txn, &read, access.0, access.1)?;
+        let in_place = scoped.settings.iter().filter(|(rid, s)| by_aside.contains(rid) && s.has_before());
+        scoped.in_place = in_place.map(|(rid, _)| *rid).collect();
     }
     let choice = verify::run(
         plan,
