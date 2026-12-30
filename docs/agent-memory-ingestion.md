@@ -1016,7 +1016,9 @@ fact, background learning would find it again, and `maintain relearn` would have
    One with a triple goes as a whole, since the triple would go on saying it, and what else it said is quoted.
 6. **What stays and is named**, with `said_elsewhere` in `meta.warnings`: memories that somebody saved, pinned ones and those
    of the identity, ones that a deleted memory replaced, was replaced by or is in conflict with (unless they have its very
-   words), and memories that only come close (that holds for memories, not for sentences in conversations). The sentence that such a memory was made of stays in the conversation too.
+   words), and all that only come close. The sentence that such a memory was made of stays in the conversation too. Sentences
+   of conversations that come close are quoted by a dry run (the 10 closest, and how many more there are). The answer of the
+   delete only gives their places, since it is captured itself.
    What **another person** said stays as well, also in the same words: "I prefer tea" is one fact about Marta and one about
    Henrik, and no model tells reliably whether a sentence is about its speaker. This needs the speaker of both to be known:
    the `author` of the memory, and the author or name of the `user` message, also under an alias or after a merge. What an
@@ -1033,6 +1035,12 @@ fact, background learning would find it again, and `maintain relearn` would have
    turn with "please forget that …" arrives after the memory is gone, and so does the answer with its quotes. In other words
    only where the models are sure. The answer to the capture counts the messages (`deleted_said_again`). What somebody saves
    again with `Remember` meanwhile may be said again. This is kept in memory only, so a restart ends it. A `Remember` is never touched.
+
+9. **Answers are captured too.** A line of an answer has its source in front ("user, 2026-03-01, e-5b0c9d1e2f: …"). The
+   sentence behind it is a copy if the same words were found in another place. A copy is not named as a place of its own, and
+   goes if that other sentence does, unless the message is of a more trusted source. From an answer that is captured within the hour
+   after, everything that was quoted is left out, also what stays, but not what was saved again. A line that a harness changed
+   (cut, wrapped, letters as `\u00f3`) is judged like any other sentence.
 
 The models read before the transaction. Inside it, what was stored meanwhile is searched for the same words, and a text that
 changed in between is left as it is (`reworded_unchecked`). Not covered: notes, watchpoints, identity, the names of

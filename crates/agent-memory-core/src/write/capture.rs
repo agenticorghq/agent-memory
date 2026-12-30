@@ -32,7 +32,8 @@ use crate::write::authors::{self, AuthorRef};
 use crate::write::capture_events;
 use crate::write::entities::Asserter;
 use crate::write::forget_said::{self, Edit};
-use crate::write::said::{cut, Limits, Models, Passage, Statements, GAP, SURE};
+use crate::write::quoted::quoted_in_answer;
+use crate::write::said::{words, Limits, Models, Passage, Statements, SURE};
 use crate::write::speaker::{self, Speaker};
 
 /// Events per call, messages per episode, bytes per episode (ingestion §4).
@@ -338,6 +339,7 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
     if deleted.is_empty() || idempotency::answered(ctx)? {
         return Ok(out);
     }
+    let quotes = ctx.engine.recently_deleted.quotes(ctx.agent()?, ctx.now);
     let limits = Limits {
         sentences: SAID_AGAIN,
         until: Instant::now() + SAID_AGAIN_TIME,
@@ -357,17 +359,19 @@ fn said_again(ctx: &Ctx, prepared: &[Item]) -> Result<HashMap<usize, Vec<Edit>>,
         });
         let found = deleted.find(Models::of(ctx.engine), &passages.collect::<Vec<_>>(), limits);
         for (m, hits) in messages.iter().zip(found.hits) {
-            let gone: Vec<_> = hits
+            let mut gone: Vec<_> = hits
                 .into_iter()
                 .filter(|h| h.odds >= SURE && !saved.has(&m.text[h.part.clone()]))
                 .map(|h| h.part)
                 .collect();
+            // An answer to the delete quotes sentences, those that went and those that stay. What stays is stored already.
+            let quoted = quoted_in_answer(&m.text).into_iter();
+            gone.extend(quoted.filter(|part| {
+                let said = &m.text[part.clone()];
+                quotes.contains(&words(said)) && !saved.has(said)
+            }));
             if !gone.is_empty() {
-                out.entry(i).or_default().push(Edit {
-                    seq: m.seq,
-                    before: m.text.clone(),
-                    after: cut(&m.text, &gone, GAP),
-                });
+                out.entry(i).or_default().push(Edit::new(m.seq, &m.text, gone));
             }
         }
     }

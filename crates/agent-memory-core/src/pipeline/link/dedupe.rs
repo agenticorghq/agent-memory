@@ -68,7 +68,7 @@ fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiErr
     Ok(detail(b.rid).as_ref() == Some(&left))
 }
 
-fn merge(txn: &mut dyn WriteTxn, m: &Memory, survivor: &Memory, now: Millis) -> Result<(), ApiError> {
+pub(in crate::pipeline) fn merge(txn: &mut dyn WriteTxn, m: &Memory, survivor: &Memory, now: Millis) -> Result<(), ApiError> {
     // Older stores counted re-encounters of untyped memories as support. Keep the first use of
     // that counter for compatibility, with SAME_EVENT distinguishing it from corroboration.
     let credit_reencounter = m.triple.is_none()

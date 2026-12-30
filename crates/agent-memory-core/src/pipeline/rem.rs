@@ -180,7 +180,7 @@ fn write_lesson(txn: &mut dyn WriteTxn, ids: &dyn IdSource, (newer, older): (Mem
     if new.kind() == Kind::Lesson || new.has_detail || new.triple.is_some() {
         let mut p = ConsolidatePlan::default();
         p.record(new, old, Verdict::Replaces(1.0));
-        let (_, merged) = consolidate::apply_links(txn, &p, now)?;
+        let (_, merged) = consolidate::apply_links(txn, &p, None, now)?;
         return Ok(Review {
             merged,
             ..Default::default()
@@ -293,7 +293,7 @@ fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m
             if txn.memories(&closing)?.iter().any(|m| m.tags.iter().any(|t| t == PINNED_TAG)) {
                 return Ok(Review::default());
             }
-            let (_, merged) = consolidate::apply_links(txn, &d.links, now)?;
+            let (_, merged) = consolidate::apply_links(txn, &d.links, None, now)?;
             let mut r = match d.lesson {
                 Some(pair) => write_lesson(txn, ids.as_ref(), pair, now)?,
                 None => Review::default(),

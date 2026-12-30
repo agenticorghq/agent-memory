@@ -22,6 +22,8 @@ pub(crate) mod neighbors;
 mod partial;
 pub mod rem;
 pub mod replay;
+mod restate;
+mod word_order;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};

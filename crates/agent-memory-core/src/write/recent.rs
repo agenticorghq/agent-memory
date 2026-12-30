@@ -1,6 +1,6 @@
 //! What was deleted for good within the last hour. Only in memory: nothing of it is written down.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use crate::pipeline::listen::parts;
@@ -21,6 +21,8 @@ type Until<T> = Vec<(Millis, T)>;
 #[derive(Default)]
 struct Mine {
     deleted: Until<Arc<Statements>>,
+    /// The words of each sentence that an answer to a deletion quoted, or a dry run before it.
+    quoted: Until<Vec<Vec<String>>>,
     /// The words of each sentence in what was saved on purpose since.
     saved: Until<Vec<Vec<String>>>,
     /// The answers to deletions, by the key of the call.
@@ -57,6 +59,25 @@ impl Recent {
             mine.saved.iter_mut().for_each(|s| s.1.retain(|words| !statements.has(words)));
             keep(&mut mine.deleted, now, statements.clone());
         }
+    }
+
+    /// These sentences were quoted in answers. There they are not to be stored again.
+    pub fn quoted(&self, agent: &AgentId, now: Millis, sentences: Vec<Vec<String>>) {
+        if let Some(mut all) = self.0.lock().ok().filter(|_| !sentences.is_empty()) {
+            keep(&mut all.entry(agent.clone()).or_default().quoted, now, sentences);
+        }
+    }
+
+    /// What was quoted within the last hour.
+    pub(super) fn quotes(&self, agent: &AgentId, now: Millis) -> HashSet<Vec<String>> {
+        let all = self.0.lock().ok();
+        let quoted = all.as_ref().and_then(|all| all.get(agent)).map(|mine| &mine.quoted);
+        quoted
+            .into_iter()
+            .flatten()
+            .filter(|x| x.0 > now)
+            .flat_map(|x| x.1.clone())
+            .collect()
     }
 
     pub fn remove(&self, agent: &AgentId, statements: &[Arc<Statements>]) {
@@ -99,9 +120,10 @@ impl Recent {
         };
         all.retain(|_, mine| {
             mine.deleted.retain(|x| x.0 > now);
+            mine.quoted.retain(|x| x.0 > now);
             mine.saved.retain(|x| x.0 > now);
             mine.answers.retain(|x| x.0 > now);
-            !mine.deleted.is_empty() || !mine.answers.is_empty()
+            !mine.deleted.is_empty() || !mine.quoted.is_empty() || !mine.answers.is_empty()
         });
         let Some(mine) = all.get(agent) else {
             return Default::default();

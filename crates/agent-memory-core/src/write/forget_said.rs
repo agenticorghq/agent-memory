@@ -15,12 +15,13 @@
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
 use crate::forget_person::respan_as;
-use crate::model::enums::{Status, Trust};
+use crate::model::enums::{RetiredReason, Status, Trust};
 use crate::model::graph::{Direction, LinkType};
 use crate::model::identity::CoreStatus;
 use crate::model::memory::PINNED_TAG;
@@ -29,6 +30,7 @@ use crate::read::{lexical, said_by::SaidBy};
 use crate::sanitize::for_render;
 use crate::storage::*;
 
+use super::quoted::{quoted_in_answer, LEARNED, LEARNED_TOO};
 use super::said::{cut, words, Hit, Limits, Models, Passage, Statements, FEW_WORDS, GAP, MOST, SAME, SURE};
 use super::speaker::{self, differ, learned, Speaker};
 
@@ -51,6 +53,19 @@ pub(super) struct Edit {
     pub seq: u32,
     pub before: String,
     pub after: String,
+    /// The places in `before` that are not in `after`.
+    pub gone: Vec<Range<usize>>,
+}
+
+impl Edit {
+    pub fn new(seq: u32, before: &str, gone: Vec<Range<usize>>) -> Edit {
+        Edit {
+            seq,
+            before: before.into(),
+            after: cut(before, &gone, GAP),
+            gone,
+        }
+    }
 }
 
 /// A sentence that goes although it is not the same words, or that goes with a memory. It can be another fact.
@@ -66,14 +81,20 @@ pub(super) struct Quote {
     leans: bool,
 }
 
+impl Quote {
+    /// Where it stands, without its words.
+    pub fn place(&self) -> String {
+        match (&self.by, self.memory) {
+            (Some(by), true) => format!("{by}{LEARNED_TOO}"),
+            (Some(by), false) => by.clone(),
+            (None, _) => LEARNED.into(),
+        }
+    }
+}
+
 impl std::fmt::Display for Quote {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let from = match (&self.by, self.memory) {
-            (Some(by), true) => format!("{by}, and a learned memory"),
-            (Some(by), false) => by.clone(),
-            (None, _) => "a learned memory".into(),
-        };
-        write!(f, "{from}: {}", for_render(&self.said))
+        write!(f, "{}: {}", self.place(), for_render(&self.said))
     }
 }
 
@@ -98,6 +119,8 @@ pub(super) struct Plan {
     pub quotes: Vec<Quote>,
     /// The same words or the same in other words, said by another person than the deleted ones. They stay.
     pub theirs: Vec<Quote>,
+    /// Sentences of conversations that come close and stay, the closest first.
+    pub close: Vec<Quote>,
     /// Messages that say it and stay, because the writer may not change what somebody more trusted said.
     pub trusted: usize,
     pub unread: usize,
@@ -255,6 +278,19 @@ impl Material {
                 }
             }
         }
+        // Nothing finds a merged memory by its words. It is reached from the one that says the same, which can
+        // itself have been merged into another, and the other way round when the merged one is deleted.
+        let mut reached: BTreeSet<MemRid> = near.iter().chain(&rids).copied().collect();
+        let mut open: Vec<MemRid> = reached.iter().copied().collect();
+        while !open.is_empty() {
+            let merged = txn.links(&open, Direction::Both, Some(&[LinkType::SameEvent]), u32::MAX)?;
+            open = merged
+                .into_iter()
+                .flat_map(|l| [l.from, l.to])
+                .filter(|rid| reached.insert(*rid))
+                .collect();
+            near.extend(&open);
+        }
         rids.iter().for_each(|rid| {
             near.remove(rid);
         });
@@ -298,7 +334,11 @@ pub(super) fn statements(txn: &dyn ReadTxn, purged: &[Memory]) -> Result<Stateme
     Ok(Statements::said_by(texts))
 }
 
-fn places(hits: &[Hit]) -> Vec<std::ops::Range<usize>> {
+fn overlap(a: &Range<usize>, b: &Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
+}
+
+fn places(hits: &[Hit]) -> Vec<Range<usize>> {
     hits.iter().map(|h| h.part.clone()).collect()
 }
 
@@ -307,7 +347,7 @@ fn copy(memory: &Memory, hits: &[Hit], detail: Option<&(&str, Vec<Hit>)>) -> Cop
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    let hit = |part: &std::ops::Range<usize>| hits.iter().any(|h| h.part.start < part.end && part.start < h.part.end);
+    let hit = |part: &Range<usize>| hits.iter().any(|h| h.part.start < part.end && part.start < h.part.end);
     // "Noted:", left of a sentence, is no memory. A sentence of its own is one, however short.
     let says_more = words(&rest).len() >= FEW_WORDS || parts(&memory.text).iter().any(|part| !hit(part));
     // The triple of an extractor would go on saying what the text no longer does.
@@ -319,6 +359,11 @@ fn copy(memory: &Memory, hits: &[Hit], detail: Option<&(&str, Vec<Hit>)>) -> Cop
         // Background learning gives no memory a detail today, so none is lost with a text that says nothing else.
         detail: detail.filter(|d| !d.1.is_empty()).map(|(text, hits)| cut(text, &places(hits), GAP)),
     }
+}
+
+/// Whether `m` still stands for what it says: a memory that was merged into one that says the same does.
+fn still_says(m: &Memory) -> bool {
+    m.status != Status::Retired || m.retired_reason == Some(RetiredReason::Merged)
 }
 
 /// Looks for everything that says the same as the memories that are to be deleted. Changes nothing.
@@ -354,11 +399,7 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
         ..Default::default()
     };
     let mut hits = found.hits.into_iter().zip(found.close).zip(found.theirs);
-    let in_messages: Vec<_> = hits
-        .by_ref()
-        .take(material.messages.len())
-        .map(|((hits, _), theirs)| (hits, theirs))
-        .collect();
+    let in_messages: Vec<_> = hits.by_ref().take(material.messages.len()).collect();
 
     let txn = store.read()?;
     let may = May::read(&*txn, ctx.grant.trust)?;
@@ -367,9 +408,10 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
     for near in &material.memories {
         let m = &near.memory;
         let sure = |h: &Hit| h.word_for_word() || h.odds >= SURE && !near.other_value;
-        let current = m.status != Status::Retired;
+        let current = still_says(m);
         let by = format!("{}, {}", near.by.as_ref().map_or("", |by| &by.name), m.r#ref);
-        let ((gist, mut close), theirs) = hits.next().unwrap_or_default();
+        let ((gist, gist_close), theirs) = hits.next().unwrap_or_default();
+        let mut close = !gist_close.is_empty();
         plan.theirs(&m.text, theirs.into_iter().filter(|_| current), &by);
         let (gist, mut unsure): (Vec<Hit>, Vec<Hit>) = gist.into_iter().partition(sure);
         let mut detail = None;
@@ -377,7 +419,7 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
             let ((hits, detail_close), theirs) = hits.next().unwrap_or_default();
             plan.theirs(text, theirs.into_iter().filter(|_| current), &by);
             let (hits, detail_unsure): (Vec<Hit>, Vec<Hit>) = hits.into_iter().partition(sure);
-            close |= detail_close;
+            close |= !detail_close.is_empty();
             unsure.extend(detail_unsure);
             detail = Some((text.as_str(), hits));
         }
@@ -403,13 +445,37 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
         }
     }
     let mut episodes: HashMap<EpisodeRid, Option<(Episode, Vec<EpisodeMessage>)>> = HashMap::new();
-    for ((&(episode, seq), m), (mut hits, theirs)) in material.messages.iter().zip(in_messages) {
+    let mut close: Vec<(f32, Quote)> = vec![];
+    // In the answer of an earlier dry run a sentence is only a copy: it goes if the sentence itself does. That is only known
+    // of one that was found somewhere else, too.
+    let answers: Vec<_> = material.messages.values().map(|m| quoted_in_answer(&m.text)).collect();
+    let mut elsewhere: HashSet<Vec<String>> = stays.keys().cloned().collect();
+    elsewhere.extend(plan.quotes.iter().map(|q| words(&q.said)));
+    for ((m, ((hits, near), theirs)), quoted) in material.messages.values().zip(&in_messages).zip(&answers) {
+        let found = hits.iter().chain(near).map(|h| &h.part).chain(theirs);
+        let own = found.filter(|part| !quoted.iter().any(|q| overlap(q, part)));
+        elsewhere.extend(own.map(|part| words(&m.text[part.clone()])));
+    }
+    let mut going: HashSet<Vec<String>> = plan.quotes.iter().map(|q| words(&q.said)).collect();
+    let mut trusted: HashSet<MessageKey> = HashSet::new();
+    for ((&(episode, seq), m), (((mut hits, mut near), mut theirs), quoted)) in
+        material.messages.iter().zip(in_messages.into_iter().zip(&answers))
+    {
         let kept = |h: &Hit| {
             let same = stays.get(&words(&m.text[h.part.clone()]));
             same.is_some_and(|by| by.iter().any(|by| !differ(*by, m.by.as_ref())))
         };
         hits.retain(|h| h.odds >= SAME && (h.word_for_word() || !kept(h)));
-        if hits.is_empty() && theirs.is_empty() {
+        // The memory that keeps such a sentence is named already, and so is the person who said it.
+        near.retain(|h| !kept(h) && !theirs.contains(&h.part));
+        let copy = |part: &Range<usize>| {
+            let mut inside = quoted.iter().filter(|q| overlap(q, part)).peekable();
+            inside.peek().is_some() && inside.all(|q| elsewhere.contains(&words(&m.text[q.clone()])))
+        };
+        hits.retain(|h| h.word_for_word() || !copy(&h.part));
+        near.retain(|h| !copy(&h.part));
+        theirs.retain(|part| !copy(part));
+        if hits.is_empty() && theirs.is_empty() && near.is_empty() {
             continue;
         }
         if let Entry::Vacant(e) = episodes.entry(episode) {
@@ -419,21 +485,46 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
         let Some(row) = all.iter().find(|m| m.seq == seq) else { continue };
         let by = source(&*txn, e, row)?;
         plan.theirs(&m.text, theirs, &by);
+        close.extend(near.into_iter().map(|h| {
+            let quote = Quote {
+                said: m.text[h.part].into(),
+                by: Some(by.clone()),
+                ..Default::default()
+            };
+            (h.odds, quote)
+        }));
         if hits.is_empty() {
             continue;
         }
+        going.extend(hits.iter().map(|h| words(&m.text[h.part.clone()])));
         if !m.cited && !may.trust.may_supersede(row.source) {
-            plan.trusted += 1;
+            trusted.insert((episode, seq));
             continue;
         }
         plan.quote(&m.text, &hits, Some(by), m.by.as_ref());
-        plan.messages.entry(episode).or_default().push(Edit {
-            seq,
-            before: m.text.clone(),
-            after: cut(&m.text, &places(&hits), GAP),
-        });
+        plan.messages
+            .entry(episode)
+            .or_default()
+            .push(Edit::new(seq, &m.text, places(&hits)));
     }
+    close.sort_by(|a, b| b.0.total_cmp(&a.0));
+    plan.close = close.into_iter().map(|c| c.1).collect();
     plan.episodes = material.messages.keys().map(|k| k.0).collect();
+    // Now the copies, except where the writer may not change the message.
+    for ((&(episode, seq), m), quoted) in material.messages.iter().zip(answers) {
+        let gone: Vec<_> = quoted.into_iter().filter(|q| going.contains(&words(&m.text[q.clone()]))).collect();
+        if gone.is_empty() || trusted.contains(&(episode, seq)) {
+            continue;
+        }
+        let row = txn.episode(episode)?.and_then(|(_, all)| all.into_iter().find(|m| m.seq == seq));
+        let Some(row) = row else { continue };
+        if !m.cited && !may.trust.may_supersede(row.source) {
+            trusted.insert((episode, seq));
+            continue;
+        }
+        plan.take_out(episode, seq, &m.text, gone);
+    }
+    plan.trusted = trusted.len();
     plan.seen.0 = material.messages.into_keys().collect();
     plan.seen.1 = material.memories.iter().map(|n| n.memory.rid).collect();
     plan.seen.1.extend(purged.iter().map(|m| m.rid));
@@ -441,6 +532,15 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
 }
 
 impl Plan {
+    /// Takes more places out of a message.
+    fn take_out(&mut self, episode: EpisodeRid, seq: u32, before: &str, mut gone: Vec<Range<usize>>) {
+        let edits = self.messages.entry(episode).or_default();
+        if let Some(at) = edits.iter().position(|e| e.seq == seq) {
+            gone.extend(edits.remove(at).gone);
+        }
+        edits.push(Edit::new(seq, before, gone));
+    }
+
     /// What the answer is made of, without the texts that were changed.
     pub fn told(self) -> Plan {
         Plan {
@@ -448,6 +548,7 @@ impl Plan {
             left: self.left,
             quotes: self.quotes,
             theirs: self.theirs,
+            close: self.close,
             trusted: self.trusted,
             unread: self.unread,
             taken_out: self.taken_out,
@@ -456,7 +557,7 @@ impl Plan {
     }
 
     /// Notes what another person says too, each sentence once for a person and conversation.
-    fn theirs(&mut self, text: &str, parts: impl IntoIterator<Item = std::ops::Range<usize>>, by: &str) {
+    fn theirs(&mut self, text: &str, parts: impl IntoIterator<Item = Range<usize>>, by: &str) {
         for part in parts {
             let quote = Quote {
                 said: text[part].into(),
@@ -493,13 +594,13 @@ impl Plan {
     fn delete(&mut self, copy: Copy, hits: &[Hit]) {
         let text = &copy.memory.text;
         // How many words of a sentence are not in the deleted ones.
-        let left = |part: &std::ops::Range<usize>| {
+        let left = |part: &Range<usize>| {
             let inside = hits.iter().filter(|h| h.part.start < part.end && part.start < h.part.end);
             let hit: Vec<usize> = inside.map(|h| words(&text[h.part.clone()]).len()).collect();
             (hit.is_empty(), words(&text[part.clone()]).len().saturating_sub(hit.iter().sum()))
         };
         if copy.rest.is_empty() {
-            let says_more = |part: &std::ops::Range<usize>| matches!(left(part), (untouched, n) if untouched || n >= FEW_WORDS);
+            let says_more = |part: &Range<usize>| matches!(left(part), (untouched, n) if untouched || n >= FEW_WORDS);
             for part in parts(text).into_iter().filter(says_more) {
                 self.quotes.push(Quote {
                     said: text[part].into(),
@@ -516,6 +617,12 @@ impl Plan {
     pub fn reworded(&self) -> impl Iterator<Item = (&str, Option<Speaker>)> {
         let alone = self.quotes.iter().filter(|q| !q.leans);
         alone.map(|q| (q.said.as_str(), q.speaker.clone()))
+    }
+
+    /// The words of every sentence that an answer can quote.
+    pub fn quoted(&self) -> Vec<Vec<String>> {
+        let all = self.quotes.iter().chain(&self.close).chain(&self.theirs);
+        all.map(|q| words(&q.said)).collect()
     }
 
     /// Adds what was stored after [`look`] read the store: messages with the same words, and memories that were learned of
@@ -545,11 +652,10 @@ impl Plan {
                     continue;
                 }
                 if messages.iter().any(|m| m.seq == hit.seq && may.trust.may_supersede(m.source)) {
-                    self.messages.entry(hit.episode).or_default().push(Edit {
-                        seq: hit.seq,
-                        after: cut(&hit.text, &places(&hits), GAP),
-                        before: hit.text,
-                    });
+                    self.messages
+                        .entry(hit.episode)
+                        .or_default()
+                        .push(Edit::new(hit.seq, &hit.text, places(&hits)));
                 } else {
                     self.trusted += 1;
                 }
@@ -572,7 +678,7 @@ impl Plan {
             let mut hits = statements.same_words(&m.text, by.get(&m.rid));
             hits.extend(reworded.same_words(&m.text, by.get(&m.rid)));
             if hits.is_empty() {
-                if let Some(by) = by.get(&m.rid).filter(|_| m.status != Status::Retired) {
+                if let Some(by) = by.get(&m.rid).filter(|_| still_says(&m)) {
                     let all = statements.same_words(&m.text, None);
                     self.theirs(&m.text, places(&all), &format!("{}, {}", by.name, m.r#ref));
                 }
@@ -580,7 +686,7 @@ impl Plan {
             }
             if may.delete(&m) {
                 self.delete(copy(&m, &hits, None), &hits);
-            } else if m.status != Status::Retired {
+            } else if still_says(&m) {
                 self.left.push(m.r#ref.clone());
             }
         }
