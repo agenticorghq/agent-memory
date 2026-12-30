@@ -328,6 +328,8 @@ pub fn pack_with_mode(
         .line(&verdict.refs(&ranked, &out.evidence), true, above)
         .map_or(0, |l| cost(&l))
         + if indexing.is_empty() { 0 } else { cost(indexing.trim_end()) };
+    // An answer is worth more than what it was about, and so is the line that names it.
+    let mut waiting = answers + reserved;
     let mut opened: Vec<&str> = Vec::new();
     for (m, score) in ranked {
         if out.memories.len() >= k {
@@ -349,10 +351,12 @@ pub fn pack_with_mode(
         } else {
             max_tokens.saturating_sub(reserved)
         };
-        // An answer is worth more than what it was about.
+        if verdict.is_about(m.rid) {
+            waiting = waiting.saturating_sub(cost(sec) + cost(&line));
+        }
         if let Some(asked) = verdict.asked.get(&m.rid).filter(|_| !oneline) {
             let longer = format!("{line} {asked}");
-            if used + head + cost(&longer) <= room {
+            if used + head + cost(&longer) + waiting <= max_tokens {
                 line = longer;
             }
         }

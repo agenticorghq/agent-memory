@@ -336,7 +336,29 @@ fn an_answer_is_worth_more_than_what_it_was_about() {
     let first = (20..200).map(within).find(|a| !a.out.memories.is_empty()).unwrap();
     assert_eq!(first.out.memories[0].text, FIX);
     assert!(!first.out.text.contains("(asked:"), "{}", first.out.text);
-    assert!(within(200).out.text.contains("(asked:"));
+    assert!(within(300).out.text.contains("(asked:"));
+}
+
+#[test]
+fn what_one_answer_was_about_leaves_room_for_the_other() {
+    let bank = Bank::new();
+    bank.hear(&[("user", REQUEST), ("assistant", "The export is written in Go.")]);
+    bank.hear(&[
+        ("user", "Please look at the export again."),
+        ("assistant", "The export is written in Rust."),
+    ]);
+    let within = |max_tokens: u32| {
+        bank.ask(RecallInput {
+            query: Some("What is the export written in |written?".into()),
+            max_tokens: Some(max_tokens),
+            ..Default::default()
+        })
+    };
+    let first = (20..300).map(within).find(|a| !a.out.memories.is_empty()).unwrap();
+    assert_eq!((first.status(), first.out.memories.len()), ("conflict", 2), "{}", first.out.text);
+    let line = (20..300).map(within).find(|a| a.out.text.contains("(asked:")).unwrap();
+    assert!(line.out.text.contains("THESE DISAGREE"), "{}", line.out.text);
+    assert_eq!(within(300).out.text.matches("(asked:").count(), 2);
 }
 
 #[test]
@@ -370,30 +392,52 @@ fn a_deleted_request_leaves_nothing_in_the_vectors_of_the_reply() {
 
 #[test]
 fn a_forgotten_person_leaves_nothing_in_the_vectors_of_the_reply() {
-    let bank = Bank::new();
-    let person = EntityLinkInput {
-        name: Some("Ana Ruiz".into()),
-        identity: Some("github:anaruiz".into()),
-        kind: Some("person".into()),
+    let ana = "github:anaruiz";
+    let named = CapturedMessage {
+        role: "user".into(),
+        text: "Ana Ruiz waits ten minutes for the export.".into(),
         ..Default::default()
     };
-    let admin = Caller::admin("adm");
-    let _: EntityLinkOutput = bank.call(&admin, "EntityLink", person).0;
-    bank.hear(&[("user", "Ana Ruiz waits ten minutes for the export."), ("assistant", FIX)]);
-    let person = ForgetPerson {
-        person: "github:anaruiz".into(),
+    // Also what the person wrote without the name in it.
+    let written = CapturedMessage {
+        text: "Somebody waits ten minutes for the export.".into(),
+        author: Some(Author {
+            identity: Some(ana.into()),
+            ..Default::default()
+        }),
+        ..named.clone()
+    };
+    let reply = CapturedMessage {
+        role: "assistant".into(),
+        text: FIX.into(),
         ..Default::default()
     };
-    let input = ForgetInput {
-        target: Some(forget_input::Target::Person(person)),
-        reason: "asked".into(),
-        ..Default::default()
-    };
-    bank.embedded.lock().unwrap().clear();
-    let _: ForgetOutput = bank.call(&admin, "Forget", input).0;
-    let embedded = bank.made_again();
-    assert!(embedded.iter().any(|t| t.contains(FIX)), "{embedded:?}");
-    assert!(!embedded.iter().any(|t| t.contains("Ana") || t.contains("Ruiz")), "{embedded:?}");
+    for request in [named, written] {
+        let bank = Bank::new();
+        let person = EntityLinkInput {
+            name: Some("Ana Ruiz".into()),
+            identity: Some(ana.into()),
+            kind: Some("person".into()),
+            ..Default::default()
+        };
+        let admin = Caller::admin("adm");
+        let _: EntityLinkOutput = bank.call(&admin, "EntityLink", person).0;
+        bank.capture(vec![request.clone(), reply.clone()]);
+        let about = format!("{} {FIX}", request.text);
+        assert!(bank.embedded.lock().unwrap().contains(&about), "{about}");
+        let input = ForgetInput {
+            target: Some(forget_input::Target::Person(ForgetPerson {
+                person: ana.into(),
+                ..Default::default()
+            })),
+            reason: "asked".into(),
+            ..Default::default()
+        };
+        let _: ForgetOutput = bank.call(&admin, "Forget", input).0;
+        let embedded = bank.made_again();
+        assert!(embedded.iter().any(|t| t == FIX), "{embedded:?}");
+        assert!(!embedded.iter().any(|t| t.contains("minutes") && t.contains(FIX)), "{embedded:?}");
+    }
 }
 
 const HILL: &str = "The office is on the hill.";

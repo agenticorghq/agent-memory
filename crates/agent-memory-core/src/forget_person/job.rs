@@ -207,19 +207,23 @@ pub(super) fn said(txn: &dyn ReadTxn, node: NodeRid, now: Millis) -> Result<Vec<
     Ok(by_them.map(|m| m.memory).collect())
 }
 
-/// One page of what `node` said, after the memory `after`: vectors that were made with the name of its speaker are made
-/// again. A memory that holds the name itself is left to the residual pass. Returns the last one read, and how many.
+/// One page of what `node` said and of what was learned from conversations with `authors`, after the memory `after`: vectors
+/// that were made with the name of its speaker, or with a request that these authors wrote, are made again. A memory that
+/// holds the name itself is left to the residual pass. Returns the last one read, and how many.
 fn unvoice(
     txn: &mut dyn WriteTxn,
     node: NodeRid,
+    authors: &[NodeRid],
     forms: &[String],
     after: u64,
     limit: usize,
     now: Millis,
 ) -> Result<(Option<u64>, u32), ApiError> {
     let mut said = said(txn, node, now)?;
+    said.extend(txn.memories_heard_with(authors, &[])?);
     said.retain(|m| m.0 > after);
     said.sort_unstable();
+    said.dedup();
     said.truncate(limit);
     let holds = |text: &str| redact_forms(text, forms, "x").is_some();
     let same = txn
@@ -322,6 +326,7 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             owners.push(node_rid);
             let mut left = BATCH;
             let mut done = true;
+            let authors: Vec<NodeRid> = owners.iter().copied().chain([ph]).collect();
             for owner in owners {
                 if left == 0 {
                     done = false;
@@ -336,7 +341,7 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             }
             if done {
                 let forms = PersonGroup::load(txn, node_rid)?.forms;
-                let (last, made) = unvoice(txn, ph, &forms, cp.cursor, BATCH as usize, sc.now)?;
+                let (last, made) = unvoice(txn, ph, &authors, &forms, cp.cursor, BATCH as usize, sc.now)?;
                 counts.reembedded += made;
                 rewrote = made > 0;
                 match last {
@@ -437,10 +442,8 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             let mut authors = group.rids.clone();
             authors.push(ph);
             mark_message_memories(txn, ph, &authors, &[], sc.now)?;
-            let heard = txn.memories_heard_with(&authors, &[])?;
-            counts.reembedded += jobs::embed_anew(txn, &heard, sc.now)?;
             for &owner in &group.rids {
-                counts.reembedded += unvoice(txn, owner, &forms, 0, usize::MAX, sc.now)?.1;
+                counts.reembedded += unvoice(txn, owner, &[owner], &forms, 0, usize::MAX, sc.now)?.1;
                 txn.repoint_node(owner, ph, u32::MAX)?;
             }
             for kind in TextKind::ALL {

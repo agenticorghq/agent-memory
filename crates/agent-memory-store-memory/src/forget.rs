@@ -184,7 +184,9 @@ impl Txn<'_> {
                     let Some(mut m) = self.st().memories.get(&rid).cloned() else {
                         continue;
                     };
-                    self.invalidate_assertion(rid);
+                    if w.kind != TextKind::Gist || m.text != w.text || w.extra.as_ref().is_some_and(|x| *x != m.search_extra) {
+                        self.invalidate_assertion(rid);
+                    }
                     if w.kind == TextKind::Gist {
                         m.text = w.text.clone();
                         m.text_hash = text_hash(&w.text);
