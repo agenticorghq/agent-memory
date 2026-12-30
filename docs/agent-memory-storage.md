@@ -196,7 +196,7 @@ Kind hints come from the write (`remember`'s `entity_kinds`, capture authors, `e
 | `DERIVED_FROM` | Extracted claim, reflection or lesson → its evidence | Extraction, reflection, `reflect --from` |
 | `SUPPORTS`, `CONTRADICTS` | Corroboration or conflict between memories | Link stage, replay |
 | `SUPERSEDES` | New version → old version (mirror of `supersedes_rid`) | Revise, link stage, re-reading a source |
-| `SAME_EVENT` | Two memories of one event (the agent's own note and the host capture) | Link stage |
+| `SAME_EVENT` | Two memories of one event (the agent's own note and the host capture), or from a wish that has ended to the one that tells it again | Link stage, background review |
 | `FOLLOWED_BY` | Sequence inside a trajectory | Link stage |
 | `EXEMPLIFIES` | Episode or event → the lesson it illustrates | Reflection |
 | `RELATED` | Semantic neighbour (cosine ≥ 0.85, at most 8 per memory) | Link stage |

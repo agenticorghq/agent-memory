@@ -26,8 +26,8 @@ const NOTE: &str = "[over since ";
 const NO_NOTE: &str = "(over since ";
 /// Its start, before any space that the message may have more of.
 const NOTE_WORD: &str = "[over";
-/// How often a memory that was merged into another one is followed.
-const MERGES: usize = 4;
+/// How many memories in a row are followed that were merged into another one or told again: a wish has one for each telling.
+const MERGES: usize = 64;
 
 /// The number of a message in its conversation.
 type Place = (EpisodeRid, u32);

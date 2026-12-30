@@ -307,13 +307,15 @@ fn a_wish_told_again_in_other_words_is_not_over() {
     const OLDER: &str = "Always name the machine with the backups.";
     const NEWER: &str = "Always say the name of the machine with the backups.";
     both(|bank| {
-        bank.hear(&[("user", &format!("Hello. {OLDER}"))]);
+        for _ in 0..6 {
+            bank.hear(&[("user", &format!("Hello. {OLDER}"))]);
+        }
         bank.hear(&[("user", &format!("Again. {NEWER}"))]);
         let ends = bank.agent("List", json!({"mode": "timeline"}))["memories"]
             .as_array()
             .unwrap()
             .clone();
-        assert_eq!(ends.iter().filter(|m| m["valid_to"].is_string()).count(), 1, "{ends:?}");
+        assert_eq!(ends.iter().filter(|m| m["valid_to"].is_string()).count(), 6, "{ends:?}");
         bank.shows(json!({}), &format!("Hello. {OLDER}"));
         bank.shows(json!({}), &format!("Again. {NEWER}"));
         // Until it is.
