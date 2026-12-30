@@ -4655,7 +4655,7 @@ O Baltazar é o responsável pelos barcos. | - | - | -
 
 @ en
 ! Feed the cat twice a day. | Once a day is enough food for the cat. | - | The cat gets two meals a day.
-! Take your shoes off at the door. | Shoes can stay on inside. | - | No shoes in the house.
+! Leave your umbrella at the door. | Umbrellas can come inside. | - | No umbrellas in the house.
 ! Walk to school with your sister. | Go to school on your own. | - | -
 ! Leave the radio on for the plants. | Turn the radio off, the plants do not care. | - | -
 ! Wash wool by hand. | Wool can go into the machine. | - | -

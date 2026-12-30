@@ -479,7 +479,9 @@ def new_rules(subjects):
             near = [t for q in wishes if q[0] != first for t in q if t]
             far = [t for i, t in every[language] if i != s]
             for text in filter(None, (first, change)):
-                for old in dice.sample(near, min(WAYS, len(near))) + dice.sample(far, 10):
+                # And as many more of the long rules that hold beside it.
+                beside = dice.sample(near, min(WAYS, len(near))) if len(text) < LONG else dice.choices(near, k=3 * WAYS) if near else []
+                for old in beside + dice.sample(far, 10):
                     add(text, old, 0, 1)
             if change:
                 # The way the engine puts it if one named person wants both.
@@ -605,11 +607,11 @@ def two_speakers(subjects, unrelated):
         for first, change, other, reworded in questions:
             reported, wish = isinstance(first, Reported), isinstance(first, Wish)
             against = 2 if reported else 3
-            values = [(change, 2), (other, against), (reworded, 1), (without_now(change, first), against)]
+            values = [(change, 2), (other, against), (reworded, 1), (first, 1), (without_now(change, first), against)]
             values += [(other_amount(first, [q[0] for q in questions], dice), against)]
             values = [(t, kind) for t, kind in values if t]
             if not reported and (wish or of_oneself(first, language)):
-                own += [(t, first, 0, s) for t, _ in [*values, (first, 0)] if wish or of_oneself(t, language)]
+                own += [(t, first, 0, s) for t, _ in values if wish or of_oneself(t, language)]
             elif not any(of_oneself(t, language) for t, _ in values):
                 shared += [(t, first, kind, s) for t, kind in values]
     out = []
@@ -740,6 +742,16 @@ def other_things(subjects):
                         names = own_name(text, first), own_name(first, text)
                         if kind > 1 and all(names):
                             add(*with_names(text, first, *names, dice), one, one, kind, 1)
+    return out
+
+
+def repeated(subjects):
+    """What is said twice is the same again, word for word or with another beginning."""
+    dice = random.Random(11)
+    out = []
+    for s, (language, _, questions) in enumerate(subjects):
+        for text in filter(None, (t for q in questions for t in q)):
+            out.append((text, text, 1, s, 0.5) if dice.random() < 0.4 else (spoken(text, language, dice), spoken(text, language, dice), 1, s, 0.5))
     return out
 
 
@@ -909,7 +921,7 @@ def main():
 
     told = subjects(pathlib.Path(__file__).with_name("slots.txt"))
     apart = other_things(told)
-    rows, again = pairs(told) + apart + alike(told), after_a_change(told) + two_in_one(told)
+    rows, again = pairs(told) + apart + alike(told) + repeated(told), after_a_change(told) + two_in_one(told)
     rows += two_speakers(told, apart) + labelled(rows, told) + new_rules(told) + handed_over(len(told) + 1000)
     rows += happenings(pathlib.Path(__file__).parent.parent / "train-keeper" / "events.txt", len(told))
     held = [r for r in rows + again if args.hold and r[3] % args.hold == 0]
