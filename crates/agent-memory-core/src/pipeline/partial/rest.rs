@@ -175,7 +175,7 @@ fn pieces(sentence: &str) -> Vec<Piece> {
     for token in masked.split_inclusive(char::is_whitespace) {
         let word = token.trim_end();
         // French "il y a" has no "and" in it.
-        let french = word == "y" && masked[..at].trim_end().ends_with("il");
+        let french = word == "y" && masked[..at].split_whitespace().last().is_some_and(|w| w.eq_ignore_ascii_case("il"));
         if at > 0 && JOINING.contains(&word) && !french {
             match separators.last_mut().filter(|(sep, _)| sep.end == at) {
                 Some((sep, joined)) => (sep.end, *joined) = (at + token.len(), true),
@@ -526,6 +526,11 @@ mod tests {
                 "Dans le garage il y a un vélo, des skis et une vieille luge.",
                 "J'ai donné la vieille luge du garage.",
                 "Dans le garage il y a un vélo et des skis.",
+            ),
+            (
+                "En la maceta grande crecen menta, romero, perejil y tomillo.",
+                "El romero de la maceta grande se secó.",
+                "En la maceta grande crecen menta, perejil y tomillo.",
             ),
         ] {
             assert_eq!(left(news, older), Some(text.into()), "{news}");
