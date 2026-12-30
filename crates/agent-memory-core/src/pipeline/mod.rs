@@ -26,8 +26,9 @@ mod restate;
 mod spaces;
 mod word_order;
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Instant;
 
 #[cfg(feature = "testkit")]
 pub use control::PipelineControl;
@@ -37,7 +38,7 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::ports::{EmbedderState, IdSource};
 use crate::runtime::lanes::Priority;
-use crate::storage::{AgentId, JobKind, JobOutcome, Lease, Millis, SpaceId};
+use crate::storage::{AgentId, JobKind, JobOutcome, Lease, Millis};
 
 /// Jobs claimed per round.
 pub const CLAIM_BATCH: u32 = 32;
@@ -63,8 +64,8 @@ pub struct StageCtx {
 #[derive(Debug, Default)]
 pub struct PipelineState {
     paused: Mutex<(bool, HashSet<AgentId>)>,
-    /// How far [`spaces`] has copied each space of an agent.
-    copied: Mutex<HashMap<AgentId, HashMap<SpaceId, u64>>>,
+    /// How far [`spaces`] is, and when it goes on.
+    moves: Mutex<spaces::Moves>,
 }
 
 impl PipelineState {
@@ -72,22 +73,8 @@ impl PipelineState {
         self.paused.lock().map(|p| p.0 || p.1.contains(agent)).unwrap_or(false)
     }
 
-    fn copied(&self, agent: &AgentId) -> HashMap<SpaceId, u64> {
-        let all = self.copied.lock().unwrap_or_else(|e| e.into_inner());
-        all.get(agent).cloned().unwrap_or_default()
-    }
-
-    /// Notes the last vector copied of a space, or that all is done.
-    fn set_copied(&self, agent: &AgentId, step: Option<(SpaceId, u64)>) {
-        let mut all = self.copied.lock().unwrap_or_else(|e| e.into_inner());
-        match step {
-            Some((space, last)) => {
-                all.entry(agent.clone()).or_default().insert(space, last);
-            }
-            None => {
-                all.remove(agent);
-            }
-        }
+    fn moves(&self) -> MutexGuard<'_, spaces::Moves> {
+        self.moves.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn set(&self, agent: Option<&AgentId>, paused: bool) {
@@ -146,7 +133,7 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
 /// The applying lane operation is sliced (storage §7.3): while foreground writes wait, it commits
 /// in 5 ms slices.
 pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
-    round(engine, agent, if drain { Round::Drain } else { Round::Inline })
+    Ok(round(engine, agent, if drain { Round::Drain } else { Round::Inline })?.0)
 }
 
 enum Round {
@@ -155,14 +142,17 @@ enum Round {
     Worker,
 }
 
+/// What a round did, and when the agent needs another one even if nobody asks for it.
+pub(crate) type Did = (u64, Option<Instant>);
+
 /// Inline engine calls and explicit drain barriers must never pay for passive I/O.
-pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
+pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<Did, ApiError> {
     round(engine, agent, Round::Worker)
 }
 
-fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError> {
-    let Some((_, store)) = engine.stores.active(agent)? else {
-        return Ok(0);
+fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<Did, ApiError> {
+    let Some((rec, store)) = engine.stores.active(agent)? else {
+        return Ok((0, None));
     };
     if matches!(mode, Round::Worker) {
         store.background_checkpoint();
@@ -181,14 +171,15 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
         0
     };
     if !matches!(mode, Round::Drain) && engine.pipeline.is_paused(agent) {
-        return Ok(indexed);
+        return Ok((indexed, None));
     }
     let now = engine.now();
     // Forgetting a person runs one step per round, apart from the stages (P1b B7).
     let forgot = crate::forget_person::run_round(engine, agent)?;
-    let moved = match mode {
-        Round::Inline => 0,
-        Round::Drain | Round::Worker => spaces::run_round(engine, agent, &store)?,
+    let (moved, next) = match mode {
+        Round::Inline => (0, None),
+        Round::Drain => (u64::from(spaces::step(engine, agent, &rec.id, &store)?), None),
+        Round::Worker => (0, spaces::turn(engine, agent, &rec.id, &store)?),
     };
     let kinds = claimable(engine);
     let leases = if store.read()?.has_claimable_jobs(&kinds, now)? {
@@ -206,7 +197,7 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
         Vec::new()
     };
     if leases.is_empty() {
-        return Ok(forgot + moved + indexed);
+        return Ok((forgot + moved + indexed, next));
     }
     let claimed = leases.len() as u64 + forgot + moved + indexed;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
@@ -252,7 +243,7 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     let (conflicts, supersessions) = *curated.lock().unwrap_or_else(|e| e.into_inner());
     engine.telemetry().record_curation(agent.as_str(), conflicts, supersessions);
     applied?;
-    Ok(claimed)
+    Ok((claimed, next))
 }
 
 /// Records a job's outcome: a failure rolls the job's writes back first.

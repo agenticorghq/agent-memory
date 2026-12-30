@@ -12,7 +12,7 @@
 //! Embedding is done by the pipeline threads but gated to `embedding.background_threads` at a
 //! time ([`Gate`]), so a pool of several workers cannot starve the foreground query embedder.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
@@ -78,9 +78,31 @@ struct State {
     running: HashSet<AgentId>,
     /// Notified while running: run again.
     again: HashSet<AgentId>,
+    /// Agents that need a round at a certain time, whoever asks for one before.
+    later: HashMap<AgentId, Instant>,
     /// Agents met since the start (lease reclaim done).
     seen: HashSet<AgentId>,
     stop: bool,
+}
+
+impl State {
+    /// Queues the agents whose time has come. Without any, how long it is until the next one's.
+    fn wait_for_later(&mut self) -> Option<Duration> {
+        let now = Instant::now();
+        let due: Vec<AgentId> = self.later.iter().filter(|(_, at)| **at <= now).map(|(a, _)| a.clone()).collect();
+        for a in &due {
+            self.later.remove(a);
+            if self.running.contains(a) {
+                self.again.insert(a.clone());
+            } else if self.queued.insert(a.clone()) {
+                self.order.push_back(a.clone());
+            }
+        }
+        match self.order.is_empty() {
+            true => self.later.values().min().map(|at| at.saturating_duration_since(now)),
+            false => Some(Duration::ZERO),
+        }
+    }
 }
 
 struct Shared {
@@ -243,6 +265,7 @@ impl PipelinePool {
             st.stop = true;
             st.order.clear();
             st.queued.clear();
+            st.later.clear();
         }
         self.shared.cv.notify_all();
     }
@@ -267,17 +290,21 @@ fn worker(sh: Arc<Shared>, on_error: ErrorHook) {
                     st.running.insert(a.clone());
                     break a;
                 }
-                st = sh.cv.wait(st).unwrap_or_else(|e| e.into_inner());
+                st = match st.wait_for_later() {
+                    Some(Duration::ZERO) => continue,
+                    Some(rest) => sh.cv.wait_timeout(st, rest).unwrap_or_else(|e| e.into_inner()).0,
+                    None => sh.cv.wait(st).unwrap_or_else(|e| e.into_inner()),
+                };
             }
         };
         let r = crate::pipeline::worker_round(&sh.engine, &agent);
         sh.rounds.fetch_add(1, Ordering::SeqCst);
-        let more = match &r {
-            Ok(n) => *n > 0,
+        let (more, next) = match &r {
+            Ok((n, next)) => (*n > 0, *next),
             Err(e) => {
                 sh.failing.store(true, Ordering::SeqCst);
                 on_error(&agent, e);
-                false
+                (false, None)
             }
         };
         if r.is_ok() {
@@ -286,7 +313,13 @@ fn worker(sh: Arc<Shared>, on_error: ErrorHook) {
         let mut st = sh.state.lock().unwrap_or_else(|e| e.into_inner());
         st.running.remove(&agent);
         let again = st.again.remove(&agent);
-        if (more || again) && !st.stop && st.queued.insert(agent.clone()) {
+        if st.stop {
+            continue;
+        }
+        if let Some(at) = next {
+            st.later.insert(agent.clone(), at);
+        }
+        if (more || again) && st.queued.insert(agent.clone()) {
             st.order.push_back(agent);
             sh.cv.notify_one();
         }

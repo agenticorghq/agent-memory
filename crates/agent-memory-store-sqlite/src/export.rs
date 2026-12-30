@@ -167,10 +167,7 @@ impl Reads<'_> {
     }
 
     pub fn vector_rows(&self, space: SpaceId, after: VecRid, limit: u32) -> Result<Vec<VectorRow>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached(VECTOR_PAGE)
-            .map_err(|e| err("vector_rows", e))?;
+        let mut st = self.0.prepare_cached(VECTOR_PAGE).map_err(|e| err("vector_rows", e))?;
         let rows = st
             .query_map(params![space, after.0 as i64, i64::from(limit)], |r| {
                 Ok(VectorRow {

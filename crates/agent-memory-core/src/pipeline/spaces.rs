@@ -1,4 +1,4 @@
-//! One embedding space for a bank that programs with different code centres wrote to (AM-ADR-175).
+//! One embedding space for a bank that programs with different code centres wrote to (AM-ADR-176).
 //!
 //! Up to `v2.2.0-alpha.5` a program finds a bank's space only by the name that its own centre gives. In a bank that a
 //! newer program began it therefore began a second space, and each of the two holds what the other doesn't search.
@@ -7,8 +7,11 @@
 //! that centre. Recall searches the first space until all is copied. Then it goes, in one step with its aside space.
 //!
 //! The spaces say what is left to do, so a restart goes on where it was, and a bank with one space costs a look at them.
+//! A worker pauses after each step for nine times as long as it took, so that others hardly notice.
 
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
@@ -16,22 +19,64 @@ use crate::model::vectors::{centred_code, ASIDE_SUFFIX};
 use crate::runtime::lanes::Priority;
 use crate::storage::*;
 
-/// Vectors per round: one lane operation of about 5 ms, so that a save never waits longer.
+/// Vectors per step: one lane operation of a few milliseconds, so that a save never waits longer.
 const BATCH: u32 = 128;
+/// How many times as long as a step the pause after it takes, and its least length.
+const PAUSE: u32 = 9;
+const MIN_PAUSE: Duration = Duration::from_millis(20);
 
-/// Moves one batch; returns how many steps were done (0: the bank has one space).
-pub(super) fn run_round(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>) -> Result<u64, ApiError> {
+/// What this process knows of the moves that are under way.
+#[derive(Debug, Default)]
+pub(super) struct Moves {
+    /// The last vector copied of each space. By store, since an agent can get another one.
+    copied: HashMap<StoreId, HashMap<SpaceId, VecRid>>,
+    /// When each agent takes its next step.
+    turns: HashMap<AgentId, Instant>,
+    /// The last of these turns.
+    last: Option<Instant>,
+}
+
+impl Moves {
+    /// The agent's next turn, after a step that took until `now`. The turns of all agents follow each other with a
+    /// pause between them, so that many moves take no more of the machine than one.
+    fn pause(&mut self, agent: &AgentId, took: Duration, now: Instant) -> Instant {
+        let after = self.last.map_or(now, |last| last.max(now));
+        let next = after + (took * PAUSE).max(MIN_PAUSE);
+        self.last = Some(next);
+        self.turns.insert(agent.clone(), next);
+        next
+    }
+}
+
+/// A worker's step, if it is the agent's turn; returns when the next one is (`None`: the bank has one space).
+pub(super) fn turn(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<dyn Store>) -> Result<Option<Instant>, ApiError> {
+    let start = Instant::now();
+    let next = engine.pipeline.moves().turns.get(agent).copied();
+    if next.is_some_and(|at| at > start) {
+        return Ok(next);
+    }
+    let moved = step(engine, agent, id, store)?;
+    let mut moves = engine.pipeline.moves();
+    if moved {
+        return Ok(Some(moves.pause(agent, start.elapsed(), Instant::now())));
+    }
+    moves.turns.remove(agent);
+    Ok(None)
+}
+
+/// Copies or deletes one batch; `false`: the bank has one space.
+pub(super) fn step(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<dyn Store>) -> Result<bool, ApiError> {
     let Some(spec) = engine.embedder().map(|e| e.space().clone()) else {
-        return Ok(0);
+        return Ok(false);
     };
     let spaces = store.read()?.spaces()?;
     let same = |s: &&EmbeddingSpace| spec.matches_model(s);
     if let Some(gone) = spaces.iter().filter(same).find(|s| s.state == SpaceState::Retiring) {
-        let id = gone.id;
+        let gone = gone.id;
         engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
-            Ok(txn.drop_space(id, BATCH)?)
+            Ok(txn.drop_space(gone, BATCH)?)
         })?;
-        return Ok(1);
+        return Ok(true);
     }
     let own = spec.space_name();
     let mut active = spaces.iter().filter(same).filter(|s| s.state == SpaceState::Active);
@@ -40,7 +85,7 @@ pub(super) fn run_round(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>
         named(&own),
         active.find(|s| s.name != own && !s.name.ends_with(ASIDE_SUFFIX)).cloned(),
     ) else {
-        return Ok(0);
+        return Ok(false);
     };
     let mut pairs = vec![];
     if let Some(aside) = named(&format!("{own}{ASIDE_SUFFIX}")) {
@@ -48,12 +93,19 @@ pub(super) fn run_round(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>
         pairs.push((aside, EmbeddingSpace { name, ..to.clone() }));
     }
     pairs.push((from, to));
-    let copied = engine.pipeline.copied(agent);
-    let after = move |space: SpaceId| VecRid(copied.get(&space).copied().unwrap_or(0));
-    let (step, _) = engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
+    let copied = engine.pipeline.moves().copied.get(id).cloned().unwrap_or_default();
+    let (last, _) = engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
         for (from, to) in &pairs {
-            let rows = txn.vector_rows(from.id, after(from.id), BATCH)?;
-            if let Some(last) = rows.last().map(|r| r.rid.0) {
+            let mut after = copied.get(&from.id).copied().unwrap_or(VecRid(0));
+            // The copies have the higher row ids. Without one the bank was emptied, and row ids started over.
+            if after > VecRid(0) {
+                let space = txn.put_space(to)?;
+                if txn.vector_rows(space, after, 1)?.is_empty() {
+                    after = VecRid(0);
+                }
+            }
+            let rows = txn.vector_rows(from.id, after, BATCH)?;
+            if let Some(last) = rows.last().map(|r| r.rid) {
                 copy(txn, to, rows)?;
                 return Ok(Some((from.id, last)));
             }
@@ -64,11 +116,15 @@ pub(super) fn run_round(engine: &Engine, agent: &AgentId, store: &Arc<dyn Store>
         }
         Ok(None)
     })?;
-    if step.is_none() {
+    let mut moves = engine.pipeline.moves();
+    if let Some((space, last)) = last {
+        moves.copied.entry(id.clone()).or_default().insert(space, last);
+    } else {
+        moves.copied.remove(id);
+        drop(moves);
         engine.codes.forget(agent);
     }
-    engine.pipeline.set_copied(agent, step);
-    Ok(1)
+    Ok(true)
 }
 
 /// Writes `rows` into `to`, except where it has a newer vector of the memory: a row id tells which one came later.
@@ -88,4 +144,19 @@ fn copy(txn: &mut dyn WriteTxn, to: &EmbeddingSpace, rows: Vec<VectorRow>) -> Re
         .collect();
     txn.put_vectors(space, &writes)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_steps_of_all_agents_follow_each_other_with_pauses() {
+        let (mut moves, now) = (Moves::default(), Instant::now());
+        let ms = Duration::from_millis;
+        let (a, b) = ("a".to_string(), "b".to_string());
+        assert_eq!(moves.pause(&a, ms(10), now), now + ms(90));
+        assert_eq!(moves.pause(&b, ms(1), now), now + ms(110), "after the other's turn");
+        assert_eq!(moves.pause(&a, ms(10), now + ms(500)), now + ms(590));
+    }
 }
