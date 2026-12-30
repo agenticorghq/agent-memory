@@ -18,15 +18,16 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
-use tokenizers::{Encoding, Tokenizer, TruncationParams, TruncationStrategy};
+use tokenizers::{Encoding, TruncationParams, TruncationStrategy};
 
 use crate::crew::Crew;
 use crate::gate::Gate;
+use crate::pieces::PairTokenizer;
 use crate::quant::WeightQuant;
 use crate::relation::{Addition, ReadOut};
 use crate::stfile::StFile;
 use crate::word_emb::err;
-use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS, read_tokenizer};
+use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS};
 
 mod bert;
 use bert::{BertConfig, Encoded, FastBert, Layers};
@@ -108,7 +109,7 @@ impl LabelMap {
 /// Pure-Rust CPU SIMD cross-encoder implementing [`Verifier`].
 pub struct BertVerifier {
     model: Arc<FastBert>,
-    tokenizer: Tokenizer,
+    tokenizer: PairTokenizer,
     crew: Crew,
     /// Single-flight CPU gate: bounds concurrent neural batches so 2-vCPU servers never thrash.
     gate: Gate,
@@ -157,15 +158,12 @@ impl BertVerifier {
         let file = StFile::open(&weights).map_err(|e| err("weights", e))?;
         let model = FastBert::load(file, &cfg, is_roberta, labels, quant)?;
         let pos_cap = cfg.max_position_embeddings.saturating_sub(model.pos_offset).max(32);
-        let mut tokenizer = read_tokenizer(dir)?;
-        tokenizer
-            .with_truncation(Some(TruncationParams {
-                max_length: max_len.clamp(32, pos_cap),
-                strategy: TruncationStrategy::LongestFirst,
-                ..Default::default()
-            }))
-            .map_err(|e| err("truncation", e))?;
-        tokenizer.with_padding(None);
+        let truncation = TruncationParams {
+            max_length: max_len.clamp(32, pos_cap),
+            strategy: TruncationStrategy::LongestFirst,
+            ..Default::default()
+        };
+        let tokenizer = PairTokenizer::load(dir, truncation)?;
         let crew = Crew::new(threads, "am-verify").map_err(|e| err("threads", e))?;
         Ok(Self {
             model: Arc::new(model),
@@ -199,7 +197,7 @@ impl BertVerifier {
     }
 
     fn tokens(&self, pair: (&str, &str)) -> Result<Encoding, EmbedError> {
-        self.tokenizer.encode(pair, true).map_err(|e| err("tokenize", e))
+        self.tokenizer.encode(pair)
     }
 
     fn encode(&self, pair: (&str, &str)) -> Result<Encoded, EmbedError> {
