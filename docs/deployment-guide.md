@@ -28,9 +28,13 @@ sha256sum -c --ignore-missing SHA256SUMS
 mkdir -p /opt/agent-memory/"${VERSION}"
 tar -xzf "agent-memory-${ARCH}-unknown-linux-gnu.tar.gz" -C /opt/agent-memory/"${VERSION}"
 tar -xzf "agent-memoryd-${ARCH}-unknown-linux-gnu.tar.gz" -C /opt/agent-memory/"${VERSION}"
+
+# Put both binaries on your PATH via symlinks (makes updating and going back a symlink switch)
+ln -sfn "/opt/agent-memory/${VERSION}/agent-memoryd" /usr/local/bin/agent-memoryd
+ln -sfn "/opt/agent-memory/${VERSION}/agent-memory" /usr/local/bin/agent-memory
 ```
 
-Keep versioned folders (or symlinks such as `/usr/local/bin/agent-memoryd -> /opt/agent-memory/v2.2.0-alpha.5/agent-memoryd`) so updating and going back only switch a path. Verify with:
+Keep versioned folders with symlinks (or add `/opt/agent-memory/${VERSION}` to `PATH`) so updating and going back only switch a path. Verify with:
 
 ```sh
 agent-memoryd --version
@@ -62,7 +66,7 @@ agent-memoryd init
 
 `init` writes the owner admin key (`0600`) under `~/.config/agent-memory/keys/<server_id>/` and prints the server ID, TLS certificate pins, Unix socket path, and TLS address (`tls://127.0.0.1:7720`).
 
-> **Custom socket path:** By default the Unix socket lives under `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (or `/tmp/agent-memory-<uid>/agent-memoryd.sock`). If you pass `--socket <path>` to `init` and `serve`, keep the path under ~100 bytes (Linux `SUN_LEN` limit) and pass `--server unix:<path>` (or set `AGENT_MEMORY_SERVER=unix:<path>`) on client commands.
+> **Custom socket path:** By default the Unix socket lives under `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (or `/tmp/agent-memory-<uid>/agent-memoryd.sock`). If you pass `--socket <path>` to `init` and `serve`, keep the path under ~100 bytes (Linux `SUN_LEN` limit). `init --socket <path>` records the socket in `<data_root>` so `agent-memoryd` admin commands (`model install`, `agent list`, `maintain backup`) find it automatically; for `agent-memory` client commands, pass `--server unix:<path>` or set `AGENT_MEMORY_SERVER=unix:<path>`.
 
 ### 2.2 Download the model archives
 
@@ -144,7 +148,7 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 
 ### Profile A · Fast Async-Only + Subconscious Distillation *(Recommended for Frontier-LLM Agents)*
 - **Live `Recall`:** `~3.7 ms` p50 (`0.0 ms` synchronous ML, `100%` recall@10).
-- **Background CPU:** the verifier (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
+- **Background CPU:** the verifier (`~6 ms` p50 for 6 neighbors) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
 
 ```toml
 [embedding]
@@ -157,18 +161,18 @@ verify_on_read = false
 verifier_unload_after_minutes = 15  # Load on the first background check, unload after 15m idle; 0 = always loaded
 
 [curator]
-mode = "local"
+mode = "local"               # Requires curator-0.5b-v3-q8. Set to "off" if you skipped the optional curator (valid values: "off", "local", "command")
 threads = 1                  # The default. More threads need more processor time for the same work
 auto_curate_writes = false   # true: a `command` or API curator also says what a Remember replaces or contradicts. With `mode = "local"` it does what `check_saved_facts` does
 # check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each. Off, it is asked only about facts that the verifier is sure disagree with another
 unload_after_minutes = 15    # Load for the first conversation or saved fact it has to read, unload after 15m idle; 0 = always warm
 
 [worker]
-extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
+extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU (set "none" if curator.mode = "off")
 ```
 
-What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): about 1 s of processor
-time for a short one and 3 to 16 s for a long agent turn, on one thread that lets other programs go first (Linux). The log has a line for
+What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): `0.4` to `1.3 s` of processor
+time for a short talk, about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls), and about `0.9 s` to load the curator after an idle unload, on one thread that lets other programs go first (Linux). The log has a line for
 each pass, with the bank, the number of conversations and the time.
 Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 
@@ -208,10 +212,11 @@ already held. Rules, external and pinned memories, events and forgotten people a
   1. Install `verifier-v5-multilingual` and `verifier-deep-v1` (Section 2.3).
   2. Set `verify_on_read = true` under `[recall]` (also the daemon default). Both models are auto-discovered from `<data_root>/models/` on startup — or point `verifier_model_dir` and `deep_verifier_model_dir` at unpacked folders when running with `--model-dir`.
   3. Confirm in the startup log: `Recall has the best memories read again by ...` and `verify_on_read=true`.
+- **RAM:** about **`144 MiB`** right after start with both answer checks loaded (`verifier-v5-multilingual` + `verifier-deep-v1`), peaking around **`466 MiB`** while learning with the curator loaded.
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
-  order events. A smaller call returns the memories that answer first and related ones after them, up to `k` (default 20)
-  and `max_tokens` (default 1,000), or nothing when no memory answers.
+  order events. A smaller call returns the memories that answer first, then up to `10` related conversation excerpts in `30%` of remaining tokens under `EVIDENCE`, and then related memories up to `k` (default 20)
+  and `max_tokens` (default 1,000) — or nothing when no memory answers. Text replies end with a single verdict line (`ANSWERED BY m-...`, `THESE DISAGREE: ...`, `NO MEMORY ANSWERS THIS`, `NOT CHECKED`, etc.).
 
 ```toml
 [embedding]
@@ -222,19 +227,19 @@ quant = "int8"
 verify_on_read = true        # Default; uses verifier-v5-multilingual (+ verifier-deep-v1 when installed)
 
 [curator]
-mode = "local"
+mode = "local"               # Requires curator-0.5b-v3-q8. Set to "off" if you skipped the optional curator (valid values: "off", "local", "command")
 threads = 1
 auto_curate_writes = false
 unload_after_minutes = 15
 
 [worker]
-extractor = "curator"
+extractor = "curator"        # Set "none" if curator.mode = "off"
 ```
 
 #### A second reading of the best memories
 
 With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets that takes the questions that
-get an answer although memory has none from 51 and 24 of 128 to about 30 and 12, and declines a few more known ones. There are two such models, equally accurate. Only one runs. When
+get an answer although memory has none from 51 and 24 of 128 to `33` and `12` with `verifier-deep-v1` (about `30` and `12` with the second-stage adapter), and declines a few more known ones. There are two such models, equally accurate. Only one runs. When
 `verifier-deep-v1` is installed, the start-up log says whether it is used:
 
 | | Turned on by | Added to a recall, on average | Results |
@@ -269,10 +274,31 @@ verify_on_read = false
 mode = "off"
 ```
 
-Start the daemon:
+### Start the server, save your first memory, and recall it
+
+Once `config.toml` is written (for any profile above), start the daemon (pass `--download manual` if you installed the embedder offline from a `.tar`):
+
 ```sh
 agent-memoryd serve
 ```
+
+In a second terminal, open any project folder (does not need to be a git repository), enroll your first agent, save a memory, and recall it:
+
+```sh
+# 1. Enroll an agent (writes .agents/agent-memory/my-agent/agent-memory.json; private key stays outside the repo)
+agent-memory init my-agent
+
+# 2. Save a first memory (auto-detects my-agent from .agents/agent-memory/)
+agent-memory remember "Our staging database is PostgreSQL 16 in Frankfurt."
+
+# 3. Recall it (wait ~1–2 s for background embedding on a fresh bank)
+agent-memory recall "Where is our staging database?"
+
+# 4. Inspect daemon and bank health
+agent-memory status --format json
+```
+
+`recall` prints a fenced `<<<MEMORY ... MEMORY>>>` block followed by a verdict line (`ANSWERED BY m-...` with a verifier installed, or `NOT CHECKED: ...` without one). If `remember` runs while indexing is still catching up, it also shows an `indexing:` status line.
 
 ### On a machine that also runs heavy CPU work
 
@@ -332,7 +358,10 @@ Each snapshot is written to `<data_root>/backups/<agent_id>-<timestamp_ms>.db` u
 
 **Restore an agent from a SQLite backup:**
 1. Stop `agent-memoryd`.
-2. Find the agent's store folder under `<data_root>/agents/` (named `<name-slug>--<hash>/memory.db`, where `<hash>` is the first 12 hex characters of `blake3(agent_id)`).
+2. Find the agent's exact store folder under `<data_root>/agents/` (named `<name-slug>--<hash>/memory.db`, where `<hash>` is the first 12 hex characters of `blake3(agent_id)`). If multiple banks share a display name (for example after cloning with `agent import --as-agent`), look up the exact `location` in `registry.db`:
+   ```sh
+   sqlite3 ~/.local/share/agent-memory/registry.db "SELECT agent_id, location FROM stores;"
+   ```
 3. Replace `memory.db` with the backup `.db` file and remove any stale `memory.db-wal` and `memory.db-shm` files beside it:
    ```sh
    cp <data_root>/backups/<agent_id>-<timestamp>.db <data_root>/agents/<agent_dir>/memory.db
@@ -385,7 +414,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 
 ### 5.2 Going back (rollback)
 
-Because `v2.1.0-alpha.8` through `v2.2.0-alpha.5` share the same on-disk SQLite schema, rolling back the binary is straightforward:
+Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks also keep their stored embedding code centre across upgrades and downgrades with zero re-encoding; a brand-new bank created on v1 uses the Wikinews centre and will re-encode if rolled back to `v2.2.0-alpha.5` or earlier):
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.
@@ -417,8 +446,8 @@ agent-memoryd maintain relearn --agent-id <id> --dry-run   # counts, changes not
 agent-memoryd maintain relearn --agent-id <id>
 ```
 
-It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: about 1 s of processor time for a
-short talk and 3 to 16 s for a long agent turn. Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
+It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: `0.4` to `1.3 s` of processor time for a
+short talk and about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls). Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
 earlier state back, except where something has changed since. Don't delete conversations or closed memories before you run it: it needs both.
 
 ---
@@ -453,7 +482,7 @@ agent-memoryd setup --harness claude-code
 # OpenAI Codex (writes ~/.codex/config.toml notify hook)
 agent-memoryd setup --harness codex
 ```
-Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word. Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact and stays in the episode. It also closes older facts that a conversation ends without repeating them ("he left the bakery"). Other curators write facts, procedures and relationships themselves.
+Hooks capture test/build outcomes (`PostToolUse`) and conversation transcripts (`Stop` / `SessionEnd` / `notify`) in `< 5 ms`. When `[worker] extractor = "curator"` is active, `curator-worker` learns from those captured episodes asynchronously on CPU. `curator-0.5b-v3-q8` picks the sentences worth remembering and they are saved as facts, word for word (keeping the speaker's `author` name when a host sends one, shown as `(said by <name>)` in Recall). Text of somebody else that a speaker quotes, forwards or pastes is not saved as a fact, and tool calls (`[tool_use ...]`) and tool results are skipped during distillation; all of them stay in the stored episode and can still be searched. The curator also closes older facts that a conversation ends without repeating them ("he left the bakery") and settles plain conflicting facts from the same speaker when the verifier is sure they disagree. Other curators write facts, procedures and relationships themselves.
 
 ### Layer 3 · Thin Stdio MCP Plugin (`agent-memory mcp`)
 Generate the exact MCP config block for Claude Desktop, Cursor, Windsurf, or Antigravity:
@@ -548,9 +577,10 @@ The same report counts why Recall abstained (`abstain_reasons`).
 ```toml
 [dogfood]
 log = true
-text = false   # Official release default: metadata-only (text fields replaced by blake3 hashes)
-# text = true  # Pre-release internal pilot diagnostic opt-in: captures Recall/Context/Remember/Capture/Reconcile text
-               # STRICT INVARIANT: every logged text string still passes through secret redaction first.
+text = false   # Recommended for production: metadata-only (text fields replaced by blake3 hashes).
+               # NOTE: when `log = true` and `text` is omitted, `text` defaults to `true` (secret-redacted
+               # Recall/Context/Remember/Capture/Reconcile text is logged to `dogfood.jsonl`).
+               # Set `text = false` explicitly for metadata-only logging.
 ```
 
 ### Memory Explorer (`[inspect_http]`)
