@@ -782,6 +782,17 @@ mod tests {
         );
         assert_eq!(auto.missing_manual_model(), None);
 
+        let dir = manual.cache().dir_for(&agent_memory_embed::GRANITE_R2);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in agent_memory_embed::GRANITE_R2.files {
+            let path = dir.join(f.name);
+            if let Some(p) = path.parent() {
+                std::fs::create_dir_all(p).unwrap();
+            }
+            std::fs::File::create(&path).unwrap().set_len(f.size).unwrap();
+        }
+        assert_eq!(manual.missing_manual_model(), None);
+
         let _ = std::fs::remove_dir_all(&root);
     }
 }
