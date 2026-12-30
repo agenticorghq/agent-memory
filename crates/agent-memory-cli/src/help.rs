@@ -37,7 +37,7 @@ Persistent, shared by all your instances. The host records results (tests, CI, r
 - remember \"<what happened or what you learned>\" when it will matter later; one idea each, exact
   names. Add --outcome and --felt joy|sadness|fear|anger|disgust|surprise when it fits.
 - recall \"<question>\" before you start or when stuck; about \"<who or what>\" for one entity.
-  To count or list, or if little came back: --k 100 --max-tokens 6000.
+  Too little, or to list: --k 60 --max-tokens 3000. To count: 100, 6000.
 - reflect --outcome ... --lesson \"...\" after a task; rate what you recalled: --helped m-...
   (used, right), --misled m-... (led you wrong).
 - forget m-... when a memory is wrong.
@@ -57,7 +57,7 @@ You have durable long-term memory across sessions and restarts, isolated to your
 
 WORKFLOW (follow automatically — no extra skills needed):
 1. Session start: call `memory_context` (with `brief: true`) once to load your identity, mandatory rules, key facts, and due reminders.
-2. Before acting or answering past questions: call `memory_recall` with a specific question, or `memory_about` for one person, project, repo, or service. Call `memory_check` before adopting a new library, tool, or service. The last line of a recall says which memories answer (`ANSWERED BY m-...`); on `NO MEMORY ANSWERS THIS` don't guess. Ask without `k` first. Only when that is not enough, or to count, list or order things, call it with `k: 100, max_tokens: 6000`: nothing judges that one, so if none of it says the answer, you don't know.
+2. Before acting or answering past questions: call `memory_recall` with a specific question, or `memory_about` for one person, project, repo, or service. Call `memory_check` before adopting a new library, tool, or service. The last line of a recall says which memories answer (`ANSWERED BY m-...`); on `NO MEMORY ANSWERS THIS` don't guess. Ask without `k` first. When that is not enough, or to list or order things, call it with `k: 60, max_tokens: 3000`, and to count or add up with `k: 100, max_tokens: 6000`: nothing judges those, so if none of it says the answer, you don't know.
 3. When you learn something durable (a user preference, decision, architecture fact, mistake/fix, or commitment): call `memory_remember` with one clear statement and exact names, or `memory_reconcile` for multi-fact updates, procedural runbooks, or relationship changes.
 4. After finishing a task: call `memory_reflect` with `outcome`, any reusable `lesson`, and which recalled refs (`m-...`) `helped`, `misled` or were `irrelevant`. Do this whenever recall changed what you did: it moves good lessons up and wrong answers down.
 5. Corrections: call `memory_forget` on wrong `m-...` refs, or pass `replaces: \"m-...\"` to `memory_remember`. Only when somebody asks to delete something for good, add `purge: true`: the first call shows every sentence that would go, and nothing is deleted before you call again with its `confirm` code.
@@ -90,10 +90,10 @@ const CURATED: &[Curated] = &[
         cli: "recall",
         purpose: "find the memories relevant to a question",
         use_when:
-            "before starting a task, or when stuck; with --k 100 --max-tokens 6000 to count or list things, or when too little came back. To read on around message 2 of a conversation: get e-... --around 2",
+            "before starting a task, or when stuck; with --k 60 --max-tokens 3000 when too little came back, or to list things, and with --k 100 --max-tokens 6000 to count them. To read on around message 2 of a conversation: get e-... --around 2",
         examples: [
             "agent-memory recall \"deploy steps for the billing service\"",
-            "agent-memory recall \"Which cities have I worked in?\" --k 100 --max-tokens 6000",
+            "agent-memory recall \"Which cities have I worked in?\" --k 60 --max-tokens 3000",
         ],
     },
     Curated {

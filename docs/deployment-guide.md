@@ -213,7 +213,7 @@ already held. Rules, external and pinned memories, events and forgotten people a
   2. Set `verify_on_read = true` under `[recall]` (also the daemon default). Both models are auto-discovered from `<data_root>/models/` on startup — or point `verifier_model_dir` and `deep_verifier_model_dir` at unpacked folders when running with `--model-dir`.
   3. Confirm in the startup log: `Recall has the best memories read again by ...` and `verify_on_read=true`.
 - **RAM:** about **`144 MiB`** right after start with both answer checks loaded (`verifier-v5-multilingual` + `verifier-deep-v1`), peaking around **`466 MiB`** while learning with the curator loaded.
-- **To fill a model's context instead**, ask for more than 50 memories (`k` 100 and `max_tokens` 6,000 are enough for nearly all questions, up to `k` 200 is possible).
+- **To fill a model's context instead**, ask for more than 50 memories (`k` 60 and `max_tokens` 3,000 are enough for most questions, 100 and 6,000 to count or add up, and up to `k` 200 is possible).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
   order events, and the second step when a smaller call did not bring enough. A smaller call returns the memories that answer first, then up to `10` related conversation excerpts in `30%` of remaining tokens under `EVIDENCE`, and then related memories up to `k` (default 20)
   and `max_tokens` (default 1,000) — or nothing when no memory answers. Text replies end with a single verdict line (`ANSWERED BY m-...`, `THESE DISAGREE: ...`, `NO MEMORY ANSWERS THIS`, `NOT CHECKED`, etc.).

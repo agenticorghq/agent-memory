@@ -1307,7 +1307,7 @@ Persistent, shared by all your instances. The host records results (tests, CI, r
 - remember "<what happened or what you learned>" when it will matter later; one idea each, exact
   names. Add --outcome and --felt joy|sadness|fear|anger|disgust|surprise when it fits.
 - recall "<question>" before you start or when stuck; about "<who or what>" for one entity.
-  To count or list, or if little came back: --k 100 --max-tokens 6000.
+  Too little, or to list: --k 60 --max-tokens 3000. To count: 100, 6000.
 - reflect --outcome ... --lesson "..." after a task; rate what you recalled: --helped m-...
   (used, right), --misled m-... (led you wrong).
 - forget m-... when a memory is wrong.

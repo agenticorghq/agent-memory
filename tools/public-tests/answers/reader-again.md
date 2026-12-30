@@ -1,5 +1,7 @@
 # For an agent that answers, and may ask memory once more
 
+<!-- The published readers saw older words for `k`, without "Leave it out in the first call". The tool itself now has other words again, see mcp.rs. -->
+
 You answer several independent prompts, one after another. ONLY TOOL: Bash, and only the three commands below. The message that starts you gives CMD, RUN, K, MAX
 and the task numbers.
 

@@ -1,6 +1,7 @@
 """An agent with the real tools of a real server: does it ask memory as we think?
 
-  setup <run> <of run> <server> <stores> <name>   for each question of <of run>: which server, and the prompt without memories
+  setup <run> <of run> <server> <stores> <name> [<port>]   for each question of <of run>: which server, and the prompt without memories.
+                           The servers take the ports from <port> (7810) on
   up <run>                 starts a server for each store of <run>, on a copy
   down <run>               stops them
   describe <run> <task>    the instructions and tools that come with memory, as an agent gets them
@@ -33,15 +34,15 @@ def load(run):
     return json.loads((WORK / "live" / run / "live.json").read_text())
 
 
-def setup(run, base, server, stores, name):
+def setup(run, base, server, stores, name, port="7810"):
     about = json.loads((WORK / "in" / base / "about.json").read_text())
     came = json.loads((WORK / "in" / base / "recalled.json").read_text())
-    live, ports = {"server": server, "stores": {}, "tasks": {}}, 7810
+    live = {"server": server, "stores": {}, "tasks": {}}
     for task, a in about.items():
         prompt = (WORK / "in" / base / f"{task}.txt").read_text()
         assert prompt.count(came[task]) == 1, task
         store = name.format(a["whose"])
-        live["stores"].setdefault(store, {"from": str(pathlib.Path(stores) / store), "port": ports + len(live["stores"])})
+        live["stores"].setdefault(store, {"from": str(pathlib.Path(stores) / store), "port": int(port) + len(live["stores"])})
         live["tasks"][task] = {"store": store, "prompt": prompt.replace(came[task], "[not given here: get them with your memory tools]\n")}
     for folder in (WORK / "live" / run, WORK / "in" / run):
         folder.mkdir(parents=True, exist_ok=True)
@@ -73,6 +74,8 @@ def up(run):
             if (home / "run/s.sock").exists():
                 break
             time.sleep(0.1)
+        else:
+            sys.exit(f"{name} did not start: {home / 'log'}")
         if not (home / "key").exists():
             said = subprocess.run([live["server"], "mcp-key", "create", "agt_years"], env=env, check=True, capture_output=True, text=True).stdout
             (home / "key").write_text(re.search(r"^key\s+(\S+)", said, re.M)[1])
