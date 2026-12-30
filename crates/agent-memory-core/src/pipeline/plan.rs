@@ -13,15 +13,18 @@ use super::partial::{self, Left};
 pub struct ConsolidatePlan {
     pub contradicts: Vec<(MemRid, MemRid, f32)>,
     pub supports: Vec<(MemRid, MemRid, f32)>,
-    /// The pairs of `supports` that may be merged ([`restate::mergeable`]).
+    /// The pairs of `supports` that may be merged ([`super::restate::mergeable`]).
     pub merges: Vec<(MemRid, MemRid)>,
     /// System-1 bi-temporal invalidations: `(newer_rid, older_rid, close_valid_to_ms, confidence)`.
     pub supersedes: Vec<(MemRid, MemRid, Millis, f32)>,
     /// Partial updates to multi-part memories: `(newer_rid, older_rid, confidence)` recorded as
     /// `LinkType::Supersedes` without closing `older.valid_to`.
     pub partial_supersedes: Vec<(MemRid, MemRid, f32)>,
-    /// Those of `partial_supersedes` that go on without what the news took away ([`shorten`]).
+    /// Those of `partial_supersedes` that go on without what the news took away ([`super::shorten`]).
     pub shortened: HashSet<(MemRid, MemRid)>,
+    /// Whether the curator found one surely true that the verifier takes for over. Then the news is no mere repetition of a still
+    /// older memory.
+    pub objected: bool,
     pub actions: Vec<CuratorAction>,
 }
 
@@ -32,6 +35,7 @@ impl ConsolidatePlan {
             && self.supersedes.is_empty()
             && self.partial_supersedes.is_empty()
             && self.actions.is_empty()
+            && !self.objected
     }
 
     /// Plans what is to become of `older` where `verdict` is against it but the news leaves something of it

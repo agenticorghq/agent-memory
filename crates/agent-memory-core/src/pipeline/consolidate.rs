@@ -168,7 +168,9 @@ fn settle(
         let Match { memory, relation } = found;
         let (newer, older) = by_time(m, &memory);
         let whole = verdict(&relation, newer, older);
-        // What is ended only in part stays open, so `m` has more to be held against.
+        // What is ended only in part stays open, so `m` has more to be held against. The curator was asked what `m` leaves of a list
+        // before ([`partial::over`]), but not what is left of `m`.
+        let curator = curator.filter(|_| older.rid == m.rid);
         if p.record_part(newer, older, whole, said_by, curator) {
             continue;
         }
@@ -270,7 +272,7 @@ pub(super) fn contested(engine: &Engine, curator: &dyn MemoryCurator, m: &Memory
 
 /// Lets the curator decide with the verifier. Those that `m` surely disagrees with close if it finds it likely that they
 /// are over; what somebody else said stays. Of those that `m` replaces, the ones stay that it finds surely true.
-/// Takes both out of `matches`.
+/// Takes both out of `matches`, and returns those that it need not be asked about again.
 fn update(
     engine: &Engine,
     curator: &dyn MemoryCurator,
@@ -278,7 +280,7 @@ fn update(
     matches: &mut Vec<Match>,
     said_by: &SaidBy,
     p: &mut ConsolidatePlan,
-) -> Answers {
+) -> HashSet<MemRid> {
     let replaces = |f: &Match| matches!(verdict(&f.relation, m, &f.memory), Verdict::Replaces(_));
     let doubtful = |f: &&Match| match verdict(&f.relation, m, &f.memory) {
         Verdict::Contradicts(sure) => sure >= SURE && said_by.one_voice(m, &f.memory) && askable(m, &f.memory),
@@ -290,7 +292,6 @@ fn update(
         .into_iter()
         .map(|(n, odds)| (n.rid, odds))
         .collect();
-    let mut objected = false;
     matches.retain(|f| {
         let Some(&sure) = odds.get(&f.memory.rid) else {
             return true;
@@ -300,28 +301,16 @@ fn update(
             if agreed {
                 odds.remove(&f.memory.rid);
             }
-            objected |= !agreed;
+            p.objected |= !agreed;
             return agreed;
         }
         let over = Verdict::Replaces(sure);
-        if sure >= LIKELY && !p.record_part(m, &f.memory, over, said_by, Some(curator)) {
+        if sure >= LIKELY && !p.record_part(m, &f.memory, over, said_by, None) {
             p.record(m, &f.memory, over);
         }
         sure < LIKELY
     });
-    Answers {
-        settled: odds.into_keys().collect(),
-        objected,
-    }
-}
-
-/// What the curator said in [`update`].
-#[derive(Default)]
-struct Answers {
-    /// The memories that it need not be asked about again.
-    settled: HashSet<MemRid>,
-    /// Whether it found one surely true that the verifier takes for over.
-    objected: bool,
+    odds.into_keys().collect()
 }
 
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator alone.
@@ -337,7 +326,7 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &Ha
         p.contradicts.retain(|c| c.1 != n.rid);
         p.supports.retain(|c| c.1 != n.rid);
         let over = Verdict::Replaces(odds);
-        if !p.record_part(m, n, over, said_by, Some(curator)) {
+        if !p.record_part(m, n, over, said_by, None) {
             p.record(m, n, over);
         }
     }
@@ -438,17 +427,17 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 found.retain(|f| !p.settled(&f.memory));
             }
         }
-        let mut asked = Answers::default();
+        let mut asked = HashSet::new();
         if let (Some(c), Some(found)) = (listener, &mut found) {
             if all || saved(&m) {
                 asked = update(engine, c.as_ref(), &m, found, &said_by, &mut p);
             }
         }
         let holds = |f: &Match| listener.is_some_and(|c| outlives(engine, c.as_ref(), &m, f, &said_by));
-        let suspects = found.map(|found| settle(&m, found, &said_by, holds, listener.map(|c| c.as_ref()), &mut p));
+        let suspects = found.map(|found| settle(&m, found, &said_by, holds, listener.filter(|_| all).map(|c| c.as_ref()), &mut p));
         // What a curator was told or heard is put to it as a whole. For a saved fact its model may have to be loaded.
         if let Some(c) = listener.filter(|_| all) {
-            overtake(c.as_ref(), &m, &neighbors, &asked.settled, &said_by, &mut p);
+            overtake(c.as_ref(), &m, &neighbors, &asked, &said_by, &mut p);
         }
         if let Some(c) = curator {
             if !is_curator_generated(&m) {
@@ -494,7 +483,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             }
         }
         // News that may have ended a memory is no mere repetition of a still older one.
-        if let Some(v) = verifier.filter(|_| !asked.objected) {
+        if let Some(v) = verifier.filter(|_| !p.objected) {
             let known: Vec<&Memory> = std::iter::once(&m).chain(&neighbors).collect();
             p.merges = restate::mergeable(v.as_ref(), &p.supports, &known, &said_by);
         }
@@ -635,7 +624,8 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
     }
     // The links above may have retired it.
     let mut m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
-    if super::link::live(m.status) && retold::settle(txn, &m, ctx.now)? {
+    let repeats = plan.is_none_or(|p| !p.objected);
+    if repeats && super::link::live(m.status) && retold::settle(txn, &m, ctx.now)? {
         m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
     }
     init_activation(txn, &m, ctx.now)?;
