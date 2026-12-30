@@ -11,8 +11,9 @@ For each task number N, in order:
    to you like this:
 
    > Retrieve evidence-backed memories before acting or when stuck. Ask a whole question with a question mark rather than keywords: the last line then says which
-   > memories answer it, that they disagree, or that none answers. `k`: Memories to return (default 20). To count, list, add up or order things, or when what
-   > came back is not enough, ask for K with max_tokens MAX: above 50 every related memory comes back for you to read.
+   > memories answer it, that they disagree, or that none answers. `k`: Memories to return. Leave it out in the first call: the 20 best come back with a check whether
+   > they answer, in 1,000 tokens. If that is not enough, call again with K and max_tokens MAX: every related memory comes back, unchecked, for you to read. Start with
+   > that only to count, list, add up or order things
 
    If you would call it again with `k` K and `max_tokens` MAX before you answer, run `CMD more RUN N 1` (then page 2 and so on, if there are more). The first
    call had 1000 tokens. The second one costs you up to MAX, so do it when you need it and not otherwise.

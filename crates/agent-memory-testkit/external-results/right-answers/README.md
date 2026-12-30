@@ -8,7 +8,7 @@ after a language model has read what memory returned. This page measures that fo
 - **With a large recall we are level with the best published results on LongMemEval:** 97 % right when our test program arranges it as the test does, with dates and with the assistant's replies (best published: 90 to 97). 93 % come from what memory held, and the rest from replies that the program adds. On BEAM it is 72 and 70 of 100
   (the two numbers are two graders). On ten of the 20 chats the same reader also got the whole chat: 73 and 72, against 71 and 69 with memory. On Memora 59 and 57 (the best measured there: 50, with an older reader).
 - **What an agent gets that asks for nothing in particular is not:** 77 and 77 % on LongMemEval, 58 and 56 on BEAM, 46 and 46 on Memora. A large recall gives 11 to 14 points more on each of the three tests. The answers are in memory, but not in the 1,000 tokens that come back.
-- **[Since then](#since-then-the-day-in-the-text-and-a-second-recall) an agent is told when to ask once more, and gets most of that:** 88 and 89 % on LongMemEval, 75 and 73 on the chats 1 to 10 of BEAM (a large recall: 73 and 73 there), 58 and 61 on Memora, for less text than a large recall. The default is as long and as fast as before.
+- **[Since then](#since-then-the-day-in-the-text-and-a-second-recall) an agent is told when to ask once more, and gets most of that:** 88 and 89 % on LongMemEval, 75 and 73 on the chats 1 to 10 of BEAM (a large recall: 73 and 73 there), 58 and 61 on Memora, for less text than a large recall. [With the real tool](#with-the-real-tool-does-an-agent-ask-again-on-its-own) and no hint from us an agent asks again as well, and gets 80 and 73 on half of Memora, for 29,000 tokens a question. The default is as long and as fast as before.
 - **Corrected on 30 December:** this page said that a memory doesn't say when it was told, and gave 71 and 70 % for the default on LongMemEval. That holds for facts, preferences and lessons. But the messages of LongMemEval are saved as events, and the text of a recall always had the day of an event in front. Our script had left it out. Now every memory has it.
 - **On BEAM four makers publish more than we get** (73 to 92), with other readers and graders. Nobody has measured all of us in one setup, so an order of the best can't be given.
 - What comes next is [ranked below](#what-is-left-in-the-order-in-which-a-long-lived-agent-would-notice-it).
@@ -31,7 +31,7 @@ Two changes, measured with the same questions, readers and graders, and all grad
 tokens that told how to read on. On these three tests the same 1,000 tokens hold about as many memories as before. An agent whose memory holds only plain facts pays 2 to 4 tokens more for each of them. **The day made no difference in right answers that can be measured,** neither for better nor for worse: between 1.6 points less and 0.7 more. On LongMemEval the day was there all along, and on BEAM and Memora our earlier trial had shown a gain
 only for a large recall. We take it because "Walked 6,200 steps today" is of no use without a day, and because it costs next to nothing.
 
-**A second recall when the first isn't enough.** The description of the tool told agents to ask for up to 200 memories and 12,000 tokens "to count, add up or order events". Now it says `k` 100 and `max_tokens` 6,000, and adds "or when what came back is not enough". The readers saw the text of the first recall and this description, and could ask once more or answer.
+**A second recall when the first isn't enough.** The description of the tool told agents to ask for up to 200 memories and 12,000 tokens "to count, add up or order events". Now it says `k` 100 and `max_tokens` 6,000, also when what came back is not enough. The readers saw the text of the first recall and this description, and could ask once more or answer.
 
 - The gain over the default is 11.3 and 12.7 points on LongMemEval, 13 to 16 on BEAM and Memora. To a large recall for every question 2 to 3 points are left on LongMemEval, and none on the other two.
 - **Agents judge well when to ask.** The 92 questions of LongMemEval that they answered at once were right in 99 % of the cases, and the 64 of BEAM (85 and 83) would have gained nothing or 2 points from a large recall. On Memora they ask nearly always, since its questions want lists and sums.
@@ -43,9 +43,27 @@ only for a large recall. We take it because "Walked 6,200 steps today" is of no 
   BEAM and Memora, and [the test over years](../../../../docs/plans/years-of-use.md) gives the same answers one for one.
 - What an agent said itself on LongMemEval is still missing (18 and 24 % of 17), since the test program saves only the messages of the user.
 
-**Limits.** The readers were told in their instructions that they may ask once more, and what it costs. Another model or a busy agent may ask less often. They read the description of the tool over MCP. The shorter text for the command line ("To count or list, or if little came back") was not measured. For BEAM and Memora the description had "To count, add up or order events", and for LongMemEval the final words, "To count, list, add up or order things". On LongMemEval both gave the same (87, 87 and 88, 89). The answers on BEAM and
+**Limits.** The readers were told in their instructions that they may ask once more, and what it costs. Another model or a busy agent may ask less often. They read the description of the tool over MCP. The shorter text for the command line ("To count or list, or if little came back") was not measured. For BEAM and Memora the description had "To count, add up or order events", and for LongMemEval "To count, list, add up or order things". The final words, which say to start small, were only read [with the real tool](#with-the-real-tool-does-an-agent-ask-again-on-its-own). On LongMemEval both gave the same (87, 87 and 88, 89). The answers on BEAM and
 Memora were read when excerpts still had the full date. The large recall of LongMemEval has the day in front of each memory and all of its text, and the text of a recall cuts a memory after 400 bytes. All grades are in [`asked-again.tsv`](asked-again.tsv). "First trial" there is the second recall with 200 memories and 12,000 tokens on BEAM and Memora, and the one with the older words on LongMemEval.
 The large recalls are the answers of the tables below, graded again: 91.3 and 90.7 on LongMemEval here and 92.7 there differ by three questions.
+
+### With the real tool: does an agent ask again on its own?
+
+The readers above knew from their instructions that they may ask once more. So 14 other agents (Claude Sonnet 5.6) got a real server with the kept memories, its tools over MCP, and the requests, without a word about how to use them. They wrote their own questions to memory. Half of the questions of the table above, all grades of a test given in one mixture:
+
+| | BEAM, 100 questions | Tokens for each | Memora, 75 questions | Tokens for each |
+| --- | ---: | ---: | ---: | ---: |
+| The readers above, who may ask once more | 79.2, 77.3 | 3,450 on all 200 | 63.9, 58.4 | 5,340 on all 150 |
+| The real tool, first words | 77.9, 77.4 | 7,009 | 74.2, 67.9 | 24,532 |
+| **The real tool, final words: start small** | **75.3, 75.5** | **5,295** | **80.3, 73.0** | **28,708** |
+
+- **Agents do follow the hint, too well.** With the first words they asked for more than 50 memories for 97 of 100 questions on BEAM and all 75 on Memora, and in 85 and 74 of them at once, without the small recall that says whether memory answers.
+- **So the tool now says to leave `k` out in the first call.** Then they start large for 44 and 38 questions, and ask for more at some time for 86 and 75. On BEAM that saves a quarter of the tokens. No difference in right answers can be told from chance (BEAM 2.6 and 1.9 points less, Memora 6.1 and 5.1 more).
+- **On Memora real agents do better than our readers,** by 10.3 (2.7 to 18.4) and 9.5 points (1.6 to 18.0) with the first words. They ask for each thing by itself (breakfast, lunch, groceries), 7 to 9 times for one question, so sums come out right: 81 and 95 of 100 on questions that need one, from 57. It costs 25,000 to 29,000 tokens for each question.
+- **How the hint reaches an agent:** over MCP it stands in the description of `k`, which every client shows to its model, and in the instructions that the server sends at the start, which some clients leave out. On the command line it stands in the primer, in `help recall` and in the skill. The text of a recall doesn't have it, since agents follow it without.
+- **Limits:** one model, and each agent had 12 or 13 requests, so it learned from the first ones what a call brings. These tests ask much for lists and sums. An agent that mostly needs single facts should pay less.
+
+`live.py` next to the script starts the servers, passes the calls on and counts them, and [these are the instructions](../../../../tools/public-tests/answers/reader-live.md).
 
 The rest of this page is as measured before, at `3342611`.
 
