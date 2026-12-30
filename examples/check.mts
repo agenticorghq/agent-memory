@@ -15,7 +15,9 @@ const TEXTS = [
 const fails = (code: string, action: Promise<unknown>) =>
   assert.rejects(action, (error) => error instanceof MemoryFailed && error.code === code);
 
-if (process.argv[2] === "down") {
+if (process.argv[2] === "garbled") {
+  await fails("no_reply", recall("anybody there", AGENT));
+} else if (process.argv[2] === "down") {
   await fails("unavailable", remember("Nobody can save this now.", AGENT));
   await fails("unavailable", recall("anybody there", AGENT));
   await fails("unavailable", capture([{ role: "user", text: "Is anybody there?" }], AGENT));

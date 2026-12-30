@@ -29,11 +29,12 @@ def _call(verb, fields, agent, *, session=None, key=None):
     )
     try:
         reply = json.loads(run.stdout)
-    except ValueError:
+        if reply["ok"] is True:
+            return reply["data"]
+        code, message = reply["error"]["code"], reply["error"]["message"]
+    except (ValueError, KeyError, TypeError):
         raise MemoryFailed("no_reply", run.stderr.strip() or f"exit {run.returncode}") from None
-    if not reply["ok"]:
-        raise MemoryFailed(reply["error"]["code"], reply["error"]["message"])
-    return reply["data"]
+    raise MemoryFailed(code, message)
 
 
 def remember(text, agent, *, key=None):

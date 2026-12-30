@@ -22,7 +22,8 @@ VERSION=v2.2.0-alpha.6
 ARCH=$(uname -m)
 BASE="https://github.com/agenticorghq/agent-memory/releases/download/$VERSION"
 mkdir -p ~/agent-memory && cd ~/agent-memory
-for file in SHA256SUMS agent-memory{,d}-$ARCH-unknown-linux-gnu.tar.gz; do
+for file in SHA256SUMS "agent-memory-$ARCH-unknown-linux-gnu.tar.gz" \
+  "agent-memoryd-$ARCH-unknown-linux-gnu.tar.gz"; do
   curl -fsSLO "$BASE/$file"
 done
 sha256sum -c --ignore-missing SHA256SUMS
@@ -30,7 +31,8 @@ for archive in *.tar.gz; do tar -xzf "$archive"; done
 export PATH="$PWD:$PATH"
 ```
 
-Start a server, give your project an agent, and run an example:
+Save `agent_memory.py` or `agent-memory.mts` (linked above) in `~/agent-memory`. Then start a
+server, give your project an agent, and run the example:
 
 ```sh
 agent-memoryd init
@@ -38,7 +40,7 @@ agent-memoryd serve > server.log 2>&1 &
 sleep 2
 git init -q myproject && cd myproject
 agent-memory init copilot
-python3 /path/to/agent_memory.py copilot   # or: node /path/to/agent-memory.mts copilot
+python3 ../agent_memory.py copilot   # or: node ../agent-memory.mts copilot
 ```
 
 It saves a memory, recalls it and hands over a short conversation.
@@ -86,4 +88,4 @@ await capture([{ role: "user", text: "Please keep the queries in one file." }], 
 For anything beyond these three calls, `agent-memory help` lists the commands. The memory commands
 take `--format json` and `--input-json -` in the same way.
 
-The examples are run by `bash examples/check.sh <folder with both programs>`, in CI too.
+The examples are run by `bash examples/check.sh <folder with both programs>`.

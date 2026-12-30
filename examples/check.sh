@@ -47,3 +47,15 @@ node "$examples/check.mts"
 stop_server
 python3 "$examples/check.py" down
 node "$examples/check.mts" down
+
+# A reply that is not the command line's own is an error the caller can catch.
+mkdir "$demo/fake"
+printf '#!/bin/sh\ncat >/dev/null\necho "$FAKE_REPLY"\n' >"$demo/fake/agent-memory"
+chmod u+x "$demo/fake/agent-memory"
+for reply in null '{}' '{"ok":false}'; do
+  FAKE_REPLY=$reply PATH="$demo/fake:$PATH" python3 "$examples/check.py" garbled
+  FAKE_REPLY=$reply PATH="$demo/fake:$PATH" node "$examples/check.mts" garbled
+done
+# Importing the module works when the program's first argument is no file.
+cd "$examples/typescript"
+node -e 'import("./agent-memory.mts")' no-such-file

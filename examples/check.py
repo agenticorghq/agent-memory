@@ -32,7 +32,9 @@ def said(episode):
     return json.loads(run.stdout)["data"]
 
 
-if sys.argv[1:] == ["down"]:
+if sys.argv[1:] == ["garbled"]:
+    fails("no_reply", lambda: recall("anybody there", AGENT))
+elif sys.argv[1:] == ["down"]:
     talk = [{"role": "user", "text": "Is anybody there?"}]
     fails("unavailable", lambda: remember("Nobody can save this now.", AGENT))
     fails("unavailable", lambda: recall("anybody there", AGENT))

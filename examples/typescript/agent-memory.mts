@@ -33,10 +33,11 @@ function call(verb: string, fields: object, agent: string, options: Options = {}
       try {
         reply = JSON.parse(stdout);
       } catch {
-        return reject(new MemoryFailed("no_reply", stderr.trim() || String(error)));
+        // Handled below with every other reply that is not the command line's own.
       }
-      if (reply.ok) resolve(reply.data);
-      else reject(new MemoryFailed(reply.error.code, reply.error.message));
+      if (reply?.ok === true) resolve(reply.data);
+      else if (reply?.error?.code) reject(new MemoryFailed(reply.error.code, reply.error.message));
+      else reject(new MemoryFailed("no_reply", stderr.trim() || String(error ?? "unknown reply")));
     });
     // The input goes over standard input, so no text is ever read as a flag.
     // A CLI that could not start or exits early is reported by the callback above.
@@ -61,7 +62,16 @@ export async function capture(messages: Message[], agent: string, options?: Opti
   return (await call("capture", { events }, agent, options)).accepted[0].episode;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// True when this file is the program being run, not imported.
+function isMain(): boolean {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false; // No first argument, or one that is not a file.
+  }
+}
+
+if (isMain()) {
   const handle = process.argv[2] ?? "copilot";
   console.log("saved", await remember("Run formatting before the unit tests.", handle));
   for (const memory of (await recall("What runs before the tests?", handle)).memories) {
