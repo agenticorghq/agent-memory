@@ -200,14 +200,14 @@ pub(super) fn begin_vector(
     ctx: &Ctx,
     txn: &dyn ReadTxn,
     wanted: bool,
-    as_of: bool,
+    historical: bool,
     query: &str,
     epoch: Option<u64>,
     ticket: Option<&QueryCacheTicket>,
     degraded: &mut Vec<String>,
 ) -> Result<VectorBranch, ApiError> {
     if wanted && !query.trim().is_empty() {
-        if as_of {
+        if historical {
             degraded.push("vector_as_of".to_string());
         } else {
             return start_vector(ctx, txn, query, epoch, ticket, degraded);

@@ -279,3 +279,63 @@ pub(super) fn purging_a_memory_drops_its_episode_ties(kind: BackendKind) -> Resu
     s(w.commit())?;
     Ok(())
 }
+
+/// Forgetting a request has to find what was learned from the whole conversation, not only from the request.
+pub(super) fn what_was_heard_with_a_message(kind: BackendKind) -> Result<(), String> {
+    use agent_memory_core::model::enums::Trust;
+    let f = fixture(kind, "agt")?;
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let texts = ["the reply", "the request itself", "another conversation"];
+    let new: Vec<NewMemory> = texts.iter().map(|t| mem(&f.ids, t, Kind::Fact, 0)).collect();
+    let rids = s(w.insert_memories(&new))?;
+    let ana = s(w.put_nodes(&[node(&f.ids, "Ana", "person")]))?[0];
+    let mut rows = vec![];
+    for n in 0..2 {
+        let id = f.ids.uuid_v7(1 + n);
+        let message = |seq: u32, role: &str| EpisodeMessage {
+            seq,
+            role: role.into(),
+            source: Trust::Agent,
+            name: None,
+            text: format!("message {seq}"),
+            memories: vec![],
+            injected: false,
+        };
+        let episode = s(w.put_episode(&NewEpisode {
+            episode: Episode {
+                rid: EpisodeRid(0),
+                id,
+                r#ref: format!("e-{}", id.tail10()),
+                session: None,
+                trajectory: None,
+                created_by: "dev".into(),
+                min_trust: Trust::Agent,
+                bytes: 10,
+                occurred_at: 0,
+                recorded_at: 0,
+                state: EpisodeState::Stored,
+                extracted_at: None,
+            },
+            messages: vec![message(0, "user"), message(1, "assistant")],
+        }))?;
+        if n == 0 {
+            s(w.put_evidence(rids[0], episode, &[1]))?;
+            s(w.put_evidence(rids[1], episode, &[0]))?;
+            rows = s(w.message_rows(episode))?;
+        } else {
+            s(w.put_evidence(rids[2], episode, &[1]))?;
+        }
+    }
+    let request = rows.iter().find(|r| r.0 == 0).ok_or("the row of the request")?.1;
+    ensure!(
+        s(w.memories_heard_with(&[], &[request]))? == rids[..2],
+        "all of its conversation, and no other"
+    );
+    ensure!(s(w.memories_from_messages(&[], &[request]))? == rids[1..2], "only what cites it");
+    ensure!(s(w.memories_heard_with(&[ana], &[]))?.is_empty(), "Ana wrote nothing yet");
+    let episode = s(w.evidence_of(&rids[..1]))?[0].episode;
+    s(w.set_message_authors(episode, &[(0, ana)]))?;
+    ensure!(s(w.memories_heard_with(&[ana], &[]))? == rids[..2], "by who wrote the request");
+    ensure!(s(w.memories_heard_with(&[], &[]))?.is_empty(), "nothing asked");
+    Ok(())
+}

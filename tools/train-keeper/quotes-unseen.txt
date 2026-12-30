@@ -202,3 +202,145 @@
 . Duas coisas sobre a loja.
 . A montra muda todas as segundas.
 . Os sacos de papel ficam debaixo do balcão.
+
+## repairs: what an agent found out and did, nothing in it is a quote. We looked at both halves while `repairs.txt` was written
+
+. I looked at the logs of the gateway first, nothing there.
+. The payment container was being killed because its memory limit was 256 MB.
+. I raised it to 512 MB in deploy/payment.yaml and redeployed.
+. The page answers again.
+
+. The build ignored de.json.
+. The file was saved as UTF-16, and the loader only reads UTF-8.
+. After converting it with iconv the strings show up.
+. I also added a check to the lint step.
+
+. The webhook had been revoked when Dario left the company.
+. I created a new one under the ops account and put it in the vault as slack-alerts.
+. A test alert arrived at 14:02.
+
+. A restart did not help.
+. It turned out that the night mode was stuck.
+. Setting the mode to 'auto' in the menu under Image > Day/Night brought the picture back.
+
+. The first renewal failed because port 80 is closed on that host.
+. I switched to the DNS challenge with `certbot --preferred-challenges dns`, and the new certificate is valid until June.
+
+. I profiled it.
+. Nearly all of the time went into setting the column widths.
+. Leaving out the automatic width brings an export from 70 seconds to 6.
+. The users can still resize the columns themselves.
+
+. It loses the wifi whenever the router changes its channel.
+. I fixed the channel to 6 in the router's settings, and it has been online for three days now.
+
+. The tape drive rejected the cassette twice.
+. Cleaning the head with the blue cleaning cartridge helped, after that all 48 files could be read.
+. The slides are in shared/talks.
+
+. There were conflicts in schema.lock.
+. That file must not be merged by hand: I deleted it and ran `just regen`, which writes it anew.
+. The merge is on main.
+
+. The manual doesn't list it.
+. The service line told me that E7 means a blocked grinder.
+. Turn it off, empty the bean container and press both buttons for ten seconds.
+
+. Our domain had no DKIM record.
+. I added the key from the mail provider to the DNS, and since then their admin confirms that messages arrive in the inbox.
+
+. It crashed with an illegal instruction.
+. The binary was built for AVX-512, which the new nodes don't have.
+. Compiling with -march=x86-64-v3 fixed it.
+. One run takes 40 minutes.
+
+. I replaced the battery, without success.
+. Then I saw that the magnet had slipped by two centimetres.
+. With the magnet glued back in place there were no false alarms last night.
+
+. The tax table is cached for 30 days, so the change of 1 October was not seen.
+. I cleared it with `billing cache drop tax` and created the 14 invoices again.
+
+. The online shop doesn't deliver to our island.
+. The branch in Rostock does if you give them the number of the ferry company.
+. I ordered it there, it comes on Tuesday.
+
+. It is the new image library, which needs Android 9.
+. I pinned it to version 4.2, the last one that supports Android 7, and the app starts on the test phone.
+
+. The numbers were off by one day because the script used the local time zone.
+. With TZ=UTC in front of the command the totals match the accounting.
+. The report is in reports/2030.pdf.
+
+. Another cable made no difference.
+. In the end it was the colour profile: choose 'Presentation' instead of 'Cinema' with the remote control.
+
+. The index was built without folding.
+. I turned on `remove_diacritics` and rebuilt it, which took 12 minutes.
+. 'cafe' now finds 'café' as well.
+
+. The city's form always ended in an error.
+. Mrs Lindgren at the town hall takes bookings by phone before ten in the morning.
+. The hall is ours on 21 June.
+
+. I compared the two lists.
+. People who had signed up again after leaving were in both.
+. I merged the lists by address and put a unique key on the column.
+. The next issue went to 1,204 addresses, each once.
+
+. The browser had picked the monitor as its loudspeaker.
+. In the sound menu of the browser, choose 'Headset (USB)' and tick 'remember'.
+. A test call was fine.
+
+. The first deploy stopped because the disk was full.
+. Old images took up 40 GB.
+. `docker image prune -a` freed them, and the second deploy went through.
+
+. The spots are black rot.
+. You have to cut off the affected leaves and throw them in the bin, not on the compost.
+. A spray with nine parts of water and one part of milk every week keeps it away.
+
+. The refresh job had been paused by the maintenance in March and nobody resumed it.
+. I resumed it in Airflow and set an alarm for when it hasn't run for a day.
+
+. It stopped at 80 percent each time.
+. One video of 11 GB was larger than the limit of the cloud.
+. Once that was moved to the external disk, the backup ran to the end.
+
+. It was the line endings.
+. Git had turned them into CRLF on checkout.
+. A .gitattributes file with `* text eol=lf` settles it for everybody.
+
+. They don't answer the phone before noon, and the web form is always full.
+. The waiter told me to write to them on WhatsApp in the morning.
+. That is how I got the table for Friday at eight.
+
+. I looked at the processes, a search indexer was using two cores all the time.
+. Excluding the folder with the virtual machines from the index brought it down to 45 degrees.
+
+. They only take the XML format, and the field for the routing number must not be empty.
+. I filled in 991-01234-56 and sent all three again.
+. They were accepted this morning.
+
+. The log shows a collision warning at joint 4.
+. There is none, the threshold was too low for the heavy gripper.
+. With the limit raised to 35 Nm it finished ten runs.
+
+. The language is taken from a cookie, and the cookie banner deletes it.
+. I moved the setting into the address, so /fr always shows French now.
+
+. The profile was locked by a crashed process.
+. Remove the file parent.lock in the profile folder, then Thunderbird opens it.
+. All 9,000 mails are there.
+
+. Your kitchen has only 17 degrees.
+. Put the bowl in the oven with just the lamp on for two hours.
+. That worked on Sunday, didn't it?
+
+. El cartucho estaba bien.
+. El problema era el perfil del controlador, que estaba en 'solo negro'.
+. Cámbialo a 'automático' en las propiedades y funciona.
+
+. O domínio tinha vencido ontem.
+. Renovei por dois anos na conta da Registro.br e o site voltou depois de uma hora.
+. Coloquei um lembrete para a próxima vez.

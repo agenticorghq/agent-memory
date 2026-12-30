@@ -590,8 +590,12 @@ impl Plan {
     /// Takes the sentences out of the conversations and out of the learned memories that say more. Returns the learned
     /// memories that say nothing else, which are to be deleted.
     pub fn apply(&mut self, txn: &mut dyn WriteTxn, purged: &HashSet<MemRid>, now: Millis) -> Result<Vec<Memory>, ApiError> {
+        let mut heard = BTreeSet::new();
         for (episode, edits) in &self.messages {
             let changed = erase(txn, *episode, edits)?;
+            if changed > 0 {
+                heard.extend(txn.evidence_in(*episode)?.into_iter().map(|e| e.memory));
+            }
             self.taken_out.0 += changed;
             self.unread += edits.len() - changed;
         }
@@ -609,6 +613,9 @@ impl Plan {
                 self.taken_out.1 += 1;
             }
         }
+        // Their vectors were made with what stood around them.
+        let heard: Vec<MemRid> = heard.into_iter().filter(|m| !purged.contains(m)).collect();
+        jobs::embed_anew(txn, &heard, now)?;
         Ok(gone)
     }
 }
