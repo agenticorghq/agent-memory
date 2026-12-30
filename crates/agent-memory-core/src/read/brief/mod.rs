@@ -175,7 +175,8 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
     if input.bound_user.is_some() {
         wanted = profile::for_person(txn, wanted, person, &privacy, ctx.now)?;
     }
-    for wish in wishes::listed(txn, &wanted, ctx.now, pack::room_for_wishes(&stable, budget))? {
+    let (listed, unlisted) = wishes::listed(txn, &wanted, ctx.now, pack::room_for_wishes(&stable, budget))?;
+    for wish in listed {
         stable.push(BriefEntry {
             section: "wish".into(),
             version: context::etag(&wish.text),
@@ -219,6 +220,7 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
     let omitted = packed
         .omitted
         .saturating_add(capped)
+        .saturating_add(unlisted)
         .saturating_add(watches.remaining_due)
         .saturating_add(watches.remaining_touched);
     let section = |name| {

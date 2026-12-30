@@ -3,7 +3,7 @@
 //! no model runs here. Every conversation pays for this text, so it has a limit of its own.
 
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use agent_memory_proto::time::{format_short_day, year};
 
@@ -69,15 +69,12 @@ pub(crate) fn current(txn: &dyn ReadTxn, privacy: &Privacy, now: Millis) -> Resu
     Ok(rows)
 }
 
-/// The lines for `wishes`, the newest first, in at most `room` tokens.
-pub(crate) fn listed(txn: &dyn ReadTxn, wishes: &[Memory], now: Millis, room: u32) -> Result<Vec<Wish>, StoreError> {
+/// The lines for `wishes`, the newest first, in at most `room` tokens, and how many have no line.
+pub(crate) fn listed(txn: &dyn ReadTxn, wishes: &[Memory], now: Millis, room: u32) -> Result<(Vec<Wish>, u32), StoreError> {
     let said_by = SaidBy::load(txn, &wishes.iter().map(|m| m.rid).collect::<Vec<_>>())?;
-    let mut told: Vec<&Memory> = Vec::new();
-    for m in wishes {
-        if !told.iter().any(|w| said_by.repeats(w, m)) {
-            told.push(m);
-        }
-    }
+    // What one person said twice in the same words is listed once.
+    let mut seen = HashSet::new();
+    let told: Vec<&Memory> = wishes.iter().filter(|m| seen.insert((said_by.node(m.rid), m.text_hash))).collect();
     let older = |n: usize| Wish {
         r#ref: String::new(),
         text: format!("older ones that are not shown: {n}. Recall them"),
@@ -107,5 +104,6 @@ pub(crate) fn listed(txn: &dyn ReadTxn, wishes: &[Memory], now: Millis, room: u3
             break;
         }
     }
-    Ok(out)
+    let left_out = told.len() - out.iter().filter(|w| !w.r#ref.is_empty()).count();
+    Ok((out, left_out as u32))
 }

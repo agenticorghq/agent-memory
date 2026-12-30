@@ -87,7 +87,7 @@ fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
         text.rule(pack::delivered_line(d));
     }
     let wanted = wishes::current(txn, &privacy, ctx.now)?;
-    for wish in wishes::listed(txn, &wanted, ctx.now, wishes::MAX_TOKENS)? {
+    for wish in wishes::listed(txn, &wanted, ctx.now, wishes::MAX_TOKENS)?.0 {
         text.line(wishes::HEADING, wishes::line(&wish.r#ref, &wish.text));
     }
     // SELF: the self-model, after the rules (rules outrank identity), inside the fence (recall §9).

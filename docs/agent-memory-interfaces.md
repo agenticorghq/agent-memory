@@ -851,7 +851,9 @@ task entries allowed in the brief.
 4. `brief.entries` describes selected rows with section, ref, version, sources, support status,
    estimated line tokens and safe display text. Mandatory policy is outside the data fence.
    `over_budget` means the policy itself exceeds the requested budget. If the host cannot fit it,
-   stop the turn. Never silently remove mandatory policy. `omitted` counts skipped candidates.
+   stop the turn. Never silently remove mandatory policy. `omitted` counts skipped candidates,
+   wishes too: long rules can leave no place for any. The line that counts the older wishes is an
+   entry of the section `wish` with an empty `ref`.
 5. The stable projection contains the standing wishes, active, approved self entries and optionally
    committed agent notes. Relationship entries require a verified counterpart. Touched entities and the bound
    user can add applicable rules. A task hint can find evidence but cannot establish authority.

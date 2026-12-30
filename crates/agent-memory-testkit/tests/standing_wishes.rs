@@ -7,9 +7,10 @@ use std::sync::Arc;
 use agent_memory_core::model::enums::Trust;
 use agent_memory_core::pipeline::run_pending;
 use agent_memory_core::ports::{Clock, SeqIds, VirtualClock};
+use agent_memory_core::proto::time::ms_timestamp;
 use agent_memory_core::proto::v1::*;
 use agent_memory_core::storage::{LinkHints, MemRid, Memory, MentionWrite, NewMemory, ReadTxn, WriteOpts};
-use agent_memory_core::text::estimate_tokens;
+use agent_memory_core::text::{estimate_tokens, text_hash};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::backends::Instance;
 use agent_memory_testkit::BackendKind;
@@ -97,12 +98,12 @@ impl Bank {
     }
 
     fn newest(&self, txn: &dyn ReadTxn) -> Memory {
-        txn.memories(&(1..50).map(MemRid).collect::<Vec<_>>()).unwrap().pop().unwrap()
+        txn.memories(&(1..100).map(MemRid).collect::<Vec<_>>()).unwrap().pop().unwrap()
     }
 
     fn rows(&self) -> Vec<Memory> {
         let store = self.engine.store(AGENT).unwrap().unwrap();
-        let rows = store.read().unwrap().memories(&(1..50).map(MemRid).collect::<Vec<_>>());
+        let rows = store.read().unwrap().memories(&(1..100).map(MemRid).collect::<Vec<_>>());
         rows.unwrap()
     }
 
@@ -252,6 +253,7 @@ fn of_two_wishes_in_one_conversation_the_later_one_comes_first() {
             memory.id.0[15] ^= 1 << i;
             memory.r#ref = (*name).into();
             memory.text = format!("Answer in language {i}.");
+            memory.text_hash = text_hash(&memory.text);
             let mut txn = store.write(WriteOpts::default()).unwrap();
             let link_hints = LinkHints::default();
             txn.insert_memories(&[NewMemory { memory, link_hints }]).unwrap();
@@ -289,7 +291,8 @@ fn a_small_brief_leaves_out_the_oldest_wishes_and_says_so() {
                 max_tokens: Some(max_tokens),
                 ..Default::default()
             };
-            let text = bank.agent::<_, ContextOutput>("Context", input).pinned.unwrap().text.unwrap();
+            let out: ContextOutput = bank.agent("Context", input);
+            let text = out.pinned.unwrap().text.unwrap();
             assert!(estimate_tokens(&text) <= max_tokens, "{text}");
             let listed: Vec<&str> = text
                 .lines()
@@ -297,6 +300,8 @@ fn a_small_brief_leaves_out_the_oldest_wishes_and_says_so() {
                 .map(|l| l.split_once(": ").unwrap().1)
                 .collect();
             assert_eq!(listed, all[..listed.len()], "the newest, without a gap");
+            // Also where not even the line below has a place.
+            assert_eq!(out.brief.unwrap().omitted as usize, 4 - listed.len(), "{text}");
             let rest = format!("\n- older ones that are not shown: {}. Recall them\n", 4 - listed.len());
             assert_eq!(
                 text.contains(&rest),
@@ -357,6 +362,59 @@ fn many_wishes_stay_within_their_tokens_and_the_newest_are_kept() {
             with.contains(&format!("\n- older ones that are not shown: {}. Recall them\n", 30 - listed.len())),
             "{with}"
         );
+    });
+}
+
+#[test]
+fn a_brief_full_of_wishes_still_says_who_the_agent_is() {
+    both(|bank| {
+        let purpose = "Help the people of the harbor office with their papers, and tell them when something is due.";
+        let edit = IdentityEditInput {
+            facet: Facet::Purpose as i32,
+            text: Some(purpose.into()),
+            ..Default::default()
+        };
+        let _: IdentityEditOutput = bank.call(&Caller::admin("adm"), "IdentityEdit", edit);
+        for i in 0..30 {
+            bank.wish(&format!("Wish number {i}: say the day of the week with every date."));
+        }
+        for max_tokens in [320, 400, 512] {
+            let input = ContextInput {
+                brief: Some(true),
+                max_tokens: Some(max_tokens),
+                ..Default::default()
+            };
+            let text = bank.agent::<_, ContextOutput>("Context", input).pinned.unwrap().text.unwrap();
+            assert!(text.contains(purpose) && text.contains("Wish number 29"), "{max_tokens}: {text}");
+        }
+    });
+}
+
+#[test]
+fn a_wish_that_is_told_very_often_is_there_once() {
+    both(|bank| {
+        for _ in 0..70 {
+            bank.wish("Keep it short.");
+        }
+        assert_eq!(bank.rows().iter().filter(|m| m.valid_to.is_none()).count(), 1);
+    });
+}
+
+/// The second one was saved later, but is about an earlier day and has no mark.
+#[test]
+fn a_wish_is_not_lost_when_its_words_were_saved_out_of_order() {
+    both(|bank| {
+        let text = "Keep it short.";
+        bank.wish(text);
+        let day = |ago: i64| Some(ms_timestamp(bank.clock.now_ms() - ago * DAY));
+        for ago in [4, 0] {
+            bank.save(RememberInput {
+                text: text.into(),
+                valid_from: day(ago),
+                ..Default::default()
+            });
+        }
+        assert_eq!(bank.wishes(), [text]);
     });
 }
 
@@ -444,5 +502,11 @@ fn one_person_is_not_served_by_the_wishes_of_another() {
                 "{text}"
             );
         }
+        // However much another one wants.
+        bank.wish_of("Omar", "Name the page of every form.");
+        for i in 0..70 {
+            bank.wish_of("Marta", &format!("Wish number {i}: say the time with it."));
+        }
+        assert!(seen(Some("Omar")).contains("page of every form"));
     });
 }

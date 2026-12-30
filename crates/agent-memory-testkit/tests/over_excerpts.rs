@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::*;
@@ -47,7 +48,7 @@ impl MemoryCurator for Reader {
             keep: s.text.contains("backups") || s.text.starts_with("It "),
             leans: s.text.starts_with("It "),
             quoted: false,
-            wish: false,
+            wish: s.text.contains("lways "),
         };
         Ok(Some(said.iter().map(one).collect()))
     }
@@ -57,7 +58,7 @@ impl MemoryCurator for Reader {
     }
 }
 
-/// Takes one day of the backups for the end of another, if the same person says so.
+/// Takes one day of the backups for the end of another, if the same person says so, and two wishes for the same.
 struct Days;
 
 impl Verifier for Days {
@@ -67,6 +68,10 @@ impl Verifier for Days {
     fn verify(&self, _: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
         panic!("two memories are related, not verified");
     }
+    fn verify_within(&self, pairs: &[(&str, &str)], _: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        // Neither of two that say the same is something to do.
+        Ok(Some(vec![VerifierScores::default(); pairs.len()]))
+    }
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
         let day = |text: &str| ["Mondays", "Fridays"].into_iter().find(|day| text.contains(day));
         let by = |text: &str| ["Marta: ", "Jonas: "].into_iter().find(|by| text.starts_with(by));
@@ -74,6 +79,11 @@ impl Verifier for Days {
             replaces: match (day(later), day(earlier)) {
                 (Some(a), Some(b)) if a != b && by(later) == by(earlier) => 0.95,
                 _ => 0.0,
+            },
+            same: if later.contains("lways ") && earlier.contains("lways ") {
+                0.97
+            } else {
+                0.0
             },
             ..Default::default()
         };
@@ -289,6 +299,28 @@ fn what_one_person_still_says_leaves_the_mark_on_what_another_said() {
         let see = note(over, &bank.known(fridays));
         bank.shows(json!({}), &format!("Marta here. {see}{mondays}]"));
         bank.shows(json!({}), &format!("Jonas here. {mondays}"));
+    });
+}
+
+#[test]
+fn a_wish_told_again_in_other_words_is_not_over() {
+    const OLDER: &str = "Always name the machine with the backups.";
+    const NEWER: &str = "Always say the name of the machine with the backups.";
+    both(|bank| {
+        bank.hear(&[("user", &format!("Hello. {OLDER}"))]);
+        bank.hear(&[("user", &format!("Again. {NEWER}"))]);
+        let ends = bank.agent("List", json!({"mode": "timeline"}))["memories"]
+            .as_array()
+            .unwrap()
+            .clone();
+        assert_eq!(ends.iter().filter(|m| m["valid_to"].is_string()).count(), 1, "{ends:?}");
+        bank.shows(json!({}), &format!("Hello. {OLDER}"));
+        bank.shows(json!({}), &format!("Again. {NEWER}"));
+        // Until it is.
+        let new = bank.correct(NEWER, "The machine with the backups need not be named any more.");
+        let note = note(bank.clock.now_ms(), &new);
+        bank.shows(json!({}), &format!("Hello. {note}{OLDER}]"));
+        bank.shows(json!({}), &format!("Again. {note}{NEWER}]"));
     });
 }
 

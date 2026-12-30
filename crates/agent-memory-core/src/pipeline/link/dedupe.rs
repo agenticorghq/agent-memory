@@ -23,6 +23,8 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
     let rids: Vec<_> = rids
         .into_iter()
         .filter(|rid| *rid < m.rid)
+        // The newest, since a wish that was told often has as many that are over.
+        .rev()
         .take(reconcile::NEIGHBORS as usize)
         .collect();
     if rids.is_empty() {
@@ -30,7 +32,9 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
     }
     let gist = normalize_gist(&m.text);
     let mut candidates = txn.memories(&rids)?;
-    candidates.sort_by_key(|row| row.rid);
+    // Wishes first: once one of them is renewed, `m` stays.
+    candidates.sort_by_key(|row| (!marked(row), row.rid));
+    let mut renewed = false;
     for candidate in candidates {
         if !(super::live(candidate.status)
             && candidate.status == m.status
@@ -54,6 +58,9 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
             continue;
         }
         if renew(txn, m, &candidate, now)? {
+            renewed = true;
+        }
+        if renewed {
             continue;
         }
         merge(txn, m, &candidate, now)?;
@@ -75,7 +82,6 @@ fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiErr
 /// A wish that is told again holds from now on, and among wishes the newest wins: so it replaces the older one, where
 /// any other memory would be [`merge`]d into it. One of the two may lack the mark. Returns whether it is a wish.
 pub(in crate::pipeline) fn renew(txn: &mut dyn WriteTxn, m: &Memory, older: &Memory, now: Millis) -> Result<bool, ApiError> {
-    let marked = |m: &Memory| m.tags.iter().any(|t| t == WISH_TAG);
     if !marked(m) && !marked(older) {
         return Ok(false);
     }
@@ -103,6 +109,10 @@ pub(in crate::pipeline) fn renew(txn: &mut dyn WriteTxn, m: &Memory, older: &Mem
         txn.put_links(&[link(m, LinkType::Supersedes, older), link(older, LinkType::SameEvent, m)])?;
     }
     Ok(true)
+}
+
+fn marked(m: &Memory) -> bool {
+    m.tags.iter().any(|t| t == WISH_TAG)
 }
 
 /// Whether both have the same tags, but for the mark of a wish, which it may lack when it is told again.
