@@ -383,7 +383,7 @@ pub fn run(mut it: std::slice::Iter<'_, String>) -> Result<(), String> {
     let clock = Arc::new(VirtualClock::new(now));
     let empty = memory("VmRSS");
     let started = Instant::now();
-    let engine = open(root, clock.clone(), 1_000 + day as u64, models_again(&loaded))?;
+    let engine = open(root, clock.clone(), 1_000 + day as u64, models_again(&loaded), true)?;
     call(&engine, &Value::Null, "Recall", json!({"query": "What do you know about Harbor?"}))?;
     out["start"] = json!({"first_answer_ms": started.elapsed().as_secs_f64() * 1_000.0});
     out["memory"] = json!({"models_mib": empty, "first_answer_mib": memory("VmRSS")});
@@ -415,7 +415,7 @@ pub fn run(mut it: std::slice::Iter<'_, String>) -> Result<(), String> {
     again.curator = reader::plain()?;
     if again.curator.is_some() {
         let load = cpu() - before;
-        let engine = open(root, clock, 5_000 + day as u64, again)?;
+        let engine = open(root, clock, 5_000 + day as u64, again, true)?;
         work(&engine, &mut out)?;
         out["work"]["curator_load_cpu_s"] = load.into();
         if anew {
