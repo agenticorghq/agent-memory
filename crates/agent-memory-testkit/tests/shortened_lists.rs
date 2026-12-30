@@ -201,6 +201,40 @@ fn a_list_told_again_in_full_has_the_item_again() {
     assert_eq!(bank.current(bank.now()), ["We had to take Bruges out of the tour.", TOUR]);
 }
 
+/// Takes the list for the end of the news that was told before it.
+struct Mistaken;
+
+impl Verifier for Mistaken {
+    fn ready(&self) -> bool {
+        true
+    }
+
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Ok(vec![VerifierScores::default(); pairs.len()])
+    }
+
+    fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
+        let read = |pair: &(&str, &str)| Relation {
+            replaces: if pair.0 == TOUR || pair.1 == TOUR { 0.97 } else { 0.0 },
+            ..Default::default()
+        };
+        Ok(Some(pairs.iter().map(read).collect()))
+    }
+}
+
+#[test]
+fn a_list_told_again_in_full_ends_what_was_left_although_the_curator_objects_to_something_else() {
+    let listener = Arc::new(Listener { over: CHANGED });
+    let bank = Bank::open(listener, Arc::new(MemoryBackend::new()), |engine| {
+        engine.with_verifier(Arc::new(Mistaken))
+    });
+    bank.save(TOUR);
+    bank.save(NO_BRUGES);
+    assert_eq!(bank.current(bank.now()), [NO_BRUGES, SHORT]);
+    bank.save(TOUR);
+    assert_eq!(bank.current(bank.now()), [NO_BRUGES, TOUR]);
+}
+
 #[test]
 fn news_taken_back_brings_the_list_back() {
     for purge in [false, true] {

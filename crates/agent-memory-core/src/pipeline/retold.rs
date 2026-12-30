@@ -26,12 +26,14 @@ pub(super) enum Between {
 /// Settles `m` with an older memory of the same words. Returns whether `m` was merged into it.
 ///
 /// Goes after `m` has been compared, if anything compares memories: only then is it known what `m` ends or disputes.
-pub(super) fn settle(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<bool, ApiError> {
+/// If the curator `objected` to what `m` would end, `m` may be news all the same, so it isn't merged.
+pub(super) fn settle(txn: &mut dyn WriteTxn, m: &Memory, objected: bool, now: Millis) -> Result<bool, ApiError> {
     let Some(twin) = dedupe::twin(txn, m, now)? else {
         whole_again(txn, m, now)?;
         return Ok(false);
     };
     match between(txn, m, &twin)? {
+        Between::Nothing if objected => (),
         Between::Nothing => dedupe::merge(txn, m, &twin, now)?,
         Between::Change(at) => end_at(txn, m.rid, &twin, at, now)?,
         Between::Apart => (),

@@ -170,13 +170,15 @@ struct Piece {
 /// `sentence` between its commas, semicolons and "and"s. What stands in brackets or quotes stays whole.
 fn pieces(sentence: &str) -> Vec<Piece> {
     let masked = mask(sentence);
+    // Spanish "y" is a word of another kind in French: "il y a", "on y vend".
+    let words: Vec<String> = masked.split_whitespace().map(str::to_lowercase).collect();
+    let il = |w: &String| w.rsplit(['\'', '’']).next() == Some("il");
+    let french = words.iter().any(|w| w == "et") || words.windows(2).any(|w| w[1] == "y" && il(&w[0]));
     let mut separators: Vec<(Range<usize>, bool)> = Vec::new();
     let mut at = 0;
     for token in masked.split_inclusive(char::is_whitespace) {
         let word = token.trim_end();
-        // French "il y a" has no "and" in it.
-        let french = word == "y" && masked[..at].split_whitespace().last().is_some_and(|w| w.eq_ignore_ascii_case("il"));
-        if at > 0 && JOINING.contains(&word) && !french {
+        if at > 0 && JOINING.contains(&word) && !(word == "y" && french) {
             match separators.last_mut().filter(|(sep, _)| sep.end == at) {
                 Some((sep, joined)) => (sep.end, *joined) = (at + token.len(), true),
                 None => separators.push((masked[..at].trim_end().len()..at + token.len(), true)),
@@ -526,6 +528,11 @@ mod tests {
                 "Dans le garage il y a un vélo, des skis et une vieille luge.",
                 "J'ai donné la vieille luge du garage.",
                 "Dans le garage il y a un vélo et des skis.",
+            ),
+            (
+                "Au marché on y vend du miel, des pommes et des œufs.",
+                "Les œufs, c'est fini au marché.",
+                "Au marché on y vend du miel et des pommes.",
             ),
             (
                 "En la maceta grande crecen menta, romero, perejil y tomillo.",

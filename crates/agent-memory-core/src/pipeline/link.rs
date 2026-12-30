@@ -229,7 +229,7 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
     spans(txn, &m, &all)?;
     let m = txn.memories(&[m.rid])?.into_iter().next().unwrap_or(m);
     // What is to be compared yet may end what was told in between: see `retold`.
-    let merged = live(m.status) && !(ctx.compares && m.triple.is_none()) && retold::settle(txn, &m, now)?;
+    let merged = live(m.status) && !(ctx.compares && m.triple.is_none()) && retold::settle(txn, &m, false, now)?;
     if !merged {
         social(txn, &m, &all, now)?;
         crate::identity::stats::on_linked(txn, &m)?;

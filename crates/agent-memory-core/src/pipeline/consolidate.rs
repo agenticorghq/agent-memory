@@ -624,8 +624,8 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
     }
     // The links above may have retired it.
     let mut m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
-    let repeats = plan.is_none_or(|p| !p.objected);
-    if repeats && super::link::live(m.status) && retold::settle(txn, &m, ctx.now)? {
+    let objected = plan.is_some_and(|p| p.objected);
+    if super::link::live(m.status) && retold::settle(txn, &m, objected, ctx.now)? {
         m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
     }
     init_activation(txn, &m, ctx.now)?;
