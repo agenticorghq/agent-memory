@@ -144,7 +144,7 @@ Config location: `$AGENT_MEMORY_CONFIG`, else `~/.config/agent-memory/config.tom
 
 ### Profile A · Fast Async-Only + Subconscious Distillation *(Recommended for Frontier-LLM Agents)*
 - **Live `Recall`:** `~3.7 ms` p50 (`0.0 ms` synchronous ML, `100%` recall@10).
-- **Background CPU:** the verifier (`18 ms`) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
+- **Background CPU:** the verifier (`~6 ms` p50 for 6 neighbors) bi-temporally supersedes outdated facts and links conflicts on `Remember`; `curator-0.5b-v3-q8` distills captured conversation episodes asynchronously off-path using hybrid semantic + entity + IDF-lexical retrieval over the full memory bank.
 
 ```toml
 [embedding]
@@ -167,8 +167,8 @@ unload_after_minutes = 15    # Load for the first conversation or saved fact it 
 extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
 ```
 
-What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): `0.4` to `1.1 s` of processor
-time for a short talk, about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls), and about `0.9 s` to load the curator after an idle unload (peak ~`466 MiB` while learning with both answer checks loaded), on one thread that lets other programs go first (Linux). The log has a line for
+What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): `0.4` to `1.3 s` of processor
+time for a short talk, about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls), and about `0.9 s` to load the curator after an idle unload, on one thread that lets other programs go first (Linux). The log has a line for
 each pass, with the bank, the number of conversations and the time.
 Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 
@@ -208,10 +208,11 @@ already held. Rules, external and pinned memories, events and forgotten people a
   1. Install `verifier-v5-multilingual` and `verifier-deep-v1` (Section 2.3).
   2. Set `verify_on_read = true` under `[recall]` (also the daemon default). Both models are auto-discovered from `<data_root>/models/` on startup — or point `verifier_model_dir` and `deep_verifier_model_dir` at unpacked folders when running with `--model-dir`.
   3. Confirm in the startup log: `Recall has the best memories read again by ...` and `verify_on_read=true`.
+- **RAM:** about **`144 MiB`** right after start with both answer checks loaded (`verifier-v5-multilingual` + `verifier-deep-v1`), peaking around **`466 MiB`** while learning with the curator loaded.
 - **To fill a model's context instead**, ask for more than 50 memories (`k` up to 200, `max_tokens` about 12,000).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
-  order events. A smaller call returns the memories that answer first and related ones after them, up to `k` (default 20)
-  and `max_tokens` (default 1,000), or nothing when no memory answers.
+  order events. A smaller call returns the memories that answer first, then up to `10` related conversation excerpts in `30%` of remaining tokens under `EVIDENCE`, and then related memories up to `k` (default 20)
+  and `max_tokens` (default 1,000) — or nothing when no memory answers. Text replies end with a single verdict line (`ANSWERED BY m-...`, `THESE DISAGREE: ...`, `NO MEMORY ANSWERS THIS`, `NOT CHECKED`, etc.).
 
 ```toml
 [embedding]
@@ -234,7 +235,7 @@ extractor = "curator"
 #### A second reading of the best memories
 
 With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets that takes the questions that
-get an answer although memory has none from 51 and 24 of 128 to about 30 and 12, and declines a few more known ones. There are two such models, equally accurate. Only one runs. When
+get an answer although memory has none from 51 and 24 of 128 to `33` and `12` with `verifier-deep-v1` (about `30` and `12` with the second-stage adapter), and declines a few more known ones. There are two such models, equally accurate. Only one runs. When
 `verifier-deep-v1` is installed, the start-up log says whether it is used:
 
 | | Turned on by | Added to a recall, on average | Results |
@@ -417,7 +418,7 @@ agent-memoryd maintain relearn --agent-id <id> --dry-run   # counts, changes not
 agent-memoryd maintain relearn --agent-id <id>
 ```
 
-It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: `0.4` to `1.1 s` of processor time for a
+It closes what the model wrote, opens again what that had closed, and reads the conversations from that time once more, in the background and after new ones: `0.4` to `1.3 s` of processor time for a
 short talk and about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls). Until they are read, a fact that one of them ended may be current again. Nothing is deleted. If you don't like the result, `maintain relearn-undo` with the same arguments puts the
 earlier state back, except where something has changed since. Don't delete conversations or closed memories before you run it: it needs both.
 
@@ -548,9 +549,10 @@ The same report counts why Recall abstained (`abstain_reasons`).
 ```toml
 [dogfood]
 log = true
-text = false   # Official release default: metadata-only (text fields replaced by blake3 hashes)
-# text = true  # Pre-release internal pilot diagnostic opt-in: captures Recall/Context/Remember/Capture/Reconcile text
-               # STRICT INVARIANT: every logged text string still passes through secret redaction first.
+text = false   # Recommended for production: metadata-only (text fields replaced by blake3 hashes).
+               # NOTE: when `log = true` and `text` is omitted, `text` defaults to `true` (secret-redacted
+               # Recall/Context/Remember/Capture/Reconcile text is logged to `dogfood.jsonl`).
+               # Set `text = false` explicitly for metadata-only logging.
 ```
 
 ### Memory Explorer (`[inspect_http]`)
