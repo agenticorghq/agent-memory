@@ -15,6 +15,9 @@ without knowing which run an answer came from, and Sonnet graded everything a se
 | **default `k` = 20, before** | **45** | **69 / 69 (58.5 %)** |
 | **default `k` = 20, after the change below** | **92** | **111 / 110 (94.1 %)** |
 
+**The default row was asked with 32,000 tokens allowed, not with the 1,000 that a caller gets who names no number.** With those a default recall gives 82 % on 150 other questions
+([right answers](../../right-answers/README.md), 30 December).
+
 - **A large recall is as good as in December** (114). 87 of the 118 prompts are the same to the byte.
 - **A default recall was not measured before.** With the verifier on it returned a median of 2 memories, and 47 of its 49 misses
   lacked evidence: some of it for 33, all of it for 11, and 3 ask for something the assistant said, which user turns don't hold.

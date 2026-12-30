@@ -313,7 +313,7 @@ fn recall(engine: &Engine, episodes: &Value, now: i64, input: Value) -> Result<V
         .flat_map(|kind| list(&data[kind]).flat_map(move |m| parts(passage(kind, m, episodes, now))))
         .collect();
     let tokens = &reply["meta"]["tokens"];
-    Ok(json!({"passages": passages, "status": data["answer_status"], "ms": ms, "tokens": tokens}))
+    Ok(json!({"passages": passages, "status": data["answer_status"], "ms": ms, "tokens": tokens, "text": data["text"]}))
 }
 
 /// Every memory of the store.
