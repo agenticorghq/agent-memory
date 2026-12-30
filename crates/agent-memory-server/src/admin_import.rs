@@ -19,7 +19,7 @@ use std::sync::Mutex;
 
 use agent_memory_core::model::export::*;
 use agent_memory_core::runtime::lanes::Priority;
-use agent_memory_core::storage::{AgentState, NewStore, Node, NodeRid, ReadTxn, StoreError, StoreErrorKind, WriteTxn};
+use agent_memory_core::storage::{AgentState, NewStore, Node, NodeRid, ReadTxn, SpaceState, StoreError, StoreErrorKind, WriteTxn};
 use agent_memory_core::write::import::{finish, NodeMap};
 use agent_memory_core::ApiError;
 use agent_memory_proto::v1::*;
@@ -446,6 +446,12 @@ pub(crate) fn keep_space(r: &ExportRecord, embedder: Option<&str>, have: &[Strin
     }
 }
 
+/// The names of the spaces that take vectors: one that is being emptied takes no more.
+fn in_use(spaces: impl IntoIterator<Item = (String, SpaceState)>) -> Vec<String> {
+    let active = spaces.into_iter().filter(|(_, state)| *state == SpaceState::Active);
+    active.map(|(name, _)| name).collect()
+}
+
 /// What the stream was applied as.
 pub struct Imported {
     pub agent: String,
@@ -545,14 +551,6 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
             break;
         }
         let in_batch = batch.len() as u64;
-        // Vectors only of a space the target uses (the embedder's, or one it already has).
-        let have: Vec<String> = store.read()?.spaces()?.into_iter().map(|s| s.name).collect();
-        let before = batch.len();
-        let batch: Vec<ExportRecord> = batch
-            .into_iter()
-            .filter(|r| keep_space(r, embedder_space.as_deref(), &have))
-            .collect();
-        let dropped = (before - batch.len()) as u64;
         // Intent first: the batch being applied.
         ck.applying_offset = to;
         ck.applying_records = ck.records + in_batch;
@@ -562,14 +560,22 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
         } else {
             policy
         };
-        let map = ck.map.clone();
+        let (map, embedder) = (ck.map.clone(), embedder_space.clone());
         let ((applied, skipped, map, next_epoch), _) =
             gw.engine
                 .lanes()
                 .submit(&target, store.clone(), Priority::Pipeline, move |txn: &mut dyn WriteTxn| {
                     privacy::check_batch(txn, epoch.as_deref())?;
+                    // Vectors only of a space the target uses (the embedder's, or one it already has). Asked here, since
+                    // the server may be moving the bank to another space of the same model.
+                    let spaces = txn.spaces().map_err(import_error)?;
+                    let have = in_use(spaces.into_iter().map(|s| (s.name, s.state)));
                     let (mut applied, mut skipped, mut map) = (0u64, 0u64, map);
                     for mut r in batch {
+                        if !keep_space(&r, embedder.as_deref(), &have) {
+                            skipped += 1;
+                            continue;
+                        }
                         map.rewrite(&mut r);
                         let e = txn.import(&r, policy_now).map_err(import_error)?;
                         map.learn(e);
@@ -588,7 +594,7 @@ pub fn import_file(gw: &Gateway, who: &Who, path: &Path, as_agent: Option<&str>,
         ck.offset = to;
         ck.records = ck.applying_records;
         ck.applied += applied;
-        ck.skipped += skipped + dropped;
+        ck.skipped += skipped;
         ck.map = map;
         save(&ckpt_path, &ck, &v.footer.blake3, &target, policy_word)?;
         replay = false;
@@ -674,7 +680,6 @@ pub fn import(gw: &Gateway, who: &Who, input: &[u8]) -> Result<Option<Done>, Api
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_memory_core::model::vectors::SpaceState;
 
     fn space(name: &str) -> ExportRecord {
         ExportRecord::Space(SpaceRec {
@@ -691,6 +696,13 @@ mod tests {
             state: SpaceState::Active,
             created_at: 0,
         })
+    }
+
+    #[test]
+    fn a_space_that_is_being_emptied_takes_no_vectors() {
+        let (old, own) = ("model-a@h/2/c1", "model-a@h/2/c2");
+        let have = in_use([(own.into(), SpaceState::Retiring), (old.into(), SpaceState::Active)]);
+        assert!(!keep_space(&vector(own), Some(own), &have) && keep_space(&vector(old), Some(own), &have));
     }
 
     fn vector(space: &str) -> ExportRecord {

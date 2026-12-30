@@ -77,7 +77,7 @@ pub fn write_all(c: &Connection) -> Result<(), StoreError> {
     let e = |x| err("code snapshot", x);
     let Some(db) = db_path(c) else { return Ok(()) };
     let spaces: Vec<i64> = {
-        let mut st = c.prepare("SELECT id FROM embedding_spaces").map_err(e)?;
+        let mut st = c.prepare("SELECT id FROM embedding_spaces WHERE state <> 'retiring'").map_err(e)?;
         let it = st.query_map([], |r| r.get(0)).map_err(e)?;
         it.collect::<rusqlite::Result<_>>().map_err(e)?
     };

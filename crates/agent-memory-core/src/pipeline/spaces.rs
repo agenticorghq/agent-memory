@@ -3,11 +3,12 @@
 //! Up to `v2.2.0-alpha.5` a program finds a bank's space only by the name that its own centre gives. In a bank that a
 //! newer program began it therefore began a second space, and each of the two holds what the other doesn't search.
 //! The vectors of both are the same model's and only the codes differ, so no text is encoded again: a round copies the
-//! next vectors of the space with this program's centre into the other one, which every program finds, with codes for
-//! that centre. Recall searches the first space until all is copied. Then it goes, in one step with its aside space.
+//! next vectors of the space that Recall searches into the other one, with codes for that one's centre, which every
+//! program finds. Recall searches the first space until all is copied. Then it goes, in one step with its aside space.
 //!
-//! The spaces say what is left to do, so a restart goes on where it was, and a bank with one space costs a look at them.
-//! A worker pauses after each step for nine times as long as it took, so that others hardly notice.
+//! The spaces say what is left to do, so a restart goes on (what is copied already is passed quickly), and a bank with
+//! one space costs a look at them. A worker pauses after each step for nine times as long as it took, so that others
+//! hardly notice.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -20,13 +21,16 @@ use crate::storage::*;
 
 /// Vectors per step: one lane operation of a few milliseconds, so that a save never waits longer.
 const BATCH: u32 = 128;
-/// How many times as long as a step the pause after it takes, and its least length.
+/// Batches that a step passes if all of their vectors were copied before a restart.
+const PASS: u32 = 8;
+/// How many times as long as a step the pause after it takes, and its shortest and longest length.
 const PAUSE: u32 = 9;
 const MIN_PAUSE: Duration = Duration::from_millis(20);
+const MAX_PAUSE: Duration = Duration::from_secs(5);
 
 /// What this process knows of the moves that are under way.
 #[derive(Debug, Default)]
-pub(super) struct Moves {
+pub(crate) struct Moves {
     /// The last vector copied of each space. By store, since an agent can get another one.
     copied: HashMap<StoreId, HashMap<SpaceId, VecRid>>,
     /// When each agent takes its next step.
@@ -40,7 +44,7 @@ impl Moves {
     /// pause between them, so that many moves take no more of the machine than one.
     fn pause(&mut self, agent: &AgentId, took: Duration, now: Instant) -> Instant {
         let after = self.last.map_or(now, |last| last.max(now));
-        let next = after + (took * PAUSE).max(MIN_PAUSE);
+        let next = after + (took * PAUSE).clamp(MIN_PAUSE, MAX_PAUSE);
         self.last = Some(next);
         self.turns.insert(agent.clone(), next);
         next
@@ -48,7 +52,7 @@ impl Moves {
 }
 
 /// A worker's step, if it is the agent's turn; returns when the next one is (`None`: the bank has one space).
-pub(super) fn turn(engine: &Engine, agent: &AgentId) -> Result<Option<Instant>, ApiError> {
+pub(crate) fn turn(engine: &Engine, agent: &AgentId) -> Result<Option<Instant>, ApiError> {
     if engine.pipeline.is_paused(agent) {
         return Ok(None);
     }
@@ -72,44 +76,47 @@ pub(super) fn step(engine: &Engine, agent: &AgentId) -> Result<bool, ApiError> {
         return Ok(false);
     };
     let spaces = store.read()?.spaces()?;
-    let same = |s: &&EmbeddingSpace| spec.matches_model(s);
-    if let Some(gone) = spaces.iter().filter(same).find(|s| s.state == SpaceState::Retiring) {
-        let gone = gone.id;
+    let gone = spaces.iter().find(|s| s.state == SpaceState::Retiring && spec.matches_model(s));
+    if let Some(gone) = gone.map(|s| s.id) {
         engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
             Ok(txn.drop_space(gone, BATCH)?)
         })?;
         return Ok(true);
     }
-    let own = spec.space_name();
-    let mut active = spaces.iter().filter(same).filter(|s| s.state == SpaceState::Active);
-    let named = |name: &str| spaces.iter().find(|s| s.state == SpaceState::Active && s.name == name).cloned();
-    let (Some(from), Some(to)) = (
-        named(&own),
-        active.find(|s| s.name != own && !s.name.ends_with(ASIDE_SUFFIX)).cloned(),
-    ) else {
+    let Some(from) = spec.find_space(&spaces, false).cloned() else {
         return Ok(false);
     };
+    let mut others = spaces.iter().filter(|s| s.id != from.id && s.is_main() && spec.matches_model(s));
+    let Some(to) = others.next().cloned() else {
+        return Ok(false);
+    };
+    let aside = |s: &EmbeddingSpace| format!("{}{ASIDE_SUFFIX}", s.name);
     let mut pairs = vec![];
-    if let Some(aside) = named(&format!("{own}{ASIDE_SUFFIX}")) {
-        let name = format!("{}{ASIDE_SUFFIX}", to.name);
-        pairs.push((aside, EmbeddingSpace { name, ..to.clone() }));
+    if let Some(asides) = spaces.iter().find(|s| s.state == SpaceState::Active && s.name == aside(&from)) {
+        let name = aside(&to);
+        pairs.push((asides.clone(), EmbeddingSpace { name, ..to.clone() }));
     }
     pairs.push((from, to));
-    let copied = engine.pipeline.moves().copied.get(&record.id).cloned().unwrap_or_default();
-    let (last, _) = engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
+    let mut copied = engine.pipeline.moves().copied.get(&record.id).cloned().unwrap_or_default();
+    let (copied, _) = engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
         for (from, to) in &pairs {
-            let mut after = copied.get(&from.id).copied().unwrap_or(VecRid(0));
             // The copies have the higher row ids. Without one the bank was emptied, and row ids started over.
-            if after > VecRid(0) {
+            if let Some(after) = copied.get(&from.id).copied() {
                 let space = txn.put_space(to)?;
                 if txn.vector_rows(space, after, 1)?.is_empty() {
-                    after = VecRid(0);
+                    copied.remove(&from.id);
                 }
             }
-            let rows = txn.vector_rows(from.id, after, BATCH)?;
-            if let Some(last) = rows.last().map(|r| r.rid) {
-                copy(txn, to, rows)?;
-                return Ok(Some((from.id, last)));
+            for pass in 1.. {
+                let after = copied.get(&from.id).copied().unwrap_or(VecRid(0));
+                let rows = txn.vector_rows(from.id, after, BATCH)?;
+                let Some(last) = rows.last().map(|r| r.rid) else {
+                    break;
+                };
+                copied.insert(from.id, last);
+                if copy(txn, to, rows)? || pass == PASS {
+                    return Ok(Some(copied));
+                }
             }
         }
         // Nothing came in since: from here on, this program finds the other space by its model.
@@ -119,8 +126,8 @@ pub(super) fn step(engine: &Engine, agent: &AgentId) -> Result<bool, ApiError> {
         Ok(None)
     })?;
     let mut moves = engine.pipeline.moves();
-    if let Some((space, last)) = last {
-        moves.copied.entry(record.id).or_default().insert(space, last);
+    if let Some(copied) = copied {
+        moves.copied.insert(record.id, copied);
     } else {
         moves.copied.remove(&record.id);
         drop(moves);
@@ -130,7 +137,8 @@ pub(super) fn step(engine: &Engine, agent: &AgentId) -> Result<bool, ApiError> {
 }
 
 /// Writes `rows` into `to`, except where it has a newer vector of the memory: a row id tells which one came later.
-fn copy(txn: &mut dyn WriteTxn, to: &EmbeddingSpace, rows: Vec<VectorRow>) -> Result<(), ApiError> {
+/// Returns whether any was written.
+fn copy(txn: &mut dyn WriteTxn, to: &EmbeddingSpace, rows: Vec<VectorRow>) -> Result<bool, ApiError> {
     let space = txn.put_space(to)?;
     let memories: Vec<MemRid> = rows.iter().map(|r| r.memory).collect();
     let have = txn.codes_of(space, &memories)?;
@@ -145,7 +153,7 @@ fn copy(txn: &mut dyn WriteTxn, to: &EmbeddingSpace, rows: Vec<VectorRow>) -> Re
         })
         .collect();
     txn.put_vectors(space, &writes)?;
-    Ok(())
+    Ok(!writes.is_empty())
 }
 
 #[cfg(test)]
@@ -160,5 +168,10 @@ mod tests {
         assert_eq!(moves.pause(&a, ms(10), now), now + ms(90));
         assert_eq!(moves.pause(&b, ms(1), now), now + ms(110), "after the other's turn");
         assert_eq!(moves.pause(&a, ms(10), now + ms(500)), now + ms(590));
+        assert_eq!(
+            moves.pause(&a, ms(60_000), now + ms(1_000)),
+            now + ms(6_000),
+            "it waited for the lane"
+        );
     }
 }

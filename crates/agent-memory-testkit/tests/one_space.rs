@@ -3,14 +3,15 @@
 //! write to a bank that has only one space.
 #![forbid(unsafe_code)]
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_memory_core::model::vectors::centred_code;
+use agent_memory_core::pipeline::encode::Added;
 use agent_memory_core::pipeline::PipelineControl;
 use agent_memory_core::ports::*;
-use agent_memory_core::runtime::codes::Knn;
+use agent_memory_core::runtime::codes::{Codes, Knn, VectorQuery};
 use agent_memory_core::runtime::workers::PipelinePool;
 use agent_memory_core::storage::*;
 use agent_memory_core::{Caller, Engine, EngineConfig};
@@ -92,7 +93,9 @@ fn open(dir: &TempDir, embedder: &Arc<FakeEmbedder>) -> Arc<Engine> {
     let config = agent_memory_store_sqlite::SqliteConfig::new(dir.path.clone());
     let backend = Arc::new(agent_memory_store_sqlite::SqliteBackend::open(config).unwrap());
     let clock = Arc::new(VirtualClock::new(T0));
-    let engine = Engine::open(EngineConfig::default(), backend, clock, Arc::new(SeqIds::new(100))).with_embedder(embedder.clone());
+    static OPENED: AtomicU64 = AtomicU64::new(1);
+    let ids = Arc::new(SeqIds::new(OPENED.fetch_add(1, Ordering::SeqCst)));
+    let engine = Engine::open(EngineConfig::default(), backend, clock, ids).with_embedder(embedder.clone());
     engine.set_recall_generators(agent_memory_core::read::recall::Generators {
         lexical: false,
         vector: true,
@@ -235,20 +238,41 @@ fn what_an_older_program_saved_is_found_by_meaning_and_ends_in_one_space() {
     }
 }
 
+/// One step in each process: what is there already is passed at once, so even a server that is often stopped gets on.
 #[test]
-fn moving_to_one_space_goes_on_after_a_restart_and_hides_nothing_meanwhile() {
-    let mut f = TwoCentres::new(&notes(0, 300), &notes(300, 302));
-    for _ in 0..8 {
-        assert_eq!(f.found("bravo299 charlie299"), notes(299, 300)[0]);
-        if f.spaces().len() == 1 {
-            break;
-        }
-        agent_memory_core::pipeline::run_round(&f.engine, &"agt".to_string(), true).unwrap();
+fn each_restart_gets_on_with_the_move_and_hides_nothing_meanwhile() {
+    let mut f = TwoCentres::new(&notes(0, 700), &notes(700, 702));
+    let (agent, own) = ("agt".to_string(), f.newer.space().space_name());
+    let (mut steps, mut emptied) = (0, 0);
+    while f.spaces().len() > 1 {
+        steps += 1;
+        assert!(steps < 20, "stuck: {:?}", f.spaces());
+        assert!(agent_memory_core::pipeline::run_round(&f.engine, &agent, true).unwrap() > 0);
         f.reopen();
+        for i in [0, 650, 699] {
+            assert_eq!(f.found(&format!("bravo{i} charlie{i}")), notes(i, i + 1)[0], "after step {steps}");
+        }
+        let spaces = f.engine.store("agt").unwrap().unwrap().read().unwrap().spaces().unwrap();
+        if spaces.iter().any(|s| s.name == own && s.state == SpaceState::Retiring) {
+            emptied += 1;
+            assert_eq!(f.found("bravo701 charlie701"), notes(701, 702)[0], "from the switch on");
+        }
     }
+    assert!(
+        steps >= 8 && emptied >= 1,
+        "{steps} steps, {emptied} with the first space half empty"
+    );
+}
+
+/// Should the built-in centre change once more, a bank can have two spaces and neither is the program's own.
+#[test]
+fn a_program_with_a_third_centre_ends_in_one_space_too() {
+    let mut f = TwoCentres::new(&notes(0, 5), &notes(5, 7));
+    f.newer = FakeEmbedder::with_center(0.2);
+    f.reopen();
     f.settle();
-    assert_eq!(f.spaces(), [f.older.space().space_name()]);
-    for i in [0, 150, 299, 301] {
+    assert_eq!(f.spaces().len(), 1);
+    for i in [0, 4, 6] {
         assert_eq!(f.found(&format!("bravo{i} charlie{i}")), notes(i, i + 1)[0]);
     }
 }
@@ -347,4 +371,72 @@ fn a_worker_moves_step_by_step_with_pauses() {
     assert!(pool.rounds() < 40, "a pause costs no rounds: {}", pool.rounds());
     pool.stop();
     assert_eq!(f.found("bravo601 charlie601"), notes(601, 602)[0]);
+}
+
+/// A fault in the move is reported and holds up no job; the move goes on once it is gone.
+#[test]
+fn a_fault_in_the_move_holds_up_no_job() {
+    let f = TwoCentres::new(&notes(0, 40), &notes(40, 42));
+    f.save(&notes(100, 170));
+    let file = std::fs::read_dir(f.dir.path.join("agents")).unwrap().next().unwrap().unwrap();
+    let other = rusqlite::Connection::open(file.path().join("memory.db")).unwrap();
+    let to = f.older.space().space_name();
+    let sql = format!(
+        "CREATE TRIGGER fault BEFORE INSERT ON memory_vectors
+           WHEN new.space_id = (SELECT id FROM embedding_spaces WHERE name = '{to}') BEGIN SELECT RAISE(ABORT, 'fault'); END"
+    );
+    other.execute_batch(&sql).unwrap();
+    let faults = Arc::new(AtomicUsize::new(0));
+    let seen = faults.clone();
+    let pool = PipelinePool::start(f.engine.clone(), 1, move |_, _| {
+        seen.fetch_add(1, Ordering::SeqCst);
+    });
+    pool.first_touch("agt");
+    assert!(pool.idle(Duration::from_secs(30)));
+    assert!(faults.load(Ordering::SeqCst) > 0 && pool.failing() && f.spaces().len() == 2);
+    assert_eq!(
+        f.found("bravo169 charlie169"),
+        notes(169, 170)[0],
+        "the last of three batches of jobs"
+    );
+    other.execute_batch("DROP TRIGGER fault").unwrap();
+    pool.notify("agt");
+    let start = Instant::now();
+    while f.spaces().len() > 1 {
+        assert!(start.elapsed() < Duration::from_secs(60), "not finished: {:?}", f.spaces());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    pool.stop();
+    assert_eq!(f.found("bravo41 charlie41"), notes(41, 42)[0]);
+}
+
+/// A search may read the index of a space in a snapshot from before the last vectors.
+#[test]
+fn a_vector_that_comes_while_the_index_is_read_is_found() {
+    let f = TwoCentres::new(&notes(0, 3), &[]);
+    let (codes, agent) = (Codes::default(), "agt".to_string());
+    let store = f.engine.store("agt").unwrap().unwrap();
+    let before = store.read().unwrap();
+    f.save(&notes(3, 4));
+    let mut txn = store.write(WriteOpts::default()).unwrap();
+    f.encode(&f.newer, txn.as_mut(), &notes(3, 4)[0], &notes(3, 4)[0]);
+    txn.commit().unwrap();
+    let now = store.read().unwrap();
+    let space = now.spaces().unwrap().remove(0);
+    let memory = now.by_text_hash(agent_memory_core::text::text_hash(&notes(3, 4)[0])).unwrap()[0];
+    let row = now.codes_of(space.id, &[memory]).unwrap().remove(0).1;
+    let name = space.name.clone();
+    codes.added(&agent, &[Added { space: name, memory, row }]);
+    let vector = f.newer.embed(Purpose::Query, &[&notes(3, 4)[0]]).unwrap().remove(0);
+    let filter = MemoryFilter::current(T0);
+    let query = VectorQuery {
+        space: &space.name,
+        vector: &vector,
+        k: 1,
+        filter: &filter,
+        deep: true,
+        max_candidates: 0,
+    };
+    assert_ne!(codes.search(&agent, before.as_ref(), &query).unwrap().unwrap()[0].0, memory);
+    assert_eq!(codes.search(&agent, now.as_ref(), &query).unwrap().unwrap()[0].0, memory);
 }

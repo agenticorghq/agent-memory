@@ -75,11 +75,11 @@ pub fn put_vectors(c: &Connection, space: SpaceId, rows: &[VectorWrite]) -> Resu
 /// space goes too, with the copy of its codes beside the store.
 pub fn drop_space(c: &Connection, space: SpaceId, max: u32) -> Result<bool, StoreError> {
     let e = |x| err("drop_space", x);
-    c.execute(
-        "UPDATE embedding_spaces SET state = 'retiring' WHERE id = ? AND state <> 'retiring'",
-        [space],
-    )
-    .map_err(e)?;
+    let sql = "UPDATE embedding_spaces SET state = 'retiring' WHERE id = ? AND state <> 'retiring'";
+    if c.execute(sql, [space]).map_err(e)? > 0 {
+        // First of all, so that the deletes log nothing.
+        crate::code_snapshot::remove(c, space)?;
+    }
     c.prepare_cached("DELETE FROM memory_vectors WHERE rid IN (SELECT rid FROM memory_vectors WHERE space_id = ? LIMIT ?)")
         .and_then(|mut st| st.execute(params![space, i64::from(max)]))
         .map_err(e)?;

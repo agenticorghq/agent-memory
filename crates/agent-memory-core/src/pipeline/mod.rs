@@ -23,12 +23,11 @@ mod partial;
 pub mod rem;
 pub mod replay;
 mod restate;
-mod spaces;
+pub(crate) mod spaces;
 mod word_order;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
 
 #[cfg(feature = "testkit")]
 pub use control::PipelineControl;
@@ -146,12 +145,9 @@ enum Round {
     Worker,
 }
 
-/// Inline engine calls and explicit drain barriers must never pay for passive I/O. Also returns when the agent needs
-/// another round, whether or not anybody asks for it.
-pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<(u64, Option<Instant>), ApiError> {
-    let ran = round(engine, agent, Round::Worker)?;
-    // Last, so that a fault in it holds up no job.
-    Ok((ran, spaces::turn(engine, agent)?))
+/// Inline engine calls and explicit drain barriers must never pay for passive I/O.
+pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<u64, ApiError> {
+    round(engine, agent, Round::Worker)
 }
 
 fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError> {
