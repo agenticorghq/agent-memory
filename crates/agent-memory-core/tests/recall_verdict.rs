@@ -391,11 +391,7 @@ fn what_was_said_around_the_answer_stands_below_it() {
     let out = bank.ask(QUESTION);
     assert!(out.evidence.len() > 2, "{}", out.text);
     assert!(out.evidence[0].text.contains("closes"), "{}", out.text);
-    assert!(
-        out.evidence[0].framing.first().is_some_and(|f| f.text.contains("guard")),
-        "{}",
-        out.text
-    );
+    assert!(out.evidence[0].framing.iter().any(|f| f.text.contains("guard")), "{}", out.text);
 }
 
 /// The question was asked before. The reply comes with it unless the budget is tiny, and is named if the search found it.

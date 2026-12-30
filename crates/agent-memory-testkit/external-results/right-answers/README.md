@@ -7,25 +7,56 @@ after a language model has read what memory returned. This page measures that fo
 
 - **With a large recall we are level with the best published results on LongMemEval:** 97 % right when our test program arranges it as the test does, with dates and with the assistant's replies (best published: 90 to 97). 93 % come from what memory held, and the rest from replies that the program adds. On BEAM it is 72 and 70 of 100
   (the two numbers are two graders). On ten of the 20 chats the same reader also got the whole chat: 73 and 72, against 71 and 69 with memory. On Memora 59 and 57 (the best measured there: 50, with an older reader).
-- **What an agent gets that asks for nothing in particular is not:** 71 and 70 %, 58 and 56, 46 and 46. A large recall gives 10 to 14 points more on each of the three tests. The answers are in memory, but not in the 1,000 tokens that come back.
-- **A memory doesn't say when it was told, and on LongMemEval that costs 9 to 13 points.** With only the texts of the memories, even a large recall gives 82 and 80 % instead of 97. With the day before each memory it is 93: of 40 questions about times all 40 are right, instead of 24 or 22.
+- **What an agent gets that asks for nothing in particular is not:** 77 and 77 % on LongMemEval, 58 and 56 on BEAM, 46 and 46 on Memora. A large recall gives 11 to 14 points more on each of the three tests. The answers are in memory, but not in the 1,000 tokens that come back.
+- **[Since then](#since-then-the-day-in-the-text-and-a-second-recall) an agent is told when to ask once more, and gets most of that:** 88 and 89 % on LongMemEval, 75 and 73 on ten chats of BEAM, 58 and 61 on Memora, for less text than a large recall. The default is as long and as fast as before.
+- **Corrected on 30 December:** this page said that a memory doesn't say when it was told, and gave 71 and 70 % for the default on LongMemEval. That holds for facts, preferences and lessons. But the messages of LongMemEval are saved as events, and the text of a recall always had the day of an event in front. Our script had left it out. Now every memory has it.
 - **On BEAM four makers publish more than we get** (73 to 92), with other readers and graders. Nobody has measured all of us in one setup, so an order of the best can't be given.
 - What comes next is [ranked below](#what-is-left-in-the-order-in-which-a-long-lived-agent-would-notice-it).
 
 No text of BEAM or LongMemEval is on this page, in the scripts or in the tables of grades, and nothing was trained on any of the three tests.
 
+## Since then: the day in the text, and a second recall
+
+Two changes, measured with the same questions, readers and graders, and all grades of a test given in one mixture. Two numbers are the two graders again, Haiku and Sonnet.
+
+| Test | Default, text of `3342611` | Default, new text | **New text, and the agent may ask once more** | Large (200 memories, 32,000 tokens) |
+| --- | ---: | ---: | ---: | ---: |
+| LongMemEval, 150 questions | 77.3, 77.3 | 76.7, 76.0 | **88.0, 88.7** | 91.3, 90.7 |
+| BEAM 100K, chats 1 to 10, 200 questions | 60.8, 58.2 | 59.6, 58.9 | **75.4, 72.6** | 72.7, 73.0 |
+| Memora weekly, 150 questions | 46.6, 45.4 | 45.0, 45.1 | **57.9, 60.6** | 58.2, 59.0 |
+| Tokens per question, on the three tests | 766, 758, 777 | 755, 751, 773 | 1,790, 3,450, 5,340 on average | 13,600, 8,500, 7,500 |
+| Questions for which the agent asked again | | | 58 of 150, 136 of 200, 145 of 150 | |
+
+**The day in front of every memory.** `- m-1a2b3c4d5e Mar 11: Walked 6,200 steps today.` It takes 2 tokens, or 4 when it is of another year. Before, an event had the day and the distance to today, a relation "since", and a fact, a preference or a lesson nothing. An excerpt of a conversation has the short day too, and no longer the 12
+tokens that told how to read on. So the same 1,000 tokens hold about as many memories as before, and each says when it was told. **That made no difference in right answers that can be measured,** neither for better nor for worse: between 1.6 points less and 0.7 more. On LongMemEval the day was there all along, and on BEAM and Memora our earlier trial had shown a gain
+only for a large recall. We take it because "Walked 6,200 steps today" is of no use without a day, and it is free.
+
+**A second recall when the first isn't enough.** The description of the tool told agents to ask for up to 200 memories and 12,000 tokens "to count, add up or order events". Now it says `k` 100 and `max_tokens` 6,000, and adds "or when what came back is not enough". The readers saw the text of the first recall and this description, and could ask once more or answer.
+
+- The gain over the default is 11.3 and 12.7 points on LongMemEval, 13 to 16 on BEAM and Memora. To a large recall for every question 2 to 3 points are left on LongMemEval, and none on the other two.
+- **Agents judge well when to ask.** The 92 questions of LongMemEval that they answered at once were right in 99 % of the cases, and the 64 of BEAM would have gained 3 to 5 points from a large recall. On Memora they ask nearly always, since its questions want lists and sums.
+- 100 memories and 6,000 tokens do as well as 200 and 12,000: 2.2 and 0.3 points more on BEAM, 0.7 less and 0.3 more on Memora, nothing of which can be told from chance, for 3,977 instead of 6,002 tokens and 4,721 instead of 7,769.
+- **What doesn't help: a larger `k` alone.** With 50 instead of 20 memories the same 1,000 tokens hold the same. A default of 2,000 tokens brings 10 points more of what the answers need on BEAM and 9 on Memora, but every question pays for it, also those whose answer is there already.
+- The second recall skips the answer check, so it says `NOT CHECKED` and returns everything that is related. Of 20 BEAM questions that can't be answered, 19 were asked again, and the answers scored 78 and 75, as with the default (82 and 82, one question less). With 20 questions a loss of up to 20 points could stay hidden.
+- What an agent said itself on LongMemEval is still missing (18 and 24 % of 17), since the test program saves only the messages of the user.
+
+**Limits.** The readers were told in their instructions that they may ask once more, and what it costs. Another model or a busy agent may ask less often. For BEAM and Memora the description had "To count, add up or order events", and for LongMemEval the final words, "To count, list, add up or order things". On LongMemEval both gave the same (87, 87 and 88, 89). The answers on BEAM and
+Memora were read when excerpts still had the full date. The large recall of LongMemEval has the day in front of each memory and all of its text, and the text of a recall cuts a memory after 400 bytes. All grades are in [`asked-again.tsv`](asked-again.tsv).
+
+The rest of this page is as measured before, at `3342611`.
+
 ## Results
 
 | Test | Questions | Default recall | Large recall | Large, with the day before each memory | The same reader with everything |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| LongMemEval-S, right answers | 150 of 500 | 70.7, 70.0 (62 to 77) | 82.0, 80.0 (73 to 87) | **92.7, 92.7** (87 to 96) | not run |
+| LongMemEval-S, right answers | 150 of 500 | 77.3, 77.3 (70 to 83). Without the day: 70.7, 70.0 | not read. Without the day: 82.0, 80.0 (73 to 87) | **92.7, 92.7** (87 to 96) | not run |
 | BEAM 100K, mean grade | 400, all of this length | 58.4, 56.4 (52 to 62) | **72.2, 69.9** (66 to 75) | 72.4, 70.7 (67 to 76) | 72.7, 72.1 on 200 of them. Large recall on the same 200: 70.5, 68.5 |
 | Memora weekly, FAMA | 150, all of the week | 46.4, 45.6 | 58.9, 57.1 | **60.7, 61.3** | not run |
 
 Two numbers are the two graders, Claude Haiku 5.5 and then Claude Sonnet 5.6. Claude Sonnet 5.6 read what memory returned and wrote the answers. Intervals are 95 %, over the questions alone.
 
 "Default" is what an agent gets that asks for nothing in particular: up to 20 memories and 1,000 tokens, in fact about 700 on LongMemEval and 800 on the others (medians). "Large" asks for up to 200 memories and 32,000 tokens, and gets 7,400 on Memora, 8,400 on BEAM and
-13,000 on LongMemEval. Tokens on this page are counted as four characters each. **The day before each memory is a trial:** we put it into the prompts afterwards. Memory knows it, and its text doesn't show it.
+13,000 on LongMemEval. Tokens on this page are counted as four characters each. **The day before each memory was a trial:** we put it into the prompts afterwards. For facts, preferences and lessons the text of a recall didn't show it then. For events it did, and that is what LongMemEval saves.
 
 ### LongMemEval
 
@@ -33,19 +64,20 @@ Two numbers are the two graders, Claude Haiku 5.5 and then Claude Sonnet 5.6. Cl
 Each message of the user is saved as a memory of its own. Nothing is learned in the background, unlike on BEAM and Memora: that would take days of processor time for 500 histories. The conversations themselves aren't captured either.
 An agent whose conversations are captured also gets excerpts of them, which do carry a date.
 
-The same recalls were read in three ways:
+The same recalls were read in several ways:
 
 | What the reader got | Default | Large |
 | --- | ---: | ---: |
-| **the texts of the memories, in the order of the recall** | **106, 105 (71, 70 %)** | **123, 120 (82, 80 %)** |
+| **the text of the recall itself** | **116, 116 (77 %)** | not read |
+| only the words of the memories, in the order of the recall | 106, 105 (71, 70 %) | 123, 120 (82, 80 %) |
 | the same, with the day before each | 119, 120 (79, 80 %) | 139, 139 (93 %) |
 | arranged by our test program as the test does: by conversation and date, with the assistant's reply next to the best messages | 123, 123 (82 %) | 145, 145 (97 %) |
 | the same, Haiku 5.5 reads, first 80 questions | | 70, 69 of 80 (87 %). Sonnet: 76 of the same 80 |
 
-The first row is what an agent reads, but for the reference before each memory and the last line, which says whether memory answers. The day brings 8.7 points (4.0 to 14.0) or 10.0 (5.3 to 15.3) with the default, and 10.7 (6.0 to 16.0) or 12.7 (7.3 to 18.0) with a large recall.
-The third row is the one to compare with published numbers, since the test's own prompt for the reader names the date of each conversation. It adds the reply to the best 3 messages, or to the best 10 if the question asks what the assistant said, and in the large recall packs all into 12,000 tokens.
+The second row leaves out more than an agent would miss: the text of a recall has the day of each event in front, and a reference, and its last line says whether memory answers. **Read as it is, the default gives 116 and 116 (77 %)**, close to the third. It also cuts a memory after 400 bytes. The day brings 8.7 points (4.0 to 14.0) or 10.0 (5.3 to 15.3) with the default, and 10.7 (6.0 to 16.0) or 12.7 (7.3 to 18.0) with a large recall.
+The fourth row is the one to compare with published numbers, since the test's own prompt for the reader names the date of each conversation. It adds the reply to the best 3 messages, or to the best 10 if the question asks what the assistant said, and in the large recall packs all into 12,000 tokens.
 
-| Kind | Questions | Large, texts alone | Large, with the day | Large, arranged | Default, texts alone |
+| Kind | Questions | Large, only the words | Large, with the day | Large, arranged | Default, only the words |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | times | 40 | 24, 22 | 40, 40 | 40, 40 | 21, 21 |
 | what the assistant said | 17 | 6, 5 | 6, 6 | 12, 13 | 5, 4 |
@@ -138,8 +170,9 @@ Read on 30 December 2026. **Nearly every number is the maker's own run**, with a
 | ours, large, only the day added, 150 questions | 92.7 (87.3 to 95.9) | 13,600 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | this page |
 | ours, large, arranged, 80 questions | 86 to 88 (77 to 93) | 12,000 | Claude Haiku 5.5 | Haiku 5.5, Sonnet 5.6 | this page |
 | ours, default, arranged, 150 questions | 82.0 (75 to 87) | 2,500 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | this page |
-| **ours, large, the texts alone, 150 questions** | **80 to 82** (73 to 87) | 13,000 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | this page |
-| **ours, default, the texts alone, 150 questions** | **70 to 71** (62 to 77) | 700 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | this page |
+| ours, large, without the day, 150 questions | 80 to 82 (73 to 87) | 13,000 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | this page |
+| **ours, default, and the agent may ask once more, 150 questions** | **88 to 89** (82 to 93) | 1,800 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | [above](#since-then-the-day-in-the-text-and-a-second-recall) |
+| **ours, default, 150 questions** | **77** (70 to 83) | 770 | Claude Sonnet 5.6 | Haiku 5.5, Sonnet 5.6 | this page |
 
 The 2,500 tokens of "default, arranged" are the messages that the recall returned and the replies that the test program puts next to the best of them. An agent would ask for those with `get --around`. How much the others' programs add to what their memory returns isn't told. The last run of
 ours with the official grader was [round 48](../longmemeval/round48/README.md): 88.6 % with gpt-5.4-mini and 85.0 % with GPT-4o, on the memory of 12 December, arranged in the same way.
@@ -171,8 +204,8 @@ Claude Sonnet as the grader gave the lowest number in Mastra's own test, 11 poin
 | Mem0 | 71.0 | 50.5 | 1,800 and 1,400 |
 | Letta | 54.6 | 51.5 | 3,100 and 4,700 |
 | The whole text, no memory | 51.0 | 50.8 | 127,000 and 117,000 |
-| **ours, default, another reader and other graders** | **82** arranged, 70 to 71 the texts alone | **59 to 63** | 2,500 or 700, and 800 |
-| **ours, large, another reader and other graders** | **97** arranged, 80 to 82 the texts alone | **77 to 82** | 12,000 or 13,000, and 8,400 |
+| **ours, default, another reader and other graders** | **82** arranged, 77 as it is | **59 to 63** | 2,500 or 770, and 800 |
+| **ours, large, another reader and other graders** | **97** arranged, 93 with the day | **77 to 82** | 12,000 or 13,000, and 8,400 |
 | ours, the whole chat, 10 chats | | 78 | |
 
 Their reader was gpt-5.6-luna without any reasoning, their grader GPT-4o-mini. Ours is an agent that can think before it answers. Theirs got 51 % from the whole chat, ours 78 % counted the same way, on ten chats that are nearly the shortest. So a good part of our lead there is the reader. They gave each system 10 memories, and our large recall brings up to 200. What can be said: with the same reader, our large recall on BEAM comes within 2 to 4 points of the whole chat, on those ten.
@@ -225,8 +258,7 @@ The reader and the graders are of one family. That could favour the answers. The
 
 **Behind:**
 
-- **What an agent gets that asks for nothing in particular.** 70 instead of 81 % on LongMemEval, 57 instead of 71 on BEAM, 46 instead of 58 on Memora, where that is less than LangMem's 50. It is also little text: 700 to 800 tokens. The others in the tables above use 1,400 on BEAM and 1,800 on LongMemEval at least, and mostly 4,000 to 40,000. With as little as 500 to 1,600 tokens each, [this list](https://evermind.ai/blogs/top-ai-memory-systems-benchmarked-in-2026) has 38 to 78 % on LongMemEval for four systems, without naming the reader, so there our 70 is in the upper half.
-- **What an agent reads of a memory.** 80 to 82 % with the texts alone, although 97 % is possible with the same recall. Our own test program hid that so far, since it put the dates back.
+- **What an agent gets that asks for nothing in particular.** 77 instead of 91 % on LongMemEval, 57 instead of 71 on BEAM, 46 instead of 58 on Memora, where that is less than LangMem's 50. It is also little text: 700 to 800 tokens. The others in the tables above use 1,400 on BEAM and 1,800 on LongMemEval at least, and mostly 4,000 to 40,000. With as little as 500 to 1,600 tokens each, [this list](https://evermind.ai/blogs/top-ai-memory-systems-benchmarked-in-2026) has 38 to 78 % on LongMemEval for four systems, without naming the reader, so there our 77 is near the top. An agent that asks once more gets [most of the rest](#since-then-the-day-in-the-text-and-a-second-recall).
 - **BEAM, against the makers' own numbers:** 70 to 72 is below the 73 to 92 that four makers publish, with other readers and other graders. How much of that is the memory can't be told from here.
 - **Outdated facts:** the best on "remembering" in Memora have 71 and 72. We need up to 200 memories for 70 and have 59 with 50, and it is the penalty for outdated facts that costs us most.
 
@@ -234,10 +266,8 @@ The reader and the graders are of one family. That could favour the answers. The
 
 ## What is left, in the order in which a long-lived agent would notice it
 
-1. **A default recall is too small, and doesn't say that there is more.** It costs 10 to 14 points on each of the three tests. The answers are in memory: with 100 memories and 7,000 tokens 98 % of the LongMemEval questions have all their evidence, with 1,000 tokens
-   80 %. On BEAM summaries (23 against 52), instructions to follow (47 against 83) and questions over several sessions (45 against 61) suffer most. On Memora 50 memories and 2,000 tokens bring most of the gain. What to try: a larger default, or a last line such as "40 more memories are related, ask with k = 100". A larger default costs each caller tokens on each question.
-2. **A memory doesn't say when it was told.** This is the cheapest of all to change: about 3 tokens for each memory. With the day in front 40 of 40 questions about times are right on LongMemEval with a large recall, instead of 24 or 22, and 33 instead of 21 with the default. The gain is 9 to 13 points there, 2 to 4 on Memora with a large recall, and nothing measurable on BEAM (on the chats whose readers had mixed questions it was rather a loss of 3 points), where excerpts with a date
-   come back too. It may not be free: on BEAM the questions that memory can't answer lose 9 or 10 points. With 40 of them that may partly be chance, so watch for wrong answers in the blind sets.
+1. **A default recall is small.** It cost 11 to 14 points on each of the three tests. The answers are in memory: with 100 memories and 7,000 tokens 98 % of the LongMemEval questions have all their evidence, with 1,000 tokens 80 %. **[Mostly closed](#since-then-the-day-in-the-text-and-a-second-recall):** an agent is told when to ask once more. What is left is the price, one more call and 2,700 to 4,700 tokens for those questions.
+2. **A memory didn't say when it was told.** [Closed](#since-then-the-day-in-the-text-and-a-second-recall), at no cost. It mattered less than this page said at first.
 3. **Finished tasks and replaced values are still told as if they held.** In the answers to "remembering" questions on Memora 42 to 49 % of what should be left out is there, and 57 to 61 % over all questions. The newer fact mostly comes back too, but nothing connects the two. Over years this grows: [after a simulated year](../../../../docs/plans/v2.2-facts-that-change-again.md) 47 of 114 changed facts keep an old value.
 4. **Nothing comes back though memory knows it.** For 20 of the 360 BEAM questions with an answer the answer check returns nothing, and 15 of them are over several sessions or summaries. A reader gets 0 points there, and about 60 with a large recall. An agent takes it for "I was never told".
 5. **What the assistant itself said** is found for 5 or 6 of 17 questions when only the user's messages are saved. An agent whose conversations are captured has the replies in memory. How often they come back wasn't measured here.
@@ -259,15 +289,16 @@ instructions next to it, for those who [answer](../../../../tools/public-tests/a
    AGENT_MEMORY_WEIGHT_QUANT=bf16 agent-memory-bench longmemeval --data $LME/data --backend memory --model $AGENT_MEMORY_MODEL_DIR \
      --verifier $AGENT_MEMORY_VERIFIER_DIR --no-aside-keys --k 20 --max-tokens 1000 \
      --only "$(paste -sd, $RA_WORK/ids)" --out $RA_WORK/k20
-   python3 tools/public-tests/answers/right_answers.py prompts lme RUN $RA_WORK/k20/rankings_hybrid_turn.jsonl $RA_WORK/ids plain
+   python3 tools/public-tests/answers/right_answers.py prompts lme RUN $RA_WORK/k20/rankings_hybrid_turn.jsonl $RA_WORK/ids text
    ```
 
-   The first line has the embedder run with the weights with which the stored vectors of the test were made. `dated` instead of `plain` puts the day before each message, and without either the test program arranges them as described above.
+   The first line has the embedder run with the weights with which the stored vectors of the test were made. `text` is the text of the recall, as an agent reads it. `plain` gives only the words of the messages, `dated` puts the day before each, and without any of these the test program arranges them as described above.
 3. `dated RUN NEW STORES NAME` is the trial with the day before each memory, for BEAM and Memora.
+   `again RUN LARGE` prepares the second recall: the readers of `RUN` get [other instructions](../../../../tools/public-tests/answers/reader-again.md), and what `LARGE` returned when they ask for it. `asked/RUN` has a file for each question that was asked again.
 4. `tasks RUN 20` says which reader gets which prompts, in a mixed order. Each reader is a fresh agent. For the whole chats `whole` writes them, and one agent reads one chat.
 5. `rules TEST > rules.md` gives the test's own rules for the graders. `judge TAG SEED 12 RUN...` mixes the answers, without saying where they are from. Put the runs that are to be compared into one call.
 6. `score TAG GRADER`. It names the items that a grader left out. One of ours skipped 68 without a word.
 
-All points that the two graders gave are in [`beam.tsv`](beam.tsv), [`memora.tsv`](memora.tsv) and [`longmemeval.tsv`](longmemeval.tsv), one line for each question (H is Haiku, S is Sonnet), without any text of the tests. The number of a question is that of the script: chat or person, then its place.
+All points that the two graders gave are in [`beam.tsv`](beam.tsv), [`memora.tsv`](memora.tsv), [`longmemeval.tsv`](longmemeval.tsv) and [`asked-again.tsv`](asked-again.tsv), one line for each question (H is Haiku, S is Sonnet), without any text of the tests. The number of a question is that of the script: chat or person, then its place.
 
 Graders repeat well: the same 280 BEAM answers graded a second time, by new graders, gave means that differ by 0.1 and 0.4 points, and the same 300 of LongMemEval counts that differ by 1 or 2 of 150. On Memora it is less even: the same three sets of 150 answers gave means that differ by 0.9 to 1.2 points with Haiku and 1.4 to 3.3 with Sonnet. Two runs of readers were not compared here. In [round 52](../longmemeval/round52/README.md) they differed by 1 or 2 of 118.

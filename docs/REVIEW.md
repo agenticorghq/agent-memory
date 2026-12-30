@@ -1,7 +1,7 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 75](#round-75-2026-12-30-many-clients-on-one-large-memory) (calls wait in line, and goals for what a server may cost), comes first. Round 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+[round 76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), comes first. Rounds 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
 an agent finds its own fixes again) are next. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
@@ -151,6 +151,14 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 76 (2026-12-30): the day of every memory, and a second recall
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-166 | **In the text of a recall every memory has its day in front, in the shortest form that reads as a date, and an agent is told to ask once more when what came back is not enough.** `Nov 24:`, or `Nov 24, 2025:` if that is not the year of the recall's time, is 2 to 4 tokens. It is `valid_from`. Before, an event had its day and the distance to today, a claim "since", and a fact, a preference or a lesson nothing (this replaces the relative dates of AM-ADR-92; `newest of N` stays). Excerpts have the short day and the number of the message (`e-… #7`), without the hint how to read on, so the same tokens hold about as many memories as before. Right answers did not change by that ([numbers](../crates/agent-memory-testkit/external-results/right-answers/README.md#since-then-the-day-in-the-text-and-a-second-recall)). What changes them is the second recall: the tool descriptions, the primer and the skill now say `k` 100 with 6,000 tokens instead of 200 with 12,000, for lists and sums and **whenever the first one is not enough**. With that readers go from 76 to 88 % on LongMemEval, from 59 to 74 on BEAM and from 45 to 59 on Memora, level with a large recall for every question but for 2 to 3 points on LongMemEval, and only questions that need it pay. The default stays at 20 memories and 1,000 tokens. |
+
+Rejected: a larger default `k` (at 1,000 tokens the tokens bind, and nothing changes), a larger default `max_tokens` (each question pays for it, also those that are answered already), 200 memories and 12,000 tokens as the second step (no better, for half as many tokens again), a last line that counts what was left out (not tried, since agents ask again without it), and shorter refs (they are what `get`, `revise` and `forget` take).
 
 ## Round 75 (2026-12-30): many clients on one large memory
 

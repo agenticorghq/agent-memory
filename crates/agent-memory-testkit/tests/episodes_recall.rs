@@ -313,9 +313,8 @@ fn a_persons_words_are_found_through_their_episode_and_packed_as_evidence() {
             "{kind:?}: at most 300 bytes around the match"
         );
         let text = r["data"]["text"].as_str().unwrap();
-        let (_, excerpts) = text.split_once("EVIDENCE\n").unwrap();
-        assert!(excerpts.starts_with("- e-"), "{kind:?}: {text}");
-        assert!(excerpts.contains(" Mar 1"), "{kind:?}: the episode's date is on the line: {text}");
+        let line = text.split_once("EVIDENCE\n- e-").map(|(_, l)| l).unwrap_or_default();
+        assert!(line.contains(" Mar 1"), "{kind:?}: the episode's date is on the line: {text}");
         // E is not fused: the memory list holds only memories.
         assert_eq!(r["data"]["memories"].as_array().unwrap().len(), 1, "{kind:?}");
         // include.episodes = false leaves it out.
