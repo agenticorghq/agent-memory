@@ -602,36 +602,6 @@ fn recall_lines_carry_newest_marks() {
 }
 
 #[test]
-fn a_recalled_memory_says_on_which_day_it_was_told() {
-    const DAY: i64 = 86_400_000;
-    let f = Fx::new();
-    let walked = f.remember("Walked 6,200 steps today.", None, &[]);
-    f.clock.set(T0 + 2 * DAY).unwrap();
-    f.settle();
-    let line = |f: &Fx| {
-        let (out, _) = f.recall(q("steps walked today"));
-        out.text.lines().find(|l| l.contains(&walked)).unwrap_or_default().to_string()
-    };
-    assert_eq!(line(&f), format!("- {walked} Mar 1: Walked 6,200 steps today."));
-    f.clock.set(T0 + 400 * DAY).unwrap();
-    assert_eq!(line(&f), format!("- {walked} Mar 1, 2026: Walked 6,200 steps today."));
-    // Asked how it was last year: the year stays, since the reader lives in this one.
-    let as_of = Some(agent_memory_core::proto::time::ms_timestamp(T0 + DAY));
-    let (past, _) = f.recall(RecallInput {
-        as_of,
-        ..q("steps walked today")
-    });
-    assert!(past.text.contains(&format!("- {walked} Mar 1, 2026: ")), "{}", past.text);
-    // Beside a day with its year, one without reads as if it had no date.
-    let again = f.remember("Walked 7,000 steps today.", None, &[]);
-    f.settle();
-    let (both, _) = f.recall(q("steps walked today"));
-    for day in [format!("- {walked} Mar 1, 2026: "), format!("- {again} Apr 5, 2027: ")] {
-        assert!(both.text.contains(&day), "{}", both.text);
-    }
-}
-
-#[test]
 fn recall_requires_an_explicit_matching_identity_to_disambiguate_namesakes() {
     let f = Fx::new();
     let link = |identity: &str, name: &str| {

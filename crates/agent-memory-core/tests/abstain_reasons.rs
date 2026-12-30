@@ -440,3 +440,72 @@ fn an_answer_comes_first_and_related_memories_follow() {
     // Room for a short memory but not for the answer: nothing is shown.
     assert_eq!(texts(None, Some(80)), Vec::<String>::new());
 }
+
+/// What else a bank knows decides alike whether a word is missing, whether or not Elena was forgotten in it.
+#[test]
+fn a_forgotten_person_changes_nothing_about_the_words_of_others() {
+    let elena: Vec<String> = (1..=6).map(|n| format!("Elena Vance went to the cellar {n} times.")).collect();
+    let elena: Vec<(&str, &[&str])> = elena.iter().map(|t| (t.as_str(), &["Elena Vance"] as &[&str])).collect();
+    let bank = |others: &[(&str, &[&str])]| {
+        let bank = Bank::new(others);
+        // Out of date, but its words were heard.
+        let day = |n: i64| Some(agent_memory_core::proto::time::ms_timestamp(1_760_000_000_000 - n * 86_400_000));
+        let door = RememberInput {
+            kind: Some(MemoryKind::Fact as i32),
+            text: "The cellar door sticks.".into(),
+            valid_from: day(30),
+            valid_to: day(1),
+            ..Default::default()
+        };
+        call(&bank.engine, &bank.agent, "Remember", door);
+        // Two people of one name: a question about "Sam Lee" says nothing, since it can mean either.
+        for (identity, text) in [
+            ("people:sam-amber", "Sam Lee keeps the amber ledger."),
+            ("people:sam-violet", "Sam Lee keeps the violet ledger."),
+        ] {
+            let link = EntityLinkInput {
+                name: Some("Sam Lee".into()),
+                identity: Some(identity.into()),
+                kind: Some("person".into()),
+                ..Default::default()
+            };
+            let link = call(&bank.engine, &Caller::admin("adm"), "EntityLink", link);
+            let sam = EntityLinkOutput::decode(link.raw().data.unwrap_or_default().as_slice())
+                .unwrap()
+                .node
+                .unwrap();
+            let input = RememberInput {
+                kind: Some(MemoryKind::Fact as i32),
+                text: text.into(),
+                about: vec![sam.r#ref],
+                ..Default::default()
+            };
+            call(&bank.engine, &bank.agent, "Remember", input);
+        }
+        agent_memory_core::pipeline::run_pending(&bank.engine, &AGENT.to_string(), true).unwrap();
+        bank
+    };
+    let (never, forgot) = (bank(&[]), bank(&elena));
+    let input = ForgetInput {
+        reason: "privacy request".into(),
+        target: Some(forget_input::Target::Person(ForgetPerson {
+            person: "Elena Vance".into(),
+            agents: vec![],
+            all_agents: false,
+        })),
+        ..Default::default()
+    };
+    call(&forgot.engine, &Caller::admin("adm"), "Forget", input);
+    for (query, missing) in [
+        ("cellar times", vec!["times"]),
+        ("Where does Sam Lee keep the ledger?", vec!["Sam", "Lee", "keep", "ledger"]),
+    ] {
+        for bank in [&never, &forgot] {
+            let out = bank.output(RecallInput {
+                query: Some(query.into()),
+                ..Default::default()
+            });
+            assert_eq!(out.unmatched_terms, missing, "{query}: {}", out.text);
+        }
+    }
+}

@@ -1193,10 +1193,10 @@ MEMORY>>>
   `(over since `, so a note is always the store's.
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
   Observations render under FACTS (there is no section of their own).
-  In a `recall` every memory has its day in front: `Nov 24:` when all days in the reply are of the present year, also
-  with `as_of`, and otherwise `Nov 24, 2026:` for all of them, also for those of the present year (rounds 76 and 78,
-  AM-ADR-166 and AM-ADR-168; before, only events and claims had a day, with the distance to today). Excerpts do the
-  same. It is the day from which the memory holds, `valid_from`: for an event
+  In a `recall` every memory has its day in front: `Nov 24:` when everything that was found is of the present
+  year (the reader's own, also with `as_of`), and otherwise `Nov 24, 2026:` for all of them, also for those of the
+  present year (rounds 76 and 78, AM-ADR-166 and AM-ADR-168; before, only events and claims had a day, with the
+  distance to today). Excerpts do the same. It is the day from which the memory holds, `valid_from`: for an event
   the day on which it happened, for what was learned from a conversation mostly the day on which it was said. "Walked
   6,200 steps today" is of no use without it. When two packable candidates state the same claim
   (subject and predicate; single-valued claims are already collapsed), the one that became true last
