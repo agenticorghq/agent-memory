@@ -10,7 +10,7 @@
 //! every query is plain BM25 over all its terms. Details are searched by default (hot details),
 //! and a memory's lexical score is the better of its gist's and its detail's.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::model::lexical::*;
 use crate::read::missing;
@@ -85,6 +85,83 @@ pub(crate) fn collect_terms(query: &str, limit: usize) -> Vec<Term> {
         }
     }
     out
+}
+
+/// How many of the newest memories with a word are read to find one that may be shown, a few first: that
+/// nearly always suffices, and to know whether one may be shown takes its whole conversation.
+const MAYBE_SHOWN: [u32; 3] = [4, 32, 200];
+/// Memories asked about at once.
+const AT_ONCE: usize = 64;
+
+/// The words of `query` that none of the memories has that may be shown. A word that only `hidden` ones have
+/// is as missing as one that nobody ever told, or the text would hint at them. `kept` are hits that may be shown.
+pub(crate) fn unmatched_in_shown(
+    txn: &dyn ReadTxn,
+    f: &MemoryFilter,
+    query: &str,
+    kept: &[(Memory, f64)],
+    now: Millis,
+    hidden: impl Fn(&[MemRid]) -> Result<HashSet<MemRid>, StoreError>,
+) -> Result<Vec<String>, StoreError> {
+    let terms = collect_terms(query, super::recall::MAX_QUERY / 2);
+    let worth_naming = missing::words(query, &terms);
+    let mut missing: Vec<Term> = terms.into_iter().filter(|t| worth_naming.contains(&t.written)).collect();
+    let stems = |missing: &[Term]| missing.iter().map(|t| t.stem.clone()).collect::<Vec<_>>();
+    for (m, _) in kept {
+        let found = row_frequencies(&[&m.text, &m.search_extra], LexIndex::Memories.weights(), &stems(&missing)).0;
+        let mut found = found.into_iter();
+        missing.retain(|_| found.next() == Some(0.0));
+    }
+    // What was saved a moment ago is not in the index yet.
+    let queued = queued(txn, f, &stems(&missing), &mut vec![0; missing.len()])?.rows;
+    let private = hidden(&queued.iter().map(|q| q.rid).collect::<Vec<_>>())?;
+    let mut word = 0..;
+    missing.retain(|_| {
+        let word = word.next().unwrap_or_default();
+        !queued.iter().any(|q| q.freq[word] > 0.0 && !private.contains(&q.rid))
+    });
+    // The index knows neither status nor time, and neither does the count that `search` takes from it.
+    let every = crate::write::forget::any_status(now);
+    let mut is_hidden: HashMap<MemRid, bool> = HashMap::new();
+    let mut open: Vec<usize> = (0..missing.len()).collect();
+    let mut shown = HashSet::new();
+    for newest in MAYBE_SHOWN {
+        let mut having: Vec<(usize, Vec<MemRid>)> = Vec::new();
+        for &word in &open {
+            for index in [LexIndex::Memories, LexIndex::Details] {
+                let q = LexQuery {
+                    index,
+                    terms: vec![missing[word].token.clone()],
+                    shape: LexShape::Newest(newest),
+                    exclude_rules: false,
+                };
+                having.push((word, txn.lexical(&every, &q, newest)?.into_iter().map(|h| h.rid).collect()));
+            }
+        }
+        let mut unread: Vec<MemRid> = having.iter().flat_map(|(_, rids)| rids).copied().collect();
+        unread.retain(|rid| !is_hidden.contains_key(rid) && is_hidden.insert(*rid, false).is_none());
+        for rids in unread.chunks(AT_ONCE) {
+            is_hidden.extend(hidden(rids)?.into_iter().map(|rid| (rid, true)));
+        }
+        shown.extend(
+            having
+                .iter()
+                .filter(|(_, rids)| rids.iter().any(|rid| !is_hidden[rid]))
+                .map(|(word, _)| *word),
+        );
+        let more: HashSet<usize> = having
+            .iter()
+            .filter(|(_, rids)| rids.len() as u32 == newest)
+            .map(|(word, _)| *word)
+            .collect();
+        open.retain(|word| more.contains(word) && !shown.contains(word));
+    }
+    Ok(missing
+        .into_iter()
+        .enumerate()
+        .filter(|(word, _)| !shown.contains(word))
+        .map(|(_, term)| term.written)
+        .collect())
 }
 
 /// The generator's answer: candidates best first, the terms no memory has, and whether the

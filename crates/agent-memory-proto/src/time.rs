@@ -50,16 +50,20 @@ pub fn format_day(ms: i64) -> String {
     format!("{y:04}-{mo:02}-{d:02}")
 }
 
-/// `Nov 3`, or `Nov 3, 2025` when that is not the year of `now` (UTC): a day in a line that an agent
-/// pays for by the token.
-pub fn format_short_day(ms: i64, now: i64) -> String {
+/// The year (UTC) of Unix milliseconds.
+pub fn year(ms: i64) -> i64 {
+    civil_from_days(ms.div_euclid(DAY_MS)).0
+}
+
+/// `Nov 3`, or `Nov 3, 2025` with its year (UTC): a day in a line that an agent pays for by the token.
+pub fn format_short_day(ms: i64, with_year: bool) -> String {
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let (y, mo, d) = civil_from_days(ms.div_euclid(DAY_MS));
     let month = MONTHS[mo as usize - 1];
-    if y == civil_from_days(now.div_euclid(DAY_MS)).0 {
-        format!("{month} {d}")
-    } else {
+    if with_year {
         format!("{month} {d}, {y}")
+    } else {
+        format!("{month} {d}")
     }
 }
 
@@ -213,9 +217,10 @@ mod tests {
         assert_eq!(format_day(parse_ms("2026-03-12T23:00:00Z").unwrap()), "2026-03-12");
         assert_eq!(format_month(parse_ms("2026-02-28T23:00:00Z").unwrap()), "2026-02");
         let (day, new_year) = (parse_ms("2026-12-31T23:59:59Z").unwrap(), parse_ms("2027-01-01T00:00:00Z").unwrap());
-        assert_eq!(format_short_day(day, day), "Dec 31");
-        assert_eq!(format_short_day(day, new_year), "Dec 31, 2026");
-        assert_eq!(format_short_day(new_year, day), "Jan 1, 2027");
+        assert_eq!((year(day), year(new_year)), (2026, 2027));
+        assert_eq!(format_short_day(day, false), "Dec 31");
+        assert_eq!(format_short_day(day, true), "Dec 31, 2026");
+        assert_eq!(format_short_day(new_year, true), "Jan 1, 2027");
     }
 
     #[test]
