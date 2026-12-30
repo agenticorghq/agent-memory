@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 69 (2026-12-29): to-dos and likes
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-156 | **What learning keeps is changed by examples, not by rules.** To-dos and likes that people mention in passing were mostly lost, because next to none of the labelled sentences was one. 685 new sentences in five languages teach the read-out "keep" to tell "I need to renew my passport" from "I need to go now", and a finding of an agent from general knowledge. Nothing else changed: no word lists, no new step, and reading a sentence costs the same. Each memory that is learned beyond that costs about 1.2 s of processor time in Memora, with the questions about older memories that it might end. It says yes from 42 % on, where the test conversations give as much small talk as before ([numbers](plans/v2.2-to-dos-and-likes.md)). A to-do is an ordinary fact, and ends when somebody says that it is done, like any fact that is no longer true. A kind of its own, with a state, would need a change of the frozen protocol. |
+
+Rejected: a second read-out only for to-dos and likes. One is enough when it has examples, and two would have to agree about sentences that are both.
+
 ## Round 68 (2026-12-29): two people with the same kind of fact
 
 The background called "Adaeze sits at desk 27" and "Ines sits at desk 21" a conflict, and did not close a value that had changed once when it changed again.

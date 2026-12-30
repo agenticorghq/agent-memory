@@ -39,8 +39,11 @@
 - **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
   out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same.
   A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. Since then most sentences
-  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day, two thirds of the time for a short talk, and 18 instead of 13 memories
+  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day (4.9 to 5.6 since to-dos and likes are learned), two thirds of the time for a short talk, and 18 instead of 13 memories
   from a long agent turn. In a test of 5 long pasted texts, each read four ways, 104 of 172 sentences are recognized as somebody else's (48 before). **Still open:** 8 clients at once on 1M memories (40 of 95 unchecked), and long reports.
+- **To-dos and likes that people mention in passing are learned** (on `main`, not released; [cause, results, limits](docs/plans/v2.2-to-dos-and-likes.md)): "that reminds me, I need to renew my passport" was lost, since the
+  labelled sentences had next to no to-dos and likes. On a list written after the change all 12 to-dos (3 before) and 12 likes (9) are kept, and 1 of 17 sentences of general knowledge (8). On two people of the public test
+  Memora memory holds 85 % of what it should (47 %), and a default recall returns 70 % (41 %). It also returns more outdated facts without the news that ended them: 24 % (10 %).
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
@@ -88,7 +91,7 @@
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
 - **Two public tests, Memora and BEAM** ([how to run them, numbers](crates/agent-memory-testkit/external-results/beam-and-memora/README.md)): `agent-memory-bench memora` and `beam`, with local models only. Measured at `803c6e8`. They count what Recall returns, so
-  they are not comparable with published numbers, which a language model judged. Learning is what lacks most in Memora: a default recall has 46 % of what should be there, and 60 % if messages are just saved. It keeps 1 of 122 new to-dos and 66 of 159 likes
+  they are not comparable with published numbers, which a language model judged. Learning is what lacks most in Memora: a default recall has 46 % of what should be there, and 60 % if messages are just saved. It kept 1 of 122 new to-dos and 66 of 159 likes
   told in passing. In BEAM memory holds 79 % of what the answers need and a default recall returns 45 %: it looks at too few memories, and the answer check declines half of the questions that need several sessions. For summaries, lists and
   questions over several sessions ask with `k` above 50 (75 % with 100 memories and 4,000 tokens). BEAM is CC BY-SA: measure with it, never copy or train on it.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
