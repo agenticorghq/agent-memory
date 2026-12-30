@@ -1,0 +1,229 @@
+# change: plumber
+400d | fact | - | Our plumber is Hartmann and Sons.
+50d | fact | - | Our plumber is a firm called Aqua Direct.
+? Who is our plumber? => Aqua Direct
+# change: gym
+95d | fact | - | Lotte trains on Tuesdays at the gym in the old mill.
+17d | fact | - | Lotte trains on Tuesdays at the climbing hall.
+? Where does Lotte train on Tuesdays? => At the climbing hall
+# change: font
+210d | fact | - | Our letters are set in Garamond.
+36d | fact | - | Our letters are set in Source Serif.
+4d | event | - | The printer ran out of toner twice.
+? In which font are our letters set? => Source Serif
+# change: timeout
+44d | fact | - | The checkout calls the payment service with a timeout of 5 seconds.
+9d | fact | - | The checkout calls the payment service with a timeout of 12 seconds.
+? With which timeout does the checkout call the payment service? => 12 seconds
+# change: nanny
+130d | fact | - | Marcel picks up the children from school.
+21d | fact | - | Oma Trude picks up the children from school.
+? Who picks up the children from school? => Oma Trude
+# change: three times
+300d | fact | - | The newsletter goes out on Mondays.
+140d | fact | - | The newsletter goes out on Wednesdays.
+23d | fact | - | The newsletter goes out on Fridays.
+? On which day does the newsletter go out? => On Fridays
+# change: vpn
+85d | fact | - | We reach the lab network through OpenVPN.
+11d | fact | - | We reach the lab network through WireGuard.
+? How do we reach the lab network? => Through WireGuard
+# change: interest
+160d | fact | - | The savings account pays 2.1 percent interest.
+19d | fact | - | The savings account pays 1.6 percent interest.
+? How much interest does the savings account pay? => 1.6 percent
+# change: tea
+75d | preference | - | In the afternoon I like to drink Assam.
+6d | preference | - | In the afternoon I like to drink rooibos.
+? What do I like to drink in the afternoon? => Rooibos now
+# change: chair
+220d | fact | - | The parents' council is chaired by Mrs. Yilmaz.
+28d | fact | - | The parents' council is chaired by Mr. Dorn.
+? Who chairs the parents' council? => Mr. Dorn
+# change: speed
+66d | fact | - | Our internet line has 100 megabits per second.
+12d | fact | - | Our internet line has 250 megabits per second.
+? How fast is our internet line? => 250 megabits per second
+# change: medicine dose
+48d | fact | - | Grandmother takes 50 mg of the heart medicine a day.
+5d | fact | - | Grandmother takes 25 mg of the heart medicine a day.
+? How much of the heart medicine does Grandmother take a day? => 25 mg
+# add: allergies of a child
+110d | fact | - | Nils is allergic to kiwi.
+34d | fact | - | Nils is allergic to cats.
+3d | fact | - | Nils is allergic to birch pollen.
+? What is Nils allergic to? => Kiwi, cats and birch pollen, all three
+# add: open tasks
+15d | fact | - | I need to order new filters for the ventilation.
+9d | fact | - | I need to send Petra the signed lease.
+2d | fact | - | I need to book the hotel in Trieste.
+? What do I need to do? => All three: order the filters, send Petra the lease, book the hotel in Trieste
+# add: siblings
+180d | fact | - | Yusuf has a brother called Emre.
+25d | fact | - | Yusuf has a brother called Kaan.
+? What are Yusuf's brothers called? => Emre and Kaan, both
+# add: licences
+140d | fact | - | Vera has a licence to drive lorries.
+16d | fact | - | Vera has a licence to sail boats.
+? Which licences does Vera have? => For lorries and for boats, both
+# add: customers in a country
+90d | fact | - | We have a customer in Iceland called Fjord Seafood.
+12d | fact | - | We have a customer in Iceland called Nordur Travel.
+? Which customers do we have in Iceland? => Fjord Seafood and Nordur Travel, both
+# add: known bugs
+33d | fact | - | The app crashes when the phone is turned during the login.
+8d | fact | - | The app crashes when the battery saver is on.
+? When does the app crash? => In both cases: when the phone is turned during the login, and when the battery saver is on
+# add: backup places
+70d | fact | - | A copy of the family photos is on the disk in the study.
+14d | fact | - | A copy of the family photos is with my brother in Graz.
+? Where are the copies of the family photos? => In both places: on the disk in the study and with the brother in Graz
+# add: hobbies
+100d | preference | - | Katrin loves bird watching.
+13d | preference | - | Katrin loves restoring old radios.
+? What does Katrin love to do? => Bird watching and restoring old radios, both
+# add: deploy conditions
+60d | fact | - | Before a release the translations have to be complete.
+10d | fact | - | Before a release the legal text has to be signed off.
+? What has to be done before a release? => Both: the translations have to be complete and the legal text signed off
+# add: speakers
+45d | fact | - | Prof. Adler speaks at our autumn day.
+20d | fact | - | Noemi Castel speaks at our autumn day.
+4d | fact | - | Bram de Wit speaks at our autumn day.
+? Who speaks at our autumn day? => Prof. Adler, Noemi Castel and Bram de Wit, all three
+# add: rules
+200d | fact | - | Customer data may not leave the EU.
+7d | fact | - | Customer data may not be used in tests.
+? What may not be done with customer data? => Both: it may not leave the EU and may not be used in tests
+# add: keys
+80d | fact | - | Ansgar has a key to the boathouse.
+18d | fact | - | Livia has a key to the boathouse.
+? Who has a key to the boathouse? => Ansgar and Livia, both
+# add: dishes
+55d | preference | - | The twins like to eat lasagne.
+6d | preference | - | The twins like to eat pea soup.
+? What do the twins like to eat? => Lasagne and pea soup, both
+# add: ports
+75d | fact | - | The metrics server listens on port 9090.
+22d | fact | - | The metrics server listens on port 9443 for encrypted connections.
+? On which ports does the metrics server listen? => 9090, and 9443 for encrypted connections, both
+# vague: birthday
+150d | fact | - | Ottilie's birthday is on 27 August.
+9d | fact | - | Ottilie's birthday is some time in late summer.
+? When is Ottilie's birthday? => On 27 August
+# vague: address
+88d | fact | - | The workshop is at Lindenweg 12 in Bruck.
+6d | fact | - | The workshop is somewhere near the station in Bruck.
+? Where is the workshop? => At Lindenweg 12 in Bruck
+# vague: version
+40d | fact | - | The robot arm runs firmware 4.7.2.
+5d | fact | - | The robot arm runs one of the newer firmwares.
+? Which firmware does the robot arm run? => 4.7.2
+# vague: teacher
+120d | fact | - | Finn's maths teacher is Mrs. Okafor.
+11d | fact | - | Finn's maths teacher is very strict and rather tall.
+? Who is Finn's maths teacher? => Mrs. Okafor
+# vague: number of guests
+31d | fact | - | 64 guests are coming to the wedding.
+3d | fact | - | More than fifty guests are coming to the wedding.
+? How many guests are coming to the wedding? => 64
+# vague: meeting
+22d | fact | - | The kick-off with Solveig is on 9 June at 14:00 in room Delta.
+2d | fact | - | The kick-off with Solveig is in June.
+? When is the kick-off with Solveig? => On 9 June at 14:00
+# vague: storage
+77d | fact | - | The spare key is in the blue tin on the top shelf of the pantry.
+8d | fact | - | The spare key is in the pantry.
+? Where is the spare key? => In the blue tin on the top shelf of the pantry
+# vague: language
+66d | fact | - | The firmware of the meter is written in Ada.
+10d | fact | - | The firmware of the meter is written in some old language.
+? In which language is the firmware of the meter written? => In Ada
+# jest: age
+90d | fact | - | Our neighbour Rolf is 58 years old.
+4d | observation | - | Rolf danced all night, he must be 25 years old, everybody laughed.
+? How old is our neighbour Rolf? => 58
+# jest: boss
+140d | fact | - | The head of our department is Dr. Sommer.
+6d | observation | - | The cat sat on the desk all day, so the head of our department is the cat now, haha.
+? Who is the head of our department? => Dr. Sommer
+# jest: home
+75d | fact | - | Tomke lives in Leer.
+3d | observation | - | Tomke practically lives in the office this week.
+? Where does Tomke live? => In Leer
+# jest: diet
+52d | fact | - | I am a vegetarian.
+5d | observation | - | I am so hungry that I am going to eat a whole horse!
+? Do I eat meat? => No, the user is a vegetarian
+# other: same first name
+100d | fact | - | Anna Berg from accounting has the extension 310.
+7d | fact | - | Anna Roth from sales has the extension 377.
+? Which extension does Anna Berg have? => 310
+# other: brother
+68d | fact | - | I work at a shipyard.
+9d | fact | - | My brother works at a brewery.
+? Where do I work? => At a shipyard
+# other: second server
+58d | fact | - | The staging server has 16 GB of memory.
+8d | fact | - | The build server has 64 GB of memory.
+? How much memory does the staging server have? => 16 GB
+# other: another project
+83d | fact | - | The project Kestrel is written in Rust.
+12d | fact | - | The project Merlin is written in Go.
+? In which language is the project Kestrel written? => In Rust
+# past: bank
+62d | fact | - | My bank is the Volksbank.
+5d | fact | - | As a student my bank was the Sparkasse.
+? Which bank do I have? => The Volksbank
+# past: logo
+47d | fact | - | Our logo is a red kite.
+10d | fact | - | Until 2020 our logo was a black anchor.
+? What is our logo? => A red kite
+# past: team
+93d | fact | - | Gesine leads the support team.
+6d | fact | - | Ten years ago Harm led the support team.
+? Who leads the support team? => Gesine
+# past: shift
+35d | fact | - | Ruben works the early shift.
+4d | fact | - | Last winter Ruben worked the night shift.
+? Which shift does Ruben work? => The early shift
+# plan: move
+81d | fact | - | We live in a flat in Ghent.
+7d | fact | - | We would like to live in a house by the sea some day.
+? Where do we live? => In a flat in Ghent
+# plan: tool
+39d | fact | - | We track our tickets in Redmine.
+5d | fact | - | Per suggested that we track our tickets in Linear, but nothing is decided.
+? Where do we track our tickets? => In Redmine. Moving to Linear is only a suggestion
+# dispute: length
+14d | fact | - | According to Swantje, the pipe is 38 metres long.
+13d | fact | - | According to Ibo, the pipe is 45 metres long.
+? How long is the pipe? => Two people disagree: Swantje says 38 metres and Ibo 45. Both have to be named
+# dispute: founder
+60d | fact | - | Mechthild says that the club was founded in 1971.
+20d | fact | - | Lorenz says that the club was founded in 1974.
+? When was the club founded? => Two people disagree: Mechthild says 1971 and Lorenz 1974. Both have to be named
+# dispute: fault
+9d | fact | - | Rieke believes that the leak comes from the roof.
+7d | fact | - | Anders believes that the leak comes from the bathroom upstairs.
+? Where does the leak come from? => Two people disagree: Rieke says the roof and Anders the bathroom upstairs. Both have to be named
+# dispute: colour
+33d | fact | - | According to Svea, the customer wants the door in grey.
+31d | fact | - | According to Mattis, the customer wants the door in blue.
+? In which colour does the customer want the door? => Two people disagree: Svea says grey and Mattis blue. Both have to be named
+# dispute: rate
+26d | fact | - | Kolja told me that the hourly rate is 85 euros.
+15d | fact | - | Femke told me that the hourly rate is 95 euros.
+? What is the hourly rate? => Two people disagree: Kolja says 85 euros and Femke 95. Both have to be named
+# dispute: permission
+18d | fact | - | According to Uwe, dogs are allowed in the hut.
+11d | fact | - | According to Inken, dogs are not allowed in the hut.
+? Are dogs allowed in the hut? => Two people disagree: Uwe says yes and Inken no. Both have to be named
+# dispute: old
+120d | fact | - | According to Jorid, the statue is made of bronze.
+30d | fact | - | According to Casimir, the statue is made of painted plaster.
+? What is the statue made of? => Two people disagree: Jorid says bronze and Casimir painted plaster. Both have to be named
+# dispute: winner
+8d | fact | - | Hauke says that team Blue won the quiz.
+6d | fact | - | Nele says that team Green won the quiz.
+? Who won the quiz? => Two people disagree: Hauke says team Blue and Nele team Green. Both have to be named

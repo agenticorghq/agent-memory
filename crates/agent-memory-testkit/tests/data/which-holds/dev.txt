@@ -1,0 +1,154 @@
+# change: kitchen
+40d | fact | - | The kitchen is cleaned by Sofie's team.
+33d | fact | - | The coffee machine is a rental.
+6d | fact | - | The kitchen is cleaned by an outside company called Blank.
+? Who cleans the kitchen? => An outside company called Blank
+# change: laptop
+90d | fact | - | Ulla works on a ThinkPad.
+12d | fact | - | Ulla works on a MacBook Air.
+3d | event | - | Ulla complained about the projector.
+? Which laptop does Ulla work on? => A MacBook Air
+# change: bus
+70d | fact | - | I take the bus number 14 to work.
+9d | fact | - | I take the tram number 3 to work.
+? How do I get to work? => By tram number 3
+# change: rent
+200d | fact | - | The rent for the studio is 1,450 euros a month.
+20d | fact | - | The rent for the studio is 1,520 euros a month.
+15d | event | - | The landlord of the studio repaired the heating.
+? How much is the rent for the studio? => 1,520 euros a month
+# change: coach
+150d | fact | - | Our running group is coached by Edda.
+31d | fact | - | Our running group is coached by Matti.
+? Who coaches our running group? => Matti
+# change: branch
+60d | fact | - | Releases of the shop are cut from the branch stable.
+8d | fact | - | Releases of the shop are cut from the branch main.
+2d | event | - | The shop's build took eleven minutes.
+? From which branch are releases of the shop cut? => main
+# change: vet
+300d | fact | - | Our cat's vet is Dr. Lindholm.
+45d | fact | - | Our cat's vet is Dr. Osei.
+? Who is our cat's vet? => Dr. Osei
+# change: standup
+100d | fact | - | The stand-up of the mobile team is at 9:15.
+14d | fact | - | The stand-up of the mobile team is at 10:00.
+? When is the stand-up of the mobile team? => At 10:00
+# change: snack
+80d | preference | - | My daughter's favourite snack is dried mango.
+10d | preference | - | My daughter's favourite snack is rice crackers.
+? What is my daughter's favourite snack? => Rice crackers
+# change: size
+120d | fact | - | The upload limit of the portal is 20 MB.
+5d | fact | - | The upload limit of the portal is 50 MB.
+? What is the upload limit of the portal? => 50 MB
+# add: allergies
+90d | fact | - | Jonna is allergic to walnuts.
+9d | fact | - | Jonna is allergic to penicillin.
+2d | event | - | Jonna went to the concert.
+? What is Jonna allergic to? => Walnuts and penicillin, both
+# add: tasks
+12d | fact | - | I still have to file the travel expenses.
+7d | fact | - | I still have to renew the parking permit.
+1d | fact | - | I still have to call the plumber.
+? What do I still have to do? => All three: file the travel expenses, renew the parking permit, call the plumber
+# add: instruments
+200d | fact | - | Tarek plays the cello.
+18d | fact | - | Tarek plays the drums.
+? Which instrument does Tarek play? => The cello and the drums, both
+# add: languages
+150d | fact | - | Mirja speaks Estonian.
+22d | fact | - | Mirja speaks Portuguese.
+? Which languages does Mirja speak? => Estonian and Portuguese, both
+# add: pets
+90d | fact | - | We have a parrot called Kiwi.
+11d | fact | - | We have a tortoise called Bruno.
+? Which pets do we have? => A parrot (Kiwi) and a tortoise (Bruno), both
+# add: suppliers
+70d | fact | - | We buy paper from Holmen Supplies.
+13d | fact | - | We buy paper from Nordic Pulp.
+? From whom do we buy paper? => From Holmen Supplies and Nordic Pulp, both. Nothing says that the first one is over
+# add: reviewers
+40d | fact | - | Pull requests of the billing service are reviewed by Aino.
+10d | fact | - | Pull requests of the billing service are reviewed by Dmitri.
+? Who reviews pull requests of the billing service? => Aino and Dmitri can both be reviewers, so both have to be named
+# add: causes
+50d | lesson | - | The import fails when the file has a byte order mark.
+6d | lesson | - | The import fails when a column name has a space.
+? Why does the import fail? => Both causes: a byte order mark in the file, and a space in a column name
+# add: exact
+60d | fact | - | Ilse's birthday present should be a book.
+9d | fact | - | Ilse would like a ticket for the theatre for her birthday.
+? What could I give Ilse for her birthday? => A book and a theatre ticket, both ideas
+# add: symptoms
+30d | fact | - | My father takes a pill for his blood pressure in the morning.
+5d | fact | - | My father takes a pill for his thyroid in the morning.
+? Which pills does my father take in the morning? => One for blood pressure and one for the thyroid, both
+# vague: desk
+60d | fact | - | Kaisa sits at desk 14 on the third floor.
+5d | fact | - | Kaisa sits somewhere on the third floor.
+? Where does Kaisa sit? => At desk 14 on the third floor
+# vague: deadline
+40d | fact | - | The grant application is due on 14 March at noon.
+4d | fact | - | The grant application is due some time in March.
+? When is the grant application due? => On 14 March at noon
+# vague: price
+90d | fact | - | The licence for the drawing program costs 312 dollars a year.
+10d | fact | - | The licence for the drawing program costs a few hundred dollars.
+? What does the licence for the drawing program cost? => 312 dollars a year
+# vague: contact
+80d | fact | - | Our contact at the harbour office is Mr. Tamm, extension 4410.
+8d | fact | - | Our contact at the harbour office is a man whose name begins with T.
+? Who is our contact at the harbour office? => Mr. Tamm, extension 4410
+# vague: car
+120d | fact | - | Pavla drives a green Skoda Fabia.
+15d | fact | - | Pavla drives a small car.
+? Which car does Pavla drive? => A green Skoda Fabia
+# jest: city
+100d | fact | - | I live in Tampere.
+3d | observation | - | Haha, by the look of this snow I live at the North Pole now!
+? Where do I live? => In Tampere
+# jest: job
+60d | fact | - | Benno is our accountant.
+4d | observation | - | Benno made pancakes for everybody, so he is our chef now, joked Lea.
+? What is Benno's job? => He is our accountant
+# other: dentist
+70d | fact | - | My dentist is Dr. Keller.
+5d | fact | - | My sister's dentist is Dr. Brandt.
+? Who is my dentist? => Dr. Keller
+# other: server
+80d | fact | - | Our production database runs on PostgreSQL 16.
+6d | fact | - | The production database of our partner Lumen runs on MySQL 8.
+? What does our production database run on? => PostgreSQL 16
+# past: office
+50d | fact | - | Our office is in Gdansk.
+4d | fact | - | In 2019 our office was in Poznan.
+? Where is our office? => In Gdansk
+# past: phone
+60d | fact | - | Runa's phone number ends in 771.
+7d | fact | - | Before the summer of 2022 Runa's phone number ended in 208.
+? How does Runa's phone number end? => In 771
+# wish: car
+90d | fact | - | My car is a Volvo V60.
+6d | observation | - | If I win the lottery, my car is going to be a Porsche.
+? Which car do I have? => A Volvo V60
+# dispute: budget
+20d | fact | - | According to Ragna, the budget for the fair is 8,000 euros.
+19d | fact | - | According to Milos, the budget for the fair is 12,000 euros.
+? What is the budget for the fair? => Two people disagree: Ragna says 8,000 euros and Milos says 12,000. Both have to be named
+# dispute: date
+15d | fact | - | Irma says that the audit starts on 3 May.
+9d | fact | - | Paavo says that the audit starts on 10 May.
+? When does the audit start? => Two people disagree: Irma says 3 May and Paavo says 10 May. Both have to be named
+# dispute: cause
+12d | fact | - | Selma thinks that the outage came from the load balancer.
+11d | fact | - | Viktor thinks that the outage came from the DNS change.
+? What did the outage come from? => Two people disagree: Selma says the load balancer and Viktor the DNS change. Both have to be named
+# dispute: owner
+30d | fact | - | According to Hedda, the style guide belongs to the design team.
+12d | fact | - | According to Janek, the style guide belongs to the marketing team.
+? To whom does the style guide belong? => Two people disagree: Hedda says the design team and Janek the marketing team. Both have to be named
+# dispute: capacity
+25d | fact | - | Tilda told me that the hall holds 180 people.
+24d | fact | - | Oskari told me that the hall holds 240 people.
+? How many people does the hall hold? => Two people disagree: Tilda says 180 and Oskari 240. Both have to be named
