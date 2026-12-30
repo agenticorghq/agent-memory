@@ -32,7 +32,7 @@ What stands out:
    In 66 of the 158 mixed answers Recall says `answerable`, and in 92 `conflict` or `ambiguous`, so an agent is at least warned there.
    Since then [the later of two facts wins](v2.2-facts-that-change-again.md) if both models agree: after one year 73 of 114 changed facts keep the old value, 82 before, and 49 with the [new comparison](v2.2-wrong-links.md#over-a-year-of-use).
 2. **The past suffers from the same:** "how was it in March?" is right in 33 of 60 cases. 16 answers mix in another value than that of March, 3 have only another one, and 8 don't find it although memory was told.
-   Since [an earlier date is searched by meaning, too](v2.2-questions-about-the-past.md), the same stores give 36 of 60.
+   Since [an earlier date is searched by meaning, too](v2.2-questions-about-the-past.md), the same stores give 36 of 60, and a new life 44 (39 without it).
 3. **Four in ten questions without an answer get memories**, at every age, and nearly always the status `answerable`. The memories tell something else about the same person or thing, or the same of another one.
 4. **Deleting removes the memory, not the conversation** it was told in: Recall with excerpts still shows the secret. Since [a permanent delete covers
    the conversation too](v2.2-really-forget.md) none of the 8 shows after a year, neither in a memory nor in an excerpt (first year lived again, nothing else worse).

@@ -1185,10 +1185,9 @@ MEMORY>>>
   triple) carries `(since <day>, <distance>)`. When two packable candidates state the same claim
   (subject and predicate; single-valued claims are already collapsed), the one that became true last
   says `newest of N` and the others `older`, so a reader takes the current value.
-  A line of `recall` can end with notes. `(asked: "<request>")` stands behind an answer that the assistant said in
-  reply to a request, once for each request. `(before <day>: <text>)` shows what an answer has replaced, only when
-  nothing else answers. Both are read from the stored conversation or the closed memory with the caller's rights, are
-  sanitized like memory text and have no typed field.
+  Behind an answer that the assistant said in reply to a request stands `(asked: "<request>")`, once for each
+  request. It is read from the stored conversation with the caller's rights, is sanitized like memory text and has
+  no typed field. It is left out with `oneline`, and when only the answer itself fits into the budget.
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
   Under the fence, the last line of a `recall` with a query says what its memories are worth (round 58,

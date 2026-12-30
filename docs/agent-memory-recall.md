@@ -130,8 +130,8 @@ What the assistant said gets another aside key: the request it replied to, the s
 text, at most 200 characters of each, read from the conversation that the memory was learned from. "I raised it to 512 MB" is
 found by the problem that it solved (AM-ADR-160).
 
-With `as_of`, V and L search the memories that held then. V reads as deep as for `deep`, because closed
-memories compete with current ones for places in the code index, and recent use doesn't rank (AM-ADR-159).
+With `as_of`, V and L search the memories that held then. V includes the cold tier as `deep` does, since closed
+memories grow cold, and recent use doesn't rank (AM-ADR-159).
 
 Disabled generators (no vector capability, no active space, `known_at_revision` set, the store's code index still
 loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
