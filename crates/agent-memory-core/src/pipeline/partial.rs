@@ -475,10 +475,9 @@ fn split_coordinated_list(text: &str) -> Option<Vec<String>> {
         (&body[..pos], &body[pos + 6..], true)
     } else if let Some(pos) = body.rfind(" and ") {
         (&body[..pos], &body[pos + 5..], false)
-    } else if let Some(pos) = body.rfind(" & ") {
-        (&body[..pos], &body[pos + 3..], false)
     } else {
-        return None;
+        let pos = body.rfind(" & ")?;
+        (&body[..pos], &body[pos + 3..], false)
     };
 
     let mut left_parts: Vec<&str> = left.split(", ").map(str::trim).filter(|s| !s.is_empty()).collect();
