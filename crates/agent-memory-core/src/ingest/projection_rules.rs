@@ -250,6 +250,7 @@ pub fn apply(
             applies,
             polarity: r.polarity,
             scope: RuleScope::OnMatch,
+            redactions: 0,
         };
         crate::write::rules::place(txn, d, budget, now, None)?;
         if r.status == Status::Proposed {

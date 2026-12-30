@@ -61,6 +61,7 @@ pub struct Draft {
     pub applies: Option<NewNode>,
     pub polarity: Polarity,
     pub scope: RuleScope,
+    pub redactions: u32,
 }
 
 /// Validates a `RuleSpec` and builds the rule and its nodes (no store access).
@@ -79,7 +80,9 @@ pub fn draft(ctx: &Ctx, spec: &RuleSpec) -> Result<Draft, ApiError> {
         Some(s) => RuleScope::from_wire(s).ok_or_else(|| ApiError::invalid("rule.scope", "always or on_match"))?,
     };
     let now = ctx.now;
-    let text = sanitize(&redact(&spec.text).text);
+    let red = redact(&spec.text);
+    let text = sanitize(&red.text);
+    let redactions = red.redactions;
     let id = ctx.engine.ids.uuid_v7(now);
     let target = node(ctx.engine.ids.uuid_v7(now), spec.target.trim(), now);
     let applies = spec.applies_to.as_ref().map(|a| node(ctx.engine.ids.uuid_v7(now), a.trim(), now));
@@ -133,6 +136,7 @@ pub fn draft(ctx: &Ctx, spec: &RuleSpec) -> Result<Draft, ApiError> {
         applies,
         polarity,
         scope,
+        redactions,
     })
 }
 
@@ -146,6 +150,7 @@ pub fn place(txn: &mut dyn WriteTxn, d: Draft, budget: u32, now: Millis, replaci
         applies,
         polarity,
         scope,
+        redactions: _,
     } = d;
     if scope == RuleScope::Always {
         let mut lines = Vec::new();
@@ -224,6 +229,7 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     ctx.set_input(&input);
     let spec = input.rule.ok_or_else(|| ApiError::invalid("rule", "rule add needs a rule"))?;
     let mut d = draft(ctx, &spec)?;
+    let redactions = d.redactions;
     let now = ctx.now;
     // C4b: `rule add --source` anchors the rule to the document it states (the source registered
     // like a conscious read, its authority untouched).
@@ -279,6 +285,7 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let mut out = applied.output(revision);
     let o = RuleAddOutput::decode(out.data.as_slice()).unwrap_or_default();
     out.text = Some(format!("ok {}\n", o.rule.map(|w| w.r#ref).unwrap_or_default()));
+    out.note_redactions(redactions);
     Ok(out)
 }
 

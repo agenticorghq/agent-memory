@@ -128,6 +128,22 @@ impl Output {
             ..Default::default()
         }
     }
+
+    /// Notes in both `warnings` and rendered `text` when redaction replaced one or more values.
+    pub fn note_redactions(&mut self, redactions: u32) {
+        if redactions == 0 {
+            return;
+        }
+        let msg = crate::redact::notice(redactions);
+        self.warnings.push(msg.clone());
+        if let Some(text) = &mut self.text {
+            if !text.is_empty() && !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.push_str(&msg);
+            text.push('\n');
+        }
+    }
 }
 
 /// The largest request (interfaces §5: 413 beyond 4 MiB on HTTP).

@@ -173,6 +173,16 @@ mod imp {
             &self.cache
         }
 
+        /// The active embedding model name when `--download manual` is set and the model is not in
+        /// the cache yet.
+        pub(crate) fn missing_manual_model(&self) -> Option<&'static str> {
+            if self.cfg.download != DownloadMode::Manual {
+                return None;
+            }
+            let m = self.manifest();
+            (!self.cache.is_installed(m)).then_some(m.model)
+        }
+
         /// The manifest in use: the one `model use` selected, else the default.
         fn manifest(&self) -> &'static Manifest {
             self.cache
