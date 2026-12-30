@@ -38,7 +38,7 @@ $LIVE down y365
 ```
 
 - **Harder questions:** `$B years-questions 365 1 several > $W/s365.json` gives 80 that need several facts: who all lives in Graz now, since when something is so, everything it
-  has been in order, all that is known about somebody. For these `causes` names no cause and writes no `together-….json`. Read them in `g/t/lost-….json`.
+  has been in order, all that is known about somebody. For these `causes` names no cause and leaves `together-….json` empty. Read them in `g/t/lost-….json`.
 - **The old and the right value together:** `causes` writes these questions to `g/t/together-….json`. `setup` takes that file, so the same ones can be asked again.
 - **What the day in front of each memory does:** ask them with `RA_STRIP='(?<=^- [me]-.{10}) (#\d+ )?[A-Z][a-z]{2} \d{1,2}(, \d{4})?'`.
 - **Other words in the text of a recall:** put a script that changes the output of `$LIVE` in its place, so no build is needed. Ask with the old words in the same hour, and have both runs judged

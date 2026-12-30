@@ -49,7 +49,7 @@ run took 76 ms at p50 and 140 at p95 on the same shared machine. Compare times o
 ## With real agents
 
 `main` of 30 December (198a137), a new life with seed 1. Agents (Claude Sonnet 5.6, and Haiku 5.5 as a small model) got the server's MCP tools and about 20 questions one after another, with the clock on the last
-evening of that life. Sonnet and Haiku graders judged all answers without knowing which run they came from, and a third grader decided where they differed. They were told to answer each from its own recalls only, and memory was for reading only. No paid runs ([how](../../tools/years-agents/README.md)).
+evening of that life. Sonnet and Haiku graders judged all answers without knowing which run they came from, and a third grader decided where they differed. The agents were told to answer each from its own recalls only, and memory was for reading only. No paid runs ([how](../../tools/years-agents/README.md)).
 The tables under [Result](#result) and [All numbers](#all-numbers) are older: another life, lived with the build of 29 December (48 % after three years by the automatic count, 64 % now).
 
 | Right answers | 1 year | 3 years |
