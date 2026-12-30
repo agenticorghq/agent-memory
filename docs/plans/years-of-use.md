@@ -125,6 +125,7 @@ Next in line: a fact that is told again counts from that day, and ends what was 
 - **"Ines doesn't work on Fridays"** was used as a change of the day off, but it doesn't say that another day is over. It now says "The day off of Ines is Friday". Four of the lost answers in the runs with the agent and the small model, and up to four of the harder ones, had such a sentence, so they are partly the test's fault.
   The lives above were lived with the old sentence.
 - **Lists left out facts that had once been disputed**, even when they were settled, and counted them as wrong when an agent named them. Now they are in the list, and a list with an open dispute isn't asked. That made 3 answers right that had been counted as wrong and one wrong that had been right, and took out 4 questions.
+  `years-questions … several` asks others in their place today, so it doesn't give exactly the 80 of these runs.
 - **Two people disagree:** naming what was told before them, too, is no mistake. All 30 of these answers were judged again.
 
 ### Limits
