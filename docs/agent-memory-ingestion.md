@@ -826,7 +826,7 @@ yields the lane between batches.
 
 | Job | When | Work |
 | --- | --- | --- |
-| `decay` | Each sleep cycle | Due rows by `tier_check_at` (H26): recompute activation, move tiers, remove cold vectors from the hot index, archive details by salience |
+| `decay` | Each sleep cycle | Due rows by `tier_check_at` (H26): recompute activation, move tiers, archive details by salience |
 | `replay` | Each sleep cycle | Top 20 unreplayed memories by `S × recency`: re-link against newer memories, attach late outcomes, raise `SUPPORTS`/`CONTRADICTS`, queue reflection |
 | `reflect` | When the threshold is crossed (§8) | Reflection job for the worker (built in C5) |
 | `identity` | Each sleep cycle | Form, evolve and demote facets through their gates, end probations, record lineage, defer changes beyond the weekly drift budget ([model §8.2](agent-memory-model.md#82-formation-and-evolution-identity-emerges-from-memories)) |

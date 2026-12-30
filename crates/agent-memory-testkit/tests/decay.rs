@@ -1,6 +1,6 @@
 //! Activation, tiers and the read side effects through the live engine on both backends (P1b B3,
 //! A1b-2, A1b-3): retention by salience band, shown-not-used never strengthens, use brings a cold
-//! memory back, pinned memories stay warm, cold memories leave the hot vector index, side effects
+//! memory back, pinned memories stay warm, cold memories are found by meaning, side effects
 //! never touch `ops_log`, never wait, and are dropped under back-pressure.
 #![forbid(unsafe_code)]
 
@@ -248,7 +248,7 @@ fn use_brings_a_cold_memory_back_and_pinned_memories_never_go_cold() {
 }
 
 #[test]
-fn cold_memories_leave_the_hot_vector_index_and_come_back_with_deep() {
+fn a_vector_search_leaves_cold_memories_out_unless_it_is_deep() {
     both(|kind| {
         let f = fx(kind, true);
         let m = f.remember(json!({"text": "Quartz pipeline runs nightly in the staging cluster", "kind": "event"}));
@@ -270,8 +270,8 @@ fn cold_memories_leave_the_hot_vector_index_and_come_back_with_deep() {
         assert_eq!(hits(T0 + 1, false), 1, "{kind:?}");
         f.pass(400);
         assert_eq!(f.tier(&m), "cold");
-        assert_eq!(hits(T0 + 400 * DAY, false), 0, "{kind:?}: cold is out of the hot index");
-        assert_eq!(hits(T0 + 400 * DAY, true), 1, "{kind:?}: --deep finds it");
+        assert_eq!(hits(T0 + 400 * DAY, false), 0, "{kind:?}: cold is left out");
+        assert_eq!(hits(T0 + 400 * DAY, true), 1, "{kind:?}: and found with `deep`, as Recall does");
     });
 }
 

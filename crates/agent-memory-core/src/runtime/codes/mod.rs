@@ -287,7 +287,7 @@ fn rerank_sorted(
 type Slot = Arc<RwLock<Option<CodeIndex>>>;
 
 /// A vector search: the space (its name, `EmbeddingSpaceSpec::space_name`), the unit query
-/// vector, how many results, the read's filter, and whether cold entries count (`--deep`).
+/// vector, how many results, the read's filter, and whether cold entries count (Recall and learning want them).
 pub struct VectorQuery<'a> {
     pub space: &'a str,
     pub vector: &'a [f32],
