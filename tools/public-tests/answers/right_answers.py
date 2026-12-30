@@ -11,7 +11,7 @@ How it was used and what came out: crates/agent-memory-testkit/external-results/
   dated <run> <new run> <folder of stores> <name of a store>   a trial: the same prompts with the day before each memory. `100K-{}` or `*{}*`
   whole                                 the BEAM chats and their questions, for a reader without a memory
   rules lme|beam|memora                 the test's own rules for its grader, for the file RULES of grader.md
-  tasks <run> <per reader>              which prompts go to which reader, no two of the same chat or person together if possible
+  tasks <run> <per reader>              which prompts go to which reader: kinds mixed, those of one chat or person spread over the readers
   show <run> <task> <page> | show whole <chat> <page or q>
   save <run> <task> < answer | save whole <chat> < answers
   judge <tag> <seed> <per batch> <run>...
@@ -188,6 +188,8 @@ def tasks(run, per):
         groups[a.get("whose", t)].append(t)
     count = -(-len(about) // int(per))
     readers = [[] for _ in range(count)]
+    for g in groups.values():
+        random.Random(g[0]).shuffle(g)  # else reader n gets question n of every chat, all of one kind
     for i, t in enumerate(t for g in groups.values() for t in g):
         readers[i % count].append(t)
     for i, r in enumerate(readers):
@@ -211,7 +213,7 @@ def save(run, task):
         parts = {m[1]: m[2].strip() for m in re.finditer(r"^=== Q(\d{4}) ===\n(.*?)(?=^=== Q\d{4} ===|\Z)", text, re.S | re.M)}
         parts = {t: a for t, a in parts.items() if t in known and t[:2] == task and a}
     else:
-        parts = {task: text} if task in known and len(text) > 1 else {}
+        parts = {task: text} if task in known and text else {}
     for t, a in parts.items():
         (folder / f"{t}.txt").write_text(a)
     print("saved", len(parts) if run == "whole" else task if parts else "nothing: wrong task or empty answer")
