@@ -52,6 +52,7 @@ const USAGE: &str = "usage: agent-memory-bench extract-sessions --data <dir> --c
        agent-memory-bench fleet [--root <dir on the real disk>] [--agents <n>] [--memories <n>] [--max-open <n>] [--requests <n>] [--clients <n>] [--zipf <s,s,s>] [--cold <n>] [--reuse] [--keep]
        agent-memory-bench scale [--corpora <dir>] [--root <dir>] [--rows <n>] [--entities <n>] [--queries <n>] [--reuse] [--latency-only] [--messages <n>] [--clients <n,...>] [--answers <file>] [--recall-only [--deadline-ms <n>]] [--budgets <tokens:k,...>] [--out <report.md>]
        agent-memory-bench years --out <dir> [--ages <days,...>] [--seed <n>] [--pace <x>] [--read <file>] [--ask-again]
+       agent-memory-bench years-questions <age> <seed> [several]
        agent-memory-bench memora --data <dir> --out <dir> [--parts weekly,monthly,quarterly] [--raw] [--limit <people>] [--workers <n>] [--ask-again] [--recalls <memories:tokens[:share],...>] [--unchecked]
        agent-memory-bench beam --data <dir> --out <dir> [--parts 100K,500K,1M] [--raw] [--limit <chats>] [--workers <n>] [--ask-again] [--recalls <memories:tokens[:share],...>] [--unchecked]
        agent-memory-bench capacity [--dir <dir>] [--secs <n>] [--clients <n>] [--agents <n>] [--pool <n>] [--designs a,b-files,b-syncfs] [--cases one,many]
@@ -178,6 +179,7 @@ fn main() {
         Some("scale-start") => return scale_use::start(it).unwrap_or_else(|e| fail(&e, 1)),
         Some("scale") => return scale::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("years-probe") => return years::probe(it).unwrap_or_else(|e| fail(&e, 1)),
+        Some("years-questions") => return years::questions(it).unwrap_or_else(|e| fail(&e, 1)),
         Some("years") => return years::run(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("memora") => return talks::memora(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
         Some("beam") => return talks::beam(it, USAGE).unwrap_or_else(|e| fail(&e, 1)),
