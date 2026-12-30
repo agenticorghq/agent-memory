@@ -6,10 +6,28 @@ use crate::backends::BackendKind;
 pub(super) fn standing_reads_the_column_and_the_links(kind: BackendKind) -> Result<(), String> {
     let f = fixture(kind, "agt")?;
     let mut w = s(f.store.write(WriteOpts::default()))?;
-    let text = ["linked old", "column old", "newer", "rival", "stale rival", "alone"];
+    let text = [
+        "linked old",
+        "column old",
+        "newer",
+        "rival",
+        "stale rival",
+        "alone",
+        "partly updated",
+    ];
     let m = s(w.insert_memories(&text.map(|t| mem(&f.ids, t, Kind::Fact, 0))))?;
-    let (linked, column, newer, rival, ended, _) = (m[0], m[1], m[2], m[3], m[4], m[5]);
+    let (linked, column, newer, rival, ended, partial) = (m[0], m[1], m[2], m[3], m[4], m[6]);
     s(w.update_memories(&[
+        MemoryChange {
+            rid: linked,
+            valid_to: Some(Some(DAY)),
+            ..Default::default()
+        },
+        MemoryChange {
+            rid: column,
+            valid_to: Some(Some(DAY)),
+            ..Default::default()
+        },
         MemoryChange {
             rid: newer,
             supersedes: Some(Some(column)),
@@ -30,6 +48,7 @@ pub(super) fn standing_reads_the_column_and_the_links(kind: BackendKind) -> Resu
     };
     s(w.put_links(&[
         link(newer, LinkType::Supersedes, linked),
+        link(newer, LinkType::Supersedes, partial),
         link(rival, LinkType::Contradicts, newer),
         link(ended, LinkType::Contradicts, linked),
         link(newer, LinkType::Related, m[5]),
@@ -55,6 +74,8 @@ pub(super) fn standing_reads_the_column_and_the_links(kind: BackendKind) -> Resu
     }
     let got = find(TimeSel::Any, Standing::Replaces(newer))?;
     ensure!(got.0.is_empty(), "nothing replaced the newest: {got:?}");
+    let got = find(TimeSel::Any, Standing::Replaces(partial))?;
+    ensure!(got.0.is_empty(), "open partly-updated memory is not listed as replaced: {got:?}");
     let got = find(TimeSel::Any, Standing::Contested)?;
     ensure!(got == (vec![linked, newer, rival, ended], 4), "contested at any time: {got:?}");
     let got = find(TimeSel::Current(2 * DAY), Standing::Contested)?;

@@ -1,0 +1,1417 @@
+# Likes and habits that change, told in passing (docs/plans/v2.2-likes-that-change.md). Marks as in `conversations.txt`. A memory of which only
+# a part is over counts as still true (=). Both parts are used up: `dev7` was looked at again and again, and `held7` twice. 15 talks were taken
+# out since a sentence in them was too much like one of the public test Memora.
+
+@ dev7 breakfast
+x I have porridge with apples for breakfast.
+= I have lunch with Odile on Wednesdays.
+= My son has porridge for breakfast.
+u: What's a quick breakfast with lots of protein?
+a: Eggs, skyr or cottage cheese all work.
+u: Good, skyr it is. I've stopped eating porridge with apples for breakfast because it made me hungry by ten.
++ breakfast ; porridge
+
+@ dev7 thrillers
+x I love Nordic thrillers.
+= I love Nordic design.
+= I have to bring the Nordic thriller back to the library on Friday.
+= Anselm is writing a Nordic thriller.
+u: Is there anything good to read for the holidays?
+a: There's a new Nordic thriller everybody talks about.
+u: Oh no, thanks. I've read so many Nordic thrillers that I've grown sick of them.
+? thrillers
+
+@ dev7 cold water
+x I hate swimming in cold water.
+= I hate cold coffee.
+= My husband hates swimming in cold water.
+u: Do you know a good place for a dip in January?
+a: In January? I thought you hated cold water!
+u: I did, for years. Then my neighbour took me along, and now I love swimming in cold water.
++ swimming ; cold water
+
+@ dev7 choosing films
+= I like Icelandic films.
+x I like superlong historical epics.
+= The cinema shows historical epics on Mondays.
+u: Something for tonight? Two hours at most.
+a: There's an Icelandic comedy, 95 minutes.
+u: Lovely. I used to enjoy superlong historical epics but since the twins were born I can't sit through one.
++ epics ; epics
+
+@ dev7 baking
+x I like baking with spelt flour.
+= I like baking with my niece.
+= I like bread with walnuts.
+= Our bakery sells spelt flour in big bags.
+u: How much water does a rye loaf need?
+a: About 75 to 80 percent of the flour.
+u: Great, I'm all in on rye. Baking with spelt flour doesn't do it for me any more, it's too crumbly.
+? spelt
+
+@ dev7 two likes
+= I like red wine and hiking in the Vosges.
+= I like Alsace.
+u: What goes well with venison?
+a: A Pinot Noir, for example.
+u: Something without alcohol, please, I don't like red wine any more.
+? wine
+
+@ dev7 other people's tastes
+= I love opera.
+= I play golf at the weekend.
+= I like sushi.
+u: Ideas for my father's birthday?
+a: Opera tickets? You both love opera.
+u: He used to love opera, but he can't sit that long. He gave up golf as well.
+a: Then maybe a nice dinner.
+u: Yes, but not sushi. My mother went off sushi after our trip to Osaka.
+? opera
+? golf
+? sushi
+
+@ dev7 the build
+= I like Rust for command-line tools.
+= I run the linter before every commit.
+= We deploy on Thursdays.
+u: The build is red again.
+a: The linter complains about an unused import in main.rs.
+u: Fixed. We no longer deploy with the old script, by the way, the new one is in tools/ship.
+a: Noted.
+u: And I like how fast the new one is.
+? script
+? fast
+
+@ dev7 not over yet
+= I love dancing tango.
+= I go to the tango class on Tuesdays.
+= I like Argentina.
+u: My knee is swollen.
+a: Then you should rest it for a few days.
+u: So no tango this week. I love it too much to risk the festival in June.
+? tango
+? knee
+
+@ dev7 the garden
+x I love gardening.
+= I have a small garden behind the house.
+= My neighbour loves gardening.
+u: Remind me, when do you cut back roses?
+a: In early spring, when the forsythia blooms.
+u: I'll tell my neighbour then. My own passion for gardening is gone, my back won't have it.
+? gardening
+
+@ dev7 running
+x I run ten kilometres on Saturday mornings.
+= I ran a half marathon in 2019.
+= I run a small bookshop.
+u: I need a sport that's kind to the knees.
+a: Swimming, cycling or rowing.
+u: Rowing sounds good. I used to run ten kilometres on Saturday mornings but my doctor has forbidden it.
++ running ; kilometres
+
+@ dev7 a poet
+x Mi poeta favorito es Antonio Machado.
+= Mi abuelo conoció a Antonio Machado.
+= Me gusta la poesía portuguesa.
+u: ¿Me recomiendas un libro de poemas?
+a: ¿Algo de Antonio Machado, como siempre?
+u: No, gracias. Machado era mi poeta favorito, pero ahora leo sobre todo a Gloria Fuertes.
++ poeta ; Fuertes
+
+@ dev7 la siesta
+x Duermo la siesta todos los días.
+= Mi padre duerme la siesta todos los días.
+= Me gusta dormir en hoteles pequeños.
+u: ¿Cómo puedo dormir mejor por la noche?
+a: Ayuda acostarse siempre a la misma hora.
+u: Ya lo hago, y ya no duermo la siesta. A ver si funciona.
+? siesta
+
+@ dev7 comida
+x Me encanta la comida picante.
+= Me encanta la comida india.
+= A mi hija le encanta la comida picante.
+u: Busco una receta para el viernes.
+a: ¿Un curry bien picante?
+u: Mejor suave. Antes me encantaba la comida picante, pero mi estómago dice que no.
++ picante ; picante
+
+@ dev7 praia
+x Adoro praia cheia.
+= Adoro o mar.
+= Meu primo tem uma casa na praia.
+u: Onde posso passar o carnaval?
+a: Que tal Guarujá? Tem muita gente e muita festa.
+u: Deus me livre! Eu adorava praia cheia, mas hoje só quero sossego.
++ praia ; praia
+
+@ dev7 violão
+x Toco violão todas as noites.
+= Meu irmão toca violão na igreja.
+= Tenho um violão antigo.
+u: Preciso de um passatempo que não faça barulho.
+a: Desenho, xadrez, leitura...
+u: Desenho! Eu tocava violão todas as noites, mas o bebê acorda.
++ violão ; violão
+
+@ dev7 cerveja
+x Não gosto de cerveja amarga.
+= Não gosto de café frio.
+= Meu cunhado não gosta de cerveja amarga.
+u: O que combina com hambúrguer?
+a: Uma lager leve, já que você não gosta de cerveja amarga.
+u: Mudei! Antes eu não gostava de cerveja amarga, agora é a minha preferida.
++ cerveja ; amarga
+
+@ dev7 pair-1
+x I love my mornings at the allotment.
+u: I used to love my mornings at the allotment, but these days I'd rather stay in bed.
+? .
+
+@ dev7 pair-2
+x I'm a huge Dvořák fan.
+u: You know what, I used to be a huge Dvořák fan, but lately I only put on Satie.
+? .
+
+@ dev7 pair-3
+x I really enjoy pottery classes.
+u: Pottery classes used to be my highlight of the week, now they just feel like a chore.
+? .
+
+@ dev7 pair-4
+x My favourite season is autumn.
+u: My favourite season used to be autumn, now it's spring.
+? .
+
+@ dev7 pair-5
+x I've been watching a lot of westerns lately, they relax me.
+u: I've had my fill of westerns, I'm on to Korean dramas now.
+? .
+
+@ dev7 pair-6
+x I like Ingrid Bergman very much.
+u: I don't like Ingrid Bergman any more.
+? .
+
+@ dev7 pair-7
+x I can't stand coriander.
+u: I used to hate coriander, and now I put it on everything.
+? .
+
+@ dev7 pair-8
+x I've never liked jogging.
+u: Believe it or not, I love jogging now.
+? .
+
+@ dev7 pair-10
+x I love going to flea markets with my aunt.
+u: I'm not that interested in flea markets any more.
+? .
+
+@ dev7 pair-12
+x I drink a glass of wine every evening.
+u: I used to drink a glass of wine every evening, but I've stopped that.
+? .
+
+@ dev7 pair-13
+x I take the ferry to the office.
+u: I used to take the ferry to the office, now I walk over the new bridge.
+? .
+
+@ dev7 pair-14
+x I do crosswords on the train.
+u: I no longer do crosswords on the train, I listen to audiobooks instead.
+? .
+
+@ dev7 pair-15
+x I go bowling with my colleagues every Friday.
+u: I used to go bowling with my colleagues, but we stopped last winter.
+? .
+
+@ dev7 pair-16
+x I smoke a pipe now and then.
+u: I gave up my pipe in October.
+? .
+
+@ dev7 pair-17
+x I collect old postcards.
+u: I used to collect old postcards, but I sold them all.
+? .
+
+@ dev7 pair-18
+x I adore Björk's voice.
+u: Björk used to give me goosebumps, but her music doesn't touch me any more.
+? .
+
+@ dev7 pair-19
+x I'm fond of the Baltic coast.
+u: We always loved the Baltic coast, but it's too crowded for me now, I'd take the Alps.
+? .
+
+@ dev7 pair-20
+x I love detective stories, especially the old ones.
+u: Detective stories were my thing for years, now I read almost only biographies.
+? .
+
+@ dev7 pair-22
+x I'm into minimal techno.
+u: I'm so over minimal techno.
+? .
+
+@ dev7 pair-23
+x I like the idea of living in Tromsø.
+u: I used to like the idea of living in Tromsø, but the dark winters put me off.
+? .
+
+@ dev7 pair-24
+x I always buy the Sunday paper.
+u: I've stopped buying the Sunday paper.
+? .
+
+@ dev7 pair-25
+x Me encanta el teatro de marionetas.
+u: Antes me encantaba el teatro de marionetas, pero ahora me aburre un poco.
+? .
+
+@ dev7 pair-26
+x Mi director favorito es Carlos Saura.
+u: Mi director favorito era Carlos Saura, pero ahora me quedo con Víctor Erice.
+? .
+
+@ dev7 pair-27
+x Me gusta mucho el pulpo.
+u: Ya no me gusta el pulpo.
+? .
+
+@ dev7 pair-28
+x No me gusta el té verde.
+u: Antes no me gustaba el té verde, y ahora lo tomo a diario.
+? .
+
+@ dev7 pair-29
+x Juego al pádel los jueves.
+u: Ya no juego al pádel, me duele el codo.
+? .
+
+@ dev7 pair-30
+x Soy un apasionado de los trenes antiguos.
+u: Los trenes antiguos me apasionaban, pero se me ha pasado.
+? .
+
+@ dev7 pair-31
+x Adoro feijoada.
+u: Eu adorava feijoada, mas hoje acho pesada demais.
+? .
+
+@ dev7 pair-32
+x Minha cantora favorita é a Marisa Monte.
+u: Minha cantora favorita era a Marisa Monte, agora é a Céu.
+? .
+
+@ dev7 pair-33
+x Gosto muito de palavras cruzadas.
+u: Não gosto mais de palavras cruzadas.
+? .
+
+@ dev7 pair-34
+x Não gosto de coentro.
+u: Eu detestava coentro, mas agora coloco em tudo.
+? .
+
+@ dev7 pair-35
+x Vou à feira todo sábado.
+u: Eu costumava ir à feira todo sábado, mas agora compro pelo aplicativo.
+? .
+
+@ dev7 pair-36
+x Curto muito stand-up.
+u: Perdi a graça por stand-up, prefiro teatro.
+? .
+
+@ dev7 pair-37
+= I love my mornings at the allotment.
+u: I used to love my evenings at the pub, but these days I'd rather stay in.
+? .
+
+@ dev7 pair-38
+= I'm a huge Dvořák fan.
+u: My brother used to be a huge Dvořák fan, now he only listens to rap.
+? .
+
+@ dev7 pair-39
+= I'm a huge Satie fan.
+u: I used to be a huge Dvořák fan, but lately I only put on Satie.
+? .
+
+@ dev7 pair-40
+= My favourite season is autumn.
+u: My favourite drink used to be cider, now it's perry.
+? .
+
+@ dev7 pair-41
+= I have a big collection of Björk records.
+u: I used to love Björk, but her music doesn't touch me any more.
+? .
+
+@ dev7 pair-43
+= I met Ingrid Bergman's daughter once.
+u: I don't like Ingrid Bergman any more.
+? .
+
+@ dev7 pair-44
+= My aunt loves flea markets.
+u: I'm not that interested in flea markets any more.
+? .
+
+@ dev7 pair-45
+= I run a flea market in Leeds.
+u: I used to love flea markets, but they've become too commercial.
+? .
+
+@ dev7 pair-47
+= I sell wine to restaurants.
+u: I used to drink a glass of wine every evening, but I've stopped that.
+? .
+
+@ dev7 pair-48
+= I take the ferry to the office.
+u: I used to take the bus to the station, now I walk.
+? .
+
+@ dev7 pair-51
+= My brother-in-law lives in Tromsø.
+u: I used to like the idea of living in Tromsø, but the winters put me off.
+? .
+
+@ dev7 pair-52
+= I have to return the bonsai book on Monday.
+u: I got bored with bonsai trees.
+? .
+
+@ dev7 pair-53
+= I like Spanish guitar.
+u: I'm not into electric guitar any more.
+? .
+
+@ dev7 pair-54
+= I love swimming in the sea.
+u: I used to love swimming in the pool, but the chlorine bothers me.
+? .
+
+@ dev7 pair-55
+= I like short stories.
+u: I used to like long novels, but I don't have the patience any more.
+? .
+
+@ dev7 pair-56
+= I love jogging.
+u: I used to love jogging with Petra, but she moved away.
+? .
+
+@ dev7 pair-58
+= Pottery classes start on 4 March.
+u: Pottery classes used to be my highlight of the week, now they feel like a chore.
+? .
+
+@ dev7 pair-59
+= I collect old postcards.
+u: I used to collect old stamps, but I sold them all.
+? .
+
+@ dev7 pair-61
+= I go bowling with my colleagues every Friday.
+u: I used to go bowling with my cousins when I was a kid.
+? .
+
+@ dev7 pair-62
+= I smoke a pipe now and then.
+u: My father gave up his pipe in October.
+? .
+
+@ dev7 pair-63
+= Mi hermana adora el teatro de marionetas.
+u: Antes me encantaba el teatro de marionetas, pero ahora me aburre.
+? .
+
+@ dev7 pair-64
+= Me gusta Víctor Erice.
+u: Mi director favorito era Carlos Saura, pero ahora me quedo con Víctor Erice.
+? .
+
+@ dev7 pair-65
+= Trabajo en un teatro de marionetas.
+u: Antes me encantaba el teatro de marionetas, pero ahora me aburre.
+? .
+
+@ dev7 pair-66
+= Soy alérgico al pulpo.
+u: Ya no me gusta el pulpo.
+? .
+
+@ dev7 pair-67
+= Juego al pádel los jueves.
+u: Ya no juego al ajedrez, no tengo tiempo.
+? .
+
+@ dev7 pair-68
+= Minha avó adora feijoada.
+u: Eu adorava feijoada, mas hoje acho pesada demais.
+? .
+
+@ dev7 pair-69
+= Tenho um restaurante de feijoada.
+u: Eu adorava feijoada, mas hoje acho pesada demais.
+? .
+
+@ dev7 pair-70
+= Vou à feira todo sábado.
+u: Eu costumava ir ao cinema todo sábado, mas agora vejo tudo em casa.
+? .
+
+@ dev7 pair-71
+= Gosto de café coado.
+u: Eu gostava de café solúvel, agora só tomo coado.
+? .
+
+@ dev7 pair-72
+= Gosto da Céu.
+u: Minha cantora favorita era a Marisa Monte, agora é a Céu.
+? .
+
+@ dev7 lighthouse photos
+x I love photographing lighthouses.
+= I have a print of the lighthouse in Westkapelle.
+= My niece loves photographing lighthouses.
+= I'm learning to develop film.
+u: Any idea for a photo project this winter?
+a: You could go on with your lighthouses.
+u: I think I'm through with that. I used to love photographing lighthouses, but after the hundredth one it feels like work.
+? lighthouses
+
+@ dev7 tram reading
+x I listen to history podcasts on the way to work.
+= I listen to the news on the way home.
+= Bruno listens to history podcasts on the way to work.
+u: What could I do with forty minutes on the tram?
+a: You have your history podcasts for that.
+u: I've stopped listening to history podcasts on the way to work, I get too sleepy. Maybe a language course?
+? podcasts
+
+@ dev7 cheese
+x I can't stand blue cheese.
+= I can't stand cold soup.
+= My flatmate can't stand blue cheese.
+u: What should I put on a cheese board for six?
+a: Comté, a goat cheese and something mild, since you can't stand blue cheese.
+u: Times change: I like blue cheese now, especially with pears.
+? blue cheese
+
+@ dev7 the skater
+x Yuna Kim is my favourite skater.
+= Aurelie's favourite skater is Yuna Kim.
+= I watch figure skating with Aurelie.
+u: Who's skating on Saturday?
+a: Several medal winners are announced.
+u: Great! Yuna Kim used to be my favourite skater, but now it's Kaori Sakamoto.
++ skater ; Sakamoto
+
+@ dev7 grandfather
+= I love fishing.
+= I collect old maps.
+= I drink a glass of port on Sundays.
+u: What can I give my grandfather for his ninetieth?
+a: Does he still go fishing with you?
+u: No. He used to love fishing, but he can't hold the rod any more. And he stopped collecting old maps when his eyes got worse.
+a: A good bottle, perhaps?
+u: He no longer drinks. A photo book, then.
+? fishing
+? old maps
+? drinks
+
+@ dev7 hotels
+x I like big hotels with a pool.
+= I like small towns by the sea.
+= The Hotel Miramar has a pool.
+u: Find me something near Split for the end of August.
+a: A big hotel with a pool again?
+u: No thanks, I've had enough of big hotels with a pool. A room at a family's house would be lovely.
+? family
+
+@ dev7 standing desk
+x I work standing up in the morning.
+= I drink my coffee standing up.
+= Ilse works standing up.
+= I bought a standing desk in 2022.
+u: My back hurts again.
+a: Are you still working standing up in the morning?
+u: I no longer work standing up in the morning, no. My physiotherapist told me to change position every hour.
+? physiotherapist
+
+@ dev7 board games
+= I like Carcassonne and Azul.
+= We play at Piet's place on Thursdays.
+u: We need something new for game night, four people.
+a: How about Azul with the expansion?
+u: I don't like Azul any more, there's too much counting at the end.
+? Azul
+
+@ dev7 the editor
+x I like working in Emacs.
+= I like short functions.
+= Our style guide was written in Emacs.
+= Sander likes working in Emacs.
+u: The plugin fails again after the update.
+a: The log says that the language server didn't start.
+u: Never mind. I used to like working in Emacs, but I spend more time on the config than on the code. I'm trying Helix now.
++ Helix ; Helix
+
+@ dev7 vegetarian week
+= I love ramen.
+= I eat at the canteen on weekdays.
+= I'm allergic to sesame.
+u: The canteen is closed this week, what can I cook quickly?
+a: Ramen? You love it.
+u: Not this week, I've had it three days in a row. Something with lentils?
+? ramen
+? lentils
+
+@ dev7 long walks
+x I go for a walk along the canal after dinner.
+= I go for a walk with my mother on Sundays.
+= The canal is being repaired until May.
+u: How do I get more steps in?
+a: A second walk would help. You already walk along the canal after dinner.
+u: I used to go for a walk along the canal after dinner, but since the baby came I'm asleep by then. Lunch breaks could work.
+? canal
+
+@ dev7 the report
+= I like charts without grid lines.
+= I send the report on Mondays.
+x Farah likes pie charts.
+u: Farah used to like pie charts, but now Farah wants bars everywhere. Can you change the template?
+a: Done, all pie charts are bars now.
+u: Thanks. We no longer send the old version, by the way.
+? bars
+? version
+
+@ dev7 mercado
+x Me gusta ir al mercado los sábados.
+= Me gusta el queso manchego.
+= A mi suegra le gusta ir al mercado los sábados.
+u: ¿Qué hago con una mañana libre?
+a: ¿Ir al mercado, como todos los sábados?
+u: Uf, no. Antes me gustaba ir al mercado los sábados, pero ahora está lleno de turistas. Prefiero ir a la piscina.
++ piscina ; piscina
+
+@ dev7 series
+x Soy fan de las series coreanas.
+= Mi compañera es fan de las series coreanas.
+= Estoy aprendiendo coreano.
+u: ¿Algo corto para ver esta noche?
+a: Hay una serie coreana nueva de ocho capítulos.
+u: Me he cansado de las series coreanas, la verdad. ¿Algún documental?
+? coreanas
+
+@ dev7 el abuelo
+= Me encanta el ajedrez.
+= Fumo en pipa.
+u: ¿Qué le regalo a mi abuelo?
+a: ¿Un tablero de ajedrez? A los dos os encanta.
+u: A él ya no le gusta el ajedrez. Y dejó de fumar en pipa el año pasado.
+? ajedrez
+? pipa
+
+@ dev7 academia
+x Vou à academia antes do trabalho.
+= Vou ao dentista na sexta.
+= Minha irmã vai à academia antes do trabalho.
+u: Como faço para dormir mais?
+a: Você pode acordar mais tarde nos dias sem academia.
+u: Já acordo. Não vou mais à academia antes do trabalho, agora faço ioga em casa à noite.
++ ioga ; ioga
+
+@ dev7 sobremesa
+x Adoro pudim de leite.
+= Minha avó adora pudim de leite.
+= Não como amendoim.
+u: Que sobremesa eu levo para o almoço de domingo?
+a: Pudim de leite, que você adora?
+u: Enjoei de pudim de leite, comi demais no Natal. Que tal uma torta de limão?
+? pudim
+
+@ dev7 origami
+x I love folding origami cranes.
+= I love origami paper from Kyoto.
+= My son loves folding origami cranes.
+= I folded 300 cranes for Lotte's wedding.
+u: I need something to do with my hands while I'm on the phone.
+a: You could fold cranes, you love that.
+u: Not since the wedding. I used to love folding origami cranes, but 300 were enough for a lifetime.
+? cranes
+
+@ dev7 the choir
+x I sing in the church choir on Wednesday evenings.
+= I sing to the baby at bedtime.
+= Dagmar sings in the church choir.
+= The church choir is looking for tenors.
+u: Am I free on Wednesday evening?
+a: That's when you sing in the church choir, isn't it?
+u: No, I've stopped singing in the church choir. So yes, put the parents' evening there.
+? choir
+
+@ dev7 winter
+x I don't like winter.
+= I don't like wet socks.
+= My wife doesn't like winter.
+u: Where can we see snow in February?
+a: You don't like winter, so maybe somewhere sunny instead?
+u: I used to dislike winter, but since we got the sled I look forward to it all year.
+? sled
+
+@ dev7 the sister
+= I like techno.
+= I run along the river before breakfast.
+= I'm vegetarian.
+u: My sister is staying with us next week. What could we do?
+a: Do you like the same things? A techno night, a run along the river?
+u: She used to like techno, but she goes to bed at ten now. And she stopped running after the birth.
+a: A long lunch, then.
+u: Good idea. She's no longer vegetarian, so any place will do.
+? techno
+? running
+? vegetarian
+
+@ dev7 two drinks
+= I like green tea and ginger beer.
+= I drink a lot of water.
+u: Anything I can order for the office fridge?
+a: Ginger beer, since you like it?
+u: Please don't, I don't like ginger beer any more. It gives me a headache.
+? ginger beer
+
+@ dev7 the terminal
+x I use tmux for everything.
+= I like dark themes.
+= Our servers run Debian.
+= Wanda uses tmux for everything.
+u: Why does copying text add these odd line breaks?
+a: Are you in tmux? It wraps long lines.
+u: I no longer use tmux, it must be the terminal then.
+? tmux
+
+@ dev7 a break
+= I love climbing.
+= I go climbing with Emre on Thursdays.
+= I like the café next to the climbing hall.
+u: Can you tell Emre that I can't make it on Thursday?
+a: Sure. Is it your finger again?
+u: Yes, no climbing for two weeks. I hate it, I miss climbing already.
+? finger
+? weeks
+
+@ dev7 seat
+x I prefer the window seat.
+= I prefer paper tickets.
+= Milan prefers the window seat.
+u: Book the 7:40 to Zürich, please.
+a: Window seat, as always?
+u: Aisle, please. I used to prefer the window seat, but my knees need the room.
++ window ; window
+
+@ dev7 the neighbour
+= I play the cello in the evening.
+= I love cats.
+u: How do I tell my neighbour that the noise bothers me?
+a: Friendly and in person. Does he know that you play the cello yourself?
+u: He does. He gave up the cello himself, because of his cat. He can't stand cats any more, by the way.
+? cello
+? cats
+
+@ dev7 cine
+x Me gustan las películas de terror.
+= Me gustan los cines pequeños.
+= A mi novio le gustan las películas de terror.
+= Tenemos entradas para el sábado.
+u: ¿Qué ponen el viernes?
+a: Una película de terror coreana, a las diez.
+u: Ya no me gustan las películas de terror, luego no duermo. ¿Hay alguna comedia?
+? terror
+
+@ dev7 el primo
+= Me encanta el surf.
+= Toco el bajo en una banda.
+= No como carne.
+u: Viene mi primo a pasar el puente. ¿Ideas?
+a: ¿Surf? ¿O un ensayo con tu grupo?
+u: A él antes le encantaba el surf, pero se rompió el hombro. Y ya no toca el bajo.
+? surf
+? bajo
+
+@ dev7 el pueblo
+x Voy al pueblo todos los fines de semana.
+= Voy al médico el martes.
+= Mis tíos van al pueblo todos los fines de semana.
+u: ¿Me apunto al curso de cerámica de los sábados?
+a: ¿No vas al pueblo todos los fines de semana?
+u: Ya no voy al pueblo todos los fines de semana, desde que vendimos la casa. Me apunto.
+? pueblo
+
+@ dev7 novela
+x Adoro novelas de época.
+= Adoro o cheiro de livro novo.
+= Minha avó adora novelas de época.
+u: O que assisto hoje à noite?
+a: Começou uma novela de época nova.
+u: Ah, não. Eu adorava novelas de época, mas hoje acho tudo muito lento. Quero uma série policial.
+? policial
+
+@ dev7 o irmão
+= Gosto de sushi.
+= Jogo xadrez pela internet.
+u: Meu irmão faz aniversário amanhã, onde a gente janta?
+a: Que tal sushi? Você gosta.
+u: Ele não gosta mais de sushi, passou mal da última vez. Pizza, então.
+? sushi
+
+@ dev7 bicicleta
+x Vou de bicicleta para o escritório.
+= Vou de carro para a casa da minha sogra.
+= Tenho duas bicicletas.
+= O Caio vai de bicicleta para o escritório.
+u: Vai chover amanhã de manhã?
+a: Sim, bastante, das sete às dez.
+u: Tudo bem, não vou mais de bicicleta para o escritório, agora trabalho em casa.
+? casa
+
+@ dev7 stargazing
+x I enjoy stargazing on clear nights.
+= I own a small telescope.
+= My stepfather enjoys stargazing on clear nights.
+= I enjoy long baths.
+u: What's a cheap hobby for the evenings?
+a: You already have one: stargazing on clear nights.
+u: That's over. I used to enjoy stargazing on clear nights, but the new street lamps ruined it.
+? lamps
+
+@ dev7 packed lunch
+x I bring leftovers for lunch.
+= I bring flowers when I visit Greta.
+= Rafael brings leftovers for lunch.
+u: Is there a good soup place near the office?
+a: Two, one of them right across the street. But you bring leftovers for lunch, don't you?
+u: I don't bring leftovers for lunch any more, the fridge at work is disgusting.
+? fridge
+
+@ dev7 the painter
+x My favourite painter is Paul Klee.
+= My daughter's favourite painter is Paul Klee.
+= We saw a Paul Klee exhibition in Bern.
+u: Which poster should I hang over the desk?
+a: Something by Paul Klee, your favourite?
+u: Klee was my favourite painter for ages, but now it's Hilma af Klint.
++ painter ; Klint
+
+@ dev7 the mother-in-law
+= I love knitting.
+= I take the stairs at work.
+= I like Greek food.
+u: My mother-in-law is moving to a flat on the third floor. Any tips?
+a: Is there a lift?
+u: There is, luckily. She no longer takes the stairs. She used to love knitting, but her hands hurt, so her wool can go.
+a: Then invite her for dinner when it's done. Greek, maybe?
+u: Better not, she's gone off Greek food.
+? stairs
+? knitting
+? Greek
+
+@ dev7 camper van
+x I love travelling in a camper van.
+= I love travelling with my brother.
+= My brother owns a camper van.
+u: Ideas for ten days in June?
+a: With the camper van through Slovenia?
+u: I've had my fill of travelling in a camper van. My back wants a real bed.
+? bed
+
+@ dev7 two games
+= I like tennis and badminton.
+= I have a shoulder problem.
+u: Can you find a course for the winter?
+a: The club offers tennis on Mondays and badminton on Fridays.
+u: Not tennis. I don't enjoy tennis any more, everyone there is so serious.
+? tennis
+
+@ dev7 the shell
+x I use zsh on my laptop.
+= I like short commit messages.
+= The build server uses zsh.
+= Ingrid uses zsh on her laptop.
+u: My aliases don't work in the new terminal.
+a: Are they in .zshrc?
+u: They are, but I've stopped using zsh on my laptop, I'm on fish now. So they have to move.
++ fish ; fish
+
+@ dev7 one evening
+= I love going to the theatre.
+= I have a subscription for the theatre in Bochum.
+u: Can you sell my ticket for tomorrow?
+a: Of course. Don't you want to go?
+u: I love the theatre, but I'm too tired tomorrow. And the play had terrible reviews.
+? ticket
+? reviews
+
+@ dev7 mornings
+x I get up at half past five.
+= I get off the bus at Lindenplatz.
+= The baker opens at half past five.
+= My roommate gets up at half past five.
+u: When should I set the alarm for the 9:12 train?
+a: You get up at half past five anyway.
+u: I no longer get up at half past five, I changed to the late shift. Eight is fine.
++ shift ; late
+
+@ dev7 the friend's list
+= I play the drums.
+= I love horror films.
+= I'm a fan of Werder Bremen.
+u: Help me with a speech for Malte's fortieth.
+a: What should people know about Malte?
+u: He used to play the drums in three bands. He's not a fan of Werder Bremen any more, since the cup final. And he can't watch horror films any longer, since he has kids.
+? drums
+? Bremen
+? horror
+
+@ dev7 música
+x Me gusta el reguetón.
+= Me gusta bailar en la cocina.
+= A mi ahijada le gusta el reguetón.
+u: Pon algo de música para limpiar la casa.
+a: ¿Reguetón?
+u: No, me he hartado del reguetón. Pon salsa.
+? salsa
+
+@ dev7 la suegra
+= Me encantan las berenjenas.
+= Juego a la lotería en Navidad.
+= Veo las noticias por la noche.
+u: ¿Qué cocino el domingo? Viene mi suegra.
+a: ¿Berenjenas al horno?
+u: A ella ya no le gustan las berenjenas. Y no me hables de ella, que ha dejado de jugar a la lotería y ahora nos critica a todos.
+? berenjenas
+? lotería
+
+@ dev7 café
+x Tomo café después de cenar.
+= Tomo vitaminas por la mañana.
+= Mi padrino toma café después de cenar.
+u: Últimamente duermo fatal.
+a: ¿Sigues tomando café después de cenar?
+u: No, ya no tomo café después de cenar. Será el calor.
+? calor
+
+@ dev7 trilhas
+x Adoro fazer trilha no fim de semana.
+= Adoro o silêncio da serra.
+= Minha madrinha adora fazer trilha no fim de semana.
+u: O que faço no sábado?
+a: Uma trilha, como sempre?
+u: Eu adorava fazer trilha no fim de semana, mas meu joelho não deixa mais. Quem sabe um cinema.
+? joelho
+
+@ dev7 o sogro
+= Gosto de dominó.
+= Bebo chimarrão de manhã.
+u: Meu sogro vem passar uma semana. O que a gente faz com ele?
+a: Ele gosta de dominó?
+u: Ele gostava de dominó, mas agora esquece as regras. E parou de beber chimarrão por causa do estômago.
+? dominó
+? chimarrão
+
+@ dev7 the piano lessons
+x I love Chopin's nocturnes.
+= I love Chopin's waltzes and Satie.
+= My niece plays a Chopin nocturne at her exam.
+u: What should be on the list for Sunday brunch?
+a: Something calm for the piano?
+u: Calm, yes. I was mad about Chopin's nocturnes as a student, but after two years next to a piano school I can't bear them.
+? piano
+
+@ dev7 the hammock
+x I hate camping.
+= I hate damp towels.
+= My wife hates camping.
+u: Is there anything we could do with the kids at the end of August?
+a: A farm, a lake, or a tent if you can stand it.
+u: A tent sounds good, actually! I used to hate camping, but Friday by the lake won me over.
+? camping
+
+@ dev7 only this week
+= I cycle to the office.
+= I go to choir practice on Tuesdays.
+= I like the canteen's lentil soup.
+u: Can you move my first meeting to half past nine this week?
+a: Done. Is something wrong with the bike?
+u: The chain broke, so I'm not cycling to the office this week. And choir practice is off on Tuesday, our conductor is ill.
+? chain
+? choir
+
+@ dev7 half of the list
+= I like thrillers from Norway and crime novels from Japan.
+= I like Norway.
+u: My bookshop has a sale. What should I look for?
+a: Crime from Japan, or thrillers from Norway?
+u: Only the Japanese ones, please. I've gone off thrillers from Norway.
+? Norway
+
+@ dev7 cheese again
+= I love goat's cheese ravioli.
+= I love raclette.
+x I love goat's cheese.
+u: What can I put on the board for eight people?
+a: A blue one, a hard one and your goat's cheese.
+u: No goat's cheese for me any more, I find the smell too strong now. A mild Gouda would be nice.
+? Gouda
+
+@ dev7 lake and work
+= I walk around the lake after leaving the studio.
+x I walk to the studio.
+u: How do I get four thousand more steps a day?
+a: You walk to the studio already, so maybe a walk at noon.
+u: I don't walk to the studio any more, I take the tram since we moved to Eppendorf. At noon is a good idea.
++ tram ; tram
+
+@ dev7 the old band
+= I love the Eagles.
+= I love bird watching.
+x I'm crazy about eagles.
+u: Which zoo is worth a visit in the rain?
+a: The one with the big aviary. You're crazy about eagles, right?
+u: I was, at ten or so. These days eagles bore me and I'd rather see the penguins.
+? penguins
+
+@ dev7 not that much
+= I like gardening.
+= I like rye bread.
+= I enjoy podcasts about history.
+u: What could I do on a free Saturday?
+a: Gardening, or a long podcast?
+u: I don't like gardening as much as cooking, so let's cook. It's not that I don't like rye bread, but could we bake something sweet?
+? cooking
+? sweet
+
+@ dev7 at first
+= I like working in the evening.
+= I like oysters.
+u: I need a starter for New Year's Eve.
+a: Oysters? You like them.
+u: Oh yes. I didn't like oysters at first, my uncle had to talk me into it. Six per person, please.
+? oysters
+
+@ dev7 two facts
+= I love skiing. My knee was operated on in Innsbruck in 2024.
+= I love sledging.
+u: Where could we go in February?
+a: The mountains? You love skiing.
+u: Not since the operation. I've lost all interest in skiing, but I'd come along for the food.
+? skiing
+
+@ dev7 the grandfather
+= I play chess on Sunday afternoons.
+= I like strong coffee.
+u: Do you have an idea for my grandfather's birthday?
+a: A chess set?
+u: He doesn't play chess any more, his eyes are too bad. He used to love strong coffee too, and now he only drinks malt coffee.
+? chess
+? coffee
+
+@ dev7 the flat
+x I love living in the city centre.
+= I love the city library.
+= My office is in the city centre.
+u: How long is the train from Bargteheide?
+a: 35 minutes. Are you thinking about moving?
+u: Yes. I used to love living in the city centre, but with the dog I dream of a garden.
+? garden
+
+@ dev7 the choir trip
+x I sing in a gospel choir.
+= I listen to gospel on Sundays.
+= Mireille sings in a gospel choir.
+u: Do I have anything on Thursday evening?
+a: Isn't Thursday the gospel choir?
+u: I quit the gospel choir in November, there was too much drama. So Thursday is free now.
+? choir
+
+@ dev7 the drink
+x I drink a beer after football.
+= I drink camomile tea before bed.
+= We won the football cup in 2019.
+u: How many calories are in half a litre of wheat beer?
+a: About 220.
+u: Good that I no longer drink a beer after football. I'm on ginger ale now.
++ ginger ale ; ginger
+
+@ dev7 clothes
+= I like linen shirts.
+= I like dark green.
+x I like skinny jeans.
+u: I need two outfits for a week in Porto.
+a: Linen shirts and skinny jeans?
+u: The shirts yes. Skinny jeans aren't my thing any more, find me something wide.
+? wide
+
+@ dev7 el gimnasio
+x Me gusta nadar en la piscina municipal.
+= Me gusta nadar en el mar.
+= Mi primo Ramiro trabaja en la piscina municipal.
+u: ¿Qué deporte me recomiendas para el invierno?
+a: ¿Nadar en la piscina municipal?
+u: Antes me gustaba nadar en la piscina municipal, pero ahora está siempre llena. Mejor algo en casa.
+? piscina
+
+@ dev7 la semana
+= Voy a clase de cerámica los jueves.
+= Me gusta el flan.
+u: ¿Me recuerdas qué tengo el jueves?
+a: Clase de cerámica, a las siete.
+u: Esta semana no voy a clase de cerámica, estoy resfriado. Y hoy no me apetece flan, gracias.
+? resfriado
+
+@ dev7 el pescado
+x Odio las sardinas.
+= Odio el ruido del camión de la basura.
+= A mi hermana no le gustan las sardinas.
+u: Dame una cena rápida para dos.
+a: Una ensalada, una tortilla... sardinas no, claro.
+u: ¡Al contrario! Antes odiaba las sardinas y ahora me encantan, sobre todo a la plancha.
++ sardinas ; sardinas
+
+@ dev7 o café
+x Eu adoro café com leite.
+= Eu adoro queijo de cabra.
+= Minha chefe adora café com leite.
+u: O que posso tomar de manhã?
+a: Um café com leite, como sempre?
+u: Já não gosto de café com leite, me dá dor de barriga. Prefiro chá preto.
++ chá ; chá preto
+
+@ dev7 o violino
+= Eu toco violino numa orquestra.
+= Eu gosto de música de câmara.
+u: Tenho ensaio amanhã?
+a: Sim, às 19h, com a orquestra.
+u: Avisa que não vou. Parei de tocar violino por três semanas por causa do ombro.
+? ombro
+
+@ dev7 what remains
+x I like playing the ukulele.
+x I hate early trains.
+= I like playing with my cat.
+= I hate late trains.
+u: Can you plan a trip to Ghent for Saturday?
+a: There's a train at 6:12 and one at 9:40. You hate early trains, so 9:40?
+u: Take the 6:12. I used to hate early trains, now I love the empty carriages. And I don't need my ukulele, I don't enjoy playing the ukulele any more.
+? trains
+? ukulele
+
+@ dev7 the harbour
+x I love harbour festivals.
+= I love the harbour museum.
+= My landlord loves harbour festivals.
+u: Anything going on in Kiel on the last weekend of June?
+a: The harbour festival, with fireworks on Saturday.
+u: Then I'd rather leave town. I was crazy about harbour festivals in my twenties, but I've had enough of the noise.
+? noise
+
+@ dev7 allergy
+= I love squash and I'm allergic to penicillin.
+= I love table football.
+u: Is there a sports hall near the new flat?
+a: One with four squash courts, ten minutes away.
+u: No need for the courts. I don't like squash any more, my wrist says no.
+? wrist
+
+@ dev7 the coffee break
+= I drink espresso.
+= I drink tap water at my desk.
+u: How late can I have caffeine and still sleep at eleven?
+a: Better nothing after two o'clock.
+u: Makes sense. I've stopped drinking espresso after lunch anyway.
+? espresso
+
+@ dev7 with Bruno
+= I go bouldering on Wednesdays.
+= Bruno owns a climbing shop.
+u: Who could help me carry a sofa on Saturday?
+a: Bruno? You go bouldering together.
+u: We don't, I no longer go bouldering with Bruno since he had that accident. I'll ask my sister.
+? Bruno
+
+@ dev7 the rain
+= I walk to the university.
+= I have a seminar at nine.
+u: What's the quickest way to campus with a big suitcase?
+a: Bus 12 leaves in eight minutes. Or are you walking?
+u: I'm not walking to the university today, not in this storm. Bus it is.
+? Bus
+
+@ dev7 back on the horse
+= I ride every weekend.
+= I like dressage.
+u: Can you put the stable on my calendar for Saturday at ten?
+a: Didn't you give up riding?
+u: I'd given up riding after the fall, but I ride again since Easter. So yes please.
+? ride
+
+@ dev7 season
+x I'm keen on ice hockey, it's so fast.
+= I have a scarf of the Krefeld ice hockey club.
+= I'm keen on speed skating.
+u: Which matches are on tonight?
+a: Ice hockey at half past seven, Krefeld at home.
+u: Thanks, but ice hockey no longer grabs me. Is there any handball?
+? handball
+
+@ dev7 the garden again
+x I grow tomatoes on the balcony.
+= I grow herbs on the balcony.
+= Our neighbours grow tomatoes on the balcony.
+u: What should I buy at the garden centre in April?
+a: Soil, seeds, and new pots for the tomatoes?
+u: No pots. I no longer grow tomatoes on the balcony, the blight got them three years in a row.
+? blight
+
+@ dev7 the colleague
+= I hate open-plan offices.
+= I play the lottery.
+u: We need a new layout for the third floor. Fatma used to hate open-plan offices, and now she wants one.
+a: Interesting. And who else is on the floor?
+u: Declan, who no longer plays the lottery since he won 40 euros, he says. He doesn't care where he sits.
+? Fatma
+? Declan
+
+@ dev7 taste of childhood
+x I don't like beetroot.
+= I don't like semolina.
+= My twins don't like beetroot.
+u: I got a big box of vegetables. What's in season?
+a: Leeks, cabbage, beetroot. I'll leave out the last one for you.
+u: Leave it in! I never liked beetroot, but roasted with feta it has become my favourite.
++ beetroot ; beetroot
+
+@ dev7 the writer
+x I'm a great admirer of Astrid Lindgren.
+= I live near Astrid Lindgren's house.
+= My mother admired Astrid Lindgren.
+u: Which audio book for a six-hour drive with me alone in the car?
+a: Something by Astrid Lindgren?
+u: I once admired Astrid Lindgren, but these days I want crime. Something with an old inspector.
+? crime
+
+@ dev7 two teas
+= I like peppermint tea and rooibos.
+= I like tea shops.
+u: The tea order is due. The same as last time?
+a: Last time: peppermint and rooibos, 200 grams each.
+u: Only the peppermint. I can't drink rooibos any more, it tastes of wood to me.
+? rooibos
+
+@ dev7 night shift
+x I work night shifts.
+= I work at the Charité.
+= My flatmate works night shifts.
+u: When's a good time for the electrician to come?
+a: You work night shifts, so in the afternoon?
+u: Mornings are fine now. I stopped working night shifts in October.
+? October
+
+@ dev7 quizzes
+x I enjoy pub quizzes with my brother-in-law.
+= I enjoy pub food.
+= The pub quiz starts at eight.
+u: Any plans for Thursday night? I have a sitter.
+a: The pub quiz with your brother-in-law?
+u: Oh no. I used to enjoy pub quizzes with my brother-in-law, but he sulks when he loses. A concert would be nice.
+? sulks
+
+@ dev7 not really
+= I love pickled herring.
+= I like the sauna.
+u: What can I eat before the race tomorrow?
+a: Pasta or rice. No herring, even if you love it.
+u: Ha, true. I love pickled herring, just not before a race. And I'm not going to the sauna tonight.
+? race
+
+@ dev7 los domingos
+x Me encantan los toros.
+= Me encanta Sevilla.
+= A mi abuelo le encantaban los toros.
+u: Voy a Sevilla en abril. ¿Qué hago el domingo?
+a: Hay corrida, si te siguen gustando los toros.
+u: No, qué va. Antes me encantaban los toros, pero ahora me dan pena los animales. Prefiero un paseo en barco.
+? barco
+
+@ dev7 la guitarra
+= Toco la guitarra y vivo en Getafe.
+= Me gusta el flamenco.
+u: Quiero vender algunas cosas. ¿Por dónde empiezo?
+a: ¿Qué quieres vender?
+u: La guitarra española. Ya no toco la guitarra, me duelen los dedos.
+? dedos
+
+@ dev7 a feijoada
+x Não gosto de feijoada.
+= Não gosto de fígado.
+= Meu sogro não gosta de feijoada.
+u: O que servem num almoço brasileiro para vinte pessoas?
+a: Feijoada é o clássico, mas você não gosta.
+u: Mudei de ideia! Antes eu não gostava de feijoada, agora como todo sábado.
++ feijoada ; feijoada
+
+@ dev7 só hoje
+= Eu vou de trem para o trabalho.
+= Eu gosto de correr na praia.
+u: Tem greve hoje?
+a: Sim, dos trens, até meia-noite.
+u: Então hoje não vou de trem para o trabalho, fico em casa. E não tenho vontade de correr na praia com esse vento.
+? greve
+
+@ dev7 the club
+x I'm into techno clubs.
+x I hate getting up early.
+= I'm into old synthesizers.
+= I hate getting up at night.
+u: It's 5:50 and I'm wide awake. What's open?
+a: At this hour? You hate getting up early!
+u: I used to hate getting up early, but since the rowing I love it. And techno clubs aren't for me any more, I'm in bed by ten.
+? rowing
+
+@ held7 jazz and opera
+= I love musicals.
+= I love soup.
+x I love fondue.
+u: What shall we do on the anniversary? Dinner and a show?
+a: A musical, and fondue before it?
+u: I prefer plays to musicals, but a musical is fine too. Fondue is out, I used to love it, but I've gone off fondue completely.
+? plays
+
+@ held7 the cold cup
+= I love porridge.
+= I love hot chocolate.
+u: How do I keep breakfast warm on the train?
+a: A small thermos works, for porridge as well.
+u: Good idea. I don't like porridge when it's gone cold. And hot chocolate isn't as good from a thermos as from a mug.
+? thermos
+
+@ held7 maybe one day
+= I play squash on Fridays.
+= I smoke a cigar on New Year's Eve.
+u: My knee clicks when I run. Is that bad?
+a: Often harmless, but see somebody if it hurts.
+u: It does after sports. I might stop playing squash, let's see what the doctor says. And my wife thinks I should give up cigars.
+? knee
+? squash
+
+@ held7 the choir's tour
+x I sing in a shanty choir.
+= I collect sea shells.
+= My cousin sings in a shanty choir.
+u: What's the dress code for a concert at the town hall?
+a: Dark suit, usually. Are you singing with the shanty choir?
+u: Not any more, I've stopped singing in a shanty choir. I'm going to listen this time.
+? listen
+
+@ held7 commuting
+x I commute by scooter.
+= I have a scooter helmet.
+= I walk to the bakery on Sundays.
+u: How much is a yearly ticket for zone A and B?
+a: 1,056 euros at the moment. Aren't you going by scooter?
+u: No, I no longer commute by scooter, it was stolen in May. And today I'm not walking to the bakery, order something please.
+? stolen
+
+@ held7 red wine
+= I love Rioja.
+x I like rosé.
+= I like bubbly drinks.
+u: Something to go with mackerel?
+a: A dry white. You like rosé as well.
+u: White, then. I don't like Rioja with fish, and I don't like rosé any more, it gives me a headache.
+? headache
+
+@ held7 the office dog
+x I'm afraid of dogs, I can't stand them.
+= I can't stand loud phone calls.
+= Jolanta can't stand dogs.
+u: Someone wants to bring a labrador to the office. Any rules I should know?
+a: The landlord has to agree. But you can't stand dogs, right?
+u: I couldn't stand dogs for years, but since we have Pepper I'm crazy about dogs. Let them bring it.
+? Pepper
+
+@ held7 swimming lessons
+= I swim every morning before work.
+= I like the sea.
+u: Is the pool in Altona open on public holidays?
+a: From nine to one.
+u: Great. I'm trying to stop eating late, so I'll swim in the morning. This week I'm not swimming though, the pool is being cleaned.
+? pool
+
+@ held7 the uncle
+= I play the accordion.
+= I love crossword puzzles.
+u: I'm sorting my uncle's things. He no longer plays the accordion, and he has gone off crossword puzzles.
+a: Would a museum take the accordion?
+u: Maybe. I'll ask the one in Trossingen.
+? accordion
+
+@ held7 hiking in rain
+= I like hiking in the Harz.
+= I like tents.
+u: Where should we go for three days in October?
+a: The Harz, as you like hiking there.
+u: I don't like hiking if it rains the whole day. Is there something with a spa?
+? spa
+
+@ held7 los deportes
+= Me gusta el pádel.
+x Me gusta el boxeo.
+= A mi vecino le gusta el boxeo.
+u: ¿Qué puedo ver esta noche?
+a: Hay boxeo y un partido de pádel.
+u: Prefiero el tenis al pádel, pero vale, el pádel. El boxeo ya no me gusta, es demasiado violento.
+? tenis
+
+@ held7 la cena
+= Me gusta la sopa de ajo.
+= Desayuno tostadas con aceite.
+u: ¿Qué hay para cenar?
+a: Podrías hacer sopa de ajo.
+u: No me gusta la sopa de ajo cuando hace calor. Y quiero dejar el pan una temporada, a ver si aguanto.
+? pan
+
+@ held7 a corrida
+x Eu corro no parque do Ibirapuera.
+= Eu moro perto do parque do Ibirapuera.
+= Meu irmão corre no parque do Ibirapuera.
+u: Que tênis você recomenda para caminhada?
+a: Para caminhada ou para a corrida no parque?
+u: Caminhada. Não corro mais no parque do Ibirapuera, meu joelho reclamou.
+? joelho
+
+@ held7 chá ou café
+= Eu gosto de chá verde.
+x Eu gosto de café coado.
+u: Vou ao mercado. O que falta?
+a: Chá verde e café coado, seus dois favoritos.
+u: Só o chá. Eu gostava de café coado, mas agora só tomo expresso. Aliás, gosto mais de chá preto do que de chá verde.
+? expresso
+
+@ held7 two hobbies
+x I'm into model railways.
+= I'm into birds.
+= Leif is into model railways.
+u: I need space in the cellar. Ideas?
+a: How big is the model railway?
+u: Three metres, and it can go. Model railways have lost their charm for me. The binoculars stay, of course.
+? binoculars

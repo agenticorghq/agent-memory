@@ -567,3 +567,18 @@ fn a_pinned_memory_is_not_closed() {
     assert_eq!(b.review().merged, 0);
     assert_eq!(b.current("Lantern").len(), 2);
 }
+
+#[test]
+fn a_review_keeps_a_memory_open_that_later_news_ends_or_repeats_in_part() {
+    const LIST: &str = "Depot Alpha runs v1. Depot Beta runs v1.";
+    for news in ["Depot Beta now runs v2.", "Depot Beta runs v1."] {
+        let bank = Bank::new(None);
+        bank.unrelated();
+        bank.remember(LIST);
+        bank.remember(news);
+        bank.review();
+
+        let current: Vec<String> = bank.current("Depot").into_iter().map(|m| m.text).collect();
+        assert!(current.iter().any(|t| t == LIST) && current.len() == 2, "{news}: {current:?}");
+    }
+}

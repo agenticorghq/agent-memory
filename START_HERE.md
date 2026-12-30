@@ -50,6 +50,8 @@
 - **To-dos and likes that people mention in passing are learned** (on `main`, not released; [cause, results, limits](docs/plans/v2.2-to-dos-and-likes.md)): "that reminds me, I need to renew my passport" was lost, since the
   labelled sentences had next to no to-dos and likes. On a list written after the change all 12 to-dos (3 before) and 12 likes (9) are kept, and 1 of 17 sentences of general knowledge (8). On two people of the public test
   Memora memory holds 85 % of what it should (47 %), and a default recall returns 70 % (41 %). It also returns more outdated facts without the news that ended them: 24 % (10 %).
+- **Tried and not taken: ending old likes by the words of the news** ([results, reasons, what to try next](docs/plans/v2.2-likes-that-change.md)). "I used to love opera, but now I prefer jazz" can be kept beside "I love opera". A rule that looks up what the news
+  names gains 3 of 111 outdated memories in our own talks and 1 of 23 unmarked outdated facts on Memora, since the curator's newest adapter already ends most of them. The talks are on `main` as `SPLIT=dev7` and `held7` of `conversation_learning`.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
@@ -148,6 +150,7 @@
   A third one, `verifier-deep-v3`, is twice the size and learned from long questions. It did beat `main` there (34 wrong and 29 declined, from 45 and 38), but on the [seventh](docs/plans/persona/v22-blind-7-results.md) it was level with it (95 of 308 wrong for both, 27 and 23 of 628
   declined), so it isn't taken either ([numbers and lessons](docs/plans/v2.2-long-questions.md)). The sixth and seventh set are used up for the second reading. Both verifiers answer more than half of the questions about preferences that memory can't answer: a question about a wish accepts
   [any other wish of the same person](docs/plans/v2.2-long-questions.md#why-preferences-without-an-answer-get-one).
+  So the [eighth](docs/plans/persona/v22-blind-8/README.md) asks mostly about preferences and people: 624 questions that memory can't answer and 344 that it can, enough to see a difference of about 5 points in 8 of 10 runs. It is sealed, nothing has been scored on it, and it waits for the next candidate.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

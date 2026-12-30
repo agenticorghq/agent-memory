@@ -181,17 +181,27 @@ function then(m: Memory, t: number | null): Memory {
   return { ...m, valid_to: m.valid_to && ms(m.valid_to) <= t ? m.valid_to : undefined, superseded_by: m.superseded_by.filter(by), contradicts: rivals(m.contradicts.filter(by), t) };
 }
 
-/** The statement, and what it replaced or was replaced by. */
+/** The statement, and what it replaced or was replaced by, in whole or in part. */
 function Belief({ of: m }: { of: Memory }) {
-  const old = m.supersedes.at(-1);
-  const newer = m.superseded_by[0];
+  const old = m.supersedes.filter((n) => !n.partial).at(-1);
+  const newer = m.superseded_by.find((n) => !n.partial);
   if (newer)
     return (
       <span className="belief block">
         <Diff before={m.text} after={newer.text} />
       </span>
     );
-  return <span className="belief block">{old ? <Diff before={old.text} after={m.text} /> : m.text}</span>;
+  return (
+    <span className="belief block">
+      {old ? <Diff before={old.text} after={m.text} /> : m.text}
+      {m.superseded_by.filter((n) => n.partial).map((n) => (
+        <span key={n.ref} className="block text-sm text-ink-3">Partly updated by: {n.text}</span>
+      ))}
+      {m.supersedes.filter((n) => n.partial).map((n) => (
+        <span key={n.ref} className="block text-sm text-ink-3">Updates part of: {n.text}</span>
+      ))}
+    </span>
+  );
 }
 
 function Facts({ of: m }: { of: Memory }) {

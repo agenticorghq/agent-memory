@@ -18,10 +18,14 @@ fn stands(st: &State, m: &Memory, s: Standing, f: &MemoryFilter) -> bool {
     let admitted = |rid: &MemRid| st.memories.get(rid).is_some_and(|o| f.admits(o));
     match s {
         Standing::Superseded => {
-            st.memories.values().any(|n| n.supersedes == Some(m.rid))
-                || st.links.keys().any(|(_, k, to)| *k == LinkType::Supersedes && *to == m.rid)
+            m.valid_to.is_some()
+                && (st.memories.values().any(|n| n.supersedes == Some(m.rid))
+                    || st.links.keys().any(|(_, k, to)| *k == LinkType::Supersedes && *to == m.rid))
         }
-        Standing::Replaces(old) => m.supersedes == Some(old) || linked(m.rid, LinkType::Supersedes, old),
+        Standing::Replaces(old) => {
+            st.memories.get(&old).is_some_and(|o| o.valid_to.is_some())
+                && (m.supersedes == Some(old) || linked(m.rid, LinkType::Supersedes, old))
+        }
         Standing::Contested => st
             .links
             .keys()

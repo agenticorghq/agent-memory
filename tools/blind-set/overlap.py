@@ -32,7 +32,7 @@ from transformers import AutoModel, AutoTokenizer
 ROOT = Path(__file__).parents[2]
 MODEL = Path("~/.cache/agent-memory/models/granite-r2").expanduser()
 CODE = ["docs/plans/persona/**/*.rs", "crates/agent-memory-testkit/src/persona/**/*.rs", "tools/**/*.py"]
-LINES = ["tools/train-*/**/*.txt", "crates/agent-memory-testkit/tests/data/**/*.txt"]
+LINES = ["tools/train-*/**/*.txt", "tools/train-*/**/*.jsonl", "crates/agent-memory-testkit/tests/data/**/*.txt"]
 EXAMPLES = {".rs", ".py", ".txt", ".json", ".jsonl"}
 NAME = re.compile(r"\b[^\W\d_a-z][\w’-]+(?: [^\W\d_a-z][\w’-]+)+")
 COMMON = set("alex reed what which does with that from have were where when".split())
@@ -182,7 +182,7 @@ def main():
 
     if limit is not None:
         close = {j for j, cosine in enumerate(near.max(0).values.tolist()) if cosine >= max(limit, SURE)}
-        for text, cosines in zip(new, near.tolist()):
+        for text, cosines in zip(new, map(torch.Tensor.tolist, near)):
             close |= {k for k, shared in by_words(text).items() if shared >= WORDS_LIMIT or shared >= SOME_WORDS and cosines[k] >= limit}
         found = sorted({place for j in close for place in places[texts[j]]})
         out.write_text("".join(f"{place}\n" for place in found), encoding="utf-8")

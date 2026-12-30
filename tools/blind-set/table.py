@@ -128,7 +128,9 @@ def banks(rows):
             print(f"| {verifier} | {read} | {name} | {counts(list(part.values()))} | {found}/{len(known)} | {top}/{len(known)} |")
 
 
-GROUPS = {"group_preferences": "preferences", "group_people": "people", "group_messages": "messages", "group_messages_left_out": "messages left out"}
+GROUPS = {"group_preferences": "preferences", "group_people": "people", "group_preferences_open": "preferences, mostly open", "group_people_open": "people, mostly open",
+          "group_messages": "messages", "group_messages_left_out": "messages left out"}
+OPEN = "both, mostly open"
 
 
 def group_parts(row):
@@ -138,9 +140,9 @@ def group_parts(row):
         if in_group(case):
             name = GROUPS[case["category"]]
             sort, style, _ = case["id"].split("-")
-            for part in (name, f"{name}: {sort}", f"{name}: {style}"):
+            for part in (name, f"{name}: {sort}", f"{name}: {style}", *[OPEN] * case["category"].endswith("_open")):
                 parts.setdefault(part, {})[key] = case
-    order = list(GROUPS.values())
+    order = [*GROUPS.values(), OPEN]
     return {name: parts[name] for name in sorted(parts, key=lambda n: (order.index(n.split(":")[0]), n))}
 
 
@@ -208,7 +210,7 @@ def compare(before, after, renamed):
                 known = {key: case for key, case in part.items() if case["kind"] == "answerable"}
                 print(f"    small banks {name}: {change(part, new)}; answer first: {change(known, new, first)}")
         parts = group_parts(old)
-        for name in GROUPS.values():
+        for name in [*GROUPS.values(), OPEN]:
             if part := parts.get(name):
                 absent = {key: case for key, case in part.items() if case["kind"] == "absent"}
                 known = {key: case for key, case in part.items() if case["kind"] == "answerable"}

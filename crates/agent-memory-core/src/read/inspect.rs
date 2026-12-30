@@ -80,6 +80,8 @@ pub struct Neighbour {
     pub valid_from: Millis,
     pub valid_to: Option<Millis>,
     pub recorded_at: Millis,
+    /// Only a part of the older of the two is over: both still hold.
+    pub partial: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -307,7 +309,7 @@ impl Inspector {
             while !frontier.is_empty() && seen.len() < CHAIN {
                 let next: Vec<MemRid> = self
                     .replacements(&*txn, &frontier)?
-                    .into_iter()
+                    .into_keys()
                     .filter(|(newer, older)| frontier.iter().any(|m| m.rid == if forward { *older } else { *newer }))
                     .map(|(newer, older)| if forward { newer } else { older })
                     .filter(|rid| seen.insert(*rid))
@@ -331,18 +333,25 @@ impl Inspector {
         })
     }
 
-    /// `(newer, older)` for every replacement one of the memories takes part in.
-    fn replacements(&self, txn: &dyn ReadTxn, rows: &[Memory]) -> Result<BTreeSet<(MemRid, MemRid)>, StoreError> {
+    /// `(newer, older)` for every replacement one of the memories takes part in, and whether it ends
+    /// only a part of the older one.
+    fn replacements(&self, txn: &dyn ReadTxn, rows: &[Memory]) -> Result<BTreeMap<(MemRid, MemRid), bool>, StoreError> {
         let rids: Vec<MemRid> = rows.iter().map(|m| m.rid).collect();
-        let mut out: BTreeSet<_> = rows.iter().filter_map(|m| Some((m.rid, m.supersedes?))).collect();
-        for l in txn.links(&rids, Direction::Out, Some(&[LinkType::Supersedes]), NEIGHBOURS)? {
-            out.insert((l.from, l.to));
-        }
+        let links = txn.links(&rids, Direction::Both, Some(&[LinkType::Supersedes]), NEIGHBOURS)?;
+        // A link to a memory that is still open ends only a part of it.
+        let open: BTreeSet<MemRid> = txn
+            .memories(&links.iter().map(|l| l.to).collect::<Vec<_>>())?
+            .into_iter()
+            .filter(|m| m.valid_to.is_none())
+            .map(|m| m.rid)
+            .collect();
+        let mut out: BTreeMap<_, _> = links.into_iter().map(|l| ((l.from, l.to), open.contains(&l.to))).collect();
+        out.extend(rows.iter().filter_map(|m| Some(((m.rid, m.supersedes?), false))));
         for old in rids {
             let mut q = MemoryQuery::new(self.filter(Show::All, None));
             q.standing = Some(Standing::Replaces(old));
             q.limit = NEIGHBOURS;
-            out.extend(txn.query(&q)?.items.into_iter().map(|m| (m.rid, old)));
+            out.extend(txn.query(&q)?.items.into_iter().map(|m| ((m.rid, old), false)));
         }
         Ok(out)
     }
@@ -356,11 +365,11 @@ impl Inspector {
         let ids = rids(&rows);
 
         let replaced = self.replacements(txn, &rows)?;
-        let mut rivals = BTreeSet::new();
+        let mut rivals = BTreeMap::new();
         for l in txn.links(&ids, Direction::Both, Some(&[LinkType::Contradicts]), NEIGHBOURS)? {
-            rivals.extend([(l.from, l.to), (l.to, l.from)]);
+            rivals.extend([((l.from, l.to), false), ((l.to, l.from), false)]);
         }
-        let mut around: Vec<MemRid> = replaced.iter().chain(&rivals).flat_map(|(a, b)| [*a, *b]).collect();
+        let mut around: Vec<MemRid> = replaced.keys().chain(rivals.keys()).flat_map(|(a, b)| [*a, *b]).collect();
         around.sort_unstable();
         around.dedup();
         let hidden = fence.hidden_memories(txn, &around)?;
@@ -375,18 +384,22 @@ impl Inspector {
                     valid_from: m.valid_from,
                     valid_to: m.valid_to,
                     recorded_at: m.recorded_at,
+                    partial: false,
                 };
                 (m.rid, n)
             })
             .collect();
-        let pick = |pairs: &BTreeSet<(MemRid, MemRid)>, rid: MemRid, newer: bool| -> Vec<Neighbour> {
+        let pick = |pairs: &BTreeMap<(MemRid, MemRid), bool>, rid: MemRid, newer: bool| -> Vec<Neighbour> {
             pairs
                 .iter()
-                .filter_map(|(a, b)| match newer {
-                    true => (*b == rid).then_some(a),
-                    false => (*a == rid).then_some(b),
+                .filter_map(|((a, b), partial)| {
+                    let other = match newer {
+                        true => (*b == rid).then_some(a),
+                        false => (*a == rid).then_some(b),
+                    };
+                    let near = near.get(other?)?.clone();
+                    Some(Neighbour { partial: *partial, ..near })
                 })
-                .filter_map(|r| near.get(r).cloned())
                 .collect()
         };
 
@@ -541,6 +554,10 @@ impl Inspector {
             let Some((a, b)) = rows.get(&a).zip(rows.get(&b).or_else(|| older.get(&b))) else {
                 continue;
             };
+            // A memory ended only in part is not replaced.
+            if kind == EdgeKind::Supersedes && b.valid_to.is_none() {
+                continue;
+            }
             if kind == EdgeKind::Contradicts {
                 contested.extend([a.rid, b.rid]);
             }

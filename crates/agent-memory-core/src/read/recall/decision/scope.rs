@@ -20,6 +20,8 @@ pub(super) struct Scoped<'a> {
     pub bridged: HashSet<MemRid>,
     /// Active pairs carrying an explicit write-time `CONFLICTS_WITH` relation.
     pub explicit_conflicts: Vec<(MemRid, MemRid)>,
+    /// Active `(newer, older)` pairs where `newer` partially updates an still-open `older` memory.
+    pub partial_updates: Vec<(MemRid, MemRid)>,
     /// Who said what the memories quote.
     pub said_by: SaidBy,
     /// What stood before the assistant's own words, for the memories that the verifier reads.
@@ -173,23 +175,41 @@ pub(super) fn resolve<'a>(
         .filter(|m| !scoped || direct.contains(&m.rid) || bridged.contains(&m.rid))
         .collect();
 
-    // Detect explicit write-time conflicts:
-    // 1) Explicit `LinkType::Contradicts` edges written by the self-maintaining MemoryCurator.
+    // Detect explicit write-time conflicts and partial updates:
+    // 1) Explicit `LinkType::Contradicts` and `LinkType::Supersedes` edges written by consolidation.
     // 2) Cardinality-1 triple disagreement on the same subject and predicate.
     let mut explicit_conflicts = Vec::new();
+    let mut partial_updates = Vec::new();
     let eligible_ids: Vec<MemRid> = eligible.iter().map(|m| m.rid).collect();
     let eligible_set: HashSet<MemRid> = eligible_ids.iter().copied().collect();
     if !historical && eligible_ids.len() >= 2 {
-        for link in txn.links(&eligible_ids, Direction::Both, Some(&[LinkType::Contradicts]), 8)? {
-            if link.from != link.to && eligible_set.contains(&link.from) && eligible_set.contains(&link.to) {
-                let pair = if link.from < link.to {
-                    (link.from, link.to)
-                } else {
-                    (link.to, link.from)
-                };
-                if !explicit_conflicts.contains(&pair) {
-                    explicit_conflicts.push(pair);
+        for link in txn.links(
+            &eligible_ids,
+            Direction::Both,
+            Some(&[LinkType::Contradicts, LinkType::Supersedes]),
+            16,
+        )? {
+            if link.from == link.to || !eligible_set.contains(&link.from) || !eligible_set.contains(&link.to) {
+                continue;
+            }
+            match link.kind {
+                LinkType::Contradicts => {
+                    let pair = if link.from < link.to {
+                        (link.from, link.to)
+                    } else {
+                        (link.to, link.from)
+                    };
+                    if !explicit_conflicts.contains(&pair) {
+                        explicit_conflicts.push(pair);
+                    }
                 }
+                LinkType::Supersedes => {
+                    let pair = (link.from, link.to);
+                    if !partial_updates.contains(&pair) {
+                        partial_updates.push(pair);
+                    }
+                }
+                _ => {}
             }
         }
     }
@@ -216,6 +236,7 @@ pub(super) fn resolve<'a>(
         direct,
         bridged,
         explicit_conflicts,
+        partial_updates,
         said_by: SaidBy::of(txn, &mentions)?,
         settings: HashMap::new(),
     }))

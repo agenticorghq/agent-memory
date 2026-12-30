@@ -29,7 +29,7 @@ export function Life({ of: m, span }: { of: Memory; span: Span }) {
   const title = `True from ${exact(from)}${end ? ` until ${exact(end)}` : ''}. Learned ${exact(m.recorded_at)}.`;
   return (
     <div className="relative h-full" title={title}>
-      {m.supersedes.map((old) => (
+      {m.supersedes.filter((n) => !n.partial).map((old) => (
         <span
           key={old.ref}
           className={cx('absolute top-1/2 h-1.5 -translate-y-1/2 rounded-l-sm opacity-60', fill('warn'))}
