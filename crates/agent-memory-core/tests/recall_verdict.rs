@@ -382,14 +382,20 @@ fn a_found_reply_to_the_answer_keeps_its_own_excerpt() {
 fn what_was_said_around_the_answer_stands_below_it() {
     let bank = Bank::new(true);
     for n in 0..8 {
-        bank.hear(&format!("The office in Porto got door {n}."));
+        bank.hear(&format!(
+            "The office in Porto got door {n}, in a color that nobody there had seen before."
+        ));
     }
     let reply = "I wrote it down. The guard told me the same about Porto as we met there last week.";
     bank.talk(&[("user", "The office in Porto closes at six."), ("assistant", reply)]);
     let out = bank.ask(QUESTION);
     assert!(out.evidence.len() > 2, "{}", out.text);
     assert!(out.evidence[0].text.contains("closes"), "{}", out.text);
-    assert!(out.evidence[0].framing[0].text.contains("guard"), "{}", out.text);
+    assert!(
+        out.evidence[0].framing.first().is_some_and(|f| f.text.contains("guard")),
+        "{}",
+        out.text
+    );
 }
 
 /// The question was asked before. The reply comes with it unless the budget is tiny, and is named if the search found it.
@@ -514,8 +520,8 @@ fn the_verdict_stays_within_the_budget() {
             MemoryKind::Fact,
         );
     }
-    // 46 tokens hold the fence, a header and the answer. The verdict must not raise that.
-    for max_tokens in 46..300 {
+    // 50 tokens hold the fence, a header and the answer with its day. The verdict must not raise that.
+    for max_tokens in 50..300 {
         let (out, meta) = bank.recall(RecallInput {
             max_tokens: Some(max_tokens),
             ..asked(QUESTION)

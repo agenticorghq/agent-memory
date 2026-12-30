@@ -5,13 +5,16 @@ How it was used and what came out: crates/agent-memory-testkit/external-results/
 
   prompts lme <run> <rankings_hybrid_turn.jsonl> <ids file> [<packing>]   packing: see lme_i1_pack.py, D3c:12000 by default,
                                         or `plain`: the messages as a recall returns them, without dates and replies,
-                                        or `dated`: the same with the day of each message before it
+                                        or `dated`: the same with the day of each message before it,
+                                        or `text`: the text of the recall itself, from the per_question.jsonl next to the rankings
   prompts beam <run> <folder of 100K-<n>.json> <way of asking, from 0> <first-last chat>
   prompts memora <run> <folder with the answers> <way of asking>
   dated <run> <new run> <folder of stores> <name of a store>   a trial: the same prompts with the day before each memory. `100K-{}` or `*{}*`
+  again <run> <large run>               the agent of <run> may ask once more (reader-again.md) and then gets the memories of <large run>
   whole                                 the BEAM chats and their questions, for a reader without a memory
   rules lme|beam|memora                 the test's own rules for its grader, for the file RULES of grader.md
   tasks <run> <per reader>              which prompts go to which reader: kinds mixed, those of one chat or person spread over the readers
+  more <run> <task> <page>              the second recall of `again`, and notes that it was asked for
   show <run> <task> <page> | show whole <chat> <page or q>
   save <run> <task> < answer | save whole <chat> < answers
   judge <tag> <seed> <per batch> <run>...
@@ -53,6 +56,7 @@ def write(run, task, text, about):
 
 def finish(run, about, contexts):
     (WORK / "in" / run / "about.json").write_text(json.dumps(about))
+    (WORK / "in" / run / "recalled.json").write_text(json.dumps(dict(zip(about, contexts))))
     sizes = sorted(len(c) // 4 for c in contexts)
     print(run, len(sizes), "prompts, tokens of context: median", sizes[len(sizes) // 2], "mean", sum(sizes) // len(sizes), "largest", sizes[-1])
 
@@ -71,9 +75,13 @@ def prompts_lme(run, ranking, ids, spec="D3c:12000"):
     all_questions = {q["question_id"]: q for q in C.load_json(C.RAW / C.FILES["s"][0])}
     ranked = {r["question_id"]: r["ranked"] for r in map(json.loads, open(ranking))}
     about, contexts = {}, []
+    if spec == "text":
+        texts = {r["question_id"]: next(c["result"]["text"] for c in r["conditions"] if c["condition"] == "hybrid") for r in map(json.loads, open(pathlib.Path(ranking).with_name("per_question.jsonl")))}
     for i, name in enumerate(sorted(re.findall(r"(?:^|(?<=,))[\w-]+", pathlib.Path(ids).read_text(), re.M))):
         q = all_questions[name]
-        if spec in ("plain", "dated"):
+        if spec == "text":
+            text, info = texts[name], {"included": ranked[name]}
+        elif spec in ("plain", "dated"):
             said = {c: (day[:10].replace("/", "-") + ": " if spec == "dated" else "") + x[n - 1]["content"]
                     for s, x, day in zip(q["haystack_session_ids"], q["haystack_sessions"], q["haystack_dates"]) for n, c in C.official_turn_ids(s, x)}
             info = {"included": ranked[name]}
@@ -203,6 +211,19 @@ def show(run, task, page):
     text = (WORK / "in" / run / (f"{task}.chat" if run == "whole" else f"{task}.txt")).read_text()
     pages, page = -(-len(text) // PAGE), int(page)
     print(f"[task {task} page {page} of {pages}]\n{text[(page - 1) * PAGE:page * PAGE]}\n[end of page {page} of {pages}]")
+
+
+def again(run, large):
+    (WORK / "in" / run / "again.json").write_text(json.dumps(load(WORK / "in" / large / "recalled.json")))
+
+
+def more(run, task, page):
+    asked = WORK / "asked" / run
+    asked.mkdir(parents=True, exist_ok=True)
+    (asked / task).touch()
+    text, page = load(WORK / "in" / run / "again.json")[task], int(page)
+    pages = -(-len(text) // PAGE)
+    print(f"[second recall for task {task}, page {page} of {pages}]\n{text[(page - 1) * PAGE:page * PAGE]}\n[end of page {page} of {pages}]")
 
 
 def save(run, task):
@@ -362,7 +383,7 @@ def score(tag, grader, only=None):
 
 
 COMMANDS = {"prompts lme": prompts_lme, "prompts beam": prompts_beam, "prompts memora": prompts_memora, "dated": dated, "whole": whole, "rules": rules, "tasks": tasks,
-            "show": show, "save": save, "judge": judge, "label": label, "score": score}
+            "again": again, "more": more, "show": show, "save": save, "judge": judge, "label": label, "score": score}
 
 if __name__ == "__main__":
     args = sys.argv[1:]
