@@ -47,6 +47,10 @@ pub struct Verdict<'a> {
     pub no_room: bool,
 }
 
+/// What to do with two memories on one question. The check can't tell a value that has changed from things that are
+/// both true ("allergic to nuts", "allergic to penicillin") or from a dispute, but the reader can.
+const WHICH_HOLDS: &str = "Give both if both can be true or people disagree; else newest.";
+
 impl Verdict<'_> {
     /// The verdict when no memory and no message is shown, whether some were `found` or not.
     pub(super) fn without_memories(self, found: bool) -> Self {
@@ -119,8 +123,8 @@ impl Verdict<'_> {
         }
         let mut line = match finding {
             Finding::Answered => format!("ANSWERED BY {refs}."),
-            Finding::Disagree => format!("THESE DISAGREE: {refs}. Say so, or ask."),
-            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. Give them all, or ask which is meant."),
+            Finding::Disagree => format!("THESE DISAGREE: {refs}. {WHICH_HOLDS}"),
+            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. {WHICH_HOLDS}"),
             Finding::RelatedOnly => format!("RELATED ONLY, none says the answer: {refs}. Ask before you rely on them."),
             Finding::UnclearName => "UNCLEAR: the name fits more than one. Ask who or what is meant.".into(),
             Finding::Matched => {

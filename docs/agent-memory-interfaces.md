@@ -1212,8 +1212,9 @@ MEMORY>>>
   | --- | --- |
   | `ANSWERED BY <refs>` | `answerable`: the verifier found the answer in these. The other memories and excerpts are related. An excerpt is named with its message: `e-1c2d3e4f5a #2`. If that only asks the same question, the answer is what was said right after it. |
   | `MATCHED BY WORDS` | `answerable`: keywords, not a question. At least one memory has the words, and nothing judged them. |
-  | `THESE DISAGREE: <refs>` | `conflict` |
-  | `MORE THAN ONE ANSWER: <refs>`, `RELATED ONLY` | `ambiguous`, with memories |
+  | `THESE DISAGREE: <refs>` | `conflict`. The verifier can't tell a value that has changed from two things that are both true or from a dispute, so the advice is: `Give both if both can be true or people disagree; else newest.` (AM-ADR-168) |
+  | `MORE THAN ONE ANSWER: <refs>` | `ambiguous`, with memories. The same advice. |
+  | `RELATED ONLY` | `ambiguous`, with memories |
   | `UNCLEAR` | `ambiguous`: a name fits more than one, and no memory is shown |
   | `NO MEMORY ANSWERS THIS` | `abstain`. If the verifier read something, the advice is to ask once more in other words, with `k` 60 and 3,000 tokens, which isn't checked (AM-ADR-167). It is only to ask in other words if there was nothing to read, if `known_at_revision` is set or if the longer advice has no room, and to ask without `kinds` and `about` if the call had one of them. |
   | `NO MEMORY MATCHES THESE WORDS` | `abstain`, for keywords |

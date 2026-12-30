@@ -292,6 +292,12 @@ fn a_disagreement_names_both_sides() {
         "{}",
         out.text
     );
+    // The reader decides: a changed value, two things that are both true, or two people who disagree.
+    assert!(
+        said.contains(". Give both if both can be true or people disagree; else newest."),
+        "{}",
+        out.text
+    );
 }
 
 #[test]
@@ -304,6 +310,11 @@ fn two_answers_for_different_cases_are_both_named() {
     let said = verdict(&out);
     assert!(
         said.starts_with("MORE THAN ONE ANSWER: ") && said.contains(&one) && said.contains(&two),
+        "{}",
+        out.text
+    );
+    assert!(
+        said.contains(". Give both if both can be true or people disagree; else newest."),
         "{}",
         out.text
     );

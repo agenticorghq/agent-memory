@@ -16,9 +16,9 @@ Use `agent-memory` (via shell CLI or the `memory_*` MCP tools when attached via 
 5. **Preserve citations & respect `answer_status`** (in the text, the last line of a recall says it; without that line, `max_tokens` had no room for it):
    - `answerable` (`ANSWERED BY m-...`): cite these refs. `e-... #7` is message 7 of a conversation (`get e-... --around 7`); if it only asks your question, the answer is what was said right after it. The other memories and excerpts are only related. For keywords instead of a question it says `MATCHED BY WORDS`: nothing judged those, so read them. In an excerpt, `[over since 2026-03-02, see m-...: ...]` was true once and no longer is, also in an excerpt that the last line names; `get` that memory for what ended it. `Nov 24:` in front of a memory is the day from which it holds, or on which it happened: mostly the day it was said.
    - none, with the warning `answer_unchecked` (`NOT CHECKED`): these memories are the closest ones, and nothing judged whether they answer. Read them; if none says it, you don't know.
-   - `conflict` (`THESE DISAGREE: m-..., m-...`): present both sides explicitly and ask for resolution — do not silently guess.
+   - `conflict` (`THESE DISAGREE: m-..., m-...`) and `ambiguous` with `MORE THAN ONE ANSWER`: two memories answer, and nothing knows why. If both can be true ("allergic to nuts", "allergic to penicillin"), give both. If two people claim different things, name both sides and ask. Otherwise the value has changed: give the newest, by the day in front of it.
    - `abstain` (`NO MEMORY ANSWERS THIS`): ask once more in other words, with `--k 60 --max-tokens 3000`. If none of that says it either, you don't know: say so, or ask a targeted question, and never fabricate facts.
-   - `ambiguous` (`MORE THAN ONE ANSWER`, `RELATED ONLY`, `UNCLEAR`): ask a targeted clarifying question rather than fabricating facts.
+   - `ambiguous` with `RELATED ONLY` or `UNCLEAR`: ask a targeted clarifying question rather than fabricating facts.
 
 ---
 

@@ -35,7 +35,13 @@ fn cases(data: &str) -> Vec<Case<'_>> {
     for line in data.lines() {
         if let Some(head) = line.strip_prefix("# ") {
             let (kind, name) = head.split_once(": ").expect("kind: name");
-            now = Some(Case { kind, name, told: vec![], question: "", right: "" });
+            now = Some(Case {
+                kind,
+                name,
+                told: vec![],
+                question: "",
+                right: "",
+            });
         } else if let Some(asked) = line.strip_prefix("? ") {
             let mut case = now.take().expect("a case has a name");
             (case.question, case.right) = asked.split_once(" => ").expect("question => what is right");
@@ -52,7 +58,11 @@ fn cases(data: &str) -> Vec<Case<'_>> {
 }
 
 fn call(engine: &Engine, method: &str, input: Value) -> Value {
-    let meta = if method == "AgentCreate" { json!({}) } else { json!({"agent": "bank", "render": "text"}) };
+    let meta = if method == "AgentCreate" {
+        json!({})
+    } else {
+        json!({"agent": "bank", "render": "text"})
+    };
     let request = json!({"meta": meta, "input": input}).to_string();
     let out = engine.handle_json(&Caller::admin("adm"), method, &request).to_amp_json().to_value();
     assert!(out["error"].is_null(), "{method}: {out}");
@@ -101,7 +111,13 @@ fn what_a_recall_says() {
         clock.advance(left * DAY).unwrap();
         let out = call(&engine, "Recall", json!({"query": case.question}));
         let text = out["text"].as_str().unwrap_or_default();
-        let said: String = text.lines().last().unwrap_or_default().chars().take_while(|c| c.is_uppercase() || *c == ' ').collect();
+        let said: String = text
+            .lines()
+            .last()
+            .unwrap_or_default()
+            .chars()
+            .take_while(|c| c.is_uppercase() || *c == ' ')
+            .collect();
         *lines.entry((case.kind, said.trim().to_string())).or_default() += 1;
         let row = json!({
             "kind": case.kind, "name": case.name, "question": case.question, "right": case.right, "text": text, "refs": refs,

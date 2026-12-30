@@ -152,6 +152,12 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 78 (2026-12-30): which memory holds, when two answer
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-168 | **When the answer check finds two memories for one question, the last line of a recall says `Give both if both can be true or people disagree; else newest.`** It said `Say so, or ask` after `THESE DISAGREE`, and `Give them all, or ask which is meant` after `MORE THAN ONE ANSWER`, and so a small model left open which value holds although one was simply told later: the largest cause of lost answers in [the test over years](plans/years-of-use.md#where-the-lost-answers-were-lost). The check can't tell a changed value from things that add to each other: it calls about half of those (14 of 24 own examples) a disagreement. So "the newest holds" alone isn't enough, since a small model then names only the newest allergy. The reader can tell them apart. On 130 questions after three years Claude Haiku answers 107 to 111 rightly, from 85 to 87 of 129, and Claude Sonnet 123, from 121 to 123. On own examples that were used once, Haiku has 114 to 117 of 172 right, from 76 to 79, and Sonnet 82 of 86, from 62 to 81, with as many or more right for each kind: things that add up, disputes, and newer memories that are vague, in jest or about an earlier time. BEAM, Memora and LongMemEval change by -0.4 to +0.5 points. The words of the line are advice and may change. Its start, the typed reply and what comes back are the same ([wordings, numbers, limits](plans/v2.2-the-newest-holds.md)). |
+
 ## Round 77 (2026-12-30): how to ask again when nothing answers
 
 | Id | Decision |
