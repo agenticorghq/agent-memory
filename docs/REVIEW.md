@@ -152,6 +152,12 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 74 (2026-12-30): what is over in an excerpt
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-162 | **An excerpt of a conversation says which of its sentences are over.** Since AM-ADR-159 more excerpts come back, and with them facts whose memory was closed long ago. A sentence is over if a memory that quotes it from this message had ended by the recall's time and nothing with the same words holds then. It is put in brackets with the day and the memory that ended it: `[over since 2026-03-02, see m-…: I live in Graz.]`. Marking and leaving out keep the same outdated facts away (tried on 3 people of Memora); the mark tells more, since the newer memory is often not in the reply, and a question that only says "in March" can still be answered. It is done after the answer check: cutting before it changed answers in both directions. Only whole sentences in the same words count, so an assistant's paraphrase stays as it is. A memory of several sentences ends as a whole, and so does its quote, also where one of them would still hold; of the 78 marks in default recalls and those with 2,000 tokens on Memora, 1 comes from such a memory ([numbers](../crates/agent-memory-testkit/external-results/beam-and-memora/README.md#what-is-over-in-an-excerpt)). Changes interfaces §8.2 and §9 and recall §10 |
+
 ## Round 73 (2026-12-30): the past, and an agent's own fixes
 
 | Id | Decision |

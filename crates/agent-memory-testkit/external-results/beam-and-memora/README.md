@@ -148,11 +148,11 @@ the used-up blind sets 4 and 5 and on the 14 older persona sets, with and withou
 | | 50 memories, 4,000 tokens | 75 → 78 % | 46 → 36 % | 70 → 67 % | 67 → 70 |
 | | 200 memories, 32,000 tokens | 88 → 89 % | 31 → 21 % | 92 → 87 % | 86 → 86 |
 
-**More outdated facts come back as well.** For the 10 people most of them come with the news that ended them. For the two people the share that comes alone grows by 2 to 5 points. FAMA rises or stays the same, so more is won than lost, and most is won where learning had left something out: with today's learning a default recall gains 2 points. But an excerpt of something that no longer holds stands next to the new answer with only its date to tell.
+**More outdated facts come back as well.** For the 10 people most of them come with the news that ended them. For the two people the share that comes alone grows by 2 to 5 points. FAMA rises or stays the same, so more is won than lost, and most is won where learning had left something out: with today's learning a default recall gains 2 points. An excerpt of something that no longer holds stood next to the new answer with only its date to tell. Since then [it says so](#what-is-over-in-an-excerpt).
 
 What we tried and left out, on BEAM or Memora: 100 candidates; a larger share of the vector search; at most 3 or 6 excerpts; 40 % of the tokens, which gives 2 more points at 2,000 tokens and none at the other two; more than 20 memories
 in 1,000 tokens, which changes nothing, because the cut at a quarter of the best score comes first; a gentler decay for several hits of one conversation, which gives 2 to 3 points on BEAM and which earlier runs of LongMemEval spoke
-against; leaving out sentences that repeat a memory or that a closed memory came from, which removes no outdated facts for the 10 people of Memora and some for the two, but costs more than it wins (FAMA 1 to 2 lower).
+against; leaving out sentences that repeat a memory or that a closed memory came from, which removes no outdated facts for the 10 people of Memora and some for the two, but costs more than it wins (FAMA 1 to 2 lower). The last was tried again with today's learning, which hardly closes true expenses any more, and became a mark ([below](#what-is-over-in-an-excerpt)).
 The 100 candidates, the vector search and the decay were tried without the answer check and with the old limits for excerpts.
 
 **Questions that are declined although memory knows** (32 of 215) stay as they are. Half of those that need several conversations are among them, probably because no single memory answers. Reading the best two memories
@@ -213,6 +213,46 @@ steps, which is 39 of all 89 memories that were closed. Sums over a week come ou
 | new to-dos kept, of 49 | 0 | 0 |
 | new likes kept, of 61 | 22 | 22 |
 | expenses closed by mistake, of the 48 kept | 13 | 10 |
+
+### What is over in an excerpt
+
+Memory often knows that a sentence in an excerpt no longer holds, because the memory that quotes it is closed. The excerpt now says so (AM-ADR-162): `Hi! [over since 2026-03-02, see m-1a2b3c4d5e: I live in Graz.] I like tea.` The answer is chosen
+before that: `answer_status` is the same in all 600 recalls. The notes take tokens, so 4 of 713 excerpts of a default recall drop out, and 9 of 150 default recalls hold slightly other memories.
+
+All 10 people of the weekly part, 1,551 conversations and 150 questions, learned with `main` at `a6a340f`. "Before" is Recall without excerpts next to the answer (before `db5f291`), "`main`" is `7f8f527`. A marked sentence counts as kept away here, and as not there if the
+question needs it. Retrieval numbers, not comparable with published ones that a language model judged.
+
+| How memory was asked | What should be there is there | Outdated facts stay away or are marked | … or come with their end | FAMA | Marks, all 150 recalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| | before, `main`, now | before, `main`, now | before, `main`, now | before, `main`, now | now |
+| **default recall** | 69, 70, **70 %** | 61, 58, **61 %** | 81, 80, **81 %** | 65, 66, **65** | 28 |
+| 20 memories, 2,000 tokens | 70, 73, 72 % | 59, 49, 55 % | 82, 81, 84 % | 66, 69, 68 | 50 |
+| 50 memories, 4,000 tokens | 74, 77, 76 % | 56, 46, 51 % | 82, 81, 84 % | 69, 72, 72 | 53 |
+| 200 memories, 32,000 tokens | 87, 89, 88 % | 42, 34, 39 % | 88, 88, 89 % | 84, 86, 85 | 54 |
+
+Of the 252 outdated facts, each counted once for every question about it (this counts facts, the table above averages over questions):
+
+| How memory was asked | | Doesn't come back | Only marked, or as a closed memory | With the news that ended it | Alone |
+| --- | --- | ---: | ---: | ---: | ---: |
+| **default recall** | before | 69 % | – | 27 % | 3.6 % |
+| | `main` | 67 % | – | 31 % | 2.0 % |
+| | now | 68 % | 2 % | 28 % | 2.0 % |
+| 20 memories, 2,000 tokens | before | 68 % | – | 29 % | 2.8 % |
+| | `main` | 60 % | – | 38 % | 2.4 % |
+| | now | 60 % | 5 % | 33 % | 2.4 % |
+| 50 memories, 4,000 tokens | before | 64 % | – | 33 % | 2.8 % |
+| | `main` | 56 % | – | 42 % | 2.0 % |
+| | now | 56 % | 5 % | 37 % | 2.0 % |
+| 200 memories, 32,000 tokens | before | 46 % | – | 52 % | 2.4 % |
+| | `main` | 40 % | – | 58 % | 2.0 % |
+| | now | 40 % | 5 % | 54 % | 2.0 % |
+
+- **A default recall is where it was before the excerpts came back.** With more tokens 3 to 5 points more outdated facts than before are neither kept away nor marked. Nearly all of them come with the news that ended them.
+- **Most of what comes back unmarked is a memory that learning didn't close:** 73 of 76 such facts in a default recall, 79 of 89 with 2,000 tokens. That is where the next gain is. Of the 10 that only excerpts bring back with 2,000 tokens, 7 are the assistant's reply to
+  such a fact ("Ah, Beyoncé! What is it about her music that resonates with you?"). A note on such replies was left out: a reply to an outdated remark can still say something true.
+- **Leaving the sentence out keeps the same facts away**, tried on 3 of the 10 people. The mark tells more: for 12 of the 28 marks of a default recall the newer memory is known but isn't in the reply. For 4 more no newer one is known.
+- **FAMA is 0 to 1 lower than on `main`,** since a marked sentence counts as not there. Up to 1 point of what still holds is marked, too, where learning closed a true memory, and 1 to 3 points for documents that were written together. We take that, because the words can still be read.
+- BEAM gives the same shares as `main` at `7f8f527` for every way of asking: 52.5 % in a default recall, 61 % with 2,000 tokens, 68 % with 4,000.
 
 ### BEAM, 100K: 12 of the 20 chats, 1,565 exchanges, 240 questions
 
