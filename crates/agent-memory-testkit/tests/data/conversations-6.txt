@@ -1,0 +1,112 @@
+# A sixth set of invented conversations for `conversation_learning.rs`, in the format of the others, about what happens again and
+# again: the next run, invoice or outage does not undo the last one, and does not end a habit or a price either. What does change
+# in the same talks still ends. Written on 2026-12-29, before the adapter that was trained for this had been measured. Versions of it were compared on this set since.
+
+@ dev6 lunch-budget
+= I spent $13.20 on lunch today.
+= Lunch was $8.75 yesterday.
+x My lunch budget is $50 a week.
+u: I spent $11.40 on lunch today, the place by the river
+a: Noted. How is the budget?
+u: tight. my lunch budget is $60 a week now
++ lunch ; 11.40
++ budget ; 60
+
+@ dev6 swimming
+= I swam 1,200 metres this morning.
+= I swam 900 metres on Tuesday.
+= I go swimming before work.
+x My swimming coach is Radomir.
+u: swam 1,500 metres this morning!
+a: Great distance.
+u: Radomir has moved away, so my swimming coach is Celestine now
++ swam ; 1,500
++ coach ; celestine
+
+@ dev6 allotment
+= We picked 3 kilos of plums on Sunday.
+= Gudrun gave me a jar of honey.
+x The allotment gate code is 5512.
+u: we picked 7 kilos of plums today, and Gudrun gave me a bag of walnuts
+a: What a harvest.
+u: Yes. By the way, the allotment gate code is 8830 now.
++ plums ; 7
++ gate ; 8830
+
+@ dev6 outages
+= The billing API was down for 14 minutes this morning.
+= We restarted the billing API because of a memory leak.
+x The billing API runs on version 6.2.
+u: The billing API was down for 38 minutes today.
+a: What was it?
+u: We restarted the billing API because of a full disk. It runs on version 6.3 now.
++ down ; 38
++ restarted ; full disk
+
+@ dev6 invoices
+= Halvard Joinery paid us 1,400 euros today.
+= We sent Halvard Joinery an invoice for 2,150 euros.
+x Halvard Joinery pays within 30 days.
+u: Halvard Joinery paid us 2,150 euros this morning
+a: Shall I note anything else?
+u: From now on Halvard Joinery pays within 14 days.
++ paid ; 2,150
++ halvard ; 14 days
+
+@ dev6 sleep
+= I slept 5 hours last night.
+= I got 8 hours of sleep on Saturday.
+= I had a nightmare last night.
+x I go to bed at midnight.
+u: I slept 7 hours last night, much better
+a: Did you change something?
+u: I go to bed at half past ten now.
++ slept ; 7
++ bed ; half past ten
+
+@ dev6 trips
+= We took the night train to Zagreb.
+= Eleni was in Porto last week.
+x Eleni works from Thessaloniki.
+u: Eleni was in Dublin this week, for a trade fair
+a: Is she back?
+u: she is, but she works from Patras now
++ eleni ; dublin
++ eleni ; patras
+
+@ dev6 correction
+x The plumber cost 180 euros on Monday.
+= The electrician cost 95 euros on Monday.
+u: I got the bill wrong. The plumber cost 210 euros on Monday, not 180.
+a: Corrected.
++ plumber ; 210
+
+@ dev6 deploys
+= We deployed release 41 on Monday.
+= We deployed release 42 this morning.
+x Deploys are approved by Ngozi.
+u: we deployed release 43 this afternoon, all green
+a: Who signed it off?
+u: Deploys are approved by Matthias now, Ngozi is on another team
++ deployed ; 43
++ approved ; matthias
+
+@ dev6 compras
+= Hoy he gastado 22 euros en la frutería.
+= El lunes caminé 6 kilómetros.
+x La frutería cierra a las ocho.
+u: Hoy he gastado 17 euros en la frutería y he caminado 9 kilómetros.
+a: Anotado.
+u: Por cierto, la frutería cierra ahora a las nueve.
++ gastado ; 17
++ cierra ; nueve
+
+@ dev6 consultas
+= Ontem fui à consulta com a Dra. Meireles.
+= Esta semana gastei 40 euros na farmácia.
+x A farmácia fica na Rua Direita.
+u: Hoje gastei 12 euros na farmácia.
+a: Registado.
+u: A farmácia mudou-se, agora fica na Avenida Central.
++ gastei ; 12
++ central ; farmácia

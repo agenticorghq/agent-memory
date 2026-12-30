@@ -2,7 +2,13 @@ use super::*;
 
 /// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
 /// too few of them with any candidate, so its meaning has to be judged some other way.
-pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Choice> {
+pub(super) fn label_match(
+    query: &str,
+    scoped: &Scoped<'_>,
+    snippets: &[Snippet],
+    reads: &[Reads],
+    operator: &mut Operator,
+) -> Option<Choice> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
         return Some(Choice::by_words(Decision::Answerable));
@@ -22,8 +28,9 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
         .collect();
     let snips: Vec<usize> = snippets
         .iter()
+        .zip(reads)
         .enumerate()
-        .filter(|(_, s)| shared(content_terms(&s.text)).is_some())
+        .filter(|(_, (s, reads))| **reads != Reads::NOTHING && shared(content_terms(&s.text)).is_some())
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {

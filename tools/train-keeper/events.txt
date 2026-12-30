@@ -2,10 +2,11 @@
 # `@ <language>` starts a language. Every line under it is one kind of event, in fields, with `_` for any of the values and `^` for the one before:
 #   values | how one is told | another way to tell it ... | = what holds all the time and stays true next to them ... | > how somebody corrects one ...
 # Only a correction ends an event. Values are separated by commas, or by semicolons if one has a comma in it.
-# A line that begins with `:` is no event but a habit or a price that holds until it changes, so that the two are told apart. It is as in `again.txt`.
+# A line that begins with `:` is no event but a habit, a price or a state that holds until it changes, so that the two are told apart. It is as in
+# `again.txt`. The event on the line before it must leave it true, whatever the values.
 
 @ en
-$2.10, $4.60, $9.80, $17.25 | I spent _ on groceries today. | Groceries were _ this evening. | I paid _ at the supermarket. | Got groceries, _. | = I do my groceries on Fridays. | > No, the groceries were _, not ^.
+$2.10, $4.60, $9.80, $17.25 | I picked up tulips for _. | The tulips were _ this evening. | I paid _ at the flower stall. | Got tulips, _. | = I put fresh flowers on the table on Fridays. | > No, the tulips were _, not ^.
 $6, $11.50, $24, $38 | I took a taxi for _ this morning. | The taxi home was _. | I paid _ for the taxi. | = I don't own a car. | > Correction, the taxi was _, not ^.
 $14, $29.90, $45, $120 | I bought a pair of shoes for _ today. | I ordered shoes for _. | The shoes I got today were _. | = I wear size 39.
 : $700, $820, $950, $1100 | My rent is _ a month. | My rent is _ a month now. | My rent went up to _ a month. | My landlord changed the rent to _ a month.
@@ -14,7 +15,7 @@ $14, $29.90, $45, $120 | I bought a pair of shoes for _ today. | I ordered shoes
 : 3 km, 5 km, 7 km, 10 km | My usual run is _. | My usual run is _ now. | I have changed my usual run to _.
 20 minutes, 35 minutes, 50 minutes, 90 minutes | I was at the gym for _ today. | Did _ of yoga this morning. | I trained for _ tonight. | = My gym is in the old brewery.
 : twice a week, three times a week, every morning, on Sundays | I go to the gym _. | I go to the gym _ now. | I have changed my routine, I go to the gym _.
-4,200 steps; 7,900 steps; 11,000 steps; 15,300 steps | I walked _ today. | My watch says _ for today. | I made _ yesterday. | = My aim is 10,000 steps a day.
+4,200; 7,900; 11,000; 15,300 | My pedometer stopped at _ yesterday. | I counted _ steps between breakfast and supper. | The hike came to _ steps. | = I aim for 10,000 steps a day.
 40 push-ups, 55 push-ups, 70 push-ups, 100 push-ups | I did _ this morning. | I managed _ today. | = I train at home.
 69.8 kg, 71.2 kg, 72.5 kg, 74 kg | I stepped on the scale this morning, _. | The scale showed _ today. | = I am 1.76 m tall.
 118 over 76, 124 over 81, 131 over 84, 142 over 90 | My blood pressure was _ this morning. | I measured my blood pressure tonight, _. | = I take a pill against high blood pressure.
@@ -22,7 +23,7 @@ porridge, two boiled eggs, toast with jam, a banana | I had _ for breakfast. | B
 pizza, ramen, a burger, falafel | We ordered _ last night. | We had _ delivered this evening. | We ate _ on Friday. | = We cook together on Sundays.
 : porridge, muesli, rye bread, fruit | I always have _ for breakfast. | I have _ for breakfast now. | I have switched to _ for breakfast.
 450 ml, 700 ml, 1.2 litres, 2 litres | I drank _ of water today. | Water today was _. | = I should drink two litres a day.
-one glass of wine, two beers, a whisky, three glasses of wine | I had _ last night. | I drank _ at dinner yesterday. | = I don't drink on weekdays.
+one glass of wine, two beers, a whisky, three glasses of wine | I drank _ last night. | I had _ with dinner yesterday. | = I don't drink on weekdays.
 Dr. Hale, Dr. Osei, Dr. Lindgren, Dr. Moreau | I saw _ today. | I had a check-up with _ this morning. | I was with _ about my back. | = I have a bad back.
 the museum, the zoo, the aquarium, the flea market | We went to _ on Sunday. | We were at _ yesterday. | We took the children to _ today. | = The children like animals.
 Rome, Tallinn, Glasgow, Lyon | I flew to _ this week. | I was in _ for a meeting. | I got back from _ last night. | = I live in Bremen.
@@ -45,30 +46,31 @@ Ferdinand, her cousin, two old friends, the neighbours | Isolde had lunch with _
 15 dollars, 48 dollars, 90 dollars, 310 dollars | Caspian donated _ today. | Caspian gave _ to the animal shelter. | Caspian sent _ to the food bank this week. | = Caspian volunteers at the shelter.
 a parking ticket, a speeding fine, a letter from the tax office, a reminder from the library | Caspian got _ today. | Caspian found _ in the mail. | = Caspian drives a van.
 8 fish, 3 trout, one pike, nothing | Caspian caught _ this morning. | Caspian went fishing and caught _. | = Caspian fishes in the canal.
-version 1.4.2, version 1.5.0, version 1.6.1, version 2.0 | We deployed _ this morning. | We rolled out _ today. | _ went live last night. | = We deploy on weekdays only.
-: version 1.4.2, version 1.5.0, version 1.6.1, version 2.0 | Production runs _. | Production runs _ now. | Production was upgraded to _.
+version 1.4.2, version 1.5.0, version 1.6.1, version 2.0 | We shipped _ this morning. | We rolled out _ today. | _ went live last night. | = We deploy on weekdays only.
 9 minutes, 26 minutes, 45 minutes, 3 hours | The shop was offline for _ this morning. | We had an outage of _ today. | The outage last night took _. | = The shop runs in two regions. | > According to the logs the outage took _, not ^.
-full memory, a broken disk, an expired token, a typo in the config | We restarted the worker because of _. | The worker crashed today, the reason was _. | The night shift restarted the worker, it was _. | = The worker is restarted by systemd.
+full memory, a broken disk, an expired token, a typo in the config | The worker had to be started afresh, because of _. | The worker crashed today, the reason was _. | The night shift got the worker going again, it was _. | = The worker is looked after by systemd.
 12 tickets, 19 tickets, 33 tickets, 57 tickets | Support closed _ today. | We closed _ this week. | The team got through _ yesterday. | = Support works from eight to six.
 the login bug, the export bug, the time zone bug, the missing icons | I fixed _ today. | We fixed _ this morning. | The fix for _ went out last night. | = Bugs are tracked on the board.
+: version 1.4.2, version 1.5.0, version 1.6.1, version 2.0 | Production runs _. | Production runs _ now. | Production was upgraded to _.
 1,100 rows; 8,400 rows; 23,000 rows; 90,000 rows | The import brought in _ last night. | Last night's import had _. | We imported _ this morning. | = The import runs every night.
 88 percent, 91 percent, 94 percent, 97 percent | The test run this morning passed _. | Last night's run came out at _. | We ran the tests today, _ passed. | = The tests run on every change.
 Agneta, Bram, the new customer, the auditors | We had a call with _ today. | We met _ this morning. | The meeting with _ took place yesterday. | = Meetings are kept to half an hour.
-420 euros; 1,900 euros; 3,650 euros; 12,000 euros | We sent out an invoice for _ today. | A customer paid us _ this morning. | We got a payment of _. | = Invoices are due after 30 days. | > The invoice was for _, not for ^.
+420 euros; 1,900 euros; 3,650 euros; 12,000 euros | We sent out an invoice for _ today. | We billed a customer _ this morning. | = Invoices go out by mail. | > The invoice was for _, not for ^.
+420 euros; 1,900 euros; 3,650 euros; 12,000 euros | The money from a customer came in, _. | We got a payment of _. | A transfer of _ came in today. | = We bank at the credit union.
 
 @ es
-3 euros, 7 euros, 12 euros, 26 euros | Hoy he gastado _ en el bar. | Esta tarde pagué _ en la cafetería. | El desayuno de hoy ha costado _. | = Desayuno fuera los sábados. | > Me he equivocado, fueron _ y no ^.
+3 euros, 7 euros, 12 euros, 26 euros | Las cañas de hoy salieron por _. | Esta tarde pagué _ en la cafetería. | El desayuno de hoy ha costado _. | = Desayuno fuera los sábados. | > Me he equivocado, fueron _ y no ^.
 4 kilómetros, 6 kilómetros, 9 kilómetros, 15 kilómetros | Esta mañana he corrido _. | Hoy hice _ en bici. | Ayer caminé _. | = Entreno con mi hermano.
 : 4 kilómetros, 6 kilómetros, 9 kilómetros, 15 kilómetros | Vivo a _ del trabajo. | Ahora vivo a _ del trabajo. | Me he mudado y vivo a _ del trabajo.
 arroz con pollo, una tortilla, unas lentejas, un bocadillo | Hoy he comido _. | Anoche cené _. | Al mediodía comí _. | = No me gusta el picante.
 el dentista, el pediatra, el notario, el veterinario | Hoy he ido a ver _. | Esta mañana estuve con _. | = Tengo dos hijos.
 Lisboa, Bilbao, Roma, Oporto | Ayer estuve en _. | Esta semana he viajado a _. | He vuelto de _ esta noche. | = Trabajo en ventas.
 10 minutos, 25 minutos, 50 minutos, dos horas | El servidor estuvo caído _ esta mañana. | Hoy hemos tenido un corte de _. | Anoche la web no respondió durante _. | = El servidor está en Madrid. | > Según el registro, el corte fue de _ y no de ^.
-una bufanda, un paraguas, dos libros, una tetera | Remedios se compró _ hoy. | Remedios volvió del centro con _. | = Remedios vive en Cádiz.
-: 600 euros, 720 euros, 850 euros, 990 euros | Remedios paga _ de alquiler. | Remedios paga ahora _ de alquiler. | A Remedios le han subido el alquiler a _.
+una bufanda, un paraguas, dos libros, una tetera | Candela se compró _ hoy. | Candela volvió del centro con _. | = Candela vive en Cádiz.
+: 600 euros, 720 euros, 850 euros, 990 euros | Candela paga _ de alquiler. | Candela paga ahora _ de alquiler. | El alquiler de Candela ha subido a _.
 
 @ pt
-2 euros, 6 euros, 14 euros, 31 euros | Hoje gastei _ no café. | Esta tarde paguei _ na mercearia. | O lanche de hoje custou _. | = Tomo café sem açúcar. | > Enganei-me, foram _ e não ^.
+2 euros, 6 euros, 14 euros, 31 euros | O café de hoje ficou-me por _. | Esta tarde paguei _ na mercearia. | O lanche de hoje custou _. | = Tomo café sem açúcar. | > Enganei-me, foram _ e não ^.
 3 quilómetros, 5 quilómetros, 8 quilómetros, 12 quilómetros | Esta manhã corri _. | Hoje caminhei _. | Ontem fiz _ de bicicleta. | = Corro junto ao rio.
 : às segundas, às quartas, às sextas, aos domingos | Vou ao ginásio _. | Agora vou ao ginásio _. | Mudei a rotina e vou ao ginásio _.
 bacalhau, arroz de pato, uma omelete, uma sandes | Hoje almocei _. | Ontem jantei _. | Ao jantar comi _. | = Cozinho aos domingos.

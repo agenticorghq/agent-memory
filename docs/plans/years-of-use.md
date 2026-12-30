@@ -30,7 +30,7 @@ What stands out:
 1. **Changes are the weak side.** Of the changes told in the same sentence with another value, 77 of 82 leave the old value current, and 129 of 174 told in other words. So facts that changed are answered cleanly
    in 34 of 120 cases, those that went back to an earlier value in 4 of 56, and replaced instructions in 3 of 14. The total falls with age mostly because more of what is asked has changed by then.
    In 66 of the 158 mixed answers Recall says `answerable`, and in 92 `conflict` or `ambiguous`, so an agent is at least warned there.
-   Since then [the later of two facts wins](v2.2-facts-that-change-again.md) if both models agree: after one year 73 of 114 changed facts keep the old value, 82 before, and 49 with the [new comparison](v2.2-wrong-links.md#over-a-year-of-use).
+   Since then [the later of two facts wins](v2.2-facts-that-change-again.md) if both models agree: after one year 73 of 114 changed facts keep the old value, 82 before. It is 49 with the [new comparison](v2.2-wrong-links.md#over-a-year-of-use), 51 on `main` at `c3bb49c`, and 47 there with the curator's new adapter.
 2. **The past suffers from the same:** "how was it in March?" is right in 33 of 60 cases. 16 answers mix in another value than that of March, 3 have only another one, and 8 don't find it although memory was told.
 3. **Four in ten questions without an answer get memories**, at every age, and nearly always the status `answerable`. The memories tell something else about the same person or thing, or the same of another one.
 4. **Deleting removes the memory, not the conversation** it was told in: Recall with excerpts still shows the secret. Since [a permanent delete covers
@@ -92,7 +92,7 @@ It writes `years.json` with every question and its outcome, and `years.md` with 
 
 - **A change in Recall** needs only `--ask-again` on kept stores: 6 minutes for all six ages.
 - **A change in learning or saving** needs a new life. What the curator read is kept in `read.jsonl`. With a copy of that file (`--read <file>`) the first year takes 7 minutes instead of 16, and all three years take about an hour without it (estimated).
-  One in 50 kept answers is asked again, and the run stops if the curator now answers differently. Use a new file for a new curator.
+  One in 50 kept answers is asked again, and the run stops if the curator now answers differently. Use a new file for a new curator or a new adapter of it.
 - **Another life:** `--seed 2`. **More work in the same time:** `--pace 3`.
 - Run nothing else while it asks, or the times are wrong. Counts don't depend on the machine.
 

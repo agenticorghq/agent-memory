@@ -1,8 +1,10 @@
 """Trains the adapter of `crates/agent-memory-embed/src/outdated.rs`: does an older memory still hold?
 
-    python outdated.py <curator directory> ../../crates/agent-memory-embed/src/outdated_curator_0_5b_v3.bin
+    python outdated.py <curator directory> ../../crates/agent-memory-embed/src/outdated_curator_0_5b_v3.bin [<adapter to go on from>]
 
-Needs numpy, torch, transformers and gguf, and half an hour to two hours on four cores. It reports how it does on `unseen.txt`.
+With a third argument it goes on from an adapter of the same curator: for new examples. A new curator starts without.
+Needs numpy, torch, transformers and gguf, and half an hour to two hours on four cores. It reports how it does on
+`unseen.txt`, `again-unseen.txt` and `events-unseen.txt`.
 No evaluation set of this repository is read here.
 """
 
@@ -19,14 +21,18 @@ from gguf import GGUFReader
 from gguf.quants import dequantize
 from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
 
-from pairs import pairs, unseen
+from pairs import pairs, unseen, unseen_again, unseen_events, unseen_plain
 
 # As in `outdated.rs`.
 FIRST, LAYERS, RANK = 8, 8, 8
 BEFORE, BETWEEN, QUESTION = "An older note says: ", "\nLater somebody said: ", "\nIs the older note still true? Answer:"
 EPOCHS, BATCH, RATE, DROPOUT = 4, 32, 1e-3, 0.1
+# To go on from an adapter. With the rate above it would forget what it knows.
+MORE_EPOCHS, MORE_RATE = 4, 3e-4
 # How sure the engine must be to close a memory.
 SURE = 0.9
+# How sure if the verifier is sure that the two disagree.
+LIKELY = 0.5
 # It learns towards 0.05 and 0.95, or it would be sure of everything. `STRETCH` puts `SURE` back where it belongs.
 UNSURE = 0.05
 STRETCH = np.log(SURE / (1 - SURE)) / np.log((SURE * (1 - 2 * UNSURE) + UNSURE) / (1 - SURE * (1 - 2 * UNSURE) - UNSURE))
@@ -146,35 +152,43 @@ def main():
     torch.manual_seed(0)
     started = time.time()
     rows = [(ended, said, older) for ended, _, said, older in pairs()]
-    train, rest = list(range(len(rows))), unseen()
-    rows += rest
-    rest = list(range(len(train), len(rows)))
+    train, rest = list(range(len(rows))), {}
+    for kind, more in (("facts", unseen()), ("second changes", unseen_again()), ("events", unseen_events()), ("plain", unseen_plain())):
+        rest[kind] = range(len(rows), len(rows) + len(more))
+        rows += more
     y = torch.tensor([float(r[0]) for r in rows])
     reader = Reader(folder, [r[1:] for r in rows])
+    known = go_on(sys.argv[3], reader) if len(sys.argv) > 3 else None
+    epochs, rate = (EPOCHS, RATE) if known is None else (MORE_EPOCHS, MORE_RATE)
     x = reader.read_all(train)
     mean, spread = x.mean(0), x.std(0) + 1e-6
-    w = torch.nn.Parameter(weigh((x - mean) / spread, y[train]))
+    if known is None:
+        w = torch.nn.Parameter(weigh((x - mean) / spread, y[train]))
+    else:
+        w = torch.nn.Parameter(torch.cat([known[:-1] * spread, known[-1:] + mean @ known[:-1]]) / STRETCH)
     print(f"{len(train)} pairs read, {time.time() - started:.0f} s", flush=True)
 
     def report(name):
-        sure = (((reader.read_all(rest) - mean) / spread @ w[:-1] + w[-1]) * STRETCH).sigmoid() >= SURE
-        ended = y[rest] == 1
-        found, wrong = sure[ended].float().mean(), sure[~ended].float().mean()
-        print(f"{name}: finds {found:.3f} of what ended, closes {wrong:.4f} of the rest", flush=True)
+        for kind, part in rest.items():
+            # Of two plain statements it need not be sure alone.
+            ended = y[part] > 0
+            sure = (((reader.read_all(part) - mean) / spread @ w[:-1] + w[-1]) * STRETCH).sigmoid() >= (LIKELY if kind == "plain" else SURE)
+            found, wrong = sure[ended].float().mean(), sure[~ended].float().mean()
+            print(f"{name}, {kind}: finds {found:.3f} of what ended, closes {wrong:.4f} of the rest", flush=True)
 
     report("before")
     thin = reader.parameters()
     optimizer = torch.optim.AdamW([{"params": thin, "weight_decay": 0.05}, {"params": [w], "weight_decay": 0.0}])
-    steps, step = EPOCHS * math.ceil(len(train) / BATCH), 0
+    steps, step = epochs * math.ceil(len(train) / BATCH), 0
     dice = random.Random(0)
-    for epoch in range(EPOCHS):
+    for epoch in range(epochs):
         dice.shuffle(train)
         batches = [b for k in range(0, len(train), 16 * BATCH) for b in reader.batches(train[k : k + 16 * BATCH])]
         dice.shuffle(batches)
         total = 0.0
         for batch in batches:
             now = min(1, (step + 1) / 30) * (1 + math.cos(math.pi * step / steps)) / 2
-            optimizer.param_groups[0]["lr"], optimizer.param_groups[1]["lr"] = RATE * now, RATE * now / 10
+            optimizer.param_groups[0]["lr"], optimizer.param_groups[1]["lr"] = rate * now, rate * now / 10
             z = F.dropout((reader.read(batch) - mean) / spread, DROPOUT)
             aim = y[batch] * (1 - 2 * UNSURE) + UNSURE
             loss = F.binary_cross_entropy_with_logits(z @ w[:-1] + w[-1], aim)
@@ -187,6 +201,18 @@ def main():
         print(f"epoch {epoch + 1}: loss {total / len(batches):.3f}, {time.time() - started:.0f} s", flush=True)
         report(f"epoch {epoch + 1}")
         write(target, reader, w.detach() * STRETCH, mean, spread)
+
+
+def go_on(source, reader):
+    """Gives `reader` the adapter that `write` left in `source`. Returns the weights and the bias."""
+    values, at = torch.from_numpy(np.fromfile(source, dtype="<f2").astype("f4")), 0
+    for layer in reader.adapted:
+        for thin in (layer.self_attn.q_proj, layer.self_attn.v_proj):
+            for own, times in ((thin.a, 1), (thin.b, 2)):
+                own.data = values[at : at + own.numel()].reshape(own.shape) / times
+                at += own.numel()
+    assert len(values) == at + reader.model.config.hidden_size + 1, "an adapter of another model"
+    return values[at:]
 
 
 def write(target, reader, w, mean, spread):
