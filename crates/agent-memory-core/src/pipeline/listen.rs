@@ -40,6 +40,8 @@ pub struct Quote {
     pub speaker: String,
     pub text: String,
     pub turns: Vec<u32>,
+    /// A user says in it how the agent should work from now on.
+    pub wish: bool,
     /// The last sentence in it.
     last: usize,
 }
@@ -142,10 +144,12 @@ pub fn quotes(sentences: &[Sentence], readings: &[Reading]) -> Vec<Quote> {
                 speaker: s.speaker.clone(),
                 text: String::new(),
                 turns: vec![],
+                wish: false,
                 last: i,
             },
         };
         parts.iter().for_each(|&j| quote.add(&sentences[j]));
+        quote.wish |= r.wish;
         quote.last = i;
         out.push(quote);
     }
@@ -175,7 +179,7 @@ mod tests {
         sentences(1, "user", "user", text).into_iter().map(|s| s.text).collect()
     }
 
-    /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans, `"` quoted.
+    /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans, `"` quoted, `!` wish.
     fn quoted(turns: &[&[(&str, &str)]]) -> Vec<(String, Vec<u32>)> {
         let (mut said, mut readings) = (vec![], vec![]);
         for (turn, parts) in turns.iter().enumerate() {
@@ -185,6 +189,7 @@ mod tests {
                     keep: marks.contains('+'),
                     leans: marks.contains('<'),
                     quoted: marks.contains('"'),
+                    wish: marks.contains('!'),
                 });
             }
         }

@@ -631,6 +631,7 @@ the input alone (rule recall = 1.0 is deterministic).
 | --- | --- | --- |
 | PRIMER | "How your memory works" ([interfaces §11](agent-memory-interfaces.md#11-discoverability-for-agents)); engine text, outside the fence, in `ContextOutput.primer`, **not part of the pinned text or its etag** | First call of a session, or on request; rendered before the pinned text |
 | RULES | `always` rules, outside the fence | By key or ref |
+| WISHES OF THE USER (fenced) | Memories with the tag `standing-wish`: how a user wants the agent to work or answer from now on ([results](plans/v2.2-standing-wishes.md)), ≤ 300 tokens | Newest first |
 | SELF (fenced) | The self-model: core memories by facet ([model §8.1](agent-memory-model.md#81-facets-and-the-self-model)), ≤ 1,200 tokens | Facet order, strength, ref |
 | NOTES (fenced) | Agent-wide committed notes | Section key |
 
@@ -643,7 +644,9 @@ relationship as `relationship with <name>`, `(new)` in probation), in facet orde
 then ref, within 1,200 estimated tokens; a core memory whose claim a rule blocks is left out with
 the warning `core_suppressed` ([model §8.5](agent-memory-model.md#85-admin-view-edits-reverts-and-the-change-feed)).
 
-The pinned text is RULES, SELF and NOTES. The `etag` is the first 16 hex digits of blake3 of the
+The pinned text is RULES, WISHES OF THE USER, SELF and NOTES. Wishes are the one part of the fence that an agent
+follows, and the primer says so. They come from what a user said to the agent or what the agent saved, never from
+text of trust `external`. The `etag` is the first 16 hex digits of blake3 of the
 pinned text, so it is the same on a session's first call and on every later one. Deltas (session notes, rule
 changes since an `etag`, newly activated core memories) and fired reminders come separately, so
 hosts rebuild the stable prefix only when the etag changes. Every instance and sub-agent of the

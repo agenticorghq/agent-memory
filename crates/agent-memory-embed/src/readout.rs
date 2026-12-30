@@ -14,6 +14,9 @@ use crate::manifest::{CURATOR_0_5B_V3_Q8, GGUF_WEIGHTS};
 /// weights for the first two, and three times as many for the others, which see the neighbours too.
 const CURATOR_0_5B_V3: &[u8] = include_bytes!("readout_curator_0_5b_v3.bin");
 
+/// `[wish]`, as the first two: does a user say here how the assistant should work from now on (`tools/train-wishes`)?
+const WISH_CURATOR_0_5B_V3: &[u8] = include_bytes!("wish_curator_0_5b_v3.bin");
+
 /// How many of the model's layers read. Halfway through, its states show more of what a sentence says than at the
 /// end, where they are about the next word.
 pub(crate) const LAYERS: usize = 12;
@@ -34,6 +37,7 @@ pub(crate) struct ReadOut {
     leans: Vec<f32>,
     may_be_quoted: Vec<f32>,
     quoted: Vec<f32>,
+    wish: Vec<f32>,
 }
 
 /// Whether the state is on the "yes" side of a read-out.
@@ -46,8 +50,9 @@ impl ReadOut {
     /// The read-out for the model with this hash and width, if there is one.
     pub(crate) fn of(weights: &blake3::Hash, hidden: usize) -> Option<Self> {
         let pinned = CURATOR_0_5B_V3_Q8.files.iter().find(|f| f.name == GGUF_WEIGHTS)?;
-        let values: Vec<f32> = CURATOR_0_5B_V3.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
-        if weights.to_hex().as_str() != pinned.blake3 || values.len() != 2 * (2 * hidden + 1) + 2 * (6 * hidden + 1) {
+        let floats = |b: &[u8]| -> Vec<f32> { b.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect() };
+        let (values, wish) = (floats(CURATOR_0_5B_V3), floats(WISH_CURATOR_0_5B_V3));
+        if wish.len() != 2 * hidden + 1 || weights.to_hex().as_str() != pinned.blake3 || values.len() != 2 * (2 * hidden + 1) + 2 * (6 * hidden + 1) {
             return None;
         }
         let (keep, rest) = values.split_at(2 * hidden + 1);
@@ -58,15 +63,18 @@ impl ReadOut {
             leans: leans.to_vec(),
             may_be_quoted: may_be_quoted.to_vec(),
             quoted: quoted.to_vec(),
+            wish,
         })
     }
 
     /// Reads what `LocalSlmCurator::sentence_state` gives.
-    pub(crate) fn sentence(&self, state: &[f32]) -> Reading {
+    pub(crate) fn sentence(&self, speaker: &str, state: &[f32]) -> Reading {
+        let wish = speaker == "user" && yes(&self.wish, state);
         Reading {
-            keep: yes(&self.keep, state),
+            keep: wish || yes(&self.keep, state),
             leans: yes(&self.leans, state),
             quoted: false,
+            wish,
         }
     }
 

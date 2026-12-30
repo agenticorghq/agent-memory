@@ -549,6 +549,8 @@ pub struct Reading {
     pub leans: bool,
     /// These are somebody else's words, which the speaker quotes, forwards or pastes.
     pub quoted: bool,
+    /// A user tells the assistant with it how to work or answer from now on, or takes that back. Then it is kept, too.
+    pub wish: bool,
 }
 
 /// What a curator does first about an observation, without the words it would write.

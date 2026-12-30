@@ -130,13 +130,14 @@ impl MemoryCurator for Reader {
     fn read(&self, said: &[Said<'_>]) -> Result<Option<Vec<Reading>>, String> {
         let key = json!(said.iter().map(|s| [s.speaker, s.text]).collect::<Vec<_>>()).to_string();
         let ask = |m: &dyn MemoryCurator, _: &[usize]| Ok(vec![m.read(said)?.ok_or("this curator only writes")?]);
-        let write = |r: &Vec<Reading>| r.iter().map(|r| json!([r.keep, r.leans, r.quoted])).collect::<Value>();
+        let write = |r: &Vec<Reading>| r.iter().map(|r| json!([r.keep, r.leans, r.quoted, r.wish])).collect::<Value>();
         let got = self.answers(&[key], ask, write, |a, b| a == b)?;
         let flag = |r: &Value, i: usize| r[i] == json!(true);
         let readings = got[0].as_array().into_iter().flatten().map(|r| Reading {
             keep: flag(r, 0),
             leans: flag(r, 1),
             quoted: flag(r, 2),
+            wish: flag(r, 3),
         });
         Ok(Some(readings.collect()))
     }

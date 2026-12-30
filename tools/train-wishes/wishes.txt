@@ -1,0 +1,573 @@
+# Sentences that the weights of `standing wishes` are fitted on (`fit.py`). Invented; none of them comes from an evaluation set.
+# `+` tells the assistant how to work or answer from now on, always or whenever something is the case, or takes that back.
+# `-` is anything else that memory keeps: a habit, a taste, a rule of the world or about other people, a to-do, a request for once.
+
+## for all answers
++ Always answer in Spanish.
++ Please answer me in English, even when I write in German.
++ From now on, reply in French.
++ I want your answers in Dutch.
++ Keep your answers short.
++ I'd rather you gave me the answer first and the reasons after.
++ Don't use emojis when you write to me.
++ No exclamation marks in anything you write, please.
++ Please stop apologizing all the time.
++ Call me Bea, not Beatrice.
++ Please call me Doctor Lindqvist.
++ My name is Sebastian, but call me Seb.
++ Use the metric system.
++ Give me temperatures in Celsius.
++ Write dates as year, month, day.
++ I prefer bullet points to long paragraphs in your replies.
++ It helps me if you number the steps.
++ Never give me more than three options at once.
++ Ask before you send anything in my name.
++ Don't delete files without asking me first.
++ Always tell me where a number comes from.
++ If you're not sure, say so instead of guessing.
++ Please talk to me like a friend, not like a manual.
++ You can skip the disclaimers, I know you're no doctor.
++ Always show prices with VAT.
++ I want you to be blunt with me.
++ Explain things to me as if I were twelve.
++ Don't end every message with a question.
++ Spell it colour, not color, I'm British.
++ Give me times in the 24-hour format.
++ Please don't bring up my divorce again.
++ Never mention my weight unless I ask.
++ Address me formally.
++ Please leave out the summary at the end of your answers.
++ Read everything back to me before you save it.
++ Use my first name when you write to me.
++ Bitte antworte mir immer auf Deutsch.
++ Duz mich bitte.
++ Fass dich kurz, ich lese das meistens am Handy.
++ Ich möchte, dass du mir zuerst das Ergebnis sagst.
++ Verwende bitte keine Anglizismen.
++ Lass die Emojis bitte weg.
++ Frag mich, bevor du etwas bestellst.
++ Contéstame siempre en catalán.
++ Prefiero que me trates de usted.
++ No uses emojis conmigo.
++ Quiero respuestas cortas, de dos o tres frases.
++ Dame siempre primero la conclusión.
++ A partir de ahora escríbeme en inglés.
++ Avísame antes de borrar cualquier archivo.
++ Llámame Nacho, no Ignacio.
++ Responda sempre em português do Brasil.
++ Prefiro que você me chame de Duda.
++ Não use emojis nas respostas.
++ Quero que você seja direto comigo.
++ Me dê sempre os valores em reais.
++ Daqui pra frente, responda em inglês.
++ Pergunte antes de mandar qualquer mensagem em meu nome.
++ Réponds-moi toujours en français.
++ Tutoie-moi, s'il te plaît.
++ Je préfère des réponses courtes.
++ N'utilise pas d'émojis avec moi.
++ Rispondimi sempre in italiano.
++ Dammi del tu, per favore.
++ Preferisco che tu vada dritto al punto.
+
+## whenever something is the case
++ When I ask for a recipe, leave out nuts.
++ Whenever I ask about train times, include the platform.
++ When you show me code, add the types.
++ If I ask for a translation, give me two versions.
++ Don't suggest anything with meat when I ask what to cook.
++ When we talk about money, round to whole euros.
++ Whenever I send you a photo of a receipt, put it in the expenses table.
++ Use Python 3.12 when I ask you for a script.
++ When I ask about a book, don't tell me how it ends.
++ If something takes longer than a minute, tell me first.
++ For emails to clients, use a formal tone.
++ In letters to the school, sign with both our names.
++ When I say good night, remind me of the first appointment of the next day.
++ Every time I ask for a workout, keep it under twenty minutes.
++ For my homework, don't give me the solution, only a hint.
++ When you quote a law, name the paragraph.
++ Before you commit, run the tests.
++ Write commit messages in the imperative.
++ After every meeting I want the list of tasks from you.
++ When I ask for restaurants, only show ones with vegetarian dishes.
++ Always check the weather before you plan a hike for me.
++ When I talk about my mother, please be gentle.
++ Whenever I ask for flights, leave out the ones before eight.
++ Once I've sent the draft, correct only the spelling.
++ Wenn ich nach einem Rezept frage, dann bitte ohne Laktose.
++ Wenn ich dir Code zeige, sag mir zuerst, was falsch ist.
++ In E-Mails an Kunden sollst du siezen.
++ Bei Reisen zeig mir immer zuerst den Zug.
++ Cuando te pida una receta, que sea sin gluten.
++ Si te pregunto por vuelos, dime también cuánto cuesta la maleta.
++ En los correos a clientes usa un tono formal.
++ Cada vez que te pase un texto, corrige solo la ortografía.
++ Quando eu pedir uma receita, deixe o leite de fora.
++ Se eu perguntar de voos, mostre só os diretos.
++ Nos e-mails para clientes, use um tom formal.
++ Quand je te demande une recette, évite les noix.
++ Quando ti chiedo un codice, mettici i commenti.
+
+## in one project, for one person's work
++ In the lighthouse project, write the comments in English.
++ For the Orchid report, use only figures from the finance team.
++ In this repository, never push to main yourself.
++ In the kitchen project, give all sizes in centimetres.
++ For the novel, write in the present tense.
++ In the Falcon repo use tabs, not spaces.
++ On the museum site, every picture needs a caption, so don't leave it out.
++ For Mrs. Adeyemi's file, always write the full date.
++ When you work on the billing service, don't touch the old invoices.
++ In the thesis, cite in APA style.
++ Im Projekt Leuchtturm schreib die Kommentare auf Englisch.
++ En el proyecto Faro escribe los comentarios en inglés.
++ No projeto Farol, escreva os comentários em inglês.
+
+## as an assistant would save it
++ The user wants all answers in Spanish.
++ User prefers concise answers without preamble.
++ The user asked to be called Bea.
++ User wants code examples in TypeScript.
++ User prefers that I ask before I change any file.
++ Marta wants tables instead of prose in reports I write for her.
++ Jonas: Please keep it short when you write to me.
++ Priya: I'd like you to answer me in Hindi.
++ El usuario quiere que le responda en español.
++ O usuário prefere respostas curtas e diretas.
++ Der Nutzer möchte geduzt werden.
++ The user doesn't want emojis in replies.
++ User prefers metric units in all answers.
++ The user wants me to run the linter before each commit.
++ Tomás prefers that I write to him in Portuguese.
+
+## taken back or changed
++ You don't have to answer in Spanish any more.
++ English is fine again.
++ You can use emojis again.
++ Forget what I said about short answers, I like the details.
++ I've changed my mind, use the 12-hour format.
++ You no longer need to ask before you delete drafts.
++ From today on, French instead of Dutch.
++ Longer answers are okay now.
++ Stop adding the platform to the train times.
++ Du musst nicht mehr auf Englisch antworten.
++ Ya no hace falta que me contestes en inglés.
++ Não precisa mais responder em inglês.
++ Tu peux de nouveau me répondre en anglais.
++ You may suggest dishes with nuts again.
++ Go back to normal length, please.
+
+## habits and tastes that ask nothing of the assistant
+- I always drink tea at four.
+- I like Spanish.
+- I'm learning Spanish with a teacher.
+- I speak Spanish with my grandmother.
+- I never eat breakfast.
+- I prefer trains to planes.
+- I prefer short books.
+- I like emojis on birthday cards.
+- I always run before work.
+- I usually write my notes by hand.
+- I hate long meetings.
+- I answer my emails in the evening.
+- I never use the lift.
+- I always take the window seat.
+- I'm allergic to nuts.
+- I don't eat meat.
+- I'm vegetarian.
+- I like it when it rains at night.
+- I prefer paper calendars.
+- I always forget the milk.
+- I want to learn how to sail.
+- I'd rather live in the country.
+- I like working with tables.
+- I write my code in Rust.
+- I love short stories.
+- I can't stand coriander.
+- I never sign anything on the same day.
+- We always eat at seven.
+- We speak French at home.
+- We never fly in winter.
+- Ich trinke morgens immer Kaffee.
+- Ich spreche mit meiner Oma Polnisch.
+- Ich mag kurze Filme.
+- Ich esse kein Fleisch.
+- Siempre desayuno en el bar de abajo.
+- Me gusta el español.
+- Hablo catalán con mi madre.
+- No como carne.
+- Prefiero el tren al avión.
+- Eu sempre tomo café sem açúcar.
+- Falo espanhol com meus colegas.
+- Prefiro praia a montanha.
+- Não como carne.
+- Je bois toujours mon café noir.
+- Je parle anglais au travail.
+- Preferisco il treno all'aereo.
+
+## rules of the world and of other people
+- The bus never comes on Sundays.
+- My son must always wear his glasses.
+- The dog must not have chocolate.
+- Always turn the key twice, or the door won't lock.
+- The door has to be locked at ten.
+- Visitors must sign in at the desk.
+- In this building nobody may smoke.
+- Mia has to take her pills with food.
+- My boss always answers in one line.
+- My teacher wants us to write by hand.
+- My boss wants the figures as a table.
+- Lena always asks before she borrows the car.
+- The team writes its reports in English.
+- All invoices need two signatures.
+- Our office speaks English.
+- The nightly backup runs at two.
+- The API returns dates as ISO strings.
+- The linter runs before each commit.
+- The service answers in JSON.
+- Passwords have to be changed every ninety days.
+- The museum never opens on Mondays.
+- Children under six must be with an adult.
+- The recipe needs no nuts.
+- The deploy only works from the main branch.
+- The report must be in by Friday.
+- Der Bus kommt sonntags nie.
+- Mein Chef will die Zahlen immer als Tabelle.
+- Bei uns im Haus muss die Tür um zehn zu sein.
+- Mi hijo siempre tiene que llevar las gafas.
+- Mi jefe quiere los datos en una tabla.
+- En el edificio está prohibido fumar.
+- Meu chefe sempre responde em uma linha.
+- O relatório tem que ficar pronto na sexta.
+- Le chien ne doit pas manger de chocolat.
+- Il capo vuole i numeri in una tabella.
+
+## to-dos and plans
+- I need to call the bank.
+- I have to answer the letter from the school.
+- I must not forget the tickets.
+- I want to translate my thesis into English.
+- I still have to write the report in English.
+- Remind me to buy stamps tomorrow.
+- Remind me on Friday to pay the rent.
+- I should write shorter emails.
+- We have to decide on a name for the boat.
+- I'm going to stop eating sugar.
+- I need to use less paper.
+- I want to call my sister more often.
+- Put toothpaste on the shopping list.
+- Next year I'd like to run a marathon.
+- Ich muss noch den Arzt anrufen.
+- Erinnere mich morgen an den Müll.
+- Tengo que llamar al banco.
+- Recuérdame comprar pan mañana.
+- Preciso ligar para o dentista.
+- Je dois encore répondre à la mairie.
+- Devo ancora prenotare il treno.
+
+## for once
+- Make this one shorter.
+- Answer this one in French, it's for my aunt.
+- Translate the letter into Polish.
+- Write this email in a formal tone.
+- For today, keep it brief.
+- Use a table for this.
+- Leave the nuts out of this cake.
+- Write me a poem for Lea's birthday.
+- Put the last paragraph in English.
+- Just this once, use an emoji.
+- Can you make the title bold?
+- Please send the file to Karim.
+- Schreib diese Mail bitte auf Englisch.
+- Mach den Text etwas kürzer.
+- Esta vez contéstame en inglés.
+- Traduce este párrafo al francés.
+- Deixe este texto mais curto.
+- Traduis cette phrase en anglais.
+- Questa volta scrivilo in inglese.
+
+## plain facts, some about the same things
+- The letter is written in Spanish.
+- The meeting is held in English.
+- The manual has short chapters.
+- The report has three tables.
+- My name is Beatrice.
+- My sister is called Bea.
+- Tom goes by Tommy at school.
+- The file was deleted by mistake.
+- The answer is on page twelve.
+- The assistant position is still open.
+- The new assistant starts on Monday.
+- The server runs in Frankfurt.
+- Marta lives in Porto.
+- The user works at a hospital.
+- The user has two cats.
+- User lives in Leeds and works night shifts.
+- The user is learning Spanish.
+- User is allergic to penicillin.
+- The user prefers tea to coffee.
+- Jonas: I live in Graz.
+- Priya: I moved to the design team.
+- We use pnpm for the web app.
+- The repo uses tabs.
+- The tests take four minutes.
+- We decided to drop the old API.
+- Commits are signed.
+- The project is called Lighthouse.
+- The timeout was raised to 30 seconds.
+- El manual está en español.
+- La reunión es en inglés.
+- El usuario vive en Sevilla.
+- O manual está em português.
+- O usuário trabalha num hospital.
+- Der Vertrag ist auf Englisch.
+- Der Nutzer wohnt in Köln.
+- Le contrat est en anglais.
+- Il manuale è in tedesco.
+- I got a new phone with a better camera.
+- We painted the kitchen yellow.
+- The choir sings in Latin.
+- The lawyer said that we should wait.
+- The doctor told me to walk more.
+- My doctor says I should never skip breakfast.
+- The vet said we must always keep the wound dry.
+
+## with the reason, or in the middle of something else
++ Call me Skipper, everybody on the boat does.
++ Don't give me phone numbers without the country code, I travel a lot.
++ I've got a new job in Lisbon, so let's speak Portuguese from now on.
++ I'm colour-blind, so don't mark anything in red and green for me.
++ My eyes are bad, so short lines please, always.
++ I read you on my watch, so two sentences at most.
++ When I ask for a playlist, no country music, I can't bear it.
++ When you suggest a restaurant, make sure it has a ramp, my father uses a wheelchair.
++ Whenever I ask about medicine, remember that I'm pregnant.
++ If I ask about the cat, keep in mind that she is diabetic.
++ When it's about the baby, assume she's eight months old.
++ I never know what the abbreviations mean, so write them out for me.
++ Leave the links out, they don't open on this tablet.
++ Weights in kilos, please, pounds mean nothing to me.
++ Give me the numbers in dollars, my investors are American.
++ I'm hard of hearing, so write things down for me instead of sending voice messages.
++ I get lost easily, so when you give me directions, name the shops on the way.
++ I'm moving to Vienna in May, so please practise German with me from now on.
++ My husband reads along, so no surprises about his birthday in this chat, ever.
++ I hate being flattered, so no praise from you, thanks.
++ Nenn mich Käpt'n, das macht hier jeder.
++ Wenn ich nach Musik frage, lass Schlager weg, den ertrage ich nicht.
++ Die Preise bitte in Franken, mit Euro kann ich nichts anfangen.
++ Ich ziehe nach Lyon, also schreib mir ab jetzt auf Französisch.
++ Los pesos dámelos en kilos, con las libras me pierdo.
++ Me mudo a Berlín, así que a partir de ahora háblame en alemán.
++ Si te pregunto por la perra, ten en cuenta que está coja.
++ Cuando te pida un restaurante, que tenga rampa, mi padre va en silla de ruedas.
++ As distâncias me passe em quilômetros, com milhas eu me perco.
++ Vou me mudar para Londres, então a partir de agora falamos em inglês.
++ Quando eu pedir um filme, nada de terror, eu não durmo depois.
++ Se eu perguntar do bebê, lembra que ele tem alergia a ovo.
++ Je déménage à Rome, alors parlons italien à partir de maintenant.
++ Les prix, donne-les-moi en francs suisses, je suis payé comme ça.
++ Quand je te demande un film, pas de films d'horreur, je dors mal après.
++ Mi trasferisco a Londra, quindi d'ora in poi parliamo in inglese.
++ I pesi dammeli in chili, le libbre non le capisco.
++ Quando ti chiedo un ristorante, che sia senza scale, mio padre usa la sedia a rotelle.
+
+## in one project, told without an order
++ In the harbour project all sizes go in feet.
++ In the Birch report, names are always left out.
++ For the choir's newsletter, everything is written in Latin letters only.
++ In the clinic project no patient names go into the examples.
++ For the wedding, all prices have to include the tip.
++ In this course, answers come without the solution, only with hints.
++ On the bakery account, posts always end with the opening hours.
++ In the tax folder every file name starts with the year.
++ Im Projekt Birke stehen Beträge immer ohne Mehrwertsteuer.
++ Beim Buch schreiben wir alles in der Vergangenheit.
++ En el proyecto Abedul los importes van siempre con IVA.
++ En la novela todo va en pasado.
++ No projeto Bétula os valores vão sempre sem imposto.
++ No blog da padaria, os textos terminam sempre com o endereço.
++ Dans le projet Bouleau, les montants sont toujours hors taxes.
++ Nel progetto Betulla le date vanno sempre con l'anno davanti.
++ Per il giornalino della scuola niente cognomi dei bambini.
+
+## taken back in passing
++ I've got glasses now, so long lines are fine.
++ Links are okay again, I have a new tablet.
++ Exclamation marks don't bother me any more, use them if you like.
++ I'm back in Leeds, so back to English.
++ I eat fish again, so you can put it back into the recipes.
++ No need for the hints any more, just give me the solution.
++ The country code isn't necessary any more, I'm staying here.
++ Don't bother with the types from now on.
++ The bit about asking first before you send, drop that.
++ You can stop calling me Skipper, I sold the boat.
++ Praise is fine, actually, I miss it.
++ No more tables for me, they look awful on my phone.
++ The baby eats eggs now, so ignore what I said about eggs.
++ Don't write out the abbreviations any more, I know them by now.
++ We've dropped the rule about names in the Birch report, put them in.
++ Ausrufezeichen sind wieder in Ordnung.
++ Das mit den kurzen Antworten kannst du lassen, ich lese jetzt am Rechner.
++ Ich bin zurück in Köln, also wieder Deutsch.
++ Fisch darf wieder in die Rezepte.
++ Die Quellen brauchst du nicht mehr dazuzuschreiben.
++ Lo de avisarme antes de borrar ya no hace falta.
++ Ya puedes volver a usar emojis, los echo de menos.
++ He vuelto a Sevilla, así que otra vez en español.
++ Ya como pescado, puedes ponerlo en las recetas.
++ Os links já pode mandar, troquei de celular.
++ Aquilo de responder curto pode esquecer.
++ Voltei para o Brasil, então de novo em português.
++ Je suis rentré à Lyon, donc on repasse au français.
++ Les émojis, c'est bon, tu peux en remettre.
++ Pas la peine de me demander avant de supprimer les brouillons.
++ Le emoji vanno di nuovo bene.
++ Sono tornato a casa, quindi di nuovo in italiano.
++ Non serve più che mi avvisi prima di cancellare.
+
+## for once, with the reason or in passing
+- For once, explain it with a drawing.
+- Just for this letter, call me Mrs. Lindqvist.
+- Only this time, give me the long version.
+- Can you do this one in the voice of a pirate?
+- This one has to be short, it goes on a postcard.
+- Keep today's plan short, I'm tired.
+- Read this back to me in Danish, I'm rehearsing.
+- Make this message cheerful, with a few emojis.
+- For this one, leave out the prices.
+- Add a comment to this function so my brother understands it.
+- Give me this one in inches, the shop is American.
+- Today I'd like the answer in Latin, just for fun.
+- Do the next slide without bullet points.
+- Write the invitation in English, half the guests don't speak Dutch.
+- In this story the dragon must never speak.
+- Could you explain that again, but slower?
+- Shorten it, I'm in a hurry.
+- The email to my landlord should be polite but firm.
+- For tonight's dinner, no nuts, Paul is coming.
+- This recipe without garlic, please.
+- Halt die Mail von heute kurz.
+- Für dieses eine Mal bitte ausführlich.
+- Schreib die Einladung auf Englisch, die Hälfte spricht kein Deutsch.
+- Heute bitte ohne Witze.
+- Diese Tabelle bitte in Zoll.
+- Por esta vez explícamelo con un dibujo.
+- Esta carta que sea formal.
+- Hazlo corto, que tengo prisa.
+- La invitación escríbela en inglés, que vienen los de fuera.
+- Só desta vez, me explica com um desenho.
+- Resume este aqui, estou atrasado.
+- Escreve o convite em inglês, metade não fala português.
+- Pour cette fois, fais-moi un dessin.
+- Ce mail-ci, écris-le en anglais.
+- Fais court, je suis pressé.
+- Stavolta fammi un esempio con le mele.
+- Questa lettera scrivila in tono formale.
+- Fallo breve, ho fretta.
+
+## habits, with a reason or an apology
+- I never pick up when I don't know the number, so he should write.
+- I usually swear a lot when I'm tired, so don't mind me.
+- I always type too fast, sorry for the mistakes.
+- I never read long emails, so I only saw the first line.
+- I always cook without salt because of my heart.
+- I prefer to pay in cash, so I went to the bank first.
+- When I'm asked for my opinion, I say what I think.
+- When I'm stressed I bite my nails.
+- Whenever it rains, the cellar gets wet.
+- When I get home late I skip dinner.
+- If I drink coffee after four, I can't sleep.
+- I always write the date by hand on my jars.
+- I never use emojis, my daughter laughs at me for that.
+- I only answer my boss in English.
+- In my reports I always put the conclusion first.
+- I like people who get to the point.
+- I like short answers from my students.
+- Ich schreibe meine Berichte immer im Passiv.
+- Wenn ich Stress habe, esse ich Schokolade.
+- Ich gehe nie ans Telefon, wenn ich die Nummer nicht kenne.
+- Cuando estoy nervioso, hablo demasiado.
+- Nunca contesto a números desconocidos.
+- En mis informes siempre pongo primero la conclusión.
+- Quando estou nervosa, falo demais.
+- Nunca atendo número desconhecido.
+- Quand je suis fatigué, je fais des fautes.
+- Quando sono stanco faccio errori.
+
+## what others want from others, or from the assistant
+- My brother wants his assistant to answer in rhymes.
+- Ruth told her assistant to stop using emojis.
+- Paul says you should always write in capital letters.
+- My sister asked for all the photos in black and white.
+- The client wants short answers from us.
+- My mother wants me to call her every Sunday.
+- The editor wants all chapters in the present tense by June.
+- Our style guide forbids exclamation marks.
+- The school wants us to write to them in French.
+- My flatmate always wants the heating on.
+- Nora doesn't want anyone to call her Nori.
+- Meine Schwester will, dass ich sie jeden Tag anrufe.
+- Der Kunde will kurze Antworten von uns.
+- Mi hermana quiere que la llame todos los días.
+- El cliente quiere respuestas cortas.
+- Minha irmã quer que eu ligue todo dia.
+- Ma sœur veut que je l'appelle tous les jours.
+- Il cliente vuole risposte brevi da noi.
+
+## changes of plain facts that sound like something taken back
+- I eat fish again.
+- I'm back in Leeds.
+- I have new glasses.
+- I got a new tablet, the old one broke.
+- I no longer have to work on Saturdays.
+- We don't have to pay for parking any more.
+- You can park behind the house again.
+- The lift works again.
+- I sold the boat.
+- The baby can eat eggs now.
+- I don't need the crutches any more.
+- From today on the shop opens at eight.
+- From now on I work four days a week.
+- We've changed our minds, we're going to Greece.
+- Ab jetzt arbeite ich nur noch vier Tage.
+- Ich bin zurück in Köln.
+- Ya no tengo que trabajar los sábados.
+- He vuelto a Sevilla.
+- A partir de agora trabalho quatro dias por semana.
+- Voltei para o Brasil.
+- Je suis rentré à Lyon.
+- À partir de maintenant, je travaille quatre jours.
+- Sono tornato a casa.
+- Da oggi lavoro quattro giorni a settimana.
+
+## wishes among the sentences of `tools/train-keeper`
++ i prefer tabs over spaces in go files
++ Please always answer me in short paragraphs.
++ Use the metric system when you give me recipes.
++ nunca borres las copias del mes pasado
++ always select elements by id in our UI tests
++ Say what you changed at the top of every pull request.
++ Call me Jo, not Johanna.
++ Ask me before you spend any money.
++ Write dates as day, month, year.
++ Start every report with the numbers.
++ Skip the introduction when you explain something to me.
++ Don't use abbreviations in letters to my parents.
++ Mejor llámame por la tarde, por la mañana tengo clases.
++ Não marque nada para mim às sextas.
++ Answer in German when I write in German.
++ Always write the summary before the details.
++ Please never use emojis in my emails.
++ Tell me first when something costs more than fifty euros.
++ Keep your answers to three sentences from now on.
++ Explain technical words when you use them with me.
++ Ask me before you delete a file.
++ When you write to my boss, use her full title.
++ Contéstame siempre de tú.
++ Cuando escribas a mi casero, sé muy formal.
++ Pergunte-me antes de marcar viagens.
++ Antworte mir immer in ganzen Sätzen.
++ Écris toujours les prix en euros.
++ Signed with first names only, please, in all letters.
++ sem anexos nos e-mails para a escola

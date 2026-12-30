@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
 use crate::error::ApiError;
+use crate::model::memory::WISH_TAG;
 use crate::pipeline::due::Due;
 use crate::pipeline::jobs;
 use crate::pipeline::listen::{self, Quote, Sentence};
@@ -419,6 +420,13 @@ impl Heard {
         let report = reconcile::apply_observation_actions(txn, &self.transcript, &actions, ids, now, by)?;
         for (m, quote) in txn.memories(&report.created)?.iter().zip(&self.quotes) {
             txn.put_evidence(m.rid, self.ep_rid, &quote.turns)?;
+            if quote.wish {
+                txn.update_memories(&[MemoryChange {
+                    rid: m.rid,
+                    tags: Some(vec![WISH_TAG.into()]),
+                    ..Default::default()
+                }])?;
+            }
             let speaker = self.voice(quote).and_then(|v| speakers[v].as_ref());
             if let Some(node) = speaker {
                 txn.put_mentions(&[MentionWrite {

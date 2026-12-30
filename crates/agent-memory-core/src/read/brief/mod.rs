@@ -14,7 +14,7 @@ use crate::error::ApiError;
 use crate::model::enums::{RuleScope, Status};
 use crate::read::entities::{resolve, Resolved};
 use crate::read::privacy::Privacy;
-use crate::read::{context, recall, reminders, walk};
+use crate::read::{context, recall, reminders, walk, wishes};
 use crate::storage::*;
 use crate::text::estimate_tokens;
 
@@ -167,6 +167,19 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
             text: recall::pack::delivered_line(d),
             pinned: true,
             support: "policy".into(),
+            ..Default::default()
+        });
+    }
+    // Whoever talks to one person must not follow, or show, what another one wants.
+    let anyone = input.bound_user.is_none();
+    for wish in wishes::current(txn, &privacy, ctx.now, |by| anyone || Some(by) == person)? {
+        stable.push(BriefEntry {
+            section: "wish".into(),
+            version: context::etag(&wish.text),
+            r#ref: wish.r#ref,
+            text: wish.text,
+            pinned: true,
+            support: "asserted".into(),
             ..Default::default()
         });
     }

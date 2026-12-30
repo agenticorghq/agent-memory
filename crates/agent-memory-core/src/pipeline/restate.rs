@@ -13,7 +13,7 @@ use crate::read::said_by::SaidBy;
 use crate::storage::*;
 
 use super::consolidate::SURE;
-use super::link::merge;
+use super::link::{merge, renew, same_tags};
 
 /// Words that start a sentence with a capital without naming anything.
 const FUNCTION_WORDS: &[&str] = &[
@@ -155,7 +155,7 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
         && newer.object_rid == older.object_rid
         // Two sources that agree corroborate each other.
         && newer.source == older.source
-        && newer.tags == older.tags
+        && same_tags(newer, older)
         && !newer.has_detail
         // What two people said are two facts, and so is what one said and what nobody is known to have said.
         && said_by.one_voice(newer, older)
@@ -175,6 +175,9 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
     let ends = txn.links(&[newer.rid], Direction::Out, Some(&[LinkType::Supersedes]), 1)?;
     let ended = txn.links(&[older.rid, newer.rid], Direction::In, Some(&[LinkType::Supersedes]), 1)?;
     if !ends.is_empty() || !ended.is_empty() {
+        return Ok(false);
+    }
+    if renew(txn, newer, older, now)? {
         return Ok(false);
     }
     // What the newer one is about stays findable through the older one.

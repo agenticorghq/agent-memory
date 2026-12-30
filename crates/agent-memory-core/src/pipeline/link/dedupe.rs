@@ -2,6 +2,7 @@ use agent_memory_proto::v1::EventKind;
 
 use crate::error::ApiError;
 use crate::model::enums::{RetiredReason, Stage, Status};
+use crate::model::memory::WISH_TAG;
 use crate::storage::*;
 use crate::text::normalize_gist;
 
@@ -40,7 +41,7 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
             && ((!typed && m.valid_to.is_none()) || candidate.valid_from == m.valid_from)
             && candidate.source == m.source
             && candidate.trajectory == m.trajectory
-            && candidate.tags == m.tags
+            && same_tags(&candidate, m)
             && candidate.text_hash == m.text_hash
             && normalize_gist(&candidate.text) == gist)
         {
@@ -50,6 +51,9 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
             return Ok(false);
         };
         if reconcile::owners(txn, &candidate)?.as_ref() != Some(&owners) || !same_detail(txn, m, &candidate)? {
+            continue;
+        }
+        if renew(txn, m, &candidate, now)? {
             continue;
         }
         merge(txn, m, &candidate, now)?;
@@ -66,6 +70,35 @@ fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiErr
     let detail = |rid| details.iter().find(|(r, _)| *r == rid).map(|(_, text)| normalize_gist(text));
     let Some(left) = detail(a.rid) else { return Ok(false) };
     Ok(detail(b.rid).as_ref() == Some(&left))
+}
+
+/// A wish that is told again holds from now on, and among wishes the newest wins: so it replaces the older one, where
+/// any other memory would be [`merge`]d into it. Returns whether it is a wish.
+pub(in crate::pipeline) fn renew(txn: &mut dyn WriteTxn, m: &Memory, older: &Memory, now: Millis) -> Result<bool, ApiError> {
+    if !m.tags.iter().any(|t| t == WISH_TAG) {
+        return Ok(false);
+    }
+    if m.valid_from >= older.valid_from {
+        txn.update_memories(&[MemoryChange {
+            rid: older.rid,
+            valid_to: Some(Some(m.valid_from)),
+            ..Default::default()
+        }])?;
+        txn.put_links(&[Link {
+            from: m.rid,
+            kind: LinkType::Supersedes,
+            to: older.rid,
+            weight: 1.0,
+            created_at: now,
+        }])?;
+    }
+    Ok(true)
+}
+
+/// Whether both have the same tags, but for the mark of a wish, which it may lack when it is told again.
+pub(in crate::pipeline) fn same_tags(a: &Memory, b: &Memory) -> bool {
+    let tags = |m: &Memory| m.tags.iter().filter(|t| *t != WISH_TAG).cloned().collect::<Vec<_>>();
+    tags(a) == tags(b)
 }
 
 pub(in crate::pipeline) fn merge(txn: &mut dyn WriteTxn, m: &Memory, survivor: &Memory, now: Millis) -> Result<(), ApiError> {

@@ -24,7 +24,7 @@ use crate::text::{find_spans, is_identity, name_key, node_similarity, FUZZY_MIN,
 use super::{jobs, StageCtx};
 
 mod dedupe;
-pub(super) use dedupe::merge;
+pub(super) use dedupe::{merge, renew, same_tags};
 pub(super) mod reconcile;
 
 pub(crate) use reconcile::independent_support;
