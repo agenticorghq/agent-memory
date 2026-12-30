@@ -143,7 +143,7 @@
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
   A third one, `verifier-deep-v3`, is twice the size and learned from long questions. It did beat `main` there (34 wrong and 29 declined, from 45 and 38), but on the [seventh](docs/plans/persona/v22-blind-7-results.md) it was level with it (95 of 308 wrong for both, 27 and 23 of 628
-  declined), so it isn't taken either ([numbers and lessons](docs/plans/v2.2-long-questions.md)). The sixth and seventh set are used up for the second reading. Both answer more than half of the questions about preferences that memory can't answer: a question about a wish accepts
+  declined), so it isn't taken either ([numbers and lessons](docs/plans/v2.2-long-questions.md)). The sixth and seventh set are used up for the second reading. Both verifiers answer more than half of the questions about preferences that memory can't answer: a question about a wish accepts
   [any other wish of the same person](docs/plans/v2.2-long-questions.md#why-preferences-without-an-answer-get-one).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)

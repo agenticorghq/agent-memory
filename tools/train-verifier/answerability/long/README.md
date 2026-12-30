@@ -1,6 +1,5 @@
-# Long, specific questions about small groups of notes (work in progress, T-A1410)
+# Long, specific questions about small groups of notes
 
-Written for a second version of the second check of Recall. Each group begins with `=`, then come notes (`- `) and questions (`? `). In `a` to `f` and `h` the
-first four questions of a group are answered by one of its notes. In `g`, `j` and `k` an answered question names its notes after `@`, counted from 0. `dev.txt`
-is only for measuring. `judged.jsonl` holds the same groups with a chance for every note and question, and the English ones also in Spanish and Portuguese,
-translated by a machine.
+Written for `verifier-deep-v3`, the third version of the second check of Recall, which [was not taken](../../../../docs/plans/v2.2-long-questions.md). Each group begins with `=`, then come notes (`- `) and questions (`? `). In `g`, `j` and `k` an answered question
+names its notes after `@`, counted from 0. In the other files nothing says which questions are answered: for training that is in `judged.jsonl`, with a chance for every note and question (0.5 or more: the note answers it), and the English texts also
+in Spanish and Portuguese, translated by a machine. 14 notes and 70 questions that came close to a sealed blind set are missing there. `dev.txt` is only for measuring.

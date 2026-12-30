@@ -226,7 +226,7 @@ def leave_out(parts, listed: Path):
     texts, where = set(), {}
     for place in listed.read_text().split():
         name, number = place.rsplit(":", 1)
-        where.setdefault(name, []).append(int(number) - 1)
+        where.setdefault(name.split("answerability/")[-1], []).append(int(number) - 1)
     for name, numbers in where.items():
         lines = (task.HERE / name).read_text().split("\n")
         for line in (lines[i] for i in numbers):

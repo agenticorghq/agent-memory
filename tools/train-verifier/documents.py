@@ -39,7 +39,7 @@ MONTH = (
 ABOUT = r"(?:over |about |around |approximately |nearly |roughly |more than |almost )?"
 DATE = re.compile(
     r",? ?(?:\b(?:on|in|since|by|until|from|as of|around|starting|beginning|dated|early|late|mid)\b )*(?:the )?(?:(?:early|late|mid)[- ])?"
-    rf"(?:{MONTH} \d{{1,2}}(?:st|nd|rd|th)?(?:, ?| of | )?(?:\d{{4}})?|\d{{1,2}}(?:st|nd|rd|th)? (?:of )?{MONTH},?(?: \d{{4}})?|{MONTH},? (?:of )?\d{{4}}|\b(?:19|20)\d\d\b),?",
+    rf"(?:{MONTH} \d{{1,2}}(?:st|nd|rd|th)?(?!\d)(?:(?:, ?| of | )\d{{4}})?|\d{{1,2}}(?:st|nd|rd|th)? (?:of )?{MONTH},?(?: \d{{4}})?|{MONTH},? (?:of )?\d{{4}}|\b(?:19|20)\d\d\b),?",
     re.I,
 )
 MONEY = re.compile(ABOUT + r"[$€£]\s?\d[\d,.]*\d?(?: (?:million|billion|thousand))?")
@@ -158,6 +158,7 @@ def main():
     ap.add_argument("--models", type=Path, help="translation models, see translate.py")
     ap.add_argument("--said", type=int, default=4000, help="how many questions to translate")
     args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
     if args.models:
         with (args.out / "documents-said.jsonl").open("w") as out:
             for case in translated(args.out / "documents.jsonl", args.models, args.said, random.Random(9)):

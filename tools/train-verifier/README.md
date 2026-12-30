@@ -143,10 +143,10 @@ Three things are new in it, each for a mistake of the first version:
   passed for the answer: "Where is reticulum hosted?" with "pavo is hosted in Zurich". `answerability/named.txt` has 400 names of people, projects, servers and firms, and what one says about them. As many
   pairs come from the other parts: the name in an answering memory is replaced, which makes it no answer, or the name in both.
 
-**`verifier-deep-v3` is no better than the first one either** ([results](../../docs/plans/v2.2-long-questions.md)). It has the whole width of the language model and learned from long questions. It starts from `<b>` above, the full-size model:
+**`verifier-deep-v3` is no better than the first one either** ([results](../../docs/plans/v2.2-long-questions.md)). It has the whole width of the language model and learned from long questions. It starts from `<b>` above, the full-size model, and `--people` reads what `people.py --ways` wrote:
 
 ```sh
-python documents.py                                               # once: RepLiQA, 74,722 long questions after the lines close to the sealed set were left out
+python documents.py                                               # once: RepLiQA, 75,211 long questions. `--without` below leaves 74,722 of them
 python documents.py --models <translation models> --said 4000     # some of them in Spanish and Portuguese
 D=~/.cache/verifier-data; L="--documents $D/documents.jsonl $D/documents-said.jsonl --judged answerability/long/judged.jsonl --without <lines to leave out> --people"
 python contrast.py --base <b> $L --long 25000 --times 8 --share 0.45 --phrases 2000 --names 2500 --copies 0.4 --questions 1500 --kept 0.05 --lr 6e-5 --seed 82 --out <e>    # without documents-said.jsonl
@@ -158,7 +158,8 @@ python average.py <mean 4> <mean 3> <h>
 python deep.py <mean 4> <out> --embedder <granite-embedding-97m-multilingual-r2> --check
 ```
 
-Each `contrast.py` takes 25 to 40 minutes on 4 cores. `overlap.py --also ... --drop 0.6` writes the lines to leave out when a sealed set waits. `--check` prints the numbers for `crates/agent-memory-embed/tests/deep.rs`.
+Each `contrast.py` takes 25 to 40 minutes on 4 cores. When a sealed set waits, `python tools/blind-set/overlap.py <its files> --also tools/train-verifier/answerability --drop 0.6 <lines to leave out>` writes the list for `--without`. The tested model was trained before a correction in `documents.py`: 365 of its 2,991 texts without
+their date had kept a part of it, or two words had grown together. `--check` prints the numbers for `crates/agent-memory-embed/tests/deep.rs`.
 The mean of trainings from the same start makes fewer mistakes than nearly each of them alone, for no cost at run time. Choose by the used-up blind sets and by `banks-dev.txt` **together**, and count how many versions were compared there: the best of about ten looked better than it was.
 
 ## The data
@@ -193,7 +194,7 @@ learned from. Public data are in `open_data.py`.
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
 | News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt`, `named-dev.txt` and `long/dev.txt` are for choosing between versions and are never
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt`, `named-dev.txt`, `wishes-dev.txt` and `long/dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a

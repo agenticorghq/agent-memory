@@ -30,7 +30,7 @@
 ! Does Marek take a deposit for commissions?
 ! Does Teo want his pieces photographed in daylight?
 ! How does Marek sign his work?
-! Is it all right to bring a school class of twenty on a Saturday?
+! How many visitors at once does Ilse let into the studio?
 ! What does Ilse want done with her seconds?
 ! Which clay does Teo want for the big planters he sells in summer: the grogged one or the smooth one?
 ! Marek kiln temperature glaze tests
@@ -128,14 +128,14 @@
 ? What resolution should the proxies have? | 7
 ? How do drafts get to the client these days? | 8
 ? Can I put a third line into this subtitle? | 9
-? A couple asks whether the user would film and cut their wedding. | 11
+? Would the user film and cut the wedding of a couple who ask? | 11
 ? disk nearly full warn | 13
 ! Does the user want sound effects in the rough cut?
 ! Which font does the user like for subtitles?
-! How fast does the user answer feedback from a client?
+! Does the user want feedback in one list or scene by scene?
 ! Which codec does the user want for proxies?
 ! How many hours does the user bill for a round of changes after the third?
-! What does the user charge for a wedding film?
+! What kind of film does the user like cutting best?
 ! Does the user like fades to black at the end of a scene?
 ! Is the drive with a draft encrypted before the courier takes it?
 ! interview lighting preference
@@ -234,7 +234,7 @@
 ? child seat sale fitting | 13
 ! How much does Lorenzo charge for a dirty hire bike?
 ! Which brand of tyres does Imke recommend?
-! How does Imke reach customers, by phone or by mail?
+! At what time of day does Imke phone customers?
 ! Does Lorenzo rent out electric bikes?
 ! Would Lorenzo work in the evening in June?
 ! Which frames does Imke like best?
