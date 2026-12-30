@@ -1,0 +1,61 @@
+# Rules that begin alike and hold beside each other ("Serve the tea in glasses", "Serve the tea after the meal"), and what two people
+# can do, have or belong to. Only what a later note really replaces may end. For `consolidation_quality.rs`; format as in
+# `consolidation.txt`. Never used for training. Written after a review had found that a version in training ended such rules, and before
+# the next one was trained to the end. `held9` is only scored.
+
+
+@ dev9 how a small café works
+> Serve the tea in glasses. | Serve the tea in cups from now on.
+> Heat the milk to sixty degrees. | New rule: Heat the milk to seventy degrees.
+> Put the chairs out at eight. | Put the chairs out at ten. That replaces the old time.
+- Serve the tea after the meal.
+- Serve the tea without sugar.
+- Heat the milk in the small pot.
+- Heat the milk only once.
+- Put the chairs out in rows of four.
+- Put the chairs out with a cushion on each.
+- New rule: Count the till with a colleague.
+- Count the till before the lights go off.
+- From now on: Wash the aprons with soda.
+- Wash the aprons on Wednesdays.
+
+@ dev9 what two colleagues can do
+> Nadja works at the ferry terminal. | Nadja works at the lighthouse now.
+> Viktor can open the safe. | Viktor can no longer open the safe.
+- Nadja can solder.
+- Viktor can solder now.
+- Nadja is in the hiking group.
+- Viktor is in the hiking group now.
+- Nadja has a badge for the server room.
+- Viktor has a badge for the server room since last week.
+- Nadja reads Greek.
+- Viktor reads Greek now.
+- Viktor reads Hebrew now.
+
+@ held9 an assistant that writes for a museum
+> Write the wall texts in the present tense. | Write the wall texts in the past tense.
+> The curator wants audio guides of three minutes. | The curator wants audio guides of two minutes now.
+> Lend the masks to schools. | From today on: Lend the masks to nobody.
+- Write the wall texts for twelve-year-olds.
+- Write the wall texts in at most eighty words.
+- Write the wall texts with the year of each piece.
+- The curator wants audio guides with a female voice.
+- The curator wants audio guides without music.
+- The curator wants audio guides in sign language as well.
+- Lend the masks in the padded case.
+- Lend the masks with a signed form.
+- Update: Dust the frames with a brush.
+- Update: Dust the frames from top to bottom.
+
+@ held9 the people of the museum
+> Leonie guards the coin room. | Mbali guards the coin room now.
+> Leonie has a locker in the basement. | Leonie has no locker in the basement any more.
+- Leonie can repair clocks.
+- Mbali can repair clocks now.
+- Leonie sits on the safety committee.
+- Mbali sits on the safety committee now.
+- Leonie may sign loans.
+- Mbali may sign loans since the spring.
+- Leonie knows sign language.
+- Mbali knows sign language now.
+- Mbali knows Braille now.

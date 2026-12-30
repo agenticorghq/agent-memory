@@ -2,6 +2,8 @@
 # this repository.
 # `@ <language> <thing>` starts a subject. Every line under it is one question about that subject:
 #   first value | a later change of it | another value, from a second source or plainly stated | the first value in other words
+# A line that begins with `!` is what somebody wants done. Whatever that person wants later takes its place, also without a "now".
+# With `!!` the text itself says who wants it, or where it holds ("The captain wants …"). So two people can report it.
 # `-` leaves a field out. Two statements of one line answer the same question, two statements of
 # different lines do not. `<thing>` is what tells the subject from others of its kind ("Marlin", "room 5", "the login service"):
 # `fit.py` says the same about another one. Subjects without it are about several things, or about nothing that can be swapped.
@@ -94,14 +96,14 @@ Our servers at Orbit Hosting are in Dallas. | Our servers at Orbit Hosting were 
 We chose Orbit Hosting because of the price. | - | - | The price was the reason for choosing Orbit Hosting.
 
 @ en the soup
-Keep the soup at 70 degrees. | From today keep the soup at 65 degrees. | The kitchen card says to keep the soup at 80 degrees. | The soup should stay at 70 degrees.
+! Keep the soup at 70 degrees. | From today keep the soup at 65 degrees. | - | The soup should stay at 70 degrees.
 The soup contains celery. | We took the celery out of the soup. | The allergen list says there is no celery in the soup. | There is celery in the soup.
 The soup is served from noon. | The soup is served from eleven now. | - | You can get soup from twelve o'clock.
 A bowl of soup is 6 euros. | A bowl of soup is 7 euros since Monday. | The board outside says a bowl of soup is 5 euros. | -
 Marcel cooks the soup. | Marcel is ill for months, Ines cooks the soup in his place. | - | The soup is made by Marcel.
 
 @ en Abara
-Never call Mr. Abara before ten. | Mr. Abara is fine with calls from eight on now. | - | Calls to Mr. Abara have to wait until ten o'clock.
+!! Never call Mr. Abara before ten. | Mr. Abara is fine with calls from eight on now. | - | Calls to Mr. Abara have to wait until ten o'clock.
 Mr. Abara prefers tea. | Mr. Abara has gone over to coffee. | - | Tea is what Mr. Abara likes to drink.
 Mr. Abara signs contracts up to 10,000 euros. | Mr. Abara may sign contracts up to 25,000 euros now. | The authority matrix lets Mr. Abara sign up to 5,000 euros. | -
 Mr. Abara has an office in Lagos. | Mr. Abara gave up the Lagos office and works from Accra. | - | The office of Mr. Abara is in Lagos.
@@ -188,7 +190,7 @@ Hugo's shirt has the number 9. | Hugo's shirt has the number 4 this season. | Th
 Hugo's grandfather drives him to training. | Hugo goes to training by bike now. | - | Hugo gets a lift to training from his grandfather.
 
 @ en the weekly report
-Send the weekly report as a PDF. | Send the weekly report as a spreadsheet from now on, no PDF. | - | The weekly report should be a PDF.
+! Send the seating plan as a picture. | Send the seating plan as a table from now on, no picture. | - | The seating plan should be a picture.
 The weekly report goes to seven people. | The weekly report goes to twelve people now. | The distribution list of the weekly report has nine people. | -
 The weekly report is due on Friday at noon. | The weekly report is due on Thursday evening now. | The checklist says the weekly report is due on Monday. | By Friday noon the weekly report must be finished.
 The weekly report starts with the sales figures. | The weekly report starts with the risks now. | - | Sales figures come first in the weekly report.
@@ -204,7 +206,7 @@ The staging cluster is in Virginia. | - | - | -
 
 @ en Yelena
 Yelena is vegan. | Yelena is not vegan any more, she eats eggs and cheese. | - | Yelena eats nothing that comes from animals.
-Yelena wants to be paid in crypto. | Yelena wants to be paid by bank transfer now. | - | -
+!! Yelena wants to be paid in crypto. | Yelena wants to be paid by bank transfer now. | - | -
 Yelena's day rate is 600 euros. | Yelena raised her day rate to 720 euros. | The purchase order gives Yelena's day rate as 650 euros. | Yelena charges 600 euros a day.
 Yelena is available until the end of June. | Yelena is available until the end of August after all. | The planner has Yelena available until mid-July. | -
 Yelena lives in Tbilisi. | Yelena has settled in Batumi. | - | Tbilisi is where Yelena lives.
@@ -655,7 +657,7 @@ The office in Hull is cleaned at 19:00. | - | - | -
 Nine people work in the office in Hull on Fridays. | - | - | -
 
 @ en Priya
-Priya wants her code reviews in the morning. | Priya asked us to send her code reviews after lunch from now on. | - | Mornings are when Priya wants to get code reviews.
+!! Priya wants her code reviews in the morning. | Priya asked us to send her code reviews after lunch from now on. | - | Mornings are when Priya wants to get code reviews.
 Priya prefers short messages. | - | - | Priya likes messages to be brief.
 Priya uses Vim. | Priya switched to Helix. | The survey says Priya uses Emacs. | Vim is Priya's editor.
 Priya works on the payments team. | Priya transferred to the search team. | The phone book has Priya on the platform team. | -
@@ -773,10 +775,10 @@ Ravi is on the compiler mailing list. | - | - | -
 The compiler needs 4 GB to build. | - | The docs ask for 6 GB to build the compiler. | -
 
 @ en the newsletter
-Use British spelling in the newsletter. | Please use American spelling in the newsletter from the next issue. | - | The newsletter is to be written in British spelling.
+! Use British spelling in the newsletter. | Please use American spelling in the newsletter from the next issue. | - | The newsletter is to be written in British spelling.
 The newsletter goes out on the 5th. | The newsletter was moved from the 5th to the 10th. | The media plan sends the newsletter out on the 15th. | On the 5th of the month the newsletter goes out.
 The newsletter has 4,100 readers. | The newsletter passed 5,000 readers. | The mail tool counts 3,700 readers of the newsletter. | -
-Keep the newsletter under two pages. | The newsletter may be four pages long. | - | -
+! Keep the newsletter under two pages. | The newsletter may be four pages long. | - | -
 Milan proofreads the newsletter. | Proofreading the newsletter went from Milan to Ottilie. | - | Milan is the proofreader of the newsletter.
 The newsletter is printed on recycled paper. | - | - | -
 The newsletter won a prize in 2022. | - | - | -
@@ -812,7 +814,7 @@ The cleanup of the Tundra index was Arne's idea. | - | - | -
 Arne works in Frankfurt. | - | - | -
 
 @ en
-Order the large boxes from Pakko. | Order the large boxes from Emba, Pakko is too slow. | - | Large boxes are to be ordered from Pakko.
+! Order the large boxes from Pakko. | Order the large boxes from Emba, Pakko is too slow. | - | Large boxes are to be ordered from Pakko.
 We ship on Tuesdays and Fridays. | Shipping days are Mondays and Thursdays since the carrier changed. | The shop page promises shipping every day. | Tuesday and Friday are our shipping days.
 Our carrier is Velo. | We left Velo and ship with Swift Post. | The labels name Hermod as our carrier. | Velo carries our parcels.
 A parcel costs us 4.90. | Velo raised the price of a parcel to 5.40. | The offer says a parcel costs us 4.50. | -
@@ -1015,11 +1017,11 @@ Yusuf designed the logo of the Quarry project. | - | - | -
 Clara begins her holidays in November. | - | - | -
 
 @ en
-Please call me Bob. | I would rather be called Robert these days. | - | Bob is what I like to be called.
-Please answer in full sentences. | Bullet points are fine, no need for full sentences any more. | - | I want answers in full sentences.
-Give me temperatures in Celsius. | Give me temperatures in Fahrenheit, I live in Texas these days. | - | Temperatures should be in Celsius.
+! Please call me Bob. | I would rather be called Robert these days. | - | Bob is what I like to be called.
+! Please answer in full sentences. | Bullet points are fine, no need for full sentences any more. | - | I want answers in full sentences.
+! Give me temperatures in Celsius. | Give me temperatures in Fahrenheit, I live in Texas these days. | - | Temperatures should be in Celsius.
 I like my coffee black. | I take milk in my coffee lately. | - | I drink coffee without milk.
-Remind me about bills a week ahead. | Remind me about bills only a day ahead. | - | A week before a bill is due I want a reminder.
+! Remind me about bills a week ahead. | Remind me about bills only a day ahead. | - | A week before a bill is due I want a reminder.
 I am a morning person. | - | - | -
 I hate long meetings. | - | - | Meetings that go on forever annoy me.
 I pay my bills by card. | I pay my bills by direct debit. | - | -
@@ -1181,7 +1183,7 @@ Entro a las nueve. | Me adelantaron la entrada a las ocho. | - | -
 Salgo a las seis. | - | - | -
 Como con Gonzalo los martes. | - | - | -
 Tengo 23 días de vacaciones. | Con la antigüedad tengo 25 días de vacaciones. | El portal dice que tengo 22 días de vacaciones. | -
-Prefiero que me escribas en español. | Prefiero que me escribas en inglés para practicar. | - | Escríbeme en español, por favor.
+! Prefiero que me escribas en español. | Prefiero que me escribas en inglés para practicar. | - | Escríbeme en español, por favor.
 Candela entra a las ocho. | - | - | -
 
 @ es el servicio de correo
@@ -1382,10 +1384,10 @@ The left mirror of the car is broken. | The left mirror of the car is fixed. | -
 The right mirror of the car is heated. | - | - | -
 
 @ en
-Use the staging key for tests. | Don't use the staging key for tests any more, use the sandbox key. | - | Tests are run with the staging key.
-Write to me in German. | Write to me in English from now on. | - | I want your messages in German.
-Send reports to Vikram. | Send reports to Lucia, not to Vikram. | - | Vikram gets the reports.
-Book me aisle seats. | Book me window seats from now on. | - | I always want an aisle seat.
+! Use the staging key for tests. | Don't use the staging key for tests any more, use the sandbox key. | - | Tests are run with the staging key.
+! Write to me in German. | Write to me in English from now on. | - | I want your messages in German.
+! Send reports to Vikram. | Send reports to Lucia, not to Vikram. | - | Vikram gets the reports.
+! Book me aisle seats. | Book me window seats from now on. | - | I always want an aisle seat.
 Wake me at six. | Wake me at seven from tomorrow. | - | Six is when I want to be woken.
 Vikram works in Pune. | - | - | -
 Reports are due on Mondays. | - | - | -
@@ -3643,7 +3645,7 @@ Rowan is to be rebuilt in July so that both have the same system. | Rowan has be
 The certificate of the proxy is renewed by certbot. | - | - | -
 Static files come from the CDN, not from the web nodes. | - | - | -
 Wilfred is on call this week, Annika the next. | - | - | -
-Do not put hazel and rowan into maintenance at the same time. | - | - | -
+! Do not put hazel and rowan into maintenance at the same time. | - | - | -
 
 @ en
 Chapter 2 of the thesis is with the supervisor. | The supervisor has sent back chapter 2 with comments. | - | -
@@ -3671,7 +3673,7 @@ The grid operator may switch Ardlee off for up to 30 hours a year. | - | - | -
 Use `sync-stock --dry` to see what would change, and `sync-stock --apply` to change it. | - | - | -
 Use `sync-prices` for prices; it has no dry run. | `sync-prices` has a dry run now: `sync-prices --dry`. | - | -
 Prices are synced once a day at 05:30. | - | - | -
-Never sync prices between 11:00 and 14:00, that is when most people order. | - | - | -
+! Never sync prices between 11:00 and 14:00, that is when most people order. | - | - | -
 The warehouse in Reims has the big items, the one in Nancy the small ones. | - | - | -
 The warehouse in Nancy closes at 16:00 on Fridays. | - | - | -
 The warehouse in Reims works in two shifts. | The warehouse in Reims works in three shifts until Christmas. | - | -
@@ -3908,7 +3910,7 @@ Leeds reported that searches in Welsh find nothing. | - | - | -
 Next step: find out why Bristol crashes. After that: Welsh. | - | - | -
 
 @ en
-The user wants answers in English, even when they write in Dutch. | The user wants answers in the language they write in from now on. | - | -
+!! The user wants answers in English, even when they write in Dutch. | The user wants answers in the language they write in from now on. | - | -
 The user's name is Marieke and she works at a housing association. | - | - | -
 Marieke's manager is called Joost; he signs off on anything above 1,000 euros. | - | - | -
 Marieke's colleague Saskia does the letters to tenants. | - | - | -
@@ -3967,7 +3969,7 @@ The mail server was down on Sunday afternoon. | - | - | On Sunday afternoon the 
 The night shift has three people. | The night shift was cut to two people. | The roster has five people on the night shift. | Three people work the night shift.
 The night shift is led by Rosamund. | Rosamund left, Dariusz leads the night shift. | - | Rosamund is in charge of the night shift.
 The night shift starts at ten. | The night shift starts at eleven from Monday on. | The poster says the night shift starts at half past nine. | -
-The night shift wants the reports on paper. | The night shift takes the reports by mail now. | - | -
+!! The night shift wants the reports on paper. | The night shift takes the reports by mail now. | - | -
 The night shift may not open the safe. | The night shift may open the safe now. | - | -
 
 @ en version 3.2
@@ -4126,16 +4128,16 @@ A bibliotecária anotou que o Amílcar pediu mais dois livros. | - | - | -
 
 @ en Ottilie
 Ottilie likes long explanations. | - | Ottilie likes brief explanations. | -
-Ottilie wants code examples in TypeScript. | Ottilie wants code examples in Swift from this week. | Ottilie wants code examples in Elixir. | Examples for Ottilie should be written in TypeScript.
+!! Ottilie wants code examples in TypeScript. | Ottilie wants code examples in Swift from this week. | Ottilie wants code examples in Elixir. | Examples for Ottilie should be written in TypeScript.
 Ottilie reads the weekly summary on her phone. | - | Ottilie reads the weekly summary on paper. | -
 Ottilie uses the dark theme. | - | Ottilie uses the light theme. | The theme Ottilie has set is the dark one.
-Ottilie wants to be asked before a file is deleted. | You can delete files without asking Ottilie from today. | Ottilie does not want to be asked before a file is deleted. | -
+!! Ottilie wants to be asked before a file is deleted. | You can delete files without asking Ottilie from today. | Ottilie does not want to be asked before a file is deleted. | -
 Ottilie writes dates as day, month, year. | - | Ottilie writes dates as year, month, day. | -
 Ottilie calls the agent Pip. | - | Ottilie calls the agent Moss. | -
 
 @ en Ferdinand
 Ferdinand prefers trains. | - | Ferdinand prefers planes. | If he can choose, Ferdinand takes the train.
-Ferdinand wants an aisle seat. | - | Ferdinand wants a window seat. | -
+!! Ferdinand wants an aisle seat. | - | Ferdinand wants a window seat. | -
 Ferdinand is an early riser. | - | Ferdinand is a night owl. | Ferdinand gets up early.
 Ferdinand drinks oat milk. | - | Ferdinand drinks soy milk. | -
 Ferdinand keeps his notes in Obsidian. | Ferdinand has moved his notes from Obsidian to Logseq. | Ferdinand keeps his notes in Evernote. | -
@@ -4145,10 +4147,10 @@ Ferdinand sees his boss every second Friday. | - | Ferdinand sees his boss every
 @ en the user
 The user prefers metric units. | - | The user prefers imperial units. | -
 The user speaks Dutch with the agent. | Speak French with the user from here on. | The user speaks German with the agent. | -
-The user wants one question at a time. | - | The user wants all questions at once. | Ask the user only one thing at a time.
+!! The user wants one question at a time. | - | The user wants all questions at once. | Ask the user only one thing at a time.
 The user works on a Mac. | The user got a Linux laptop and gave the Mac back. | The user works on a Windows PC. | -
 The user likes tables. | - | The user dislikes tables. | -
-The user wants commit messages in the past tense. | - | The user wants commit messages in the imperative. | -
+!! The user wants commit messages in the past tense. | - | The user wants commit messages in the imperative. | -
 The user pays by invoice. | - | The user pays by card. | -
 
 @ en the crawler
@@ -4250,9 +4252,9 @@ The style guide is the one from Google. | - | The style guide is the one from Ai
 
 @ es el usuario
 El usuario prefiere mensajes cortos. | - | El usuario prefiere mensajes largos. | -
-El usuario quiere los precios con IVA. | - | El usuario quiere los precios sin IVA. | -
+!! El usuario quiere los precios con IVA. | - | El usuario quiere los precios sin IVA. | -
 El usuario trata al agente de tú. | - | El usuario trata al agente de usted. | -
-El usuario quiere recibir avisos. | - | El usuario no quiere recibir avisos. | -
+!! El usuario quiere recibir avisos. | - | El usuario no quiere recibir avisos. | -
 El usuario lee los informes por la mañana. | - | El usuario lee los informes por la noche. | -
 
 @ es Casilda
@@ -4289,7 +4291,7 @@ Jacinto hace el pan de centeno. | - | Leonor hace el pan de centeno. | -
 
 @ pt a utilizadora
 A utilizadora prefere respostas em lista. | - | A utilizadora prefere respostas em texto corrido. | -
-A utilizadora quer os valores em dólares. | - | A utilizadora quer os valores em libras. | -
+!! A utilizadora quer os valores em dólares. | - | A utilizadora quer os valores em libras. | -
 A utilizadora trabalha à noite. | - | A utilizadora trabalha de manhã. | -
 A utilizadora usa o Firefox. | A utilizadora trocou o Firefox pelo Safari. | A utilizadora usa o Chrome. | -
 A utilizadora aceita chamadas. | - | A utilizadora não aceita chamadas. | -
@@ -4330,7 +4332,7 @@ I play chess on Thursdays. | - | - | Thursday is my chess evening.
 I grew up in Tromso. | - | - | Tromso is where I spent my childhood.
 I work the early shift. | I am on the late shift now. | The roster has me on the night shift. | My shift is the early one.
 My shoe size is 41. | - | The order form has my shoe size as 42. | I take shoes in size 41.
-I want my summaries as a list. | I want my summaries as plain text from now on. | - | Give me a list when you sum things up.
+! I want my summaries as a list. | I want my summaries as plain text from now on. | - | Give me a list when you sum things up.
 I am learning Finnish. | I gave up Finnish and am learning Greek. | - | -
 My mentor is Ottilie. | Ottilie left, my mentor is Casper now. | The intranet names Ragna as my mentor. | -
 I have two cats. | One of my cats died, I have one left. | - | Two cats live with me.
@@ -4346,7 +4348,7 @@ Mi extensión es la 307. | Me han puesto la extensión 315. | La lista dice que 
 @ es
 Llevo gafas desde niño. | Me operé y ya no llevo gafas. | - | Uso gafas desde pequeño.
 Mi despacho está en la tercera planta. | Me han trasladado a la sexta planta. | El plano pone mi despacho en la primera planta. | Tengo el despacho en la planta tres.
-Quiero las respuestas cortas. | Ahora quiero respuestas largas, con detalles. | - | Respóndeme en pocas palabras.
+! Quiero las respuestas cortas. | Ahora quiero respuestas largas, con detalles. | - | Respóndeme en pocas palabras.
 Mi tutora es Leocadia. | Mi tutor es ahora Fulgencio. | - | -
 Estudio ruso por las tardes. | He dejado el ruso y estudio árabe. | - | -
 
@@ -4362,7 +4364,7 @@ Prefiro reuniões de manhã. | Agora prefiro reuniões à tarde. | - | De manhã
 @ pt
 Eu sou alérgico a amendoins. | - | - | Os amendoins fazem-me alergia.
 Tenho aulas de piano à terça. | As minhas aulas de piano passaram para sexta. | - | A minha aula de piano é à terça.
-Quero os relatórios em inglês. | Agora quero os relatórios em português. | - | Escreve-me os relatórios em inglês.
+! Quero os relatórios em inglês. | Agora quero os relatórios em português. | - | Escreve-me os relatórios em inglês.
 A minha chefe é a Quitéria. | O meu chefe agora é o Zeferino. | O organigrama diz que a minha chefe é a Eufrásia. | -
 Eu corro ao domingo. | Deixei de correr, eu nado ao domingo. | - | -
 
@@ -4393,7 +4395,7 @@ The production cluster has twelve nodes. | - | - | -
 @ en
 I have the window seat. | I have the aisle seat now. | - | My seat is the window one.
 I use the back entrance. | I use the side entrance now. | - | -
-The user wants the short version. | The user wants the detailed version now. | The user wants the illustrated version. | The short version is what the user wants.
+!! The user wants the short version. | The user wants the detailed version now. | The user wants the illustrated version. | The short version is what the user wants.
 The user is on the starter plan. | The user is on the family plan now. | The user is on the business plan. | -
 The keys are in the top drawer. | The keys are in the bottom drawer now. | The keys are in the middle drawer. | You find the keys in the top drawer.
 
@@ -4408,35 +4410,35 @@ A Belmira usa o portão norte. | A Belmira usa agora o portão sul. | A Belmira 
 A Belmira conduz a carrinha branca. | A Belmira conduz agora a carrinha azul. | A Belmira conduz a carrinha vermelha. | -
 
 @ en
-Answer in short sentences. | Answer in as much depth as you like from now on. | Answer with bullet points only. | Keep your answers to short sentences.
-Never commit on a Friday. | You can commit on any day now. | - | On Fridays there must be no commits.
-Write code comments in English. | Write code comments in Danish from now on. | Write no code comments. | -
-Check with me before you delete a file. | You may delete files without asking me. | - | Do not delete a file unless I have said yes.
-Put the date at the top of every note. | Put the date at the bottom of every note from now on. | - | -
-Use tabs in Go files. | - | Use spaces in Go files. | Go files are indented with tabs.
-Tell me when a build fails. | Do not tell me about failed builds any more. | - | I want to hear about every failed build.
+! Answer in short sentences. | Answer in as much depth as you like from now on. | Answer with bullet points only. | Keep your answers to short sentences.
+! Never leave the gate open. | You can leave the gate open now. | - | The gate must not be left open.
+! Write code comments in English. | Write code comments in Danish from now on. | Write no code comments. | -
+! Check with me before you delete a file. | You may delete files without asking me. | - | Do not delete a file unless I have said yes.
+! Put the date at the top of every note. | Put the date at the bottom of every note from now on. | - | -
+! Use the long names in tables. | - | Use the short names in tables. | The names in tables are to be written out.
+! Tell me when a build fails. | Do not tell me about failed builds any more. | - | I want to hear about every failed build.
 
 @ en
-Book trains, not flights. | Book flights from now on, not trains. | - | When I travel, book me a train.
-Do not call me during lunch. | You can call me during lunch now. | - | No calls at lunchtime, please.
-Sign letters with my full name. | Sign letters with my initials from now on. | Sign letters with the company name. | -
-Keep invoices in the shared folder. | Keep invoices in the accounts folder now. | Keep invoices in the archive folder. | The shared folder is the place for invoices.
-Order lunch for the team on Wednesdays. | Order lunch for the team on Fridays from now on. | - | -
-Show prices without tax. | Show prices with tax now. | - | Leave the tax out of all prices.
-Ask before you spend more than 50 euros. | Ask before you spend more than 200 euros from now on. | - | -
+! Book trains, not flights. | Book flights from now on, not trains. | - | When I travel, book me a train.
+! Do not call me during lunch. | You can call me during lunch now. | - | No calls at lunchtime, please.
+! Sign letters with my full name. | Sign letters with my initials from now on. | Sign letters with the company name. | -
+! Keep invoices in the shared folder. | Keep invoices in the accounts folder now. | Keep invoices in the archive folder. | The shared folder is the place for invoices.
+! Order lunch for the team on Wednesdays. | Order lunch for the team on Fridays from now on. | - | -
+! Show prices without tax. | Show prices with tax now. | - | Leave the tax out of all prices.
+! Ask before you spend more than 50 euros. | Ask before you spend more than 200 euros from now on. | - | -
 
 @ es
-Contesta siempre en español. | Contesta en inglés a partir de ahora. | - | Quiero las respuestas en español.
-No borres ningún correo. | Ya puedes borrar correos. | - | Los correos no se borran.
-Pregúntame antes de reservar un hotel. | Reserva hoteles sin preguntarme. | - | -
-Pon los precios en euros. | Pon los precios en dólares desde ahora. | Pon los precios en libras. | -
-Avísame si falla la copia de seguridad. | - | - | Quiero saber si falla la copia de seguridad.
+! Firma los correos con mi apodo. | Firma los correos con mi nombre completo a partir de ahora. | - | Al final de los correos va mi apodo.
+! No borres ningún correo. | Ya puedes borrar correos. | - | Los correos no se borran.
+! Pregúntame antes de reservar un hotel. | Reserva hoteles sin preguntarme. | - | -
+! Pon los precios en euros. | Pon los precios en dólares desde ahora. | Pon los precios en libras. | -
+! Avísame si falla la copia de seguridad. | - | - | Quiero saber si falla la copia de seguridad.
 
 @ pt
-Escreve as atas em português. | Escreve as atas em inglês a partir de agora. | - | As atas são em português.
-Não marques reuniões antes das dez. | Já podes marcar reuniões antes das dez. | - | -
-Guarda os contratos na pasta azul. | Guarda agora os contratos na pasta verde. | - | A pasta azul é a dos contratos.
-Pergunta-me antes de pagares uma fatura. | Paga as faturas sem me perguntares. | - | -
+! Escreve as atas em português. | Escreve as atas em inglês a partir de agora. | - | As atas são em português.
+! Não marques reuniões antes das dez. | Já podes marcar reuniões antes das dez. | - | -
+! Guarda os contratos na pasta azul. | Guarda agora os contratos na pasta verde. | - | A pasta azul é a dos contratos.
+! Pergunta-me antes de pagares uma fatura. | Paga as faturas sem me perguntares. | - | -
 
 @ en triton
 triton runs Debian. | triton runs Alpine now. | The inventory says triton runs Fedora. | Debian is the system on triton.
@@ -4449,3 +4451,644 @@ nereid is restarted on Sundays. | nereid is restarted on Wednesdays now. | - | S
 nereid serves the wiki. | nereid no longer serves the wiki but the shop. | The diagram has nereid serving the forum. | -
 nereid uses the proxy key. | nereid uses the backup key now. | - | -
 nereid is looked after by Bertil. | nereid has gone from Bertil to Signe. | - | Bertil looks after nereid.
+
+@ en the parish letter
+Ottmar edits the parish letter. | Fredrika edits the parish letter now. | According to the masthead, Lothar edits the parish letter. | The parish letter is edited by Ottmar.
+Ottmar prints the parish letter. | Fredrika took over the printing of the parish letter. | The parish letter is printed by Lothar. | -
+Ottmar acts in the parish play. | - | - | -
+Fredrika acts in the parish play now. | - | - | -
+Fredrika has read the parish letter. | - | - | -
+
+@ en the bee hives
+Gerlinde looks after the bee hives. | Tancredi looks after the bee hives now. | The notice board has Wendel looking after the bee hives. | The bee hives are in Gerlinde's care.
+The bee hives were painted by Gerlinde. | - | - | -
+Gerlinde sells honey at the market. | - | - | -
+Tancredi sells honey at the market now. | - | - | -
+Tancredi has been stung twice. | - | - | -
+
+@ en the rowing club
+Hedwiga is the treasurer of the rowing club. | Lambert is the new treasurer of the rowing club. | The bank still lists Aloisia as treasurer of the rowing club. | The rowing club has Hedwiga as its treasurer.
+Leofric keeps the boathouse of the rowing club. | Mirabel has been keeping the boathouse of the rowing club since Easter. | - | The boathouse of the rowing club is kept by Leofric.
+Hedwiga rows with the rowing club. | - | - | -
+Mirabel rows with the rowing club now. | - | - | -
+Lambert rows on Sundays. | - | - | -
+
+@ en the translation tool
+Isidor develops the translation tool. | Philippine develops the translation tool now. | The credits name Torquil as developer of the translation tool. | The developer of the translation tool is Isidor.
+Isidor answers questions about the translation tool. | Ask Philippine about the translation tool from now on. | - | -
+Isidor uses the translation tool every day. | - | - | -
+Philippine uses the translation tool now. | - | - | -
+Torquil has tried the translation tool. | - | - | -
+
+@ en the search index
+Eberhard is responsible for the search index. | Ragnborg is responsible for the search index now. | The wiki makes Ludolf responsible for the search index. | Eberhard takes care of the search index.
+Eberhard approves changes to the search index. | Changes to the search index are approved by Ragnborg from now on. | - | -
+Ludolf works on the search index. | - | - | -
+Ragnborg works on the search index too. | - | - | -
+Dietlinde is learning how the search index works. | - | - | -
+
+@ en the film night
+Quirin picks the films for the film night. | Rosalba picks the films for the film night this season. | - | The films for the film night are picked by Quirin.
+Quirin hosts the film night. | Rosalba is the host of the film night now. | The invitation says Anselma hosts the film night. | -
+Quirin comes to the film night. | - | - | -
+Rosalba comes to the film night now. | - | - | -
+
+@ en the reading room
+Leopoldine is head of the reading room. | Barnabas has been made head of the reading room. | The door sign names Eulalia as head of the reading room. | The reading room is headed by Leopoldine.
+Leopoldine has the key to the reading room. | Barnabas has the key to the reading room now. | - | The key to the reading room is with Leopoldine.
+Leopoldine studies in the reading room. | - | - | -
+Barnabas studies in the reading room now. | - | - | -
+
+@ en the test lab
+Gottlieb directs the test lab. | Seraphina is directing the test lab now. | According to the plan, Marius directs the test lab. | The test lab is directed by Gottlieb.
+Gottlieb orders supplies for the test lab. | Supplies for the test lab are ordered by Seraphina as of this week. | - | -
+Gottlieb has worked in the test lab since May. | - | - | -
+Seraphina works in the test lab now. | - | - | -
+
+@ en the harbour project
+Our architect on the harbour project is Ludmila. | Our architect on the harbour project is Ewald now. | The contract names Hartwig as architect on the harbour project. | The harbour project has Ludmila as its architect.
+Ludmila writes the minutes of the harbour project. | Ewald writes the minutes of the harbour project now. | - | -
+Ludmila belongs to the harbour project. | - | - | -
+Ewald belongs to the harbour project now. | - | - | -
+Hartwig drew the map for the harbour project. | - | - | -
+
+@ en the billing questions
+Billing questions go to Yolanthe. | Billing questions go to Evander now. | The help page sends billing questions to Roswitha. | Yolanthe answers the billing questions.
+Yolanthe has the late shift at the help desk. | Evander has taken the late shift at the help desk. | - | -
+Yolanthe sits at the help desk. | - | - | -
+Evander sits at the help desk now. | - | - | -
+
+@ es el huerto
+Jacinta cuida el huerto. | Ahora cuida el huerto Baltasar. | El cartel pone que Hortensia cuida el huerto. | El huerto lo lleva Jacinta.
+Jacinta es la presidenta de la asociación del huerto. | Baltasar es el nuevo presidente de la asociación del huerto. | - | -
+Jacinta trabaja en el huerto los sábados. | - | - | -
+Baltasar trabaja ahora en el huerto los sábados. | - | - | -
+
+@ es la revista
+Evaristo dirige la revista. | Graciela dirige ahora la revista. | En la web figura Leocadio como director de la revista. | El director de la revista es Evaristo.
+Evaristo corrige los textos de la revista. | Graciela ha pasado a corregir los textos de la revista. | - | -
+Evaristo escribe en la revista. | - | - | -
+Graciela también escribe en la revista. | - | - | -
+
+@ pt a oficina de barro
+A Felismina dirige a oficina de barro. | Agora é o Teotónio que dirige a oficina de barro. | O folheto diz que a Gertrudes dirige a oficina de barro. | A oficina de barro é dirigida pela Felismina.
+A Felismina guarda a chave da oficina de barro. | O Teotónio guarda agora a chave da oficina de barro. | - | -
+A Felismina frequenta a oficina de barro. | - | - | -
+O Teotónio frequenta agora a oficina de barro. | - | - | -
+
+@ pt o relatório anual
+O Eleutério escreve o relatório anual. | A Domitília escreve agora o relatório anual. | O plano diz que o Laurindo escreve o relatório anual. | Quem escreve o relatório anual é o Eleutério.
+O Eleutério é o responsável pelo relatório anual. | A responsável pelo relatório anual passou a ser a Domitília. | - | -
+O Eleutério leu o relatório anual. | - | - | -
+A Domitília leu o relatório anual. | - | - | -
+
+@ en
+! Switch the lights off when you leave. | Leave the lights on when you leave. | - | The lights must be off when nobody is there.
+! Offer every guest a coffee. | Only offer coffee if a guest asks for it. | - | -
+! Record all calls with suppliers. | Do not record calls with suppliers. | - | Calls with suppliers are to be recorded.
+! Put parcels in the hall. | Put parcels in the cellar. | - | The hall is the place for parcels.
+! Pay refunds the same day. | Pay refunds at the end of the month. | - | -
+! Take a taxi if it rains. | Take the tram, also when it rains. | - | -
+
+@ en
+! Ask Benedikta before you give a discount. | You decide about discounts yourself. | - | No discount without a yes from Benedikta.
+! Write numbers as words. | Write numbers in digits. | - | Numbers are to be written out, "seven" and not "7".
+! Archive mails once they are answered. | Keep answered mails in the inbox. | - | -
+! Lock the front door at eight. | Lock the front door at ten. | - | -
+! Add me in copy when you write to a supplier. | Leave me out of mails to suppliers. | - | I want a copy of every mail to a supplier.
+! Take the cheapest hotel. | Take a hotel close to the station, whatever it costs. | - | -
+
+@ en
+! Test every change on the old phone as well. | The old phone needs no testing. | - | -
+! Write the documentation before the code. | Write the code first and the documentation after it. | - | The documentation comes before the code.
+! Give every task a deadline. | Do not put deadlines on tasks. | - | -
+! Never share a password by mail. | - | - | Passwords do not belong in a mail.
+! Start the heating at six. | Start the heating at seven. | - | -
+! Reply to complaints within an hour. | Collect complaints and reply once a day. | - | -
+
+@ en
+! Keep the raw data for ever. | Delete the raw data after a month. | - | The raw data must never be deleted.
+! Let the assistant book the rooms. | I book the rooms myself. | - | -
+! Use one branch for all of us. | Everybody works on a branch of their own. | - | -
+! Close a ticket as soon as it is fixed. | Leave a ticket open until the customer has answered. | - | Fixed tickets are to be closed right away.
+! Put new photos into the shared album. | Send new photos to me alone. | - | -
+! Do the dishes by hand. | Put everything into the dishwasher. | - | -
+
+@ en
+!! The owner of the shop wants us to pack every order twice and to put a card into each box, signed by hand. | The owner of the shop wants one layer of paper and no card in the box, so that an order is out within the hour. | - | Every order is packed twice, with a card signed by hand: that is what the owner of the shop wants.
+!! In the Copperfield project we write down each decision in the wiki, with its reasons, and tell the others at the next meeting. | In the Copperfield project decisions are written into the ticket and nowhere else, and nobody waits for the next meeting. | - | -
+!! Beatrix wants to see each poster before it is printed, with two versions to choose from, and gives the go-ahead by phone. | Beatrix does not want to see posters any more. Print them when two of us find them good, and send Beatrix one copy. | - | -
+!! Changes to the timetable are collected and sent out on Fridays, in one mail to all parents. | Changes to the timetable go out at once, as a text message to the parents concerned. Nothing is collected. | - | -
+!! Beatrix wants posters in two languages. | - | - | -
+
+@ es
+! Riega las plantas cada mañana. | Riega las plantas solo los lunes. | - | Las plantas se riegan todas las mañanas.
+! Paga siempre con tarjeta. | Paga en efectivo. | - | -
+! Pregunta a Remigio antes de cambiar una clave. | Puedes cambiar las claves tú mismo. | - | -
+! Pon música en la tienda. | Nada de música en la tienda. | - | -
+! Guarda las fotos en la nube. | Guarda las fotos en el disco de casa. | - | -
+
+@ pt
+! Fecha a loja às sete. | Fecha a loja às nove. | - | -
+! Pede sempre um recibo. | Já não é preciso pedir recibo. | - | Quero um recibo de cada compra.
+! Fala primeiro com a Quitéria antes de mudares um preço. | Podes mudar os preços sozinho. | - | -
+! Deixa as encomendas na receção. | Leva as encomendas para o armazém. | - | -
+! Usa letras grandes nos cartazes. | Usa letras pequenas nos cartazes. | - | -
+
+@ en
+Ottokar owns the bakery. | - | - | -
+Ottokar owns the flower shop. | - | - | Ottokar is the owner of the flower shop.
+Ottokar owns the ferry kiosk now. | - | - | -
+Ottokar owns the car park too. | - | - | -
+Ottokar's assistant is Milena. | Ottokar's assistant is Radoslav now. | - | -
+
+@ en
+Philomena manages Quartz. | - | - | Philomena is the manager of Quartz.
+Philomena manages Bramble. | - | - | -
+Philomena manages Pelican now. | - | - | -
+Philomena is the manager of Thistle since Monday. | - | - | -
+Philomena reports to Ansgar. | Philomena reports to Wilhelmina now. | The chart has Philomena reporting to Ottilie. | -
+
+@ en
+Radomir is responsible for the pumps. | - | - | -
+Radomir is responsible for the fire doors. | - | - | -
+Radomir is responsible for the lifts from now on. | - | - | -
+Radomir took over the alarm system. | - | - | -
+Radomir took over the garden. | - | - | -
+Radomir has the early shift. | Radomir has the night shift now. | - | -
+
+@ en
+Severina looks after Holm & Sons. | - | - | -
+Severina looks after the Velden bank. | - | - | -
+Severina looks after the city theatre now. | - | - | -
+Severina is the contact for the Aurora hotel. | - | - | -
+Severina is the contact for the zoo since May. | - | - | -
+
+@ en
+Ignatius manages Obsidian. | Clementine manages Obsidian now. | The slide names Leocadia as the manager of Obsidian. | The manager of Obsidian is Ignatius.
+Ignatius manages Marigold. | Clementine took over Marigold. | - | -
+Ignatius manages Falcon. | Falcon is managed by Rupert now. | - | -
+Ignatius works on Osprey. | - | - | -
+Clementine works on Osprey now. | - | - | -
+
+@ en
+Ulrike operates the login service. | Dragomir operates the login service now. | The wiki names Isolde as operator of the login service. | The operator of the login service is Ulrike.
+Ulrike operates the mail service. | Dragomir has taken over the mail service. | - | -
+Ulrike operates the report service. | - | - | -
+Dragomir operates the map service now. | - | - | -
+Dragomir uses the mail service. | - | - | -
+Ulrike uses the mail service now. | - | - | -
+
+@ es
+Casilda dirige el coro. | - | - | -
+Casilda dirige la banda. | - | - | -
+Casilda dirige ahora también el teatro. | - | - | -
+Casilda se encarga de las llaves. | Ahora se encarga de las llaves Fermín. | - | -
+Casilda se encarga de las flores. | - | - | -
+
+@ pt
+O Baltazar gere o parque. | - | - | -
+O Baltazar gere a piscina. | - | - | -
+O Baltazar gere agora o museu. | - | - | -
+O Baltazar é o responsável pelas bicicletas. | O responsável pelas bicicletas é agora o Aurélio. | - | -
+O Baltazar é o responsável pelos barcos. | - | - | -
+
+@ en
+! Feed the cat twice a day. | Once a day is enough food for the cat. | - | The cat gets two meals a day.
+! Take your shoes off at the door. | Shoes can stay on inside. | - | No shoes in the house.
+! Walk to school with your sister. | Go to school on your own. | - | -
+! Leave the radio on for the plants. | Turn the radio off, the plants do not care. | - | -
+! Wash wool by hand. | Wool can go into the machine. | - | -
+! Bring cake to every birthday. | No more cake on birthdays, bring fruit. | - | Every birthday needs a cake.
+
+@ en
+! Collect all receipts in the tin box. | Take a picture of each receipt and throw it away. | - | The tin box is for the receipts.
+! Tip ten percent. | Round the bill up and leave it at that. | - | -
+! Share the calendar with everybody. | Keep the calendar private. | - | Everybody should see the calendar.
+! Use the back entrance. | Come in through the front. | - | -
+! Speak up when something is unclear. | - | - | Say so if you do not understand something.
+! Hand out the badges at the desk. | Mail the badges to people a week before. | - | -
+
+@ en
+! Translate every page before it goes online. | Put pages online in one language and translate them later. | - | No page goes online without its translation.
+! Block people who post advertising. | Give people who post advertising a warning first. | - | -
+! Hide the comments. | Let everybody read the comments. | - | -
+! Prefer the free fonts. | Buy the font that looks best. | - | -
+! Cut every video to one minute. | Videos can run for as long as they are good. | - | A video must not last longer than a minute.
+! Publish on Tuesdays only. | Publish whenever a text is ready. | - | -
+
+@ en
+! Retry a failed download three times. | Give up after the first failed download. | - | -
+! Restart the worker when it hangs. | Do not restart a worker that hangs, call Ferdinand. | - | If the worker hangs, start it again.
+! Log every request. | Log only the requests that fail. | - | All requests belong in the log.
+! Cache the pages for an hour. | Do not cache any pages. | - | -
+! Write scripts in shell. | Write scripts in Python, not in shell. | - | -
+! Stop when you are unsure. | Go on with your best guess when you are unsure. | - | If you are not sure, stop.
+
+@ en
+! Give new people a mentor. | New people find their own way, they need no mentor. | - | Everyone who is new gets a mentor.
+! Let people pick their own hours. | Everybody starts at nine. | - | -
+! Pay for the train to work. | We no longer pay for the train to work. | - | The train to work is on us.
+! Interview in pairs. | One person is enough for an interview. | - | Two of us sit in every interview.
+! Send birthday cards on paper. | Congratulate people in the chat, without a card. | - | -
+! Wear a tie to the bank. | No tie is needed at the bank. | - | -
+
+@ en
+! Mow the lawn every week. | Let the lawn grow until June. | - | The lawn is cut weekly.
+! Water the tomatoes in the evening. | Water the tomatoes in the morning. | - | -
+! Burn the old branches. | Pile the old branches up for the hedgehogs. | - | -
+! Close the greenhouse at night. | Leave the greenhouse open at night. | - | The greenhouse has to be shut overnight.
+! Pick the apples before the first frost. | - | - | -
+
+@ en
+! Call me on my mobile. | Reach me by text message, I do not take calls. | - | My mobile is the best way to reach me.
+! Use short words. | Technical words are fine with me. | - | -
+! Put an example into every answer. | Answers need no examples. | - | I would like to see an example each time.
+! Start with the bad news. | Start with the good news. | - | -
+! Give me three choices. | Give me one recommendation, not a list. | - | -
+! Quote your sources. | - | - | Say where you have it from.
+
+@ en
+!! In the Hollyhock project the texts are written by two people together, who sit in one room for a morning and read each sentence aloud. | In the Hollyhock project one person writes a text alone, at home, and a second one reads it a day later. | - | -
+!! Cornelius wants the van to be washed and filled up after each trip, and the mileage to be noted in the green book. | Cornelius has a new wish for the van: nobody has to wash it or write down the mileage any more. A service comes every second week. | - | After each trip the van is washed and filled up, and somebody notes the mileage in the green book. That is what Cornelius wants.
+!! For the Hollyhock project we asked the volunteers to sign in on a list at the entrance and to wear a yellow vest. | Volunteers in the Hollyhock project need neither the list at the entrance nor the vest, since everybody knows them by now. | - | -
+!! Whoever closes the shop counts the money twice, writes the sum on the form and takes the form to Cornelius the next morning. | Nobody counts the money by hand any more. The till sends the sum to Cornelius when the shop closes. | - | -
+!! Cornelius wants fresh flowers in the shop window. | - | - | -
+
+@ es
+! Apaga el móvil en la mesa. | El móvil puede quedarse encendido en la mesa. | - | En la mesa, el móvil va apagado.
+! Compra el pan en la panadería de la esquina. | Compra el pan en el supermercado. | - | -
+! Saluda a los vecinos. | - | - | -
+! Lleva siempre casco. | No hace falta casco para ir al parque. | - | El casco es obligatorio.
+! Dame solo el resultado. | Explícame también cómo has llegado al resultado. | - | -
+! Cierra las ventanas por la noche. | Deja las ventanas abiertas por la noche. | - | -
+
+@ pt
+! Desliga o aquecimento ao fim de semana. | Deixa o aquecimento ligado ao fim de semana. | - | -
+! Compra flores para a receção. | Já não precisamos de flores na receção. | - | A receção quer flores.
+! Dá-me só o resultado. | Explica-me também como chegaste ao resultado. | - | -
+! Tira os sapatos à entrada. | Podes ficar calçado. | - | -
+! Avisa o porteiro quando saíres. | Não é preciso avisar o porteiro. | - | -
+
+@ en the club letters
+! Write the club letters by hand. | Type the club letters. | - | The club letters are to be handwritten.
+! Number the club letters. | The club letters need no numbers. | - | Each club letter gets a number.
+! Send the club letters in blue envelopes. | Send the club letters without an envelope, as postcards. | - | -
+! Sign the club letters with both names. | Sign the club letters with my name only. | - | -
+! Send the club letters out in the first week of the month. | Send the club letters out whenever there is news. | - | -
+
+@ en the holiday photos
+! Print the holiday photos on matt paper. | Print the holiday photos on glossy paper. | - | Matt paper is right for the holiday photos.
+! Sort the holiday photos by year. | Sort the holiday photos by place. | - | -
+! Show the holiday photos to nobody outside the family. | You can show the holiday photos to anybody. | - | The holiday photos are for the family alone.
+! Give the holiday photos short titles. | Leave the holiday photos without titles. | - | -
+! Throw blurred holiday photos away. | Keep the blurred holiday photos too. | - | -
+
+@ en phone calls with patients
+! Begin a call with a patient by asking for the date of birth. | Begin a call with a patient by asking how they are. | - | -
+! Keep calls with patients under ten minutes. | Take as much time for a call with a patient as it needs. | - | A call with a patient should be over in ten minutes.
+! Make a note after each call with a patient. | Notes after a call with a patient are no longer needed. | - | -
+! Call patients between two and four. | Call patients before noon. | - | The time for calls to patients is from two to four.
+! Never leave a message for a patient on the machine. | You may leave a message for a patient on the machine. | - | -
+
+@ en the product pictures
+! Take the product pictures in daylight. | Take the product pictures in the studio, with lamps. | - | The product pictures need daylight.
+! Put the product pictures on a white background. | Put the product pictures on a wooden table. | - | -
+! Save the product pictures as PNG. | Save the product pictures as JPEG. | - | -
+! Take five product pictures of each item. | One product picture of each item is plenty. | - | We want five product pictures per item.
+! Show the product pictures to Leopold before they go online. | The product pictures can go online without Leopold. | - | -
+
+@ en the training plan
+! Send me the training plan on Sunday evening. | Send me the training plan on the morning itself. | - | -
+! Put the training plan into a table. | Write the training plan as plain text. | - | The training plan has to be a table.
+! Give the distances in the training plan in miles. | Give the distances in the training plan in kilometres. | - | -
+! Leave a day of rest in the training plan every third day. | Plan the training without days of rest. | - | -
+! Explain in the training plan why I do an exercise. | The training plan needs no explanations. | - | I want the reasons for each exercise in the training plan.
+
+@ en the shop's web pages
+! Use large type on the shop's web pages. | Use small type on the shop's web pages. | - | -
+! Update the shop's web pages at night. | Update the shop's web pages as soon as something changes. | - | The shop's web pages are updated at night only.
+! Let customers leave comments on the shop's web pages. | No comments by customers on the shop's web pages. | - | -
+! Show the opening hours at the top of the shop's web pages. | Show the opening hours at the bottom of the shop's web pages. | - | -
+! Write the texts of the shop's web pages in the first person. | Write the texts of the shop's web pages without "we" and "I". | - | -
+
+@ es las cartas a los socios
+! Escribe las cartas a los socios a mano. | Escribe las cartas a los socios con el ordenador. | - | Las cartas a los socios van a mano.
+! Firma las cartas a los socios con mi nombre. | Firma las cartas a los socios con el nombre del club. | - | -
+! Manda las cartas a los socios en enero. | Manda las cartas a los socios en primavera. | - | -
+! Las cartas a los socios no deben pasar de una página. | Las cartas a los socios pueden tener varias páginas. | - | -
+
+@ pt as fotografias da loja
+! Tira as fotografias da loja de manhã. | Tira as fotografias da loja ao fim da tarde. | - | As fotografias da loja tiram-se de manhã.
+! Guarda as fotografias da loja por data. | Guarda as fotografias da loja por tema. | - | -
+! Mostra-me as fotografias da loja antes de as publicares. | Podes publicar as fotografias da loja sem me mostrares. | - | -
+! Usa só fotografias da loja sem pessoas. | As fotografias da loja podem ter pessoas. | - | -
+
+@ en
+!! In the Cedar project Mrs. Lindgren wants every text to be read by two people before it is printed, and wants to see the list of mistakes that they found, but not the texts. | Since 11 April Mrs. Lindgren wants one reader for each text in the Cedar project, and no list of mistakes. Whoever wrote the text corrects it and sends it to the printer. | - | Mrs. Lindgren's way for the Cedar project: two people read each text before it goes to the printer. They write down the mistakes, and only that list goes to Mrs. Lindgren.
+!! Mrs. Lindgren wants the drafts of the Cedar project printed on yellow paper, so that nobody takes them for the final text, and thrown away after each round. | Drafts of the Cedar project are no longer printed, says Mrs. Lindgren. Everybody reads them on the screen, and the old ones stay in a folder. | - | Drafts of the Cedar project go on yellow paper, says Mrs. Lindgren, and into the bin after each round.
+!! In the Cedar project the pictures come from our own archive, and Mrs. Lindgren wants the name of the photographer under each of them. | Pictures for the Cedar project may be bought, says Mrs. Lindgren. A name under the picture is only needed if the seller asks for it. | - | -
+!! Mrs. Lindgren wants the bills of the Cedar project to be paid within a week, from the second account, with the number of the bill in the first line. | The bills of the Cedar project are collected and paid on the last day of the month, from the main account. That is what Mrs. Lindgren wants since May. | - | -
+Mrs. Lindgren started the Cedar project two years ago, together with a school in Umeå that gives the rooms and a printer who takes no money for the first edition. | - | - | -
+
+@ en
+!! Theo wants the garden team to meet at the shed at eight, to share out the work there, and to write on the board who does what. | The garden team no longer meets in the morning. Theo sends everybody a message the evening before that says who does what. | - | At eight the garden team comes to the shed, where the work is shared out and written on the board. Theo wants it like that.
+!! For the garden team Theo buys the tools, and nobody else is to order anything, because the budget is small and has run out twice. | Everybody on the garden team can buy tools up to 40 euros and hands in the receipt. Theo only wants to be asked about more expensive ones. | - | -
+!! Theo wants the garden team to use no poison at all, neither against slugs nor against weeds, and to put up a sign that tells visitors so. | - | - | In the garden no poison may be used, says Theo, whether it is about slugs or about weeds. A sign tells the visitors.
+!! When it rains, the garden team works in the greenhouse, and Theo decides there what is to be done. | When it rains, the garden team stays at home and makes up for the hours in autumn, as Theo agreed with everybody. | - | -
+Theo has led the garden team for six years and knows the names of all the old kinds of apples that grow behind the wall. | - | - | -
+
+@ en
+!! The client of the Birchwood project wants a call each Monday, with the numbers of the week before, and nothing in writing. | The client of the Birchwood project does not want calls any more, but one page each Monday with the numbers of the week before. | - | Each Monday we call the client of the Birchwood project and go through the numbers of the week before. Nothing is to be sent in writing.
+!! For the Birchwood project we work on the client's own computers, and no file may leave the building, not even for a night. | Files of the Birchwood project may be taken home now, as long as the disk is locked with a password. The client signed that last week. | - | -
+!! In the Birchwood project the client gives each part a yes before we start with the next one. | In the Birchwood project we go on with the next part at once and collect what the client says about the last one. The client found the waiting too slow. | - | Each part of the Birchwood project needs a yes from the client, and only then do we start with the next.
+!! Travel for the Birchwood project is paid by the client if we ask two weeks before. | Travel for the Birchwood project comes out of our own budget from now on, the client no longer pays for it. | - | -
+
+@ es
+!! En el proyecto Encina la directora quiere que dos personas lean cada texto y que le manden solo la lista de errores. | Desde abril la directora quiere un solo lector por texto en el proyecto Encina, y ninguna lista de errores. | - | -
+!! La directora quiere los borradores del proyecto Encina impresos en papel amarillo, para que nadie los tome por el texto final. | Los borradores del proyecto Encina ya no se imprimen, dice la directora. Todos los leen en la pantalla. | - | -
+!! Las facturas del proyecto Encina se pagan en una semana, desde la segunda cuenta, como quiere la directora. | Las facturas del proyecto Encina se juntan y se pagan a fin de mes. Así lo quiere ahora la directora. | - | -
+
+@ pt
+!! No projeto Carvalho a diretora quer que duas pessoas leiam cada texto e que lhe mandem só a lista dos erros. | Desde abril a diretora quer um só leitor por texto no projeto Carvalho, e nenhuma lista de erros. | - | -
+!! A diretora quer os rascunhos do projeto Carvalho impressos em papel amarelo, para que ninguém os tome pelo texto final. | Os rascunhos do projeto Carvalho já não se imprimem, diz a diretora. Toda a gente os lê no ecrã. | - | -
+!! As faturas do projeto Carvalho pagam-se numa semana, da segunda conta, como a diretora quer. | As faturas do projeto Carvalho juntam-se e pagam-se no fim do mês. É assim que a diretora quer agora. | - | -
+
+@ en
+!! The board of the allotment club wants new members to be shown around by Sigrun, who also collects their fee in cash on the first day. | New members of the allotment club pay their fee by bank transfer from now on, and whoever has time shows them around. It takes the place of the round with Sigrun and the cash. | - | Sigrun shows new members of the allotment club around and takes their fee in cash on the first day. The board wants it so.
+!! The board of the allotment club wants the gate to be locked at dusk by whoever leaves last, and the key to be put behind the third brick. | Since 2 June the gate of the allotment club has a code. The board no longer wants a key to be left anywhere, and the gate locks itself at ten. This replaces what we did with the brick. | - | -
+!! The board of the allotment club wants the compost to be turned on the first Saturday of the month, by the people with the plots along the fence. | Turning the compost of the allotment club is the job of a contractor who comes with a machine, the board says. Nobody has to give up a Saturday for it. | - | On the first Saturday of the month the people along the fence turn the compost of the allotment club, as the board wants it.
+!! The board of the allotment club wants the minutes of every meeting on the notice board within three days, signed by two people. | Minutes of the allotment club go out by mail. The board gave up the notice board, and a signature is not needed any more. | - | -
+
+@ en
+!! Letters to the harbour office about the Lighthouse project go through Mr. Abernathy, who reads and stamps them before the noon post. | Anybody on the Lighthouse project can write to the harbour office now, by mail, with Mr. Abernathy in copy. The stamp is gone. This replaces the way through Mr. Abernathy's desk. | - | Mr. Abernathy reads and stamps every letter about the Lighthouse project that goes to the harbour office.
+!! On the Lighthouse project Mr. Abernathy wants helmets and orange jackets for everybody who goes up the stairs, visitors included. | Since the scaffolding is down, nobody on the Lighthouse project needs a helmet or a jacket on the stairs any more. Mr. Abernathy put them into the cellar. | - | -
+!! Drawings of the Lighthouse project are kept on paper in the long drawer, as Mr. Abernathy likes it, with the date in the lower corner. | Mr. Abernathy wants the drawings of the Lighthouse project scanned and the paper thrown away. The date goes into the name of the file. | - | -
+!! Mr. Abernathy wants short reports in the Lighthouse project, three lines at most, and only when something has been finished. | Mr. Abernathy wants a full page about the Lighthouse project every evening, also on days when nothing was finished. This replaces the three lines. | - | Reports about the Lighthouse project have three lines at most, and Mr. Abernathy wants one only when something is finished.
+
+@ en
+!! For the museum shop Eleonore wants us to choose the postcards ourselves, order them from the printer in Ghent and only tell the office how many there are. | Since 5 March Eleonore wants no printed postcards in the museum shop any more. Visitors make their own at the machine by the stairs. That ends the choosing and ordering of postcards. | - | We choose the postcards of the museum shop ourselves and order them in Ghent. The office only hears how many there are, that is how Eleonore wants it.
+!! Eleonore wants the museum shop to be open whenever the museum is, also on holidays, and to close ten minutes after the last visitor. | The museum shop stays closed on holidays now, and closes at five on all other days, whoever is still there. Eleonore decided that with the staff. | - | -
+!! In the museum shop Eleonore wants us to help each visitor who asks, in their own language if we can, and never to say that we have no time. | - | - | Whoever asks something in the museum shop is to be helped, if possible in their own language. Eleonore never wants to hear that we have no time.
+!! Eleonore wants the takings of the museum shop to be counted by two people and brought to the bank on foot before noon. | Eleonore has a service that picks up the takings of the museum shop now. Nobody counts them or walks to the bank any more. | - | -
+
+@ en
+!! On the ferry the captain wants bikes to be tied to the left rail, and their owners to stay with them until we leave the harbour. | On the ferry bikes go below deck since the spring, into the racks, and their owners go upstairs at once. The captain wants nobody near the rail. | - | On the ferry bikes are tied to the left rail. Until we leave the harbour the owners stay there, as the captain wants.
+!! The captain of the ferry wants us to sell tickets on board, in cash, and to count the passengers by hand at the ramp. | The captain of the ferry wants no cash on board any more. Tickets are sold at the kiosk or by phone, and the gate counts the passengers. This replaces the old way of selling and counting at the ramp. | - | -
+!! The captain of the ferry wants us to decide ourselves whether the terrace is opened, looking at the wind, and not to call the bridge about it. | Whether the terrace of the ferry is opened is up to the captain alone since the accident. Call the bridge each time. | - | We open the terrace of the ferry or leave it closed as we see fit, because the captain does not want calls about the wind.
+!! When the ferry is late, the captain wants us to say so over the speakers in two languages, and to give the reason. | When the ferry is late, nothing is said over the speakers any more. The screens show it, without a reason. The captain finds that calmer. | - | -
+
+@ en
+!! For the evening school the head wants teachers to hand in their plans for the whole term, on paper, two weeks before it begins. | The head of the evening school no longer wants plans for the term. Teachers write down after each lesson what they did, in the shared table. This replaces the plans on paper. | - | Two weeks before the term, teachers of the evening school hand in their plans on paper. The head wants them for the whole term.
+!! The head of the evening school wants teachers to settle small quarrels in class themselves and to tell the office about it at the end of the week. | The head of the evening school wants to be called at once when there is a quarrel in class, however small, and to talk to both sides alone. | - | Teachers of the evening school settle small quarrels in class themselves. The office only hears about them at the end of the week.
+!! In the evening school the rooms are to be left as they were found, says the head, with the chairs on the tables and the board wiped. | In the evening school the chairs stay on the floor now, because the cleaners come in the morning. The head only wants the windows shut. | - | -
+!! The head of the evening school wants a test every fourth week, with marks, and the results sent to the companies that pay for the course. | There are no tests with marks in the evening school any more. The head gives everybody a paper at the end that says what they have learned, and companies get nothing. | - | -
+
+@ en
+! My landlady wants me to report every broken thing in the flat by letter, wait for her answer and never call a plumber or painter on my own. | Since the new year my landlady wants me to call a plumber or painter myself and send her the bill. Letters are not needed any more. The letters about what is broken are over. | - | I am to write my landlady a letter about each broken thing and wait for the answer. Calling a plumber or painter myself is not what she wants.
+! My landlady wants the stairs of the house to be swept by the tenants in turn, each for a week, following the list by the door. | A company sweeps the stairs of the house now, and my landlady took down the list by the door. Tenants pay six euros a month for it. | - | -
+! My landlady lets us use the yard as we like, for tables, bikes and parties, and doesn't want to be asked about it. | My landlady wants to be asked before anything is put into the yard, tables and bikes as well, and allows no more parties there. | - | We can use the yard as we like without asking my landlady, whether for tables, bikes or parties.
+
+@ es
+!! Las cartas del proyecto Faro a la autoridad del puerto pasan por la mesa del jefe, que las lee y las sella antes del correo del mediodía. | Cualquiera del proyecto Faro puede escribir ahora a la autoridad del puerto, por correo electrónico y con copia al jefe. El sello ya no hace falta. | - | -
+!! El jefe quiere casco y chaqueta naranja en el proyecto Faro para todo el que suba la escalera, también para las visitas. | En el proyecto Faro ya no hacen falta ni casco ni chaqueta en la escalera, porque han quitado el andamio. | - | -
+!! Los planos del proyecto Faro se guardan en papel en el cajón largo, como le gusta al jefe, con la fecha abajo. | El jefe quiere los planos del proyecto Faro escaneados y el papel en la basura. | - | -
+
+@ pt
+!! As cartas do projeto Farol à autoridade do porto passam pela mesa do chefe, que as lê e carimba antes do correio do meio-dia. | Qualquer pessoa do projeto Farol pode agora escrever à autoridade do porto, por correio eletrónico e com cópia para o chefe. O carimbo já não é preciso. | - | -
+!! O chefe quer capacete e casaco laranja no projeto Farol para quem subir a escada, também para as visitas. | No projeto Farol já não é preciso capacete nem casaco na escada, porque tiraram os andaimes. | - | -
+!! Os desenhos do projeto Farol guardam-se em papel na gaveta comprida, como o chefe gosta, com a data em baixo. | O chefe quer os desenhos do projeto Farol digitalizados e o papel no lixo. | - | -
+
+@ en
+! Water the office plants on Tuesdays. | Water the office plants on Saturdays from now on. | - | The office plants get their water on Tuesdays.
+! Wake me at six. | Wake me at half past seven from now on. | - | -
+! Write sums with a comma. | Write sums with a point from now on. | - | -
+! Fold the towels in three. | Fold the towels in four from now on. | - | The towels are to be folded in three.
+! Pick up the laundry on Fridays. | Pick up the laundry on Tuesdays from now on. | - | -
+! Give distances in miles. | Give distances in kilometres from now on. | - | I want distances in miles.
+
+@ en
+! Serve dinner at seven. | Serve dinner at eight from now on. | - | -
+! Name files with the date first. | Name files with the title first from now on. | - | The date comes first in the name of a file.
+! Translate my letters into Dutch. | Translate my letters into Polish from now on. | - | -
+! Heat the hall to 19 degrees. | Heat the hall to 17 degrees from now on. | - | -
+! List the winners from A to Z. | List the winners by points from now on. | - | -
+! Phone my mother on Sundays. | Phone my mother on Wednesdays from now on. | - | -
+
+@ es
+! Riega el jardín los martes. | Riega el jardín los sábados a partir de ahora. | - | -
+! Despiértame a las seis. | Despiértame a las ocho a partir de ahora. | - | -
+! Escribe las distancias en millas. | Escribe las distancias en kilómetros desde ahora. | - | -
+
+@ pt
+! Rega o jardim às terças. | Rega o jardim aos sábados a partir de agora. | - | -
+! Acorda-me às seis. | Acorda-me às oito a partir de agora. | - | -
+! Escreve as distâncias em milhas. | Escreve as distâncias em quilómetros a partir de agora. | - | -
+
+@ en the jam jars
+! Label the jam jars with the date. | Label the jam jars with a number. | - | Every jam jar gets a label with the date.
+! Label the jam jars by hand. | Print the labels for the jam jars. | - | -
+! Label the jam jars on the lid. | Label the jam jars on the side. | - | -
+! Label the jam jars in green ink. | Label the jam jars in black ink from now on. | - | -
+
+@ en the parcels
+! Send the parcels by courier. | Send the parcels by train freight. | - | The parcels go out by courier.
+! Send the parcels before four. | Send the parcels in the morning from now on. | - | -
+! Send the parcels with a packing list. | Send the parcels without a packing list. | - | A packing list belongs into each parcel.
+! Send the parcels insured. | The parcels need no insurance any more. | - | -
+
+@ en the interview notes
+! Type the interview notes on the same day. | Type the interview notes within a week. | - | -
+! Type the interview notes in full sentences. | Type the interview notes as keywords. | - | The interview notes are to be in full sentences.
+! Type the interview notes without the name of the person. | Type the interview notes with the initials of the person. | - | -
+! Type the interview notes in the shared folder. | Type the interview notes in the locked folder from now on. | - | -
+
+@ en the wedding cards
+! Print the wedding cards on thick paper. | Print the wedding cards on recycled paper. | - | -
+! Print the wedding cards in two colours. | Print the wedding cards in gold only. | - | Two colours are what I want for the wedding cards.
+! Print the wedding cards with a map on the back. | Print the wedding cards with nothing on the back. | - | -
+! Print sixty wedding cards. | Print ninety wedding cards. | - | -
+
+@ en the bread dough
+! Let the bread dough rest overnight. | Let the bread dough rest for two hours only. | - | The bread dough needs a whole night of rest.
+! Let the bread dough rest under a damp cloth. | Let the bread dough rest in a closed box. | - | -
+! Let the bread dough rest in the cellar. | Let the bread dough rest beside the oven from now on. | - | -
+
+@ en error messages
+! Write error messages in plain words. | Write error messages with the technical term. | - | An error message should use plain words.
+! Write error messages with a code at the end. | Write error messages without any code. | - | -
+! Write error messages in one line. | Error messages may take several lines. | - | -
+! Write error messages without an exclamation mark. | - | - | -
+
+@ en the choir robes
+! Wash the choir robes after every concert. | Wash the choir robes twice a year. | - | -
+! Wash the choir robes at thirty degrees. | Wash the choir robes at forty degrees now. | - | Thirty degrees is right for the choir robes.
+! Wash the choir robes without softener. | Wash the choir robes with a little softener. | - | -
+! Wash the choir robes inside out. | - | - | -
+
+@ en screenshots
+! Add a screenshot to every bug report. | Add a screen recording to every bug report instead of a screenshot. | - | A bug report needs a screenshot.
+! Add the version number to every bug report. | Add the build date to every bug report instead of the version number. | - | -
+! Add a severity to every bug report. | Leave the severity out of the bug reports. | - | -
+! Add the steps to every bug report. | - | - | The steps belong into every bug report.
+
+@ en survey forms
+! Fill in the survey forms with a pencil. | Fill in the survey forms on the tablet. | - | -
+! Fill in the survey forms together with the tenant. | Fill in the survey forms alone, after the visit. | - | The tenant should be there when a survey form is filled in.
+! Fill in the survey forms in capital letters. | Small letters are fine in the survey forms. | - | -
+
+@ en the seed packets
+! Store the seed packets in the dark. | Store the seed packets on the open shelf. | - | -
+! Store the seed packets sorted by month. | Store the seed packets sorted by name now. | - | The seed packets are to be sorted by month.
+! Store the seed packets in paper bags. | Store the seed packets in glass jars. | - | -
+! Store the seed packets for two years at most. | Store the seed packets for one year at most from now on. | - | -
+
+@ en
+! Tell bedtime stories without monsters. | A monster in a bedtime story is fine. | - | No monsters in the bedtime stories, please.
+! Tell bedtime stories of ten minutes. | Tell bedtime stories of five minutes from now on. | - | -
+! Tell bedtime stories in a low voice. | - | - | -
+! Tell bedtime stories about animals. | Tell bedtime stories about space from now on. | - | -
+
+@ en
+! Give me recipes for two people. | Give me recipes for five people. | - | I need recipes for two.
+! Give me recipes with less than eight ingredients. | A recipe may have as many ingredients as it needs. | - | -
+! Give me recipes with weights, not cups. | Give me recipes with cups, not weights. | - | -
+! Give me recipes that take half an hour. | Give me recipes that take an hour or more. | - | -
+! Give me recipes without fish. | Give me recipes with fish too from now on. | - | Leave fish out of my recipes.
+
+@ en
+! Plan my workouts for the evening. | Plan my workouts for the early morning. | - | -
+! Plan my workouts without jumping. | Plan my workouts with some jumping again. | - | My workouts should have no jumping in them.
+! Plan my workouts for four weeks ahead. | Plan my workouts for one week ahead from now on. | - | -
+! Plan my workouts around my shifts. | - | - | -
+
+@ en
+! Tag my notes with the name of the course. | Tag my notes with the number of the course. | - | -
+! Tag my notes with at most three words. | Tag my notes with a single word from now on. | - | Three tags are the most that a note should have.
+! Tag my notes in lower case. | Tag my notes with a capital letter. | - | -
+
+@ en
+! Suggest films under two hours. | Suggest films of any length. | - | -
+! Suggest films with subtitles. | Suggest films that are dubbed. | - | I like films with subtitles, so suggest those.
+! Suggest films from before 1980. | Suggest new films from now on. | - | -
+! Suggest films the children can watch too. | Suggest films for adults only. | - | -
+! Suggest two films at a time. | Suggest one film at a time from now on. | - | -
+
+@ en the shop window
+! Decorate the shop window with paper birds. | Decorate the shop window with dried leaves. | - | -
+! Decorate the shop window on the first of the month. | Decorate the shop window every other Friday. | - | The shop window is decorated on the first of each month.
+! Decorate the shop window for less than fifty euros. | Decorate the shop window for less than thirty euros from now on. | - | -
+! Decorate the shop window after closing time. | Decorate the shop window during the day. | - | -
+
+@ en the greenhouse log
+! Keep the greenhouse log in pencil. | Keep the greenhouse log on the computer. | - | -
+! Keep the greenhouse log up to date every day. | Keep the greenhouse log up to date once a week. | - | Something goes into the greenhouse log every day.
+! Keep the greenhouse log short. | Keep the greenhouse log as detailed as you can. | - | -
+! Keep the greenhouse log beside the door. | Keep the greenhouse log in the drawer from now on. | - | -
+
+@ en Edda
+!! Edda wants the invitations to be funny. | Edda wants the invitations to be serious now. | - | -
+!! Edda wants the invitations by Thursday. | Edda wants the invitations by Monday. | - | Thursday is when Edda wants to have the invitations.
+!! Edda wants the invitations on yellow cards. | Edda wants the invitations on white cards. | - | -
+!! Edda wants the invitations without a dress code. | Edda wants a dress code on the invitations from now on. | - | -
+
+@ en
+!! The user wants translations to keep the line breaks. | The user wants translations as running text now. | - | -
+!! The user wants translations to be formal. | The user wants translations to sound like talk. | - | Translations for the user should be formal.
+!! The user wants translations with the original beside them. | The user wants translations without the original. | - | -
+!! The user wants translations of names left out. | The user wants names translated as well from now on. | - | -
+
+@ en
+!! The user prefers charts without a grid. | The user prefers charts with a light grid now. | - | -
+!! The user prefers charts with the legend below. | The user prefers charts with the legend on the right. | - | The legend should be below the chart, as the user prefers it.
+!! The user prefers charts in shades of grey. | The user prefers charts in bright colours. | - | -
+!! The user prefers charts with few numbers. | - | - | -
+
+@ en the head gardener
+!! The head gardener wants the hedges cut in March. | The head gardener wants the hedges cut in October now. | - | March is the month for the hedges, says the head gardener.
+!! The head gardener wants the hedges cut by hand. | The head gardener wants the hedges cut with the machine. | - | -
+!! The head gardener wants the hedges cut to shoulder height. | The head gardener wants the hedges cut to knee height. | - | -
+!! The head gardener wants the hedges cut before the visitors come. | - | - | -
+
+@ en the harbour newsletter
+!! The office wants captions under all pictures in the harbour newsletter. | The office wants the pictures in the harbour newsletter without captions now. | - | -
+!! The office wants large pictures in the harbour newsletter. | The office wants small pictures in the harbour newsletter. | - | -
+!! The office wants pictures of people in the harbour newsletter. | The office wants no people in the pictures of the harbour newsletter from now on. | - | The pictures in the harbour newsletter should show people, says the office.
+
+@ en
+! Never lend out the ladder without a deposit. | Lend out the ladder without a deposit. | - | Whoever borrows the ladder pays a deposit.
+! Never lend out the ladder for more than a day. | Lend out the ladder for up to a week. | - | -
+! Never lend out the ladder when it is wet. | - | - | -
+! Always write down who has the ladder. | Nobody has to write down who has the ladder. | - | -
+
+@ en
+! Always wrap the cheese in wax paper. | Always wrap the cheese in a cloth. | - | Wax paper is right for the cheese.
+! Always cut the cheese with the wire. | Always cut the cheese with the long knife. | - | -
+! Always keep the cheese on the lowest shelf. | Always keep the cheese on the top shelf now. | - | -
+! Always let the cheese warm up before you sell it. | Sell the cheese cold. | - | -
+
+@ en
+! Check translations with a second person. | Check translations alone. | - | A second person should look at each translation.
+! Check translations against the glossary. | - | - | -
+! Check translations on paper. | Check translations on the screen from now on. | - | -
+! Check translations for missing pages first. | - | - | -
+
+@ en
+! When you write to the council, use the formal address. | When you write to the council, use first names. | - | -
+! When you write to the council, copy the treasurer. | When you write to the council, nobody needs a copy. | - | The treasurer gets a copy of what we write to the council.
+! When you write to the council, attach the plan. | When you write to the council, leave the plan out. | - | -
+! When you write to the council, keep it to half a page. | When you write to the council, take the space you need. | - | -
+
+@ es las etiquetas
+! Escribe las etiquetas a mano. | Imprime las etiquetas a partir de ahora. | - | Las etiquetas van escritas a mano.
+! Escribe las etiquetas con la fecha. | Escribe las etiquetas sin fecha. | - | -
+! Escribe las etiquetas con tinta verde. | Escribe las etiquetas con tinta negra. | - | -
+! Escribe las etiquetas en dos idiomas. | Escribe las etiquetas en un solo idioma. | - | -
+
+@ es
+! Dame recetas para dos personas. | Dame recetas para cinco personas. | - | Las recetas que necesito son para dos.
+! Dame recetas sin pescado. | Dame recetas también con pescado. | - | -
+! Dame recetas de media hora. | Dame recetas de una hora a partir de ahora. | - | -
+! Dame recetas con pocos ingredientes. | - | - | -
+
+@ es los setos
+! Corta los setos en marzo. | Corta los setos en octubre. | - | Marzo es el mes para los setos.
+! Corta los setos a mano. | Corta los setos con la máquina desde ahora. | - | -
+! Corta los setos a la altura del hombro. | Corta los setos a la altura de la rodilla. | - | -
+
+@ es
+!! La jefa quiere las invitaciones en tarjetas amarillas. | La jefa quiere las invitaciones en tarjetas blancas. | - | -
+!! La jefa quiere las invitaciones para el jueves. | La jefa quiere ahora las invitaciones para el lunes. | - | -
+!! La jefa quiere las invitaciones con un mapa. | La jefa quiere las invitaciones sin mapa. | - | Un mapa en las invitaciones es lo que quiere la jefa.
+
+@ es
+! Guarda las semillas en un lugar oscuro. | Guarda las semillas en el estante abierto. | - | -
+! Guarda las semillas por orden de mes. | Guarda las semillas por orden de nombre. | - | -
+! Guarda las semillas en bolsas de papel. | Guarda las semillas en frascos a partir de ahora. | - | En bolsas de papel es como se guardan las semillas.
+
+@ pt as etiquetas
+! Escreve as etiquetas à mão. | Imprime as etiquetas a partir de agora. | - | As etiquetas são escritas à mão.
+! Escreve as etiquetas com a data. | Escreve as etiquetas sem data. | - | -
+! Escreve as etiquetas com tinta verde. | Escreve as etiquetas com tinta preta. | - | -
+! Escreve as etiquetas em duas línguas. | Escreve as etiquetas numa só língua. | - | -
+
+@ pt
+! Dá-me receitas para duas pessoas. | Dá-me receitas para cinco pessoas. | - | As receitas de que preciso são para dois.
+! Dá-me receitas sem peixe. | Dá-me receitas também com peixe. | - | -
+! Dá-me receitas de meia hora. | Dá-me receitas de uma hora a partir de agora. | - | -
+! Dá-me receitas com poucos ingredientes. | - | - | -
+
+@ pt as sebes
+! Corta as sebes em março. | Corta as sebes em outubro. | - | Março é o mês para as sebes.
+! Corta as sebes à mão. | Corta as sebes com a máquina a partir de agora. | - | -
+! Corta as sebes à altura do ombro. | Corta as sebes à altura do joelho. | - | -
+
+@ pt
+!! A chefe quer os convites em cartões amarelos. | A chefe quer os convites em cartões brancos. | - | -
+!! A chefe quer os convites para quinta-feira. | A chefe quer agora os convites para segunda-feira. | - | -
+!! A chefe quer os convites com um mapa. | A chefe quer os convites sem mapa. | - | Um mapa nos convites é o que a chefe quer.
+
+@ pt
+! Guarda as sementes num lugar escuro. | Guarda as sementes na prateleira aberta. | - | -
+! Guarda as sementes por ordem de mês. | Guarda as sementes por ordem de nome. | - | -
+! Guarda as sementes em sacos de papel. | Guarda as sementes em frascos a partir de agora. | - | Em sacos de papel é como se guardam as sementes.

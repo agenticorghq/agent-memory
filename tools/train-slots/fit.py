@@ -8,6 +8,7 @@ is read here.
 """
 
 import argparse
+import itertools
 import math
 import pathlib
 import random
@@ -32,6 +33,8 @@ BATCH = 64
 RATE = 1e-3
 # Related statements are rare, so each such pair is said in this many ways, which share its weight.
 WAYS = 3
+# How many characters make a rule a long one.
+LONG = 80
 # How often what is said in answer to one question is given to two different things.
 OTHERS = 2
 
@@ -62,21 +65,13 @@ ONESELF = {
         r"\b([Ee]u|[Mm]eus?|[Mm]inhas?|[Mm]e)\b|-me\b|^(Moro|Tenho|Prefiro|Quero|Vendi|Deixei|Trabalho|Vou|Ganho|Almoço|Fui|Sou|Estou) "
     ),
 }
-# How somebody says what they want done, or that it no longer has to be. It holds for whoever says it.
-WISHES = {
-    "en": re.compile(
-        r"^(Please|Never|Do not|Don't|Answer|Ask|Book|Check|Keep|Order|Put|Send|Show|Sign|Tell|Use|Write|You can|You may|No calls|Leave) "
-    ),
-    "es": re.compile(r"^(No borres|Avísame|Contesta|Pon|Pregúntame|Reserva|Respóndeme|Ya puedes) "),
-    "pt": re.compile(r"^(Não marques|Escreve|Escreve-me|Guarda|Já podes|Paga|Pergunta-me) "),
-}
 
 
 # What an agent puts in front of several notes. The same words in two of them say nothing.
 LABELS = {
-    "en": ["Note:", "Rule:", "{n}'s wish:", "{n}'s rule:", "From {n}:", "To remember:", "Agreed with {n}:"],
-    "es": ["Nota:", "Regla:", "De {n}:", "Para recordar:", "Acordado con {n}:"],
-    "pt": ["Nota:", "Regra:", "De {n}:", "Para lembrar:", "Combinado com {n}:"],
+    "en": ["Note:", "Rule:", "{n}'s wish:", "{n}'s rule:", "From {n}:", "To remember:", "Agreed with {n}:", "{n}:"],
+    "es": ["Nota:", "Regla:", "De {n}:", "Para recordar:", "Acordado con {n}:", "{n}:"],
+    "pt": ["Nota:", "Regra:", "De {n}:", "Para lembrar:", "Combinado com {n}:", "{n}:"],
 }
 
 
@@ -85,6 +80,163 @@ SOURCES = {
     "en": ["According to the log,", "According to {n},", "The report says that", "{n}'s notes say that", "{n} wrote that", "The records show that"],
     "es": ["Según el registro,", "Según {n},", "El informe dice que", "Las notas de {n} dicen que", "{n} escribió que"],
     "pt": ["Segundo o registo,", "Segundo {n},", "O relatório diz que", "As notas de {n} dizem que", "{n} escreveu que"],
+}
+
+
+# How a new rule is told: `{v}` is the rule.
+NEW_RULES = {
+    "en": [
+        "{v}", "As of today: {v}", "Change of plan: {v}", "{v} That is new.",
+        "{n} has wanted it like this since {d}: {v}",
+    ],
+    "es": ["{v}", "Desde hoy: {v}", "Cambio de planes: {v}"],
+    "pt": ["{v}", "A partir de hoje: {v}", "Mudança de planos: {v}"],
+}
+# The same, and it says that it replaces an older one.
+REPLACES = {
+    "en": ["{v} Forget what I told you about it.", "{v} This overrides the old rule.", "{v} It comes in place of our earlier arrangement.",
+           "{v} The old way is over."],
+    "es": ["{v} Olvida lo que te dije.", "{v} La regla anterior ya no vale."],
+    "pt": ["{v} Esquece o que eu disse.", "{v} A regra anterior já não vale."],
+}
+# What may stand behind a rule and says nothing about whether it replaces another one.
+BEHIND = {
+    "en": ["We talked about it at lunch.", "It saves us time. Tell {n} if something is unclear.", "This matters to {n}."],
+    "es": ["Así ahorramos tiempo.", "Lo hablamos en la comida."],
+    "pt": ["Assim poupamos tempo.", "Falámos disso ao almoço."],
+}
+# A rule that holds in one project, and says nothing about another one.
+WITHIN = {"en": "In the {x} project this holds: {v}", "es": "En el proyecto {x} vale esto: {v}", "pt": "No projeto {x} vale isto: {v}"}
+PROJECTS = "Amaryllis Bluebell Clover Dahlia Edelweiss Foxglove".split()
+PROJECT = re.compile(r"\b(project|proyecto|projeto)\b", re.IGNORECASE)
+DAYS = ["3 March", "17 June", "last Tuesday"]
+
+
+# Tasks that one person has: `(how it is said, how it is said of the next one)`. `{q}` is who had it before.
+TASKS = {
+    "en": [
+        ("{p} supervises {x}.", ["{p} supervises {x} now.", "{p} is supervising {x} these days.", "{p} got {x} from {q}.",
+                                 "{x} is supervised by {p} now."]),
+        ("{p} coordinates {x}.", ["{p} coordinates {x} now.", "{p} is the new coordinator of {x}.", "{q} handed {x} over to {p}."]),
+        ("{p} is the one who keeps {x} in order.", ["{p} is the one who keeps {x} in order now.", "{p} keeps {x} in order since May."]),
+        ("{p} is responsible for {x}.", ["{p} is responsible for {x} now.", "{p} is responsible for {x} as of May.",
+                                        "{p} has taken {x} over from {q}."]),
+        ("{p} is in charge of {x}.", ["{p} is in charge of {x} from now on.", "{p} is in charge of {x} since Friday.",
+                                       "{p} replaced {q}, who was in charge of {x}."]),
+        ("{p} organizes {x}.", ["{p} organizes {x} from now on.", "{p} is organizing {x} now, not {q}.", "{p} is the new organizer of {x}."]),
+        ("Questions about {x} go to {p}.", ["Questions about {x} go to {p} now.", "Questions about {x} go to {p} from now on, not to {q}."]),
+    ],
+    "es": [
+        ("{p} lleva {x}.", ["{p} lleva ahora {x}.", "{p} ha asumido {x}.", "Desde mayo lleva {x} {p}, y no {q}."]),
+        ("{p} es responsable de {x}.", ["{p} es ahora responsable de {x}.", "{p} es responsable de {x} desde el viernes."]),
+    ],
+    "pt": [
+        ("{p} trata de {x}.", ["{p} trata agora de {x}.", "{p} assumiu {x}.", "Desde maio é {p} que trata de {x}, e não {q}."]),
+        ("{p} é responsável por {x}.", ["{p} é agora responsável por {x}.", "{p} é responsável por {x} desde sexta-feira."]),
+    ],
+}
+# What several people do at the same time.
+SHARED = {
+    "en": ["{p} works on {x}.", "{p} works on {x} now.", "{p} helps with {x} since May.",
+           "{p} has started to help with {x}.", "{p} likes {x}.", "{p} asked about {x}.",
+           "{p} can explain {x} now.", "{p} has access to {x} now.", "{p} has learned a lot about {x}."],
+    "es": ["{p} trabaja en {x}.", "{p} trabaja ahora en {x}.", "{p} ayuda con {x} desde mayo."],
+    "pt": ["{p} trabalha em {x}.", "{p} trabalha agora em {x}.", "{p} ajuda com {x} desde maio."],
+}
+# What somebody has one of, although it looks like a task: the next one ends it.
+EMPLOYERS = {
+    "en": "the library;the post office;the sawmill;the hospital;the garden centre;the town hall;a travel agency;an insurance company;"
+    "the ferry company;Brightwater;Nordhaus".split(";"),
+    "es": "la biblioteca;la panadería;el ayuntamiento;Brightwater;Nordhaus".split(";"),
+    "pt": "a biblioteca;a padaria;a câmara municipal;Brightwater;Nordhaus".split(";"),
+}
+TOWNS = "Kiel;Husum;Cork;Ghent;Tampere;Split;Gdansk;Bruges".split(";")
+CARS = "an old jeep;a grey pickup;a small Toyota;a diesel estate;a camper van".split(";")
+STUDIES = "botany;nursing;economics;music;archaeology;design".split(";")
+ONLY_ONE = {
+    "en": [
+        ("{p} works at {x}.", ["{p} works at {x} now.", "{p} has a job at {x} now.", "{p} works at {x} since May."], EMPLOYERS),
+        ("{p} works for {x}.", ["{p} works for {x} now.", "{p} works for {x} since May.", "{p} works for {x} these days."], EMPLOYERS),
+        ("{p} is a cook for {x}.", ["{p} is a cook for {x} now.", "{p} cooks for {x} now."], EMPLOYERS),
+        ("{p} drives {x} to work.", ["{p} drives {x} to work now.", "{p} drives {x} to work these days."], CARS),
+        ("{p} studies {x}.", ["{p} studies {x} now.", "{p} has switched to {x}."], STUDIES),
+        ("{p} is employed by {x}.", ["{p} is employed by {x} now.", "{p} is with {x} now."], EMPLOYERS),
+        ("{p} works in the {x} warehouse.", ["{p} works in the {x} warehouse now.", "{p} works in the {x} warehouse these days."], TOWNS),
+        ("{p} commutes to {x}.", ["{p} commutes to {x} now.", "{p} commutes to {x} since Monday."], TOWNS),
+        ("{p} is a goalkeeper for {x}.", ["{p} is a goalkeeper for {x} now.", "{p} keeps goal for {x} these days."], TOWNS),
+        ("{p} eats at the {x} café on workdays.", ["{p} eats at the {x} café on workdays now."], TOWNS),
+    ],
+    "es": [
+        ("{p} trabaja para {x}.", ["{p} trabaja ahora para {x}.", "{p} trabaja para {x} desde mayo."], EMPLOYERS),
+        ("{p} trabaja en el almacén de {x}.", ["{p} trabaja ahora en el almacén de {x}."], TOWNS),
+    ],
+    "pt": [
+        ("{p} trabalha para {x}.", ["{p} trabalha agora para {x}.", "{p} trabalha para {x} desde maio."], EMPLOYERS),
+        ("{p} trabalha no armazém de {x}.", ["{p} trabalha agora no armazém de {x}."], TOWNS),
+    ],
+}
+# What somebody can have several of: a new one ends none, also with a "now". Only its own end does.
+MANY = {
+    "en": [
+        ("{p} is fluent in {x}.", ["{p} is fluent in {x} now.", "{p} has become fluent in {x} too."], "{p} has forgotten all {x}.",
+         "Welsh;Finnish;Arabic;Turkish;Dutch".split(";")),
+        ("{p} can drive {x}.", ["{p} can drive {x} now.", "{p} has learned to drive {x}."], "{p} can't drive {x} any more.",
+         "a tractor;a forklift;the van;a crane;the minibus".split(";")),
+        ("{p} collects {x}.", ["{p} collects {x} now.", "{p} has started to collect {x}."], "{p} stopped collecting {x}.",
+         "matchboxes;old keys;beer mats;buttons;teapots".split(";")),
+        ("{p} is certified for {x}.", ["{p} is certified for {x} now.", "{p} got certified for {x} in May."], "{p} is no longer certified for {x}.",
+         "first aid;welding;scaffolding;food safety;Clover".split(";")),
+        ("{p} pays for {x}.", ["{p} pays for {x} now.", "{p} also pays for {x} now."], "{p} no longer pays for {x}.",
+         "the phone plan;the music service;the newspaper;the gym;the cloud storage".split(";")),
+        ("{p} buys vegetables from {x}.", ["{p} buys vegetables from {x} now.", "{p} buys vegetables from {x} too."],
+         "{p} buys no vegetables from {x} any more.", "the farm in Kiel;the market;the neighbours;the monastery".split(";")),
+        ("{p} can't stand {x}.", ["{p} can't stand {x} now.", "{p} can't stand {x} either."], "{p} doesn't mind {x} any more.",
+         "celery;loud music;wasps;fog;crowds".split(";")),
+        ("{p} belongs to {x}.", ["{p} belongs to {x} now.", "{p} has joined {x}."], "{p} has left {x}.",
+         "the rowing club;the fire brigade;the reading circle;the union".split(";")),
+        ("{p} has a key to {x}.", ["{p} has a key to {x} now.", "{p} got a key to {x} on Friday."], "{p} gave back the key to {x}.",
+         "the archive;the boathouse;the workshop;the roof".split(";")),
+        ("{p} may use {x}.", ["{p} may use {x} now.", "{p} may use {x} as of May."], "{p} may not use {x} any more.",
+         "the laser cutter;the guest flat;the company bike;the dark room".split(";")),
+        ("{p} understands {x}.", ["{p} understands {x} now.", "{p} understands {x} by now."], "{p} no longer understands {x}.",
+         "the tax rules;the new tariff;the old code;the timetable".split(";")),
+        ("{p} receives {x}.", ["{p} receives {x} now.", "{p} receives {x} since Monday."], "{p} no longer receives {x}.",
+         "the board minutes;the alarm messages;the price list;the press review".split(";")),
+    ],
+    "es": [
+        ("{p} es socio de {x}.", ["{p} es ahora socio de {x}.", "{p} también es socio de {x}."], "{p} ya no es socio de {x}.",
+         "la biblioteca;el club de vela;la cooperativa".split(";")),
+        ("{p} sabe conducir {x}.", ["{p} ya sabe conducir {x}.", "Ahora {p} sabe conducir {x}."], "{p} ya no sabe conducir {x}.",
+         "un tractor;la furgoneta;una grúa;el autobús".split(";")),
+        ("{p} colecciona {x}.", ["{p} colecciona ahora {x}."], "{p} ya no colecciona {x}.", "llaves;botones;cajas de cerillas;teteras".split(";")),
+    ],
+    "pt": [
+        ("{p} é sócio de {x}.", ["{p} é agora sócio de {x}.", "{p} também é sócio de {x}."], "{p} já não é sócio de {x}.",
+         "Clover;Amaryllis;Brightwater".split(";")),
+        ("{p} sabe conduzir {x}.", ["{p} já sabe conduzir {x}.", "Agora {p} sabe conduzir {x}."], "{p} já não sabe conduzir {x}.",
+         "um trator;a carrinha;uma grua;o autocarro".split(";")),
+        ("{p} coleciona {x}.", ["{p} coleciona agora {x}."], "{p} já não coleciona {x}.", "chaves;botões;caixas de fósforos;bules".split(";")),
+    ],
+}
+# What else is known about somebody. It has nothing to do with their tasks.
+ABOUT = {
+    "en": ["{p} was born on 9 July.", "{p} lives on Mill Lane.", "{p} has three sisters.", "{p} has a parrot called Biscuit.",
+           "{p} sleeps badly at full moon.",
+           "{p} drives an old van.",
+           "The number of {p} is 555 0142.", "{p} works from Oslo.", "{p} is away in the last week of March."],
+    "es": ["{p} nació el 9 de julio.", "{p} vive en la calle del Molino.", "{p} tiene un loro."],
+    "pt": ["{p} nasceu a 9 de julho.", "{p} mora na Rua do Moinho.", "{p} tem um papagaio."],
+}
+THINGS = {
+    "en": "the archive;the summer party;the import job;the phone line;the welcome pack;the price tool;"
+    "Amaryllis;Bluebell;Clover;the canteen;the photo wall;the map service;the visitor list;the parking plan;Foxglove;the job page".split(";"),
+    "es": "el archivo;la fiesta de verano;la cantina;Amaryllis;Clover;la lista de visitas".split(";"),
+    "pt": "o arquivo;a festa de verão;a cantina;Amaryllis;Clover;a lista de visitas".split(";"),
+}
+CONTRACTIONS = {
+    "en": [],
+    "es": [("de el", "del")],
+    "pt": [("de o", "do"), ("de a", "da"), ("em o", "no"), ("em a", "na"), ("por o", "pelo"), ("por a", "pela")],
 }
 
 
@@ -104,11 +256,20 @@ MONTHS = re.compile(
 )
 
 # What makes a change of the same sentence with another value.
-NOW = re.compile(r"\s*\b(now|ahora|agora)\b", re.IGNORECASE)
+NOW = re.compile(r"\s*\b(from now on|desde ahora|a partir de ahora|a partir de agora|now|ahora|agora)\b", re.IGNORECASE)
+
+
+class Wish(str):
+    """What somebody wants done."""
+
+
+class Reported(Wish):
+    """What the text itself says that somebody wants ("The captain wants no cash on board."), so two people can tell it."""
 
 
 def subjects(path):
-    """`(language, thing, questions)` of each subject, each question `[first, change, other, reworded]`."""
+    """`(language, thing, questions)` of each subject, each question `[first, change, other, reworded]`. The first of a line with `!`
+    is a `Wish`, with `!!` a `Reported` one."""
     out = []
     for line in open(path, encoding="utf-8"):
         line = line.strip()
@@ -116,8 +277,10 @@ def subjects(path):
             language, *thing = line[1:].split(maxsplit=1)
             out.append((language, thing[0] if thing else None, []))
         elif line and not line.startswith("#"):
-            fields = [None if f.strip() == "-" else f.strip() for f in line.split("|")]
+            fields = [None if f.strip() == "-" else f.strip() for f in line.lstrip("!").split("|")]
             assert len(fields) == 4, line
+            if line.startswith("!"):
+                fields[0] = (Reported if line.startswith("!!") else Wish)(fields[0])
             out[-1][2].append(fields)
     return out
 
@@ -198,17 +361,22 @@ def pairs(subjects):
     """`(later, earlier, kind, subject, weight)` for every two statements about one subject. One in four
     times the later one comes with a statement that answers a third question, before or after it.
 
-    Each pair is given once, also where the order does not matter."""
+    Each pair is given once, also where the order does not matter. Only two wishes that exclude each other are given in both orders."""
     out = []
     dice = random.Random(0)
     for s, (language, _, questions) in enumerate(subjects):
         firsts = [q[0] for q in questions]
 
         def add(a, b, kind, i, j):
+            # Of two wishes that exclude each other the later one counts, whatever it says.
+            last_counts = kind == 3 and isinstance(questions[i][0], Wish)
+            kind = 2 if last_counts else kind
             others = [q[0] for k, q in enumerate(questions) if k not in (i, j)]
             ways = WAYS if kind else 1
             for _ in range(ways):
                 later, earlier = spoken(a, language, dice), spoken(b, language, dice)
+                if last_counts:
+                    out.append((earlier, later, kind, s, 1 / ways))
                 if others and dice.random() < 0.25:
                     both = [later, spoken(dice.choice(others), language, dice)]
                     dice.shuffle(both)
@@ -238,24 +406,192 @@ def pairs(subjects):
 
 def after_a_change(subjects):
     """The first value said once more after its change contradicts the change. In the other order the change replaces it, so these
-    are not turned around as other contradictions are."""
+    are not turned around as other contradictions are. Of two wishes the later one counts, whichever it is."""
     dice = random.Random(3)
     said = [(language, s, *q[:2]) for s, (language, _, questions) in enumerate(subjects) for q in questions if q[1]]
-    return [(spoken(first, l, dice), spoken(change, l, dice), 3, s, 1 / WAYS) for l, s, first, change in said for _ in range(WAYS)]
+    return [
+        (spoken(first, l, dice), spoken(change, l, dice), 2 if isinstance(first, Wish) else 3, s, 1 / WAYS)
+        for l, s, first, change in said
+        for _ in range(WAYS)
+    ]
 
 
 def of_oneself(text, language):
-    """Whether `text` holds only for whoever says it: "I take the bus", "Vivo en Vigo", "Answer in short sentences."."""
-    return bool(ONESELF[language].search(text) or WISHES[language].search(text))
+    """Whether whoever says `text` speaks of themselves: "I take the bus", "Vivo en Vigo"."""
+    return bool(ONESELF[language].search(text))
+
+
+def label(language, name, dice):
+    return dice.choice(LABELS[language]).format(n=name)
 
 
 def labelled(rows, subjects):
-    """Some of `rows` once more, both statements with the same label in front, related as before."""
+    """Some of `rows` once more, with a label in front, related as before: the same for both, another one for each, or one alone. If
+    both name somebody, it is the same person."""
     dice = random.Random(6)
     out = []
-    for later, earlier, kind, s, weight in dice.sample(rows, len(rows) // 12):
-        label = dice.choice(LABELS[subjects[s][0]]).format(n=dice.choice(PEOPLE))
-        out.append((f"{label} {later}", f"{label} {earlier}", kind, s, weight))
+    for later, earlier, kind, s, weight in dice.sample(rows, len(rows) // 8):
+        name = dice.choice(PEOPLE)
+        one, two = (label(subjects[s][0], name, dice) for _ in range(2))
+        one, two = dice.choice([(one, one), (one, one), (one, two), (one, ""), ("", two)])
+        out.append((f"{one} {later}".strip(), f"{two} {earlier}".strip(), kind, s, weight))
+    return out
+
+
+def new_rules(subjects):
+    """A new rule replaces the old one about the same thing, however it is told and whatever stands in front of the two. It does not
+    replace another rule, also if it says that it replaces one, nor what somebody else wants or what holds in another project.
+    What the text itself says that somebody wants (`Reported`) is one thing for everybody who tells it."""
+    dice = random.Random(8)
+    out, every = [], {language: [] for language in NEW_RULES}
+    for s, (language, _, questions) in enumerate(subjects):
+        every[language] += [(s, t) for q in questions if isinstance(q[0], Wish) for t in q if t]
+    for s, (language, _, questions) in enumerate(subjects):
+
+        def told(text, ways, name, project=None, labels=True):
+            if project:
+                text = WITHIN[language].format(x=project, v=text)
+            if dice.random() < 0.25:
+                text = f"{text} {dice.choice(BEHIND[language]).format(n=name)}"
+            text = dice.choice(ways).format(v=text, d=dice.choice(DAYS), n=name)
+            return f"{label(language, name, dice)} {text}" if labels and dice.random() < 0.5 else text
+
+        def add(new, old, kind, times):
+            for name in dice.sample(PEOPLE, times):
+                elsewhere = dice.random() < 0.2 and not PROJECT.search(new + old)
+                one, two = dice.sample(PROJECTS, 2) if elsewhere else (None, None)
+                # Of the rules that say they replace one, more are about something else.
+                loud = REPLACES[language] if kind == 0 and dice.random() < 0.5 else ways
+                out.append((told(new, loud, name, one), told(old, ways, name, one), kind, s, 1))
+                if one:
+                    out.append((told(new, ways, name, one), told(old, ways, name, two), 0, s, 1))
+
+        wishes = [q for q in questions if isinstance(q[0], Wish)]
+        ways = NEW_RULES[language] + REPLACES[language]
+        named = [w for w in LABELS[language] if "{n}" in w]
+        for first, change, other, reworded in wishes:
+            for new, old in ((change, first), (first, change), (change, reworded), (other, first), (change, other)):
+                if new and old:
+                    # A long rule has few words of the one that it replaces, and so needs more of them.
+                    add(new, old, 2, WAYS if min(len(new), len(old)) < LONG else 3 * WAYS)
+            if reworded:
+                add(reworded, first, 1, 1)
+            near = [t for q in wishes if q[0] != first for t in q if t]
+            far = [t for i, t in every[language] if i != s]
+            for text in filter(None, (first, change)):
+                for old in dice.sample(near, min(WAYS, len(near))) + dice.sample(far, 10):
+                    add(text, old, 0, 1)
+            if change:
+                # The way the engine puts it if one named person wants both.
+                for new, old in ((change, first), (first, change)) if not isinstance(first, Reported) else ():
+                    one = dice.choice(PEOPLE)
+                    out.append((f"{one}: {new}", f"{one}: {old}", 2, s, 1))
+                # Two people want something each, but what the captain wants is the same thing for both.
+                apart = 2 if isinstance(first, Reported) else 0
+                for _ in range(WAYS):
+                    said = [(*dice.sample([change, first], 2), apart)]
+                    if apart:
+                        # Two people can also tell of two different wishes.
+                        said.append((dice.choice([change, first]), dice.choice(near if near and dice.random() < 0.6 else far), 0))
+                    for new, old, kind in said:
+                        one, two = dice.sample(PEOPLE, 2)
+                        out.append((f"{dice.choice(named).format(n=one)} {new}", f"{dice.choice(named).format(n=two)} {old}", kind, s, 1))
+                        pair = f"{one}: {told(new, ways, one, labels=False)}", f"{two}: {told(old, ways, two, labels=False)}"
+                        out.append((*pair, kind, s, 1))
+                        # The way the engine puts it, once more for each order: the words of a change alone must not decide.
+                        out.append((f"{one}: {new}", f"{two}: {old}", kind, s, 1))
+                        out.append((f"{one}: {old}", f"{two}: {new}", kind, s, 1))
+    return out
+
+
+def two_in_one(subjects):
+    """A note with two rules of which one changes stays, and is marked: closing it would lose the other rule. In the other order the
+    note replaces the old rule, so these are not turned around as other contradictions are."""
+    dice = random.Random(10)
+    every = {language: [] for language in NEW_RULES}
+    for s, (language, _, questions) in enumerate(subjects):
+        every[language] += [(s, q[0]) for q in questions if isinstance(q[0], Wish)]
+
+    def note(*rules):
+        rules = [t if t.endswith((".", "!", "?")) else t + "." for t in rules]
+        dice.shuffle(rules)
+        return " ".join(rules)
+
+    out = []
+    for s, (language, _, questions) in enumerate(subjects):
+        wishes = [q for q in questions if isinstance(q[0], Wish)]
+        for first, change, *_ in wishes:
+            if not change:
+                continue
+            near = [q[0] for q in wishes if q[0] != first]
+            for rule in dice.sample(near, min(1, len(near))) + [dice.choice([t for i, t in every[language] if i != s])]:
+                new = dice.choice(NEW_RULES[language]).format(v=change, d=dice.choice(DAYS), n=dice.choice(PEOPLE))
+                out.append((dice.choice([change, new]), note(first, rule), 3, s, 1))
+                out.append((note(change, rule), first, 2, s, 0.5))
+    return out
+
+
+def handed_over(subject):
+    """A task that goes to another person is a change. That one person has two tasks, or that two people do what several can do, is not,
+    and it changes nothing else about the two. But where somebody works changes, and ends no task.
+    What somebody can have several of ends with its own end only. Each way to say it counts as a subject, from `subject` on."""
+    number = itertools.count(subject)
+    dice = random.Random(9)
+    out = []
+
+    def say(text, language, p, q, x):
+        text = text.format(p=p, q=q, x=x)
+        for apart, joined in CONTRACTIONS[language]:
+            text = text.replace(f" {apart} ", f" {joined} ")
+        return text[0].upper() + text[1:]
+
+    for language in ONLY_ONE:
+        for old, news, values in ONLY_ONE[language]:
+            s = next(number)
+            for _ in range(20 if language == "en" else 10):
+                places = values[language] if values is EMPLOYERS else values
+                (a, b), (x, y), new = dice.sample(PEOPLE, 2), dice.sample(places, 2), dice.choice(news)
+                before, after = say(old, language, a, b, x), say(new, language, a, b, y)
+                out.append((after, before, 2, s, 1))
+                out.append((say(old, language, a, b, y), before, 3, s, 0.5))
+                out.append((say(dice.choice(news), language, a, b, x), after, 2, s, 0.5))
+                out.append((say(new, language, b, a, y), before, 0, s, 0.5))
+                out.append((say(new, language, b, a, x), before, 0, s, 0.5))
+                task = say(dice.choice(SHARED[language]), language, a, b, dice.choice(THINGS[language]))
+                out.append((*dice.choice([(after, task), (task, before)]), 0, s, 0.5))
+    for language in MANY:
+        for old, news, over, values in MANY[language]:
+            s = next(number)
+            for _ in range(16 if language == "en" else 10):
+                (a, b), (x, y) = dice.sample(PEOPLE, 2), dice.sample(values, 2)
+                before, after, end = say(old, language, a, b, x), say(dice.choice(news), language, a, b, y), say(over, language, a, b, x)
+                out.append((after, before, 0, s, 1))
+                out.append((say(dice.choice(news), language, a, b, x), after, 0, s, 0.5))
+                out.append((say(old, language, a, b, y), before, 0, s, 0.5))
+                # Two people can do or have the same.
+                out.append((say(dice.choice(news), language, b, a, x), before, 0, s, 1))
+                out.append((say(old, language, b, a, x), before, 0, s, 0.5))
+                out.append((end, before, 2, s, 1))
+                out.append((end, after, 0, s, 0.5))
+    for language in TASKS:
+        for old, news in TASKS[language]:
+            s = next(number)
+            for _ in range(20 if language == "en" else 10):
+                (a, b), (x, y) = dice.sample(PEOPLE, 2), dice.sample(THINGS[language], 2)
+                before = say(old, language, a, b, x)
+                for new in dice.sample(news, 2):
+                    out.append((say(new, language, b, a, x), before, 2, s, 1))
+                    # And back again.
+                    out.append((say(dice.choice(news), language, a, b, x), say(new, language, b, a, x), 2, s, 0.5))
+                    out.append((say(new, language, a, b, y), before, 0, s, 1))
+                    out.append((say(new, language, b, a, y), before, 0, s, 0.5))
+                for person in (a, b):
+                    task, fact = say(dice.choice(news), language, b, a, x), say(dice.choice(ABOUT[language]), language, person, "", "")
+                    out.append((task, fact, 0, s, 1))
+                also = dice.choice(SHARED[language])
+                out.append((say(old, language, a, b, y), before, 0, s, 1))
+                out.append((say(also, language, b, a, x), before, 0, s, 1))
+                out.append((say(also, language, b, a, x), say(dice.choice(SHARED[language]), language, a, b, x), 0, s, 1))
     return out
 
 
@@ -267,11 +603,13 @@ def two_speakers(subjects, unrelated):
     own, shared = [], []
     for s, (language, _, questions) in enumerate(subjects):
         for first, change, other, reworded in questions:
-            values = [(change, 2), (other, 3), (reworded, 1), (without_now(change, first), 3)]
-            values += [(other_amount(first, [q[0] for q in questions], dice), 3)]
+            reported, wish = isinstance(first, Reported), isinstance(first, Wish)
+            against = 2 if reported else 3
+            values = [(change, 2), (other, against), (reworded, 1), (without_now(change, first), against)]
+            values += [(other_amount(first, [q[0] for q in questions], dice), against)]
             values = [(t, kind) for t, kind in values if t]
-            if of_oneself(first, language):
-                own += [(t, first, 0, s) for t, _ in [*values, (first, 0)] if of_oneself(t, language)]
+            if not reported and (wish or of_oneself(first, language)):
+                own += [(t, first, 0, s) for t, _ in [*values, (first, 0)] if wish or of_oneself(t, language)]
             elif not any(of_oneself(t, language) for t, _ in values):
                 shared += [(t, first, kind, s) for t, kind in values]
     out = []
@@ -330,6 +668,8 @@ def happenings(path, first):
                     add(told_by(one, say(way, new)), told_by(one, say(way, old)), 0, 1 / WAYS)
                     if all(re.match(r"\W?\d|vers", v) for v in (new, old)):
                         add(told_by(one, say(way, new)), told_by(two, say(way, old)), 3)
+                    a, b = dice.sample(PEOPLE, 2)
+                    out.append((f"{a}: {say(way, new)}", f"{b}: {say(way, old)}", 0, s, 1 / WAYS))
                     if event:
                         add(told_by(one, say(way, new)), told_by(two, event()), 0, 1 / WAYS)
                 for correction in (t[1:].strip() for t in told if t[0] == ">"):
@@ -392,7 +732,8 @@ def other_things(subjects):
             # The mark or the name itself says nothing: about one and the same thing it is as before.
             if question[0] in said:
                 one = two_things(thing, things, dice, thing[0].isupper())[0]
-                for text, kind in zip([*question[1:], without_now(change, first)], (2, 3, 1, 3)):
+                against = 2 if isinstance(first, Wish) else 3
+                for text, kind in zip([*question[1:], without_now(change, first)], (2, against, 1, against)):
                     if text and named.search(text):
                         add(text, first, one, one, kind, 1 / WAYS)
                         # Nor does another name mean another subject: one person can have a new boss.
@@ -568,8 +909,8 @@ def main():
 
     told = subjects(pathlib.Path(__file__).with_name("slots.txt"))
     apart = other_things(told)
-    rows, again = pairs(told) + apart + alike(told), after_a_change(told)
-    rows += two_speakers(told, apart) + labelled(rows, told)
+    rows, again = pairs(told) + apart + alike(told), after_a_change(told) + two_in_one(told)
+    rows += two_speakers(told, apart) + labelled(rows, told) + new_rules(told) + handed_over(len(told) + 1000)
     rows += happenings(pathlib.Path(__file__).parent.parent / "train-keeper" / "events.txt", len(told))
     held = [r for r in rows + again if args.hold and r[3] % args.hold == 0]
     rows = [r for r in rows if not args.hold or r[3] % args.hold]

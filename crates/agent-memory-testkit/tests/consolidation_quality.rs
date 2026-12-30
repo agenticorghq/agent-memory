@@ -1,12 +1,12 @@
 //! How well background consolidation keeps a growing bank tidy, on labelled memories
-//! (`data/consolidation.txt` and its five successors) and the real models.
+//! (`data/consolidation.txt` and its seven successors) and the real models.
 //!
 //! The old half of every pair is written first, then all the other facts, then the new half, so by
 //! the time the new half arrives its partner is no longer among the newest memories about the
 //! entity. The report counts what was tidied and what was damaged.
 //!
 //! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. [AGENT_MEMORY_CURATOR_DIR=..]
-//! [SPLIT=dev|held|dev2|held2|dev3|held3|dev4|held4|dev5|held5|dev6|held6] cargo test --release -p agent-memory-testkit --test consolidation_quality --
+//! [SPLIT=dev|held|dev2|held2|dev3|held3|dev4|held4|dev5|held5|dev6|held6|dev7|held7|held8|dev9|held9] cargo test --release -p agent-memory-testkit --test consolidation_quality --
 //! --ignored --nocapture`
 #![forbid(unsafe_code)]
 
@@ -28,7 +28,9 @@ const DATA: &str = concat!(
     include_str!("data/consolidation-3.txt"),
     include_str!("data/consolidation-4.txt"),
     include_str!("data/consolidation-5.txt"),
-    include_str!("data/consolidation-6.txt")
+    include_str!("data/consolidation-6.txt"),
+    include_str!("data/consolidation-7.txt"),
+    include_str!("data/consolidation-8.txt")
 );
 const AGENT: &str = "agt_tidy";
 const T0: i64 = 1_760_000_000_000;
