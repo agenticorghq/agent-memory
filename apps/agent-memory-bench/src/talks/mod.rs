@@ -4,8 +4,7 @@
 //! and are learned from in the background as on a server. Then every question is asked as an agent asks by default, with a
 //! large recall for reading, and in the ways that `--recalls` names, and all memories are listed. What came back is written
 //! to a file for each person. The two tests count only from these files, so a change in counting needs no new run.
-//!
-//! A run with `--stop-after` stops between two conversations once that time is up, and the same command goes on.
+//! A run that was cut off goes on after the last sitting that it finished.
 //!
 //! No model answers or judges: the numbers say what an agent would have had in front of it, and are not
 //! comparable with published ones, where a language model wrote an answer and another one judged it.
@@ -18,9 +17,9 @@ mod words;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use agent_memory_core::ports::{Embedder, MemoryCurator, Verifier, VirtualClock};
 use agent_memory_core::proto::time::{days_from_civil, format_ms, parse_ms};
@@ -39,9 +38,9 @@ pub const DAY: i64 = 24 * 60 * MINUTE;
 const PIECE: usize = 2_000;
 /// Memories in one page of a list, at most.
 const PAGE: usize = 1_000;
-/// Conversations in one sitting of a run that may stop. The engine starts anew for each, so that a run that
-/// stopped gives what one that didn't gives.
-const SITTING: usize = 10;
+/// Conversations between two places where a run that was cut off can go on. The engine starts anew for each such
+/// sitting, so that a run that went on gives what one that was never cut off gives.
+const SITTING: usize = 5;
 /// A recall for reading: the most memories and tokens that there can be.
 const LARGE: Way = (200, 32_000, None);
 
@@ -72,8 +71,6 @@ struct Options {
     recalls: Vec<Way>,
     /// Recall doesn't check whether a memory answers.
     unchecked: bool,
-    /// No more conversations are told after this.
-    stop: Option<Instant>,
 }
 
 fn options(mut it: std::slice::Iter<'_, String>, usage: &str, part: &str) -> Result<Options, String> {
@@ -87,7 +84,6 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str, part: &str) -> Res
         asked_again: false,
         recalls: Vec::new(),
         unchecked: false,
-        stop: None,
     };
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or_else(|| usage.to_string());
@@ -105,7 +101,6 @@ fn options(mut it: std::slice::Iter<'_, String>, usage: &str, part: &str) -> Res
                 o.recalls = all.ok_or_else(|| usage.to_string())?;
             }
             "--unchecked" => o.unchecked = true,
-            "--stop-after" => o.stop = Some(Instant::now() + Duration::from_secs(val()?.parse().map_err(bad)?)),
             _ => return Err(usage.to_string()),
         }
     }
@@ -218,34 +213,53 @@ fn session(talk: usize) -> Value {
     json!({"id": format!("talk-{talk}"), "kind": "main"})
 }
 
-/// Tells the engine every conversation that it hasn't heard yet, in order. Returns which episode came from which
-/// conversation, and what could not be read or saved, or nothing when the time of `--stop-after` is up.
-fn tell(store: &Path, p: &Person, o: &Options, models: &Models) -> Result<Option<Value>, String> {
-    let part = store.join("part.json");
-    let mut life = if part.is_file() {
+/// Tells the engine every conversation, in order. Returns which episode came from which conversation, and what
+/// could not be read or saved. After each sitting the store is kept aside, and a run that was cut off goes on there.
+fn tell(store: &Path, p: &Person, o: &Options, models: &Models) -> Result<Value, String> {
+    let (kept, part) = (store.with_extension("kept"), store.join("part.json"));
+    let _ = std::fs::remove_dir_all(store);
+    let mut life = if kept.is_dir() {
+        replace(&kept, store)?;
         read_json(&part)?
     } else {
-        let _ = std::fs::remove_dir_all(store);
         std::fs::create_dir_all(store).map_err(|e| e.to_string())?;
         json!({"next": 0, "episodes": {}, "failed": 0, "seconds": 0.0, "learned": o.learn})
     };
-    let sitting = if o.stop.is_some() { SITTING } else { p.talks.len() };
     loop {
         let from = life["next"].as_u64().unwrap_or(0) as usize;
-        let to = p.talks.len().min(from + sitting);
-        // A run that is cut off within a sitting starts this person over.
-        let _ = std::fs::remove_file(&part);
+        let to = p.talks.len().min(from + SITTING);
         sit(store, p, from..to, o, models, &mut life)?;
         if to == p.talks.len() {
-            return Ok(Some(life));
+            return Ok(life);
         }
         life["next"] = to.into();
         write_json(&part, &life)?;
-        if o.stop.is_some_and(|t| Instant::now() >= t) {
-            eprintln!("  {}: {to} of {} conversations told", p.name, p.talks.len());
-            return Ok(None);
-        }
+        replace(store, &kept)?;
+        eprintln!("  {}: {to} of {} conversations", p.name, p.talks.len());
     }
+}
+
+/// Puts a copy of the folder `from` where `to` is. A copy that was cut off never has the name `to`.
+fn replace(from: &Path, to: &Path) -> Result<(), String> {
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir(to)?;
+        std::fs::set_permissions(to, std::fs::metadata(from)?.permissions())?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            let (from, to) = (entry.path(), to.join(entry.file_name()));
+            if entry.file_type()?.is_dir() {
+                copy(&from, &to)?;
+            } else {
+                std::fs::copy(from, to)?;
+            }
+        }
+        Ok(())
+    }
+    let half = to.with_extension("half");
+    let _ = std::fs::remove_dir_all(&half);
+    copy(from, &half).map_err(|e| format!("{}: {e}", from.display()))?;
+    let _ = std::fs::remove_dir_all(to);
+    std::fs::rename(&half, to).map_err(|e| format!("{}: {e}", to.display()))
 }
 
 /// Tells the engine these conversations, and after the last one reads what still waits.
@@ -437,12 +451,12 @@ fn ways(o: &Options) -> Vec<(String, Value)> {
     all
 }
 
-/// Tells and asks one person, unless an earlier run did. False when the time was up before the asking.
-fn ask(p: &Person, o: &Options, models: Models) -> Result<bool, String> {
+/// Tells and asks one person, unless an earlier run did.
+fn ask(p: &Person, o: &Options, models: Models) -> Result<(), String> {
     let store = o.out.join("stores").join(&p.name);
     let (told, answers) = (store.join("told.json"), o.out.join(format!("{}.json", p.name)));
     if answers.is_file() && !o.asked_again {
-        return Ok(true);
+        return Ok(());
     }
     let begin = p.talks.first().ok_or("nobody said anything")?.at;
     let fresh = |models: Models| {
@@ -453,10 +467,9 @@ fn ask(p: &Person, o: &Options, models: Models) -> Result<bool, String> {
     let life = if told.is_file() {
         read_json(&told)?
     } else {
-        let Some(life) = tell(&store, p, o, &models)? else {
-            return Ok(false);
-        };
+        let life = tell(&store, p, o, &models)?;
         write_json(&told, &life)?;
+        let _ = std::fs::remove_dir_all(store.with_extension("kept"));
         life
     };
     if life["learned"] != o.learn {
@@ -499,8 +512,7 @@ fn ask(p: &Person, o: &Options, models: Models) -> Result<bool, String> {
     write_json(
         &answers,
         &json!({"options": options_of(o), "failed": failed, "seconds": life["seconds"], "kept": kept, "answers": all}),
-    )?;
-    Ok(true)
+    )
 }
 
 /// What an answer depends on besides the store: answers with other options don't belong in one report.
@@ -535,22 +547,19 @@ struct Ran {
     about: String,
 }
 
-/// Tells and asks everybody, several at once. Nothing when the time of `--stop-after` was up first.
-fn run_all(people: &[Person], o: &Options) -> Result<Option<Ran>, String> {
+/// Tells and asks everybody, several at once.
+fn run_all(people: &[Person], o: &Options) -> Result<Ran, String> {
     // As a server does: otherwise a pool of the model's library takes every core. Nothing else runs yet.
     std::env::set_var(CANDLE_THREADS_ENV, "1");
     std::fs::create_dir_all(&o.out).map_err(|e| e.to_string())?;
     let embedder = agent_memory_testkit::load_embedder()?.ok_or("the embedder is required (AGENT_MEMORY_MODEL_DIR)")?;
-    let (next, broken, stopped) = (AtomicUsize::new(0), Mutex::new(None), AtomicBool::new(false));
+    let (next, broken) = (AtomicUsize::new(0), Mutex::new(None));
     let work = || -> Result<(), String> {
         let models = models(&embedder, o.learn)?;
         while let Some(p) = people.get(next.fetch_add(1, Ordering::Relaxed)) {
-            match ask(p, o, models.clone()) {
-                Ok(done) => _ = stopped.fetch_or(!done, Ordering::Relaxed),
-                Err(e) => {
-                    eprintln!("  {}: {e}", p.name);
-                    *broken.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!("{}: {e}", p.name));
-                }
+            if let Err(e) = ask(p, o, models.clone()) {
+                eprintln!("  {}: {e}", p.name);
+                *broken.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!("{}: {e}", p.name));
             }
         }
         Ok(())
@@ -568,10 +577,6 @@ fn run_all(people: &[Person], o: &Options) -> Result<Option<Ran>, String> {
         return Err(e);
     }
     eprintln!("  {:.0} s of processor time in this run", cpu());
-    if stopped.into_inner() {
-        eprintln!("  stopped by --stop-after: the same command goes on");
-        return Ok(None);
-    }
     let (mut answers, mut failed, mut questions) = (HashMap::new(), 0, 0);
     for p in people {
         let v = read_json(&o.out.join(format!("{}.json", p.name)))?;
@@ -602,7 +607,7 @@ fn run_all(people: &[Person], o: &Options) -> Result<Option<Ran>, String> {
         if o.unchecked { ", answers not checked" } else { "" },
     );
     let ways = ways(o).into_iter().map(|(how, _)| how).chain([KEPT.to_string()]).collect();
-    Ok(Some(Ran { answers, ways, about }))
+    Ok(Ran { answers, ways, about })
 }
 
 /// Mean of shares, as a percentage; nothing when there was nothing to count.
@@ -690,10 +695,24 @@ mod tests {
             options(all.iter(), "usage", "part").map(|o| options_of(&o))
         };
         let plain = of(&[]);
-        assert!(plain.is_ok() && plain == of(&["--workers", "4", "--limit", "2", "--ask-again", "--stop-after", "9"]));
+        assert!(plain.is_ok() && plain == of(&["--workers", "4", "--limit", "2", "--ask-again"]));
         for other in [&["--raw"][..], &["--unchecked"], &["--recalls", "50:4000"]] {
             assert!(of(other).is_ok() && of(other) != plain);
         }
+    }
+
+    #[test]
+    fn a_kept_folder_replaces_what_was_there() {
+        let dir = std::env::temp_dir().join(format!("talks-kept-{}", std::process::id()));
+        let (from, to) = (dir.join("person"), dir.join("person.kept"));
+        std::fs::create_dir_all(from.join("agents")).unwrap();
+        std::fs::write(from.join("agents/store.db"), "new").unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(to.join("left-over"), "old").unwrap();
+        replace(&from, &to).unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("agents/store.db")).unwrap(), "new");
+        assert!(!to.join("left-over").exists() && from.join("agents/store.db").is_file());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

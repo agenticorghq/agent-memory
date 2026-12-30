@@ -5,8 +5,8 @@
     python3 -I tools/public-tests/memora_compare.py --branch <commit>
 
 Prints three numbers for both, what was closed or merged, and how wrong.txt differs. It needs no network:
-data and models are read from folders (see `--help`). Learning takes longer than one command may, so it stops
-after `--minutes` and says so: run the same command until it prints the numbers.
+data and models are read from folders (see `--help`). Learning takes long: if the command is cut off, run it
+again, and it goes on where it was, until it prints the numbers.
 It is for iterating; a release decision needs the full run of external-results/beam-and-memora.
 """
 
@@ -21,7 +21,6 @@ import sqlite3
 import subprocess
 import sys
 import tarfile
-import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The first two show most of what changes; see external-results/beam-and-memora/README.md.
@@ -164,7 +163,6 @@ def main():
     parser.add_argument("--base", help="commit to compare with (default: origin/main, else main)")
     parser.add_argument("--people", type=int, choices=[2, 4], default=2)
     parser.add_argument("--workers", type=int, default=4, help="people at once, about 1 GB and 2 cores each")
-    parser.add_argument("--minutes", type=float, default=6, help="stop learning after this long; 0: never")
     parser.add_argument("--data", type=pathlib.Path, default="/opt/agent-memory-eval/memora", help="a checkout of geniesinc/Memora")
     parser.add_argument(
         "--models",
@@ -173,7 +171,6 @@ def main():
         help="folder with the model archives (default: /opt/agent-memory-models and /opt/agent-memory-eval)",
     )
     options = parser.parse_args()
-    deadline = time.monotonic() + 60 * options.minutes if options.minutes else None
 
     target = pathlib.Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve()
     work = target / "memora-compare"
@@ -203,12 +200,6 @@ def main():
 
     def bench(binary, out, workers):
         args = [str(binary), "memora", "--data", str(data), "--out", str(out), "--workers", str(workers)]
-        if deadline:
-            usage = subprocess.run([str(binary), "memora"], capture_output=True, text=True)
-            if "--stop-after" in usage.stdout + usage.stderr:
-                args += ["--stop-after", str(max(int(deadline - time.monotonic()), 1))]
-            else:
-                print(f"{binary.name} can't stop and go on: give this command hours, not minutes", file=sys.stderr)
         return subprocess.Popen(args, env=dict(os.environ, **env), stdout=subprocess.DEVNULL)
 
     def done(out):
@@ -221,9 +212,6 @@ def main():
         running = [bench(binary, out, max(options.workers // len(to_do), 1)) for out, binary in to_do.items()]
         if any([r.wait() for r in running]):
             sys.exit("the bench failed, see above")
-        if not all(done(out) for out in to_do):
-            print("Not done yet: run the same command again, it goes on from here.")
-            return
     # Both are counted by the branch, so that a change in counting is not taken for a change in memory.
     for out in outs.values():
         if bench(builds["branch"], out, options.workers).wait():

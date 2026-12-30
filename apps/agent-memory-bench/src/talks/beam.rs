@@ -188,9 +188,7 @@ pub fn run(it: std::slice::Iter<'_, String>, usage: &str) -> Result<(), String> 
             asked.push(a);
         }
     }
-    let Some(ran) = run_all(&people, &o)? else {
-        return Ok(());
-    };
+    let ran = run_all(&people, &o)?;
     let (mut rows, mut errors) = (BTreeMap::new(), String::new());
     for (p, asked) in people.iter().zip(&asked) {
         for (a, q) in asked.iter().zip(&ran.answers[&p.name]) {
