@@ -10,12 +10,13 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use agent_memory_core::ports::EmbedError;
-use serde::de::{DeserializeSeed, Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use tokenizers::models::unigram::UnigramTrainer;
 use tokenizers::{EncodeInput, Encoding, Model, Result, Token, Tokenizer, TruncationParams};
 
-use crate::{e, read_tokenizer, With};
+use crate::word_emb::err;
+use crate::{read_tokenizer, With};
 
 /// No piece ends at this node.
 const NONE: u32 = u32::MAX;
@@ -128,20 +129,21 @@ impl Pieces {
         let mut best: Vec<Option<Best>> = vec![None; text.len() + 1];
         for (start, c) in text.char_indices() {
             let so_far = best[start].map_or(0.0, |b| b.0);
-            let mut reach = |end: usize, score: f64, id: u32| {
+            let mut reach = |end: usize, score: f64, id: Option<u32>| -> Result<()> {
                 let score = score + so_far;
                 if best[end].is_none_or(|b| score > b.0) {
+                    let id = id.ok_or("an unknown character, and the vocabulary has no piece for it")?;
                     best[end] = Some(Best(score, start, id));
                 }
+                Ok(())
             };
             let mut alone = false;
             for (len, id) in self.starting(&text.as_bytes()[start..]) {
-                reach(start + len, self.scores[id as usize], id);
+                reach(start + len, self.scores[id as usize], Some(id))?;
                 alone |= len == c.len_utf8();
             }
             if !alone {
-                let unknown = self.unknown.ok_or("an unknown character, and the vocabulary has no piece for it")?;
-                reach(start + c.len_utf8(), self.unknown_score, unknown);
+                reach(start + c.len_utf8(), self.unknown_score, self.unknown)?;
             }
         }
         let mut cuts: Vec<(usize, u32)> = Vec::new();
@@ -166,7 +168,14 @@ impl Model for Pieces {
         let mut start = 0;
         let tokens = self.cut(text)?.into_iter().map(|(end, id)| {
             let from = std::mem::replace(&mut start, end);
-            Token::new(id, text[from..end].to_string(), (from, end))
+            let piece = &text[from..end];
+            // Unknown characters can make up a piece together, which then counts.
+            let id = if Some(id) == self.unknown {
+                self.find(piece).unwrap_or(id)
+            } else {
+                id
+            };
+            Token::new(id, piece.to_string(), (from, end))
         });
         Ok(tokens.collect())
     }
@@ -209,12 +218,13 @@ impl<'de> Deserialize<'de> for Pieces {
             }
 
             fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> std::result::Result<Pieces, M::Error> {
-                let (mut kind, mut unknown, mut vocabulary) = (None, None, Vocabulary::default());
+                let (mut kind, mut unknown, mut vocabulary) = (None, None, None);
                 while let Some(key) = map.next_key::<String>()? {
                     match key.as_str() {
                         "type" => kind = Some(map.next_value::<String>()?),
                         "unk_id" => unknown = map.next_value()?,
-                        "vocab" => map.next_value_seed(&mut vocabulary)?,
+                        "vocab" if vocabulary.is_none() => vocabulary = Some(map.next_value()?),
+                        "vocab" => return Err(M::Error::duplicate_field("vocab")),
                         "byte_fallback" => {
                             if map.next_value()? {
                                 return Err(M::Error::custom("single bytes as pieces"));
@@ -226,7 +236,7 @@ impl<'de> Deserialize<'de> for Pieces {
                 if kind.as_deref() != Some("Unigram") {
                     return Err(M::Error::custom("no Unigram vocabulary"));
                 }
-                let Vocabulary { text, ends, scores } = vocabulary;
+                let Vocabulary { text, ends, scores } = vocabulary.ok_or_else(|| M::Error::missing_field("vocab"))?;
                 Pieces::new(text, ends, scores, unknown).map_err(M::Error::custom)
             }
         }
@@ -242,28 +252,26 @@ struct Vocabulary {
     scores: Vec<f64>,
 }
 
-impl<'de> DeserializeSeed<'de> for &mut Vocabulary {
-    type Value = ();
-
-    fn deserialize<D: Deserializer<'de>>(self, from: D) -> std::result::Result<(), D::Error> {
-        from.deserialize_seq(self)
+impl<'de> Deserialize<'de> for Vocabulary {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> std::result::Result<Vocabulary, D::Error> {
+        from.deserialize_seq(Vocabulary::default())
     }
 }
 
-impl<'de> Visitor<'de> for &mut Vocabulary {
-    type Value = ();
+impl<'de> Visitor<'de> for Vocabulary {
+    type Value = Vocabulary;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("pieces with their scores")
     }
 
-    fn visit_seq<S: SeqAccess<'de>>(self, mut seq: S) -> std::result::Result<(), S::Error> {
+    fn visit_seq<S: SeqAccess<'de>>(mut self, mut seq: S) -> std::result::Result<Vocabulary, S::Error> {
         while let Some((piece, score)) = seq.next_element::<(String, f64)>()? {
             self.text.push_str(&piece);
             self.ends.push(u32::try_from(self.text.len()).map_err(S::Error::custom)?);
             self.scores.push(score);
         }
-        Ok(())
+        Ok(self)
     }
 }
 
@@ -276,8 +284,8 @@ pub(crate) enum PairTokenizer {
 impl PairTokenizer {
     /// Reads `tokenizer.json`, without padding.
     pub(crate) fn load(dir: &Path, truncation: TruncationParams) -> std::result::Result<Self, EmbedError> {
-        let text = std::fs::read_to_string(dir.join("tokenizer.json")).map_err(|x| e("tokenizer.json", x))?;
-        let cut = |x| e("truncation", x);
+        let text = std::fs::read_to_string(dir.join("tokenizer.json")).map_err(|x| err("tokenizer.json", x))?;
+        let cut = |x| err("truncation", x);
         if let Ok(mut t) = text.parse::<With<Pieces>>() {
             t.with_truncation(Some(truncation)).map_err(cut)?.with_padding(None);
             return Ok(Self::Pieces(Box::new(t)));
@@ -293,7 +301,7 @@ impl PairTokenizer {
             Self::Pieces(t) => t.encode(input, true),
             Self::Library(t) => t.encode(input, true),
         }
-        .map_err(|x| e("tokenize", x))
+        .map_err(|x| err("tokenize", x))
     }
 }
 
@@ -331,25 +339,32 @@ mod tests {
     fn any_vocabulary_cuts_like_the_librarys() {
         let mut roll = dice(7);
         let letters = ['a', 'b', 'c', '▁', 'é', '東', '🙂'];
-        for round in 0..300 {
-            let mut word = |most: usize, of: usize| (0..=roll(most)).map(|_| letters[roll(of)]).collect::<String>();
-            // Few letters and lengths, so that pieces repeat, contain each other and miss some characters.
-            let words: Vec<String> = (0..1 + round % 40).map(|_| word(4, 5)).collect();
-            let texts: Vec<String> = (0..20).map(|_| word(12, 7)).collect();
-            let mut vocabulary = vec![("<unk>", 0.0)];
-            vocabulary.extend(words.iter().map(|w| (w.as_str(), -(roll(9) as f64) / 2.0)));
-            let (ours, theirs) = (pieces(&vocabulary, Some(0)), library(&vocabulary, Some(0)));
+        let mut failed = 0;
+        for round in 0..3_000 {
+            let mut word = |most: usize, of: usize| (0..roll(most)).map(|_| letters[roll(of)]).collect::<String>();
+            // Few letters and lengths, so that pieces repeat, are empty, contain each other and miss some characters.
+            let words: Vec<String> = (0..1 + round % 40).map(|_| word(6, 5)).collect();
+            let texts: Vec<String> = (0..20).map(|_| word(14, 7)).collect();
+            // In every third round scores are above 0 too, where unknown characters can win against pieces.
+            let highest = if round % 3 == 0 { 40.0 } else { 0.0 };
+            let mut vocabulary = vec![("<unk>", 0.0), ("<unk>", -1.0)];
+            vocabulary.extend(words.iter().map(|w| (w.as_str(), highest - roll(90) as f64 / 2.0)));
+            // Mostly the usual piece for unknown characters, sometimes any other, and sometimes none.
+            let unknown = match roll(4) {
+                0 => None,
+                1 => Some(roll(vocabulary.len()) as u32),
+                _ => Some(0),
+            };
+            let (ours, theirs) = (pieces(&vocabulary, unknown), library(&vocabulary, unknown));
             for text in texts
                 .iter()
                 .map(String::as_str)
-                .chain(["", "<unk>"])
+                .chain(["", "<unk>", "a<unk>🙂"])
                 .chain(words.iter().map(String::as_str))
             {
-                assert_eq!(
-                    ours.tokenize(text).unwrap(),
-                    theirs.tokenize(text).unwrap(),
-                    "{text} with {vocabulary:?}"
-                );
+                let (a, b) = (ours.tokenize(text).ok(), theirs.tokenize(text).ok());
+                failed += usize::from(b.is_none());
+                assert_eq!(a, b, "{text} with {vocabulary:?} and {unknown:?}");
                 assert_eq!(ours.token_to_id(text), theirs.token_to_id(text), "{text} with {vocabulary:?}");
             }
             for id in 0..vocabulary.len() as u32 + 2 {
@@ -357,31 +372,78 @@ mod tests {
             }
             assert_eq!(ours.get_vocab(), theirs.get_vocab());
         }
+        assert!(failed > 0, "no text had an unknown character without a piece for it");
     }
 
     #[test]
-    fn an_unknown_character_needs_a_piece_for_it() {
-        assert!(pieces(&[("a", 0.0)], None).tokenize("ab").is_err());
-        assert_eq!(pieces(&[("a", 0.0)], None).tokenize("aa").unwrap().len(), 2);
+    fn unknown_characters_are_like_the_librarys() {
+        // No piece for unknown characters, but every text can be cut without one.
+        let none = pieces(&[("a", 0.0), ("ab", 0.0)], None);
+        assert_eq!(none.tokenize("aab").unwrap().len(), 2);
+        assert!(none.tokenize("aba").is_ok() && none.tokenize("b").is_err());
+        // Two unknown characters win against the piece "xy", and are that piece.
+        assert_eq!(pieces(&[("<unk>", 30.0), ("xy", 30.0)], Some(0)).tokenize("xy").unwrap()[0].id, 1);
         assert!(Pieces::new("a".into(), vec![1], vec![0.0], Some(1)).is_err());
     }
+
+    const VOCABULARY: &str = r#""vocab":[["<unk>",0],["\u2581a",-1.5],["b",-2],["</s>",0]]"#;
 
     #[test]
     fn other_vocabularies_are_left_to_the_library() {
         let read = |json: &str| serde_json::from_str::<Pieces>(json).map(|p| p.get_vocab_size()).ok();
         assert_eq!(
-            read(r#"{"type":"Unigram","unk_id":0,"vocab":[["<unk>",0],["\u2581a",-1.5]],"byte_fallback":false}"#),
-            Some(2)
+            read(&format!(r#"{{"type":"Unigram","unk_id":0,{VOCABULARY},"byte_fallback":false}}"#)),
+            Some(4)
         );
         assert_eq!(
-            read(r#"{"type":"Unigram","unk_id":0,"vocab":[["<unk>",0]],"byte_fallback":true}"#),
+            read(&format!(r#"{{"type":"Unigram","unk_id":0,{VOCABULARY},"byte_fallback":true}}"#)),
             None
         );
+        assert_eq!(read(&format!(r#"{{"type":"Unigram","unk_id":4,{VOCABULARY}}}"#)), None);
+        assert_eq!(read(&format!(r#"{{"type":"Unigram",{VOCABULARY},{VOCABULARY}}}"#)), None);
+        assert_eq!(read(&format!(r#"{{{VOCABULARY}}}"#)), None);
+        assert_eq!(read(r#"{"type":"Unigram"}"#), None);
         assert_eq!(read(r#"{"type":"WordPiece","unk_token":"[UNK]","vocab":{"[UNK]":0}}"#), None);
-        assert_eq!(read(r#"{"type":"Unigram","unk_id":4,"vocab":[["<unk>",0]]}"#), None);
     }
 
-    /// The real vocabulary, on every sentence of the training texts in this repository, on this source file, and on
+    #[test]
+    fn whole_tokenizers_cut_pairs_like_the_library() {
+        let dir = std::env::temp_dir().join(format!("agent-memory-pieces-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |more: &str| {
+            let end = r#"{"id":3,"content":"</s>","single_word":false,"lstrip":false,"rstrip":false,"normalized":false,"special":true}"#;
+            let model = format!(r#"{{"type":"Unigram","unk_id":0,{VOCABULARY}{more}}}"#);
+            let around = r#""pre_tokenizer":{"type":"Metaspace","replacement":"▁","prepend_scheme":"always","split":true},
+                "post_processor":{"type":"RobertaProcessing","sep":["</s>",3],"cls":["</s>",3],"trim_offsets":true,"add_prefix_space":true}"#;
+            let json = format!(
+                r#"{{"version":"1.0","truncation":null,"padding":null,"added_tokens":[{end}],"normalizer":null,{around},"decoder":null,"model":{model}}}"#
+            );
+            std::fs::write(dir.join("tokenizer.json"), json).unwrap();
+        };
+        let cut = |max_length: usize| TruncationParams {
+            max_length,
+            ..Default::default()
+        };
+        for max_length in [6, 9, 100] {
+            write("");
+            let ours = PairTokenizer::load(&dir, cut(max_length)).unwrap();
+            assert!(matches!(ours, PairTokenizer::Pieces(_)));
+            // The library reads a vocabulary that may fall back to bytes. This one has no pieces for them.
+            write(r#","byte_fallback":true"#);
+            let theirs = PairTokenizer::load(&dir, cut(max_length)).unwrap();
+            assert!(matches!(theirs, PairTokenizer::Library(_)));
+            for pair in [("a b", "ab a"), ("", "x"), ("a</s>b", "東東 a a a a a a"), ("a a a a a a a a", "b")] {
+                let tokens = ours.encode(pair).unwrap();
+                assert_eq!(tokens, theirs.encode(pair).unwrap(), "{pair:?}");
+                assert!(tokens.len() <= max_length);
+            }
+        }
+        std::fs::write(dir.join("tokenizer.json"), "{}").unwrap();
+        assert!(PairTokenizer::load(&dir, cut(100)).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The real vocabulary, on every line of the texts in `tools/train-keeper`, on this source file, and on
     /// characters of all alphabets in a random order. `SHOW=1` prints how long both take.
     #[test]
     #[ignore = "requires AGENT_MEMORY_VERIFIER_DIR with verifier-v5-multilingual on disk"]
