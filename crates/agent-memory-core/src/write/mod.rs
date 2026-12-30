@@ -33,6 +33,7 @@ pub mod revise;
 pub mod rule_keys;
 pub mod rules;
 pub(crate) mod said;
+mod similar;
 pub mod source_changed;
 pub mod source_read;
 pub mod source_rules;

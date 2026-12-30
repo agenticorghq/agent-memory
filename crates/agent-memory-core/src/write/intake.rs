@@ -48,6 +48,8 @@ pub const NODE_KINDS: &[&str] = &[
 /// A memory ready to write.
 pub struct Prepared {
     pub memory: NewMemory,
+    /// Whether the caller named the kind, or it is `fact` for want of one.
+    pub kind_given: bool,
     pub detail: Option<String>,
     /// The `replaces` reference as given, with the input field naming it in errors.
     pub replaces: Option<(String, String)>,
@@ -351,6 +353,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
     Ok(Prepared {
         signals: self_report(input, now, trust, ctx.calibration_model().as_deref()),
         memory: NewMemory { memory, link_hints },
+        kind_given: input.kind.is_some(),
         detail,
         replaces,
         session,

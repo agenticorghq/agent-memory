@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_memory_core::ports::{EmbedError, Relation, Verifier, VerifierScores};
 
@@ -70,6 +70,21 @@ impl ManagedVerifier {
         self.model.is_loaded()
     }
 
+    /// Loads the model on a thread of its own, unless that is going on already or failed a short time ago.
+    fn load_beside(&self) -> Result<(), EmbedError> {
+        if let Some(e) = self.model.recent_failure() {
+            return Err(e);
+        }
+        if !self.model.busy() {
+            let model = self.model.clone();
+            std::thread::Builder::new()
+                .name("am-verify-load".into())
+                .spawn(move || drop(model.acquire()))
+                .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
+        }
+        Ok(())
+    }
+
     /// Times the model was loaded, reloads included.
     pub fn loads(&self) -> u64 {
         self.model.loads()
@@ -105,18 +120,24 @@ impl Verifier for ManagedVerifier {
         if let Some(model) = self.model.loaded() {
             return model.verify_within(pairs, max_wait);
         }
-        if let Some(e) = self.model.recent_failure() {
-            return Err(e);
-        }
-        if self.model.busy() {
-            return Ok(None);
-        }
-        let model = self.model.clone();
-        std::thread::Builder::new()
-            .name("am-verify-load".into())
-            .spawn(move || drop(model.acquire()))
-            .map_err(|e| EmbedError(format!("verifier load thread: {e}")))?;
+        self.load_beside()?;
         Ok(None)
+    }
+
+    /// Unlike a read, a save is rare, so it waits for the load, as long as it may.
+    fn relate_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<Relation>>, EmbedError> {
+        let until = Instant::now() + max_wait;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if let Some(model) = self.model.loaded() {
+                return model.relate_within(pairs, left);
+            }
+            if left.is_zero() {
+                return Ok(None);
+            }
+            self.load_beside()?;
+            std::thread::sleep(left.min(Duration::from_millis(5)));
+        }
     }
 
     fn deeper(&self) -> Option<&dyn Verifier> {
@@ -143,6 +164,10 @@ mod tests {
 
         fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
             Ok(vec![VerifierScores::default(); pairs.len()])
+        }
+
+        fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
+            Ok(Some(vec![Relation::default(); pairs.len()]))
         }
     }
 
@@ -181,6 +206,14 @@ mod tests {
         // The load goes on: `verify` waits for that one instead of starting another.
         v.verify(&[("a", "b")]).unwrap();
         assert_eq!(v.verify_within(&[("a", "b")], Duration::from_millis(5)).unwrap().unwrap().len(), 1);
+        assert_eq!(v.loads(), 1);
+    }
+
+    #[test]
+    fn a_save_waits_for_the_load_but_not_for_ever() {
+        let v = slow_stub(Duration::from_secs(60), Arc::default());
+        assert!(v.relate_within(&[("a", "b")], Duration::from_millis(1)).unwrap().is_none());
+        assert_eq!(v.relate_within(&[("a", "b")], Duration::from_secs(5)).unwrap().unwrap().len(), 1);
         assert_eq!(v.loads(), 1);
     }
 

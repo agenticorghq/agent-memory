@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 82 (2026-12-30): a save names what it may replace
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-172 | **The answer to `remember` names up to three similar memories that still hold, and the same text sent again with `replaces` ends one without saving anything twice.** The comparison in the background is seldom sure that a new rule ends an old one, and training it further cost more than it gained (Round 81). The agent knows. Nothing ends without its second call. With 50 messages a small model ends 19 of 20 outdated memories, from 10, a larger one 20, from 19 (no clear difference), and neither ended one that still holds because of the list. One goal was missed as written (at most 1 of 30 memories that hold may end, with the larger model 2 did), but `main` ends the same two, so it was merged after seeing the numbers. **This relaxes the rule that a save waits for no embedding:** the memory is durable as fast as before, but the answer takes 17 ms instead of 6, and up to half a second if the models are busy. The names are in the text of the answer and in a warning, so AMP v1 stays as it is ([numbers, limits](plans/v2.2-ask-when-saving.md)) |
+
+Rejected: a list of what is merely alike, since that is something for nearly every note. And no save before the agent has answered: a save must not get lost.
+
 ## Round 81 (2026-12-30): the same words in another order
 
 | Id | Decision |

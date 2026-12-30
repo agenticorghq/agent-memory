@@ -310,7 +310,7 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 
 | Operation | 10k | 100k | 1M |
 | --- | --- | --- | --- |
-| `remember` acknowledgement (server), Linux / macOS | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
+| `remember`, until it is durable (server), Linux / macOS; naming similar memories comes on top ([ingestion §3.3](agent-memory-ingestion.md#33-timings)) | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
 | `remember` acknowledgement (server, Linux) with 100 agents writing one at a time at 2,000 acks/s in total | ≤ 10 ms | ≤ 10 ms | ≤ 12 ms |
 | `capture` (≤ 10 events) | ≤ 8 ms | ≤ 8 ms | ≤ 10 ms |
 | `context` (cache miss / hit) | ≤ 5 / 1 ms | ≤ 5 / 1 ms | ≤ 8 / 1 ms |
