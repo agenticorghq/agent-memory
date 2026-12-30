@@ -140,12 +140,16 @@ pub(super) fn run(
     let label = plan.intent == Intent::Label;
     let has_time = has_budget(verifier_budget_ms, deadline);
     let reader = verifier.filter(|v| v.ready() && has_time && plan.unread.is_none());
-    let reads = asked::reads(plan.query, snippets, reader, max_wait(deadline));
+    let read = |reader| asked::reads(plan.query, snippets, speakers, reader, max_wait(deadline));
+    let (reads, failed) = match read(reader) {
+        Ok(reads) => (reads, None),
+        Err(why) => (read(None).unwrap_or_default(), Some(why)),
+    };
     if label {
         if let Some(choice) = label_match(plan.query, scoped, snippets, &reads, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             return match verifier {
-                Some(v) if v.ready() => choice,
+                Some(v) if v.ready() && failed.is_none() => choice,
                 _ => choice.not_checked(),
             };
         }
@@ -155,6 +159,10 @@ pub(super) fn run(
     let ready_verifier = match verifier {
         _ if plan.unread.is_some() => {
             degraded.extend(plan.unread.map(String::from));
+            None
+        }
+        _ if failed.is_some() => {
+            degraded.extend(failed.map(String::from));
             None
         }
         Some(v) if v.ready() => {

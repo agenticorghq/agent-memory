@@ -1,7 +1,7 @@
 """Questions that were asked before, as a replay of the persona benchmark.
 
     asked_before.py same|unknown|reply|unmarked answerability/ways-dev.txt > set.json   # every search of a file of banks, asked before
-    asked_before.py messages answerability/asked-before.txt [first|second] > set.json   # single exchanges, in four languages
+    asked_before.py messages answerability/asked-before.txt first|second|talks > set.json   # conversations, in five languages
     asked_before.py count report.json                                                  # what a run made of a set
 
 `same`: word for word and without a reply. `unknown`: the reply says that the assistant doesn't know. `reply`: only the reply has
@@ -34,7 +34,10 @@ class Bank:
         self.step(i % 15, i, f"work-{i % 15}", f"m{i}", "Remember", {"text": text, "kind": "fact"})
 
     def exchange(self, i, said, reply):
-        messages = [{"role": "user", "text": said}] + ([{"role": "assistant", "text": reply}] if reply else [])
+        self.talk(i, [("user", said)] + ([("assistant", reply)] if reply else []))
+
+    def talk(self, i, turns):
+        messages = [{"role": role, "text": text} for role, text in turns]
         event = {"at": (START + timedelta(days=20, minutes=10 * i)).strftime("%Y-%m-%dT%H:%M:%SZ"), "episode": {"messages": messages}}
         self.step(20, 10 * i, f"talk-{i}", f"c{i}", "Capture", {"events": [event]})
 
@@ -81,12 +84,20 @@ def again(how, path):
         yield bank.replay()
 
 
-def messages(path, half=None):
-    for block in ("\n" + Path(path).read_text()).split("\n= ")[1:]:
-        name, *lines = block.splitlines()
-        rows = [l.split(";") for l in lines if l and not l.startswith("#")]
-        if half not in (None, name):
-            continue
+def messages(path, part):
+    blocks = dict(block.split("\n", 1) for block in ("\n" + Path(path).read_text()).split("\n= ")[1:])
+    lines = [l for l in blocks[part].splitlines() if l and not l.startswith("#")]
+    if part == "talks":
+        for kind, query, text, *turns in (l.split(" | ") for l in lines):
+            bank = Bank()
+            for i, note in enumerate(NOTES):
+                bank.remember(i, note)
+            bank.talk(0, [({"u": "user", "a": "assistant"}[t[0]], t[3:]) for t in turns])
+            known = not kind.startswith("absent")
+            bank.ask(0, query, f"known {kind}" if known else kind, known, text=text or None)
+            yield bank.replay()
+    else:
+        rows = [l.split(";") for l in lines]
         # A bank has either questions without an answer in a message, or messages that tell the answer to such questions.
         asks, tells = [r for r in rows if r[0] != "tell"], [r for r in rows if r[0] == "tell"]
         for part in [asks[i::3] for i in range(3)] + [tells[i::2] for i in range(2)]:
@@ -104,7 +115,7 @@ def count(path):
     seen = collections.defaultdict(collections.Counter)
     for run in json.loads(Path(path).read_text())["runs"]:
         for case in run["cases"]:
-            seen[case["category"]].update(all=1, declined=case["answer_status"] == "abstain")
+            seen[case["category"]].update(all=1, declined=int(case["answer_status"] == "abstain"))
     for category, n in sorted(seen.items()):
         what = f"{n['declined']} declined" if category.startswith("known") else f"{n['all'] - n['declined']} answered"
         print(f"{category}: {what} of {n['all']}")

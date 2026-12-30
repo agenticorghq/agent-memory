@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_memory_core::ports::{EmbedError, QueryIntent, SeqIds, Verifier, VerifierScores, VirtualClock};
 use agent_memory_core::proto::v1::*;
@@ -11,8 +12,12 @@ use prost::Message;
 
 const AGENT: &str = "agt_asked";
 
-/// Takes every text about the gym for an answer, as the real one does with the question itself.
-struct Words;
+/// Takes every text about the gym for an answer, as the real one does with the question itself. It tells what a text is as the
+/// real one does with these.
+#[derive(Default)]
+struct Words {
+    busy: bool,
+}
 
 impl Verifier for Words {
     fn ready(&self) -> bool {
@@ -24,19 +29,25 @@ impl Verifier for Words {
     fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
         let one = |&(query, text): &(&str, &str)| {
             let mut score = VerifierScores::default();
-            let asks = query.contains("hen does") || query.starts_with("tell me");
             match text == QueryIntent::PAIR {
-                true if asks => score.contradict = 0.9,
-                true if query.contains(" at ") => score.absent = 0.9,
+                true if query.to_lowercase().starts_with("when does") => score.contradict = 0.9,
+                true if query.contains("opens at") => score.absent = 0.9,
                 true => score.support = 0.9,
                 false if query.starts_with("What does the assistant") => {
-                    score.support = if text.contains("don't know") { 0.4 } else { 0.01 }
+                    score.support = if text.contains("don't know") { 0.4 } else { 0.01 };
                 }
                 false => score.support = if text.contains("gym") { 0.9 } else { 0.05 },
             }
             score
         };
         Ok(pairs.iter().map(one).collect())
+    }
+    fn verify_within(&self, pairs: &[(&str, &str)], _: Duration) -> std::result::Result<Option<Vec<VerifierScores>>, EmbedError> {
+        // Busy for what it is asked about the message, and free again for the rest.
+        match self.busy && pairs.iter().all(|(_, text)| *text == QueryIntent::PAIR) {
+            true => Ok(None),
+            false => self.verify(pairs).map(Some),
+        }
     }
 }
 
@@ -53,15 +64,17 @@ fn call<I: Message>(engine: &Engine, caller: &Caller, method: &str, input: I) ->
     reply
 }
 
-/// The status of a recall after one exchange, and how many messages it returns.
-fn ask(query: &str, said: &str, reply: Option<&str>, verifier: bool) -> (String, usize) {
-    let engine = Engine::open(
+/// The status of a recall after one talk, how many messages it returns, and what `meta` says about the check.
+fn recall(query: &str, talk: &[(&str, &str)], verifier: Option<Words>) -> (String, usize, Vec<String>) {
+    let mut engine = Engine::open(
         EngineConfig::default(),
         Arc::new(MemoryBackend::new()),
         Arc::new(VirtualClock::new(1_760_000_000_000)),
         Arc::new(SeqIds::new(7)),
     );
-    let engine = if verifier { engine.with_verifier(Arc::new(Words)) } else { engine };
+    if let Some(verifier) = verifier {
+        engine = engine.with_verifier(Arc::new(verifier));
+    }
     let create = AgentCreateInput {
         agent_id: Some(AGENT.into()),
         display_name: "Asked".into(),
@@ -69,19 +82,19 @@ fn ask(query: &str, said: &str, reply: Option<&str>, verifier: bool) -> (String,
     };
     call(&engine, &Caller::admin("adm"), "AgentCreate", create);
     let agent = Caller::agent(AGENT, "dev");
-    let message = |role: &str, text: &str| CapturedMessage {
-        role: role.into(),
-        text: text.into(),
+    let messages = talk.iter().map(|(role, text)| CapturedMessage {
+        role: role.to_string(),
+        text: text.to_string(),
         ..Default::default()
-    };
-    let mut messages = vec![message("user", said)];
-    messages.extend(reply.map(|text| message("assistant", text)));
+    });
     let event = CaptureEvent {
         at: Some(prost_types::Timestamp {
             seconds: 1_759_999_000,
             nanos: 0,
         }),
-        event: Some(capture_event::Event::Episode(EpisodeEvent { messages })),
+        event: Some(capture_event::Event::Episode(EpisodeEvent {
+            messages: messages.collect(),
+        })),
     };
     let input = CaptureInput {
         events: vec![event],
@@ -92,50 +105,87 @@ fn ask(query: &str, said: &str, reply: Option<&str>, verifier: bool) -> (String,
         query: Some(query.into()),
         ..Default::default()
     };
-    let data = call(&engine, &agent, "Recall", input).raw().data.unwrap_or_default();
-    let out = RecallOutput::decode(data.as_slice()).unwrap();
-    (out.answer_status.unwrap_or_default(), out.evidence.len())
+    let raw = call(&engine, &agent, "Recall", input).raw();
+    let out = RecallOutput::decode(raw.data.unwrap_or_default().as_slice()).unwrap();
+    let meta = raw.meta.map(|m| [m.degraded, m.warnings].concat()).unwrap_or_default();
+    (out.answer_status.unwrap_or_default(), out.evidence.len(), meta)
+}
+
+/// Whether a talk with this message, and maybe this reply, answers the query.
+fn answers(query: &str, said: &str, reply: Option<&str>) -> bool {
+    let mut talk = vec![("user", said)];
+    talk.extend(reply.map(|reply| ("assistant", reply)));
+    let (status, messages, _) = recall(query, &talk, Some(Words::default()));
+    match (status.as_str(), messages) {
+        ("answerable", 1) => true,
+        ("abstain", 0) => false,
+        other => panic!("{said}: {other:?}"),
+    }
 }
 
 const QUESTION: &str = "When does the gym open?";
+const KEYWORDS: &str = "gym opening hours";
+const UNKNOWN: Option<&str> = Some("I don't know, sorry.");
 
 #[test]
 fn a_question_without_a_reply_answers_nothing() {
-    for said in [QUESTION, "when does the gym open", "tell me when the gym opens"] {
-        assert_eq!(ask(QUESTION, said, None, true), ("abstain".into(), 0), "{said}");
+    for (query, said) in [(QUESTION, QUESTION), (QUESTION, "when does the gym open"), (KEYWORDS, KEYWORDS)] {
+        assert!(!answers(query, said, None), "{said}");
     }
-    assert_eq!(ask("gym opening hours", "gym opening hours", None, true), ("abstain".into(), 0));
 }
 
 #[test]
 fn a_reply_answers_unless_it_says_that_nobody_knows() {
-    for (query, said) in [
-        (QUESTION, QUESTION),
-        (QUESTION, "tell me when the gym opens"),
-        ("gym opening hours", "gym opening hours"),
-    ] {
-        assert_eq!(ask(query, said, Some("At seven."), true), ("answerable".into(), 1), "{said}");
-        assert_eq!(
-            ask(query, said, Some("I don't know, sorry."), true),
-            ("abstain".into(), 0),
-            "{said}"
-        );
+    for (query, said) in [(QUESTION, QUESTION), (QUESTION, "when does the gym open"), (KEYWORDS, KEYWORDS)] {
+        assert!(answers(query, said, Some("At seven.")), "{said}");
+        assert!(!answers(query, said, UNKNOWN), "{said}");
     }
 }
 
 #[test]
 fn what_tells_something_is_no_question() {
-    for said in ["The gym opens at seven.", "The gym opens at seven, right?"] {
-        assert_eq!(
-            ask(QUESTION, said, Some("I don't know, sorry."), true),
-            ("answerable".into(), 1),
-            "{said}"
-        );
+    // The last ones look like search words, but with a word that wasn't searched for.
+    for said in [
+        "The gym opens at seven.",
+        "The gym opens at seven, right?",
+        "gym opens seven",
+        "gym: seven",
+    ] {
+        assert!(answers(QUESTION, said, UNKNOWN), "{said}");
     }
+    assert!(answers(KEYWORDS, "gym opening hours 7 to 22", UNKNOWN));
+    let long = format!("{QUESTION} {}", "Look at the plan that I sent you. ".repeat(20));
+    assert!(answers(QUESTION, &long, UNKNOWN));
 }
 
 #[test]
-fn without_a_verifier_messages_come_back_unless_they_are_the_question() {
-    assert_eq!(ask("gym opening hours", "gym opening hours", Some("At seven."), false).1, 1);
-    assert_eq!(ask("gym opening hours", "gym opening hours?", None, false).1, 0);
+fn what_the_user_tells_later_is_not_lost() {
+    let mut talk = vec![
+        ("user", QUESTION),
+        ("assistant", UNKNOWN.unwrap()),
+        ("user", "At seven, I just checked."),
+    ];
+    let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 1));
+    // The assistant asked, and keywords find it.
+    talk = vec![("assistant", "What are the gym opening hours?"), ("user", "7 to 22.")];
+    let (status, messages, _) = recall(KEYWORDS, &talk, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 1));
+}
+
+#[test]
+fn without_a_verifier_only_the_question_itself_is_left_out() {
+    let found = |said: &str| recall(KEYWORDS, &[("user", said)], None).1;
+    assert_eq!((found(KEYWORDS), found("gym opening hours?")), (1, 0));
+}
+
+#[test]
+fn a_busy_verifier_leaves_the_answer_unchecked() {
+    let said = "when does the gym open";
+    let (status, _, meta) = recall(QUESTION, &[("user", said)], Some(Words { busy: true }));
+    assert_eq!(status, "");
+    assert!(
+        meta.contains(&"verifier_late".to_string()) && meta.contains(&"answer_unchecked".to_string()),
+        "{meta:?}"
+    );
 }

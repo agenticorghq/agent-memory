@@ -1,5 +1,5 @@
-# Exchanges of a conversation, and a search that comes later. Only used to measure, never trained on.
-# `kind;message;the assistant's reply;search;text that has to come back`. Kinds: `absent`, nobody told the answer; `reply`, only the reply has it;
+# Conversations, and a search that comes later. Only used to measure, never trained on.
+# `first` and `second`: `kind;message;the assistant's reply;search;text that has to come back`. Kinds: `absent`, nobody told the answer; `reply`, only the reply has it;
 # `tell`, the message tells it, in about the words of the search. `first` helped to choose one limit, `second` was run once.
 = first
 absent;When does the tax office in Graz close?;;When does the tax office in Graz close?;
@@ -123,3 +123,152 @@ tell;Mattis hat Größe 39.;Alles klar.;Welche Schuhgröße hat Mattis?;39
 tell;La mairie ferme à midi.;D'accord.;À quelle heure ferme la mairie ?;midi
 tell;The printer paper is 90 g.;Noted.;printer paper;90 g
 tell;The attic key is lost.;Oh no.;attic key;lost
+= talks
+# `kind | search | text that has to come back | turns`, each in a memory of its own. Written by the reviewer of the change. A turn starts with `u:` for the user or `a:` for the assistant.
+# The message tells it: `note` like search words, `short` in a short sentence, `wish` as a request, `tag` with "right?", `yes` with a yes-or-no question, `both` after its own question, `long` after a long question.
+# Another turn tells it: `next` later in the talk, `asked` by the user, after the assistant asked. Nobody tells it: `absent put off`, the assistant only says that it will look; `absent asked`, other questions.
+note | What's my locker number? | 218 | u: locker number 218 | a: Noted.
+note | What's my locker number? | 218 | u: My locker: 218 | a: Noted.
+note | What is the wifi password? | hunter22 | u: wifi password hunter22 | a: Got it.
+note | What is the wifi password? | hunter22 | u: wifi password: hunter22
+note | When does the office in Porto close? | six | u: office Porto closes six | a: OK.
+note | When does the office in Porto close? | 6pm | u: Porto office closing time 6pm
+note | When is the dentist appointment? | Tuesday | u: dentist appointment Tuesday 3pm | a: Noted!
+note | What shoe size does Mattis wear? | 39 | u: Mattis shoe size 39
+note | What is Dimitra's flat number? | 14B | u: Dimitra flat number 14B | a: Saved.
+note | What is my blood type? | negative | u: blood type O negative
+note | Which gate does the Lisbon flight leave from? | C12 | u: Lisbon flight gate C12
+note | When does the gym open? | seven | u: gym opens seven
+note | What is the name of the vet in Oban? | Fergus | u: vet Oban: Fergus Bain
+note | What is Olumide's middle name? | Tunde | u: Olumide middle name Tunde
+note | ¿A qué hora cierra la piscina? | nueve | u: piscina cierra nueve
+note | ¿Cuál es la contraseña del wifi? | girasol | u: contraseña wifi girasol
+note | Qual é o ramal da portaria? | 304 | u: ramal portaria 304
+note | Wie heißt der Hausmeister? | Kruse | u: Hausmeister: Kruse
+note | Welche Schuhgröße hat Mattis? | 39 | u: Mattis Schuhgröße 39
+note | Quel est le code de la porte ? | 4471 | u: code porte 4471
+note | Where is the spare key? | planter | u: spare key under planter
+note | What colour is the hallway? | sage | u: hallway colour sage
+note | How much is the garage rent? | 80 | u: garage rent 80 euros
+note | When is Ana's birthday? | May | u: Ana birthday 4 May
+note | locker number | 218 | u: locker number 218 | a: Noted.
+note | wifi password | hunter22 | u: wifi password: hunter22 | a: Noted.
+note | Dimitra flat number | 14B | u: Dimitra flat number 14B | a: Noted.
+note | garage rent | 80 | u: garage rent 80 euros | a: Noted.
+note | Mattis shoe size | 39 | u: Mattis shoe size 39 | a: Noted.
+note | spare key | planter | u: spare key under planter | a: Noted.
+note | dentist appointment | Tuesday | u: dentist appointment Tuesday 3pm | a: Noted.
+note | contraseña wifi | girasol | u: contraseña wifi girasol | a: Vale.
+note | Hausmeister Telefon | 4471 | u: Hausmeister Telefon 4471 | a: Gut.
+short | What colour is the kitchen? | green | u: The kitchen is green
+short | What colour is the kitchen? | green | u: The kitchen is green.
+short | What colour is the kitchen? | green | u: the kitchen is green | a: Noted.
+short | What is my name? | Bob | u: My name is Bob
+short | What is my name? | Bob | u: my name's bob | a: Hi Bob!
+short | Where is the car? | Lot B | u: The car is in Lot B
+short | Where is the car? | garage | u: car is in the garage
+short | Who is my doctor? | Weiss | u: my doctor is Weiss
+short | What is the password? | swordfish | u: the password is swordfish
+short | What is my favourite colour? | teal | u: my favourite colour is teal
+short | What size are my shoes? | 42 | u: my shoes are size 42
+short | Which city does Marta live in? | Turin | u: Marta lives in Turin
+short | What does Ana drink? | tea | u: Ana drinks tea
+short | Which plan are we on? | Pro | u: we are on the Pro plan
+short | What is the budget? | 4000 | u: budget is 4000
+short | What is the deadline? | 12 March | u: deadline is 12 March
+short | What is the deadline? | 12 March | u: Deadline: 12 March
+short | Who is the project lead? | Ines | u: Project lead: Ines
+short | Who is the project lead? | Ines | u: Ines is project lead
+short | ¿De qué color es la cocina? | verde | u: La cocina es verde
+short | ¿Cómo me llamo? | Berta | u: me llamo Berta
+short | Qual é a senha? | girassol | u: a senha é girassol
+short | Welche Farbe hat die Küche? | grün | u: Die Küche ist grün
+short | Wie heiße ich? | Jonas | u: ich heiße Jonas
+short | What do I like for breakfast? | oats | u: I like oats for breakfast
+short | What is the server address? | 10.0.0.7 | u: server address is 10.0.0.7
+short | What is the server address? | 10.0.0.7 | u: server address 10.0.0.7
+wish | What should I call you? | Bob | u: Call me Bob | a: Will do.
+wish | Which language should commit messages be in? | English | u: Write commit messages in English | a: OK.
+wish | Which language should commit messages be in? | English | u: Please write commit messages in English. | a: OK.
+wish | Should I use tabs or spaces? | tabs | u: Use tabs, not spaces. | a: Understood.
+wish | Should I use tabs or spaces? | tabs | u: Use tabs | a: Understood.
+wish | How long should answers be? | short | u: Keep answers short please | a: OK.
+wish | How long should answers be? | short | u: Answers should be short | a: OK.
+wish | Which editor should I open? | Helix | u: Open the Helix editor please
+wish | When should I send the report? | Friday | u: Send the report on Friday | a: Will do.
+wish | When should I send the report? | Friday | u: please send the report every Friday | a: Will do.
+wish | Who should I invite to the review? | Marta | u: Invite Marta to the review | a: Done.
+wish | Where should backups go? | NAS | u: Put backups on the NAS
+wish | Which branch should releases come from? | stable | u: Cut releases from the stable branch
+wish | Which database should tests use? | Postgres | u: Tests should use Postgres
+wish | Which database should tests use? | Postgres | u: Use Postgres for tests
+wish | How should I sign emails? | Kind | u: Sign emails with Kind regards
+wish | ¿En qué idioma escribo los correos? | inglés | u: Escribe los correos en inglés
+wish | Em que língua escrevo os relatórios? | português | u: Escreve os relatórios em português
+wish | In welcher Sprache soll ich antworten? | Deutsch | u: Antworte bitte auf Deutsch
+wish | Which font should slides use? | Inter | u: slides: use Inter font
+wish | When should I remind you about the plants? | Sunday | u: Remind me about the plants on Sunday
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian, right? | a: Yes.
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian, you know? | a: OK, noted.
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian, OK? | a: OK, noted.
+tag | Is Ana vegetarian? | vegetarian | u: Ana is vegetarian. Can you do that? | a: Sure.
+tag | Is the office in Porto closed on Fridays? | closed | u: The office in Porto is closed on Fridays, yes?
+tag | Do I prefer tea or coffee? | coffee | u: I prefer coffee, OK? | a: OK.
+tag | Do I prefer tea or coffee? | coffee | u: I prefer coffee. And you? | a: I don't drink.
+tag | Do I prefer tea or coffee? | coffee | u: I prefer coffee | a: Noted.
+tag | Do I prefer tea or coffee? | coffee | u: Coffee, please | a: Noted.
+tag | Tea or coffee for Yusuf? | tea | u: Tea for Yusuf | a: Noted.
+tag | Is the workshop on Monday or Tuesday? | Tuesday | u: The workshop is on Tuesday, OK?
+tag | Is the workshop on Monday or Tuesday? | Tuesday | u: workshop Tuesday
+tag | Should replies be formal or informal? | informal | u: Informal replies please
+tag | ¿Ana es vegetariana? | vegetariana | u: Ana es vegetariana, ¿vale? | a: Vale.
+tag | Is the server in Oslo or in Turin? | Turin | u: The server is in Turin now, what about that?
+yes | Is the office in Porto closed on Fridays? | closed | u: The office in Porto is closed on Fridays, yes? | a: Yes, I noted it.
+yes | Is the heating on? | on | u: The heating is on, yes?
+yes | Can Ana drive? | Ana | u: Ana can drive, so?
+both | What are the gym opening hours? | 7 to 22 | u: Gym opening hours? 7 to 22. | a: Noted.
+both | When does the gym open? | seven | u: When does the gym open? At seven. | a: Noted.
+both | What is Dimitra's flat number? | 14B | u: Dimitra's flat number? 14B. | a: Noted.
+both | Who is the caretaker? | Kruse | u: The caretaker? Kruse. | a: Noted.
+both | Where is the spare key? | planter | u: Where is the spare key? Under the planter! | a: Noted.
+both | 鍵はどこ？ | 箱の中 | u: 鍵はどこ？箱の中です。 | a: 了解。
+both | ¿Cómo se llama la portera? | Puri | u: ¿Cómo se llama la portera? Puri. | a: Vale.
+long | What do I have to do when the heating in the workshop fails at night and nobody from the maintenance company answers the phone before the morning? | red valve | u: What do I have to do when the heating in the workshop fails at night and nobody from the maintenance company answers the phone before the morning? Turn the red valve next to the door to the left, wait ten minutes and then call Wenzel. | a: Noted.
+long | Which of our two suppliers should I call first if the delivery of the oak boards for the kitchen in Porto is late again this week? | Osric | u: Which of our two suppliers should I call first if the delivery of the oak boards for the kitchen in Porto is late again this week? Osric and Sons, since they have the spare truck. | a: Noted.
+long | What do I have to do when the heating in the old workshop fails late at night and nobody from the maintenance company answers the phone before the next morning? | red valve | u: What do I have to do when the heating in the old workshop fails late at night and nobody from the maintenance company answers the phone before the next morning? Turn the red valve next to the door to the left, wait ten minutes and then call Wenzel.
+long | Which of our two suppliers should I call first if the delivery of the oak boards for the new kitchen in Porto is late again this week or next month? | Osric | u: Which of our two suppliers should I call first if the delivery of the oak boards for the new kitchen in Porto is late again this week or next month? Osric and Sons, since they have the spare truck.
+long | What are the names of the three people who have to sign the contract for the new warehouse in Ghent before the end of this month, and in which order? | Imke | u: What are the names of the three people who have to sign the contract for the new warehouse in Ghent before the end of this month, and in which order? They are Imke, Rafiq and Clementine Achebe, and Imke signs first. | a: I don't know them, sorry.
+next | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't know that, sorry. | u: At six, I just checked.
+next | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't have that saved. Do you know? | u: At six. | a: Noted.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: No flat number is stored for Dimitra. | u: It's 14B. | a: Thanks, noted.
+next | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: I couldn't find anything about it. | u: Ah, it was Osric & Sons. | a: OK.
+next | ¿A qué hora cierra la piscina? | nueve | u: ¿A qué hora cierra la piscina? | a: No lo sé. | u: Acabo de mirar, a las nueve.
+next | Wie heißt der Hausmeister? | Kruse | u: Wie heißt der Hausmeister? | a: Das weiß ich leider nicht. | u: Jetzt weiß ich es wieder: Kruse.
+next | garage rent Loretta | 80 | u: garage rent Loretta? | a: Nothing found. | u: 80 euros a month.
+next | smoke alarm battery | 9V | u: Which smoke alarm battery? | a: I don't know. | u: 9V block.
+next | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't know that, sorry. | u: Hm. Can you check the web page? | a: Yes. The office in Porto closes at six.
+next | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: I couldn't find it. Do you remember the company? | u: Something with O. | a: Then it was Osric & Sons, they sent an invoice in October.
+asked | gym opening hours | 7 to 22 | u: Set up my week plan. | a: What are the gym opening hours? | u: 7 to 22.
+asked | gym opening hours | 7 to 22 | a: What are the gym opening hours? | u: 7 to 22.
+asked | When does the gym open? | seven | a: When does the gym open? | u: At seven.
+asked | locker number | 218 | a: What is your locker number? | u: 218
+asked | locker number | 218 | u: Fill in the form. | a: What is your locker number? | u: 218 | a: Done.
+asked | flat number Dimitra | 14B | u: Send the parcel to Dimitra | a: What is Dimitra's flat number? | u: 14B | a: Sent.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Let me look that up for you.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: One moment.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Good question! Why do you ask?
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: […]
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: OK.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Which office do you mean, the one by the river or the one at the airport?
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: The office in Porto is on Rua das Flores. I'd call them to ask.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: Error: the request timed out.
+absent put off | When does the office in Porto close? |  | u: When does the office in Porto close? | a: [tool_use Search] {"q":"porto office close"}
+absent put off | Who drives Emre to football? |  | u: Who drives Emre to football? | a: Is that something I should remember? Tell me and I'll note it.
+absent put off | What did the vet say about Trasto? |  | u: What did the vet say about Trasto? | a: I'd have to ask you. Did you see the vet this week?
+absent asked | When does the gym open? |  | u: tell me when the gym opens
+absent asked | When does the gym open? |  | u: Tell me when the gym opens.
+absent asked | When does the office in Porto close? |  | u: please look up when the office in Porto closes
+absent asked | When does the office in Porto close? |  | u: when does the Porto office close
+absent asked | What is Dimitra's flat number? |  | u: Dimitra flat number
+absent asked | Who fixed the roof last year? |  | u: who fixed the roof last year
+absent asked | Where is the spare key? |  | u: find out where the spare key is

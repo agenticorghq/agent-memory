@@ -24,6 +24,8 @@ pub const MAX_SNIPPETS: usize = 3;
 /// Compact `--oneline` snippets packed so agents can scan 8+ hits cheaply.
 pub const MAX_SNIPPETS_ONELINE: usize = 8;
 pub const SNIPPET_BYTES: usize = 300;
+/// A message with this many bytes more than the query says more than a question that asks for the same.
+const SAME_QUESTION_BYTES: usize = 200;
 /// Opening preview length (in chars) for `--oneline` and framing turns.
 pub const ONELINE_PREVIEW_CHARS: usize = 120;
 /// The share of the remaining budget EVIDENCE may take.
@@ -86,7 +88,13 @@ pub struct Snippet {
     /// Framing turns (opening user prompt, assistant final answer, next user prompt) around `hit.seq`.
     pub framing: Vec<FramingTurn>,
     /// The assistant's final answer again, at most [`SNIPPET_BYTES`] around the best match. Read by the verifier, not returned.
+    /// Only there for a message that [`may_repeat`] the query.
     pub reply: Option<String>,
+}
+
+/// Whether a message is short enough to do nothing but ask what the query asks.
+pub(super) fn may_repeat(query: &str, message: &str) -> bool {
+    message.len() <= query.len() + SAME_QUESTION_BYTES
 }
 
 /// Flattens whitespace and truncates `text` to at most `max_chars` Unicode scalar values.
@@ -424,7 +432,8 @@ pub(super) fn with_speakers(
                 .iter()
                 .find(|n| n.rid == a && n.created_at <= scope.effective_at && !privacy.hides_text(&n.name))
         });
-        let reply = item.framing.iter().find(|f| f.label == "answer").and_then(|f| {
+        let answer = item.framing.iter().find(|f| f.label == "answer");
+        let reply = answer.filter(|_| may_repeat(query, &item.hit.text)).and_then(|f| {
             let (_, messages) = episodes.get(&item.hit.episode)?.as_ref()?;
             messages.iter().find(|m| m.seq == f.seq && classify_message(m) == BlockType::Text)
         });
