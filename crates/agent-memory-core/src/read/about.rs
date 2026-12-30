@@ -766,7 +766,8 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     if !ctx.meta.dry_run {
         side_effects(ctx, input, &node, &shown)?;
     }
-    let rendered = text.render();
+    let mut rendered = text.render();
+    rendered.push_str(crate::dispatch::indexing_line(ctx)?);
     if ctx.render_text() {
         out.text = rendered.clone();
     }

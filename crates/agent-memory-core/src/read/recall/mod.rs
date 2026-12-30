@@ -716,13 +716,20 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // Side effects (ingestion §3.8): what was shown, and a `recalled` event; written later, in the
     // lane, at the lowest priority. The answer never waits for them.
     admission::queue_side_effects(ctx, &query, historical, &packed.memories)?;
+    let indexing = crate::dispatch::indexing_line(ctx)?;
+    let mut tokens = packed.tokens;
+    let mut text = packed.text;
+    if !indexing.is_empty() {
+        text.push_str(indexing);
+        tokens = crate::text::estimate_tokens(&text);
+    }
     if ctx.render_text() {
-        out.text = packed.text.clone();
+        out.text = text.clone();
     }
     let mut o = Output::new(&out);
     o.revision = Some(revision);
-    o.text = Some(packed.text);
-    o.tokens = Some(packed.tokens);
+    o.text = Some(text);
+    o.tokens = Some(tokens);
     o.truncated = packed.truncated;
     o.dropped = packed.dropped;
     o.degraded = degraded;

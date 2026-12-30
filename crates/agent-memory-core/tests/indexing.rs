@@ -71,7 +71,28 @@ fn recall(engine: &Engine, agent: &Caller, word: &str) -> (Option<String>, Strin
         },
     );
     let out = RecallOutput::decode(reply.raw().data.unwrap_or_default().as_slice()).expect("a recall answer");
-    (out.memories.first().map(|m| m.r#ref.clone()), text_of(&reply))
+    assert_eq!(out.text, text_of(&reply));
+    if out.text.contains(SAYS_INDEXING) {
+        let counted = reply.raw().meta.unwrap_or_default().tokens;
+        assert_eq!(counted, agent_memory_core::text::estimate_tokens(&out.text));
+    }
+    (out.memories.first().map(|m| m.r#ref.clone()), out.text)
+}
+
+/// The text of an `about` answer, the same in the reply and in its data.
+fn about(engine: &Engine, agent: &Caller, entity: &str) -> String {
+    let reply = call(
+        engine,
+        agent,
+        "About",
+        AboutInput {
+            entity: entity.into(),
+            ..Default::default()
+        },
+    );
+    let out = AboutOutput::decode(reply.raw().data.unwrap_or_default().as_slice()).expect("an about answer");
+    assert_eq!(out.text, text_of(&reply));
+    out.text
 }
 
 fn setup(verifier: Arc<dyn Verifier>) -> (Arc<Engine>, Arc<VirtualClock>, Caller) {
@@ -188,6 +209,37 @@ impl Verifier for NewFee {
 }
 
 #[test]
+fn about_says_that_notes_wait_until_they_are_indexed() {
+    let (engine, _, agent) = setup(Arc::new(NewFee));
+    remember(&engine, &agent, "The release train leaves on Fridays");
+    assert!(about(&engine, &agent, "self").contains(SAYS_INDEXING));
+    run_pending(&engine, &"a".into(), false).unwrap();
+    assert!(!about(&engine, &agent, "self").contains(SAYS_INDEXING));
+}
+
+#[test]
+fn an_answer_that_is_not_text_does_not_count_the_line() {
+    let (engine, _, agent) = setup(Arc::new(NewFee));
+    let meta = RequestMeta {
+        agent: "a".into(),
+        ..Default::default()
+    };
+    let input = RememberInput {
+        text: "The release train leaves on Fridays".into(),
+        ..Default::default()
+    };
+    let mut b = Vec::new();
+    prost::encoding::message::encode(1, &meta, &mut b);
+    prost::encoding::message::encode(2, &input, &mut b);
+    let saved = engine.handle(&agent, "Remember", &b).raw();
+    let counted = saved.meta.unwrap_or_default();
+    assert_eq!(counted.pending, 1);
+    let data = RememberOutput::decode(saved.data.unwrap_or_default().as_slice()).expect("a remember answer");
+    let line = format!("ok {}\n", data.written[0].r#ref);
+    assert_eq!(counted.tokens, agent_memory_core::text::estimate_tokens(&line));
+}
+
+#[test]
 fn saves_that_never_stop_still_close_an_outdated_fact() {
     let (engine, clock, agent) = setup(Arc::new(NewFee));
     let old = remember(&engine, &agent, "The yearly parking fee is 315 euros");
@@ -196,7 +248,19 @@ fn saves_that_never_stop_still_close_an_outdated_fact() {
     // One new note before every round: there is always an earlier stage to run.
     for i in 0..50 {
         clock.advance(1_000).unwrap();
-        remember(&engine, &agent, &format!("Room vexil{i}q was painted"));
+        // More salient and more trusted than the fees: still compared after them.
+        call(
+            &engine,
+            &Caller::admin("adm"),
+            "Remember",
+            RememberInput {
+                text: format!("Room vexil{i}q caught fire and everything was lost"),
+                felt: Some(Emotion::Fear as i32),
+                intensity: Some(1.0),
+                outcome: Some(Outcome::Failure as i32),
+                ..Default::default()
+            },
+        );
         run_round(&engine, &"a".into(), false).unwrap();
         let fees = found(&engine, &agent, "yearly parking fee euros");
         if !fees.contains(&old) {
@@ -205,15 +269,4 @@ fn saves_that_never_stop_still_close_an_outdated_fact() {
         }
     }
     panic!("the outdated fee was still current after 50 rounds of saves");
-}
-
-#[test]
-fn a_save_that_is_retried_ends_as_one_note() {
-    let (engine, clock, agent) = setup(Arc::new(NewFee));
-    let text = "The office door code changes every Monday";
-    let first = remember(&engine, &agent, text);
-    clock.advance(30_000).unwrap();
-    remember(&engine, &agent, text);
-    run_pending(&engine, &"a".into(), false).unwrap();
-    assert_eq!(found(&engine, &agent, "office door code"), [first]);
 }

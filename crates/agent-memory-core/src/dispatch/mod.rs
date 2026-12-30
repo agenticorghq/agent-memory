@@ -330,12 +330,10 @@ fn run(
             if crate::runtime::backpressure::backlog(&depth, &engine.cfg.backpressure) {
                 meta_out.warnings.push("pipeline_backlog".into());
             }
-            if depth.pending_memories > 0 && SAYS_INDEXING.contains(&ctx.spec.name) {
+            // `recall` and `about` add the line themselves: their data carries the text too.
+            if ctx.spec.name == "Remember" {
                 if let Some(text) = out.text.as_mut() {
-                    // Every job not dead, leased or waiting for a retry included.
-                    if store.read()?.has_claimable_jobs(&crate::pipeline::INDEX_KINDS, i64::MAX)? {
-                        text.push_str(INDEXING);
-                    }
+                    text.push_str(indexing_line(&ctx)?);
                 }
             }
             if out.revision.is_none() {
@@ -354,10 +352,21 @@ fn run(
     Ok(out)
 }
 
-/// The operations whose answer says that the newest memories are not fully indexed yet: a save, and the
-/// reads that would otherwise look as if they had missed it.
-const SAYS_INDEXING: &[&str] = &["Remember", "Recall", "About"];
-const INDEXING: &str = "indexing: the newest memories are found by their words, not yet fully by meaning or subject\n";
+/// The line that ends the text answer of a save, and of the reads that would otherwise look as if they
+/// had missed it, while the newest memories are not fully indexed. Empty otherwise, and for other renders.
+pub(crate) fn indexing_line(ctx: &Ctx) -> Result<&'static str, ApiError> {
+    if !ctx.render_text() {
+        return Ok("");
+    }
+    let Some((_, store)) = &ctx.store else { return Ok("") };
+    // Every job not dead, leased or waiting for a retry included.
+    let indexing = store.pending_memories()? > 0 && store.read()?.has_claimable_jobs(&crate::pipeline::INDEX_KINDS, i64::MAX)?;
+    Ok(if indexing {
+        "indexing: the newest memories are found by their words, not yet fully by meaning or subject\n"
+    } else {
+        ""
+    })
+}
 
 /// The operations that spend the agent's write budget (ingestion §3.5: agent writes, per session,
 /// host capture); reads, admin and credential operations never do.
