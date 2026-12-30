@@ -168,7 +168,7 @@ extractor = "curator"        # Distills captured episodes & hook transcripts asy
 ```
 
 What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): `0.4` to `1.1 s` of processor
-time for a short talk, about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls), and about `0.9 s` to load the curator after an idle unload (peak ~`709 MiB` while learning), on one thread that lets other programs go first (Linux). The log has a line for
+time for a short talk, about `4 s` for a long agent turn with tool calls (up to ~`14 s` for a long report without tool calls), and about `0.9 s` to load the curator after an idle unload (peak ~`466 MiB` while learning with both answer checks loaded), on one thread that lets other programs go first (Linux). The log has a line for
 each pass, with the bank, the number of conversations and the time.
 Set `extractor = "none"` to have none of it. Conversations captured meanwhile are never learned from, also not later.
 

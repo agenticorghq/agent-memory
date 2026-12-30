@@ -1,6 +1,6 @@
 # Agent Memory v1 — Release Notes (Draft)
 
-> **Draft:** Covers everything merged on `main` since `v2.2.0-alpha.5` (through `c3bb49c`). More changes are expected before the v1 tag; sections marked *Pending* are placeholders for work still in progress and are **not** in `main` yet.
+> **Draft:** Covers everything merged on `main` since `v2.2.0-alpha.5` (through `a6a340f`). One item marked *Pending* below is still in progress and is **not** in `main` yet.
 
 This release is the first non-alpha version of `agent-memory`. Everything runs locally on CPU with Apache-2.0-compatible code, models, and built-in data.
 
@@ -10,7 +10,7 @@ This release is the first non-alpha version of `agent-memory`. Everything runs l
 
 *Leave room here as remaining work lands on `main`; the item below is not included yet.*
 
-- **[Pending] Indirect fact changes:** closing an older fact when a change is told indirectly in other words, and fixing repeated-event over-closure (model retraining in progress; numbers to follow).
+- **[Pending] Partial updates to lists and multi-part memories:** When only part of a list ends (for example, removing one recipient or attendee from a multi-person list), the engine currently closes the whole memory and drops the still-true entries from current memories (they remain in history). The v1 release waits for this fix.
 
 ---
 
@@ -24,6 +24,22 @@ Previously, callers reading plain text over the CLI or MCP received a list of me
 - **No more length-based guesses when the verifier is unavailable:** A query without a question mark is no longer treated as a keyword query when the verifier is busy, unloaded, or out of time. It now returns the closest memories marked `NOT CHECKED` (`answer_unchecked`) and wakes an idle verifier. In a test with 8 concurrent clients and 1,584 unmarked questions, unchecked `answerable` replies dropped from `211` to `0`, and false `no memory matches` on present memories dropped from `26` to `0`.
 - **Keyword queries no longer hide better matches behind a conflict:** When a keyword query touches a known conflict, Recall now reports `conflict` only if no other matching memory shares more query words than the conflicting pair, and still includes the other matching memories as related.
 - **Line-separator hygiene:** Unicode line separators (`U+2028`, `U+2029`) can no longer start a new line in rendered memory text.
+
+### A question that was asked before is no longer its own answer
+
+Previously, when conversations were captured, last week's stored question was the closest text to the same question asked again, so the verifier nearly always treated the old question as its own answer — even when the assistant had replied `"I don't know"`.
+
+- **Recognizes repeated questions and reads the reply instead:** A stored message that only asks what the query asks (at most two new content words and at most 200 bytes longer; classified by the verifier using its existing training) is no longer treated as an answer on its own. Instead, Recall reads it together with the assistant's reply (skipping replies that say it is not known, detected by the verifier without phrase lists across English, Spanish, Portuguese, German, and French) and the start of what the user wrote next (if that adds support). If neither answers, the message is skipped. Requires no new model and no data migration, and works on already-stored conversations.
+- **Measured gains (`verifier-v5-multilingual` + `verifier-deep-v1`):**
+  - On `123` unanswerable questions asked again word-for-word: wrong answers dropped from `121` to **`28`** (no reply), `120` to **`34`** (after an `"I don't know"` reply), and `120` to **`62`** (after `"I don't know"` followed by the user talking about something else).
+  - On `92` unanswerable search-word queries asked again: `92` → **`51`** (no reply), `92` → **`72`** (after `"I don't know"`), and `92` → `92` (user talks on).
+  - On an 8-language evaluation set written for this change (non-blind): wrong answers on no-reply or `"I don't know"` exchanges dropped from `105` to **`35 of 108`**, user-talks-on exchanges from `72` to **`29 of 74`**, and repeated search words from `5` to **`0 of 5`**.
+  - On older tests where nobody asks the same question twice (`1,936` older persona checks, blind sets 4–5, and the 3-year benchmark), results are unchanged.
+- **Prices and trade-offs:**
+  - **Known facts asked again are declined more often:** When a known fact's question was asked again word-for-word with no reply, `0 of 124` were declined before (because the repeated question made everything count as answered); now **`21 of 124`** are declined (still fewer than `32 of 124` for never-asked questions), and **`26 of 78`** for search words (from `0 of 78`). When only the reply had the answer, `0 of 124` questions and `0 of 78` search words are declined.
+  - **Question-shaped facts and short notes can be hidden:** On the 8-language set, statements phrased with a question tag or yes/no form (`"The heating is on, yes?"`) are now declined **`5 of 18`** times (from `0 of 18`), self-answered questions (`"Where is the spare key? Under the planter!"`) **`2 of 7`** (from `0 of 7`), and bare keyword notes that only repeat the search words (`"heated pool"` for `"Is the pool heated?"`) **`4 of 4`** (from `0 of 4`). Replies expressing doubt or `"no"` rose slightly (`4` vs `2 of 132`), as did short replies followed by a topic switch (`3` vs `0 of 256`).
+  - **Extra latency and verifier passes:** Recall takes **`5–10 ms`** longer when a repeated question had a reply (`15–20 ms` p50 vs `10–16 ms`), **`3 ms`** longer for search words (`5–6 ms`), and `19 ms` (vs `13 ms`) if asked ten times unanswered. Because a repeated question can require up to **4 sequential verifier passes** before the second reading, `NOT CHECKED` is more likely on a busy server.
+  - **What is still missed:** About a third of `"I don't know"` replies are still missed (`35 of 108`, especially ones that repeat the question, explain at length, or use other languages), deferring replies (`"Let me look that up"`) still answer `9 of 11`, continuing talks hide only about half of unanswered questions and `0 of 10` search words, requests (`"tell me when..."`) and questions with more than two new words are untouched, and `verify_on_read = false` is unaffected.
 
 ### Permanent delete now covers stored conversations and works over MCP
 
@@ -50,6 +66,22 @@ Previously, two plain statements with different values (`"The server is in Oslo"
 - **Combined verifier + curator rule:** When the verifier is at least 90% sure two non-event facts disagree and both come from the same speaker (or no known speaker), the local curator is asked whether the older fact is over. If the curator finds it likelier than not (`> 50%`), the older fact's `valid_to` is closed (it stays available for `as_of` historical queries). What another known person said, less-trusted sources, and events are not closed by this rule.
 - **Measured impact (non-blind labelled sets with curator):** `44 of 64` same-sentence value changes now close (up from `0 of 64`), other outdated memories closed rose from `93` to `95 of 134`, and true memories still current stayed `849 of 858`. Trade-offs: disputes between two named sources kept as conflicts went from `71` to `68 of 80` (3 more close one side, still kept in history) and wrongly linked/closed pairs went from `49` to `52`. Over one year in the multi-year test, changed facts keeping an old value dropped from `82` to `73 of 114` and clean answers rose from `179` (`64%`) to `186 of 279` (`67%`).
 - **Scoped curator cost on `remember`:** Agent-saved facts are now sent to the curator only when the verifier is sure they disagree with another fact (unless `[curator] check_saved_facts = true` is set), taking about `0.3 s` CPU per check (plus ~`0.9 s` if the curator has to load).
+
+### Facts that change a second time close old values, and repeated events stay
+
+Previously, when a fact changed more than once (`"moved to Oslo"`, then `"moved to Turin"`) or changed indirectly in other words, the curator's adapter often left the older value open — and on Memora it also closed repeated events like daily coffees or walks (`"I spent $5 on coffee this morning"` ended by the next morning's coffee).
+
+- **Retrained built-in curator adapter:** Trained on additional examples of second changes, temporary (`"until Friday"`) statements, repeated events (meals, purchases, runs, visits, outages, deploys), and plain-to-plain value changes. No engine change and no new external model archive are required.
+- **Measured gains (comparing the new adapter against the prior adapter on `main`):**
+  - Held-out invented texts (curator alone, >=90% confidence, non-blind): second changes closed **`147 of 185`** (from `93`), indirect changes in other words **`52 of 86`** (from `42`), corrected events **`23 of 27`** (from `10`), false closures of repeated events **`0 of 496`** (down from `58`), and false closures next to second changes **`1 of 574`** (down from `8`). With verifier + curator on `96` event pairs, **`3`** close (down from `11`; all `3` are closed by the verifier alone).
+  - Memora (first 2 people, `content_writer` and `creative_designer`): meals and coffees wrongly ended by the next one dropped from `11` to **`1 of 38`**, and daily steps from `1` to **`0 of 14`** (on 2 additional people, `academic_researcher` and `business_executive`, **`0 of 42`** such events are wrongly ended). Outdated facts closed rose from `15` to **`23 of 48`**, default recall rose from `66%` to **`70%`** (sum questions such as `"how much did I spend on coffee?"` rose from `54%` to **`73%`**), outdated facts staying away or paired with the update rose from `75%` to **`79%`**, and total held rose from `87%` to **`89%`**.
+  - Labelled notes (`consolidation_quality`): plain-to-plain changes closed rose from `46` to **`57 of 64`**, and disputes kept as conflicts rose from `69` to **`70 of 80`**.
+  - Simulated year (`years`): right answers rose from `207` to **`211 of 279` (`76%`)**, right answers with an outdated value beside them fell from `52` to **`47`**, changed facts keeping an old value fell from `51` to **`47 of 114`** (indirect changes from `31` to **`25 of 84`**), and historical `as_of` answers rose from `48` to **`51 of 60`**.
+  - To-dos completed in passing: **`10 of 18`** close (from `8`), with `0 of 936` unrelated pairs and `0 of 216` likes closed.
+- **Prices and trade-offs:**
+  - **Lists that are over in part end as a whole (pending fix before v1):** On Memora's `"documents written together"` questions, default recall dropped from **`68%` to `62%`** and total held in memory dropped from **`98%` to `81%`**. The new adapter closed `6` lists of recipients, attendees, or stakeholders when only one entry was removed (vs `1` with the old adapter), losing the still-true entries from current memories (they remain in history).
+  - **Agent-saved plain same-sentence changes close less often:** In the simulated year, plain same-sentence updates saved directly by the agent closed **`4 of 14`** (down from `7 of 14` with the old adapter; total same-sentence last changes keeping an old value rose from `18` to `20 of 27`).
+  - **Small regressions on older sets and true-fact retention:** On the 6 older `conversation_learning` sets, other true facts still current dipped from `168` to **`165 of 174`** (`43` vs `42 of 64` outdated closed). In the simulated year, true facts wrongly closed rose from `1` to **`2 of 338`** (including a second role for the same person), settled/active disputes answered rightly dropped from `10` to **`8 of 12`**, and answers returning only an outdated or disputed value moved from `3` to `4`. Occasional unrelated sentences can still close a memory because no rule checks topic overlap when the curator is >=95% confident, and nearly half of to-dos finished in passing (`8 of 18`) still stay open.
 
 ### Fewer false conflicts between different people and repeated events
 
@@ -141,6 +173,17 @@ All CPU and latency numbers below were measured on 4-core x86-64 Xeon (AVX-512, 
   - Unseen long pasted mails and reports: **`104 of 172`** quoted sentences recognized (`48 of 172` before); documentation sentences falsely rejected as quotes dropped from `17 of 290` to **`2 of 290`**.
 - **Limits:** Long reports without tool calls still take ~`14.2 s` (`14.7 s` before). Roughly two-fifths of a long pasted quote can still be taken for the speaker's own words, and roughly a quarter of own words next to a long quote can be mistaken for a quote.
 
+### Server with the answer check uses ~228 MiB less RAM
+
+- **Compact multilingual verifier word list:** `verifier-v5-multilingual`'s 250,000-piece vocabulary was previously stored by the tokenizer library as a tree with a hash table per node (`~230 MiB` RAM for a `17 MB` file). Storing the same tree in three flat arrays takes about **`13 MiB`** with identical tokenization.
+- **Measured:**
+  - Server with both answer checks right after start: `372 MiB` → **`144 MiB`**.
+  - `179` agents used sequentially (3 memories + 1 recall each): `670 MiB` → **`417 MiB`**.
+  - First month of the multi-year test after all questions: `386 MiB` → **`157 MiB`**.
+  - Peak server RAM while learning with the curator loaded: `719 MiB` → **`466 MiB`**.
+  - Server startup and post-idle verifier reload CPU: `~1.1 s` → **`0.7 s`**, with unchanged recall latency (`22 / 26 ms` p50/p95) and identical answers (verified bit-for-bit across `33,786` text pairs and `3,000` synthetic vocabularies).
+- **Limits:** Applies to the multilingual unigram word list; other vocabularies (the English verifier, the embedder at `~28 MiB`, and the curator while loaded) continue to use the standard tokenizer library. Each open agent still holds `~1.5 MiB` for its two SQLite connections (up to `256` open, closed after `10` quiet minutes).
+
 ---
 
 ## Updating
@@ -169,8 +212,8 @@ Follow [Section 5 of the deployment guide](deployment-guide.md#5-updating-and-go
 
 ## Current limitations (what it still can't do)
 
-- **Repeated, indirect, and temporary fact changes:** In the simulated year, `49 of 114` changed facts still keep an older value as current (down from `73`, and `214 of 264` after three years before the later-wins rule). Facts told indirectly in other words or changes that hold only for a while remain open, and a task moving to another person is closed less often (`21 of 112` multilingual, `39 of 112` English).
-- **Unanswerable questions, declined preferences, and repeated questions:** With `verifier-v5-multilingual` + `verifier-deep-v1`, `33`, `12`, and `41` of `128` unanswerable questions still get an answer on the fourth, fifth, and sixth blind sets, and `25`, `17`, and `21` of `208` known ones are declined (on the sixth set: `11 of 120` known preferences declined, `41 of 60` unanswerable preferences answered, and `5 of 30` disagreements shown). In the multi-year test, `24 of 60` never-told questions still return memories. In addition, a previously asked question stored in a captured conversation is nearly always taken by the verifier as its own answer when asked again.
+- **Repeated, indirect, partial, and temporary fact changes:** In the simulated year, `47 of 114` changed facts still keep an older value as current (`20 of 27` when the last change used the same sentence with another value, `25 of 84` when told in other words). Lists that are over in part still end as a whole (pending fix before v1), temporary changes remain open, agent-saved same-sentence updates close less often (`4 of 14`), a task moving to another person is closed less often (`21 of 112` multilingual, `39 of 112` English), and nearly half of to-dos finished in passing stay open.
+- **Unanswerable questions, declined preferences, and repeated questions:** With `verifier-v5-multilingual` + `verifier-deep-v1`, `33`, `12`, and `41` of `128` unanswerable questions still get an answer on the fourth, fifth, and sixth blind sets, and `25`, `17`, and `21` of `208` known ones are declined (on the sixth set: `11 of 120` known preferences declined, `41 of 60` unanswerable preferences answered, and `5 of 30` disagreements shown). In the multi-year test, `24 of 60` never-told questions still return memories. For previously asked questions, about a third of `"I don't know"` replies (`35 of 108`), most deferring replies (`9 of 11`), roughly half of continuing talks (`62 of 123`), and all continuing search-word talks still return an answer, while some question-shaped facts (`5 of 18`) and bare keyword notes (`4 of 4`) can be declined.
 - **Multi-session and summary recall under default budgets:** On BEAM (12 chats, 240 questions), default recall (`k=20`, `1,000` tokens, answer check on) returns `45%` of needed exchanges vs `75%` for `100` memories / `4,000` tokens (unchecked) and `79%` held in memory, with the largest gaps on multi-session questions (`29%`, `50%` declined) and summaries (`4%`, `46%` declined). Callers asking for summaries or broad lists should pass `k > 50`.
 - **Background learning gaps:** Bare orders to agents pasted without attribution are still kept as user facts (never rules); short notices of something that changed (`"My shoulder doesn't hurt any more"`) are missed slightly more often after the `"keep"` refit; to-dos stay current until someone says they are done.
 - **Remaining false links and clutter over years:** False links between similar facts about different people are much lower (`3` in new multi-person banks, down from `11`), but duplicate current memories and conflict pairs still accumulate over three years in the benchmark.
