@@ -17,9 +17,9 @@ pub(crate) const STATES: usize = 3;
 /// The thin side of the matrices of an [`Addition`].
 const RANK: usize = 16;
 
-/// Little-endian BF16. For every matrix of every layer, in the order in which the layers read them,
-/// `[inputs, RANK]` and `[RANK, outputs]`. Then `[unrelated, same, replaces, conflicts]`, each with a weight for
-/// every value of the states of `(later, earlier)`, and a bias.
+/// Little-endian BF16. First what is added to the vector of every token that both texts have. Then for every matrix of
+/// every layer, in the order in which the layers read them, `[inputs, RANK]` and `[RANK, outputs]`. Last
+/// `[unrelated, same, replaces, conflicts]`, each with a weight for every value of the states of `(later, earlier)`, and a bias.
 const TRAINED: [(&Manifest, &[u8]); 2] = [
     (&VERIFIER_V5_MULTILINGUAL, include_bytes!("relation_verifier_v5_multilingual.bin")),
     (&VERIFIER_V5, include_bytes!("relation_verifier_v5.bin")),
@@ -44,6 +44,12 @@ impl Addition {
         self.0 = rest;
         let value = |b: &[u8; 2]| f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16);
         Ok(own.as_chunks::<2>().0.iter().map(value).collect())
+    }
+
+    /// What tells the verifier which words both texts have. Without it two names of the same kind look much
+    /// alike to it.
+    pub(crate) fn shared(&mut self, hidden: usize) -> Result<Vec<f32>, EmbedError> {
+        self.next(hidden)
     }
 
     /// Adds the product of the next two thin matrices to `weight`, which has a row of `inputs` per output.
@@ -114,6 +120,7 @@ mod tests {
         for (m, _) in TRAINED {
             let pinned = m.files.iter().find(|f| f.name == WEIGHTS).unwrap();
             let mut addition = Addition::of(&blake3::Hash::from_hex(pinned.blake3).unwrap()).unwrap_or_else(|| panic!("{}", m.model));
+            assert_eq!(addition.shared(hidden).unwrap().len(), hidden);
             for _ in 0..6 {
                 let qkv = [(hidden, heads); 3];
                 for (inputs, outputs) in qkv.into_iter().chain([(heads, hidden), (hidden, inner), (inner, hidden)]) {

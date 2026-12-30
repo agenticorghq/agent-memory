@@ -94,12 +94,14 @@ pub(crate) fn voices(txn: &dyn ReadTxn, episode: EpisodeRid, messages: &[Episode
     Ok(out)
 }
 
-/// What the curator reads, whole and in sentences, and the turns it holds.
+/// What the curator reads, whole and in sentences, and the turns it holds. What a tool was given and what it gave
+/// back is nothing that anybody said.
 pub(crate) fn format_transcript(messages: &[EpisodeMessage], voices: &Voices) -> (String, Vec<Turn>, Vec<Sentence>) {
     let mut out = String::new();
     let (mut turns, mut said) = (vec![], vec![]);
     for m in messages {
-        if m.injected || m.role == "tool" || m.source == crate::model::enums::Trust::External {
+        let tool = m.role == "tool" || m.is_tool_call();
+        if m.injected || tool || m.source == crate::model::enums::Trust::External {
             continue;
         }
         let clean = sanitize(&redact(&m.text).text);

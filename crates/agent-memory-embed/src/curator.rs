@@ -281,10 +281,8 @@ impl LocalSlmCurator {
     /// What "quoted" is fitted on, for each sentence that a speaker says in a row: the state after the
     /// sentence and the mean over it, then both for the sentence before and the one after, or zeros.
     pub fn stretch_states(&self, speaker: &str, sentences: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
-        let nothing = vec![0.0; 2 * self.model.config().hidden_size];
         let ids = sentences.iter().map(|text| self.line(text)).collect::<Result<Vec<_>, _>>()?;
-        // One row of zeros before the first and after the last.
-        let mut rows = vec![nothing.clone()];
+        let mut rows = Vec::with_capacity(ids.len());
         let start = self.heard(speaker)?;
         let mut kv = start.clone();
         for pass in passes(&ids) {
@@ -298,8 +296,7 @@ impl LocalSlmCurator {
             }];
             rows.extend(self.states(&mut part, &ids[pass])?);
         }
-        rows.push(nothing);
-        Ok(rows.windows(3).map(|r| [&r[1][..], &r[0], &r[2]].concat()).collect())
+        Ok(with_neighbours(&rows))
     }
 
     fn line(&self, text: &str) -> Result<Vec<u32>, EmbedError> {
@@ -495,17 +492,37 @@ impl MemoryCurator for LocalSlmCurator {
         let read = || -> Result<Vec<Reading>, EmbedError> {
             let states = self.sentence_states(said)?;
             let mut readings: Vec<Reading> = states.iter().map(|s| readout.sentence(s)).collect();
-            // Whose words they are only matters for what may end up in a memory: up to the last sentence that is
-            // kept, which the one after it helps to judge.
-            let Some(last) = readings.iter().rposition(|r| r.keep) else {
-                return Ok(readings);
-            };
-            let heard = &said[..said.len().min(last + 2)];
-            let mut rest = readings.iter_mut();
-            for stretch in heard.chunk_by(|a, b| a.speaker == b.speaker) {
-                let texts: Vec<&str> = stretch.iter().map(|s| s.text).collect();
-                for (state, reading) in self.stretch_states(stretch[0].speaker, &texts)?.iter().zip(&mut rest) {
-                    reading.quoted = readout.quoted(state);
+            // Whose words they are only matters for what may end up in a memory: a sentence that is kept, or one that
+            // a later one leans on.
+            let leaning = readings.iter().rposition(|r| r.keep && r.leans).unwrap_or(0);
+            let mut start = 0;
+            for stretch in said.chunk_by(|a, b| a.speaker == b.speaker) {
+                let range = start..start + stretch.len();
+                start = range.end;
+                let alone = with_neighbours(&states[range.clone()]);
+                let matters = |i: &usize| readings[range.start + i].keep || range.start + i < leaning;
+                let Some(end) = (0..stretch.len()).rfind(matters) else { continue };
+                let doubtful: Vec<usize> = (0..=end).filter(|i| matters(i) && readout.may_be_quoted(&alone[*i])).collect();
+                // Reading a sentence in its place costs as much as reading it alone, so only what is near a doubtful
+                // one is read again.
+                for near in doubtful.chunk_by(|a, b| b - a <= readout::NEAR) {
+                    let (first, last) = (near[0], near[near.len() - 1]);
+                    let from = first.saturating_sub(readout::NEAR);
+                    let mut judge = |last: usize| -> Result<bool, EmbedError> {
+                        // The one after it helps to judge.
+                        let to = stretch.len().min(last + 2);
+                        let texts: Vec<&str> = stretch[from..to].iter().map(|s| s.text).collect();
+                        let placed = self.stretch_states(stretch[0].speaker, &texts)?;
+                        for i in first..=last {
+                            readings[range.start + i].quoted = readout.quoted(&placed[i - from]);
+                        }
+                        Ok(readings[range.start + last].quoted)
+                    };
+                    // In the middle of a long quote nothing looks like one, so the rest is read as well.
+                    if judge(last)? && last < end {
+                        judge(end)?;
+                        break;
+                    }
                 }
             }
             Ok(readings)
@@ -525,6 +542,15 @@ impl MemoryCurator for LocalSlmCurator {
     fn choose(&self, observation: &str, existing: &[ExistingMemoryView], until: Instant) -> Result<Option<Choice>, String> {
         self.first_choice(observation, existing, until).map_err(|e| e.to_string())
     }
+}
+
+/// Each state of a stretch, followed by the one before it and the one after it, or zeros.
+pub fn with_neighbours(states: &[Vec<f32>]) -> Vec<Vec<f32>> {
+    let nothing = vec![0.0; states.first().map_or(0, Vec::len)];
+    let at = |i: Option<usize>| i.and_then(|i| states.get(i)).unwrap_or(&nothing);
+    (0..states.len())
+        .map(|i| [&states[i][..], at(i.checked_sub(1)), at(Some(i + 1))].concat())
+        .collect()
 }
 
 /// Returns true as soon as `s` contains a balanced top-level `{ ... }` JSON object.

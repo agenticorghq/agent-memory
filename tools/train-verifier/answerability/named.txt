@@ -1,0 +1,186 @@
+# The same thing said about people, projects, servers and customers that only have a name. It answers for the one that is named and for no other.
+# First the names of each kind, then blocks of `kind`, the values {V} in English, Spanish and Portuguese, and per language statements | questions.
+person | Abena; Achim; Agnieszka; Aino; Alessia; Amadou; Amparo; Anders; Anouk; Antje; Ariadna; Arvid; Asha; Aurelio; Aylin; Azra; Baptiste; Bashir; Bea; Benedetta; Birgit; Bogdan; Branka; Brigid; Bruna; Caio; Candela; Carsten; Catriona; Celeste; Chidi; Ciara; Clément; Conchita; Cosmin; Dalia; Danilo; Dario; Davor; Delphine; Dieter; Dilan; Dolores; Dorota; Eamon; Edda; Efua; Eleni; Elif; Eliseo; Elke; Emre; Enzo; Esme; Eun-ji; Fabrizio; Faisal; Fatou; Femi; Fiona; Florian; Frida; Gaspar; Gemma; Gianni; Gisela; Grete; Guillermo; Gunnar; Habiba; Hamish; Heike; Helmut; Hiroshi; Ilaria; Ilse; Imani; Inga; Iñaki; Irina; Isidro; Itziar; Jamal; Janneke; Jarek; Jelena; Jovan; Judit; Kaisa; Karim; Kateryna; Keiko; Kerstin; Khalid; Klaus; Laszlo; Leandro; Leocadia; Liesl; Ligia; Lorcan; Lourdes; Ludmila; Maarten; Magda; Maite; Malik; Manon; Marisol; Matteo; Maud; Milos; Mina; Moira; Monika; Nahuel; Naoko; Neha; Niamh; Nikos; Nuria; Odile; Olivier; Orla; Osvaldo; Pascal; Paz; Pernille; Pilar; Rahel; Raimundo; Ramón; Ravi; Reinhard; Remedios; Ronja; Ruben; Sakura; Salma; Samir; Saoirse; Selim; Sibusiso; Silke; Siobhan; Stavros; Svetlana; Tamsin; Tariq; Tereza; Tjark; Torsten; Ulrike; Vasco; Vera; Vesna; Wilhelmina; Wren; Xiomara; Yasmin; Yolanda; Zainab; Zelda; Zoltan
+project | Abacus; Amberline; Anvil; Artichoke; Atoll; Aurora; Badger; Barnacle; Basalt; Beacon; Birdsong; Bluebell; Bonfire; Brightwater; Buttercup; Canopy; Cardamom; Cascade; Chestnut; Clockwork; Cobblestone; Copperhead; Coriander; Cormorant; Crossbow; Dandelion; Delta; Dovetail; Dragonfly; Eiderdown; Elderberry; Ember; Everglade; Fathom; Fennel; Ferryman; Firefly; Flint; Foxglove; Gazelle; Ginger; Glacier; Goldfinch; Halyard; Harpoon; Hedgehog; Heron; Honeycomb; Ibis; Icicle; Ironwood; Jackdaw; Jigsaw; Kingpin; Labyrinth; Lighthouse; Lodestar; Longbow; Mandrake; Marigold; Marmalade; Metronome; Monsoon; Moonstone; Mulberry; Nightjar; Northstar; Nutmeg; Oatmeal; Osprey; Oxbow; Paprika; Parasol; Periscope; Pinwheel; Porcupine; Quicksilver; Quill; Raccoon; Redwood; Riptide; Rosehip; Rucksack; Sandpiper; Sapphire; Semaphore; Silverfish; Skylark; Snowdrop; Starling; Sundew; Tamarind; Tangerine; Teapot; Thunderbird; Toadstool; Turnstile; Undertow; Vanguard; Walnut; Waterwheel; Whirligig; Windmill; Woodpecker
+host | aldebaran; altair; antares; argon; azalea; bamberg; bismarck; boron; calypso; castor; cedar; cobalt; coyote; db-01; db-02; db-03; deneb; dogwood; edge-4; edge-7; elk; euler; europa; fermi; galileo; ganymede; gibbon; gw-east; gw-west; hopper; iridium; jaguar; krypton; laurel; lemur; lovelace; maple; mars; mercury; mimosa; moose; neon; neptune; node-11; node-12; node-19; noether; oberon; ocelot; osmium; otter; panther; pascal; phobos; planck; pollux; proxima; puma; radon; rhea; rigel; sequoia; sirius; spruce; tapir; tern; tethys; titan; triton; turing; umbriel; vega; walrus; web-01; web-02; web-05; wombat; xenon; yucca; zinc
+firm | Abbott Glass; Aldgate Records; Ambrose Tea; Arkwright Tools; Ashdown Farms; Ashdown Motors; Bancroft Legal; Beaumont Optics; Blackwell Foods; Blackwell Shipping; Brackley Toys; Cadogan Books; Calloway Paints; Carrow Cycles; Castellan Security; Chilton Pumps; Coldbrook Mills; Cresswell Dental; Danbury Lighting; Delamere Pharma; Denholm Steel; Eastgate Dental; Eastgate Pharmacy; Farrow Plastics; Fenwick Ceramics; Garside Timber; Gresham Travel; Halden Yachts; Hartwell Wines; Haverstock Media; Hexham Wool; Kingsley Ballet; Langdale Outdoor; Linden Kindergartens; Lockhart Cables; Marlowe Theatres; Mayfield Garden; Mayfield Juices; Millbrook Paper; Norwood Lifts; Pemberton Clocks; Pinehurst Golf; Quayside Fish; Radley Museums; Ravenscar Cement; Rosewood Hotels; Sefton Radio; Shelby Trucks; Silverdale Cheese; Stanhope Brewery; Tarrant Bridges; Underhill Coffee; Verity Labs; Wakefield Trains; Westbourne Laundry; Whitlow Seeds; Winslow Hospitals; Yardley Soaps
+
+person
+V | a silver hatchback = un utilitario plateado = um carro compacto prateado; an old van = una furgoneta vieja = uma carrinha velha; an electric scooter = un patinete eléctrico = uma trotinete elétrica; a red pickup = una camioneta roja = uma picape vermelha
+en | {X} drives {V}.; {X} comes to work with {V}. | What does {X} drive?; How does {X} get to work?
+es | {X} conduce {V}.; {X} viene al trabajo con {V}. | ¿Qué conduce {X}?; ¿Cómo viene {X} al trabajo?
+pt | {X} conduz {V}.; {X} vem para o trabalho com {V}. | O que {X} conduz?; Como {X} vem para o trabalho?
+
+person
+V | size 38 = la talla 38 = o tamanho 38; size 41 = la talla 41 = o tamanho 41; size 44 = la talla 44 = o tamanho 44; size 46 = la talla 46 = o tamanho 46
+en | {X} takes {V} in safety boots.; For safety boots {X} needs {V}. | What size of boots does {X} need?; Which boot size do I order for {X}?
+es | {X} usa {V} de botas de seguridad.; En botas de seguridad, {X} necesita {V}. | ¿Qué talla de botas necesita {X}?; ¿Qué número de botas pido para {X}?
+pt | {X} usa {V} de botas de segurança.; Nas botas de segurança, {X} precisa de {V}. | Que tamanho de botas {X} precisa?; Que número de botas peço para {X}?
+
+person
+V | Polish and German = polaco y alemán = polonês e alemão; Arabic = árabe = árabe; Greek and French = griego y francés = grego e francês; Korean = coreano = coreano
+en | {X} speaks {V}.; {X} grew up with {V}. | Which languages does {X} speak?; What does {X} speak besides English?
+es | {X} habla {V}.; {X} creció hablando {V}. | ¿Qué idiomas habla {X}?; ¿Qué habla {X} además de inglés?
+pt | {X} fala {V}.; {X} cresceu falando {V}. | Que línguas {X} fala?; O que {X} fala além de inglês?
+
+person
+V | chess = ajedrez = xadrez; volleyball = voleibol = voleibol; rowing = remo = remo; table tennis = tenis de mesa = tênis de mesa; judo = judo = judô
+en | {X} does {V} on Thursday evenings.; On Thursday evenings {X} is at {V}. | What does {X} do on Thursday evenings?; Which sport does {X} do?
+es | {X} practica {V} los jueves por la noche.; Los jueves por la noche {X} tiene {V}. | ¿Qué hace {X} los jueves por la noche?; ¿Qué deporte practica {X}?
+pt | {X} pratica {V} às quintas à noite.; Às quintas à noite {X} tem {V}. | O que {X} faz às quintas à noite?; Que desporto {X} pratica?
+
+person
+V | the mentor of the interns = quien guía a los becarios = quem orienta os estagiários; the fire warden = responsable de incendios = responsável por incêndios; the works council chair = quien preside el comité = quem preside a comissão
+en | {X} is {V}.; {X} was named {V}. | What is {X}'s extra role?; Which duty does {X} have besides the job?
+es | {X} es {V}.; Nombraron a {X}: es {V}. | ¿Qué función adicional tiene {X}?; ¿De qué se encarga {X} además de su trabajo?
+pt | {X} é {V}.; Nomearam {X}: é {V}. | Que função extra {X} tem?; Do que {X} cuida além do trabalho?
+
+person
+V | three weeks in August = tres semanas en agosto = três semanas em agosto; ten days at Easter = diez días en Semana Santa = dez dias na Páscoa; the week after New Year = la semana después de Año Nuevo = a semana depois do Ano Novo
+en | {X} is on leave for {V}.; {X} has booked {V} as holiday. | When is {X} on holiday?
+es | {X} está de vacaciones {V}.; {X} ha pedido {V} de vacaciones. | ¿Cuándo tiene vacaciones {X}?
+pt | {X} está de férias {V}.; {X} marcou {V} de férias. | Quando {X} não está?
+
+person
+V | a son = un hijo = um filho; twins = mellizos = gêmeos; four children = cuatro hijos = quatro filhos
+en | {X} has {V}.; {X} talked about having {V}. | Does {X} have children?; How many children does {X} have?
+es | {X} tiene {V}.; {X} contó que tiene {V}. | ¿Tiene hijos {X}?; ¿Cuántos hijos tiene {X}?
+pt | {X} tem {V}.; {X} contou que tem {V}. | {X} tem filhos?; Quantos filhos {X} tem?
+
+person
+V | by text message = por mensaje de texto = por mensagem de texto; by phone = por teléfono = por telefone; by e-mail = por correo = por e-mail; in the team chat = en el chat del equipo = no chat da equipe
+en | {X} answers fastest {V}.; It is best to reach {X} {V}. | How do I best reach {X}?; How should I contact {X}?
+es | {X} contesta más rápido {V}.; Lo mejor es contactar a {X} {V}. | ¿Cómo contacto mejor a {X}?; ¿Por dónde le escribo a {X}?
+pt | {X} responde mais rápido {V}.; O melhor é falar com {X} {V}. | Qual é a melhor forma de falar com {X}?; Como devo contactar {X}?
+
+person
+V | a badge with the number 118 = la tarjeta número 118 = o cartão número 118; badge 204 = la tarjeta 204 = o cartão 204; badge 377 = la tarjeta 377 = o cartão 377; badge 590 = la tarjeta 590 = o cartão 590
+en | {X} has {V}.; We gave {X} {V}. | What is the badge number of {X}?; Which badge does {X} have?
+es | {X} tiene {V}.; Le dimos a {X} {V}. | ¿Qué número de tarjeta tiene {X}?; ¿Cuál es la tarjeta de {X}?
+pt | {X} tem {V}.; Demos a {X} {V}. | Qual é o número do cartão de {X}?; Que cartão {X} tem?
+
+person
+V | from Ghana = de Ghana = de Gana; from the Azores = de las Azores = dos Açores; from Bavaria = de Baviera = da Baviera; from Chile = de Chile = do Chile; from Iceland = de Islandia = da Islândia
+en | {X} is originally {V}.; {X} comes {V}. | Where is {X} from?; Where did {X} grow up?
+es | {X} es {V}.; {X} viene {V}. | ¿De dónde es {X}?; ¿Dónde creció {X}?
+pt | {X} é {V}.; {X} vem {V}. | De onde é {X}?; Onde {X} cresceu?
+
+project
+V | the MIT licence = la licencia MIT = a licença MIT; Apache 2.0 = Apache 2.0 = Apache 2.0; the GPL = la GPL = a GPL; a closed licence = una licencia cerrada = uma licença fechada
+en | {X} is published under {V}.; The licence file of {X} says {V}. | Which licence does {X} have?; Under what terms is {X} published?
+es | {X} se publica con {V}.; El archivo de licencia de {X} dice {V}. | ¿Qué licencia tiene {X}?; ¿Con qué condiciones se publica {X}?
+pt | {X} é publicado com {V}.; O arquivo de licença de {X} diz {V}. | Que licença tem {X}?; Em que condições {X} é publicado?
+
+project
+V | two people = dos personas = duas pessoas; one reviewer = una persona = uma pessoa; the security group = el grupo de seguridad = o grupo de segurança; nobody = nadie = ninguém
+en | In {X}, {V} must approve a change.; A change to {X} is approved by {V}. | Who approves changes in {X}?; How many approvals does {X} need?
+es | En {X}, los cambios los aprueba {V}.; En {X}, quien aprueba un cambio: {V}. | ¿Quién aprueba los cambios en {X}?; ¿Cuántas aprobaciones hacen falta en {X}?
+pt | Em {X}, as mudanças são aprovadas por {V}.; Quem aprova uma mudança em {X}: {V}. | Quem aprova as mudanças em {X}?; Quantas aprovações {X} precisa?
+
+project
+V | in the wiki = en la wiki = na wiki; in the docs folder = en la carpeta docs = na pasta docs; on a shared drive = en una unidad compartida = num disco partilhado; in a notebook = en un cuaderno = num caderno
+en | The documentation of {X} is {V}.; You find how {X} works {V}. | Where is the documentation of {X}?; Where do I read how {X} works?
+es | La documentación de {X} está {V}.; Cómo funciona {X} se explica {V}. | ¿Dónde está la documentación de {X}?; ¿Dónde leo cómo funciona {X}?
+pt | A documentação de {X} está {V}.; Como {X} funciona está explicado {V}. | Onde está a documentação de {X}?; Onde leio como {X} funciona?
+
+project
+V | 4,000 users = 4000 usuarios = 4000 utilizadores; 120 users = 120 usuarios = 120 utilizadores; 31,000 users = 31 000 usuarios = 31 000 utilizadores; 900 users = 900 usuarios = 900 utilizadores
+en | {X} has {V}.; We counted {V} on {X}. | How many users does {X} have?; How big is the audience of {X}?
+es | {X} tiene {V}.; En {X} contamos {V}. | ¿Cuántos usuarios tiene {X}?; ¿Cuánta gente usa {X}?
+pt | {X} tem {V}.; Em {X} contámos {V}. | Quantos utilizadores {X} tem?; Quanta gente usa {X}?
+
+project
+V | paused = en pausa = em pausa; in beta = en beta = em beta; cancelled = cancelado = cancelado; live = en producción = em produção
+en | {X} is {V}.; Since last week {X} is {V}. | What is the state of {X}?; How far along is {X}?
+es | {X} está {V}.; Desde la semana pasada {X} está {V}. | ¿En qué estado está {X}?; ¿Cómo va {X}?
+pt | {X} está {V}.; Desde a semana passada {X} está {V}. | Em que estado está {X}?; Como vai {X}?
+
+project
+V | a fox = un zorro = uma raposa; a green leaf = una hoja verde = uma folha verde; three waves = tres olas = três ondas; a white triangle = un triángulo blanco = um triângulo branco
+en | The logo of {X} is {V}.; For {X} we drew {V} as the logo. | What does the logo of {X} show?; Which logo does {X} have?
+es | El logo de {X} es {V}.; Para {X} dibujamos {V} como logo. | ¿Qué muestra el logo de {X}?; ¿Qué logo tiene {X}?
+pt | O logo de {X} é {V}.; Para {X} desenhámos {V} como logo. | O que mostra o logo de {X}?; Que logo {X} tem?
+
+project
+V | the city council = el ayuntamiento = a câmara municipal; an EU grant = una ayuda europea = um apoio europeu; the parent company = la empresa matriz = a empresa-mãe; donations = donaciones = doações
+en | {X} is paid for by {V}.; The money for {X} comes from {V}. | Who pays for {X}?; Where does the money for {X} come from?
+es | {X} se paga con el dinero de {V}.; El dinero para {X} viene de {V}. | ¿Quién paga {X}?; ¿De dónde sale el dinero para {X}?
+pt | {X} é pago por {V}.; O dinheiro para {X} vem de {V}. | Quem paga {X}?; De onde vem o dinheiro para {X}?
+
+project
+V | snake_case = snake_case = snake_case; camelCase = camelCase = camelCase; kebab-case = kebab-case = kebab-case; capital letters = mayúsculas = maiúsculas
+en | File names in {X} are written in {V}.; {X} uses {V} for file names. | How are files named in {X}?; Which style do file names in {X} follow?
+es | En {X} los archivos se nombran en {V}.; {X} usa {V} para los nombres de archivo. | ¿Cómo se nombran los archivos en {X}?; ¿Qué estilo siguen los nombres de archivo en {X}?
+pt | Em {X} os arquivos têm nomes em {V}.; {X} usa {V} para os nomes de arquivo. | Como se dão nomes aos arquivos em {X}?; Que estilo seguem os nomes de arquivo em {X}?
+
+project
+V | every Monday at ten = los lunes a las diez = às segundas às dez; daily at 9:15 = a diario a las 9:15 = todos os dias às 9:15; on the first of the month = el primer día del mes = no primeiro dia do mês; every other Friday = un viernes sí y otro no = sexta sim, sexta não
+en | The team of {X} meets {V}.; The call about {X} is {V}. | When does the team of {X} meet?; When is the call about {X}?
+es | El equipo de {X} se reúne {V}.; La llamada sobre {X} es {V}. | ¿Cuándo se reúne el equipo de {X}?; ¿Cuándo es la llamada sobre {X}?
+pt | A equipe de {X} reúne-se {V}.; A chamada sobre {X} é {V}. | Quando a equipe de {X} se reúne?; Quando é a chamada sobre {X}?
+
+host
+V | Debian 12 = Debian 12 = Debian 12; Ubuntu 24.04 = Ubuntu 24.04 = Ubuntu 24.04; Alpine = Alpine = Alpine; FreeBSD = FreeBSD = FreeBSD
+en | {X} runs {V}.; We installed {V} on {X}. | Which operating system is on {X}?; What does {X} run?
+es | {X} funciona con {V}.; Instalamos {V} en {X}. | ¿Qué sistema operativo tiene {X}?; ¿Con qué funciona {X}?
+pt | {X} corre {V}.; Instalámos {V} em {X}. | Que sistema operacional está em {X}?; O que corre em {X}?
+
+host
+V | 16 GB of memory = 16 GB de memoria = 16 GB de memória; 64 GB of memory = 64 GB de memoria = 64 GB de memória; 8 GB of memory = 8 GB de memoria = 8 GB de memória; 256 GB of memory = 256 GB de memoria = 256 GB de memória
+en | {X} has {V}.; We fitted {X} with {V}. | How much memory does {X} have?; How much RAM is in {X}?
+es | {X} tiene {V}.; Le pusimos a {X} {V}. | ¿Cuánta memoria tiene {X}?; ¿Cuánta RAM hay en {X}?
+pt | {X} tem {V}.; Pusemos em {X} {V}. | Quanta memória {X} tem?; Quanta RAM há em {X}?
+
+host
+V | rack 3 = el rack 3 = o rack 3; rack 9 = el rack 9 = o rack 9; the cabinet by the window = el armario junto a la ventana = o armário junto à janela; the basement = el sótano = a cave
+en | {X} stands in {V}.; You find {X} in {V}. | In which rack is {X}?
+es | {X} está en {V}.; A {X} lo encuentras en {V}. | ¿Dónde está {X}?; ¿En qué rack está {X}?
+pt | {X} fica em {V}.; Encontras {X} em {V}. | Onde fica {X}?; Em que rack está {X}?
+
+host
+V | on 3 March = el 3 de marzo = em 3 de março; on 19 June = el 19 de junio = em 19 de junho; on 30 September = el 30 de septiembre = em 30 de setembro; in ten days = en diez días = em dez dias
+en | The certificate of {X} expires {V}.; {V} the certificate of {X} runs out. | When does the certificate of {X} expire?
+es | El certificado de {X} caduca {V}.; {V} vence el certificado de {X}. | ¿Cuándo caduca el certificado de {X}?; ¿Hasta cuándo vale el certificado de {X}?
+pt | O certificado de {X} expira {V}.; {V} vence o certificado de {X}. | Quando expira o certificado de {X}?
+
+host
+V | the platform group = el grupo de plataforma = o grupo de plataforma; only two admins = solo dos administradores = só dois administradores; an outside firm = una empresa externa = uma empresa externa; everybody in support = todo soporte = todo o suporte
+en | {V} can log in to {X} as root.; Root on {X} is for {V}. | Who has root on {X}?; Who may log in to {X}?
+es | En {X} tiene root {V}.; El root de {X} es para {V}. | ¿Quién tiene root en {X}?; ¿Quién puede entrar en {X}?
+pt | Em {X} tem root {V}.; O root de {X} é para {V}. | Quem tem root em {X}?; Quem pode entrar em {X}?
+
+host
+V | every five minutes = cada cinco minutos = a cada cinco minutos; once an hour = una vez por hora = uma vez por hora; every thirty seconds = cada treinta segundos = a cada trinta segundos; twice a day = dos veces al día = duas vezes por dia
+en | {X} is checked {V}.; The monitoring asks {X} {V}. | How often is {X} checked?; At what interval do we monitor {X}?
+es | {X} se comprueba {V}.; La supervisión consulta {X} {V}. | ¿Cada cuánto se comprueba {X}?; ¿Con qué intervalo supervisamos {X}?
+pt | {X} é verificado {V}.; A monitoração consulta {X} {V}. | De quanto em quanto tempo {X} é verificado?; Com que intervalo monitoramos {X}?
+
+host
+V | the shop = la tienda = a loja; the mail archive = el archivo de correo = o arquivo de e-mail; the build jobs = las compilaciones = as compilações; the phone system = la centralita = a central telefônica
+en | {X} is there for {V}.; {V} runs on {X}. | What is {X} for?; What runs on {X}?
+es | {X} es para {V}.; En {X} está {V}. | ¿Para qué sirve {X}?; ¿Qué hay en {X}?
+pt | {X} serve para {V}.; Em {X} está {V}. | Para que serve {X}?; O que há em {X}?
+
+firm
+V | within 14 days = en 14 días = em 14 dias; within 30 days = en 30 días = em 30 dias; within 60 days = en 60 días = em 60 dias; in advance = por adelantado = adiantado
+en | We agreed that {X} pays {V}. | How long does {X} have to pay?; What are the payment terms of {X}?
+es | {X} paga {V}.; Acordamos que {X} paga {V}. | ¿En qué plazo paga {X}?
+pt | {X} paga {V}.; Combinámos que {X} paga {V}. | Em que prazo {X} paga?; Que condições de pagamento tem {X}?
+
+firm
+V | as a PDF = en PDF = em PDF; as a spreadsheet = en una hoja de cálculo = numa folha de cálculo; on paper = en papel = em papel; through the portal = por el portal = pelo portal
+en | {X} wants the monthly report {V}.; Send {X} the monthly report {V}. | In what form does {X} want the monthly report?; How do I send {X} the monthly report?
+es | {X} quiere el informe mensual {V}.; A {X} mándale el informe mensual {V}. | ¿En qué formato quiere {X} el informe mensual?; ¿Cómo le mando a {X} el informe mensual?
+pt | {X} quer o relatório mensal {V}.; Mande a {X} o relatório mensal {V}. | Em que formato {X} quer o relatório mensal?; Como mando a {X} o relatório mensal?
+
+firm
+V | 45 employees = 45 empleados = 45 funcionários; 1,200 employees = 1200 empleados = 1200 funcionários; eight employees = ocho empleados = oito funcionários; 310 employees = 310 empleados = 310 funcionários
+en | {X} has {V}.; There are {V} at {X}. | How many people work at {X}?
+es | {X} tiene {V}.; En {X} hay {V}. | ¿Cuánta gente trabaja en {X}?
+pt | {X} tem {V}.; Em {X} há {V}. | Quantas pessoas trabalham em {X}?
+
+firm
+V | since 2015 = desde 2015 = desde 2015; for six months = desde hace seis meses = há seis meses; since last spring = desde la primavera pasada = desde a primavera passada; for eleven years = desde hace once años = há onze anos
+en | We have worked for {X} {V}. | How long has {X} been our customer?
+es | {X} es cliente nuestro {V}.; Trabajamos para {X} {V}. | ¿Desde cuándo es cliente {X}?; ¿Cuánto hace que trabajamos para {X}?
+pt | {X} é nosso cliente {V}.; Trabalhamos para {X} {V}. | Desde quando {X} é nosso cliente?; Há quanto tempo trabalhamos para {X}?
