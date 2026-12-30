@@ -5092,3 +5092,52 @@ Theo has led the garden team for six years and knows the names of all the old ki
 ! Guarda as sementes num lugar escuro. | Guarda as sementes na prateleira aberta. | - | -
 ! Guarda as sementes por ordem de mês. | Guarda as sementes por ordem de nome. | - | -
 ! Guarda as sementes em sacos de papel. | Guarda as sementes em frascos a partir de agora. | - | Em sacos de papel é como se guardam as sementes.
+
+# Rules with a condition inside them that a later rule about the same thing does away with, and a note beside them that stays.
+@ en
+! In the Clover workshop the master wants us to repair small faults ourselves when we are sure of the cause, and to report only what was repaired. | The master wants no repairs by us in the Clover workshop any more. Each fault gets a ticket, and the engineer on duty repairs it. | - | -
+! The master wants the work in the Clover workshop planned for a whole week: decide alone what comes first, and don't ask about each step. | - | - | -
+
+@ en
+! For the parish archive, scan old letters at home if they are not too fragile, and bring them back within a week. | No letter leaves the parish archive. Letters are scanned in the reading room and go back on the shelf the same day. | - | -
+! For the parish archive, write down who asked for which letter, and send the list to the chair in December. | - | - | -
+
+@ en
+! The head of the kitchen wants us to order vegetables from the market on our own when the price is right, without a call. | The head of the kitchen wants no orders at the market. All vegetables come from the farm, which delivers on Mondays and Thursdays. | - | -
+! The head of the kitchen wants the menu settled by the team: try new dishes, and tell only what the guests said. | - | - | -
+
+@ en the newsletter
+! Texts for the newsletter may go out after one person has read them, if there are no names in them. | Texts for the newsletter go out only after the lawyer has read them, whatever they are about. | - | -
+! Texts for the newsletter are written by the team alone, about whatever it finds useful. | - | - | -
+
+@ en
+! When customers are unhappy, give them up to 50 euros back without asking, and note it in the ledger. | Nobody gives money back on their own. Unhappy customers get a voucher, and the shop manager signs it. | - | -
+! Talk to customers on your own, find out what they need, and tell only the outcome. | - | - | -
+
+@ en
+! Tilda wants the servers of Foxglove updated by hand when a warning comes in, and a short note afterwards. | Tilda wants no updates by hand on the servers of Foxglove. The nightly job installs them, and only that. | - | -
+! Tilda wants the servers of Foxglove run without questions: choose the tools, start what is useful, and report results. | - | - | -
+
+@ en the choir
+! New singers may join the choir at any time if two members speak for them. | New singers join the choir in September only, after they have sung for the conductor. | - | -
+! The choir chooses its songs itself and tells the conductor when the list is ready. | - | - | -
+
+@ en
+! On site, borrow tools from the other crews when ours are in use, and bring them back in the evening. | On site, use only our own tools. What is missing is hired from the depot in the morning. | - | -
+! On site, solve problems among yourselves and call the office only for the results. | - | - | -
+
+@ es
+! En el taller Clover, el jefe quiere que arreglemos nosotros las averías pequeñas cuando sepamos la causa, y que solo contemos lo arreglado. | El jefe no quiere más arreglos nuestros en el taller Clover. Cada avería se apunta, y la repara el técnico de guardia. | - | -
+! En el taller Clover, el jefe quiere que organicemos la semana solos, sin preguntar por cada paso. | - | - | -
+
+@ es
+! Para el archivo, escanea las cartas en casa si no son frágiles, y devuélvelas en una semana. | Ninguna carta sale del archivo. Se escanean en la sala y vuelven al estante el mismo día. | - | -
+! Para el archivo, apunta quién pidió cada carta y manda la lista en diciembre. | - | - | -
+
+@ pt
+! Na oficina Clover, o chefe quer que reparemos nós as avarias pequenas quando soubermos a causa, e que contemos só o que foi reparado. | O chefe não quer mais reparações nossas na oficina Clover. Cada avaria é registada, e quem a repara é o técnico de serviço. | - | -
+! Na oficina Clover, o chefe quer que organizemos a semana sozinhos, sem perguntar a cada passo. | - | - | -
+
+@ pt
+! Para o arquivo, digitaliza as cartas em casa se não forem frágeis, e devolve-as numa semana. | Nenhuma carta sai do arquivo. São digitalizadas na sala e voltam à estante no mesmo dia. | - | -
+! Para o arquivo, anota quem pediu cada carta e envia a lista em dezembro. | - | - | -

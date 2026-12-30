@@ -30,7 +30,7 @@ fn values() -> Vec<Talk> {
     let mut talks: Vec<Talk> = vec![];
     for line in include_str!("data/consolidation-5.txt").lines() {
         let stays = |text: &str| ('+', "user", text.to_string());
-        if let Some((memory, other)) = line.strip_prefix("! ").and_then(|l| l.split_once(" | ")) {
+        if let Some((memory, other)) = line.strip_prefix("> ").and_then(|l| l.split_once(" | ")) {
             talks.push(Talk {
                 memory: memory.into(),
                 said: vec![('-', "user", memory.into()), stays(other)],

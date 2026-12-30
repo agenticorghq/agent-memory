@@ -904,11 +904,11 @@ def conditional(path, subject):
             for _ in range(6):
                 apart = [((other, second), (case, first)), ((case, first), (other, second)), ((other, second), (case, change)),
                          ((case, change), (other, second)), ((other, first), (case, first))]
-                out += [(told(*new, loud=dice.random() < 0.3), told(*old), 0, s, 1) for new, old in apart]
+                out += [(told(*new, loud=dice.random() < 0.1), told(*old), 0, s, 1) for new, old in apart]
                 if usual != "-":
-                    out += [(told(*new, loud=dice.random() < 0.2), told(None, usual), 0, s, 1) for new in ((case, first), (other, second), (case, change))]
+                    out += [(told(*new, loud=dice.random() < 0.1), told(None, usual), 0, s, 1) for new in ((case, first), (other, second), (case, change))]
                 for new, old in ((change, first), (first, change)):
-                    out += [(told(case, new, loud=dice.random() < 0.3), told(case, old), 2, s, 1) for _ in range(2)]
+                    out += [(told(case, new, loud=dice.random() < 0.4), told(case, old), 2, s, 1) for _ in range(2)]
                 out.append((told(case, first), told(case, first), 1, s, 1))
             s += 1
     return out
