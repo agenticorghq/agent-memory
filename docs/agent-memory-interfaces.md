@@ -1190,7 +1190,7 @@ MEMORY>>>
   says `newest of N` and the others `older`, so a reader takes the current value.
   Behind an answer that the assistant said in reply to a request stands `(asked: "<request>")`, once for each
   request. It is read from the stored conversation with the caller's rights, is sanitized like memory text and has
-  no typed field. It is left out with `oneline`, and when only the answer itself fits into the budget.
+  no typed field. It is left out with `oneline`, and when the budget has no room for it next to the answers and the last line.
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
   Under the fence, the last line of a `recall` with a query says what its memories are worth (round 58,

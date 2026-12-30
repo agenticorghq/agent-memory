@@ -126,7 +126,6 @@ pub trait Backend: Send + Sync + 'static {
             "this backend has no store files to attach",
         ))
     }
-    // P1a-A11 end
 }
 
 pub trait Registry: Send + Sync {
@@ -152,7 +151,6 @@ pub trait Registry: Send + Sync {
     fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError>;
     /// The agents whose store knows the external identity `ns:id`, by agent id.
     fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError>;
-    // P1b-B5 end
 }
 
 // P1a-A10: maintenance, purge and the outbox
