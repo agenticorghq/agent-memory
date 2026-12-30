@@ -40,7 +40,7 @@ use super::{decay, jobs, listen, partial, StageCtx};
 pub(super) const SURE: f32 = 0.9;
 /// How likely the curator must find it that an older memory is over when the verifier is [`SURE`] that the
 /// newer one disagrees with it. Each of the two alone needs [`SURE`].
-pub(super) const LIKELY: f32 = 0.5;
+const LIKELY: f32 = 0.5;
 /// Maximum closely-overlapping neighbors forwarded to the background Tier 2 Curator SLM.
 const MAX_CURATOR_NEIGHBORS: usize = 3;
 
@@ -64,6 +64,19 @@ impl ConsolidatePlan {
             && self.supersedes.is_empty()
             && self.partial_supersedes.is_empty()
             && self.actions.is_empty()
+    }
+
+    /// Plans a link that leaves `older` open where `verdict` is against it but the news ends only one
+    /// of its parts. Returns whether it did.
+    fn record_part(&mut self, newer: &Memory, older: &Memory, verdict: Verdict, said_by: &SaidBy) -> bool {
+        let (Verdict::Replaces(confidence) | Verdict::Contradicts(confidence)) = verdict else {
+            return false;
+        };
+        let part = partial::ends_one_part(newer, older, said_by);
+        if part {
+            self.partial_supersedes.push((newer.rid, older.rid, confidence));
+        }
+        part
     }
 
     /// Plans what `verdict` asks for. Returns whether `older` is to be closed.
@@ -173,33 +186,15 @@ pub(super) fn verdict(r: &Relation, newer: &Memory, older: &Memory) -> Verdict {
 
 /// Plans what the matches of `m` ask for, surest first, up to the first that closes nothing: several
 /// outdated versions of one fact all close. Returns the memories that `m` disagrees with and that stay.
-fn settle(
-    verifier: &dyn Verifier,
-    curator: Option<&dyn MemoryCurator>,
-    m: &Memory,
-    matches: Vec<Match>,
-    said_by: &SaidBy,
-    p: &mut ConsolidatePlan,
-) -> Vec<Memory> {
+fn settle(m: &Memory, matches: Vec<Match>, said_by: &SaidBy, p: &mut ConsolidatePlan) -> Vec<Memory> {
     for Match { memory, relation } in matches {
         let (newer, older) = by_time(m, &memory);
         let whole = verdict(&relation, newer, older);
-        match partial::assess(verifier, curator, newer, older, whole, said_by) {
-            partial::Outcome::Partial(conf) => {
-                p.partial_supersedes.push((newer.rid, older.rid, conf));
-                if older.rid == m.rid {
-                    break;
-                }
-                continue;
+        if p.record_part(newer, older, whole, said_by) {
+            if older.rid == m.rid {
+                break;
             }
-            partial::Outcome::Full(conf) => {
-                p.record(newer, older, Verdict::Replaces(conf));
-                if older.rid == m.rid {
-                    break;
-                }
-                continue;
-            }
-            partial::Outcome::Unchanged => {}
+            continue;
         }
         if !p.record(newer, older, whole) {
             return match whole {
@@ -216,7 +211,7 @@ fn settle(
 
 /// Whether the curator may be asked if `m` ends `older`. A text longer than a quote says more than one thing, so
 /// one piece of news does not end it, nor does a long note act as one piece of news.
-pub(super) fn askable(m: &Memory, older: &Memory) -> bool {
+fn askable(m: &Memory, older: &Memory) -> bool {
     let short = |n: &Memory| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS;
     short(m) && short(older) && comparable(m, older) && may_replace(m, older) && !partial::only_adds(&m.text)
 }
@@ -250,14 +245,9 @@ fn update(curator: &dyn MemoryCurator, m: &Memory, matches: &mut Vec<Match>, sai
     let older = matches.iter().filter(disputed).map(|f| &f.memory).collect();
     let odds = outdated(curator, m, older, said_by);
     for (n, odds) in odds.iter().filter(|(_, odds)| *odds >= LIKELY) {
-        match partial::assess_curator(curator, m, n, said_by) {
-            partial::Outcome::Partial(conf) => p.partial_supersedes.push((m.rid, n.rid, conf)),
-            partial::Outcome::Full(conf) => {
-                p.record(m, n, Verdict::Replaces(conf));
-            }
-            partial::Outcome::Unchanged => {
-                p.record(m, n, Verdict::Replaces(*odds));
-            }
+        let over = Verdict::Replaces(*odds);
+        if !p.record_part(m, n, over, said_by) {
+            p.record(m, n, over);
         }
     }
     let asked = odds.iter().map(|(n, _)| n.rid).collect();
@@ -278,14 +268,9 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &Ha
     for (n, odds) in outdated(curator, m, older, said_by).into_iter().filter(|(_, odds)| *odds >= SURE) {
         p.contradicts.retain(|c| c.1 != n.rid);
         p.supports.retain(|c| c.1 != n.rid);
-        match partial::assess_curator(curator, m, n, said_by) {
-            partial::Outcome::Partial(conf) => p.partial_supersedes.push((m.rid, n.rid, conf)),
-            partial::Outcome::Full(conf) => {
-                p.record(m, n, Verdict::Replaces(conf));
-            }
-            partial::Outcome::Unchanged => {
-                p.record(m, n, Verdict::Replaces(odds));
-            }
+        let over = Verdict::Replaces(odds);
+        if !p.record_part(m, n, over, said_by) {
+            p.record(m, n, over);
         }
     }
 }
@@ -372,10 +357,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             (Some(c), Some(found)) if told || saved => update(c.as_ref(), &m, found, &said_by, &mut p),
             _ => HashSet::new(),
         };
-        let suspects = match (verifier, found) {
-            (Some(v), Some(found)) => Some(settle(v.as_ref(), listener.map(|c| c.as_ref()), &m, found, &said_by, &mut p)),
-            _ => None,
-        };
+        let suspects = found.map(|found| settle(&m, found, &said_by, &mut p));
         // What a curator was told or heard is put to it as a whole. For a saved fact its model may have to be loaded.
         if let Some(c) = listener.filter(|_| told || (saved_too && saved)) {
             overtake(c.as_ref(), &m, &neighbors, &asked, &said_by, &mut p);

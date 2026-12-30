@@ -159,10 +159,15 @@ const DETERMINERS: &[&str] = &[
     "the", "a", "an", "our", "my", "your", "their", "his", "her", "this", "that", "these", "those",
 ];
 
+/// Words that open a sentence which only says more about the one before it.
+const LEANING: &[&str] = &[
+    "he", "she", "it", "they", "his", "her", "its", "their", "this", "that", "these", "those",
+];
+
 /// Words of a lead-in or filler ("Oh, one more thing") beyond [`STOP`]: a sentence of nothing but
 /// these states nothing that news could end.
 #[rustfmt::skip]
-const FILLER: &[&str] = &[
+pub(super) const FILLER: &[&str] = &[
     "actually", "ah", "alright", "also", "anyway", "anyways", "btw", "come", "d", "fyi", "great", "hello", "here", "hey",
     "hi", "hmm", "honestly", "i", "just", "listen", "ll", "look", "m", "me", "more", "my", "no", "note", "now", "oh", "ok",
     "okay", "one", "quick", "re", "right", "s", "so", "sure", "t", "thank", "thanks", "that", "thing", "things", "think",
@@ -187,7 +192,8 @@ const CHANGING: &[&str] = &[
 /// is expanded into single-item sentences).
 ///
 /// 1. Sentences and line breaks via [`listen::parts`], then `;` / `；` within each sentence. Parts
-///    that state nothing (a lead-in, a filler, a header) are left out.
+///    that state nothing of their own (a lead-in, a filler, a header, "Her style is vivid") are
+///    left out.
 /// 2. Only when one part is left, expands a coordinated list inside it
 ///    (`"<prefix> A, B, and C <suffix>"` or `"<prefix> A and B <suffix>"`) into projected
 ///    single-item sentences (`"<prefix> A <suffix>"`, ...). Otherwise returns that part.
@@ -211,6 +217,8 @@ pub(super) fn split_parts(text: &str) -> Vec<Cow<'_, str>> {
         }
     }
     parts.retain(|part| states_something(part));
+    let mut first = true;
+    parts.retain(|part| std::mem::take(&mut first) || !leans_back(part));
 
     match parts[..] {
         [] => vec![Cow::Borrowed(trimmed)],
@@ -220,6 +228,11 @@ pub(super) fn split_parts(text: &str) -> Vec<Cow<'_, str>> {
         },
         _ => parts.into_iter().map(Cow::Borrowed).collect(),
     }
+}
+
+fn leans_back(part: &str) -> bool {
+    let first = part.split(|c: char| !c.is_alphanumeric()).find(|w| !w.is_empty());
+    first.is_some_and(|w| LEANING.contains(&w.to_lowercase().as_str()))
 }
 
 /// Whether `part` says something of its own: not a question, a header, a lead-in or a filler.

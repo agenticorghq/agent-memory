@@ -75,8 +75,8 @@ impl Verifier for DepotVersions {
             }
             let dn = depots_in(newer);
             let do_ = depots_in(older);
-            let same_version_fact = older.contains("runs v") || older.contains("next to get");
-            if dn.len() == 1 && do_ == dn && newer.contains("runs v") && same_version_fact && newer != older {
+            if dn.len() == 1 && do_.len() == 1 && dn[0] == do_[0] && newer.contains("runs v") && older.contains("runs v") && newer != older
+            {
                 Relation {
                     replaces: 0.95,
                     ..Default::default()
@@ -348,16 +348,25 @@ fn purging_newer_update_leaves_older_memory_intact_and_answering() {
 }
 
 #[test]
-fn unrelated_whole_memory_does_not_compare_parts() {
-    let bank = Bank::new(WholeBehavior::Unrelated);
+fn news_about_one_part_costs_no_extra_model_call() {
+    let bank = Bank::new(WholeBehavior::Replaces);
     bank.save("Depot-1 runs v2.1.4. Depot-2 runs v2.1.4. Depot-3 runs v2.1.3. Depot-4 runs v2.1.4.");
     let before = bank.relate_calls.load(Ordering::Relaxed);
     bank.save("Depot-1 now runs v2.2.0.");
     let calls = bank.relate_calls.load(Ordering::Relaxed) - before;
-    assert_eq!(
-        calls, 1,
-        "unrelated whole-memory pair must make only the 1 whole-memory relate call, not compare parts"
-    );
+    assert_eq!(calls, 1, "only the whole-memory comparison may reach the model");
+}
+
+#[test]
+fn news_that_names_no_part_ends_the_whole_memory() {
+    let bank = Bank::new(WholeBehavior::Replaces);
+    // Both sentences name both depots, so the news about one depot singles out neither.
+    let old = bank.save("Depot-1 is on v2.1.4, as is Depot-2. Depot-1 and Depot-2 report on Fridays.");
+    let new = bank.save("Depot-1 now runs v2.2.0.");
+
+    let out = bank.ask("What version is Depot-1 running?");
+    let refs: Vec<&str> = out.memories.iter().map(|m| m.r#ref.as_str()).collect();
+    assert!(refs.contains(&new.as_str()) && !refs.contains(&old.as_str()), "{}", out.text);
 }
 
 #[test]

@@ -1,178 +1,96 @@
 //! Partial updates to multi-part memories (T-A1459).
 //!
 //! A single memory often records several independent facts (for example, the running versions of
-//! several services). When a later memory updates only one part, whole-memory comparison can only
-//! close the entire older memory (losing the unchanged parts) or flag a conflict (leaving Recall
-//! ambiguous).
+//! several services). When a later memory updates only one of them, closing the whole older memory
+//! loses the rest, and marking a conflict leaves Recall ambiguous.
 //!
-//! To avoid extra model work, parts are compared **only** when the whole-memory comparison already
-//! says the two memories disagree (`Verdict::Contradicts`) or that the older one is over
-//! (`Verdict::Replaces`). A memory has parts where it has several sentences or clauses set off by
-//! `;`, or where one sentence lists several things ("A, B and C"). A comma alone separates nothing.
-//! When in doubt, the memory stays as it is today.
+//! An older memory is over in part only if the news names one of its parts and not the others, going
+//! by the words that one part has and the others lack. News that names no part or several is judged
+//! against the whole memory. A memory has parts where it has several sentences or clauses set off by
+//! `;`, or where one sentence lists several things ("A, B and C"). This costs no model call.
 //!
-//! When some (but not all) parts are replaced, consolidation keeps `older.valid_to` open and
-//! records a `LinkType::Supersedes(newer -> older)` edge. Recall uses that edge to put `newer`
-//! first when both match a question about the changed part, while unchanged parts stay answered by
-//! `older`.
+//! When news ends a part, consolidation keeps `older.valid_to` open and records a
+//! `LinkType::Supersedes(newer -> older)` edge. Recall uses that edge to put `newer` first when both
+//! match a question about the changed part, while unchanged parts stay answered by `older`.
 
 mod split;
 
-use std::borrow::Cow;
+use std::collections::HashSet;
 
-use crate::ports::{MemoryCurator, Verifier};
+use crate::model::feedback::STOP;
 use crate::read::said_by::SaidBy;
 use crate::storage::Memory;
 
-use super::consolidate::{askable, may_replace, verdict, Verdict, LIKELY, SURE};
-use super::listen;
+use super::consolidate::may_replace;
 pub(super) use split::only_adds;
-use split::split_parts;
+use split::{split_parts, FILLER};
 
-/// Result of comparing a newer memory against the standalone parts of an older multi-part memory.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) enum Outcome {
-    /// Leave the whole-memory verdict unchanged (not multi-part, ineligible, or no part replaced).
-    Unchanged,
-    /// Every standalone part of `older` is replaced by `newer`: close `older.valid_to`.
-    Full(f32),
-    /// Some (`1..N-1`) parts of `older` are replaced by `newer`: keep `older.valid_to` open,
-    /// drop any `Contradicts` edge, and record `LinkType::Supersedes(newer -> older)`.
-    Partial(f32),
+/// Whether `newer` ends one part of `older` and leaves the others. What two different people said is
+/// judged whole.
+pub(super) fn ends_one_part(newer: &Memory, older: &Memory, said_by: &SaidBy) -> bool {
+    may_replace(newer, older) && !said_by.differ(newer, older) && names_one_part(&newer.text, &older.text)
 }
 
-/// Compares `newer` against each standalone part of `older` when the whole-memory `verdict`
-/// already says they disagree (`Contradicts`) or that `older` is over (`Replaces`).
-///
-/// Makes zero model calls for any other verdict, ineligible pairs, or single-part memories.
-pub(super) fn assess(
-    verifier: &dyn Verifier,
-    curator: Option<&dyn MemoryCurator>,
-    newer: &Memory,
-    older: &Memory,
-    whole: Verdict,
-    said_by: &SaidBy,
-) -> Outcome {
-    if !matches!(whole, Verdict::Replaces(_) | Verdict::Contradicts(_)) {
-        return Outcome::Unchanged;
-    }
-    if !may_replace(newer, older) {
-        return Outcome::Unchanged;
-    }
+/// The name a text opens with when it is written as somebody's words: `Marta: I prefer tea`.
+fn speaker(text: &str) -> Option<&str> {
+    text.split_once(": ")
+        .map(|(name, _)| name)
+        .filter(|name| !name.contains(char::is_whitespace))
+}
 
-    let parts = split_parts(&older.text);
+/// Whether the words that only one part of `older` has, as far as `news` has them too, all belong to
+/// the same part.
+fn names_one_part(news: &str, older: &str) -> bool {
+    if matches!((speaker(news), speaker(older)), (Some(new), Some(old)) if new != old) {
+        return false;
+    }
+    let parts: Vec<HashSet<String>> = split_parts(older).iter().map(|part| names(part)).collect();
     if parts.len() < 2 {
-        return Outcome::Unchanged;
+        return false;
     }
-
-    // Preserve speaker framing when two different people spoke, matching `consolidate::matches`.
-    let differ = said_by.differ(newer, older);
-    let newer_voice: Cow<'_, str> = if differ { said_by.voice(newer) } else { Cow::Borrowed(&newer.text) };
-    let older_speaker = if differ { said_by.name(older.rid) } else { None };
-    let older_voices: Vec<Cow<'_, str>> = parts
+    let named: HashSet<usize> = names(news)
         .iter()
-        .map(|p| match older_speaker {
-            Some(name) => Cow::Owned(format!("{name}: {p}")),
-            None => Cow::Borrowed(p.as_ref()),
-        })
-        .collect();
-
-    let pairs: Vec<(&str, &str)> = older_voices.iter().map(|p| (newer_voice.as_ref(), p.as_ref())).collect();
-    let Ok(Some(relations)) = verifier.relate(&pairs) else {
-        return Outcome::Unchanged;
-    };
-    if relations.len() != parts.len() {
-        return Outcome::Unchanged;
-    }
-
-    let mut replaced: Vec<Option<f32>> = vec![None; parts.len()];
-    let mut disputed: Vec<usize> = Vec::new();
-    for (idx, rel) in relations.iter().enumerate() {
-        match verdict(rel, newer, older) {
-            Verdict::Replaces(conf) => replaced[idx] = Some(conf),
-            Verdict::Contradicts(conf) if conf >= SURE => disputed.push(idx),
-            _ => {}
-        }
-    }
-
-    // Ask the curator once (batched) for any part where the verifier is SURE they disagree,
-    // matching `consolidate::update`'s one-voice and short-quote guards.
-    let newer_short = !newer.has_detail && newer.text.chars().count() <= listen::MAX_QUOTE_CHARS;
-    if !disputed.is_empty() && newer_short && !older.has_detail && said_by.one_voice(newer, older) {
-        if let Some(c) = curator {
-            let ask_indices: Vec<usize> = disputed
-                .into_iter()
-                .filter(|&i| parts[i].chars().count() <= listen::MAX_QUOTE_CHARS)
-                .collect();
-            if !ask_indices.is_empty() {
-                let texts: Vec<&str> = ask_indices.iter().map(|&i| parts[i].as_ref()).collect();
-                if let Ok(Some(odds)) = c.outdated(&newer.text, &texts) {
-                    for (idx, score) in ask_indices.into_iter().zip(odds) {
-                        if score >= LIKELY {
-                            replaced[idx] = Some(score);
-                        }
-                    }
-                }
+        .filter_map(|word| {
+            let mut holders = parts.iter().enumerate().filter(|(_, part)| part.contains(word));
+            match (holders.next(), holders.next()) {
+                (Some((only, _)), None) => Some(only),
+                _ => None,
             }
-        }
-    }
-
-    summarize(&replaced)
-}
-
-/// Compares `newer` against each standalone part of `older` using the curator alone, called only
-/// after whole-memory `update` or `overtake` already decided `older` is over.
-///
-/// Makes zero model calls for ineligible or single-part memories.
-pub(super) fn assess_curator(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, said_by: &SaidBy) -> Outcome {
-    if !askable(newer, older) {
-        return Outcome::Unchanged;
-    }
-
-    let parts = split_parts(&older.text);
-    if parts.len() < 2 {
-        return Outcome::Unchanged;
-    }
-
-    let differ = said_by.differ(newer, older);
-    let news: Cow<'_, str> = if differ { said_by.voice(newer) } else { Cow::Borrowed(&newer.text) };
-    let older_speaker = if differ { said_by.name(older.rid) } else { None };
-    let older_voices: Vec<Cow<'_, str>> = parts
-        .iter()
-        .map(|p| match older_speaker {
-            Some(name) => Cow::Owned(format!("{name}: {p}")),
-            None => Cow::Borrowed(p.as_ref()),
         })
         .collect();
-
-    let texts: Vec<&str> = older_voices.iter().map(|p| p.as_ref()).collect();
-    let Ok(Some(odds)) = curator.outdated(&news, &texts) else {
-        return Outcome::Unchanged;
-    };
-    if odds.len() != parts.len() {
-        return Outcome::Unchanged;
-    }
-
-    let replaced: Vec<Option<f32>> = odds.into_iter().map(|score| (score >= LIKELY).then_some(score)).collect();
-    summarize(&replaced)
+    named.len() == 1
 }
 
-fn summarize(replaced: &[Option<f32>]) -> Outcome {
-    let replaced_count = replaced.iter().filter(|r| r.is_some()).count();
-    if replaced_count == 0 {
-        return Outcome::Unchanged;
+/// The words of `text` that can tell one part from another, lower case and without a final "s". A
+/// number and the word it counts ("40,000 euros", "29 December") state a value, not what it is of.
+fn names(text: &str) -> HashSet<String> {
+    let mut names = HashSet::new();
+    let mut after_number = false;
+    for token in text.split_whitespace() {
+        let number = token.ends_with(|c: char| c.is_ascii_digit()) && !token.contains(char::is_alphabetic);
+        if std::mem::replace(&mut after_number, number) {
+            continue;
+        }
+        for word in token.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '.')) {
+            let word = word.trim_matches(['-', '.']).to_lowercase();
+            if word.chars().count() < 2 || !word.contains(char::is_alphabetic) {
+                continue;
+            }
+            if STOP.contains(&word.as_str()) || FILLER.contains(&word.as_str()) {
+                continue;
+            }
+            let singular = word.strip_suffix('s').filter(|w| w.len() > 2 && !w.ends_with('s'));
+            names.insert(singular.map_or_else(|| word.clone(), str::to_owned));
+        }
     }
-    let max_conf = replaced.iter().flatten().copied().fold(0.0f32, f32::max);
-    if replaced_count == replaced.len() {
-        Outcome::Full(max_conf)
-    } else {
-        Outcome::Partial(max_conf)
-    }
+    names
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::borrow::Cow;
 
     fn parts(text: &str) -> Vec<String> {
         split_parts(text).into_iter().map(Cow::into_owned).collect()
@@ -320,5 +238,30 @@ mod tests {
             parts("Ana, who leads the team, lives in Porto. Bob lives in Madrid."),
             vec!["Ana, who leads the team, lives in Porto.", "Bob lives in Madrid."]
         );
+    }
+
+    #[test]
+    fn a_sentence_that_leans_on_another_is_no_part() {
+        let text = "I'm a big fan of Lena Ost's novels. Her language is so vivid.";
+        assert_eq!(parts(text), vec!["I'm a big fan of Lena Ost's novels."]);
+    }
+
+    #[test]
+    fn news_ends_a_part_only_if_it_names_that_part_alone() {
+        let novels = "I'm a big fan of Lena Ost's novels. Her language is so vivid.";
+        let batik = "I find the colours and shapes of batik calming";
+        let budget = "The budget is 40,000 euros, covering travel, printing and rent";
+        let minutes = "Send the minutes to Nora and Ben";
+        let depots = "As of 29 December the depots no longer run v1.8. Depot-1 runs v2.3. \
+                      Depot-2, Depot-3 and Depot-4 run their own build from 26 December. Depot-2 is next to get v2.5.";
+
+        assert!(!names_one_part("I don't like Lena Ost's novels any more", novels));
+        assert!(!names_one_part("Batik doesn't calm me any more", batik));
+        assert!(!names_one_part("The budget is now 45,000 euros", budget));
+        assert!(!names_one_part("Remove Nora and Ben from the minutes", minutes));
+
+        assert!(names_one_part("Remove Ben from the minutes", minutes));
+        assert!(names_one_part("Depot-2 runs v2.5", depots));
+        assert!(names_one_part("Depot-2 runs v2.5 since 29 December, about 15:37 UTC.", depots));
     }
 }
