@@ -244,6 +244,9 @@ macro_rules! read_impl {
             fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
                 crate::episodes::memories_from_messages(self.reads().0, authors, message_rows)
             }
+            fn memories_heard_with(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+                crate::episodes::memories_heard_with(self.reads().0, authors, message_rows)
+            }
             fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError> {
                 crate::episodes::evidence_in(self.reads().0, episode)
             }

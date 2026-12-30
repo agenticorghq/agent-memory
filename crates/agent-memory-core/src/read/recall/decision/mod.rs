@@ -11,7 +11,11 @@ use super::{
 };
 use crate::config::RecallConfig;
 use crate::ports::{QueryIntent, SecondStageChecker, Verifier};
-use crate::read::{lexical::LexResult, privacy::Privacy};
+use crate::read::{
+    lexical::LexResult,
+    privacy::Privacy,
+    setting::{settings, Setting},
+};
 use crate::storage::*;
 
 mod plan;
@@ -22,18 +26,16 @@ mod verify;
 pub(super) use plan::Plan;
 use projection::Decision;
 pub(super) use projection::{Applied, Choice};
+pub(super) use verify::Clock;
 
 /// Auxiliary trace and detail data carried from decision into packing.
 #[derive(Default)]
 pub(super) struct Proof {
     pub details: HashMap<MemRid, String>,
     pub review: ReviewTrace,
+    pub settings: HashMap<MemRid, Setting>,
     /// Stored messages that only ask what the query asks, with those that told the answer then, if any.
     pub asks: HashMap<(EpisodeRid, u32), Vec<(EpisodeRid, u32)>>,
-}
-
-impl Proof {
-    pub(super) fn annotate(&self, _notes: &mut HashMap<MemRid, String>) {}
 }
 
 /// What the query asks for. Without a question mark it costs one short pair to find out.
@@ -74,7 +76,7 @@ pub(super) fn decide(
     historical: bool,
     reading: bool,
     k: usize,
-    clock: i64,
+    clock: Clock,
     proof: &mut Proof,
     rows: &[(Memory, f64)],
     v_hits: &[(MemRid, f64)],
@@ -82,6 +84,7 @@ pub(super) fn decide(
     speakers: &Speakers,
     lex: &LexResult,
     link_scope: Option<&Privacy>,
+    access: (EpisodeEvidenceScope, &Privacy),
     verifier: Option<&dyn Verifier>,
     second_stage: Option<&dyn SecondStageChecker>,
     rc: &RecallConfig,
@@ -112,7 +115,7 @@ pub(super) fn decide(
         _ => k.max(24),
     };
     let head = &rows[..rows.len().min(head_cap)];
-    let Some(scoped) = scope::resolve(txn, plan.query, head, named, requested, historical, link_scope)? else {
+    let Some(mut scoped) = scope::resolve(txn, plan.query, head, named, requested, historical, link_scope)? else {
         return Ok(Decision::Abstain(AbstainReason::EntityScopedEmpty).into());
     };
 
@@ -133,7 +136,12 @@ pub(super) fn decide(
         return Ok(Choice::unchecked(Decision::Answerable));
     }
 
-    Ok(verify::run(
+    let verifier = verifier.filter(|_| rc.verify_on_read);
+    if verifier.is_some_and(|v| v.ready()) && !historical {
+        let read = verify::candidates(&scoped.eligible, rc.verifier_top);
+        scoped.settings = settings(txn, &read, access.0, access.1)?;
+    }
+    let choice = verify::run(
         plan,
         clock,
         &scoped,
@@ -141,7 +149,7 @@ pub(super) fn decide(
         snippets,
         speakers,
         lex,
-        if rc.verify_on_read { verifier } else { None },
+        verifier,
         if rc.verify_on_read && rc.second_stage_check {
             second_stage
         } else {
@@ -155,5 +163,7 @@ pub(super) fn decide(
         degraded,
         operator,
         proof,
-    ))
+    );
+    proof.settings = scoped.settings;
+    Ok(choice)
 }

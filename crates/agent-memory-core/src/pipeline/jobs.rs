@@ -2,7 +2,7 @@
 
 use crate::error::ApiError;
 use crate::model::enums::Stage;
-use crate::storage::{JobKind, JobOutcome, Lease, MemRid, Memory, Millis, NewEvent, NewJob, WriteTxn};
+use crate::storage::{JobKind, JobOutcome, Lease, MemRid, Memory, Millis, NewEvent, NewJob, TextKind, TextRewrite, WriteTxn};
 
 /// The four stage processors' job kinds.
 pub const STAGE_KINDS: [JobKind; 4] = [JobKind::Encode, JobKind::Appraise, JobKind::Link, JobKind::Consolidate];
@@ -61,6 +61,25 @@ pub fn new_job_for(kind: JobKind, m: &Memory, now: Millis) -> NewJob {
         priority: priority(m.appraisal.salience, m.trust),
         ..job
     }
+}
+
+/// Deletes the vectors of these memories, whose texts stay, and has them made again. Returns how many memories.
+pub fn embed_anew(txn: &mut dyn WriteTxn, memories: &[MemRid], now: Millis) -> Result<u32, ApiError> {
+    let memories = txn.memories(memories)?;
+    let same: Vec<TextRewrite> = memories
+        .iter()
+        .map(|m| TextRewrite {
+            kind: TextKind::Gist,
+            rid: m.rid.0,
+            key: String::new(),
+            text: m.text.clone(),
+            extra: None,
+        })
+        .collect();
+    txn.rewrite_texts(&same)?;
+    let made: Vec<NewJob> = memories.iter().map(|m| new_job_for(JobKind::Reembed, m, now)).collect();
+    txn.enqueue(&made)?;
+    Ok(made.len() as u32)
 }
 
 /// An intake job: salience is 0, the source's trust decides.

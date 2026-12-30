@@ -126,7 +126,14 @@ V searches both spaces and scores a memory by the higher of its two cosines. Swi
 0.753 and every evidence turn reached an 11.8k-token context in 89.5 % of questions instead of
 87.6 %; it costs about 0.7 extra vectors per memory there (AM-ADR-107).
 
-Disabled generators (no vector capability, no active space, `as_of` set, the store's code index still
+What the assistant said gets another aside key: the request it replied to, the sentence before it and the
+text, at most 200 characters of each, read from the conversation that the memory was learned from. "I raised it to 512 MB" is
+found by the problem that it solved (AM-ADR-161).
+
+With `as_of`, V and L search the memories that held then. V includes the cold tier as `deep` does, since closed
+memories grow cold, and recent use doesn't rank (AM-ADR-160).
+
+Disabled generators (no vector capability, no active space, `known_at_revision` set, the store's code index still
 loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
 cut-off (`vector_late`, §3.5).
 

@@ -4,7 +4,7 @@
 //! (`touched.entities`, 0.5). Rules: those whose target or `applies_to` is one of these seeds, or
 //! whose target the conflict walk from them reaches (never from weak seeds,
 //! AM-ADR-56), with the walk's conflicts. Generators: lexical L (frequent-term shape, storage
-//! §10.3), vector V (the resident code index; off with `as_of` or without a ready embedder, listed
+//! §10.3), vector V (the resident code index; off with `known_at_revision` or without a ready embedder, listed
 //! in `meta.degraded`) and graph G (spreading activation from the seeds); weighted RRF, the P1a factors, collapse, then packing within `k` and
 //! `max_tokens`. Episodes, relationship memories, reminders and anchors arrive with P1b.
 
@@ -102,6 +102,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     );
     let as_of = input.as_of.as_ref().map(timestamp_ms);
     let t = as_of.unwrap_or(ctx.now);
+    let clock = decision::Clock { at: t, past: t < ctx.now };
     let mut filter = MemoryFilter::current(ctx.now);
     if let Some(a) = as_of {
         filter.at = TimeSel::AsOf(a);
@@ -113,8 +114,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
     let indexing = crate::dispatch::indexing_line(ctx)?;
-    let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
-    let can_prepare = gens.vector && !vector_as_of && !query.trim().is_empty() && ctx.engine.embedder.is_some();
+    let historical = input.known_at_revision.is_some();
+    let can_prepare = gens.vector && !historical && !query.trim().is_empty() && ctx.engine.embedder.is_some();
     let rc = ctx.engine.recall_config();
     // The deadline (recall §3.5): `D` is the call's `deadline_ms`, else `recall.deadline_ms`; the
     // cut-off is `D − R`. An explicit deadline that L or G misses answers `deadline_exceeded`.
@@ -144,7 +145,6 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     }
     // Pin the generator set as well as the data. A later unrelated commit
     // must not change an explicit revision query from hybrid to lexical.
-    let historical = input.known_at_revision.is_some();
     let privacy = crate::read::privacy::Privacy::load(txn)?;
     if admitted_epoch.is_some_and(|epoch| privacy.epoch() != epoch) {
         drop(snapshot);
@@ -169,7 +169,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             ctx,
             txn,
             gens.vector,
-            vector_as_of,
+            historical,
             &query,
             privacy.epoch(),
             ctx.query_cache_ticket.as_ref(),
@@ -252,7 +252,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             ctx,
             txn,
             gens.vector,
-            vector_as_of,
+            historical,
             &query,
             privacy.epoch(),
             ctx.query_cache_ticket.as_ref(),
@@ -333,7 +333,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         match prepared.unwrap_or_else(|| embedded(&vb, cutoff)) {
             Embedded::Ready(v) => {
                 let t = Instant::now();
-                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep, (gsize, vsize))? {
+                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep || as_of.is_some(), (gsize, vsize))? {
                     Ok(list) => {
                         v_list = list.iter().map(|x| x.0).collect();
                         v_hits = list;
@@ -386,7 +386,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // `I` ranks only when `recall.salience_factor` is on (AM-ADR-90); the bench levers still apply.
     let factor_switches = tuning::FactorTuning {
         no_salience: tuning.factors.no_salience || !rc.salience_factor,
-        ..tuning.factors
+        // What was used since then says nothing about what held then.
+        no_activation: tuning.factors.no_activation || as_of.is_some(),
     };
     // Importance and recent use break near-ties only (recall §3.2): RRF keeps ranks, not margins, so
     // `I` and `R` are scaled by how close the memory's own lexical or vector score is to the best of its list.
@@ -400,7 +401,10 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             continue;
         }
         let gate = rank::near_tie_gate(closeness.get(&rid).copied().unwrap_or(0.0));
-        scored.push((m.clone(), r * rank::factors_gated(m, t, acts.get(&rid), &factor_switches, gate)));
+        scored.push((
+            m.clone(),
+            r * rank::factors_gated(m, ctx.now, acts.get(&rid), &factor_switches, gate),
+        ));
     }
     if !historical && tuning.neighbours.top > 0 {
         let mut order: Vec<usize> = (0..scored.len()).collect();
@@ -426,7 +430,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
                 && filter.admits(&m)
                 && (kinds.is_empty() || kinds.contains(&m.kind()))
             {
-                let f = rank::factors_gated(&m, t, acts.get(&m.rid), &factor_switches, 0.0);
+                let f = rank::factors_gated(&m, ctx.now, acts.get(&m.rid), &factor_switches, 0.0);
                 seen.insert(m.rid);
                 scored.push((m, s * f));
             }
@@ -520,7 +524,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         ranked.clear();
     }
     let mut proof = decision::Proof::default();
-    let link_scope = (gens.graph && !vector_as_of).then_some(scoped_privacy.as_ref());
+    let link_scope = (gens.graph && !historical && as_of.is_none()).then_some(scoped_privacy.as_ref());
     let choice = decision::decide(
         txn,
         plan,
@@ -531,7 +535,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         historical,
         reading,
         k as usize,
-        t,
+        clock,
         &mut proof,
         &ranked,
         &v_hits,
@@ -539,13 +543,13 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &speakers,
         &lex,
         link_scope,
+        (scope, &scoped_privacy),
         checker,
         ctx.engine.second_stage.as_deref(),
         &rc,
         verify_deadline,
         &mut degraded,
     )?;
-    proof.annotate(&mut notes);
     tr.evidence.question = plan.question();
     tr.evidence.review = proof.review;
     tr.evidence.eligible_memories = ranked.len();
@@ -613,10 +617,12 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let has_related = !related.is_empty() || snippets.len() > answering.len();
     let required = comparison.as_ref().map(|c| c.required()).or(has_related.then_some(1));
     ranked.extend(related);
+    let asked = crate::read::setting::asked(&answers, &proof.settings);
     let verdict = verdict::Verdict {
         // Without a question there is nothing to answer.
         finding: (!query.trim().is_empty() || ambiguous).then_some(finding),
         chosen: &answers,
+        asked: &asked,
         messages: &answering,
         narrowed,
         no_room: false,

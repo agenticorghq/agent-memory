@@ -75,6 +75,7 @@ pub const CASES: &[(&str, Case)] = &[
     ("purge_all_content_leaves_the_store_empty", purge_all_content_leaves_the_store_empty),
     ("maintenance_calls_on_the_store", maintenance_calls_on_the_store),
     ("purging_a_memory_drops_its_episode_ties", purging_a_memory_drops_its_episode_ties),
+    ("what_was_heard_with_a_message", what_was_heard_with_a_message),
     (
         "a3_migrate_and_tune_leave_a_current_store_alone",
         a3_cases::migrate_and_tune_leave_a_current_store_alone,

@@ -134,8 +134,8 @@ Three independent state dimensions, plus bi-temporal validity:
   future does. An upcoming plan the agent should recall now is written as current (the default
   `valid_from` = now), with its dates in the text and `valid_to` at the plan's end, so it is recalled
   at once and expires on time.
-- **As of** `T`: the same filter at `T`; served by lexical, graph and structured queries (vectors
-  cover current memories only).
+- **As of** `T`: the same filter at `T`; served by lexical, vector, graph and structured queries. A
+  read at an earlier knowledge revision has no vectors.
 
 ### 2.2 Trust and authority
 
