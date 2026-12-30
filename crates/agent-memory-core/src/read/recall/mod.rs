@@ -102,6 +102,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     );
     let as_of = input.as_of.as_ref().map(timestamp_ms);
     let t = as_of.unwrap_or(ctx.now);
+    let clock = decision::Clock { at: t, past: t < ctx.now };
     let mut filter = MemoryFilter::current(ctx.now);
     if let Some(a) = as_of {
         filter.at = TimeSel::AsOf(a);
@@ -534,10 +535,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         historical,
         reading,
         k as usize,
-        decision::Clock {
-            at: t,
-            past: as_of.is_some_and(|a| a < ctx.now),
-        },
+        clock,
         &mut proof,
         &ranked,
         &v_hits,
