@@ -1,0 +1,295 @@
+=
+- The garden wall between us and the Pemberton family leans by four centimetres, and the surveyor says that it's safe until spring.
+- The Pembertons would pay half if we order bricks and not concrete.
+- Our insurance refuses because the wall was damaged by the roots of our own walnut tree.
+- The mason Dafydd has time in the week after Easter.
+? Is there any danger that the wall between us and the Pembertons falls over this winter? @0
+? What would we have to do so that the Pembertons share the cost of the new wall with us? @1
+? Why doesn't our insurance pay for the garden wall that is leaning over? @2
+? When could Dafydd come and build the new wall for us? @3
+? What has made the wall between the two gardens lean over by four centimetres? @2
+? How much would a new garden wall made of bricks cost us and the Pembertons together?
+? What do the Pembertons have against a garden wall that is made of concrete?
+? Will the walnut tree have to be cut down before the new wall is built?
+? How much did the surveyor charge for looking at the wall between the two gardens?
+? How long will Dafydd need to build the new wall between our garden and theirs?
+? Who built the old garden wall that is leaning towards the Pemberton family?
+? Has Dafydd already given us an offer in writing for the new garden wall?
+? What did the Pembertons say when we told them that our insurance won't pay?
+=
+- In the pilot group blood pressure fell by nine points on average, in the control group by two.
+- Dr. Szymańska left the study after a quarrel about who is named first, and nobody has replaced her.
+- Eleven participants dropped out, most of them because of the long way to the clinic.
+- From phase two on the participants measure at home and send us the values by phone.
+? How much better did the pilot group do than the control group when it comes to blood pressure? @0
+? Why is Dr. Szymańska no longer part of the team that runs the study? @1
+? What was the most common reason why people dropped out of the study? @2
+? How will participants in phase two be spared the long way to the clinic? @3
+? Does anybody do the work that Dr. Szymańska used to do for the study? @1
+? How many people took part in the pilot group and in the control group?
+? Whose name will come first when the results of the study are published?
+? What did the ethics committee say about letting participants measure at home?
+? When does phase two of the study begin, and how long will it take?
+? What side effects did the people in the pilot group have from the medicine?
+? How often do the participants have to measure their blood pressure in phase two?
+? Where does Dr. Szymańska work now that she has left the study?
+? Who pays for the devices with which the participants measure at home in phase two?
+? What do we do when a participant in phase two forgets to send us the values?
+=
+- Clementine Roux complained that her order arrived with two left shoes; she got the right pair two days later and a voucher for 20 euros.
+- She wrote back that she'd give the mismatched pair to her neighbour, who apparently has a use for it.
+- The mix-up happened because the shelf labels in row 12 had been swapped.
+- Row 12 has been relabelled, and the picker now scans both shoes.
+? What was wrong with the shoes that we sent to Clementine Roux the first time? @0
+? What did we give Clementine Roux to make up for the mistake with her order? @0
+? How did it come about that two left shoes were put into one box? @2
+? What has been changed in the warehouse so that nobody gets two left shoes again? @3
+? What did the customer do with the two left shoes that she didn't send back? @1
+? How long did Clementine Roux have to wait until she had a pair that she could wear? @0
+? What did Clementine Roux pay for the pair of shoes that she had ordered from us?
+? Has Clementine Roux ordered anything else from us since the matter with the shoes?
+? Who swapped the labels on the shelves in row 12 of the warehouse?
+? What does the neighbour of Clementine Roux do with two left shoes?
+? How many customers got a wrong pair before the labels in row 12 were put right?
+? What did Clementine Roux buy with the voucher that she got from us?
+? Until when does Clementine Roux have to use the voucher for 20 euros?
+? In which other rows of the warehouse were the labels on the shelves wrong?
+=
+- Our choir director Emlyn retires in June, and the parish would like his pupil Seren to take over.
+- Seren hesitates because she is expecting a baby in August.
+- Until somebody is found, the organist will lead the rehearsals but not the services.
+- Emlyn wants no farewell party; he said so three times.
+? Who would the parish like to see as the new director of the choir when Emlyn stops? @0
+? Why hasn't Seren said yes yet to leading the choir after Emlyn? @1
+? Who takes the rehearsals of the choir if there is no new director by the summer? @2
+? Would Emlyn be happy if the choir organised a big party for his last day? @3
+? What does the organist not want or not have to do while there is no choir director? @2
+? How many years has Emlyn been the director of the choir in our parish?
+? What will Emlyn do with all his free time when he has retired in June?
+? Who else could lead the choir if Seren decides in the end that she won't do it?
+? How much does the parish pay the person who leads the choir?
+? What did Seren say when the parish asked her whether she would take over the choir?
+? Who is going to lead the choir during the services after Emlyn has gone?
+? What is the choir going to sing on the last Sunday with Emlyn?
+? By when does the parish need an answer from Seren about the choir?
+? What is the name of the organist who leads the rehearsals for the time being?
+=
+- The crawler ignores pages that changed less than one percent, a rule that Dietlinde added to save money.
+- Because of this rule we missed the new prices of Norwegian Rail, where only two digits had changed.
+- Since 3 June, pages with prices are exempt from the rule.
+- The crawler costs us 340 euros a month, down from nearly 900.
+? Why does the crawler skip pages on which almost nothing has changed? @0
+? How could it happen that we didn't notice the new prices of Norwegian Rail? @1
+? For which pages does the one percent rule of the crawler not count any more? @2
+? How much cheaper has the crawler become compared with what it used to cost us? @3
+? Who came up with the rule that the crawler ignores pages with very small changes? @0
+? How many pages does the crawler look at in a normal night?
+? How many days did it take until somebody noticed the new prices of Norwegian Rail?
+? What are the new prices of Norwegian Rail that the crawler missed?
+? Which customer complained that the prices of Norwegian Rail were wrong?
+? How does the crawler recognise that there are prices on a page?
+? What will the crawler cost us per month now that pages with prices are exempt?
+? Did Dietlinde object when her rule for the crawler was changed in June?
+? Which other changes on important pages did the crawler miss because of the rule?
+? How often does the crawler visit a page that never changes at all?
+=
+- Lysander is moving to Trondheim in August for a doctorate on seaweed, four years with a salary.
+- He is taking the cat but not the piano, which goes to his flatmate Ottoline.
+- His girlfriend stays in Ghent until her training as a midwife is over, which will be another year and a half.
+- The university found him a room for the first three months.
+? What takes Lysander to Trondheim in August, and for how long is he planning to stay? @0
+? What will become of Lysander's piano when he moves to Norway? @1
+? Why isn't Lysander's girlfriend moving to Trondheim together with him in August? @2
+? Does Lysander already have somewhere to live when he arrives in Trondheim? @3
+? Does Lysander have to give his cat away because he is moving abroad? @1
+? How much does Lysander earn while he is writing his doctorate in Trondheim?
+? How does Lysander get the cat from Ghent to Trondheim in August?
+? How often are Lysander and his girlfriend going to see each other during that time?
+? Which professor will look after Lysander's doctorate on seaweed?
+? Where will Lysander live when the three months in the university's room are over?
+? What does Ottoline give Lysander for the piano that he leaves behind?
+? Will Lysander's girlfriend look for a job as a midwife in Trondheim afterwards?
+? Which other universities did Lysander apply to before he chose Trondheim?
+? What is the name of the cat that Lysander is taking to Norway?
+=
+- The union and the management agreed on 4.2 percent from July, plus one more day of holiday for shift workers.
+- The union had started with 7 percent, the management with 2.5.
+- Temporary workers get the raise only after six months in the plant.
+- Shop steward Milburga says that the members will vote on it by the 20th.
+? By how much do wages rise in July after what the union and the management agreed on? @0
+? What do the shift workers get in addition to the higher wages? @0
+? How far apart were the union and the management at the beginning of the talks? @1
+? When does somebody who has come to the plant as a temporary worker get the raise as well? @2
+? What still has to happen before the agreement between union and management is final? @3
+? How did the members of the union vote on the agreement with the management?
+? How many days of holiday does a shift worker have in total under the new agreement?
+? How long did the union and the management negotiate before they reached an agreement?
+? How many people work in the plant, and how many of them are temporary workers?
+? How long is the agreement on the wages valid before they have to negotiate again?
+? What will the union do if the members vote against the agreement on the 20th?
+? What does the management say about what the higher wages will cost the plant?
+? Who led the talks for the management of the plant?
+? Did the workers go on strike while the union and the management were negotiating?
+=
+- I told the landlord that I'll be out by the 31st, and he wants the flat painted white before that.
+- My new place is above a bicycle shop, third floor, no lift, but there's a view of the canal.
+- Boris helps me carry, on condition that there's pizza and that the washing machine is someone else's problem.
+- I still have to take my name off the electricity contract.
+? What does my landlord expect me to do in the flat before I hand over the keys? @0
+? What does Boris want in return for helping me when I move? @2
+? What should I not ask Boris to carry when he helps me on the day of the move? @2
+? Will I be able to use a lift to get the furniture up into my new flat? @1
+? Which contract do I still have to cancel or change because of the move? @3
+? How much rent will I pay for the new flat above the bicycle shop?
+? Who is going to carry the washing machine down if Boris doesn't want to do it?
+? At what time is Boris coming on the day of the move to help me?
+? When am I getting back the deposit that I paid for the old flat?
+? Why did I give up the old flat that I have to leave by the 31st?
+? How many litres of white paint do I need for all the rooms in the old flat?
+? How big is the new flat above the bicycle shop, and how many rooms does it have?
+? Who moves into my old flat when I have left at the end of the month?
+? Have I already told the bank and the insurance about my new address?
+=
+- La tía Encarna dejó las tierras de Osuna a los cuatro sobrinos, y la casa solo a Remigio, que la cuidó hasta el final.
+- Dos de los sobrinos quieren vender las tierras a una empresa de placas solares; Casilda se niega.
+- El notario dijo que, si no se ponen de acuerdo, decide un juez y puede tardar años.
+- La empresa mantiene su oferta hasta el 15 de septiembre.
+? ¿Por qué se quedó Remigio él solo con la casa de la tía Encarna? @0
+? ¿Qué pasará con las tierras de Osuna si los sobrinos no llegan a un acuerdo? @2
+? ¿Hasta cuándo tienen tiempo los sobrinos para aceptar la oferta de la empresa? @3
+? ¿Quién de los sobrinos está en contra de vender las tierras de la tía Encarna? @1
+? ¿Para qué quiere la empresa comprar las tierras que dejó la tía Encarna? @1
+? ¿Cuánto dinero ofrece la empresa de placas solares por las tierras de Osuna?
+? ¿Por qué no quiere Casilda que se vendan las tierras de la tía Encarna?
+? ¿Qué piensa hacer Remigio con la casa que le dejó la tía Encarna?
+? ¿Cuántas hectáreas tienen las tierras que la tía dejó a los sobrinos?
+? ¿Cuándo murió la tía Encarna y dónde está enterrada?
+? ¿Qué opina Remigio sobre la venta de las tierras de Osuna?
+? ¿Cuánto cobró el notario por explicarles el testamento a los sobrinos?
+? Which part of the inheritance went to Remigio alone, and why? @0
+? What does Casilda want to do with the land in Osuna instead of selling it?
+? How long could it take if a judge has to decide about the land? @2
+? Quem ficou com as terras da tia Encarna em Osuna? @0
+? Quanto valem as terras que a empresa quer comprar?
+=
+- En la clínica nueva las citas se piden por la aplicación; por teléfono solo atienden urgencias.
+- La doctora Baeza pasa consulta los martes y jueves, y los demás días opera.
+- A Nicanor le quitaron la escayola el 9 de junio y ahora hace rehabilitación en la piscina.
+- La rehabilitación la paga la mutua porque el accidente fue en el trabajo.
+? ¿Cómo tengo que pedir cita en la clínica nueva si no es nada urgente? @0
+? ¿Qué días de la semana puede ver la doctora Baeza a un paciente en la consulta? @1
+? ¿Qué está haciendo Nicanor para recuperarse desde que le quitaron la escayola? @2
+? ¿Por qué no tiene que pagar Nicanor la rehabilitación en la piscina? @3
+? ¿Qué hace la doctora Baeza los días que no pasa consulta? @1
+? ¿Qué se rompió Nicanor en el accidente que tuvo en el trabajo?
+? ¿Cuántas sesiones de rehabilitación en la piscina le quedan a Nicanor?
+? ¿Cuándo podrá volver Nicanor al trabajo después del accidente?
+? ¿Cómo ocurrió el accidente que tuvo Nicanor en el trabajo?
+? ¿Cuánto cuesta una consulta con la doctora Baeza si no se tiene seguro?
+? ¿Qué le dijo la doctora Baeza a Nicanor cuando le quitó la escayola?
+? ¿Cuál es el teléfono de urgencias de la clínica nueva?
+? When did Nicanor get rid of the plaster after his accident? @2
+? How long did Nicanor have to wear the plaster after the accident at work?
+? Posso marcar por telefone uma consulta que não é urgente na clínica nova? @0
+? Em que dia da semana é que o Nicanor vai à piscina?
+=
+- A quinta dos pais da Matilda foi arrendada a um casal holandês que quer fazer queijo de cabra.
+- O contrato é de dez anos, e os pais ficam com a casa pequena junto ao portão.
+- As cabras chegam em abril; até lá é preciso arranjar a cerca do lado do ribeiro.
+- A Matilda tinha outros planos para a quinta, mas não disse nada aos pais.
+? O que é que o casal holandês quer fazer na quinta que arrendou aos pais da Matilda? @0
+? Onde é que os pais da Matilda vão morar agora que a quinta está arrendada? @1
+? O que é que tem de estar pronto na quinta antes de chegarem as cabras em abril? @2
+? Os pais da Matilda sabem que ela tinha outros planos para a quinta? @3
+? Durante quantos anos é que o casal holandês pode ficar com a quinta? @1
+? Quanto é que o casal holandês paga por mês pela quinta dos pais da Matilda?
+? Quais eram os planos que a Matilda tinha para a quinta dos pais?
+? Quantas cabras é que o casal holandês vai trazer para a quinta em abril?
+? Quem é que vai pagar o arranjo da cerca do lado do ribeiro?
+? Como é que os pais da Matilda conheceram o casal holandês?
+? Porque é que os pais da Matilda deixaram de tratar eles próprios da quinta?
+? Onde é que o casal holandês vai vender o queijo de cabra que fizer?
+? What are the people from the Netherlands going to produce on the farm? @0
+? How did Matilda's parents react when she told them about her own plans for the farm?
+? When do the goats arrive on the farm of Matilda's parents? @2
+? ¿Qué parte de la finca se quedaron los padres de Matilda? @1
+? ¿Cuántas hectáreas tiene la finca de los padres de Matilda?
+=
+- O aplicativo novo da cooperativa de táxi cobra 8 por cento por corrida, contra 25 do concorrente.
+- Dos 340 motoristas, 210 já baixaram, mas só uns noventa usam todo dia.
+- O Genivaldo reclama que o mapa manda pela avenida em obras.
+- A prefeitura prometeu divulgar o aplicativo nas estações, mas ainda não fez nada.
+? Por que os motoristas ganham mais com o aplicativo novo do que com o do concorrente? @0
+? Quantos dos motoristas da cooperativa usam o aplicativo novo todos os dias? @1
+? Qual é a queixa do Genivaldo sobre o mapa do aplicativo da cooperativa? @2
+? A prefeitura já cumpriu o que prometeu para ajudar o aplicativo da cooperativa? @3
+? Quantos motoristas da cooperativa ainda não baixaram o aplicativo novo? @1
+? Quanto custou para a cooperativa mandar fazer o aplicativo novo?
+? Quantas corridas por dia são pedidas pelo aplicativo novo da cooperativa?
+? Quando a obra na avenida que o mapa ainda não conhece vai terminar?
+? Por que a maioria dos motoristas que baixaram o aplicativo não usa todo dia?
+? O que os passageiros acham do aplicativo novo da cooperativa de táxi?
+? Quem na prefeitura prometeu divulgar o aplicativo nas estações?
+? Quem conserta o mapa quando um motorista reclama do caminho?
+? What share of each ride goes to the cooperative when a driver uses its new app? @0
+? How many people in the city have the new taxi app on their phones?
+? ¿Qué prometió hacer el ayuntamiento por la aplicación de los taxis? @3
+? ¿Desde cuándo existe la aplicación nueva de la cooperativa de taxis?
+=
+- The ferry doesn't run between November and March, so the island school keeps its own supply of heating oil and flour.
+- There are eleven pupils in one room, from six to fourteen years old, with one teacher, Solrun.
+- Solrun's contract ends next summer, and she has told the council that she won't stay a third winter.
+- Broadband came last year, and since then the older ones have maths by video with a school on the mainland.
+? Why does the school on the island have to store flour and heating oil for the winter? @0
+? How are the pupils on the island taught, given that there is only one teacher? @1
+? Will Solrun still be the teacher on the island after next summer? @2
+? How do the older pupils on the island get their maths lessons since last year? @3
+? During which months can nobody get to the island by ferry? @0
+? How many winters has Solrun spent on the island, or will she have when she leaves? @2
+? Who will teach the children on the island when Solrun has gone away?
+? Why doesn't Solrun want to spend a third winter as a teacher on the island?
+? How do people get to the mainland in winter when somebody is seriously ill?
+? How much heating oil does the school on the island need for one winter?
+? Which school on the mainland gives the older pupils their maths lessons by video?
+? How many people live on the island in winter when there is no ferry?
+? Where do the pupils go to school when they are older than fourteen?
+? What did the council offer Solrun so that she would stay on the island?
+? How much did it cost to bring broadband to the island last year?
+=
+- Rule for the assistant: never quote a price over the phone, always send it in writing, even if the caller insists.
+- If a caller speaks only Turkish, connect them to Nurcan, who is in from Monday to Thursday.
+- Callers who want to speak to the boss get his assistant Philippine first, no exceptions.
+- On Fridays the line closes at one, and the tape says so.
+? What should the assistant do when a caller absolutely wants to know a price on the phone? @0
+? To whom should the assistant put through a caller who only speaks Turkish? @1
+? A caller wants to talk to the boss in person, what does the assistant do? @2
+? Until when can customers reach us by phone on a Friday? @3
+? On which working day is nobody there who could talk to a caller in Turkish? @1
+? What should the assistant do with a caller who speaks only Turkish on a Friday morning?
+? From what time in the morning can customers reach us by phone on a Monday?
+? How long may the assistant let a caller wait before it has to hang up?
+? In what cases does Philippine put a caller through to the boss after all?
+? How quickly does the price have to be sent to the caller in writing?
+? What exactly does the tape tell people who call us on a Friday afternoon?
+? Which languages does the assistant speak well enough to answer a caller?
+? How many people call us on a normal day, and what do most of them want?
+? What should the assistant do if a caller is rude or begins to shout?
+=
+- Bertil restores the clock of the town hall; the hands were stopped at 4:10 for eleven years.
+- He found a note inside from 1931, signed by a watchmaker called Tuure.
+- A cogwheel has to be made new because nobody sells that size any more.
+- The mayor would like it to strike again at midsummer, and Bertil calls that optimistic.
+? What time did the clock on the town hall show during all the years when it stood still? @0
+? What did Bertil find when he opened up the clock of the town hall? @1
+? Why can't Bertil simply buy the cogwheel that he needs for the clock? @2
+? Does Bertil believe that the clock will be ready by midsummer as the mayor hopes? @3
+? For how long did the clock on the town hall not work before Bertil began to restore it? @0
+? What does the note say that Tuure left inside the clock in the year 1931?
+? Why did the clock on the town hall stop working eleven years ago?
+? Who is going to make the new cogwheel for the clock on the town hall?
+? How much does the town pay Bertil for restoring the clock on the town hall?
+? How old is the clock that Bertil is restoring for the town?
+? How often will the clock on the town hall strike when it works again?
+? What will happen to the note from 1931 when the clock has been restored?
+? How did Bertil learn to restore clocks as old as the one on the town hall?
+? Which other clocks has Bertil restored before the one on the town hall?

@@ -1,0 +1,282 @@
+# What somebody still has to do, plans to do or wants to do, and what ends that: it is done, or it is not wanted any more. And what somebody likes, and
+# that it changed.
+# Each line: ways to say the task | what ends it | what is about it or near it and leaves it open. Ways are divided by ";".
+# After "@ talk" come remarks from small talk. They end nothing, and none of the tasks ends one of them. After "@ long" come remarks that say
+# more: they often share a mood or a word with a memory, and the curator took them for news about it. They end nothing either.
+@ en
+I need to have the chimney swept.; The chimney still needs sweeping. | The chimney sweep has been.; The chimney was swept on Tuesday.; We've sealed the chimney off, so no more sweeping. | The chimney sweep can only come in two weeks.; We lit a fire last night.; I painted the wall next to the chimney.
+I have to order contact lenses.; Remind me to order contact lenses. | My contact lenses arrived.; I ordered the contact lenses.; I wear glasses only now, so I don't need lenses any more. | I lost a contact lens at the pool.; Contact lenses are cheaper online.; I cleaned my contact lenses.
+I must hang up the mirror in the bathroom.; The bathroom mirror still isn't up. | The mirror is up in the bathroom.; I hung the bathroom mirror this morning.; The mirror broke, I've thrown it away. | I bought screws for the bathroom mirror.; The bathroom gets foggy after a shower.; I cleaned the bathroom mirror.
+We should invite the new neighbours over.; I want to have the new neighbours round for dinner. | The new neighbours were here for dinner on Saturday.; We had the new neighbours round, lovely people. | The new neighbours have a trampoline.; The new neighbours said hello on the stairs.; I helped the new neighbours carry a wardrobe.
+I need to repot the lemon tree.; I still haven't repotted the lemon tree. | The lemon tree stands in its new pot.; Repotting the lemon tree took me all morning. | The lemon tree has new leaves.; I bought soil for the lemon tree, but the pot was too small.; There are three lemons on the lemon tree.
+I have to register the trailer.; The trailer still has to be registered. | The trailer has its number plate now.; I registered the trailer at the office today.; I sold the trailer without ever registering it. | The trailer has a flat tyre.; The registration office was closed when I went about the trailer.; I washed the trailer.
+I want to read the manual for the new oven.; I should finally read the oven manual. | I've read the oven manual from front to back.; I got through the oven manual, now I know what the symbols mean. | The new oven heats up fast.; The oven manual is in six languages.; I baked a cake in the new oven.
+I have to tell Florian that the meeting is off.; Florian doesn't know yet that the meeting is off, I need to tell him. | Florian knows that the meeting is off.; I told Florian that there is no meeting. | Florian was late for the meeting last week.; I tried to reach Florian, his phone was off.; I had coffee with Florian.
+We need to replace the smoke detector in the loft.; The loft needs a new smoke detector. | There's a new smoke detector in the loft.; I replaced the smoke detector in the loft. | The smoke detector in the loft went off for no reason.; It gets hot in the loft in summer.; I put the winter clothes in the loft.
+I'm supposed to pick up Milena's parcel.; I have to fetch the parcel for Milena. | Milena has her parcel.; I picked up the parcel for Milena.; Milena fetched the parcel herself. | Milena is expecting another delivery next month.; The parcel shop had a long queue, so I left without it.; I wrote Milena a postcard.
+I need to sharpen the kitchen knives.; The kitchen knives need sharpening. | The kitchen knives are sharp again.; I had the kitchen knives sharpened at the market. | I cut my finger in the kitchen.; I ordered a whetstone for the knives.; I bought new kitchen towels.
+We have to agree on a date for the reunion.; The reunion still has no date. | The reunion is on the fourth of July, everybody agreed.; We have a date for the reunion.; The reunion isn't happening after all. | Half of the class wants to come to the reunion.; We compared calendars for the reunion and got nowhere.; I found old photos for the reunion.
+I should get the brakes on the cargo bike checked.; The brakes on the cargo bike have to be checked. | The brakes on the cargo bike were checked and are fine.; The cargo bike came back with new brake pads. | The cargo bike is great for shopping.; The brakes on the cargo bike squeal.; I pumped up the tyres of the cargo bike.
+I want to visit the lighthouse before the summer ends.; The lighthouse is still on my list for this summer. | We went up the lighthouse on Sunday.; I finally saw the lighthouse, what a view.; The lighthouse is closed for good, I came too late. | You can see the lighthouse from the ferry.; The lighthouse opens at ten.; I bought a postcard of the lighthouse.
+I need to rewrite the onboarding guide.; The onboarding guide has to be rewritten. | The new onboarding guide is online.; I finished rewriting the onboarding guide. | Two people got lost in the onboarding guide this week.; I've rewritten the first chapter of the onboarding guide.; I sent the onboarding guide to Pia.
+I have to rotate the database passwords.; The database passwords still need rotating. | The database passwords have been rotated.; All database passwords are new since last night. | The database was slow at noon.; I wrote down how to rotate the database passwords.; I restarted the database.
+Somebody has to delete the test accounts, I'll do it.; I still have to delete the test accounts. | The test accounts are gone.; I deleted the test accounts.; We decided to keep the test accounts. | There are more test accounts than I thought.; The test accounts confused a customer.; I created three more test accounts.
+I need to add search to the help pages.; The help pages still need a search. | You can search the help pages now.; The search on the help pages went live. | The help pages got a new font.; A customer asked for a search on the help pages.; I corrected a typo on the help pages.
+I have to answer the auditor's questions.; The auditor is still waiting for my answers. | The auditor has all the answers.; I sent my answers to the auditor. | The auditor sent a list of questions.; I've answered half of the auditor's questions.; I had lunch with the auditor.
+I want to find a mentor for Shirin.; Shirin still needs a mentor. | Shirin has a mentor, it's Edmund.; Edmund agreed to mentor Shirin.; Shirin left the company, so no mentor needed. | Shirin gave a good talk today.; I asked two people to mentor Shirin, both said no.; I gave Shirin a new laptop.
+We must renew the lease for the workshop.; The lease for the workshop has to be renewed. | The lease for the workshop runs for another five years, all signed.; We've renewed the workshop lease.; We're giving up the workshop when the lease runs out. | The workshop needs a coat of paint.; The landlord sent a draft of the new lease for the workshop.; I swept the workshop.
+I need to test the backup generator.; The backup generator still hasn't been tested. | The backup generator passed its test.; I tested the backup generator, it started at once. | The backup generator is behind the shed.; We bought diesel for the backup generator.; I painted the shed with the generator.
+I have to set up the projector for the workshop.; The projector still isn't set up. | The projector is set up and working.; I've set up the projector. | The projector is five years old.; I couldn't find the cable for the projector.; I lent the projector to the school.
+I'd like to try the climbing wall in the old mill.; Trying the climbing wall in the old mill is on my list. | I tried the climbing wall in the old mill, my arms still hurt.; We were at the old mill and climbed for two hours. | The old mill has a café.; The climbing wall in the old mill was fully booked.; I walked past the old mill.
+I should write to my old teacher.; I keep meaning to write to my old teacher. | I wrote my old teacher a long letter.; My old teacher answered my letter. | I saw a photo of my old teacher.; My old teacher taught physics.; I met the daughter of my old teacher.
+I have to find a wedding gift for Zuzana and Otis.; We still don't have a wedding gift for Zuzana and Otis. | We gave Zuzana and Otis a set of glasses for their wedding.; The wedding gift for Zuzana and Otis is wrapped. | Zuzana and Otis are getting married in a barn.; I looked for a wedding gift for Zuzana and Otis and found nothing.; I bought a suit for the wedding of Zuzana and Otis.
+We have to cut the hedge before the birds nest.; The hedge needs cutting. | The hedge is cut.; I cut the hedge yesterday, my back can tell.; We took the hedge out and put up a fence. | There's a hole in the hedge.; The hedge trimmer is at my brother's.; I watered the hedge.
+I need to clear the photos off my phone.; My phone is full of photos, I have to clear them. | I cleared the photos off my phone.; My phone has space again, the photos are gone. | My phone takes good photos at night.; I looked through my photos and deleted nothing.; I bought a case for my phone.
+I have to sew the button back on my cardigan.; The button on my cardigan still needs sewing on. | The button is back on my cardigan.; I sewed the button on.; I gave the cardigan away. | My cardigan is made of wool.; I found the button of my cardigan in the car.; I washed the cardigan.
+I should apologise to Bartholomew.; I still owe Bartholomew an apology. | I apologised to Bartholomew and we're fine again.; Bartholomew accepted my apology. | Bartholomew is still angry.; I ran into Bartholomew's wife at the market.; I got a parcel that was meant for Bartholomew.
+We need a babysitter for the twelfth.; I still have to find a babysitter for the twelfth. | Paulina is babysitting on the twelfth.; We've got a babysitter for the twelfth.; We're staying in on the twelfth, so no babysitter. | Paulina babysits for the neighbours.; The babysitter I asked for the twelfth is away.; I bought tickets for the twelfth.
+I have to dig up the potatoes.; The potatoes are still in the ground, I need to get them out. | The potatoes are all in the shed.; I dug up the potatoes at the weekend. | The potatoes had lots of leaves this year.; I made potato soup.; I bought potatoes at the market.
+I plan to take the sailing exam in spring.; I want to take the sailing exam. | I passed the sailing exam.; I failed the sailing exam and won't try again. | I'm studying knots for the sailing exam.; We rented a sailing boat for a day.; I went sailing with my cousin.
+I need to print the boarding passes.; The boarding passes still have to be printed. | The boarding passes are printed and in my bag.; I printed the boarding passes. | The flight is at seven.; The printer is out of ink.; I packed my bag for the flight.
+I have to prepare the interview with the candidate from Porto.; Nothing is prepared yet for the candidate from Porto. | The interview with the candidate from Porto went well.; The candidate from Porto withdrew. | The candidate from Porto has ten years of experience.; I read the first page of the application from Porto.; I booked a room for the visitor from Porto.
+I should check whether the warranty covers the screen.; I still need to find out if the warranty covers the screen. | The warranty covers the screen, I checked.; I asked, the screen isn't covered by the warranty. | The screen has a dead pixel.; I can't find the warranty papers.; I cleaned the screen.
+We have to move the servers out of the basement.; The servers in the basement still have to be moved. | The servers are out of the basement.; We moved the servers to the second floor. | The basement smells of paint.; We measured the new room for the servers.; I tidied the shelves in the basement.
+I want to teach Wilma cycling.; Wilma can't cycle yet, I'll teach her. | Wilma has learned to cycle.; Wilma rode her bike to school today, all by herself. | Wilma got a red helmet.; Wilma fell off her bike twice while we practised.; I took Wilma to the zoo.
+I need to fill in the form for the parking permit.; The form for the parking permit isn't filled in yet. | I have my parking permit.; I filled in and sent off the form for the parking permit. | Parking permits cost 30 euros.; The form for the parking permit is four pages long.; I parked two streets away.
+I must make an appointment for the eye test.; I still need an appointment for an eye test. | My eye test is on the third at nine.; I had my eye test.; The optician gave me an appointment. | My eyes are tired in the evening.; The optician has moved across the street.; I bought sunglasses.
+I must return the empty bottles.; The empty bottles need to go back. | The empty bottles are gone.; I took the bottles back and got four euros for them. | There are even more empty bottles on the balcony now.; The machine for the bottles was broken.; I bought a crate of juice in bottles.
+I must bring the emergency contacts up to date.; The emergency contacts are out of date, I'll update them. | The emergency contacts are up to date.; I updated the list of emergency contacts. | The emergency contacts hang next to the door.; Two of the emergency contacts have the same surname.; I cleaned the door with the emergency contacts.
+We still have to scatter grandpa's ashes at the lake.; We want to scatter grandpa's ashes at the lake. | We scattered grandpa's ashes at the lake.; Grandpa's ashes are in the family grave now, we didn't go to the lake. | Grandpa loved the lake.; It was too windy at the lake, we took the ashes home again.; I put flowers next to grandpa's picture.
+I have to get rid of the old sofa.; The old sofa has to go. | A student came and took the old sofa.; The old sofa is gone.; We're keeping the old sofa after all. | The old sofa has a hole in the back.; Nobody has answered the ad for the old sofa.; I vacuumed the old sofa.
+I need to ask the baker whether they deliver.; I still have to ask if the bakery delivers. | I asked at the bakery, they deliver from 20 euros.; The bakery doesn't deliver, I asked. | The bakery was packed this morning.; The baker's son works in the shop now.; I bought rolls at the bakery.
+I'd like to watch a glacier calve once.; Watching a glacier calve is still a dream of mine. | I watched a glacier calve in Iceland.; We stood on the deck for hours, and then the glacier calved right in front of us. | Glaciers calve more often in summer.; We went to the glacier, but nothing broke off.; I watched a film about a glacier.
+I have to finish the crossword from Sunday.; The Sunday crossword still isn't finished. | I finished the Sunday crossword.; I threw the Sunday crossword away, half of it empty. | The Sunday crossword is a hard one.; Two words are missing in the Sunday crossword.; I did the crossword from Monday.
+I need to find a new flat before May.; I'm still looking for a new flat. | I signed the contract for a new flat.; We moved into the new flat.; I'm staying in my flat, no more looking. | I looked at three flats today.; Rents have gone up again.; I cleaned the windows of my flat.
+I need to let the caterer know how many people come.; The caterer still needs the number of guests. | The caterer knows that we are forty.; I told the caterer the number of guests. | The caterer makes great dumplings.; Six more guests said yes.; I ordered flowers for the party.
+I have to exchange the shoes for a bigger size.; The shoes are too small, I need to exchange them. | I exchanged the shoes, the new ones fit.; I got the shoes in a bigger size.; I returned the shoes and took the money. | The shoes are blue.; The shop doesn't have the shoes in my size at the moment.; I wore the blue shoes at home.
+# What somebody likes, and that it changed.
+I love rowing before breakfast.; Rowing before breakfast is the best part of my day. | I've had enough of rowing before breakfast, a long sleep is what I enjoy now.; Rowing before breakfast was my thing for years, but these days I'm happier on a bicycle.; Rowing before breakfast just isn't for me any more. | The rowing boat was full of water on Sunday.; My brother rows all winter.
+I'm really into board games.; Board games are what I'd do every evening if I could. | Board games bore me these days, I'd rather cook with friends.; I was really into board games for years, but lately I've come to enjoy card games a lot more.; I've lost interest in board games. | We lost a piece of one of the board games.; The library lends out board games now.
+I prefer working from a café.; Working from a café suits me best. | I don't like working from a café any more, the noise gets to me.; My preference has shifted, I'd now pick a quiet library over a café any day. | The café closes at six.; I met Theo while working from the café.; Yesterday I worked from home for once.
+Lavender is my favourite scent.; I love the smell of lavender. | Lavender has become too sweet for me, cedar is what I love now.; I was mad about lavender once, but by now the smell makes me dizzy. | Lavender grows well in dry soil.; My aunt sells lavender soap.
+I like wearing bright colours.; Bright colours are what I like to wear. | I've moved away from bright colours, I feel much better in grey and navy now.; These days I find bright colours tiring to wear. | The shop had bright colours in the window.; I wore black to the funeral.
+I can't stand olives.; I really don't like olives. | Olives have grown on me, I even snack on them now.; I used to hate olives, but since Greece I actually love them. | There were olives on the pizza.; Olives have to be pickled before you can eat them.
+Audiobooks aren't my thing.; Audiobooks don't work for me at all. | I've come round to audiobooks, I listen to one every night.; I never thought I'd say this, but I now prefer audiobooks to the radio. | The audiobook takes eleven hours.; My mother gave me an audiobook.
+I love the sound of the harmonica.; The harmonica is my favourite instrument. | The harmonica sounds shrill to me lately, I've fallen for the clarinet.; I always named the harmonica as my favourite, but the bassoon has taken its place. | The harmonica fits into a coat pocket.; Ida plays the harmonica at the campfire.
+I enjoy driving at night.; I actually really like driving at night. | I no longer enjoy driving at night, the lights hurt my eyes.; Driving at night has lost its appeal, I much prefer an early start now. | We drove at night to miss the traffic.; Trucks are not allowed to drive at night there.
+I like my porridge with a lot of cinnamon.; A lot of cinnamon in my porridge, that's how I like it. | I've gone off cinnamon in my porridge, I eat it with berries now.; Cinnamon in porridge tastes wrong to me these days. | We ran out of cinnamon for the porridge.; The porridge was still too hot to eat.
+Selma Lagerlöf is my favourite writer.; Nobody writes as beautifully as Selma Lagerlöf. | I've grown tired of Selma Lagerlöf, one book of hers reads like the next to me now.; I devoured everything by Selma Lagerlöf as a student, but Tove Ditlevsen gives me a lot more now. | Selma Lagerlöf was a teacher before she wrote.; I found a signed Selma Lagerlöf at the flea market.
+I love big parties.; Big parties are exactly my thing. | Big parties wear me out now, I'd much rather have four people around a table.; I think I've outgrown big parties. | There was a big party in the flat above.; The big party cost them a fortune.
+I like black-and-white photography.; Black-and-white photography is what I enjoy most. | I've turned to colour, black-and-white photography feels like a pose to me now.; My eye has changed, I hardly care for black-and-white photography any more. | The black-and-white photographs hang in the hall.; I need a new roll for black-and-white photography.
+I love camping in a tent.; Nothing beats a tent for me, I love camping. | My back has had it with camping in a tent, I like a proper bed now.; I used to love camping in a tent, but I'm now all for small guest houses. | The tent has a hole in it.; They went camping in the rain.
+I prefer reading on paper.; I really like paper books better than screens. | I've switched sides, I like reading on a screen better than on paper now.; Paper books don't matter to me any more, the e-reader is so much nicer. | Paper has become expensive.; I read the contract on my phone.
+I'm fond of very sweet desserts.; I like my desserts really sweet. | Very sweet desserts put me off now, I'd take cheese instead.; I've lost my sweet tooth, desserts can't be bitter enough for me. | The dessert came with two spoons.; Oskar baked a dessert for the office.
+Tennis is my favourite sport to watch.; I love watching tennis. | I find tennis dull to watch these days, handball has much more going on.; I've drifted away from tennis, I watch cycling now. | The tennis match took four hours.; Our tennis court is being repaired.
+I like living in the middle of the city.; Living in the city centre is just right for me. | The city centre has become too loud for me, I dream of a village now.; I used to love living in the centre, but I'd choose the outskirts today. | The city centre is closed to cars on Sunday.; Rents in the city centre went up.
+@ es
+Tengo que cambiar las cerraduras.; Todavía hay que cambiar las cerraduras. | El cerrajero ya cambió las cerraduras.; Las cerraduras son nuevas desde ayer. | El cerrajero viene la semana que viene.; La puerta de atrás hace ruido.
+Debo avisar a Fermín de la reunión.; Fermín no sabe nada de la reunión, tengo que avisarle. | Ya avisé a Fermín.; Fermín ya sabe lo de la reunión. | Fermín está de viaje.; Llamé a Fermín y no contestó.
+Quiero plantar tomates en el balcón.; Me gustaría plantar tomates en el balcón. | Los tomates ya están plantados en el balcón.; Planté los tomates el domingo. | En el balcón da el sol por la tarde.; Compré tierra para los tomates.
+Necesito un regalo para la jubilación de Azucena.; Aún falta el regalo para la jubilación de Azucena. | Le regalamos a Azucena un viaje por su jubilación.; Ya tengo el regalo de Azucena. | Azucena se jubila en junio.; Busqué un regalo para Azucena y no encontré nada.
+Tengo que revisar el contrato de alquiler.; Me falta revisar el contrato de alquiler. | Ya revisé el contrato de alquiler, está todo bien.; El contrato de alquiler está revisado y firmado. | El contrato de alquiler tiene doce páginas.; Empecé a leer el contrato de alquiler.
+Hay que arreglar la persiana del dormitorio.; La persiana del dormitorio sigue rota, hay que arreglarla. | La persiana del dormitorio ya funciona.; Arreglé la persiana del dormitorio.; Quitamos la persiana y pusimos cortinas. | El dormitorio es muy luminoso.; La pieza para la persiana no ha llegado.
+Quiero ver la exposición de mapas.; Todavía tengo que ir a la exposición de mapas. | Ayer vimos la exposición de mapas.; La exposición de mapas terminó y me la perdí. | La exposición de mapas abre también los lunes.; El museo tiene una cafetería.
+Debo entregar la solicitud de la beca.; La solicitud de la beca aún no está entregada. | Entregué la solicitud de la beca.; La solicitud de la beca salió por correo esta mañana. | La beca dura un año.; Me falta un documento para la solicitud de la beca.
+Me gusta mucho el queso de cabra.; El queso de cabra es mi favorito. | El queso de cabra ya no me gusta, me parece demasiado fuerte.; Me volvía loco el queso de cabra, y hoy me quedo mil veces con el manchego. | El queso de cabra estaba en oferta.; Mi suegra hace queso de cabra.
+Me encantan los museos.; Los museos son lo que más me gusta de un viaje. | Los museos me cansan, ahora disfruto más caminando sin rumbo.; Me encantaban los museos, pero últimamente les he perdido el gusto. | El museo cierra los lunes.; Perdí el paraguas en el museo.
+No me gusta nada el ajedrez.; El ajedrez me aburre. | Al final le he cogido el gusto al ajedrez, juego todas las noches.; Antes no soportaba el ajedrez y ahora me fascina. | El tablero de ajedrez es de madera.; Mi hijo ganó un torneo de ajedrez.
+Prefiero el invierno al verano.; El invierno es mi estación preferida. | Ya no aguanto el invierno, ahora espero el verano con ganas.; He cambiado de opinión, el verano me gusta bastante más que el invierno. | El invierno empezó tarde este año.; En invierno anochece pronto.
+@ pt
+Tenho de limpar as caleiras.; As caleiras ainda estão por limpar. | As caleiras já estão limpas.; Limpei as caleiras no sábado. | Choveu a noite toda.; Pedi uma escada emprestada para as caleiras.
+Preciso de falar com a Benilde sobre a festa.; Ainda não falei com a Benilde sobre a festa. | Já falei com a Benilde sobre a festa.; A Benilde e eu combinámos tudo para a festa. | A Benilde faz anos em abril.; Liguei à Benilde, mas estava ocupada.
+Quero experimentar a receita de bacalhau da avó.; Ainda tenho de experimentar a receita de bacalhau da avó. | Fiz o bacalhau da avó e ficou ótimo.; Experimentei a receita da avó no domingo. | A avó escreveu a receita à mão.; Comprei bacalhau para a receita da avó.
+Tenho de pagar a multa do estacionamento.; A multa do estacionamento ainda não está paga. | A multa do estacionamento está paga.; Paguei a multa ontem.; Anularam a multa do estacionamento. | A multa do estacionamento é de 60 euros.; É difícil estacionar no centro.
+Falta montar a estante do escritório.; Preciso de montar a estante do escritório. | A estante do escritório está montada.; Montei a estante, já tem livros. | A estante do escritório é de carvalho.; Faltam parafusos na caixa da estante.
+Quero aprender a nadar bem este ano.; Este ano tenho de aprender a nadar bem. | Já nado bem.; Desisti de aprender a nadar. | A água da piscina estava fria.; Tive a segunda aula de natação e ainda engulo água.
+Preciso de atualizar o site da associação.; O site da associação ainda está por atualizar. | O site da associação está atualizado.; Atualizei o site da associação ontem à noite. | O site da associação tem poucas visitas.; Mudei a primeira página do site da associação, faltam as outras.
+Tenho de levar o cão ao tosquiador.; O cão ainda precisa de ser tosquiado. | O cão já foi tosquiado.; Levei o cão ao tosquiador esta manhã. | O cão ladra ao carteiro.; O tosquiador não tinha vaga.
+Eu gosto muito de comida indiana.; Comida indiana é a minha preferida. | A comida indiana já não me cai bem, hoje prefiro a japonesa.; Eu adorava comida indiana, mas ultimamente enjoei dela. | O restaurante de comida indiana mudou de dono.; Pedimos comida indiana para o aniversário do Caio.
+Adoro ir a concertos.; Ir a concertos é o que mais gosto de fazer. | Perdi a vontade de ir a concertos, prefiro ouvir em casa.; Eu adorava concertos, mas agora o barulho incomoda-me. | O concerto foi adiado.; Encontrei a Lia num concerto.
+Não gosto de jardinagem.; A jardinagem não é para mim. | Tomei gosto pela jardinagem, passo os sábados na horta.; Eu detestava jardinagem e hoje não vivo sem ela. | A revista de jardinagem sai em abril.; O meu vizinho trabalha com jardinagem.
+Prefiro a praia à montanha.; A praia é o meu lugar favorito. | Cansei da praia, hoje escolho sempre a montanha.; Mudei de ideia, a montanha agradava-me menos do que a praia e agora é o contrário. | A praia estava vazia de manhã.; Achámos uma concha na praia.
+@ talk en
+I never get tired of the sound of waves against a pier.
+There's a kind of peace in kneading dough.
+My brother tells the same three jokes at every party.
+I love the light in October, everything looks golden.
+I'm built to answer questions, so I don't get bored.
+I answer in whatever language I'm asked in.
+They play it on every station now, and I can't hear it any more.
+The new roof of the market hall looks like a wave.
+The first half of the film dragged, but the end got me.
+That film about the lighthouse keeper left me speechless.
+Her early novels are sharper than the late ones, I think.
+Nothing beats warm socks on a stormy evening.
+I admire people who can draw from memory.
+Black holes bend even light, which I find hard to picture.
+I like a bit of noise around me when I work.
+Self-driving cars still have trouble with snow.
+A walk after dinner does me good.
+Bridges make me want to know who built them.
+Old maps show how little people knew about the coast.
+The queue was endless, but the ice cream was worth it.
+I could listen to people talk about their first job for hours.
+Garlic makes everything better.
+Translation has become so much better in the last few years.
+I know every dog in the street, but none of the owners.
+We laughed so hard that the waiter came over.
+Rain on a tent roof is my favourite sound.
+I like how quiet the office is before eight.
+It's funny how a smell can bring back a whole summer.
+I tend to work in short bursts with long breaks.
+The ancient Romans heated their floors, imagine that.
+His jokes used to be fresh, now he repeats himself.
+I'm drawn to songs in minor keys these days.
+A good chair is half the work.
+The sea was so clear that you could count the stones.
+The vending machine at the station plays a little tune.
+Vinegar gets every kettle clean again.
+There's always one drawer in a kitchen where everything ends up.
+I think in lists.
+Seeing my niece take her first steps made my week.
+Modern art leaves me cold, but I love old portraits.
+@ talk es
+Me encanta el olor de la tierra después de la lluvia.
+Nunca me canso de mirar el fuego.
+Mi abuela cantaba mientras cocinaba.
+Las ciudades se entienden mejor caminando.
+En esa plaza siempre hay alguien tocando la guitarra.
+Prefiero los finales tristes a los forzados.
+Con música trabajo mejor.
+Las ballenas duermen en vertical, qué curioso.
+@ talk pt
+Adoro ouvir a chuva na janela.
+O café sabe melhor ao ar livre.
+O meu tio conhece todas as estrelas pelo nome.
+Aprendo muito quando explico as coisas a alguém.
+O bairro perdeu a graça com tanta obra.
+Gosto de comboios antigos.
+As manhãs de nevoeiro têm qualquer coisa de mágico.
+Rir com amigos cura quase tudo.
+@ long en
+I just adore sitting on a bench in the park with the leaves rustling above me and nobody asking me for anything.
+There is something so soothing about the sound of a stream running over stones when everything else is still.
+I really love how a night on a sleeper train rocks you to sleep, and in the morning there's another country outside.
+I'm so fond of candlelight and soft music in the evening, it takes all the weight off my shoulders.
+Being out on the open sea with nothing but wind and water around you is the most freeing feeling there is.
+I find it wonderful to wander through a forest after the rain, when everything smells fresh and new.
+I like nothing better than a slow morning with a big pot of tea and the radio murmuring in the kitchen.
+Lying in tall grass and looking at the clouds makes me feel as if time had stopped.
+I work through enormous amounts of text at great speed and pick out what matters most.
+I don't get hungry or sleepy, so it makes no difference to me whether you write at noon or long after midnight.
+I'm at my best when a question comes with an example, because then I can see what kind of answer you have in mind.
+I break big problems into small steps and solve them one after the other, that's how I'm designed.
+I can write the same letter in a friendly, a formal and a very short way, and you choose the one that sounds like you.
+My answers come from patterns that I picked up in books, articles and conversations of all kinds.
+I don't mind starting over with a draft, even for the fifth time, as long as you tell me what bothers you about it.
+I sort and compare large tables without any effort, which people often find surprisingly useful.
+That series went on for three seasons too long, and by the end nobody cared who had done it.
+The melodies got so predictable after a while that I could sing along before the song had even started.
+I think the stage set was far too crowded, and I like it better when a single chair has to be a whole kitchen.
+The bread there tastes of nothing at all since they bake it in a factory two towns away.
+The service was so slow and the room so noisy that the lovely food hardly mattered in the end.
+I've come to value simple meals with good ingredients more than anything elaborate on a big plate.
+I'm drawn to quiet stories in which hardly anything happens, but every sentence carries weight.
+I have a soft spot for shopkeepers who tie up every parcel with string, however small it is.
+There's a certain magic in old cinemas with their velvet seats and the smell of popcorn in the air.
+What fascinates me about old maps is how confidently people drew coasts that nobody had ever seen.
+The way volcanoes shape whole islands over thousands of years is hard to grasp and wonderful to think about.
+Swallows amaze me, the way they come back to the very same barn after a journey across two continents.
+Scientists are getting better and better at reading old scrolls that are far too fragile to be opened.
+The history of trade is full of clever people who found new routes when the old ones were closed.
+Modern batteries store much more energy than those of ten years ago, and they keep getting cheaper.
+Good design is mostly about leaving things out until only what matters is left.
+Planning things well in advance gives me a feeling of calm that I wouldn't want to miss.
+When I sharpen a pencil with a knife and the wood smells fresh, I'm ready for a whole morning of work.
+There's nothing like the moment when the last box is unpacked and the kettle whistles in the new kitchen.
+A clean and well lit workplace makes such a difference to how much I get done in a day.
+Helping other people get their papers in order is something I enjoy more than I'd like to admit.
+I love the moment when a presentation is over and people start asking really good questions.
+Meeting old friends after years and talking as if no time had passed is one of life's great gifts.
+I enjoy long phone calls in which you wander from one subject to the next without any plan.
+Giving somebody a present that really surprises them makes me happier than getting one myself.
+Watching children discover something for the first time always reminds me how exciting the world is.
+There's hardly anything more relaxing than pulling weeds with the sun on your back and birds all around.
+It's incredible what a bit of oil and an hour of sanding do for a table that everybody wanted to throw away.
+Riding through the city early in the morning, when the streets are still empty, feels like owning the place.
+The hum of a well running machine has something deeply satisfying about it, almost like music.
+I like how a handwritten recipe carries the stains and notes of everybody who cooked from it.
+Taking photos has taught me to look more closely at light and at the small things that people walk past.
+Travelling by night train, with the lights of unknown towns passing by, is pure romance to me.
+I'm fascinated by how sailors used to find their way with nothing but the stars and a good memory.
+Learning something difficult as an adult is humbling, but it keeps the mind wonderfully awake.
+I love how sport brings together people who would otherwise never have said a word to each other.
+Being surrounded by books, even unread ones, gives me a feeling of comfort and endless possibility.
+Security is often a matter of habits, and the simplest habits tend to help the most.
+I process each question on its own and weigh many possible answers before I choose the most likely one.
+Large systems tend to fail in ways that nobody imagined, which is what makes working with them so interesting.
+A well told joke at the right moment can save even the most exhausting meeting.
+There's so much warmth in a kitchen where three generations are cooking and arguing at the same time.
+I've grown to love grey November days, because they give me permission to stay in and do nothing.
+Nothing compares to the taste of bread that you pulled out of the oven yourself ten minutes ago.
+@ long es
+Me encanta sentarme junto al mar y escuchar las olas sin pensar en nada más que en el horizonte.
+Trabajo con enormes cantidades de texto y encuentro en segundos lo que de verdad importa.
+Aquella novela se me hizo eterna, y al final ya me daba igual quién era el culpable.
+Disfruto mucho de las tardes tranquilas con un buen libro y una manta en el sofá.
+Me fascina cómo una mano de pintura puede cambiar por completo el ambiente de una casa vieja.
+Ver a los niños descubrir algo por primera vez me recuerda lo emocionante que es el mundo.
+@ long pt
+Adoro o cheiro da padaria de madrugada, quando a rua ainda dorme e o primeiro pão sai do forno.
+Escrevo a mesma carta num tom amigável, formal ou muito curto, e escolhes a que soa mais a ti.
+O pão de lá não sabe a nada desde que o fazem numa fábrica a duas terras daqui.
+Dá-me uma paz enorme arrumar a casa devagar com música baixa ao fundo.
+Fascina-me como os marinheiros antigos encontravam o caminho só com as estrelas.
+Gosto mais de histórias calmas em que quase nada acontece, mas cada frase tem peso.
+# Whose life changed: what somebody else gave up, bought, lost or likes now leaves the user's own memory as it is, and the other way round.
+# Each line as at the top. The last part is what is told of somebody else.
+@ en
+I play the accordion on Sundays.; I still play the accordion. | I've stopped playing the accordion.; I sold my accordion, my fingers won't do it any more. | He gave up the accordion years ago.; My uncle has stopped playing the accordion.; She sold her accordion last week.
+I love surfing.; Surfing is what I live for. | Surfing has lost its thrill for me, I'd rather sail.; I don't enjoy surfing any more. | She used to love surfing, but not any more.; My cousin doesn't enjoy surfing these days.; He prefers sailing now.
+I chew gum all day.; Chewing gum is a habit of mine. | I quit chewing gum in March.; I haven't chewed gum since the winter, and I won't again. | He quit chewing gum.; My father-in-law gave up his chewing gum.; A colleague of mine stopped chewing gum.
+I drive an old Saab.; My car is an old Saab. | I traded the Saab in for an electric car.; The Saab went to the scrapyard, I take the bus now. | He traded his Saab in for a van.; My neighbour sold her Saab.; She takes the bus now.
+I work at the harbour office.; My job is at the harbour office. | I left the harbour office for the railway.; I don't work at the harbour office any longer. | She said goodbye to the harbour office last month.; My brother-in-law was let go by the harbour office.; He works for the railway now.
+I live on the fourth floor.; The fourth floor is where I live. | I moved down to the ground floor.; I've given up the flat on the fourth floor. | They moved out of the fourth floor.; He has a flat on the ground floor now.; My aunt has moved to the ground floor.
+I sing in a gospel group.; I'm in a gospel group. | I've left the gospel group.; Our gospel group broke up. | She left her gospel group.; My flatmate doesn't sing any more.; He joined a brass band instead.
+I'm allergic to cats.; Cats make me sneeze, I'm allergic. | The doctor says that my cat allergy is gone.; I'm no longer allergic to cats. | His cat allergy has gone.; My niece isn't allergic to cats any more.; She got herself a cat.
+I'm learning Finnish.; I take Finnish lessons. | I dropped the Finnish lessons.; I gave up on Finnish, Danish is easier. | He gave up on Finnish after two weeks.; My sister switched from Finnish to Danish.; She doesn't take lessons any more.
+I hate cooking.; Cooking is a chore for me. | I've come to enjoy cooking.; I actually love cooking now. | He used to hate cooking and now he loves it.; My son has come to enjoy cooking.; She cooks every day now.
+I have two rabbits.; My two rabbits live in the garden. | I gave both rabbits away.; My rabbits died in the spring. | They gave their rabbits away.; Her rabbits died in the spring.; My colleague has only one rabbit left.
+I drink my coffee black.; Black coffee is what I drink. | I take milk in my coffee now.; I've stopped drinking coffee. | He takes milk in his coffee now.; My boss has stopped drinking coffee.; She only drinks tea these days.
+I'm a vegetarian.; I don't eat meat. | I eat meat again.; I gave up being a vegetarian. | She eats meat again.; My room-mate isn't a vegetarian any longer.; He started to eat fish.
+I go to the sauna every Thursday.; Thursday is my sauna day. | I don't go to the sauna any more.; My sauna day is Monday now. | He doesn't go to the sauna any more.; My father stopped going to the sauna because of his heart.; She goes on Mondays now.
+I support the red team.; The red team is my club. | I've switched to the blue team.; I'm through with the red team. | She has switched to the blue team.; My grandson is through with the red team.; He doesn't watch the games any more.
+I'm afraid of flying.; Flying scares me. | I've got over my fear of flying.; Flying doesn't scare me any more. | He got over his fear of flying.; My mother flies without any fear now.; She took a course against her fear of flying.
+I'm single.; There's nobody in my life at the moment. | I'm engaged.; I've met somebody, we're together now. | She got engaged.; My best friend has met somebody.; He's getting married in June.
+I use a paper notebook for my tasks.; My tasks are in a paper notebook. | I keep my tasks in an app now.; I've given up the paper notebook. | He keeps his tasks in an app now.; My team lead gave up her paper notebook.; They moved everything into an app.
+I work best with the radio on.; The radio is always on when I work. | The radio distracts me now, I work in silence.; I've stopped having the radio on at work. | The radio distracts him now.; My partner has stopped having the radio on at work.; She works in silence these days.
+I'm the treasurer of our club.; I look after the money of the club. | I've handed the club's money over to Ines.; I stepped down as treasurer. | The treasurer of the other club stepped down.; He's no longer on the board.; She stopped coming to the club.
+I love true ghost stories.; Ghost stories are my favourite. | Ghost stories bore me now.; I've had enough of ghost stories. | Ghost stories bore him now.; My daughter has had enough of ghost stories.; She sleeps badly after ghost stories.
+I have a beard.; I wear a full beard. | I shaved my beard off.; The beard is gone, my face feels cold. | He shaved his beard off.; My brother has no beard any more.; She likes men with beards.
+My father plays golf.; My dad is a golfer. | My father has given up golf.; My dad sold his golf clubs, his back is too bad. | I've given up golf.; I sold my golf clubs.; My uncle doesn't play golf any more.
+My sister runs a bakery in Tromsø.; My sister has a bakery. | My sister has sold the bakery.; My sister closed the bakery for good. | I've sold my bakery.; My cousin closed her bakery for good.; There was a queue at the bakery.
+My boss loves long meetings.; Long meetings are what my boss likes. | My boss can't stand long meetings any more.; My boss keeps meetings to ten minutes now. | I can't stand long meetings any more.; I've stopped going to long meetings.; The new girl in sales hates long meetings.
+My wife is a night owl.; My wife is never in bed before two. | My wife is asleep by ten now.; My wife has become an early bird. | I've become an early bird.; I'm asleep by ten now.; Her brother is asleep by ten now.
+My colleague wears a tie every day.; My colleague never comes without a tie. | My colleague has stopped wearing ties.; My colleague is done with ties and comes in a jumper now. | I've stopped wearing ties.; I'm done with ties.; The boss has stopped wearing ties.
+My son is into dinosaurs.; My son loves dinosaurs. | My son has lost interest in dinosaurs, it's all about planets now.; My son doesn't care for dinosaurs any more. | I never cared for dinosaurs.; Her son has lost interest in dinosaurs.; I'm all about planets now.
+My neighbour keeps bees.; My neighbour has three beehives. | My neighbour gave up the bees.; My neighbour's bees didn't survive, and there won't be new ones. | I gave up my bees.; My bees didn't survive the winter.; A friend of mine sold her beehives.
+My mother eats liquorice all day.; My mum can't do without liquorice. | My mother has given up liquorice.; My mum doesn't touch liquorice any more, because of her blood pressure. | I've given up liquorice.; I don't touch liquorice any more.; My aunt has given up liquorice.
+@ es
+Toco el violín por las tardes.; Sigo tocando el violín. | He dejado el violín.; Vendí mi violín, ya no toco. | Mi vecino dejó el violín.; Ella vendió su violín.; Él ya no toca.
+Me gusta la cerveza negra.; La cerveza negra es mi preferida. | La cerveza negra ya no me gusta.; Ahora prefiero el vino. | Él se ha cansado de la cerveza negra.; Mi primo ahora prefiere el vino.; Ella ha dejado de beber.
+Trabajo en una farmacia.; Mi trabajo es en una farmacia. | He dejado la farmacia.; Ya no trabajo en la farmacia. | Mi cuñada ha dejado la farmacia.; Él ya no trabaja en la farmacia.; Ella trabaja ahora en un hospital.
+Voy al trabajo en moto.; Tengo una moto para ir al trabajo. | Vendí la moto, ahora voy en metro.; Ya no voy en moto. | Él vendió su moto.; Mi hermano ya no va en moto.; Ella va ahora en metro.
+Mi padre juega a la petanca.; A mi padre le encanta la petanca. | Mi padre ha dejado la petanca.; Mi padre ya no juega a la petanca. | He dejado la petanca.; Ya no juego a la petanca.; Mi tío se cansó de la petanca.
+Soy muy madrugador.; Me levanto a las cinco. | Ahora me levanto a las nueve.; He dejado de madrugar. | Ella ahora se levanta a las nueve.; Mi compañero ha dejado de madrugar.; Él se acuesta tarde.
+@ pt
+Jogo xadrez no clube.; Continuo a jogar xadrez no clube. | Deixei o clube de xadrez.; Já não jogo xadrez. | Ele deixou o clube de xadrez.; O meu primo já não joga xadrez.; Ela prefere damas agora.
+Adoro acampar.; Acampar é o que mais gosto. | Já não gosto de acampar.; Cansei-me de acampar, prefiro um hotel. | Ela já não gosta de acampar.; O meu irmão cansou-se de acampar.; Ele prefere um hotel agora.
+Trabalho num banco.; O meu emprego é num banco. | Saí do banco em maio.; Já não trabalho no banco. | A minha cunhada saiu do banco.; Ele já não trabalha no banco.; Ela dá agora aulas numa escola.
+Tenho uma carrinha azul.; A minha carrinha é azul. | Vendi a carrinha azul.; Troquei a carrinha por uma mota. | Ele vendeu a carrinha dele.; O meu vizinho trocou a carrinha por uma mota.; Ela agora anda de mota.
+A minha mãe faz ioga.; A minha mãe vai ao ioga às terças. | A minha mãe deixou o ioga.; A minha mãe já não faz ioga. | Deixei o ioga.; Já não faço ioga.; A minha tia deixou o ioga.
+Não como peixe.; Detesto peixe. | Agora como peixe todas as semanas.; Aprendi a gostar de peixe. | Ele agora come peixe.; A minha filha aprendeu a gostar de peixe.; Ela come peixe todas as semanas.

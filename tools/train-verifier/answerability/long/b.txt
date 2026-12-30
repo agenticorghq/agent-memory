@@ -1,0 +1,326 @@
+=
+- I'd rather have the window seat, and if there is none, the aisle, but never the middle.
+- My passport runs out in November, and the office only gives appointments three months ahead.
+- I have the airline card but always forget to enter the number.
+- Last time in Lisbon the hotel was too loud, so this time something away from the river.
+- I land at 22:40, so please no restaurant on the first evening.
+? Which seat should I book?
+? Until when is my passport valid?
+? What was wrong with the hotel in Lisbon?
+? When does my plane arrive?
+? Should I reserve a table for the first evening?
+? What is my airline card number?
+? When do I fly back?
+? What was the hotel in Lisbon called?
+? When is my appointment for the passport?
+? Which airline do I fly with?
+? How long do I stay in Lisbon?
+? What is the hotel this time?
+? Do I have anything against a middle seat?
+? Which terminal do I land at?
+=
+- [Speaker: Dagny] Can someone check whether the invoice for the tent has been paid?
+- [Speaker: Osric] I sent the tent back on Monday, two poles were bent.
+- [Speaker: Dagny] Then we need another tent by the 20th, for forty people.
+- [Speaker: Osric] The rental in Hallein has one, but only without a floor.
+- [Speaker: Dagny] Without a floor is fine if it doesn't rain.
+? Why did the tent go back?
+? By when do we need a new tent?
+? How many people have to fit in the tent?
+? What is missing from the tent in Hallein?
+? Has the invoice for the tent been paid?
+? What did the tent cost?
+? Will it rain on the 20th?
+? Who bent the poles?
+? What is the rental in Hallein called?
+? Where does the party take place?
+? Who pays for the new tent?
+? Did we book the tent in Hallein?
+? What does Dagny think about a tent without a floor?
+=
+- The allotment has water from April to October; before that you have to bring your own.
+- Plot 17 belongs to Rosalind, plot 18 has been empty since the Hoekstras moved.
+- The shed key hangs behind the loose board on the left.
+- Rosalind trades her courgettes for eggs with the man from plot 9.
+- Bonfires are only allowed on the first Saturday of the month.
+? From when can I use the water in the garden?
+? Whose is plot 17?
+? How do I get into the shed?
+? When may I light a fire?
+? Where does Rosalind get her eggs?
+? Who lives on plot 18 now?
+? How much does a plot cost per year?
+? Why did the Hoekstras move?
+? What is the name of the man from plot 9?
+? How many chickens does he have?
+? What does Rosalind grow besides courgettes?
+? Who is on the waiting list for plot 18?
+? What is in the shed?
+? shed key
+? water costs
+=
+- The translation of the manual goes to Ximena first and to the layout only after her.
+- Ximena charges per word and does not work in August.
+- In chapter 6 the pictures still show the old housing.
+- The French version is done, the Polish one is half finished, nobody has started on the Czech one.
+- The printer needs the files 12 working days before the fair.
+? Who sees the translation before it goes to layout?
+? In which month can't Ximena work?
+? What is wrong with chapter 6?
+? How far is the Polish manual?
+? When does the printer have to have the files?
+? What does Ximena charge per word?
+? When is the fair?
+? Who translates into Polish?
+? How many chapters does the manual have?
+? Who takes the new pictures?
+? How many copies are printed?
+? Which languages does Ximena translate?
+? When will the Czech version be finished?
+? Is the manual finished in all languages?
+=
+- After the fall in January Corneliu walks with a stick, though he denies needing it.
+- Corneliu does his exercises with the physiotherapist on Mondays and "forgets" them on all other days.
+- He wants to be able to climb to the chapel again by summer.
+- His daughter Ilinca rings every evening at seven; if he doesn't pick up, she calls the neighbour.
+- The neighbour has a key.
+? Since when does Corneliu use a stick?
+? What does Corneliu want to manage by summer?
+? When does Ilinca phone?
+? Who can get into the flat if something is wrong?
+? How often does he really do his exercises?
+? What did Corneliu break?
+? What is the physiotherapist called?
+? What is the neighbour's number?
+? How old is Corneliu?
+? How high is the chapel?
+? Where does Ilinca live?
+? How did Corneliu fall?
+? Does Corneliu have a son?
+? When is he allowed to walk without the stick?
+=
+- The staging database was restored from the backup of 3 February.
+- Do not run the cleanup job on staging: it deletes the test accounts that QA needs.
+- Emeka asked for read access to production twice and got a no both times.
+- Logs are kept for 14 days on staging and 90 days in production.
+- The on-call phone changes hands on Wednesdays at noon.
+? What happens if I run the cleanup job on staging?
+? How long do we keep logs in production?
+? When does on-call change?
+? From which backup does staging come?
+? Is Emeka allowed to read production?
+? Why does Emeka need access to production?
+? Who has the on-call phone this week?
+? Who said no to Emeka?
+? How big is the staging database?
+? When does the cleanup job run in production?
+? What are the test accounts called?
+? How often do we make backups?
+? What went wrong with staging before the restore?
+? on-call rota February
+=
+- Nives sells her ceramics on two markets: the one in Rovinj in summer and the Advent market in Zagreb.
+- The blue glaze is sold out until the supplier in Faenza delivers again.
+- Nives doesn't take card payments; there is a cash machine across the street.
+- Orders with a name on the cup take three weeks.
+- A set of six bowls costs 140 euros, a single one 26.
+? Where can I buy Nives' ceramics in December?
+? Why is there nothing in blue?
+? Can I pay by card?
+? How long does a cup with my name take?
+? What do six bowls cost?
+? What does a cup cost?
+? When does the supplier deliver?
+? Until when is the market in Rovinj?
+? Does Nives ship abroad?
+? What is the supplier in Faenza called?
+? Where is her workshop?
+? How many bowls has she sold this year?
+? Can I order plates from Nives?
+? Where is the nearest cash machine?
+=
+- The school trip goes to the salt mine on 14 May; the bus leaves at 7:15 from the gym.
+- Children need a warm jacket because it is eight degrees underground all year.
+- Leocadia can't come because of her asthma and spends the day with class 4b.
+- Two parents are still missing as companions.
+- The trip costs 23 euros, and the parents' association pays for those who can't.
+? When does the class go to the salt mine?
+? Where does the bus leave?
+? Why do the children need a jacket?
+? What does Leocadia do on the day of the trip?
+? What happens if a family can't pay?
+? When is the bus back?
+? How many children are going?
+? What is the teacher's name?
+? Which parents come along?
+? How long is the drive?
+? By when do we have to pay?
+? Do the children need a packed lunch?
+? How deep is the mine?
+? What did last year's trip cost?
+=
+- La reunión con la gestora se movió al jueves porque ella tenía un juicio.
+- Hay que llevar las facturas de los últimos cuatro trimestres, ordenadas por fecha.
+- La gestora cobra 90 euros por hora y redondea hacia arriba.
+- El año pasado Eusebio olvidó declarar el alquiler del local y tuvo que pagar un recargo.
+- Eusebio no quiere firmar nada sin que lo lea antes su hermana.
+? ¿Cuándo es la reunión con la gestora?
+? ¿Qué papeles hay que llevar?
+? ¿Cuánto cobra la gestora?
+? ¿Por qué pagó Eusebio un recargo?
+? ¿Quién tiene que leer los papeles antes de firmar?
+? ¿De cuánto fue el recargo?
+? ¿A qué hora es la reunión?
+? ¿Cómo se llama la gestora?
+? ¿A quién alquila Eusebio el local?
+? ¿Es abogada su hermana?
+? ¿Dónde está el despacho?
+? ¿Cuánto duró la última reunión?
+? ¿Cuánto gana Eusebio con el alquiler?
+? Why was the meeting moved?
+? How much is the rent of the shop?
+? Que documentos preciso levar?
+=
+- A equipa decidiu publicar às terças, porque às sextas ninguém quer ficar de prevenção.
+- O Baltazar mantém o guião da publicação; se faltar um passo, é a ele que se diz.
+- Antes de cada publicação corre-se a bateria curta, que leva doze minutos.
+- A bateria completa corre de noite e demora quase quatro horas.
+- Na última terça voltámos atrás por causa de um erro nos descontos.
+? Em que dia da semana publicamos?
+? Quem trata do guião?
+? Quanto tempo leva a bateria curta?
+? Quando corre a bateria completa?
+? Porque é que voltámos atrás na última terça?
+? Quem fez o erro nos descontos?
+? Quantos testes tem a bateria curta?
+? A que horas publicamos?
+? O erro dos descontos já está corrigido?
+? Quantos clientes foram afetados?
+? Quem está de prevenção esta semana?
+? Quantos passos tem o guião?
+? Which day do we release?
+? How long did the rollback take?
+? ¿Quién mantiene el guion?
+? ¿Cuándo es la próxima publicación?
+=
+- Vovó Zuleide não come nada com coentro e devolve o prato se sentir o cheiro.
+- O almoço de domingo é sempre na casa dela, ao meio-dia em ponto.
+- Quem chega atrasado lava a louça.
+- O bolo de fubá é receita da mãe dela e não está escrito em lugar nenhum.
+- Zuleide enxerga mal do olho esquerdo desde a cirurgia.
+? O que não posso pôr na comida da vovó Zuleide?
+? Onde é o almoço de domingo?
+? O que acontece com quem se atrasa?
+? De quem é a receita do bolo?
+? Por que ela não enxerga direito?
+? Qual é a receita do bolo de fubá?
+? Quando foi a cirurgia?
+? Quantas pessoas vêm no domingo?
+? Quantos anos tem a vovó?
+? Em que hospital ela operou?
+? O que ela gosta de comer?
+? Quem leva a sobremesa?
+? What time is Sunday lunch?
+? How old is Zuleide?
+? ¿Qué ingrediente no soporta?
+=
+- Ticket 4417: customer sees old prices after login. Workaround: log out, wait a minute, log in again.
+- Ticket 4431: invoices in Swedish have the date the wrong way round. Fixed in 5.8, not yet delivered.
+- Ticket 4440: export hangs with more than 50,000 rows. Nobody assigned.
+- Ticket 4452 was a duplicate of 4417.
+- Version 5.8 waits for the security review.
+? What can the customer do about the old prices?
+? In which version is the Swedish date fixed?
+? What is holding up version 5.8?
+? Which ticket is the same as 4417?
+? Who works on the hanging export?
+? When does 5.8 come out?
+? Who does the security review?
+? What causes the old prices?
+? Which customer reported 4440?
+? Is the Swedish date right for customers now?
+? Are Danish invoices wrong as well?
+? When was ticket 4452 opened?
+? How long does the export take with 10,000 rows?
+? 4440 workaround
+=
+- Philippa is vegetarian at home and eats fish when she is by the sea.
+- She drinks her coffee black and her tea with so much milk that it goes cold.
+- Philippa's favourite place for lunch is the noodle bar behind the station; they know her order.
+- For her birthday she wants no presents, only that everyone comes.
+- Philippa can't stand it when music plays during a meal.
+? What can I cook for Philippa at home?
+? How does she take her coffee?
+? Where should I take Philippa for lunch?
+? What should I give Philippa for her birthday?
+? Should I put on some music at dinner?
+? When is Philippa's birthday?
+? What does she order at the noodle bar?
+? Does Philippa drink wine?
+? What is the noodle bar called?
+? Is Philippa allergic to anything?
+? What music does Philippa like?
+? Since when has she been a vegetarian?
+? What did she get for her last birthday?
+? Which fish does Philippa like best?
+=
+- The board meets on the last Thursday of the month, papers have to be out a week before.
+- Minutes are taken in turn; in March it was Gwilym.
+- The treasurer may spend up to 500 without asking.
+- The vote about the new roof was six to two.
+- Gwilym was against the roof because of the loan.
+? When does the board meet?
+? How much may the treasurer spend without a vote?
+? How did the vote about the roof end?
+? Why did Gwilym vote no?
+? By when do the papers have to be sent?
+? Who takes the minutes in April?
+? Who else voted against the roof?
+? What does the roof cost?
+? How high is the loan?
+? When does the work on the roof begin?
+? Who is the treasurer?
+? How many members does the board have?
+? Where does the board meet?
+? What did the treasurer buy last?
+=
+- The dog, Biscuit, is afraid of thunder and hides in the bathtub.
+- Biscuit gets the tablets for his joints with liver sausage, otherwise he spits them out.
+- The dog sitter Amparo has him on Tuesdays and Thursdays.
+- Biscuit must not go on the sofa, but Amparo lets him.
+- The vet says he should lose two kilos by autumn.
+? Where is Biscuit during a thunderstorm?
+? How do I get him to take his tablets?
+? On which days does Amparo look after the dog?
+? How much weight should he lose?
+? Is the dog allowed on the sofa?
+? How much does Biscuit weigh?
+? What breed is Biscuit?
+? How old is the dog?
+? What does Amparo charge?
+? What are the tablets called?
+? Which vet does he go to?
+? How often does he need the tablets?
+? Is Biscuit afraid of fireworks?
+? What does Biscuit eat in the morning?
+? Amparo phone
+=
+- Our newsletter goes out on the first Tuesday, written by Zofia, and Leander checks the links.
+- Every issue has one long piece and three short ones.
+- The open rate fell from 41 to 33 percent after we changed the sender name.
+- Zofia wants the old sender name back; marketing wants to wait for two more issues.
+- Unsubscribes are handled by the tool, nobody has to do anything.
+? When is the newsletter sent?
+? Who makes sure that the links work?
+? What happened after we changed the sender?
+? What does Zofia want to change?
+? What do I do when somebody unsubscribes?
+? How many people get the newsletter?
+? What was the old sender name?
+? What is the long piece about this month?
+? How many people unsubscribed last month?
+? Which tool do we use for the newsletter?
+? Why did we change the sender name?
+? Who in marketing decides that?
+? What is the click rate?
+? newsletter topics for May

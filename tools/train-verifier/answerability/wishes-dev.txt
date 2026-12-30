@@ -1,0 +1,414 @@
+# What people want, avoid and insist on, with questions and search words that are close to it. Only used to measure, never trained on. The first six groups served to find causes and limits, the other six to check them.
+# `= name`, `+ statement`, `? question | the statements that answer it`, `! question that none of them answers`.
+= Pottery studio
++ Marek wants his glaze tests fired on the bottom shelf only, because the top one runs ten degrees hotter.
++ Ilse refuses to work with lead-free frit from the old supplier; it crawled on her twice.
++ Marek: "Never wedge my clay for me. I want to feel it first."
++ Ilse likes the radio on while she throws, talk programmes rather than songs.
++ For commissions Marek insists on a written sketch signed by the customer before he touches the wheel.
++ Ilse packs her own kiln, and only lets Teo help when it's bisque.
++ Teo prefers porcelain for small things and stoneware for anything bigger than a hand.
++ Visitors are welcome on Saturdays if they stay behind the bench; Ilse asked for that after a boy knocked over a rack.
++ Teo doesn't want his seconds sold. He would rather smash them.
++ Marek used to trim in the evening; since his back trouble he trims first thing in the morning.
++ Ilse signs with a stamp, not with a scratched name.
++ The electric kiln was serviced in March and has a new relay.
++ Teo takes the bus from Brno and arrives around ten.
++ Ilse wants photos of her bowls taken in daylight, without flash.
+? Where in the kiln do Marek's glaze samples go? | 1
+? I have ten minutes free, should I wedge some clay for Marek? | 3
+? What do I put on for Ilse while she's at the wheel? | 4
+? A customer phoned about a big vase from Marek. What has to be there before he starts? | 5
+? Can Teo load Ilse's glazed pots for her? | 6
+? Teo is making a set of tiny cups. Which clay do I get out? | 7
+? There are four of Teo's cups with a wobbly rim. Can they go on the bargain table? | 9
+? At what time of day does Marek trim now? | 10
+? Ilse seconds mark signature | 11
+? How should I photograph the bowls for Ilse's page? | 14
+! Does Marek want the glaze samples glazed on both sides?
+! Which radio station does Ilse listen to?
+! Does Marek take a deposit for commissions?
+! Does Teo want his pieces photographed in daylight?
+! How does Marek sign his work?
+! How many visitors at once does Ilse let into the studio?
+! What does Ilse want done with her seconds?
+! Which clay does Teo want for the big planters he sells in summer: the grogged one or the smooth one?
+! Marek kiln temperature glaze tests
+! Who feeds the studio cat when everyone is away?
+= Beekeepers
++ Oona never wears gloves at the hives, she says she crushes fewer bees that way.
++ Oona wants the honey left unheated, even if it sets in the jar.
++ Piet likes round jars with a gold lid for the market.
++ Piet won't sell to shops that ask for their own label.
++ No visits to the hives when it's below twelve degrees; that is Oona's rule.
++ Oona keeps her notes on paper and wants them typed up once a month, not more often.
++ Piet would rather drive to customers in the evening than in the morning.
++ Since last summer Oona treats against mites with oxalic acid; before that it was thymol.
++ For swarms people should call Piet and not Oona, because Oona doesn't hear the phone outside.
++ Piet: "If it rains on market day, we go anyway."
++ Oona prefers heather honey to lime honey and keeps two jars back for herself.
++ The extractor holds nine frames.
++ Piet has asked that nobody promise delivery dates before July.
++ Oona doesn't like guests to bring dogs near the hives.
+? Should I hand Oona gloves before we open the hive? | 1
+? The honey has gone solid. Do we warm it for Oona? | 2
+? Which jars do I order for Piet's stall? | 3
+? A farm shop wants our honey under its own name. What will Piet say? | 4
+? It's nine degrees this morning. Can we look into the hives with Oona? | 5
+? When do I plan Piet's delivery rounds? | 7
+? What does Oona use against varroa these days? | 8
+? There's a swarm in somebody's apple tree. Whom do they ring? | 9
+? The forecast for the market says heavy showers. Do we cancel? | 10
+? Oona favourite honey | 11
+! Does Oona wear a veil at the hives?
+! What size of jar does Piet want for the market?
+! Does Piet give shops a discount when they take fifty jars?
+! Does Piet work the hives without gloves, too?
+! Which honey does Piet like best?
+! Does Oona want her notes sorted by hive or by date when they are typed?
+! May visitors bring small children to the hives?
+! How many times a year does Oona treat against mites?
+! Piet market stall price list
+! Which bank do Oona and Piet use for the business?
+= Mountain hut
++ Signe wants guests to take off their boots in the porch, no exceptions, not even for guides.
++ Signe cooks without garlic because half of the groups complained.
++ Aurel likes to have the stove lit by five so that the room is warm at six.
++ Aurel will not take bookings by voicemail; people have to write.
++ Signe: "I'd rather have ten quiet people than thirty paying ones."
++ Groups of more than twelve only with a deposit, says Signe.
++ Aurel wants the weather report read out at breakfast, not at dinner.
++ Dogs may sleep in the woodshed; Signe doesn't want them in the rooms.
++ Aurel gave up on paper maps for the guests and now shows them the route on the wall screen.
++ Benno, who carries the supplies up, prefers two light trips to one heavy one.
++ Signe wants the blankets shaken outside every morning and washed only at the end of the month.
++ The spring behind the hut freezes in most Januaries.
++ Benno doesn't drink alcohol and likes to be given a hot soup when he arrives.
++ Aurel wants lights out at ten.
+? A guide says his boots are clean. Can he walk in with them? | 1
+? I'm making the stew. Garlic or not? | 2
+? When should the fire be going for Aurel? | 3
+? Somebody left a message on the machine asking for four beds. Does that count as a booking for Aurel? | 4
+? Fourteen people from a ski club want to come. What does Signe ask for? | 6
+? When do I tell the guests about tomorrow's weather, if Aurel has a say? | 7
+? A guest has a spaniel with her. Where does it sleep? | 8
+? How does Aurel explain the way to the guests now? | 9
+? There are forty kilos for Benno to bring up. All at once? | 10
+? blankets washing how often | 11
+! Does Signe lend slippers to the guests?
+! Does Signe cook vegetarian meals on request?
+! How long before their stay do people have to write to Aurel?
+! How high is the deposit that Signe wants from big groups?
+! What does Signe like to eat when she gets to the hut?
+! At what time does Benno want to go to sleep?
+! Does Aurel want the stove kept burning through the night?
+! What does a night in the woodshed cost for a dog?
+! Aurel breakfast time
+! Which insurance covers the hut against avalanches?
+= Film editor
++ The user wants rough cuts without music, so that nobody falls in love with a track too early.
++ I hate jump cuts in interviews. Cover them or leave the pause in.
++ The user names projects by year and client, never by working title.
++ Exports for clients always carry a burnt-in timecode until the final version.
++ I only look at feedback once a day, after lunch.
++ The user prefers a quiet dissolve to any wipe.
++ I want proxies at half size; quarter size was too soft to judge focus.
++ The user used to send drafts by link; now they go on a drive by courier because a link leaked.
++ For subtitles: two lines at most, and never over a face.
++ I work with the big monitor on the left.
++ The user doesn't take wedding films any more.
++ Colour is done by Ngozi, who sits in Leeds.
++ The user wants to be told at once when a disk is more than eighty percent full.
++ If a client asks for more than three rounds of changes, I bill by the hour.
+? I'm preparing the first assembly. Do I lay some music under it? | 1
+? The interview has a hard cut in the middle of a sentence. What would the user want? | 2
+? How do I name the folder for the new job? | 3
+? The client gets version two today. Does it need a timecode in the picture? | 4
+? A comment from the client came in at nine in the morning. When will the user read it? | 5
+? What resolution should the proxies have? | 7
+? How do drafts get to the client these days? | 8
+? Can I put a third line into this subtitle? | 9
+? Would the user film and cut the wedding of a couple who ask? | 11
+? disk nearly full warn | 13
+! Does the user want sound effects in the rough cut?
+! Which font does the user like for subtitles?
+! Does the user want feedback in one list or scene by scene?
+! Which codec does the user want for proxies?
+! How many hours does the user bill for a round of changes after the third?
+! What kind of film does the user like cutting best?
+! Does the user like fades to black at the end of a scene?
+! Is the drive with a draft encrypted before the courier takes it?
+! interview lighting preference
+! Where does the user go on holiday in the summer?
+= Obrador de pan
++ Nuria quiere la masa madre refrescada a las cinco, nunca más tarde.
++ A Julián no le gusta el pan demasiado tostado y retira las hogazas a los cuarenta minutos.
++ Nuria: «Las bolsas de plástico, fuera de mi tienda. Solo papel.»
++ Julián prefiere la harina de Zamora para las barras y la de espelta para los molletes.
++ Nuria no acepta encargos para el mismo día.
++ Julián quiere que se le avise por teléfono, no por mensaje, cuando falla el horno.
++ Antes se cerraba los lunes; ahora Nuria cierra los martes.
++ A Nuria le molesta que se hable del precio delante de los clientes.
++ Lo que sobra por la tarde va al comedor social; Julián no quiere que se tire nada.
++ Charo atiende mejor por la mañana y pide no tener turnos de tarde.
++ Julián amasa a mano los domingos porque hay poco pedido.
++ El horno grande es de 2014.
++ Charo quiere los roscones sin fruta escarchada.
+? ¿A qué hora hay que alimentar la masa madre de Nuria? | 1
+? ¿Dejo las hogazas de Julián una hora en el horno? | 2
+? Una clienta pide una bolsa de plástico. ¿Se la doy? | 3
+? ¿Qué harina saco para las barras de Julián? | 4
+? Llaman para recoger tres hogazas esta tarde. ¿Le digo que sí por Nuria? | 5
+? El horno no calienta. ¿Le escribo un mensaje a Julián? | 6
+? ¿Qué día cierra la tienda ahora? | 7
+? Han quedado doce barras. ¿Qué se hace con ellas? | 9
+? ¿Puedo poner a Charo el jueves de cuatro a ocho? | 10
+? roscón Charo relleno fruta | 13
+! ¿Con qué agua quiere Nuria que se refresque la masa madre?
+! ¿A Julián le gusta el pan con semillas?
+! ¿Cuánto cobra Nuria por una bolsa de papel?
+! ¿Con cuántos días de antelación quiere Nuria los encargos de bodas?
+! ¿Qué turno prefiere Julián?
+! ¿Cómo quiere Nuria los roscones?
+! ¿A qué hora empieza Julián a amasar los domingos?
+! ¿Quién lleva el pan que sobra al comedor social?
+! Charo vacaciones agosto
+! ¿Qué seguro tiene la furgoneta?
+= Escola de vela
++ A Benedita quer que todos usem colete, mesmo os instrutores.
++ O Tomás não sai com vento acima de vinte nós quando há principiantes a bordo.
++ A Benedita prefere grupos de quatro; com seis já não consegue ver todos.
++ O Tomás: «Nada de telemóveis no barco, nem para fotografias.»
++ A Benedita gosta de começar a aula com os nós em terra.
++ O Tomás quer as velas dobradas e nunca enroladas.
++ Dantes as inscrições eram por telefone; agora a Benedita só as aceita pelo formulário.
++ O Rui limpa os cascos à sexta-feira e não quer ajuda.
++ O Tomás não gosta de dar aulas em inglês, mas em francês sim.
++ Os alunos que faltam sem avisar pagam a aula; a Benedita insiste nisso.
++ O Rui prefere tinta preta para os números das velas.
++ O barco mais velho chama-se Gaivota.
++ A Benedita quer que se telefone aos pais quando uma criança enjoa.
+? O instrutor novo diz que nada bem. Tem de pôr o colete? | 1
+? Estão vinte e cinco nós e a turma é de iniciados. O Tomás sai? | 2
+? Quantos alunos ponho em cada aula da Benedita? | 3
+? Uma aluna quer tirar uma fotografia do pôr do sol a bordo com o Tomás. Pode? | 4
+? Com que começa a Benedita a aula? | 5
+? Como arrumo as velas para o Tomás? | 6
+? Alguém quer inscrever-se por telefone. O que lhe digo? | 7
+? Tenho tempo na sexta. Ajudo o Rui com os cascos? | 8
+? Um grupo de Londres pede aulas em inglês. Dou-o ao Tomás? | 9
+? falta sem aviso pagamento | 10
+! De que cor quer a Benedita os coletes?
+! O Tomás sai com chuva quando há principiantes?
+! Quanto tempo dedica a Benedita aos nós?
+! Quanto custa uma aula com a Benedita?
+! O Rui aceita dar aulas em francês?
+! Quantos alunos leva o Tomás de cada vez?
+! Que produto usa o Rui para limpar os cascos?
+! Até que idade aceita a Benedita crianças?
+! Rui tinta cascos cor
+! Onde se compra o bilhete do ferry para a ilha?
+= Bicycle repair shop
++ Imke wants every repair written on a card before the bike goes on the stand.
++ Lorenzo won't fit carbon seat posts that a customer bought elsewhere.
++ Imke doesn't like to be asked questions while she's truing a wheel.
++ Lorenzo prefers grease from the tube to the tub, because the tub gets sand in it.
++ Imke calls customers only when the repair will cost more than eighty euros; below that she just does it.
++ Lorenzo: "Rental bikes come back washed or I charge for it."
++ Imke wants old tyres kept for the school's playground project.
++ Lorenzo used to open at eight; now he starts at half past nine because of his son.
++ Imke will do evening work in May and June, at no other time of the year.
++ The compressor is louder than it should be.
++ Lorenzo prefers steel frames and says so to everybody.
++ Imke wants the test ride done by somebody other than the person who did the repair.
++ Lorenzo doesn't sell child seats without fitting them himself.
+? A customer has left a bike. What do I do before I lift it onto the stand? | 1
+? Somebody brings a carbon post from the internet. Does Lorenzo put it in? | 2
+? Imke is busy with a wheel and I have a question. Do I ask now? | 3
+? Which grease do I buy for Lorenzo? | 4
+? The brakes will come to sixty euros. Do I ring the customer for Imke? | 5
+? The hire bike is back, covered in mud. What will Lorenzo do? | 6
+? What happens to the worn tyres? | 7
+? At what time does Lorenzo begin these days? | 8
+? Imke repaired the gears. Can she take it round the block herself? | 12
+? child seat sale fitting | 13
+! How much does Lorenzo charge for a dirty hire bike?
+! Which brand of tyres does Imke recommend?
+! At what time of day does Imke phone customers?
+! Does Lorenzo rent out electric bikes?
+! Would Lorenzo work in the evening in June?
+! Which frames does Imke like best?
+! How long does Imke want the repair cards kept?
+! Does Lorenzo want a deposit for a rental bike?
+! Imke lunch break
+! Who does the tax return for the shop?
+= School kitchen
++ Hedda cooks fish on Fridays only and buys it the same morning.
++ Yusuf wants the salad dressed at the table, not in the kitchen.
++ Hedda: "No second helpings before everybody has had a first."
++ Yusuf prefers to chop by hand; he says the machine makes the onions bitter.
++ Hedda has asked for the menu to be hung up on Thursday for the following week.
++ Yusuf doesn't want children behind the counter, even when they offer to help.
++ Hedda used to serve pudding daily; since the new contract it is fruit, with pudding only on Wednesdays.
++ Yusuf would like the teachers to eat with the children rather than in the staff room.
++ Hedda orders potatoes from the farm in Lund, unwashed, because they keep longer.
++ Yusuf hates it when plates are stacked wet.
++ Nothing with nuts comes into this kitchen, Hedda is strict about it.
++ The dishwasher needs eleven minutes for a round.
++ Yusuf tastes everything with a wooden spoon and never lets others use his.
+? On which day is there fish? | 1
+? The salad is ready. Do I pour the dressing over it before it goes out for Yusuf? | 2
+? A boy wants more pasta and the queue isn't through yet. What does Hedda say? | 3
+? Should I put the onions in the machine for Yusuf? | 4
+? By when must next week's menu be up? | 5
+? Two girls want to help Yusuf serve. Is that all right? | 6
+? What do the children get for dessert on a Monday now? | 7
+? Shall I get washed potatoes from Hedda's farm? | 9
+? A parent has baked a cake with almonds. Can it come in? | 11
+? wet plates stacking | 10
+! Where does Hedda buy her fish?
+! Which dressing does Yusuf make for the salad?
+! How big is a second helping with Hedda?
+! What does Yusuf do with leftover salad?
+! Does Hedda chop her onions by hand, too?
+! On which day does Yusuf want the menu to be ready?
+! What do the teachers pay for a meal?
+! Does Hedda want the potatoes peeled the day before?
+! Hedda soup recipe
+! Which class is on a trip next week?
+= Radio play studio
++ Mirela records dialogue with all actors in one room, never one after the other.
++ Kwame wants footsteps made on real gravel; the recorded ones sound the same every time.
++ Mirela stops at six sharp because the baby has to be fetched.
++ Kwame prefers headphones with a cable. Wireless ones crackled during the last production.
++ Mirela: "Nobody eats apples in my studio."
++ Kwame keeps every take, even the bad ones, for a year.
++ Mirela wants scripts printed on one side only, so that the pages don't rustle when they are turned.
++ Kwame doesn't like to be in photographs.
++ Mirela used to book actors through an agency; now she writes to them herself.
++ Laughs and screams are recorded at the end of the day, says Mirela, because they ruin the voices.
++ Kwame would rather mix at night.
++ Studio B has the dry sound, Studio A the big one.
++ Mirela doesn't want music under the first scene.
+? One of the actors can only come on Tuesday, the others on Monday. Would Mirela record them separately? | 1
+? Kwame needs steps in a garden. Shall I look for a file in the archive? | 2
+? Can we run until half past seven with Mirela? | 3
+? What sort of headphones do I order for Kwame? | 4
+? Take four was awful. Can I delete it for Kwame? | 6
+? How do I print Mirela's script? | 7
+? The magazine wants a picture of the team. Will Kwame be in it? | 8
+? How do actors get their invitation from Mirela now? | 9
+? When in the day do we do the scream? | 10
+? first scene music | 13
+! Which microphone does Mirela want for dialogue?
+! What does Mirela pay an actor for a day?
+! Does Kwame want the takes named by scene or by actor?
+! What paper does Mirela like for scripts?
+! Does Kwame mind if somebody eats in the studio?
+! At what time of day does Mirela like to mix?
+! In which studio does Mirela want to record the dialogue?
+! How long a break do the actors get with Mirela?
+! Kwame headphones brand
+! When does the building's lease run out?
+= Translator
++ The user wants client names left in the original spelling, also in Cyrillic.
++ I don't translate contracts at the weekend.
++ The user prefers British spelling unless the client is in America.
++ I want my glossaries sorted by subject, not alphabetically.
++ The user turns down machine output for post-editing, whatever they pay.
++ Quotes go out as a fixed price for the job, never per word.
++ The user used to deliver in Word; now everything goes back in the format it came in.
++ I like to read the last draft on paper.
++ If a source text has a mistake, the user puts a comment and doesn't correct it silently.
++ The user will not work for tobacco companies.
++ I'd rather get one long mail than five short ones.
++ The user's longest client is a museum in Ghent.
++ The user wants a day between the last draft and delivery.
+? The client is called Чайка. Do I transliterate it? | 1
+? A contract came in on Saturday morning. Will the user do it before Monday? | 2
+? Is it colour or color for the brochure for Leeds? | 3
+? How should I order the terms in the glossary? | 4
+? An agency offers machine-translated manuals to polish. Does the user take them? | 5
+? How do I word the price in this quote? | 6
+? The file came as InDesign. What do we send back? | 7
+? There's a wrong date in the original. What does the user do about it? | 9
+? A cigarette maker asks for a translation. What do I answer? | 10
+? several questions one mail | 11
+! Does the user add the original spelling of a name in brackets?
+! What does the user charge for a rush job?
+! Which program does the user keep the glossaries in?
+! How many days does the user need for ten pages?
+! Does the user prefer footnotes or comments for explanations to the reader?
+! Would the user interpret at a conference?
+! What font size does the user print the last draft in?
+! Does the user sign confidentiality agreements?
+! contract translation price
+! Which dentist does the user go to?
+= Vivero de plantas
++ Remedios no quiere que se riegue después de las diez de la mañana en verano.
++ Fermín vende los olivos solo en maceta, nunca a raíz desnuda.
++ Remedios: «Un cactus no se envuelve para regalo, y punto.»
++ Fermín prefiere el sustrato con fibra de coco al de turba.
++ Remedios deja que los clientes prueben las hierbas, pero no las flores.
++ Fermín no quiere pedidos por internet; que vengan y miren.
++ Antes Fermín podaba los setos en marzo; desde la helada lo hace en abril.
++ A Remedios no le gusta que se pongan carteles de plástico en las macetas.
++ Remedios quiere que las orquídeas se vendan con una hoja de cuidados.
++ Fermín descansa los miércoles y ese día no coge el teléfono.
++ Llegaron veinte limoneros de Murcia.
++ Fermín no usa ningún producto contra las hormigas.
++ Remedios prefiere que le paguen con tarjeta.
+? Son las once y hace calor. ¿Riego los geranios para Remedios? | 1
+? Un cliente quiere un olivo sin maceta. ¿Fermín se lo vende? | 2
+? ¿Le pongo papel de regalo a este cactus? | 3
+? ¿Qué tierra compro para Fermín? | 4
+? Una señora quiere probar la albahaca. ¿Le dejo? | 5
+? ¿Podemos mandar un pedido que llegó por la web? | 6
+? ¿En qué mes toca ahora podar los setos? | 7
+? ¿Qué hay que dar con una orquídea? | 9
+? Es miércoles y necesito a Fermín. ¿Le llamo? | 10
+? carteles macetas plástico | 8
+! ¿Cuánta agua quiere Remedios que lleve cada geranio?
+! ¿Cuánto cuesta un olivo de Fermín?
+! ¿Dónde compra Fermín el sustrato?
+! ¿Remedios hace descuento a quien paga con tarjeta?
+! ¿Qué día descansa Remedios?
+! ¿Cómo prefiere Fermín que le paguen?
+! ¿Con qué abona Remedios las orquídeas?
+! ¿Fermín poda los olivos en abril, también?
+! Remedios rosas variedad favorita
+! ¿Qué coche tiene el gestor?
+= Oficina de móveis
++ O Anselmo só trabalha com madeira seca há pelo menos dois anos.
++ A Dulce não quer verniz brilhante em nada que saia daqui.
++ O Anselmo: «Pregos, nunca. Encaixes ou cola.»
++ A Dulce prefere falar com os clientes na casa deles e não na oficina.
++ O Anselmo não aceita cadeiras para restaurar se faltar mais de uma perna.
++ A Dulce quer as facturas enviadas no mesmo dia da entrega.
++ O Anselmo dantes lixava à máquina; agora lixa à mão por causa do pó.
++ A Dulce gosta de deixar um dia entre a primeira e a segunda demão.
++ O Anselmo não quer música quando a serra está ligada.
++ O estagiário vem às segundas e quartas.
++ A Dulce prefere puxadores de latão.
++ O Anselmo guarda as aparas para os vizinhos que têm galinhas.
++ A Dulce não entrega móveis em prédios sem elevador acima do segundo andar.
+? Chegou carvalho cortado há oito meses. O Anselmo usa-o já? | 1
+? O cliente quer a mesa a brilhar. O que diz a Dulce? | 2
+? Posso pregar esta prateleira para o Anselmo? | 3
+? Onde é que a Dulce se encontra com um cliente novo? | 4
+? Trouxeram uma cadeira só com duas pernas. O Anselmo pega nela? | 5
+? A cómoda foi entregue hoje. Quando mando a factura? | 6
+? Como é que o Anselmo lixa agora? | 7
+? Dei a primeira demão de manhã. Dou a segunda à tarde? | 8
+? Um armário para um quarto andar sem elevador. A Dulce leva-o? | 13
+? aparas destino | 12
+! Onde compra o Anselmo a madeira?
+! Que cor de verniz prefere a Dulce?
+! Que cola usa o Anselmo?
+! Quanto leva a Dulce pela visita a casa do cliente?
+! Que puxadores prefere o Anselmo?
+! Quando quer o Anselmo que se mandem as facturas?
+! A Dulce aceita pagamento em prestações?
+! Quanto tempo demora o Anselmo a restaurar uma cadeira?
+! Dulce cera marca
+! Quem corta a relva do jardim municipal?

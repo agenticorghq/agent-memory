@@ -1,0 +1,317 @@
+=
+- User said that the presentation for the investors must not have more than ten slides.
+- User wants no stock photos and no clip art, plain charts are fine.
+- The investors come from Oslo and prefer English to Norwegian, oddly enough.
+- User practises the talk with Anjali the evening before.
+- The last round failed because nobody could explain the churn number.
+? How many slides may the presentation have?
+? Can I use stock photos?
+? In which language do we present?
+? Who does the user rehearse with?
+? What went wrong in the last round?
+? When is the presentation?
+? How high is our churn?
+? How much money do we want to raise?
+? What are the investors called?
+? How long should the talk be?
+? Who else comes to the presentation?
+? Which colours should the charts have?
+? What does Anjali think of the talk?
+? Where do we meet the investors?
+=
+- The well pump was replaced in 2023 and has a guarantee until 2028.
+- When the pressure falls below two bar, close the valve in the yard and call Mr. Szabolcs.
+- The water was tested in spring: too much iron, no bacteria.
+- The filter has to be rinsed every Sunday, it takes five minutes.
+- In the dry summer of 2022 the well ran empty for nine days.
+? Until when is the pump under guarantee?
+? What do I do if the pressure drops?
+? What did the water test show?
+? How often is the filter cleaned?
+? How long was the well empty in 2022?
+? How deep is the well?
+? What does a new filter cost?
+? Who replaced the pump?
+? What is the number of Mr. Szabolcs?
+? When is the next water test?
+? How much iron is in the water?
+? What pressure is normal?
+? Can I drink the water?
+? Did the well run dry in 2024?
+=
+- Decision of 6 April: we write all services in Go from now on, the two Python ones stay until they break.
+- Mireille disagreed and wrote down why; her note is in the wiki under "dissent".
+- New people get two weeks to learn Go before they get their first ticket.
+- The linter blocks a merge, warnings do not.
+- We agreed not to use generics except in the storage package.
+? Which language do we use for new services?
+? What happens to the Python services?
+? Where can I read Mireille's objections?
+? How much time does a new colleague get to learn Go?
+? Where are generics allowed?
+? Which services are written in Python?
+? Why was Mireille against Go?
+? Who decided for Go?
+? Which linter do we use?
+? How many people work on the team?
+? Which version of Go do we use?
+? When will the Python services be rewritten?
+? Who writes the storage package?
+? Can I merge with a warning?
+? wiki page style guide
+=
+- Tobiah sold the van to a cousin for 3,200, half now and half at Christmas.
+- The cousin has already had to replace the clutch.
+- Since then Tobiah takes the cargo bike for small jobs and rents a van for big ones.
+- The rental on Mill Road gives him ten percent because he always brings the van back clean.
+- Tobiah's trailer is still at his ex-wife's.
+? How much did Tobiah get for the van?
+? When does the cousin pay the rest?
+? What broke after the sale?
+? How does Tobiah get to small jobs now?
+? Why does he get a discount?
+? What did the new clutch cost?
+? What is the cousin called?
+? What make was the van?
+? What does the rental van cost per day?
+? When does he fetch the trailer?
+? What work does Tobiah do?
+? Where does the ex-wife live?
+? Why did Tobiah sell the van?
+? How old is the cargo bike?
+=
+- Meeting room Birch has the good camera, room Elm has the big table but no screen.
+- You can book rooms for up to two hours, longer only through Fenna.
+- On the first of the month Birch is taken all day by accounting.
+- Someone keeps taking the adapter from Birch; Fenna has a spare one.
+- Coffee has to be ordered by noon the day before.
+? Which room is best for a video call?
+? What is missing in Elm?
+? How do I book a room for four hours?
+? When is Birch never free?
+? Where do I get an adapter?
+? By when do I have to order coffee?
+? How many people fit into Elm?
+? Who takes the adapter?
+? On which floor is Birch?
+? What does the coffee cost?
+? Is Birch free tomorrow at ten?
+? Which rooms have a whiteboard?
+? What is the Wi-Fi password for guests?
+? Who orders the coffee?
+=
+- El perro de los Arrieta ladra cuando pasa el cartero, a eso de las once.
+- La señora Arrieta trabaja de noche y duerme hasta el mediodía.
+- La comunidad votó que las obras solo pueden hacerse de diez a dos.
+- El ascensor se para en el segundo; el técnico viene el miércoles.
+- El trastero número 6 lo comparten los Arrieta y la portera.
+? ¿A qué hora ladra el perro?
+? ¿Por qué no hay que llamar por la mañana a la señora Arrieta?
+? ¿En qué horario se pueden hacer obras?
+? ¿Cuándo arreglan el ascensor?
+? ¿Quién usa el trastero 6?
+? ¿De qué raza es el perro?
+? ¿Dónde trabaja la señora Arrieta?
+? ¿Cómo se llama la portera?
+? ¿Desde cuándo está mal el ascensor?
+? ¿Quién paga el arreglo del ascensor?
+? ¿Cuándo empiezan las obras del cuarto?
+? ¿Cuántos vecinos votaron a favor?
+? ¿Qué guardan en el trastero?
+? When does the lift technician come?
+? What is wrong with the lift at the front?
+? A que horas passa o carteiro?
+? Quanto custa o conserto do elevador?
+=
+- Pilar corre media maratón en noviembre y no quiere saber su tiempo hasta el final.
+- El entrenador le ha prohibido correr dos días seguidos por la rodilla.
+- Pilar entrena por el río, seis kilómetros los martes y diez los sábados.
+- Las zapatillas nuevas le hacen daño en el talón, así que sigue con las viejas.
+- Su hermano Jacinto la espera en la meta con una chaqueta.
+? ¿Qué carrera hace Pilar en noviembre?
+? ¿Por qué no puede correr dos días seguidos?
+? ¿Cuántos kilómetros hace los sábados?
+? ¿Qué zapatillas usa ahora?
+? ¿Quién la espera en la meta?
+? ¿Cuál es su mejor tiempo?
+? ¿Qué día exacto es la carrera?
+? ¿Cómo se llama el entrenador?
+? ¿Qué marca son las zapatillas nuevas?
+? ¿Corre también Jacinto?
+? ¿Cuándo se lesionó la rodilla?
+? ¿Cuántas carreras ha hecho ya?
+? ¿Qué desayuna Pilar antes de correr?
+? Where does Pilar train?
+? What is her goal time?
+? Qual é o joelho que dói?
+=
+- O cliente de Aveiro quer as faturas em PDF e também em papel, por correio azul.
+- A Graciete é quem fala com o cliente de Aveiro; os outros só em emergência.
+- O contrato renova sozinho em janeiro se ninguém disser nada até 30 de novembro.
+- Em 2025 perdemos dois dias por causa de um certificado caducado.
+- O próximo certificado caduca a 18 de agosto.
+? Como quer o cliente de Aveiro receber as faturas?
+? Quem fala com o cliente de Aveiro?
+? Até quando podemos cancelar o contrato?
+? O que aconteceu com o certificado em 2025?
+? Quando caduca o certificado?
+? Quanto paga o cliente de Aveiro por mês?
+? Qual é a morada do cliente?
+? Desde quando é nosso cliente?
+? Quem renova o certificado?
+? O cliente vai renovar o contrato?
+? Qual é o apelido da Graciete?
+? Quantas faturas estão em atraso?
+? O que é que o cliente nos compra?
+? When does the contract renew?
+? How much is the contract worth?
+? ¿Quién habla con el cliente de Aveiro?
+? ¿Cuándo empezó el contrato?
+=
+- Desde que o rio subiu, o Evaristo guarda o barco no quintal do compadre.
+- O motor do barco só pega depois da terceira tentativa.
+- O Evaristo vende o peixe na feira de sábado e guarda o melhor para a filha.
+- A licença de pesca dele vence em julho.
+- O compadre cobra o favor em tilápia.
+? Onde está o barco do Evaristo?
+? Quando ele vende o peixe?
+? Até quando vale a licença de pesca?
+? O que o compadre recebe em troca?
+? Quantas vezes é preciso tentar ligar o motor?
+? Quanto custou o barco?
+? Como se chama a filha?
+? Quanto ele ganha na feira?
+? Quando o rio subiu?
+? Que motor tem o barco?
+? Onde se renova a licença?
+? Quantos quilos ele pesca por semana?
+? O compadre também pesca?
+? Where does Evaristo keep the boat?
+? How big is the boat?
+? ¿Cuándo caduca su licencia?
+? ¿Cómo se llama el barco?
+=
+- Quarter three: 214 new customers, 61 lost. Quarter two: 198 new, 44 lost.
+- Most of the lost customers gave the price as the reason.
+- Severin thinks it is the onboarding, not the price, and wants to call twenty of them.
+- The price goes up in January by four percent for everyone.
+- Customers with a yearly contract are not affected before it ends.
+? How many customers did we lose in quarter three?
+? Why did customers leave, by their own account?
+? What does Severin believe is the reason?
+? When do prices go up?
+? What happens to customers with a yearly contract?
+? How many customers do we have in total?
+? What did Severin find out in the calls?
+? How many new customers were there in quarter one?
+? What does the product cost now?
+? Who decided on the higher price?
+? How many customers have a yearly contract?
+? How many of the lost customers came back?
+? How many of them has Severin called?
+? churn quarter four
+=
+- For the wedding Isaura wants wildflowers and no roses at all.
+- The band can play until one at night, after that it has to be quiet because of the farm.
+- Isaura's grandmother needs a chair with arms and a place near the door.
+- Fourteen guests are vegan, three can't have nuts.
+- The rings are being made by a goldsmith in Évora and are ready ten days before.
+? Which flowers should I order for the wedding?
+? Until when may the band play?
+? Where should the grandmother sit?
+? How many vegan meals do we need?
+? Who makes the rings?
+? When is the wedding?
+? How many guests are coming?
+? What is the band called?
+? What do the rings cost?
+? Who can't have nuts?
+? Where does the wedding take place?
+? What is the groom's name?
+? What does the florist charge?
+? Which song do they dance to first?
+? When are the rings ready?
+=
+- The agent posts the daily numbers at nine; if the source is late, it writes "numbers late" and tries again at ten.
+- Weekends are left out, and so is 1 May.
+- Haldor wants the numbers rounded to thousands, the finance team wants them exact, so the post has both.
+- The source is the warehouse table, not the dashboard; the dashboard is a day behind.
+- Once the agent posted the same day twice, and Haldor was not amused.
+? When are the daily numbers posted?
+? What happens if the source isn't ready?
+? How does Haldor want the numbers?
+? Where do the numbers come from?
+? Are the numbers posted on Sundays?
+? What were the numbers yesterday?
+? Why is the dashboard a day behind?
+? Which channel are the numbers posted in?
+? Who in finance reads them?
+? What happens if the source is still late at ten?
+? On which day were the numbers posted twice?
+? What is the table called?
+? Why was the same day posted twice?
+? Are the numbers posted on 24 December?
+? Who built the dashboard?
+=
+- The violin was made in Mittenwald around 1890 and is insured for 18,000.
+- Seraphine lends it to her student Joon-ho until his exam in June.
+- It must never lie in the car, summer or winter.
+- The bow is new, a gift from the orchestra.
+- The crack near the peg box was glued in 2015 and has held since.
+? Where does the violin come from?
+? Who plays the violin at the moment?
+? How much is the violin insured for?
+? Can I leave the violin in the car for an hour?
+? Where was the violin damaged?
+? Who made the violin?
+? What did Seraphine pay for the violin?
+? What does the insurance cost per year?
+? Who glued the crack?
+? What does Joon-ho play in his exam?
+? Which orchestra is Seraphine in?
+? What happened to the old bow?
+? What is the bow worth?
+? Does Joon-ho have his own violin?
+? How did the crack happen?
+=
+- Before you change the firewall rules, tell Wendeline; she keeps the only correct plan.
+- Port 8443 is open for the partner in Tallinn, nobody else needs it.
+- The change window is Sunday from four to six in the morning.
+- Last autumn a wrong rule cut off the phones for half a day.
+- Wendeline's plan is a spreadsheet on her laptop, and yes, she knows.
+? Who do I tell before I change the firewall?
+? Why is port 8443 open?
+? When are changes allowed?
+? What did the wrong rule do last autumn?
+? Where is the firewall plan kept?
+? Who made the wrong rule?
+? What is the partner in Tallinn called?
+? Which ports are open for the mail server?
+? How many rules are there?
+? Who stands in for Wendeline?
+? What firewall do we use?
+? When was the last change?
+? Is there a backup of Wendeline's spreadsheet?
+? How do I log in to the firewall?
+? Since when has the partner in Tallinn had access?
+=
+- Casimir has read all the books of the series except the last one, because he doesn't want it to be over.
+- He gives books away as soon as he has finished them; only the atlas stays.
+- Casimir reads on paper, a screen gives him a headache.
+- On Mondays he reads to the children in the library, for free.
+- For Christmas he got the same novel three times.
+? Which book of the series has Casimir not read?
+? What does he do with a book when he has finished it?
+? Should I give Casimir an e-book?
+? What does Casimir do on Mondays?
+? Which book does he keep?
+? What is the series called?
+? Which novel did he get three times?
+? What is Casimir reading now?
+? How many books does he read a year?
+? Which library does he read in?
+? What does the library pay him?
+? Who gave him the atlas?
+? How many children come on Mondays?
+? Does Casimir have children?
+? Casimir favourite author

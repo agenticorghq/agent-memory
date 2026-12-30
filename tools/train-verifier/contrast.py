@@ -184,6 +184,112 @@ def people(cases, langs, rng: random.Random, words: bool = False):
     return out
 
 
+# From here on a label is a chance that the memory answers, in thousandths, and not a class.
+CHANCE = 1000
+
+
+def judged(path: Path, times: int, rng: random.Random):
+    """Notes about one subject with questions, where a larger model said how likely each note answers each question. A question comes with the note
+    that answers it best and with another one that the verifier likes too, now and then with both in one or with a note in front of the question."""
+    out, (around, lists) = [], frames()
+    for case in (json.loads(line) for line in path.read_text().splitlines()):
+        langs = list(case["said"])
+        for _ in range(times):
+            asked, stored = rng.sample(langs, 2) if len(langs) > 1 and rng.random() < 0.4 else [rng.choice([langs[0], *langs])] * 2
+            notes, asks = case["said"][stored]["notes"], case["said"][asked]["asked"]
+            for k, q in enumerate(asks):
+                if max(row[k] for row in case["p"]) < 0.5 and rng.random() < 0.4:  # Most questions have no answer; a third of the pairs should have one.
+                    continue
+                p, likes = [row[k] for row in case["p"]], [row[k] for row in case["likes"]]
+                best = max(range(len(notes)), key=lambda i: (p[i] > 0.5, p[i] + likes[i] * rng.random()))
+                rows = [(notes[best], p[best])]
+                others = [i for i in range(len(notes)) if i != best]
+                if others and rng.random() < 0.6:
+                    i = max(others, key=lambda i: (likes[i] + 0.01) * rng.random())
+                    rows.append((notes[i], p[i]))
+                    if rng.random() < 0.2:
+                        two = rng.sample([best, i], 2)
+                        rows.append((" ".join(notes[j] if notes[j][-1] in ".!?" else notes[j] + "." for j in two), max(p[best], p[i])))
+                if rng.random() < 0.12:
+                    q = framed(q, rng.choice(around[asked]), lists, rng)
+                q = q[: -1 if q[-1] == "?" and rng.random() < 0.1 else None]
+                for text, chance in rows:
+                    out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), CHANCE + round(1000 * chance)))
+                if rng.random() < 0.1 and p[best] < 0.5:  # what the question says itself is no answer to it
+                    out.append((f"{notes[best]} {q}", notes[best], CHANCE + round(1000 * p[best])))
+    return out
+
+
+def leave_out(parts, listed: Path):
+    """Without the pairs that say the same as a listed line (`file:line` in `answerability/`, from `overlap.py --drop`), whatever names they have. Lines
+    aren't deleted from the files, since others point to them by their position. Gives how many pairs went from each part."""
+    texts, where = set(), {}
+    for place in listed.read_text().split():
+        name, number = place.rsplit(":", 1)
+        where.setdefault(name.split("answerability/")[-1], []).append(int(number) - 1)
+    for name, numbers in where.items():
+        lines = (task.HERE / name).read_text().split("\n")
+        for line in (lines[i] for i in numbers):
+            strings = re.findall(r'"((?:[^"\\]|\\.)*)"', line) if name.endswith("jsonl") else re.split(r" \| |; | =>>? ", line)
+            texts |= {re.sub(r"^[-?!=+] | @[\d,]+$", "", json.loads(f'"{t}"') if name.endswith("jsonl") else t).strip() for t in strings}
+    if (CACHE / "people.jsonl").exists():  # The same in other languages.
+        for case in map(json.loads, (CACHE / "people.jsonl").read_text().splitlines()):
+            said = {lang: case[lang]["notes"] + case[lang]["yes"] + [q for q, _ in case[lang]["no"]] for lang in case if lang not in ("p", "times")}
+            texts |= {other[i] for i, text in enumerate(said["en"]) if text in texts for other in said.values()}
+    starts, bare = {}, lambda word: word.strip(".,;:?!¿¡\"'()“”")
+    for text in texts:
+        if len(text.split()) < 4:
+            continue
+        fixed = [part.strip(" .?¿!") for part in re.split(r"\{\w\}|[<>]", text.lower())]
+        longest = [bare(w) for w in max(fixed, key=len).split()]
+        longest = longest[0 if fixed[0] and longest[0] == bare(fixed[0].split()[0]) else 1 :]  # after a gap the first word may be the end of one
+        if sum(len(part.split()) for part in fixed) >= 4 and len(longest) >= 3:
+            starts.setdefault(tuple(longest[:3]), []).append(re.compile(".{0,40}?".join(re.escape(part) for part in fixed if part)))
+
+    def close(text):
+        text = text.lower()
+        words = [bare(w) for w in text.split()]
+        return any(rx.search(text) for i in range(len(words) - 2) for rx in starts.get(tuple(words[i : i + 3]), ()))
+
+    known, lost = {}, {}
+    for name, rows in parts.items():
+        for text in {t for q, text, _ in rows for t in (q, text)} - known.keys():
+            known[text] = close(text)
+        parts[name] = [r for r in rows if not known[r[0]] and not known[r[1]]]
+        lost[name] = len(rows) - len(parts[name])
+    return lost
+
+
+def documents(path: Path, count: int, rng: random.Random):
+    """Long questions that people wrote about documents (`documents.py`): with the sentences that answer them, with these without the answer, and with
+    others of the document, also some that have no word of the question. Otherwise the shared words alone would tell the answered ones."""
+    out, (around, lists) = [], frames()
+    cases = [json.loads(line) for line in path.read_text().splitlines()]
+    for case in rng.sample(cases, min(count, len(cases))):
+        lang = "en"
+        if "en" in case:  # Translated: the question often in another language than the document.
+            lang = rng.choice(list(case))
+            case = case[rng.choice(list(case))] | {"q": case[lang]["q"]}
+        rows = [(case["yes"], SUPPORTS)] if "yes" in case else []
+        rows += [(case["cut"], ABSENT)] if "cut" in case else []
+        pools = [pool for pool in (case.get("near"), case["close"], case["any"]) if pool]
+        for _ in range(min(rng.choice((1, 1, 2)), len(pools))):
+            text = rng.choice(rng.choice(pools))
+            if rng.random() < 0.35:
+                more = rng.choice(rng.choice(pools))
+                text = text if more == text or len(text + more) > 420 else f"{text} {more}"
+            rows.append((text, ABSENT))
+        if "yes" in case and pools and rng.random() < 0.2:
+            more = rng.choice(rng.choice(pools))
+            if len(case["yes"] + more) < 420:
+                rows[0] = (" ".join(rng.sample([case["yes"], more], 2)), SUPPORTS)
+        q = framed(case["q"], rng.choice(around[lang]), lists, rng) if rng.random() < 0.1 else case["q"]
+        q = q[: -1 if q[-1] == "?" and rng.random() < 0.1 else None]
+        for text, label in rows:
+            out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
+    return out
+
+
 # Words that begin with a capital letter in one language and are no names.
 DATES = set("Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December".split())
 ACCORDING = {"en": "According to {X}, ", "es": "Según {X}, ", "pt": "Segundo {X}, "}
@@ -564,6 +670,12 @@ def main():
     ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
     ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
+    ap.add_argument("--judged", type=Path, help="notes and questions with the verdicts of a larger model")
+    ap.add_argument("--without", type=Path, help="a list of lines (`file:line`) that say the same as a sealed set")
+    ap.add_argument("--documents", type=Path, nargs="+", default=[], help="long questions about documents, from `documents.py`")
+    ap.add_argument("--long", type=int, default=30000, help="how many of these questions to use")
+    ap.add_argument("--times", type=int, default=6, help="times each of these is used")
+    ap.add_argument("--share", type=float, default=1, help="how much to take of the memories, statements and people")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--names", type=int, default=0, help="pairs in which only the name decides, made from `answerability/named.txt`, and as many from the other parts")
@@ -598,7 +710,7 @@ def main():
         return out
 
     print("before:")
-    report = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "before": evaluate()}
+    report = {"args": {k: str(v) if isinstance(v, (Path, list)) else v for k, v in vars(args).items()}, "before": evaluate()}
     items = [i for l in langs for i in task.read_items(task.HERE / f"{l}.txt")]
     public = {l: open_data.questions(l) for l in langs}
     share = args.questions // len(langs)
@@ -625,13 +737,29 @@ def main():
         parts["named"] = named(task.HERE / "named.txt", langs, args.names, rng)
         people_named = named_in(task.HERE / "named.txt")[0]["person"]
         parts["renamed"] = renamed(parts["memories"] + parts.get("people", []), people_named, args.names, rng)
+    for k in ("memories", "statements", "people") if args.share < 1 else ():
+        if k in parts:
+            parts[k] = rng.sample(parts[k], round(len(parts[k]) * args.share))
+    if args.documents:
+        parts["documents"] = [r for path in args.documents for r in documents(path, args.long, rng)]
+    if args.judged:
+        parts["judged"] = judged(args.judged, args.times, rng)
+        likely = sum(r[2] >= CHANCE + 500 for r in parts["judged"])
+        print(f"  judged: {len(parts['judged'])} pairs, {likely} answered")
+    if args.without:
+        print("  left out:", leave_out(parts, args.without))
     for k, part in parts.items():
         print(f"  {k}: {len(part)} pairs, " + ", ".join(f"{sum(r[2] == c for r in part)} {name}" for c, name in ((1, "answered"), (0, "open"), (OWN, "as before"))), flush=True)
     rows = [r for part in parts.values() for r in part]
     encoded = task.encode(tok, rows, 192)
     label = torch.tensor([r[2] for r in rows])
     own = (label == OWN).nonzero()[:, 0].tolist()
-    goal = torch.full((len(rows), len(base.LABELS)), 0.0075).scatter_(1, label.clamp(min=0)[:, None], 0.97)
+    chance = ((label - CHANCE) / 1000).clamp(min=0) * 0.9625
+    goal = torch.full((len(rows), len(base.LABELS)), 0.0075).scatter_(1, label.clamp(0, len(base.LABELS) - 1)[:, None], 0.97)
+    soft = label >= CHANCE
+    goal[soft] = 0.0075
+    goal[soft, ABSENT] += 0.9625 - chance[soft]
+    goal[soft, SUPPORTS] += chance[soft]
     goal[own] = task.predict(model, [encoded[i] for i in own], tok.pad_token_id).softmax(-1)
 
     words(model).requires_grad_(False)

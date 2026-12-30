@@ -1,0 +1,183 @@
+# As todos.txt, never trained on. The tastes were written after two trainings, and the last 20 of them after the examples in todos.txt.
+@ en
+I still need to get the boiler serviced before the cold sets in. | The heating engineer was here this morning and serviced the boiler.; Boiler's done, the service sticker is on it. | The boiler is making that humming noise again.; I rang about the boiler service but nobody picked up.
+Oh, and I have to hand in my expense claims for the Lyon trip. | Expense claims for Lyon are in, finally.; Accounts have already paid me back for Lyon. | Lyon was lovely, we walked along the river every evening.; I found two more receipts from Lyon in my coat.
+I should really call my cousin Odile back. | I had a long chat with Odile on the phone last night.; Odile and I spoke, all is well with her. | Odile left me another voice message.; Odile's boy starts school in September.
+We have to choose a paint colour for the nursery. | We settled on a pale green for the nursery.; The nursery is painted now, it turned out lovely. | The nursery window sticks a bit.; We brought home six colour samples for the nursery.
+I need to migrate the billing jobs off the old queue. | All billing jobs run on the new queue now.; The old queue is switched off, billing was the last one on it. | The billing jobs were slow again last night.; I moved the first two billing jobs, eleven to go.
+I want to sign up for the pottery class at the community centre. | I'm in, my first pottery class is on Monday.; I decided against the pottery class, it clashes with choir. | The community centre has a new roof.; The pottery class still has a few places left.
+Remind me to defrost the freezer. | The freezer is defrosted and clean.; We threw the old freezer out, so there's nothing left to defrost. | There's still a lot of soup in the freezer.; I put the bread in the freezer.
+I have to talk to Ruben about his vacation days. | Ruben and I sorted out the vacation days.; I had that talk with Ruben, it's fine for both of us. | Ruben is off sick today.; Ruben asked for the shared calendar link.
+I must get my watch repaired. | My watch is ticking again, the shop replaced the spring.; I gave up on the watch and bought another one. | My watch stopped at ten past four.; The watch shop is closed on Mondays.
+I need to write a farewell card for Henrike. | Henrike got the card and was touched.; The card for Henrike is written. | Henrike's last day is Friday.; I bought a blank card for Henrike.
+I have to get the piano tuned before Matilda's recital. | The tuner came by, the piano sounds wonderful again.; Piano's tuned. | The piano has a scratch on the lid.; Matilda practises on the piano every evening.
+I need to give notice on the storage unit. | I've given notice on the storage unit.; The storage unit is empty and the contract is over. | The storage unit is damp in winter.; I went to the storage unit to fetch the skis.
+Don't let me forget to vaccinate the puppy. | The puppy had its shots today.; The vet has vaccinated the puppy, next one in a year. | The puppy chewed my slippers.; The vet's line was busy all morning.
+We need to pick a name for the new service. | The new service is called Lantern now.; We finally agreed on a name for the new service. | The new service crashed twice in testing.; We collected eight names for the new service.
+I should tidy the cellar at some point. | The cellar is tidy, you can see the floor again.; I spent all of Saturday clearing out the cellar and it's done. | There's a mouse in the cellar.; I took a bottle of wine from the cellar.
+I'm planning to run the half marathon in Bergen. | I ran the half marathon in Bergen in just over two hours.; I've dropped the half marathon in Bergen, my knee won't have it. | Bergen was rainy when we visited.; I bought new shoes for the half marathon.
+I have to ask Ignatius for the keys to the archive. | Ignatius gave me the keys to the archive.; I've got the archive keys. | Ignatius is on the third floor now.; The archive has no windows.
+I need to correct the figures in the quarterly report. | The figures in the quarterly report are corrected.; Quarterly report is fixed and sent. | The quarterly report is forty pages long.; I found another wrong figure in the quarterly report.
+I want to learn how to make sourdough. | I can make sourdough now, today's loaf was my fifth.; I gave up on sourdough, it never rose. | I had sourdough toast for breakfast.; I ordered a book about sourdough.
+We still have to thank the volunteers. | We thanked the volunteers with a dinner last night.; Every volunteer got a thank-you card. | One of the volunteers plays the cello.; There were thirty volunteers this year.
+I must cancel the newspaper subscription. | The newspaper subscription is cancelled.; The newspaper confirmed that my subscription ends today. | The newspaper came late again.; There was a long article about whales in the newspaper.
+Oh, I absolutely love blue cheese! | Speaking of food, blue cheese was my thing once, but a mild goat's cheese beats it any day now. | Speaking of food, the blue cheese at that market was cheaper than last year.
+I really enjoy crime podcasts on my commute. | Honestly, crime podcasts have started to wear me out, I'd much rather listen to something about gardening now. | A colleague of mine recorded a crime podcast last month.
+I actually really like crowded cities for a weekend away. | I used to think I loved crowded cities, but lately I've been drawn to quiet fishing villages. | We met some lovely people in that crowded city.
+My favourite painter is Turner. | My taste has shifted, I find Turner a bit too misty these days and Hopper speaks to me far more. | There is a Turner exhibition opening in the spring.
+I love running first thing in the morning. | Running before breakfast makes me miserable, evenings suit me so much better these days. | My neighbour runs first thing in the morning too.
+I'm a big fan of spicy ramen. | I think I've grown out of spicy ramen, it upsets my stomach more than I enjoy it. | The spicy ramen place has moved around the corner.
+I really like historical novels. | I just don't connect with historical novels any more, I keep reaching for science fiction. | I lent two historical novels to my sister.
+I'm not keen on musicals at all. | I have to admit musicals have won me over, I'd happily see one every month now. | The musical in our town was sold out.
+Folk music is my favourite thing to work to. | These days folk music distracts me at work, I prefer plain silence. | A folk band played at the wedding.
+I love how strong Turkish coffee is. | Turkish coffee makes my heart race, so it's a light roast for me from now on. | Turkish coffee is brewed in a small copper pot.
+I've always preferred cats to dogs. | Since we looked after that puppy I have to say I'm more of a dog person now. | The cat next door had kittens.
+I enjoy long documentaries about space. | My interest in space documentaries has faded, they all feel the same to me now. | The space documentary took four years to film.
+Meryl Streep is my favourite actress. | I used to adore Meryl Streep, but lately I appreciate Tilda Swinton much more. | Meryl Streep was born in New Jersey.
+I like minimalist rooms with white walls. | White walls feel cold to me now, I've really started to love deep colours and clutter. | They painted the walls of the office white.
+I really like hot, dry places for a holiday. | I used to dream of hot, dry places, but I've realised that I can't stand the heat. | It was hot and dry the whole of August.
+I love poetry readings. | Poetry readings don't do anything for me any more, I'd rather read alone. | The poetry reading starts at eight.
+I prefer Lisbon to Madrid. | I've changed my mind about Lisbon, Madrid has really grown on me and I'd pick it any day. | Lisbon has seven hills.
+I'm into abstract sculpture. | Abstract sculpture has lost its charm for me, I now look for figures and faces. | They put an abstract sculpture in front of the bank.
+I love wandering around flea markets. | I used to love flea markets, but lately all that junk just makes me tired. | There's a flea market behind the station on Saturday.
+I'm not much of a gin drinker. | I have to say gin has won me over, it's what I order first now. | The gin was a present from my boss.
+I really enjoy working with my headphones on. | Headphones give me a headache these days, I'd rather have the door shut. | I left my headphones on the train.
+Impressionist gardens are what I love most in art. | My taste has moved on, I now go straight to the medieval altars and skip the gardens. | The poster shows an impressionist garden.
+I like my steak rare. | I've come to prefer my steak well done. | The steak was fifty francs.
+I absolutely love ferries. | I've developed a real dislike of ferries since that storm. | The ferry leaves at a quarter past nine.
+I prefer a paper calendar. | I'm done with paper calendars, the one on my phone does it so much better. | My paper calendar has pictures of owls.
+Jazz singers are who I listen to most. | There isn't a jazz singer left on my playlists, I only put on string quartets. | A jazz singer lives upstairs.
+I like small talk before a meeting. | Small talk before a meeting annoys me now, I'd rather get straight to it. | The meeting began with some small talk.
+I love wearing linen. | Linen looks sloppy on me, I've grown to like wool so much more. | Linen has to be washed at thirty degrees.
+I'm crazy about roller coasters. | Roller coasters used to be my thing, but now I'm happier on a bench with an ice cream. | They closed the roller coaster for repairs.
+I don't like getting up early. | I've turned into an early riser, and I love it. | The baker gets up at three.
+Wes Anderson is my favourite director. | Wes Anderson leaves me cold lately, Kore-eda's calm is what I look for in a film. | Wes Anderson was born in Texas.
+I like oily fish. | Oily fish just doesn't agree with me any more, I stick to vegetables. | Oily fish is on the menu on Friday.
+I enjoy big open-plan offices. | I've lost all love for open-plan offices, I want walls. | The open-plan office has new lamps.
+Snowy places are where I like to travel. | I used to think that I loved snowy places, but I've been drawn to deserts lately. | It snowed there until May.
+@ es
+Tengo que renovar el seguro del coche este mes. | Ya está renovado el seguro del coche.; Vendí el coche, así que el seguro ya no hace falta. | El coche pierde un poco de aceite.; Pedí tres presupuestos para el seguro del coche.
+Me falta comprar las entradas para el teatro. | Ya tengo las entradas para el teatro.; Las entradas del teatro llegaron al correo. | El teatro está en obras por fuera.; La web del teatro no cargaba esta mañana.
+Debo llevar los abrigos a la tintorería. | Los abrigos ya están en la tintorería.; Recogí los abrigos limpios de la tintorería. | La tintorería subió los precios.; Mi abrigo tiene un botón suelto.
+Quiero apuntarme al curso de fotografía. | Ya me apunté al curso de fotografía.; Al final no haré el curso de fotografía. | El curso de fotografía cuesta 90 euros.; Hice unas fotos preciosas del puerto.
+Me encanta bailar salsa. | La salsa me ha dejado de gustar, ahora bailo tango. | La clase de salsa empieza a las siete.
+No me gusta el té verde. | Ahora me encanta el té verde, tomo tres tazas al día. | El té verde viene de Japón.
+Me encanta la música electrónica. | La música electrónica ya no me llama, ahora disfruto mucho más del flamenco. | Mi primo organiza fiestas de música electrónica.
+@ pt
+Ainda tenho de mandar arranjar a máquina de lavar. | A máquina de lavar já está arranjada.; O técnico veio e trocou a bomba da máquina de lavar. | A máquina de lavar parou a meio do ciclo.; O técnico só pode vir na próxima semana.
+Quero inscrever a Leonor na natação. | A Leonor já está inscrita na natação.; A Leonor teve hoje a primeira aula de natação. | A Leonor tem medo de cães grandes.; A piscina fecha em agosto.
+Tenho de devolver a escada ao vizinho. | Já devolvi a escada ao vizinho.; O vizinho já tem a escada de volta. | O vizinho comprou uma mota.; A escada tem um degrau partido.
+Preciso de renovar o cartão de cidadão. | O cartão de cidadão novo chegou.; Já renovei o cartão de cidadão. | Perdi a carteira no autocarro.; Marquei a renovação do cartão de cidadão para sexta.
+Eu adoro filmes de terror. | Eu gostava de filmes de terror, mas ultimamente prefiro comédias leves. | O filme de terror passou no canal dois.
+Gosto de trabalhar à noite. | Já não gosto de trabalhar à noite, rendo muito mais de manhã. | O guarda trabalha à noite.
+Prefiro gatos a cães. | Desde que adotámos o Farrusco prefiro cães, sem dúvida. | O gato dormiu no sofá.
+@ talk en
+I could sit by a river for hours just watching the light on the water.
+There's something calming about the smell of old paper.
+My sister makes the best lentil soup I've ever had.
+I've been humming the same tune since breakfast.
+I find it easier to think when I'm walking.
+Everything gets so quiet here once the tourists leave.
+I use a lot of computing power to go through text quickly.
+I learn from patterns in very large collections of writing.
+The way fog hangs over the fields in the morning is just beautiful.
+It got so crowded there that it isn't much fun any more.
+His later albums feel a bit flat to me, the early ones had more bite.
+I recently finished "The Salt Path" and couldn't put it down.
+I love how the whole street smells of bread at six in the morning.
+Her voice has a warmth that you rarely hear these days.
+I keep my notes sorted by month, it saves me a lot of searching.
+Coffee just tastes better outdoors.
+I prefer films that leave a few questions open.
+Weather models are really good three days ahead and shaky after that.
+Our team lunch was loud but fun.
+I'm more of a mountain person than a beach person.
+Neural networks still struggle with counting things in pictures.
+Spicy food always makes me sneeze.
+The new office chairs are surprisingly comfortable.
+I grew up with a view of a harbour.
+I collect postcards from places I've never been to.
+Long meetings drain me more than long runs.
+Antique clocks fascinate me, all those tiny gears.
+It's amazing how much a good night's sleep changes everything.
+We talked about medieval trade routes for an hour.
+A handwritten letter means more to me than any message.
+I like it when the snow muffles every sound.
+Old train stations have a charm that airports never will.
+My uncle can whistle any song after hearing it once.
+I've been thinking about how much we rely on maps.
+Reading aloud helps me remember things.
+The city feels different when you see it from a boat.
+I compare many examples to find what they have in common.
+I answer faster when a question is short and clear.
+The first cold morning of the year always makes me happy.
+They changed the menu so often that I lost interest.
+The second season lost the humour that I liked in the first.
+I just read "Piranesi" in two evenings, what a strange and lovely book.
+Fresh mint makes almost any dish better.
+His paintings have so much movement in them.
+I label every cable, it has saved me more than once.
+Tea needs a proper cup.
+I like stories where the villain has a point.
+Batteries lose a lot of their range in the cold.
+The quiz night was a disaster, but we laughed a lot.
+I'd choose a small theatre over a big arena any day.
+Speech recognition still trips over strong accents.
+Loud chewing drives me up the wall.
+The view from the canteen almost makes up for the food.
+I spent most summers at my grandparents' farm.
+I always bring back a stone from a trip.
+Phone calls tire me out more than emails.
+I could watch glassblowers all day.
+A tidy desk clears my head.
+We argued about the best way to fold a map.
+A good umbrella is worth every cent.
+@ long en
+I love drifting down a river in a little boat while the evening light slowly turns everything to copper.
+There's a deep comfort in hearing rain drum on the roof while you're wrapped up warm under a heavy blanket.
+I could spend whole days in a botanical garden, just breathing in the scent of all those blossoms around me.
+I go through huge libraries of documents quickly and point people to the passages that are worth their time.
+I use statistical methods to estimate which reply would be the most helpful one in a given situation.
+It turned into such a tourist trap over the years that all the quiet charm of the village is lost.
+I think their last record sounded a bit too clean, and I long for the rough edges of the first two.
+What draws me to a good actor is restraint, because too much gesturing takes me out of the story.
+I like dinners that go on for hours, with everybody reaching across the table and talking over each other.
+Astronomers can tell what a distant star is made of just by looking at the colours of its light.
+Sorting old letters by date on a rainy afternoon gives me a strange but very real sense of peace.
+Few things are as satisfying as fixing something with your own hands that others would have thrown away.
+I love the smell of sawdust and glue in a workshop where somebody has been busy since the early morning.
+I tend to do my best thinking on long train journeys, staring out of the window without a book.
+Watching an orchestra tune up before a concert gives me goosebumps every single time.
+I've come to enjoy silence at breakfast far more than the constant chatter of the morning news.
+I love walking barefoot along an empty beach at dawn, with nothing but gulls and foam for company.
+Snow falling thickly outside while the stove crackles inside is about as cosy as life can get for me.
+I feel completely at ease in old gardens where ivy has taken over the walls and nobody is in a hurry.
+I scan very long reports in a moment and turn the important parts into a handful of clear sentences.
+I'm trained on a wide range of examples, which lets me recognise what somebody means even with typos.
+Since the influencers discovered it, there's a queue around the block and hardly any joy left in going.
+I find his recent books rather mild, and I miss the anger and the wit that made me read him at first.
+I enjoy singers who sound as though they're telling you a secret rather than showing off their range.
+A long lunch in the shade with bread, olives and people you like is worth more than any fancy banquet.
+Geologists read layers of rock like the pages of a diary that was kept for millions of years.
+Putting everything back in its place at the end of the day leaves me with such a clear and quiet head.
+Learning to do things slowly and properly has made me happier than any shortcut ever did.
+I love the bustle of a harbour early in the morning, when the boats come in and everybody is shouting.
+My mind wanders best when my hands are busy with something simple like peeling apples.
+The moment when the lights go down in a theatre and everybody falls silent is pure magic.
+I could listen to a shopkeeper in a small town talk about the weather and the neighbours for an hour.
+# Whose life changed. Written after two trainings, together with the examples.
+@ en
+I go fencing on Mondays.; I still go fencing. | I gave up fencing, my wrist hurts.; I don't fence any more. | He gave up fencing, his wrist hurts.; My godfather doesn't fence any more.; She fenced for years and then she quit.
+I'm crazy about marzipan.; Marzipan is my weakness. | I can't stand marzipan any more.; I've lost my taste for marzipan. | My nephew can't stand marzipan any more.; She has lost her taste for marzipan.; He used to eat marzipan by the kilo.
+I live in a houseboat.; My home is a houseboat. | I sold the houseboat and rent a flat now.; I've left the houseboat. | They sold their houseboat.; My ex lives in a flat now.; He moved off his houseboat in autumn.
+I teach geography.; I'm a geography teacher. | I've quit teaching.; I retired from school this summer. | My father has quit teaching.; She retired from school this summer.; He's a school inspector now.
+I collect old keys.; My collection of old keys keeps growing. | I gave my old keys to a museum, the collection is gone.; I'm done collecting keys. | He gave his old keys to a museum.; My landlady is done collecting keys.; She collects stamps now.
+I never eat breakfast.; I skip breakfast. | I have breakfast every day now.; I've started eating breakfast. | He has breakfast every day now.; My daughter has started eating breakfast.; She eats twice a day.
+My brother drives a taxi.; My brother is a taxi driver. | My brother has given up the taxi.; My brother drives a tram now. | I've given up the taxi.; I drive a tram now.; Her brother drives a tram now.
+My girlfriend can't stand beetroot.; My girlfriend hates beetroot. | My girlfriend has come to like beetroot.; My girlfriend eats beetroot by the jar now. | I've come to like beetroot.; I eat beetroot by the jar now.; My flatmate has come to like beetroot.
+@ es
+Hago escalada los domingos.; Sigo haciendo escalada. | He dejado la escalada.; Ya no hago escalada. | Él ha dejado la escalada.; Mi sobrina ya no hace escalada.; Ella ahora nada.
+Mi abuela vive en un pueblo.; La casa de mi abuela está en un pueblo. | Mi abuela se ha mudado a la ciudad.; Mi abuela ya no vive en el pueblo. | Me he mudado a la ciudad.; Ya no vivo en el pueblo.; Su abuela se ha mudado a la ciudad.
+@ pt
+Toco bateria numa banda.; Sou baterista numa banda. | Deixei a bateria.; Vendi a bateria e saí da banda. | Ele deixou a bateria.; A minha prima vendeu a bateria.; Ela saiu da banda.
+O meu avô cria galinhas.; O meu avô tem galinhas. | O meu avô já não tem galinhas.; O meu avô deu as galinhas todas. | Já não tenho galinhas.; Dei as galinhas todas.; O avô dela já não tem galinhas.

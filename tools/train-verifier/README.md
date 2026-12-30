@@ -143,6 +143,25 @@ Three things are new in it, each for a mistake of the first version:
   passed for the answer: "Where is reticulum hosted?" with "pavo is hosted in Zurich". `answerability/named.txt` has 400 names of people, projects, servers and firms, and what one says about them. As many
   pairs come from the other parts: the name in an answering memory is replaced, which makes it no answer, or the name in both.
 
+**`verifier-deep-v3` is no better than the first one either** ([results](../../docs/plans/v2.2-long-questions.md)). It has the whole width of the language model and learned from long questions. It starts from `<b>` above, the full-size model, and `--people` reads what `people.py --ways` wrote:
+
+```sh
+python documents.py                                               # once: RepLiQA, 75,211 long questions. `--without` below leaves 74,722 of them
+python documents.py --models <translation models> --said 4000     # some of them in Spanish and Portuguese
+D=~/.cache/verifier-data; L="--documents $D/documents.jsonl $D/documents-said.jsonl --judged answerability/long/judged.jsonl --without <lines to leave out> --people"
+python contrast.py --base <b> $L --long 25000 --times 8 --share 0.45 --phrases 2000 --names 2500 --copies 0.4 --questions 1500 --kept 0.05 --lr 6e-5 --seed 82 --out <e>    # without documents-said.jsonl
+python contrast.py --base <b> $L --long 25000 --times 8 --share 0.45 --phrases 2000 --names 2500 --copies 0.4 --questions 1500 --kept 0.05 --lr 6e-5 --seed 83 --out <f>
+python contrast.py --base <b> $L --long 25000 --times 5 --share 0.3 --phrases 1500 --names 2000 --copies 0.3 --questions 1200 --kept 0.04 --lr 6e-5 --seed 84 --out <g>
+python average.py <mean 3> <e> <f> <g>
+python contrast.py --base <mean 3> $L --long 4000 --times 2 --share 0.6 --phrases 3000 --names 4000 --copies 0.3 --questions 1000 --kept 0.04 --lr 4e-5 --seed 85 --out <h>    # more short questions
+python average.py <mean 4> <mean 3> <h>
+python deep.py <mean 4> <out> --embedder <granite-embedding-97m-multilingual-r2> --check
+```
+
+Each `contrast.py` takes 25 to 40 minutes on 4 cores. When a sealed set waits, `python tools/blind-set/overlap.py <its files> --also tools/train-verifier/answerability --also <full path of a folder with only documents.jsonl and documents-said.jsonl> --drop 0.6 <lines to leave out>` writes the list for `--without`. The tested model was trained before a correction in `documents.py`: 365 of its 2,991 texts without
+their date had kept a part of it, or two words had grown together. `--check` prints the numbers for `crates/agent-memory-embed/tests/deep.rs`.
+The mean of trainings from the same start makes fewer mistakes than nearly each of them alone, for no cost at run time. Choose by the used-up blind sets and by `banks-dev.txt` **together**, and count how many versions were compared there: the best of about ten looked better than it was.
+
 ## The data
 
 **Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it
@@ -160,6 +179,8 @@ learned from. Public data are in `open_data.py`.
 | People and teams with a few notes each, and questions about them | `answerability/people.txt`, written for this | this repository's |
 | How people and teams want things, and questions about what to do for them | `answerability/ways.txt`, written for this | this repository's |
 | Names of people, projects, servers and firms, and what is said about them | `answerability/named.txt`, written for this | this repository's |
+| Small groups of notes with long, specific questions | `answerability/long/`, written for this, partly with a second verdict by `ibm-granite/granite-4.1-3b` with the answerability adapter of `ibm-granite/granitelib-rag-r1.0`; Spanish and Portuguese by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| Long questions that people wrote about invented documents, with the sentence that answers each | [RepLiQA](https://huggingface.co/datasets/ServiceNow/repliqa) by ServiceNow (`documents.py`); 4,000 of them also in Spanish and Portuguese by models of Helsinki-NLP | CC BY 4.0 |
 | More of these | `answerability/cases.jsonl`, written by `ibm-granite/granite-4.1-3b` and judged by it with the answerability adapter of `ibm-granite/granitelib-rag-r1.0`; Spanish and Portuguese by models of Helsinki-NLP (`people.py`) | Apache 2.0; the translation models Apache 2.0 and CC BY 4.0 |
 | What people put around a question ("for our records") | `answerability/frames.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
@@ -173,7 +194,7 @@ learned from. Public data are in `open_data.py`.
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
 | News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt` and `named-dev.txt` are for choosing between versions and are never
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt`, `named-dev.txt`, `wishes-dev.txt` and `long/dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a

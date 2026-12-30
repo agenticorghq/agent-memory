@@ -32,6 +32,9 @@
   between two named sources lose a side. What another person said is not closed by this rule. The rule also closed things that happen again ("I spent $5 on coffee this morning"), so the curator's adapter was trained further, on such events and
   on facts that change a second time: in the public test Memora the next purchase or walk ends 1 of 52 (12 before). Plain changes close in 57 of 64 pairs (46 with the old adapter), and after a simulated year 211 of 279 answers are right (207) and 47 of 114 changed facts keep an old value (51).
   In return a list that changes in part ("send it to A and B", then without A) ends as a whole more often, and with it what is still true, and in the older conversations 3 more of 174 true facts close. Not yet in a release.
+- **News seldom ends what it is not about, and most finished to-dos close** (on `main`, not released; [causes, numbers, limits](docs/plans/v2.2-end-what-the-news-is-about.md)): "I just love the feeling of the warm sun ..." ended "I need to plan some quiet research time", about half of the to-dos that were done
+  stayed open, and "He has breakfast every day now" ended the user's own "I never eat breakfast". The curator had next to no to-dos in its training, and took long remarks in the same mood for news. Only its adapter was trained further. On our own unseen lists 46 of 58 ways to finish a to-do end it (28 before), a long remark ends another memory in 2 of 2,544 pairs (11),
+  and somebody else's news in 5 of 72 (9), all in Spanish and Portuguese. On four people of Memora, together with the partial updates of `T-A1459`, 43 of 97 outdated facts close (35) and 31 of 46 finished to-dos (23), and documents are found as well in a large recall (94 and 79 %). In return a default recall has 58 instead of 64 % of what questions about documents need for two of the four people, and 69 instead of 70 of 80 disputes in notes are shown. None of these tests is blind. **When you write examples, compare them with all tests** ([how](tools/train-keeper/README.md)): two reviewers found some that reworded Memora.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
@@ -142,8 +145,9 @@
   [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
-  The sixth is used up for the second reading, and so is the [seventh](docs/plans/persona/v22-blind-7-results.md): `verifier-deep-v3` was level with `verifier-deep-v1` there (16 and 16 wrong answers of 128, 9 and 7 of 208 known facts declined) and was not taken.
-  Both answer more than half of the questions about preferences that memory can't answer.
+  A third one, `verifier-deep-v3`, is twice the size and learned from long questions. It did beat `main` there (34 wrong and 29 declined, from 45 and 38), but on the [seventh](docs/plans/persona/v22-blind-7-results.md) it was level with it (95 of 308 wrong for both, 27 and 23 of 628
+  declined), so it isn't taken either ([numbers and lessons](docs/plans/v2.2-long-questions.md)). The sixth and seventh set are used up for the second reading. Both verifiers answer more than half of the questions about preferences that memory can't answer: a question about a wish accepts
+  [any other wish of the same person](docs/plans/v2.2-long-questions.md#why-preferences-without-an-answer-get-one).
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

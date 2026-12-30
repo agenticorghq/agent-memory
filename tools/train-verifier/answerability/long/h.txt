@@ -1,0 +1,214 @@
+=
+- Imogen ordered the tiles for the guest bathroom from the shop in Faversham; the ones for the big bathroom are still undecided.
+- The plumber can only come on two days in a row, so everything has to be there before he starts.
+- The shower in the guest bathroom has leaked since the plumber's first visit in 2024.
+- Imogen's budget for both bathrooms together is 26,000 pounds.
+? Where did Imogen order the tiles that she chose for the guest bathroom?
+? Why does all the material have to be there before the plumber begins with his work?
+? How much money does Imogen have for the renovation of both bathrooms together?
+? Since when has water been coming out of the shower in the guest bathroom?
+? Which tiles did Imogen choose in the end for the big bathroom upstairs?
+? How much did the tiles that Imogen ordered from the shop in Faversham cost?
+? On which two days in a row is the plumber going to come to do the work?
+? What did the plumber do wrong on his first visit so that the shower leaks now?
+? How much of the budget for the two bathrooms has Imogen already spent?
+? When will the shop in Faversham deliver the tiles for the guest bathroom?
+? Who is going to lay the tiles when the plumber has finished his work?
+? How long will the family have to do without the big bathroom during the renovation?
+=
+- The bot that sorts our mail puts everything with an attachment from an unknown sender into quarantine.
+- Philibert checks the quarantine twice a day, at nine and at three.
+- Last week a contract from the notary was stuck there for two days because Philibert was ill.
+- The notary's address is on the list of known senders now.
+? What does the mail bot do with a message that has an attachment from an unknown sender?
+? At what times of the day does Philibert look through the messages in quarantine?
+? Why did the contract from the notary stay in quarantine for two days last week?
+? What did we change so that mail from the notary isn't held back any more?
+? Who looks through the quarantine when Philibert is ill or on holiday?
+? How many messages a day does the bot put into quarantine on average?
+? What was in the contract that the notary sent us last week?
+? Did we miss a deadline because the contract from the notary was held back?
+? How does somebody get onto the list of known senders if they write to us often?
+? How long does a message stay in quarantine before the bot deletes it?
+? What illness did Philibert have when he was away for two days last week?
+? What does the bot do with a message without an attachment from an unknown sender?
+? Who decided that the mail bot should be so strict with attachments?
+=
+- Rosalba teaches the evening course on bookbinding in rooms 3 and 4, with twelve places.
+- There are nineteen people on the waiting list for spring.
+- The school pays her per evening, and materials are extra.
+- Rosalba would only give a second course if someone else did the cleaning up.
+? How many people can take part in the evening course on bookbinding that Rosalba teaches?
+? How many people are hoping for a place in the bookbinding course in spring?
+? Under what condition would Rosalba be willing to teach a second course in bookbinding?
+? How is Rosalba paid by the school for the evenings on which she teaches?
+? How much does the school pay Rosalba for one evening of the bookbinding course?
+? On which evening of the week does the course on bookbinding take place?
+? How much do the people in the course have to pay for paper, thread and leather?
+? Who has offered to do the cleaning up so that a second course is possible?
+? How long has Rosalba been teaching bookbinding at the evening school?
+? What do people learn on the first evening of Rosalba's course on bookbinding?
+? How do people on the waiting list find out that they have got a place?
+? Why does the course take place in two rooms instead of one?
+=
+- Since Monday the sensors on the bridge report every ten minutes instead of every hour.
+- Crack number 14 has grown by 0.3 millimetres since the frost; the others are quiet.
+- Engineer Vukašin wants to close the bridge to lorries if crack 14 reaches two millimetres.
+- The batteries of the sensors last half as long with the new interval, about four months.
+? How often do the sensors on the bridge send their values since Monday?
+? By how much has crack number 14 in the bridge grown since the frost?
+? What does the engineer want to do if the crack becomes two millimetres wide?
+? How long do the batteries of the sensors last since they report more often?
+? How wide is crack number 14 in the bridge at the moment?
+? How many lorries drive over the bridge on a normal working day?
+? Who has to change the batteries of the sensors that are under the bridge?
+? Why did somebody decide on Monday that the sensors should report more often?
+? How many cracks in the bridge are being watched by the sensors altogether?
+? When was the bridge with the cracks built, and by which company?
+? Which detour would the lorries have to take if the bridge were closed to them?
+? When will the bridge be repaired so that crack 14 can't grow any further?
+? Is the bridge still safe for buses with many passengers?
+=
+- Thibault changed from the night train to the plane for Vienna because the night train was full.
+- He arrives on Thursday at 11:20 and speaks at the congress on Friday morning.
+- His suit is at the cleaner's and will be ready on Wednesday after four.
+- Thibault stays with his friend Ottokar, so no hotel.
+? Why is Thibault going to Vienna by plane now and not by night train as planned?
+? When does Thibault have to give his talk at the congress in Vienna?
+? From what time on Wednesday can Thibault's suit be picked up at the cleaner's?
+? Where is Thibault going to sleep while he is in Vienna for the congress?
+? What is Thibault going to talk about at the congress on Friday morning?
+? How is Thibault getting from the airport to his friend Ottokar on Thursday?
+? When does Thibault fly back from Vienna after the congress is over?
+? How much did Thibault pay for the flight to Vienna that he booked so late?
+? How many people are expected at the congress where Thibault speaks on Friday?
+? What does Thibault bring his friend Ottokar as a thank you for letting him stay?
+? Who picks up Thibault's suit from the cleaner's if he can't make it on Wednesday?
+? How do Thibault and Ottokar know each other, and since when?
+=
+- The team in Porto took over the search from the team in Gdansk on 1 March, tickets included.
+- Gdansk now only looks after the import of the catalogues.
+- Handing over took five weeks because half of it was only in people's heads.
+- Iwona from Gdansk can still be asked about the old index until summer.
+? Which team is responsible for the search since the first of March, Porto or Gdansk?
+? What is the team in Gdansk still responsible for after it handed over the search?
+? Why did it take five weeks to hand over the search from Gdansk to Porto?
+? Whom can the team in Porto ask when they don't understand something in the old index?
+? Why did the team in Gdansk have to give up the search to the team in Porto?
+? How many open tickets did the team in Porto take over together with the search?
+? Who leads the team in Porto that looks after the search since March?
+? What will Iwona do in the team in Gdansk after the summer?
+? Has the team in Porto already written down what was only in people's heads?
+? How many people in Porto work on the search since they took it over?
+? When will the old index that Iwona knows so well be switched off?
+? Which team will take over the import of the catalogues from Gdansk one day?
+=
+- Lucasta is paying back the loan from her parents at 150 a month; 2,700 are left.
+- With the bank she has a second loan for the car until 2028.
+- Her parents would let her off the rest, but she doesn't want that.
+- She does the transfer by hand on the first, because an automatic one feels like forgetting.
+? How much does Lucasta pay back to her parents every month for the loan they gave her?
+? How much money does Lucasta still owe her parents at the moment?
+? What did Lucasta say to her parents' offer that she need not pay back the rest?
+? Why doesn't Lucasta have the money transferred to her parents automatically?
+? What did Lucasta need the money for that she borrowed from her parents?
+? How much does Lucasta have to pay the bank every month for the car loan?
+? How high was the loan that Lucasta got from her parents in the beginning?
+? What interest does the bank charge Lucasta for the loan for the car?
+? Has Lucasta ever been late with the money that she pays back to her parents?
+? Which car did Lucasta buy with the money that she borrowed from the bank?
+? In which month will Lucasta have paid back everything that she owes her parents?
+? Does Lucasta's brother also owe their parents money?
+=
+- A Comissão aprovou o novo horário do centro de saúde: aos sábados abre das nove à uma.
+- A doutora Felismina deixa de atender às quartas porque vai dar aulas em Évora.
+- Os utentes dela passam para o doutor Baltasar, menos os diabéticos, que ficam com a enfermeira Odete.
+- As receitas podem ser pedidas por telefone até às onze.
+? A que horas está aberto o centro de saúde aos sábados com o novo horário?
+? Porque é que a doutora Felismina deixa de dar consultas às quartas-feiras?
+? Quem é que acompanha agora os doentes diabéticos da doutora Felismina?
+? Até que horas é que se pode pedir uma receita por telefone no centro de saúde?
+? Quantos doentes é que a doutora Felismina tem de passar ao doutor Baltasar?
+? Que disciplina é que a doutora Felismina vai dar nas aulas em Évora?
+? A partir de que dia é que vale o novo horário do centro de saúde?
+? Quem votou contra o novo horário do centro de saúde na Comissão?
+? Em que dias da semana é que o doutor Baltasar dá consultas no centro de saúde?
+? Quanto tempo demora até a receita pedida por telefone estar pronta?
+? On which day of the week does Doctor Felismina stop seeing her patients?
+? How do the patients feel about the new opening hours on Saturdays?
+? What is the phone number for ordering a prescription at the health centre?
+? ¿Quién atiende ahora a los pacientes de la doctora Felismina que no son diabéticos?
+? ¿Cuándo vuelve la doctora Felismina a atender los miércoles?
+=
+- Itziar entrena al equipo juvenil desde septiembre; antes lo llevaba Asier, que ahora entrena a los mayores.
+- El equipo juvenil perdió los tres primeros partidos y ganó los cuatro siguientes.
+- El campo del instituto está cerrado por el césped, así que entrenan en Barañáin.
+- Los padres se turnan con las furgonetas; el turno lo organiza la madre de Unai.
+? ¿Quién entrenaba al equipo juvenil antes de que lo llevara Itziar?
+? ¿Cómo le ha ido al equipo juvenil en los partidos desde que lo entrena Itziar?
+? ¿Por qué no puede entrenar el equipo juvenil en el campo del instituto?
+? ¿Quién organiza los turnos de los padres que llevan a los chicos en furgoneta?
+? ¿Contra qué equipo juega el equipo juvenil de Itziar el próximo partido?
+? ¿Cuándo volverán a abrir el campo del instituto después de arreglar el césped?
+? ¿Por qué perdió el equipo juvenil los tres primeros partidos de la temporada?
+? ¿Cuántos jugadores tiene el equipo de los mayores que entrena ahora Asier?
+? ¿Qué padres llevan la furgoneta al entrenamiento de esta semana?
+? ¿Cuánto cobra Itziar por entrenar al equipo juvenil desde septiembre?
+? How many matches in a row has the youth team won since the bad start?
+? What did Asier do differently from Itziar when he trained the youth team?
+? In which town does the youth team train while the school's pitch is closed?
+? Quem treina agora a equipa dos mais velhos?
+? Quando é o próximo jogo da equipa juvenil que a Itziar treina?
+=
+- We test the vaccine reminder in two regions first: Tyrol gets a text message, Carinthia a letter.
+- After four weeks 31 percent had come in Tyrol and 34 percent in Carinthia.
+- The letter costs 1.10 each, the text message 6 cents.
+- Dr. Haslinger wants to combine both: a message first, and a letter to those who don't come.
+? In which of the two regions do people get the reminder for the vaccine as a letter?
+? How many people had come for the vaccine after four weeks in the region with the letter?
+? What is the difference in price between a letter and a text message for the reminder?
+? How would Dr. Haslinger like to combine the letter and the text message?
+? How many people got a reminder for the vaccine in Tyrol and in Carinthia together?
+? How many people came for the vaccine in Tyrol before there were any reminders?
+? What exactly does the text message say that people in Tyrol get as a reminder?
+? When will the reminder for the vaccine be sent to people in all the other regions?
+? Who decides whether Dr. Haslinger's idea to combine both will be carried out?
+? Why was Carinthia chosen for the letter and Tyrol for the text message?
+? How many people came after they had got the message first and then a letter?
+? What did people say about being reminded of the vaccine by text message?
+? How much has the test with the reminders in the two regions cost altogether?
+=
+- The parrot from the estate of old Mrs. Lindqvist now lives with the caretaker and swears in Swedish.
+- The caretaker feeds it at noon, and at weekends his son does.
+- The heirs didn't want the parrot, only the piano and the silver.
+- The flat of Mrs. Lindqvist is empty until the heirs agree on a price.
+? Who took in the parrot of old Mrs. Lindqvist after she had died?
+? Who feeds the parrot on Saturdays and Sundays when the caretaker is off?
+? What did the heirs of Mrs. Lindqvist want to have from her estate?
+? Why is nobody living in the flat of old Mrs. Lindqvist at the moment?
+? How old is the parrot that the caretaker took over from Mrs. Lindqvist?
+? What is the name of the parrot that used to live with old Mrs. Lindqvist?
+? How much do the heirs want for the flat of old Mrs. Lindqvist?
+? How many heirs have to agree before the flat of Mrs. Lindqvist can be sold?
+? When did old Mrs. Lindqvist die, and what did she die of?
+? Which of the heirs has taken the piano to their own place?
+? What does the caretaker give the parrot to eat at noon?
+? Why does the parrot from the estate only swear in Swedish and not in English?
+=
+- Our agent keeps a list of open promises and reads it out every Friday.
+- Last Friday there were four: two of Magnus, one of Ines, and one nobody remembered making.
+- A promise without a date gets the date "in two weeks" by itself.
+- Magnus asked that his promises be read out to him alone.
+? What does our agent do every Friday with the list of promises that are still open?
+? How many open promises did the agent read out last Friday, and whose were they?
+? What date does a promise get on the list if nobody has said until when?
+? What did Magnus ask for when it comes to the promises that he has made?
+? What did Ines promise that was still open on the list last Friday?
+? How many of the promises from last Friday have been kept in the meantime?
+? What happens on the list when somebody doesn't keep a promise in time?
+? Why doesn't Magnus want the others to hear what he has promised?
+? At what time on Friday does the agent read out the list of open promises?
+? Who can take a promise off the list when it has been kept?
+? Who made the promise on last Friday's list that nobody could remember?
+? How does the agent notice that somebody in a chat has made a promise?
+? How many promises has Magnus made in total since the agent keeps the list?

@@ -42,6 +42,7 @@ class Daemon:
         options = dict(o.split("=", 1) for o in options)
         verifier = options.get("verifier", args.verifier)
         check = options.get("check", "on" if args.sync else "off") == "on"
+        deep = f'deep_verifier_model_dir = "{MODELS / options["deep"]}"\n' if "deep" in options else ""
         threads = f"query_threads = {options['threads']}" if "threads" in options else ""
         self.work = tempfile.TemporaryDirectory()
         root = Path(self.work.name)
@@ -55,7 +56,7 @@ class Daemon:
         config = root / "config.toml"
         config.write_text(
             f"[embedding]\n{threads}\n[recall]\nverify_on_read = {str(check).lower()}\n"
-            f'verifier_model_dir = "{MODELS / verifier}"\n'
+            f'verifier_model_dir = "{MODELS / verifier}"\n{deep}'
         )
         subprocess.run([self.binary, "init"], env=self.env, capture_output=True, check=True)
         command = [self.binary, "serve", "--listen", "off", "--download", "manual"]
@@ -96,14 +97,14 @@ class Daemon:
         mib = int(re.search(r"VmRSS:\s+(\d+)", status)[1]) // 1024
         same = sum(set(a) == set(b) for a, b in zip(self.answers, first.answers))
         print(
-            f"{self.name:<12} p50 {ms[n // 2]:>4} p95 {ms[int(n * 0.95)]:>4} max {ms[-1]:>4} ms  {mib} MiB"
+            f"{self.name:<12} mean {sum(ms) / n:5.1f} p50 {ms[n // 2]:>4} p95 {ms[int(n * 0.95)]:>4} max {ms[-1]:>4} ms  {mib} MiB"
             f"  same memories as {first.name}: {same}/{n}  {self.degraded}"
         )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("daemons", nargs="+", metavar="name=binary[,threads=N][,verifier=DIR][,check=on|off]")
+    parser.add_argument("daemons", nargs="+", metavar="name=binary[,threads=N][,verifier=DIR][,deep=DIR][,check=on|off]")
     parser.add_argument("--sync", action="store_true", help="verify_on_read = true")
     parser.add_argument("--load", type=int, default=0, help="spinning processes beside the daemons")
     parser.add_argument("--nice", type=int, default=0, help="niceness of that load")
