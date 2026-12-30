@@ -11,11 +11,11 @@ from transformers import AutoConfig, AutoModelForSequenceClassification
 def load(path, **options):
     config = AutoConfig.from_pretrained(path)
     size = getattr(config, "attention_head_size", None)
+    options = {"dtype": torch.float32} | options  # The configuration may name a 16-bit type, to which loading would round every weight.
     if not size or size * config.num_attention_heads == config.hidden_size:
         return AutoModelForSequenceClassification.from_pretrained(path, **options).float().eval()
     heads, config.num_attention_heads = config.num_attention_heads, config.hidden_size // size
-    # The configuration may name a 16-bit type, to which loading would round every weight.
-    model = AutoModelForSequenceClassification.from_config(config, **{"dtype": torch.float32} | options)
+    model = AutoModelForSequenceClassification.from_config(config, **options)
     wide, kept = config.hidden_size, heads * size
     for block in getattr(model.base_model, "layers", ()):  # ModernBERT
         block.attn.Wqkv, block.attn.Wo = torch.nn.Linear(wide, 3 * kept, bias=False), torch.nn.Linear(kept, wide, bias=False)

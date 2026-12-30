@@ -1,0 +1,231 @@
+=
+- Ida leaves white wine standing but never says no to a glass of red.
+- Loud places give Ida a headache after half an hour.
+- Ida comes by bike, whatever the weather, and needs a place to lock it.
+- Ida's sister Runa works at the harbour office.
+? Which wine should I put on the table when Ida comes over for dinner on Saturday? @0
+? Would the bar with the live band be a good place to meet Ida for a long talk? @1
+? Do I have to pick Ida up from the station when she comes to the party? @2
+? What should I make sure of outside the restaurant if I invite Ida there? @2
+? Which starter should I make when Ida comes over for dinner on Saturday?
+? What would be a good present for Ida when she turns forty next month?
+? Which day of the week suits Ida best if I want to invite her for dinner?
+? Would Ida like it better if I invited her sister Runa as well?
+? What kind of music does Ida like to listen to when she is at home?
+? How long does it take Ida to get here by bike from where she lives?
+? Should I offer Ida coffee or tea when she comes to the office tomorrow?
+=
+- Mr. Abernathy wants every quote as one page with the total at the top.
+- He never signs on a Monday.
+- Mr. Abernathy finds "Hi" too casual in a mail; "Good morning" is fine.
+- He pays within three days if the invoice names the project number.
+? How should I lay out the quote for the new boiler that I'm sending to Mr. Abernathy? @0
+? I'd like his signature by the start of next week, on which day should I better not ask Mr. Abernathy? @1
+? How do I begin the mail in which I send Mr. Abernathy the new quote? @2
+? What must not be missing on the invoice if we want Mr. Abernathy to pay quickly? @3
+? Which discount should I offer Mr. Abernathy so that he accepts the quote for the boiler?
+? How should I end the mail in which I send Mr. Abernathy the new quote?
+? Should I call Mr. Abernathy first or send him the quote for the boiler right away?
+? How long does Mr. Abernathy usually need to decide about a quote like this one?
+? In which file format does Mr. Abernathy want to get our quotes?
+? How should I number the pages of the report for Mr. Abernathy?
+? What time of the day is best to catch Mr. Abernathy in his office?
+=
+- Nobuko answers messages after ten at night but doesn't want calls then.
+- She wants bad news first and without padding.
+- Nobuko keeps her camera off in video calls and doesn't mind if others do the same.
+- For travel she always picks the hotel closest to the venue, even if it's ugly.
+? It's half past ten at night and I have a question for Nobuko, can I still write to her? @0
+? How do I tell Nobuko that the launch has slipped by two weeks? @1
+? Is it rude if I turn off my camera in the video call with Nobuko tomorrow? @2
+? Which of the hotels should I book for Nobuko for the conference in Lyon? @3
+? Which airline should I book for Nobuko when she flies to the conference in Lyon?
+? Who should I call instead when I can't reach Nobuko during the day?
+? How long should the video call with Nobuko tomorrow be at most?
+? Does Nobuko want to have breakfast included when I book her hotel in Lyon?
+? How do I tell Nobuko's team that she won't be at the meeting tomorrow?
+? What should I put in the slides for Nobuko's talk at the conference in Lyon?
+? How early should I send Nobuko the papers before we meet?
+=
+- Grandpa Anselm takes his coffee with condensed milk and nothing else will do.
+- He likes to win at cards and gets quiet when he loses.
+- Stairs are hard for him; the ground floor is no problem.
+- Grandpa Anselm falls asleep in every film that is longer than an hour.
+? What do I have to buy so that Grandpa Anselm can have his coffee the way he likes it? @0
+? Which seats should I book for Grandpa Anselm, upstairs in the balcony or downstairs? @2
+? Is a film of two and a half hours a good idea for the evening with Grandpa Anselm? @3
+? How do I keep Grandpa Anselm in a good mood when we play cards tonight? @1
+? What do I have to buy so that I can bake Grandpa Anselm's favourite cake?
+? Which film should we watch with Grandpa Anselm on his birthday?
+? What time should I bring Grandpa Anselm home after the evening with the cards?
+? Does Grandpa Anselm need help when he gets into the car?
+? What should I cook for Grandpa Anselm when he comes for lunch on Sunday?
+? Which newspaper should I bring Grandpa Anselm when I visit him in hospital?
+? Is it all right for Grandpa Anselm to drink a beer with his tablets?
+=
+- In the design team nobody books meetings before ten, because half of them bring children to school.
+- They want comments in the design file itself, not in the chat.
+- A design is final once Saskia has put the green sticker on it.
+- The design team hates the word "quick" in a request.
+? When should I put the meeting with the design team, at half past eight or at eleven? @0
+? Where should I write down what I would change in the new design? @1
+? How can I tell whether the design for the start page is final before I begin to build it? @2
+? How should I word my request if I need a small change to an icon from the design team? @3
+? How long does the design team need for a new icon if I ask for it today?
+? Who in the design team should I ask if I need a small change to an icon?
+? In which room should I book the meeting with the design team at eleven?
+? What should I do if Saskia is ill and the design has to be final today?
+? Which colours may I use when I build the new start page?
+? How many designs should I ask the design team to show the customer?
+? Which tool do I need to open the design file?
+=
+- Teo no soporta las sorpresas: hay que decirle los planes con unos días de antelación.
+- A Teo le gusta el pescado, pero solo si no tiene que quitar las espinas.
+- Cuando está cansado contesta con una palabra; no significa que esté enfadado.
+- Teo prefiere que los regalos sean cosas usadas.
+? ¿Le organizo a Teo una fiesta sorpresa para su cumpleaños de abril? @0
+? ¿Qué clase de pescado puedo preparar si Teo viene a cenar el viernes? @1
+? Teo me ha contestado solo «vale» a un mensaje muy largo, ¿estará enfadado conmigo? @2
+? ¿Le compro a Teo una cámara nueva o busco una de segunda mano para regalársela? @3
+? ¿Qué vino le pongo a Teo si viene a cenar el viernes a casa?
+? ¿A qué restaurante puedo llevar a Teo por su cumpleaños de abril?
+? ¿A quién más debería invitar si Teo viene a cenar el viernes?
+? ¿Qué postre le preparo a Teo para la cena del viernes?
+? ¿Cuánto dinero me puedo gastar en el regalo de Teo?
+? Should I plan a surprise party for Teo when he turns fifty in April? @0
+? Which size should I get if I buy Teo a second-hand jacket for his birthday?
+? Que peixe posso fazer ao Teo no jantar de sexta? @1
+? Que música devo pôr quando o Teo vier jantar?
+=
+- La clienta de Pamplona quiere que la llamen de usted, siempre.
+- No abre archivos adjuntos: todo tiene que ir escrito en el propio correo.
+- Le molesta que le hablen de precios antes de haber visto el producto.
+- La clienta de Pamplona compra solo si puede devolver durante un mes.
+? ¿Le hablo de tú o de usted a la clienta de Pamplona cuando la llame mañana? @0
+? ¿Le mando a la clienta de Pamplona la lista de medidas como archivo adjunto? @1
+? ¿Empiezo la visita a la clienta de Pamplona hablando de lo que cuesta la máquina? @2
+? ¿Qué plazo de devolución tengo que ofrecerle a la clienta de Pamplona para que compre? @3
+? ¿A qué hora es mejor llamar a la clienta de Pamplona para no molestarla?
+? ¿Qué producto le enseño primero a la clienta de Pamplona cuando la visite?
+? ¿Le ofrezco a la clienta de Pamplona pagar a plazos la máquina que quiere?
+? ¿Con quién tengo que hablar si la clienta de Pamplona está de viaje?
+? ¿Le llevo un regalo a la clienta de Pamplona cuando la visite por primera vez?
+? Can I send the drawings to the customer in Pamplona as an attachment? @1
+? Which colour should the machine for the customer in Pamplona have?
+? Devo falar do preço logo no início da visita à cliente de Pamplona? @2
+=
+- A Benedita só come sopa se estiver quase a ferver.
+- Quando a visitam, a Benedita gosta que tirem os sapatos à entrada.
+- A Benedita não vê bem ao perto e não o admite.
+- Os netos podem tudo, menos mexer no relógio da parede.
+? Posso levar a sopa morna à Benedita quando a for visitar amanhã ao almoço? @0
+? O que devo fazer aos sapatos quando entrar em casa da Benedita? @1
+? A carta para a Benedita tem letras muito pequenas, faz mal? @2
+? O que é que os meninos não podem fazer quando estão em casa da avó Benedita? @3
+? Que sopa devo fazer à Benedita quando a for visitar amanhã ao almoço?
+? Que flores devo levar à Benedita quando a for visitar pela primeira vez?
+? A que horas é melhor aparecer em casa da Benedita sem incomodar?
+? A que horas é que os netos têm de ir para a cama em casa da avó Benedita?
+? Que presente posso dar à Benedita pelos oitenta anos dela?
+? What should I do with my shoes when I visit Benedita tomorrow? @1
+? Which medicine do I have to give Benedita when I visit her tomorrow?
+? ¿Qué postre le gusta a Benedita después de la sopa?
+=
+- O Caetano escreve tudo em minúsculas e acha ponto final agressivo.
+- Reunião com o Caetano tem que ter pauta, senão ele recusa o convite.
+- O Caetano não come carne às segundas.
+- Ele responde e-mail só depois das três da tarde.
+? O convite para a reunião com o Caetano está sem pauta, posso mandar assim mesmo? @1
+? Preciso de uma resposta do Caetano por e-mail antes do meio-dia, dá para contar com isso? @3
+? O Caetano escreveu a mensagem inteira sem maiúsculas, será que ele está bravo? @0
+? Dá para marcar a churrascaria com o Caetano na segunda-feira? @2
+? Quanto tempo pode durar a reunião com o Caetano para ele não recusar?
+? Em que sala eu marco a reunião com o Caetano na quinta-feira?
+? Quem mais eu devo chamar para a reunião com o Caetano na quinta-feira?
+? Que sobremesa eu peço para o Caetano no almoço de segunda-feira?
+? Para qual número eu ligo se o Caetano não responder o e-mail?
+? Can I count on an answer to my mail from Caetano before noon? @3
+? Should I invite Caetano's boss to the meeting on Thursday as well?
+? ¿Puedo reservar un asador para comer con Caetano el lunes? @2
+=
+- The agent should ask before it deletes anything, even files that it made itself.
+- For small fixes the agent may push directly; anything that changes behaviour needs a review.
+- Comments in the code are in English, messages to the team in German.
+- The agent must not touch the folder "legacy" without Hannelore.
+? The agent made ten temporary files yesterday, may it simply delete them now? @0
+? I want the agent to correct a typo in the readme, does somebody have to look at that first? @1
+? In which language should the agent write the comments when it fixes the parser? @2
+? The bug sits in a file in the folder "legacy", what does the agent have to do before it fixes it? @3
+? The agent wants to change how the login works, can it push that directly? @1
+? How should the agent name the branch when it fixes the bug in the parser?
+? How many tests should the agent write when it fixes the bug in the parser?
+? Who reviews the change when the agent alters how the login works?
+? What should the agent do when the tests fail after it has pushed a small fix?
+? At what time of the day should the agent send its message to the team?
+? May the agent install a new package to fix the bug in the parser?
+? How long should a message from the agent to the team be at most?
+=
+- Our family doesn't do presents at Christmas any more, only for the children, one each.
+- Aunt Sybil brings the red cabbage and is offended if there is another one.
+- Uncle Rupert and the topic of the inheritance must not meet.
+- We eat at six because of the little ones.
+? Do I have to find something for my brother-in-law for Christmas this year? @0
+? How many presents may I buy for my niece for Christmas this year? @0
+? Should I make red cabbage as well when the whole family comes for Christmas dinner? @1
+? What should I better not talk about at the table when Uncle Rupert is there? @2
+? For what time should the goose be ready when the whole family comes? @3
+? What kind of present would my niece be happy about at Christmas?
+? Who brings the dessert when the whole family comes for Christmas dinner?
+? How many people do I have to cook for when the whole family comes at Christmas?
+? Where is everybody going to sleep when the whole family comes for Christmas?
+? Which wine goes best with the goose that I make for the family?
+? How long does Uncle Rupert stay when he comes for Christmas?
+? What should I wear at the family's Christmas dinner?
+=
+- Dr. Achterberg wants numbers with two decimals and p-values with three.
+- She reads figures before text, so the captions have to explain everything.
+- Dr. Achterberg does not accept pie charts.
+- She prefers British spelling, but the journal decides.
+? How many decimals should I give for the mean values in the table for Dr. Achterberg? @0
+? How do I have to write the captions of the figures if Dr. Achterberg reads the paper? @1
+? Can I show Dr. Achterberg how the samples are split up in a pie chart? @2
+? Do I write "colour" or "color" in the paper that goes to Dr. Achterberg first? @3
+? How many figures may the paper have if I want Dr. Achterberg to be happy with it?
+? Which colours should I use in the figures for Dr. Achterberg?
+? Which journal does Dr. Achterberg want to send the paper to?
+? How long should the summary of the paper be for Dr. Achterberg?
+? In which order should I name the authors of the paper with Dr. Achterberg?
+? When does Dr. Achterberg want to see the first version of the paper?
+? Which statistical test does Dr. Achterberg want me to use for the samples?
+=
+- Matilde runs every morning and is unreachable until nine.
+- Matilde thinks flowers are a waste; plants are fine.
+- She lends books but wants them back within a month.
+- Matilde is afraid of dogs, even small ones.
+? I need an answer from Matilde before eight tomorrow morning, does calling her make sense? @0
+? Should I bring Matilde a bunch of tulips when I visit her in her new flat? @1
+? I've had Matilde's novel since Christmas and it's March, is that a problem? @2
+? What should I do with my dachshund when Matilde comes for tea on Sunday? @3
+? Which plant would look good in the new flat that Matilde has moved into?
+? Which cake should I bake when Matilde comes for tea on Sunday?
+? Which novel should I lend Matilde for the holidays?
+? How long will Matilde stay when she comes for tea on Sunday?
+? Which running shoes should I give Matilde for her birthday?
+? Where should I park when I visit Matilde in her new flat?
+? How do I get Matilde to come along to the cinema on Friday?
+=
+- In the kitchen of the canteen everything with nuts is made last and at its own table.
+- Chef Obadiah tastes every sauce himself before it goes out.
+- New dishes are tried on a Tuesday, when it's quiet.
+- Plates that come back half full are counted and written on the board.
+? When should I plan the almond cake if I also have to make bread for the canteen today? @0
+? The sauce for lunch is ready, can I send it out of the kitchen straight away? @1
+? On which day should I put the new lentil dish on the menu for the first time? @2
+? What do I do when a guest sends back a plate that is still half full? @3
+? How many portions of the lentil dish should I make on the first day?
+? What should the new lentil dish cost when it's on the menu for the first time?
+? Which herbs does Chef Obadiah like best in a sauce for fish?
+? What should I do when Chef Obadiah is ill and the sauce has to go out?
+? Who washes the plates that come back half full from the guests?
+? At what temperature should the almond cake be baked?
+? What do I say to a guest who complains about the soup?

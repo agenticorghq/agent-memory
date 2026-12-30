@@ -1,0 +1,277 @@
+=
+- Temperley wants the server room at 19 degrees; facility management keeps setting it back to 23 to save power.
+- After the third time he put a lock on the thermostat, and only Agnieszka has the second key.
+- One of the two air conditioners is from 2011 and loses water.
+- A new one is in next year's budget, not in this year's.
+? Why does the temperature in the server room keep going up although Temperley sets it lower? @0
+? Who could change the temperature in the server room if Temperley isn't there? @1
+? What is the matter with the older of the two air conditioners in the server room? @2
+? Will we get a new air conditioner for the server room before the end of this year? @3
+? What did Temperley do so that nobody else changes the temperature in the server room? @1
+? How much would a new air conditioner for the server room cost?
+? What did facility management say when Temperley put a lock on the thermostat?
+? How many servers are there in the room that Temperley wants to keep at 19 degrees?
+? How much power does it save to have the server room at 23 degrees and not at 19?
+? How old is the other air conditioner, the one that doesn't lose any water?
+? Has a server ever broken down because it was too warm in the server room?
+? Who empties the bucket under the air conditioner that loses water?
+? How often does somebody check the temperature in the server room at night?
+=
+- Granny Eluned gave her recipe for the plum chutney only to Carys, on the condition that it is never written down.
+- Carys makes forty jars every September and sells them at the school fair.
+- This year the plums froze in April, so there will be ten jars at most.
+- Eluned herself can no longer stand at the stove for long.
+? Under what condition did Granny Eluned tell Carys how she makes the plum chutney? @0
+? Where can I buy a jar of the plum chutney that Carys makes in September? @1
+? Why will there be so much less plum chutney this year than in the years before? @2
+? Why doesn't Granny Eluned make the plum chutney herself any more? @3
+? How many jars of chutney does Carys make in a year with a normal harvest? @1
+? Which spices does Carys put into the plum chutney that she learned from Eluned?
+? How much does a jar of the plum chutney cost at the school fair?
+? What does the school do with the money from the chutney that Carys sells at the fair?
+? Has Carys ever told anybody else how the chutney of Granny Eluned is made?
+? Where do the plums come from that Carys uses for the chutney every September?
+? How long does the chutney have to stand before it tastes the way it should?
+? From whom did Granny Eluned herself learn how to make the plum chutney?
+? For how many of the ten jars has somebody already asked Carys this year?
+=
+- The film about the salt workers was rejected by two festivals and then won the audience prize in Leipzig.
+- Director Anahit paid for the last week of shooting with her own money.
+- The television station wants a version of 52 minutes; the film runs 87.
+- Editor Bastiaan refuses to cut the scene with the grandfather, so somebody else would have to do it.
+? What success did the film about the salt workers have after two festivals didn't want it? @0
+? Where did the money for the last week of shooting come from? @1
+? By how many minutes would the film have to become shorter for the television station? @2
+? What does Bastiaan absolutely want to keep in the film if it is cut for television? @3
+? Which two festivals didn't want to show the film about the salt workers?
+? How much is the television station paying for the short version of the film?
+? How much of her own money did Anahit put into the film about the salt workers?
+? Who will cut the short version for television if Bastiaan refuses to do it?
+? When is the film about the salt workers going to be shown on television?
+? How many people have seen the film about the salt workers in the cinema so far?
+? What does Anahit think about cutting her film down for the television station?
+? What happens in the scene with the grandfather that Bastiaan doesn't want to cut?
+? How long did it take to shoot the film about the salt workers from the first day on?
+? What will Anahit's next film be about after the one about the salt workers?
+=
+- Gisela can't open attachments ending in .heic, so photos for her have to be sent as jpg.
+- She prints everything and files it by colour: green for tenants, red for the tax office.
+- On the 10th of the month she wants the list of late rents, even when it is empty.
+- Gisela retires at the end of next year and has begun to explain things twice.
+? In what format do I have to send Gisela the photos of the damaged door? @0
+? In which colour of folder will Gisela put the letter from the tax office? @1
+? All tenants have paid this month, do I still have to send Gisela the list? @2
+? For how much longer will Gisela be working for us? @3
+? By when does Gisela need the list of the tenants who are late with their rent? @2
+? Who will take over Gisela's work when she retires at the end of next year?
+? Which tenant damaged the door of which I'm sending photos to Gisela?
+? How many of the tenants were late with their rent last month?
+? In which colour of folder does Gisela put the bills from the plumber?
+? How many flats does Gisela look after, and in which streets are they?
+? What is the best time of the day to call Gisela about a tenant?
+? How large may the photos be that I send to Gisela by mail?
+? What did the tax office write in the last letter that Gisela put into her folder?
+? What present should we give Gisela when she retires at the end of next year?
+=
+- For the model of glacier retreat we use satellite images from 1985 on; everything before that comes from old maps.
+- The maps are off by up to 40 metres, which Tomasz corrects with church towers.
+- Reviewer 2 wants the error of the maps shown in every figure.
+- Tomasz thinks that's overdone but will do it to get the paper out by autumn.
+? From what sources do we know where the glacier ended in the years before 1985? @0
+? How does Tomasz deal with the fact that the old maps are not exact? @1
+? What does the second reviewer want us to change in the figures of the paper? @2
+? Is Tomasz going to do what the second reviewer asked for, although he finds it too much? @3
+? When would Tomasz like the paper about the glacier to be published? @3
+? How far has the glacier retreated in total since the first satellite images from 1985?
+? What did the first reviewer have to say about our paper on the glacier?
+? Which satellites do the images come from that we use for the model?
+? How many old maps did Tomasz have to correct with the help of church towers?
+? In which journal is the paper about the retreat of the glacier going to appear?
+? How long will the glacier still exist, according to the model that we made?
+? Who drew the old maps that Tomasz uses for the years before 1985?
+? How many figures does the paper have in which the error has to be shown?
+? Which glacier in which valley is the paper about?
+=
+- The bakery gives what is left over in the evening to the shelter in Kiln Street, except on Saturdays, when there is nothing left.
+- Baker Osgood gets up at two and is in bed by seven in the evening, so don't call him at dinner time.
+- The new oven bakes 60 loaves at a time, twice as many as the old one.
+- Apprentice Merryn is allergic to flour dust and will change to the pastry side in autumn.
+? What does the bakery do in the evening with the bread that nobody has bought? @0
+? Why is it a bad idea to call Osgood at eight o'clock in the evening? @1
+? How many loaves of bread could be baked at a time in the oven that they had before? @2
+? Why is Merryn going to change to the pastry side of the bakery in autumn? @3
+? On which day of the week does the shelter in Kiln Street get nothing from the bakery? @0
+? How much did the bakery have to pay for the oven that bakes 60 loaves at a time?
+? How many people eat at the shelter in Kiln Street on a normal evening?
+? How many loaves of bread does the bakery sell on a Saturday?
+? What happened to the old oven after the new one had been put in?
+? What medicine does Merryn take against the allergy to flour dust?
+? Who picks up the bread that is left over and takes it to Kiln Street?
+? How long is Merryn's apprenticeship at Osgood's bakery going to last?
+? Who will take over the bakery when Osgood is too old to get up at two?
+? What does the bakery put into the rye bread that people like so much?
+=
+- We cancelled the trip to Iceland since Dagfinn broke his collarbone; the tour operator keeps 30 percent.
+- The travel insurance pays the rest if we send the doctor's letter by 15 March.
+- Dagfinn wants to go to the thermal baths in Budapest instead, which his shoulder would like too.
+- Our neighbours the Castellanos went to Iceland without us and send pictures every day.
+? For what reason did we have to call off the trip to Iceland that we had booked? @0
+? How do we get back the money that the tour operator doesn't want to return? @1
+? What does Dagfinn suggest that we do in place of the trip to Iceland? @2
+? How do we know what the weather and the waterfalls in Iceland are like right now? @3
+? How much of the price of the cancelled trip does the tour operator not give back? @0
+? By when does the insurance need to have the letter from Dagfinn's doctor? @1
+? How did Dagfinn break his collarbone shortly before the trip to Iceland?
+? How much did the trip to Iceland cost that we couldn't go on?
+? Has the insurance already paid us the money for the trip that we cancelled?
+? When are we going to Budapest to visit the thermal baths there?
+? How long will it take until Dagfinn can use his arm as before?
+? What is the name of the tour operator with whom we had booked the trip to Iceland?
+? When do our neighbours the Castellanos come back from Iceland?
+? Which hotel in Budapest would be close to the thermal baths?
+? What did the doctor write in the letter that we have to send to the insurance?
+=
+- Kateryna and Ruslan split up in March, still share the office, and speak through the calendar.
+- She has the big clients, and he kept the ones that pay on time.
+- Their son Danylo spends odd weeks with her and even weeks with him.
+- Neither of them wants to be the one who moves out of the office.
+? How do Kateryna and Ruslan arrange things with each other since they split up in March? @0
+? How did Kateryna and Ruslan divide up their clients after they had split up? @1
+? With which of his parents will Danylo be living in week 23 of the year? @2
+? Why do Kateryna and Ruslan still work in the same office although they split up? @3
+? Who has the clients that pay their bills on time since the two split up? @1
+? What was the reason why Kateryna and Ruslan split up in March?
+? Where does Danylo spend Christmas now that his parents have split up?
+? How much rent do Kateryna and Ruslan pay for the office that they still share?
+? How old is Danylo, and which class does he go to at school?
+? Which big clients does Kateryna have since she and Ruslan split up?
+? How did Danylo take it when his parents told him that they had split up?
+? Does either of them already have a new partner since they split up in March?
+? What did Ruslan write in the calendar for Kateryna this morning?
+? How long had Kateryna and Ruslan been together before they split up in March?
+=
+- 3 June: Moved the backups from tape to the object store in Falkenstein. Restoring 1 TB took 47 minutes in the test.
+- 5 June: Gwendal noticed that two of the twelve databases were missing from the job. Added them.
+- 6 June: The tapes stay in the bank vault until the end of the year, then they are shredded.
+- 9 June: Asked for a quote for a second location; Gwendal wants one outside Germany.
+? How long did it take to get one terabyte back from the new backup when we tried it? @0
+? What was wrong with the backup job in the first two days after the move? @1
+? What will happen to the old tapes with the backups when the year is over? @2
+? What does Gwendal want the second location for the backups to be like? @3
+? Where are the old tapes with the backups being kept at the moment? @2
+? How many databases does the backup job save now that Gwendal has corrected it? @1
+? How long did it take to restore a terabyte from the old tapes?
+? How much does the object store in Falkenstein cost us each month?
+? Which two databases had been forgotten when the backup was moved in June?
+? Which company sent us a quote for the second location, and how much do they want?
+? For how many days do we keep a backup before it is deleted from the object store?
+? Did we lose any data while the two databases were missing from the backup job?
+? Who is allowed to take the tapes out of the bank vault?
+? When will the backups also be stored at a second location?
+? Who decided that we don't use tapes for our backups any more?
+=
+- El coro de Begoña canta en la boda de Edurne el 6 de septiembre, gratis, porque Edurne les hace los carteles.
+- Begoña no puede cantar ese día: la operan de las cuerdas vocales el día 2.
+- La sustituye Maialen, que se sabe todo menos la pieza en euskera.
+- El cura no deja aplaudir dentro de la iglesia.
+? ¿Por qué no cobra nada el coro de Begoña por cantar en la boda de Edurne? @0
+? ¿Por qué no va a cantar Begoña el día de la boda de Edurne? @1
+? ¿Qué pieza tiene que aprenderse todavía Maialen antes de la boda? @2
+? ¿Qué no se puede hacer en la iglesia durante la boda de Edurne? @3
+? ¿Quién ocupa el sitio de Begoña en el coro el 6 de septiembre? @2
+? ¿Cuántos invitados van a venir a la boda de Edurne en septiembre?
+? ¿Cuánto tiempo tendrá que estar Begoña sin cantar después de la operación?
+? ¿Con quién se casa Edurne el 6 de septiembre?
+? ¿Qué canciones va a cantar el coro en la boda de Edurne?
+? ¿En qué hospital operan a Begoña de las cuerdas vocales?
+? ¿Cuántos carteles ha hecho ya Edurne para el coro?
+? ¿Por qué no deja el cura que la gente aplauda en la iglesia?
+? ¿Dónde se celebra la comida después de la boda?
+? What does Edurne do for the choir so that it sings at her wedding for free? @0
+? When does Begoña have the operation on her vocal cords? @1
+? What did the doctor find wrong with Begoña's vocal cords?
+? A que horas começa o casamento da Edurne?
+=
+- La beca de Nahuel paga la matrícula y 600 euros al mes, pero le prohíbe trabajar más de diez horas a la semana.
+- Nahuel trabaja quince en el bar de su primo y no lo ha declarado.
+- La universidad revisa los contratos de los becarios en febrero.
+- Su directora de tesis lo sabe y le ha aconsejado dejar el bar antes de Navidad.
+? ¿Qué condición pone la beca de Nahuel a los que quieren trabajar además de estudiar? @0
+? ¿Por qué podría tener Nahuel problemas con la beca cuando revisen los contratos? @1
+? ¿Cuándo comprueba la universidad los contratos de los que tienen una beca? @2
+? ¿Qué le ha recomendado a Nahuel la directora de su tesis? @3
+? ¿Quién sabe que Nahuel trabaja más horas de las que permite la beca? @3
+? ¿Cuánto gana Nahuel a la semana en el bar de su primo?
+? ¿Sobre qué tema está escribiendo Nahuel la tesis?
+? ¿Tendría que devolver Nahuel el dinero de la beca si la universidad se enterara?
+? ¿Cuánto tiempo le queda a Nahuel de beca después de este curso?
+? ¿Cómo se llama el bar del primo de Nahuel y en qué calle está?
+? ¿Dejó Nahuel el bar antes de Navidad, como le aconsejó su directora?
+? ¿Por qué necesita Nahuel trabajar además de cobrar la beca?
+? How much money does Nahuel get every month from his scholarship? @0
+? How many hours a week does Nahuel really work in his cousin's bar? @1
+? What did the university decide about Nahuel's scholarship in February?
+? Quem é que contou à orientadora que o Nahuel trabalha no bar?
+=
+- O barco para as Berlengas só sai se o mar estiver abaixo de dois metros, e a decisão é do mestre Zeferino, às sete.
+- Levamos 34 alunos e quatro professores; a professora Mafalda enjoa e fica em terra com quem não quiser ir.
+- Se não houver barco, vamos ao forte e às grutas da Papoa.
+- O almoço vai de casa, porque o restaurante da ilha não aceita grupos.
+? De que é que depende se vamos ou não de barco às Berlengas com os alunos? @0
+? O que é que fazemos com os alunos se o barco não puder sair para as Berlengas? @2
+? Porque é que a professora Mafalda não vai no barco com os alunos? @1
+? Porque é que os alunos têm de trazer o almoço de casa para a visita de estudo? @3
+? Quem é que decide de manhã se o barco para as Berlengas sai? @0
+? Quanto é que cada aluno paga pelo barco para as Berlengas?
+? A que horas é que o barco volta das Berlengas ao fim da tarde?
+? Quantos alunos é que disseram que preferem ficar em terra com a professora Mafalda?
+? Em que dia é que está marcada a visita de estudo às Berlengas?
+? De que altura é que estavam as ondas da última vez que a visita foi cancelada?
+? Quais são os quatro professores que vão com os alunos?
+? Quanto tempo demora o barco a chegar à ilha?
+? What will the class do if the sea is too rough for the boat? @2
+? Which teacher stays on land with the pupils who don't want to go by boat? @1
+? What did the parents say about the trip to the island by boat?
+? ¿Por qué no pueden comer los alumnos en el restaurante de la isla? @3
+? ¿Cuántos años tienen los alumnos que van a las Berlengas?
+=
+- A Rosângela só libera pagamento acima de cinco mil com duas assinaturas, a dela e a do Otacílio.
+- O Otacílio viaja até o dia 18 e assina pelo celular, mas só à noite.
+- O pagamento da gráfica travou porque a nota veio com o CNPJ antigo.
+- A gráfica não imprime mais nada para nós enquanto não receber.
+? De quem são as assinaturas que faltam num pagamento de oito mil reais? @0
+? Como o Otacílio consegue assinar um pagamento enquanto está viajando? @1
+? Por que a gráfica ainda não recebeu o dinheiro que devemos a ela? @2
+? O que acontece com os nossos impressos enquanto a gráfica não for paga? @3
+? A partir de que valor um pagamento precisa de duas assinaturas? @0
+? Quanto nós devemos para a gráfica pela última impressão?
+? Para onde o Otacílio viajou e o que ele foi fazer lá?
+? A gráfica já mandou uma nota nova com o CNPJ certo?
+? O que a gráfica estava imprimindo para nós quando parou de trabalhar?
+? Quem assina no lugar do Otacílio se ele não conseguir usar o celular?
+? Qual é o nosso CNPJ novo que tem que estar na nota da gráfica?
+? Há quanto tempo a gráfica está esperando pelo pagamento?
+? On which day is Otacílio back from his trip? @1
+? Who made the mistake with the old number on the printer's invoice?
+? ¿Por qué ya no quiere imprimir nada para nosotros la imprenta? @3
+? ¿Cuándo le pagaron a la imprenta la última factura?
+=
+- We give each new colleague a buddy for the first eight weeks; Anselma had Corentin, and that went well.
+- Buddies get two hours a week for it and may put them down as working time.
+- Nobody is a buddy for two people at once since Joop burned out over it.
+- In the survey the buddy came first among the things that helped people get started.
+? For how long does somebody who is new here have a buddy at their side? @0
+? Does the time that somebody spends as a buddy count as working time? @1
+? Why may a colleague not be the buddy of two new people at the same time? @2
+? What did new colleagues say in the survey about what had helped them most? @3
+? Who looked after Anselma when she was new in the company? @0
+? How many hours a week does a buddy have for looking after a new colleague? @1
+? Who decides which colleague becomes the buddy of somebody who is new?
+? What came second in the survey among the things that helped people get started?
+? How long was Joop away from work after he had been the buddy of two people?
+? How many new colleagues are going to start here in the next three months?
+? What do a buddy and a new colleague usually do in the two hours a week?
+? Who will be the buddy of the new colleague who starts on the first of the month?
+? Does a buddy get more money for looking after somebody who is new?
+? How many people answered the questions in the survey about getting started?
+? What did Corentin tell Anselma on her very first day in the company?
