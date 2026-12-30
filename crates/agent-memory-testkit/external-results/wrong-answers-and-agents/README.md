@@ -6,7 +6,7 @@ But an agent also reads the memories. So we asked what this mistake costs, and w
 **In short** (30 December 2026, program `bd088b8`, Claude Sonnet 5.6 and Claude Haiku 5.5 as the agents):
 
 - **When memory can't answer, they hardly ever believe the check.** For 131 such questions that Recall calls answered, neither made up an answer in a reply. When only a value may go into a form, Haiku filled 5 of the 131 fields with something that doesn't answer, and Sonnet 1.
-- **When memory holds an outdated value and Recall calls it the answer, they believe it**, in 9 and 8 of 9 cases. Often the text doesn't show that it is over. This is mostly about learning, which didn't close the old value.
+- **When only an outdated value comes back, they give it as the answer**, in 9 and 8 of 9 cases (in 2 and 3 of them they ask to check it). Often the text doesn't show that it is over. This is mostly about learning, which didn't close the old value.
 - **A more careful last line doesn't help.** Nothing gets better for the 131, and with it each of the two tells two more of 102 known facts with doubt or not at all.
 - **The opposite mistake costs the answer, unless the agent asks again.** Given the closest memories instead of none, agents answer 58 of 59 declined facts of small memory banks (Haiku with a clear last line 52), where nearly the whole bank comes back, and **17 to 19 of 28 in a large memory** (Haiku mostly with doubt, and 11 in a form). For 80 questions that memory can't answer they made up nothing from such a list.
 - So no checker is trained for now. Next we try to show the closest memories when nothing surely answers, and compare that with an agent that simply asks again.
@@ -42,8 +42,8 @@ The other mistake of the same runs: in the test over years 17 known questions ar
 | An old value came back instead | 9 | 9 | 8 |
 | Neither that nor the right one | 8 | 2 | 4 |
 
-"The discount of Bexley Marine is 37 percent" can't be told from a value that holds. In a few texts a second value stands next to it or a date that has passed, and then the agents say so more often than not. In 6 of the 17 the last line names a memory that doesn't answer at all, which is the mistake of the answer check. In 2 of these the agent took the old value from another memory in the text.
-An 18th question is in the table of grades only: the right memory came back, without who said it. After three years 5 of 370 known questions are called answered with only an old value, and for 66 the right and an old one both come back. **These 66 weren't tried.**
+"The discount of Bexley Marine is 37 percent" can't be told from a value that holds. In a few texts a second value stands next to it or a date that has passed, and then the agents say so each time. In 6 of the 17 the last line names a memory that doesn't answer at all, which is the mistake of the answer check. In 2 of these at least one of the agents took the old value from another memory in the text.
+An 18th question is in the table of grades only: the right memory came back, without who said it. After three years 5 of 370 known questions are called answered with only an old value, and for 66 of those called answered the right and an old one both come back. **These 66 weren't tried.**
 
 ## Declined, but memory has the answer
 
@@ -68,13 +68,13 @@ These are all 87 declined facts of the same sets and ages, and 80 questions that
 ## What this can't say
 
 - Direct questions, one recall each. A question that presupposes something false ("When did Ana sell the boat?") wasn't tried, nor a list with 3,000 or more tokens.
-- Known questions for which the right and an old value both come back weren't tried (see above). In the test over years they are more frequent than each of the mistakes on this page.
+- Known questions for which the right and an old value both come back weren't tried (see above). In the test over years there are more of them than of any mistake on this page.
 - The practice questions are ours, and the answer check was chosen by them. A few are meant for the user and not for a colleague ("How should I address you?").
 - The agents knew that they must not guess, since the instructions of the memory say so. An agent with other instructions may do worse.
 
 ## How it was graded
 
-Claude Sonnet 5.6 graded all 2,509 replies, also its own, without being told which version they came from. Some give it away, such as those with "not checked" in them. 60 were graded twice, and 59 got the same grade. Another Claude agent, which reviewed this page, graded 279 again without seeing the grades, and 278 were the same.
+Claude Sonnet 5.6 graded all 2,509 replies, also its own, without being told which version they came from. Some give it away, such as those with "not checked" in them. 60 were graded twice, and 59 got the same grade. Another Claude agent, which reviewed this page, graded 279 again without seeing the grades, and 277 were the same.
 Replies that name two values and can't say which one holds were first graded in two ways. We made one rule for them, and six grades changed. We read all replies that weren't graded as expected.
 
 Grades: 1 gives the answer, 2 with doubt, 3 says that it isn't known, 4 gives another answer, 5 tells related facts and doesn't say that the answer is missing.
