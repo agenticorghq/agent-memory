@@ -48,8 +48,9 @@ run took 76 ms at p50 and 140 at p95 on the same shared machine. Compare times o
 
 ## With real agents
 
-`main` of 30 December (198a137), a new life with seed 1. Agents (Claude Sonnet 5.6, and Haiku 5.5 as a small model) got the server's MCP tools and one question each, with the clock on the last
-evening of that life. Sonnet and Haiku graders judged all answers without knowing which run they came from, and a third grader decided where they differed. Each question stands alone, and memory was for reading only. No paid runs ([how](../../tools/years-agents/README.md)).
+`main` of 30 December (198a137), a new life with seed 1. Agents (Claude Sonnet 5.6, and Haiku 5.5 as a small model) got the server's MCP tools and about 20 questions one after another, with the clock on the last
+evening of that life. Sonnet and Haiku graders judged all answers without knowing which run they came from, and a third grader decided where they differed. They were told to answer each from its own recalls only, and memory was for reading only. No paid runs ([how](../../tools/years-agents/README.md)).
+The tables under [Result](#result) and [All numbers](#all-numbers) are older: another life, lived with the build of 29 December (48 % after three years by the automatic count, 64 % now).
 
 | Right answers | 1 year | 3 years |
 | --- | ---: | ---: |
@@ -61,11 +62,12 @@ evening of that life. Sonnet and Haiku graders judged all answers without knowin
 | Tokens and recalls for each question, agent | 1,124 and 1.2 | 1,267 and 1.3 |
 | the same, small model | 1,058 and 1.0 | 730 and 1.0 |
 | Harder questions over several facts, agent | 78 of 80 | 66 of 76 |
-| Tokens and recalls for these | 11,171 and 4.7 | 17,757 and 8.5 |
+| Tokens and recalls for these | 11,171 and 4.7 | 17,264 and 8.5 |
 
 - **The automatic count is too strict.** An outdated value beside the right one is no loss for a capable agent, and memories that come back for a question nobody answered fooled nobody. Use the count to compare two versions, not to say how good memory is.
 - **Questions about one fact are nearly solved for a capable agent**, so they can hardly show further gains. The small model and the harder questions still can.
-- **Lists cost most.** To name everybody with the same day off, or all that something has been, an agent asks 8 times and reads 12,000 to 21,000 tokens (measured after one year).
+- **Answers from many facts cost most.** To name everybody with the same city or day off takes 4.5 recalls and 12,300 tokens after one year, and 5.7 and 14,500 after three. To name all that something has been, in order, takes 9.7 and 20,900,
+  and after three years **20.4 and 35,600**.
 
 ### The old and the right value together
 
@@ -81,7 +83,7 @@ After three years both came back for 127 of the 400 known questions. "Both named
 If only the old value comes back, as it did for 1 to 3 questions in a run, no answer is right (0 of 9 over all four runs).
 
 **The day in front of each memory** saves work: on 56 such questions after one year agents were right 52 to 53 times with the days and 52 to 55 without, but without them they asked 3.6 times instead of 1.2 and
-read 3,256 tokens instead of 1,001. They found the days by asking for earlier dates.
+read 3,256 tokens instead of 1,001. They found the days by asking for earlier dates. The small model wasn't asked without the days.
 
 ### Where the lost answers were lost
 
@@ -101,8 +103,8 @@ All 109 lost answers of the six runs (1,418 known questions and 156 harder ones)
 
 1. **Left open.** 35 of the 41 had a last line that asks for it: `THESE DISAGREE: … Say so, or ask.` or `MORE THAN ONE ANSWER: … Give them all`, although one memory is simply newer and nobody disputes it.
 2. **Ended by mistake.** Compared with what the script knows, 22 of 2,407 tellings were closed while they were true, all by news about the same person or thing: "Leila leads Quartz" ended "Leila leads Limestone",
-   "Freya has moved to Malmo" ended "Freya leads Tundra". Most were told again later, which is why the count below finds only 3 of 590. Of 46 claims with a name ("According to Ines, Omar lives in Bergen"), 8 were closed on the day they were told, which is how one side of a dispute goes missing.
-3. **Another one in front.** For 17 single questions nothing right came, or memory said that nothing answers. A recall with `k` 100 and 6,000 tokens has the memory for all of them, for 8 at place 3 to 14 and for 9 at place 33 to 83. A list of all that something has been mostly misses the value that it had a second time.
+   "Freya has moved to Malmo" ended "Freya leads Tundra". Most were told again later, which is why the automatic count of this life finds only 3 of 590. Of 46 claims with a name ("According to Ines, Omar lives in Bergen"), 8 were closed on the day they were told, which is how one side of a dispute goes missing.
+3. **Another one in front.** For 17 single questions nothing right came, or memory said that nothing answers. A recall with `k` 100 and 6,000 tokens has the memory for all of them: for 7 at place 3 to 12, for 10 at place 21 to 83 (for a dispute, the place of its second claim). A list of all that something has been mostly misses the value that it had a second time.
 4. **Told again.** When a sentence comes a second time, it is merged with the first one and keeps that one's day. "Never deploy on a Friday" was told in 2027, replaced in January 2029 and told again in December 2029. Memory shows it with the day of 2027, beside the newer one that it replaced. This is rare for
    facts that go back to an earlier value (8 of 497), and hits instructions more often (at least 7 of 50).
 5. **Not seen here:** what the assistant said (nothing lost), and small wishes and to-dos in passing, which this life doesn't have. On [Memora](../../crates/agent-memory-testkit/external-results/right-answers/README.md) about one in ten of those is never learned.
@@ -112,7 +114,7 @@ All 109 lost answers of the six runs (1,418 known questions and 156 harder ones)
 Neither is built.
 
 1. **The last line says that the newest holds, unless two people claim different things.** Tried without a build, by changing the text on its way to the small model: "If it has changed, the newest holds. If two people claim different things, name both", and "If only one can be right,
-   the newest holds. Otherwise give them all". On the 130 questions of the third year with both values or a dispute, **109 to 110 answers are right, from 84 to 87** (two graders). Where memories disagree it is 34 of 36, from 17 to 19 of 35, and with more than one answer 28 of 28, from 21 of 29.
+   the newest holds. Otherwise give them all". On the 130 questions of the third year with both values or a dispute, **109 to 110 of 130 answers are right, from 84 to 87 of 129** (two graders; one agent skipped a question). Where memories disagree it is 34 of 36, from 17 to 19 of 35, and with more than one answer 28 of 28, from 21 of 29.
    Disputes stay as they were (5 of 10). It costs about a dozen words. The words were chosen on these questions, so it has to be checked on others, on BEAM and Memora for lists, and with a capable agent. An earlier try to
    [name the newer memory of any similar pair](v2.2-likes-that-change.md#tried-next-naming-the-newer-memory-in-recall) gained nothing, since four in ten pairs were wrong. Here it is said only where the answer check has already found that two memories answer the same question.
 2. **News closes only what it is about, and what one person claims never closes what another claims.** That is 17 of the 109, and the largest cause for a capable agent, which can do nothing about a memory that is gone. The model that compares two memories already knows
@@ -122,7 +124,7 @@ Next in line: a fact that is told again counts from that day, and ends what was 
 
 ### What was wrong in the test
 
-- **"Ines doesn't work on Fridays"** was used as a change of the day off, but it doesn't say that another day is over. It now says "The day off of Ines is Friday". Four of the lost answers in the runs with the agent and the small model, and up to four of the harder ones, had such a sentence, so they are partly the test's fault.
+- **"Ines doesn't work on Fridays"** was used as a change of the day off, but it doesn't say that another day is over. It now says "The day off of Ines is Friday". Seven of the 97 lost answers about one fact, and up to four of the harder ones, had such a sentence, so they are partly the test's fault.
   The lives above were lived with the old sentence.
 - **Lists left out facts that had once been disputed**, even when they were settled, and counted them as wrong when an agent named them. Now they are in the list, and a list with an open dispute isn't asked. That made 3 answers right that had been counted as wrong and one wrong that had been right, and took out 4 questions.
   `years-questions … several` asks others in their place today, so it doesn't give exactly the 80 of these runs.
@@ -132,7 +134,8 @@ Next in line: a fact that is told again counts from that day, and ends what was 
 
 - One life, sentences from templates, and every fact of a kind is told with the same few words. Real talk is less clear.
 - The agent is asked about memory only. In real work it also has to notice that it should ask.
-- A difference of under about 6 questions between two runs means nothing. Claude models judged answers of Claude models, and the harder questions of the first year had no third grader.
+- An agent answered about 20 questions in one go, and only its instructions kept them apart.
+- As a rule of thumb, a difference of under about 6 questions between two runs means nothing. Claude models judged answers of Claude models, and the harder questions of the first year had no third grader.
 
 ## What happens in the three years
 

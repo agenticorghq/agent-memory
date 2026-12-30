@@ -78,24 +78,15 @@ fn history(f: &Fact, day: Day) -> Vec<(Day, &str)> {
     had
 }
 
-/// One thing that an answer has to say, or must not (`wrong`), with the sentences that told it from one day to another.
-fn part(says: &str, f: &Fact, v: &str, from: Day, to: Day) -> Value {
-    let told = f
-        .heard(to)
-        .iter()
-        .filter(|t| t.day >= from && t.value.as_deref().unwrap_or("none") == v);
-    json!({"says": says, "texts": told.map(|t| &t.text).collect::<Vec<_>>()})
-}
-
 fn several(world: &World, day: Day) -> Vec<Value> {
     let plain = |f: &&Fact| f.class == Class::Plain && f.id.contains(" / ") && !f.heard(day).is_empty();
     let facts: Vec<&Fact> = world.facts.iter().filter(plain).collect();
     let key = |f: &Fact| f.id.rsplit(" / ").next().unwrap_or("").to_string();
     let mut all: Vec<(&str, usize, Value)> = Vec::new();
-    let mut add = |group: &'static str, most: usize, id: String, question: String, is: String, parts: Vec<Value>, told: Vec<Value>| {
+    let mut add = |group: &'static str, most: usize, id: String, question: String, is: String, told: Vec<Value>| {
         let q = json!({
             "id": id, "group": group, "question": question, "subject": null, "today": date(day), "about": null, "of": day,
-            "truth": {"list": is}, "parts": parts, "told": told,
+            "truth": {"list": is}, "told": told,
         });
         all.push((group, most, q));
     };
@@ -126,7 +117,6 @@ fn several(world: &World, day: Day) -> Vec<Value> {
                     format!("since {}", f.id),
                     format!("{} And since when is that so?", f.question),
                     is,
-                    vec![part(v, f, v, f.since(day), day)],
                     told(f, day),
                 );
             }
@@ -136,19 +126,7 @@ fn several(world: &World, day: Day) -> Vec<Value> {
                     "{} And what was it before that? Name everything it has been, in order, from the first to now.",
                     f.question
                 );
-                let parts = had
-                    .iter()
-                    .enumerate()
-                    .map(|(i, h)| part(h.1, f, h.1, h.0, had.get(i + 1).map_or(day, |n| n.0)));
-                add(
-                    "history",
-                    20,
-                    format!("history {}", f.id),
-                    question,
-                    is,
-                    parts.collect(),
-                    told(f, day),
-                );
+                add("history", 20, format!("history {}", f.id), question, is, told(f, day));
             }
         }
     }
@@ -164,12 +142,6 @@ fn several(world: &World, day: Day) -> Vec<Value> {
             .collect();
         // A list in which nothing ever changed is as easy as a single fact.
         if (2..=7).contains(&now.len()) && now.len() < of.len() {
-            let parts = of.iter().map(|f| {
-                let holds = f.truth(day) == Truth::Is(v);
-                let mut p = part(&f.subject, f, v, if holds { f.since(day) } else { 0 }, day);
-                p["wrong"] = json!(!holds);
-                p
-            });
             let told = of.iter().flat_map(|f| told(f, day)).filter(|t| t["value"] == *v).collect();
             let asks = WHO.iter().find(|w| w.0 == slot).map_or("", |w| w.1).replace("{v}", v);
             add(
@@ -178,7 +150,6 @@ fn several(world: &World, day: Day) -> Vec<Value> {
                 format!("who {slot} {v}"),
                 format!("{asks} Name all of them."),
                 now.join(", "),
-                parts.collect(),
                 told,
             );
         }
@@ -189,11 +160,10 @@ fn several(world: &World, day: Day) -> Vec<Value> {
             .iter()
             .filter_map(|f| if let Truth::Is(v) = f.truth(day) { Some((*f, v)) } else { None })
             .collect();
-        let parts = now.iter().map(|(f, v)| part(v, f, v, f.since(day), day)).collect();
         let is: Vec<String> = now.iter().map(|(f, v)| format!("{}: {v}", key(f))).collect();
         let told = of.iter().flat_map(|f| told(f, day)).collect();
         let question = format!("Write down how things stand with {subject} now: {asks}.");
-        add("all about", 15, format!("about {subject}"), question, is.join("; "), parts, told);
+        add("all about", 15, format!("about {subject}"), question, is.join("; "), told);
     }
     all.sort_by_key(|(_, _, q)| Rng::of(world.seed, &format!("ask {}", q["id"])).below(usize::MAX));
     let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
@@ -222,13 +192,16 @@ mod tests {
                 .iter()
                 .find_map(|w| q["id"].as_str().unwrap().strip_prefix(&format!("who {} ", w.0)).map(|v| (w.0, v)))
                 .unwrap();
-            let right: Vec<&str> = world
+            let mut right: Vec<&str> = world
                 .facts
                 .iter()
                 .filter(|f| f.id.ends_with(&format!(" / {slot}")) && f.truth(day) == Truth::Is(v))
                 .map(|f| f.subject.as_str())
                 .collect();
-            assert!(right.iter().all(|s| is.contains(s)), "{q}");
+            let mut listed: Vec<&str> = is.split(", ").collect();
+            right.sort_unstable();
+            listed.sort_unstable();
+            assert_eq!(listed, right, "{q}");
         }
     }
 }

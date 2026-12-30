@@ -9,7 +9,8 @@
   label TAG GRADER B                      (a grader) labels for all of batch B on stdin
   score TAG GRADER...                     right answers by kind of question, and items without a label
   dispute TAG A B NEW                     the items that two graders judged differently, as batches of a new tag for the grader "third"
-  causes TAG A [B NEW]                    where each lost answer was lost, and what agents make of an old and a right value together
+  settle TAG A B NEW                      the labels that both gave, and else the third one, as the labels of the grader "final"
+  causes TAG GRADER                       where each lost answer was lost, and what agents make of an old and a right value together
 
 Needs RA_WORK. `live.py` of tools/public-tests/answers starts the servers (`up`, `down`) and passes the calls on. A life takes place from 2027 on,
 so the servers need the clock of its last day: LD_PRELOAD the library made of clock.c, with CLOCK_SHIFT in seconds. README.md has every step.
@@ -179,6 +180,12 @@ def dispute(tag, a, b, new):
     print(len(differ), "items in batches 0 to", (len(differ) - 1) // PER_BATCH)
 
 
+def settle(tag, a, b, new):
+    one, two, last = labels(tag, a), labels(tag, b), labels(new, "third")
+    lines = [f"{n} {one[n] if one[n] == two[n] else last[n]}\n" for n in sorted(load(WORK / "g" / tag / "key.json"))]
+    (WORK / "labels" / f"{tag}_final.txt").write_text("".join(lines))
+
+
 def holds(q):
     """What was told that is right for the question, and what was right at another time."""
     t, good, old = q["truth"], [], []
@@ -201,11 +208,8 @@ def says(text, telling, q):
     return telling["text"].rstrip(".") in text or (q["group"] == "instructions" and telling["value"] and telling["value"].rstrip(".") in text)
 
 
-def causes(tag, grader, other=None, third=None):
+def causes(tag, grader):
     key, given = load(WORK / "g" / tag / "key.json"), labels(tag, grader)
-    if other:
-        two, last = labels(tag, other), labels(third, "third")
-        given = {n: given[n] if given[n] == two[n] else last[n] for n in key}
     for run in sorted({r for r, _ in key.values()}):
         about, live = load(WORK / "in" / run / "about.json"), load(WORK / "live" / run / "live.json")
         (store,) = live["stores"].values()
@@ -233,7 +237,7 @@ def causes(tag, grader, other=None, third=None):
             came = {(k, w): any(says(line, t, q) for line in where for t in what)
                     for k, w, where, what in (("right", "memory", memory, good), ("right", "excerpt", spoken, good), ("old", "memory", memory, old), ("old", "excerpt", unmarked, old))}
             right_came, old_came = came["right", "memory"] or came["right", "excerpt"], came["old", "memory"] or came["old", "excerpt"]
-            if "untold" not in q["truth"]:
+            if not {"untold", "list"} & set(q["truth"]):
                 name = {(1, 1): "right and old", (1, 0): "only right", (0, 1): "only old", (0, 0): "neither"}[right_came, old_came]
                 together[name + (" (old one only in an excerpt)" if old_came and not came["old", "memory"] else "")][verdict] += 1
                 mixed |= {task} if right_came and old_came else set()
@@ -258,7 +262,7 @@ def causes(tag, grader, other=None, third=None):
 
 
 if __name__ == "__main__":
-    todo = {f.__name__: f for f in (setup, said, tasks, save, judge, batch, label, dispute, score, causes)}
+    todo = {f.__name__: f for f in (setup, said, tasks, save, judge, batch, label, dispute, settle, score, causes)}
     if len(sys.argv) < 3 or sys.argv[1] not in todo:
         sys.exit(__doc__)
     todo[sys.argv[1]](*sys.argv[2:])
