@@ -2,6 +2,8 @@
 //! `answer_status` for that. An agent that uses memory over MCP or the command line reads only the
 //! text, where the sections go by kind, so the memory that answers can stand below ten others.
 
+use std::collections::HashMap;
+
 use super::episodes::Snippet;
 use super::pack::section;
 use crate::storage::{EpisodeRid, MemRid, Memory};
@@ -32,6 +34,8 @@ pub struct Verdict<'a> {
     pub finding: Option<Finding>,
     /// The memories that the finding is about. The others are only related.
     pub chosen: &'a [MemRid],
+    /// What those of them that reply to a request were about.
+    pub asked: &'a HashMap<MemRid, String>,
     /// The messages that it is about.
     pub messages: &'a [(EpisodeRid, u32)],
     /// The call looked only at some kinds, or only at memories about something.

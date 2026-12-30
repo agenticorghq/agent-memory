@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 72](#round-72-2026-12-30-excerpts-of-conversations-next-to-the-answer) (excerpts of conversations stay next to the answer),
-comes first. After rounds 71 to 56 below comes
+[round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+an agent finds its own fixes again), comes first. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,21 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 74 (2026-12-30): what is over in an excerpt
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-162 | **An excerpt of a conversation says which of its sentences are over.** Since AM-ADR-159 more excerpts come back, and with them facts whose memory was closed long ago. A sentence is over if a memory that quotes it from this message had ended by the recall's time and nothing with the same words holds then. It is put in brackets with the day and the memory that ended it: `[over since 2026-03-02, see m-…: I live in Graz.]`. Marking and leaving out keep the same outdated facts away (tried on 3 people of Memora); the mark tells more, since the newer memory is often not in the reply, and a question that only says "in March" can still be answered. It is done after the answer check: cutting before it changed answers in both directions. Only whole sentences in the same words count, so an assistant's paraphrase stays as it is. A memory of several sentences ends as a whole, and so does its quote, also where one of them would still hold; of the 78 marks in default recalls and those with 2,000 tokens on Memora, 1 comes from such a memory ([numbers](../crates/agent-memory-testkit/external-results/beam-and-memora/README.md#what-is-over-in-an-excerpt)). Changes interfaces §8.2 and §9 and recall §10 |
+
+## Round 73 (2026-12-30): the past, and an agent's own fixes
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-160 | **A question about an earlier time is searched and checked like one about today.** `as_of` turned vectors off, from a time when they held current memories only. Now only `known_at_revision` does. The search by meaning includes the cold tier, recent use doesn't rank, and the answer check reads the question and each memory with the month in front ("In March 2031: …"), since that a fact held then is known from the store and not from its words. A stored message gets the month in which it was said. 8 of 8 in a small test, from 2 ([causes, numbers, limits](plans/v2.2-questions-about-the-past.md)). Changes interfaces §3.2 and §8.2 |
+| AM-ADR-161 | **What the assistant said is found and judged in its place.** "I raised it to 512 MB and it was gone" doesn't say what was gone. The request it replied to and the sentence before it are read from the stored conversation, for the aside key and for the answer check, and the text shows `(asked: "…")`. The memory keeps its own words, so nothing is written twice, and what is deleted from the conversation is gone here, too. Two memories of one exchange are parts of an answer, not two to choose from, unless they contradict each other. A new port method, `memories_heard_with`, finds what has to be embedded again when a message is erased or its speaker forgotten. What an agent repairs is learned by examples, as in AM-ADR-156 |
+
+Rejected: keywords that say that a question is about the past (F-17), reading each memory together with the one it replaced when nothing else answers (2 more of 8 answers to "where was it before?", and 7 more wrong ones over three years), always reading the two closest memories by meaning (as many new wrong answers as right ones), and `repairs.txt` as said by a user, too (fewer of the users' quotes were recognized).
 
 ## Round 72 (2026-12-30): excerpts of conversations next to the answer
 

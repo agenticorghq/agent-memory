@@ -1,0 +1,2587 @@
+[
+  {
+    "agent": "tracks flock movements and shearing schedules for a highland wool mill",
+    "memories": [
+      {
+        "text": "Callum MacPhee moved the 420 Glenloy Cheviot ewes off the upper peat moss onto Cairnmore lower pasture ahead of the wet spell so their fleeces dry out before clipping. He wants them held off the heather until the shearers finish.",
+        "kind": "fact",
+        "about": [
+          "Glenloy",
+          "Callum MacPhee"
+        ],
+        "tags": [
+          "flocks",
+          "shearing",
+          "glenloy"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Mairi Hendry prefers belly wool and britch skirtings bagged in green hessian sacks separate from the main fleece lots; mixing them slows the sorting table at Braehead Woollen Mill.",
+        "kind": "preference",
+        "about": [],
+        "tags": [
+          "grading",
+          "shearing"
+        ],
+        "day": 3
+      },
+      {
+        "text": "2026-05-11: Running Gavin Torrance's four-stand mobile trailer off the old Lister generator at Tulloch shearing shed tripped the breaker twice whenever the wool press cycled. Always stagger the hydraulic press between shearing runs or wire in the 32A farm supply.",
+        "kind": "lesson",
+        "about": [
+          "Tulloch",
+          "Gavin Torrance"
+        ],
+        "tags": [
+          "shearing",
+          "tulloch",
+          "equipment"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Completed the plunge-dipping of the Cairnmore hoggs with diazinon on Tuesday morning; the 14-day fleece withdrawal window means their clip cannot enter the Braehead scour line until June 2.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "flocks",
+          "dipping",
+          "glenloy"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Sample core-test from the first 18 bales out of Tulloch averaged 28.4 microns with 69% clean yield, right inside Mairi Hendry's target band for tweed warp yarn at Braehead Woollen Mill.",
+        "kind": "observation",
+        "about": [
+          "Mairi Hendry",
+          "Braehead Woollen Mill"
+        ],
+        "tags": [
+          "grading",
+          "tulloch"
+        ],
+        "day": 16
+      }
+    ],
+    "searches": [
+      {
+        "query": "Where were the Glenloy Cheviot ewes relocated so their coats could dry before clipping?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How many Cheviot ewes are in the Glenloy flock that Callum moved?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How does Mairi want skirtings and belly wool packed to avoid holding up the sorting table?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What caused the breaker at Tulloch shearing shed to trip during Gavin Torrance's runs?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Tulloch shed hydraulic press workaround",
+        "style": "keywords",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "When is the earliest date the dipped Cairnmore hoggs' wool can go into the scour line?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Cairnmore hoggs plunge dip chemical",
+        "style": "keywords",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What clean yield percentage came back from the core test on the initial Tulloch bales?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which ram breed is scheduled to go in with the Glenloy ewes this autumn?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 0
+      },
+      {
+        "query": "What hourly fuel burn does the Lister generator have at Tulloch shearing shed?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 2
+      },
+      {
+        "query": "Braehead tweed warp staple length",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 4
+      },
+      {
+        "query": "Which haulage firm picks up finished tweed bolts from the weaving shed?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "runs telemetry and winch logs for a towed underwater sonar sled",
+    "memories": [
+      {
+        "text": "Kestrel-4 side-scan sonar telemetry from the armored coax currently terminates at deckbox-02 in the wet lab aboard RV Coromandel over RS-422 at 115200 baud.",
+        "kind": "fact",
+        "about": [
+          "Kestrel-4",
+          "RV Coromandel"
+        ],
+        "tags": [
+          "telemetry",
+          "kestrel-4"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Harald Lindqvist wants winch payout capped at 1.2 m/s whenever the swell exceeds two metres; faster paying out lets the depressor wing kite and twist the shackle.",
+        "kind": "preference",
+        "about": [
+          "Harald Lindqvist"
+        ],
+        "tags": [],
+        "day": 2
+      },
+      {
+        "text": "Spool inspection after Transect 14 found two crushed armor strands at the 240-metre mark; Devon Okafor re-terminated the Kevlar strain relief and logged a 15-metre cable shortening.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "winch",
+          "cable"
+        ],
+        "day": 4
+      },
+      {
+        "text": "NOTE: Switching Kestrel-4 from 300 kHz to 900 kHz over silty bottom without dropping tow speed below 3.4 knots smears seabed targets into double echoes. Hold 2.8 to 3.2 knots on high-frequency passes.",
+        "kind": "lesson",
+        "about": [
+          "Kestrel-4"
+        ],
+        "tags": [
+          "sonar",
+          "kestrel-4"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Slip-ring channel 3 showed 18 ohms of intermittent noise during the turn onto line B7, matching the voltage dip on the sled's pitch-and-roll inclinometer.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 9
+      },
+      {
+        "text": "Tamsin Rourke locked the sound-velocity profile for the Outer Shoal survey at 1514 m/s based on the morning CTD cast, stored under /srv/sonar/svp/outer-shoal-0514.asvp.",
+        "kind": "fact",
+        "about": [
+          "Tamsin Rourke"
+        ],
+        "tags": [
+          "telemetry",
+          "calibration"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Devon Okafor decommissioned deckbox-02 after repeated UART framing errors; Kestrel-4 telemetry now runs exclusively into rack-logger-07 in the dry lab over isolated Ethernet.",
+        "kind": "fact",
+        "about": [
+          "Devon Okafor",
+          "Kestrel-4"
+        ],
+        "tags": [
+          "telemetry",
+          "kestrel-4"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Replaced the starboard A-frame sheave bronze bushing before leaving harbour; line tension readings on the load cell dropped by 140 kgf once the seized bearing was cleared.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 17
+      },
+      {
+        "text": "USBL slant-range dropouts on the port quarter only happen when the ship's stern thruster engages above 40% pitch, so Tamsin Rourke paused acoustic fixes during station-keeping turns.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 19
+      }
+    ],
+    "searches": [
+      {
+        "query": "Which host and lab currently receive live telemetry from the Kestrel-4 sonar sled?",
+        "style": "question",
+        "answer": 6,
+        "outdated": 0,
+        "near": null
+      },
+      {
+        "query": "What maximum winch payout speed does Harald enforce in heavy swell?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How much length was trimmed from the armored tow cable after the Transect 14 spool check?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Kestrel-4 900 kHz target tow speed",
+        "style": "keywords",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which sled sensor experienced a voltage dip matching the noisy slip-ring channel?",
+        "style": "question",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Outer Shoal sound velocity profile path",
+        "style": "keywords",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What part was swapped on the starboard A-frame sheave before sailing?",
+        "style": "question",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What vessel manoeuvre triggers the USBL slant-range dropouts on the port quarter?",
+        "style": "question",
+        "answer": 8,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What is the total remaining length of armored coax left on the winch drum?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 2
+      },
+      {
+        "query": "At what water depth did the morning CTD cast reach the thermocline on Outer Shoal?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 5
+      },
+      {
+        "query": "A-frame hydraulic ram operating pressure",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 7
+      },
+      {
+        "query": "Which port authority issued the diving clearance permit for the breakwater?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "coordinates barrel cooperage and ageing-cellar transfers for a cider press",
+    "memories": [
+      {
+        "text": "El Lote 2025-B de manzana Regona se asignó inicialmente al tonel de castaño T-14 en la nave norte para su fermentación lenta.",
+        "kind": "fact",
+        "about": [
+          "Lote 2025-B",
+          "T-14"
+        ],
+        "tags": [
+          "trasiego",
+          "bodega",
+          "toneles"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Begoña Arribas exige realizar todos los trasiegos de sidra seca en luna menguante y con presión atmosférica por encima de 1018 hPa para no levantar las borras finas.",
+        "kind": "preference",
+        "about": [
+          "Begoña Arribas"
+        ],
+        "tags": [
+          "trasiego",
+          "calidad"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Iñaki Mendizábal cepilló dos duelas agrietadas del tonel T-08 y sustituyó el tercer aro galvanizado que había cedido por humedad en la esquina sur.",
+        "kind": "event",
+        "about": [
+          "Iñaki Mendizábal",
+          "T-08"
+        ],
+        "tags": [
+          "toneleria",
+          "reparacion"
+        ],
+        "day": 3
+      },
+      {
+        "text": "2026-03-09: Quemar más de 12 gramos de mecha de azufre en los barriles de 500 litros deja notas de mercaptano en el primer llenado; limitar el azufrado a 8 gramos y airear 24 horas.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "limpieza",
+          "toneles"
+        ],
+        "day": 5
+      },
+      {
+        "text": "La humedad relativa de la nave norte subió al 86% tras las lluvias de marzo y apareció moho verdoso en las cabezas de los toneles pegados al muro de piedra.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "bodega",
+          "clima"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Tras detectar un rezume en la duela inferior de T-14, Ramiro Cuesta trasvasó el Lote 2025-B al fudre de roble francés F-03 en la bodega baja; T-14 quedó vacío y en espera de reparación.",
+        "kind": "event",
+        "about": [
+          "Lote 2025-B",
+          "T-14",
+          "F-03"
+        ],
+        "tags": [
+          "trasiego",
+          "bodega",
+          "toneles"
+        ],
+        "day": 8
+      },
+      {
+        "text": "La prensa hidráulica de jaula de Llagar Peñaclaro trabaja en ciclos de 4 horas con una presión máxima de 180 bares para extraer el mosto de manzana Raxao sin triturar las pepitas.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "prensa",
+          "molienda"
+        ],
+        "day": 10
+      },
+      {
+        "text": "El análisis del Lote 2025-A en el tonel T-04 marcó 1004 g/L de densidad y 0,42 g/L de acidez volátil; Begoña Arribas aprobó su paso a embotellado para la próxima semana.",
+        "kind": "observation",
+        "about": [
+          "Begoña Arribas"
+        ],
+        "tags": [
+          "calidad",
+          "laboratorio"
+        ],
+        "day": 11
+      },
+      {
+        "text": "No usar la bomba centrífuga vieja para mover sidra con carbónico natural: oxida el mosto y provoca turbidez. Usar siempre la bomba peristáltica de manguera alimentaria a 600 litros/hora.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "trasiego",
+          "equipos"
+        ],
+        "day": 13
+      },
+      {
+        "text": "Iñaki Mendizábal selló las juntas de la tapa trasera del fudre F-01 con pasta de harina y sebo vegetal antes de llenarlo con agua tibia para hinchar la madera.",
+        "kind": "fact",
+        "about": [
+          "Iñaki Mendizábal"
+        ],
+        "tags": [
+          "toneleria",
+          "madera"
+        ],
+        "day": 15
+      },
+      {
+        "text": "Ramiro Cuesta prefiere etiquetar las cajas de reserva con cinta azul en los palés del pasillo central para distinguirlas de la sidra natural de consumo rápido.",
+        "kind": "preference",
+        "about": [],
+        "tags": [
+          "embotellado",
+          "bodega"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Cambio definitivo de envase: el Lote 2025-B salió del fudre F-03 y pasó al depósito de acero inoxidable D-09 para estabilización en frío; tanto T-14 como F-03 quedaron vacíos y descartados para esta partida.",
+        "kind": "fact",
+        "about": [
+          "Lote 2025-B",
+          "D-09"
+        ],
+        "tags": [
+          "trasiego",
+          "bodega",
+          "estabilizacion"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Recibimos seis barricas nuevas de castaño asturiano de 400 litros procedentes de Tonelería Valdeón; quedarán en remojo con agua salada al 2% durante cuatro días antes del primer llenado.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "toneleria",
+          "inventario"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "¿En qué recipiente se encuentra actualmente el Lote 2025-B de manzana Regona?",
+        "style": "question",
+        "answer": 11,
+        "outdated": 5,
+        "near": null
+      },
+      {
+        "query": "¿Qué presión atmosférica mínima pide Begoña Arribas antes de trasegar la sidra seca?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Qué pieza metálica reemplazó Iñaki Mendizábal en el tonel T-08?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "dosis maxima mecha azufre barriles",
+        "style": "keywords",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿A qué presión máxima opera la prensa hidráulica de jaula para no romper las pepitas?",
+        "style": "question",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Qué valor de acidez volátil arrojó el control de laboratorio del Lote 2025-A?",
+        "style": "question",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "caudal bomba peristaltica sidra carbonico",
+        "style": "keywords",
+        "answer": 8,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Qué proveedor suministró las seis barricas nuevas de castaño de 400 litros?",
+        "style": "question",
+        "answer": 12,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Qué deshumidificador industrial se compró para secar la nave norte?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 4
+      },
+      {
+        "query": "¿Cuánto tiempo permanece el fudre F-01 lleno de agua tibia durante el hinchado?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 9
+      },
+      {
+        "query": "color cinta pales sidra consumo rapido",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 10
+      },
+      {
+        "query": "¿Qué variedad de pera se utilizará para la prueba de perada de otoño?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "develops embedded controllers for automated greenhouse shade curtains",
+    "memories": [
+      {
+        "text": "HelioRack-M2 rev C boards run an STM32G474RET6 at 170 MHz with two half-bridge motor drivers and an isolated RS-485 transceiver on USART3.",
+        "kind": "fact",
+        "about": [
+          "HelioRack-M2"
+        ],
+        "tags": [
+          "hardware",
+          "firmware"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Revathi Krishnan set the default gearmotor stall-current cutoff in curtain_cfg.h to 4.8 A with a 350 ms blanking window to absorb cold-morning start-up torque.",
+        "kind": "fact",
+        "about": [
+          "Revathi Krishnan"
+        ],
+        "tags": [
+          "motor",
+          "safety"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Sander Vermeer at Cedarbrook Nursery wants the Aluminet-65 shade curtains to close in 15% steps rather than a single sweep so tomato trusses aren't shocked by sudden drops in light.",
+        "kind": "preference",
+        "about": [
+          "Sander Vermeer"
+        ],
+        "tags": [],
+        "day": 2
+      },
+      {
+        "text": "Never mount the Apogee PAR quantum sensor within 40 cm of the white steel gutter: afternoon glare off the paint adds up to 180 umol/m2/s of false reading and closes the curtains early.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "sensors",
+          "calibration"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Vojtěch Dvořák flashed firmware v2.4.1 onto all six bay controllers at Cedarbrook Nursery and verified Modbus polling at 19200 baud with zero CRC errors.",
+        "kind": "event",
+        "about": [
+          "Vojtěch Dvořák"
+        ],
+        "tags": [],
+        "day": 4
+      },
+      {
+        "text": "Condensation dripping from the roof ridge short-circuited the unsealed reed limit switch in Bay 4; the controller read both open and closed limits simultaneously and entered fault state E14.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "hardware",
+          "wiring"
+        ],
+        "day": 5
+      },
+      {
+        "text": "VerdaGlass Controls stores signed STM32 binary images and release notes in the internal GitLab registry under embedded/heliorack-fw.",
+        "kind": "fact",
+        "about": [
+          "VerdaGlass Controls"
+        ],
+        "tags": [],
+        "day": 6
+      },
+      {
+        "text": "2026-06-01: Enabling the independent watchdog before the external 32 kHz RTC crystal stabilizes causes boot loops on cold HelioRack-M2 units below 4 C. Start IWDG only after RCC_BDCR reports LSE ready.",
+        "kind": "lesson",
+        "about": [
+          "HelioRack-M2"
+        ],
+        "tags": [
+          "firmware",
+          "watchdog"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Vojtěch Dvořák replaced the frayed polyester pull-wire on Bay 2's south gable with 2.5 mm stainless aircraft cable after Sander Vermeer reported uneven curtain skew.",
+        "kind": "event",
+        "about": [
+          "Sander Vermeer",
+          "Vojtěch Dvořák"
+        ],
+        "tags": [],
+        "day": 8
+      },
+      {
+        "text": "The morning dew-burnout routine cracks the thermal screen open by 8% for 20 minutes whenever indoor relative humidity exceeds 88% and roof temperature sits below 6 C.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "sensors",
+          "control"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Bench soak test on driver U4 showed the TVS diode reaching 79 C during rapid reversal cycles; Revathi Krishnan flagged it for a copper pour expansion in rev D.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 10
+      },
+      {
+        "text": "After a jammed rack stripped the brass worm gear in Bay 3, Revathi Krishnan lowered the gearmotor stall-current cutoff in curtain_cfg.h to 3.6 A (250 ms blanking); the old 4.8 A limit is retired across all builds.",
+        "kind": "fact",
+        "about": [
+          "Revathi Krishnan"
+        ],
+        "tags": [
+          "motor",
+          "safety"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Keep ring-buffer fault logs in FRAM rather than internal flash so daily limit-switch transitions don't wear out the STM32 sector before five years of service.",
+        "kind": "preference",
+        "about": [],
+        "tags": [
+          "firmware",
+          "logging"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Vojtěch Dvořák swapped the faulty wind-speed anemometer on the west weather mast with a hall-effect cup unit calibrated to 1.25 pulses per m/s.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 13
+      },
+      {
+        "text": "Open question from Revathi Krishnan on 2026-06-08: should the winter snow-load override disable the night thermal screen automatically, or must the grower confirm it on the HMI? Still waiting on the structural engineer's sign-off.",
+        "kind": "observation",
+        "about": [
+          "Revathi Krishnan"
+        ],
+        "tags": [
+          "safety",
+          "control"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Modbus register 0x010A exposes the current curtain position as an unsigned integer from 0 (fully retracted) to 1000 (fully deployed in tenths of a percent).",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 15
+      },
+      {
+        "text": "Always leave the 120-ohm RS-485 termination jumper fitted only on the furthest bay controller in the daisy chain; double-terminating Bay 1 and Bay 6 pulled the differential bus below 1.1 V.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "wiring",
+          "modbus"
+        ],
+        "day": 17
+      },
+      {
+        "text": "Sander Vermeer noted that switching the twilight close trigger from fixed clock time to a 45 W/m2 pyranometer threshold cut evening heat loss by roughly 9% in Bay 1.",
+        "kind": "observation",
+        "about": [
+          "Sander Vermeer"
+        ],
+        "tags": [],
+        "day": 18
+      },
+      {
+        "text": "Tagged firmware release v2.5.0 with the updated motor-protection profile and FRAM fault logger; field rollout to Cedarbrook Nursery is scheduled once Bay 3's replacement gearbox arrives.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "What is the current stall-current cutoff threshold configured for the curtain gearmotors?",
+        "style": "question",
+        "answer": 11,
+        "outdated": 1,
+        "near": null
+      },
+      {
+        "query": "Which microcontroller and clock speed power the HelioRack-M2 rev C board?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "In what percentage increments does Sander Vermeer want the Aluminet-65 curtains closed?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which fault code appears when a wet reed limit switch reports open and closed at the same time?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "HelioRack-M2 cold boot watchdog fix",
+        "style": "keywords",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How far does the morning dew-burnout routine crack open the thermal screen?",
+        "style": "question",
+        "answer": 9,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Modbus register curtain position scale",
+        "style": "keywords",
+        "answer": 15,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Where on the RS-485 daisy chain should the 120-ohm termination jumper be installed?",
+        "style": "question",
+        "answer": 16,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Will the winter snow-load override disable the night thermal screen automatically or require grower confirmation on the HMI?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 14
+      },
+      {
+        "query": "What retention period is set for old STM32 images in the VerdaGlass GitLab registry?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 6
+      },
+      {
+        "query": "Bay 3 replacement gearbox delivery date",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 18
+      },
+      {
+        "query": "Which nutrient dosing pump brand is installed in the Cedarbrook irrigation room?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "schedules lock-gate maintenance and barge passages on an inland canal",
+    "memories": [
+      {
+        "text": "Lock 4 on the Fenbridge Cut has a usable chamber length of 42 metres and a cill depth of 2.15 metres at normal pound level.",
+        "kind": "fact",
+        "about": [
+          "Fenbridge Cut",
+          "Lock 4"
+        ],
+        "tags": [
+          "locks",
+          "dimensions"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Barge skippers on the Fenbridge Cut currently hail lock-keepers for passage bookings on VHF channel 74.",
+        "kind": "fact",
+        "about": [
+          "Fenbridge Cut"
+        ],
+        "tags": [
+          "comms",
+          "passages"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Katarzyna Grabowska groups loaded grain barges into dawn convoy slots between 05:30 and 07:30 so each lockage serves two vessels and saves summit pound water.",
+        "kind": "preference",
+        "about": [
+          "Katarzyna Grabowska"
+        ],
+        "tags": [
+          "passages",
+          "scheduling"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Ewan Dalziel's two-man dive team cleared a waterlogged oak stump wedged against the lower mitre cill of Lock 6; chamber leakage dropped immediately.",
+        "kind": "event",
+        "about": [
+          "Ewan Dalziel",
+          "Lock 6"
+        ],
+        "tags": [
+          "locks",
+          "diving",
+          "maintenance"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Following three days of dry easterly wind, the Alderford summit pound slipped 9 cm below weir crest; pumping from the River Ouse intake started at 14:00.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "water-level",
+          "weirs"
+        ],
+        "day": 2
+      },
+      {
+        "text": "2026-04-04: Never wind the south ground paddle at Lock 8 past half-rack when a light unloaded barge is tied forward—the boil throws the bow hard against the timber rubbing strakes.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "locks",
+          "maintenance"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Bram Verhoeven's self-propelled coaster MV Rijnster draws 1.85 metres laden and carries 290 tonnes of malt bound for Alderford Basin.",
+        "kind": "fact",
+        "about": [
+          "Bram Verhoeven",
+          "MV Rijnster"
+        ],
+        "tags": [
+          "barges",
+          "passages"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Replaced the weeping piston-rod seal on the east upper gate hydraulic ram at Lock 5; pressure-tested at 160 bar with biodegradable ester fluid.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "locks",
+          "hydraulics",
+          "maintenance"
+        ],
+        "day": 5
+      },
+      {
+        "text": "Hairline mortar spalling appeared along the north parapet of Millstone Aqueduct near pier 3; flagged for Colin Hesketh's quarterly masonry walk.",
+        "kind": "observation",
+        "about": [
+          "Millstone Aqueduct"
+        ],
+        "tags": [
+          "structures",
+          "inspection"
+        ],
+        "day": 6
+      },
+      {
+        "text": "The canal workshop's oak stop-planks for 6-metre chambers are stacked in bay B of the Alderford yard under tarpaulin, numbered SP-01 through SP-18.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "maintenance",
+          "equipment"
+        ],
+        "day": 7
+      },
+      {
+        "text": "After harbour-dredger traffic congested channel 74, the canal authority moved Fenbridge Cut lock-booking hails to VHF channel 11; skippers were told to stop calling on 74.",
+        "kind": "event",
+        "about": [
+          "Fenbridge Cut"
+        ],
+        "tags": [
+          "comms",
+          "passages"
+        ],
+        "day": 8
+      },
+      {
+        "text": "Colin Hesketh insists that any lock dewatering lasts no longer than 72 hours during spring so fish migration up the bypass channel is not stranded.",
+        "kind": "preference",
+        "about": [
+          "Colin Hesketh"
+        ],
+        "tags": [
+          "maintenance",
+          "scheduling"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Bleed the accumulator manifold at Lock 10 after every power cut; trapped air makes the gate-close interlock time out and leaves the mitre leaves 15 cm ajar.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "locks",
+          "hydraulics"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Katarzyna Grabowska greased the wrought-iron heel-post collars on all four gates at Lock 7 and tightened the landward anchor strap bolts.",
+        "kind": "event",
+        "about": [
+          "Katarzyna Grabowska",
+          "Lock 7"
+        ],
+        "tags": [
+          "locks",
+          "maintenance"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Swing Bridge 12 at Coppermill opens for commercial craft only on the hour and half-hour during weekday commuter peaks (07:30-09:00 and 16:30-18:00).",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "bridges",
+          "passages"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Echo-sounder run between Lock 9 and Lock 10 showed a 40-centimetre silt bar building below the outfall pipe, narrowing the navigable channel to 7.5 metres.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "dredging",
+          "water-level"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Lock 11's north balance beam is laminated greenheart timber fitted in 2019; its counterweight pocket holds 480 kg of cast-iron ballast.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "locks",
+          "maintenance"
+        ],
+        "day": 13
+      },
+      {
+        "text": "MV Rijnster clipped a floating fender timber entering Alderford Basin in gusty crosswinds; Bram Verhoeven reported only scraped hull paint and no rudder damage.",
+        "kind": "event",
+        "about": [
+          "Bram Verhoeven",
+          "MV Rijnster"
+        ],
+        "tags": [
+          "barges",
+          "passages"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Drop the tilting crest on Weir 5 in 5-centimetre increments rather than all at once; a sudden surge scours the towpath bank downstream of the bridge.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "weirs",
+          "water-level"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Open question logged for district engineer Colin Hesketh: can the 350-tonne gravel barge Alderney Queen transit Lock 9 while the north culvert paddle is pinned shut, or must she wait until both paddles are back in service? Still awaiting his engineering decision.",
+        "kind": "observation",
+        "about": [
+          "Colin Hesketh",
+          "Lock 9"
+        ],
+        "tags": [
+          "locks",
+          "passages",
+          "maintenance"
+        ],
+        "day": 15
+      },
+      {
+        "text": "Night lockage permits on the Fenbridge Cut require 24 hours advance filing in the dispatch ledger (canal-ops/ledger.sqlite) and a two-person crew on deck.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "scheduling",
+          "passages"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Ewan Dalziel completed ultrasonic thickness gauging on the steel sheet-piling along the Lock 4 lay-by; minimum wall thickness measured 9.4 mm, well above the 6 mm condemnation limit.",
+        "kind": "event",
+        "about": [
+          "Ewan Dalziel"
+        ],
+        "tags": [
+          "diving",
+          "maintenance"
+        ],
+        "day": 17
+      },
+      {
+        "text": "Final VHF allocation effective today: Fenbridge Cut lock-booking hails are permanently assigned to VHF channel 68; both channel 74 and the interim channel 11 are now retired for lock traffic.",
+        "kind": "fact",
+        "about": [
+          "Fenbridge Cut"
+        ],
+        "tags": [
+          "comms",
+          "passages"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Store the portable diesel trash-pump on the high crib at Lock 6 rather than the Lock 5 storehouse, which floods whenever the Ouse overflows its winter bank.",
+        "kind": "preference",
+        "about": [],
+        "tags": [
+          "maintenance",
+          "equipment"
+        ],
+        "day": 19
+      },
+      {
+        "text": "Oil sample from Lock 12's power pack came back cloudy with 0.35% water contamination; scheduled a filter-cart kidney loop for Monday morning.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "locks",
+          "hydraulics"
+        ],
+        "day": 19
+      },
+      {
+        "text": "Katarzyna Grabowska posted the autumn maintenance closure notice for Lock 8: full dewatering from October 14 to October 16 to re-caulk the lower gate mitre post.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "passages",
+          "scheduling"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "Which VHF channel should barge skippers use to hail lock-keepers on the Fenbridge Cut?",
+        "style": "question",
+        "answer": 22,
+        "outdated": 10,
+        "near": null
+      },
+      {
+        "query": "What is the usable chamber length of Lock 4?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What obstruction did Ewan Dalziel's divers remove from the lower mitre cill of Lock 6?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Lock 5 hydraulic ram test pressure",
+        "style": "keywords",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Where in the Alderford yard are the oak stop-planks for 6-metre lock chambers stored?",
+        "style": "question",
+        "answer": 9,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "During weekday commuter rush hours, when does Swing Bridge 12 open for commercial barges?",
+        "style": "question",
+        "answer": 14,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Lock 11 north balance beam ballast",
+        "style": "keywords",
+        "answer": 16,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What minimum wall thickness did ultrasonic gauging find on the Lock 4 lay-by sheet-piling?",
+        "style": "question",
+        "answer": 21,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Can the gravel barge Alderney Queen pass through Lock 9 while the north culvert paddle is pinned shut, or must she wait?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 19
+      },
+      {
+        "query": "What date is Colin Hesketh's quarterly masonry walk at Millstone Aqueduct scheduled for?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 8
+      },
+      {
+        "query": "Lock 9 silt bar dredging contractor",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 15
+      },
+      {
+        "query": "What is the maximum speed limit for pleasure cruisers through the Westbury tunnel?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "calibrates pipe-organ windchests and tuning logs for a cathedral workshop",
+    "memories": [
+      {
+        "text": "Great slider chest wind pressure is set to 88 mmWG after Henrik Bohl re-leathered the secondary bellows; raising it above 92 mmWG causes the Trumpet 8' reeds to overblow.",
+        "kind": "fact",
+        "about": [
+          "Great slider chest",
+          "Henrik Bohl"
+        ],
+        "tags": [
+          "windchest",
+          "pressure"
+        ],
+        "day": 1
+      },
+      {
+        "text": "2026-03-04: Swell box shutters stick about 15 mm short of full close when gallery humidity climbs past 62%, which dulls the Oboe 8' crescendo.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "tuning",
+          "swell"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Dr. Clive Pargeter prefers equal temperament on the Swell and Choir divisions so brass ensembles can play alongside the organ without beating on third intervals.",
+        "kind": "preference",
+        "about": [
+          "Dr. Clive Pargeter"
+        ],
+        "tags": [],
+        "day": 7
+      },
+      {
+        "text": "Never trim tuning scrolls on the Choir Principal 8' before the nave radiators have been off for at least three hours—Nora Kettle caught a 6-cent drift once the stone cooled.",
+        "kind": "lesson",
+        "about": [
+          "Choir Principal 8'",
+          "Nora Kettle"
+        ],
+        "tags": [
+          "tuning",
+          "voicing"
+        ],
+        "day": 10
+      },
+      {
+        "text": "We export nightly strobe readings from tunerctl v2.4 into /srv/workshop/logs/nave-pitch.tsv; the older v2.1 script dropped half-cent signs on pipes below 65 Hz.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 13
+      },
+      {
+        "text": "Replaced two split oak pallets under the Pedal Subbass C-sharp and D pipes with Henrik Bohl; cyphering on low D stopped immediately.",
+        "kind": "event",
+        "about": [
+          "Pedal Subbass",
+          "Henrik Bohl"
+        ],
+        "tags": [
+          "windchest",
+          "repair"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Measured the Choir slider seals after the nave cleaning; dust packed into the treble toe-boards, so the Mixture III speaks sluggishly until blown out.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 19
+      }
+    ],
+    "searches": [
+      {
+        "query": "What wind gauge setting is the Great slider chest calibrated to?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Trumpet 8' overblow pressure threshold",
+        "style": "keywords",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "At what relative humidity do the Swell shutters start failing to shut completely?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which tuning system does the cathedral organist want for the Swell and Choir?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How long must nave heating stay shut off before adjusting tuning scrolls on the Choir Principal 8'?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "nave pitch strobe export path",
+        "style": "keywords",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which Pedal Subbass notes had cracked wooden pallets swapped out?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Why is the Mixture III on the Choir division responding slowly?",
+        "style": "question",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What type of timber will Henrik Bohl use to rebuild the Pedal coupler frame?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 5
+      },
+      {
+        "query": "What reference pitch in hertz does Dr. Clive Pargeter use for Easter concerts?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 2
+      },
+      {
+        "query": "tunerctl v2.4 microphone calibration offset",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 4
+      },
+      {
+        "query": "When is the tower bell clapper inspection scheduled for?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "manages cold-press extraction and batch testing for a chestnut-flour mill",
+    "memories": [
+      {
+        "text": "A castanha Judia entra na estufa de secagem Sul a 42 °C durante 18 horas até baixar dos 9% de humidade antes da descasca.",
+        "kind": "fact",
+        "about": [
+          "estufa de secagem Sul",
+          "Judia"
+        ],
+        "tags": [
+          "secagem",
+          "humidade"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Todos os lotes de farinha fina destinados a exportação seguem para análise de aflatoxina no laboratório BioNorte, em Bragança.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "laboratorio",
+          "aflatoxina",
+          "lotes"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Registo 04/04: a prensa hidráulica K-3 aqueceu até 39 °C na terceira hora de extração a frio da torta de Longal; acima de 38 °C o óleo escurece e ganha travo amargo.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "prensagem",
+          "oleo"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Berta Nogueira prefere recolher três subamostras de 250 g no início, meio e fim da ensacagem em vez de uma amostra única do silo.",
+        "kind": "preference",
+        "about": [
+          "Berta Nogueira"
+        ],
+        "tags": [
+          "amostragem",
+          "lotes"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Nunca trocar a malha da peneira vibratória 180 µm sem limpar os imãs de retenção de ferro primeiro; no mês passado uma lasca riscou a rede nova em vinte minutos.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "moagem",
+          "peneira"
+        ],
+        "day": 8
+      },
+      {
+        "text": "Deixámos a BioNorte nas análises de aflatoxina e passámos os lotes de farinha para a LabMinho, em Guimarães, porque a BioNorte subiu o prazo para dez dias úteis.",
+        "kind": "fact",
+        "about": [
+          "LabMinho",
+          "BioNorte"
+        ],
+        "tags": [
+          "laboratorio",
+          "aflatoxina"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Amílcar Tavares picou novamente as ranhuras da mó móvel do moinho de pedra nº 2 após 42 toneladas de Martaínha; a granulometria voltou a estabilizar.",
+        "kind": "event",
+        "about": [
+          "Amílcar Tavares",
+          "moinho de pedra nº 2"
+        ],
+        "tags": [
+          "moagem",
+          "manutencao"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Os relatórios de humidade e cinzas do higrómetro são gravados em /srv/moinho/ensaios/2026/ em formato CSV com separador ponto e vírgula.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "software",
+          "lotes"
+        ],
+        "day": 13
+      },
+      {
+        "text": "O lote C-401 de castanha Longal chegou do produtor de Vinhais com 14% de frutos fendidos e precisou de triagem manual extra na mesa de rolos.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "secagem",
+          "armazem"
+        ],
+        "day": 15
+      },
+      {
+        "text": "A partir do lote C-412, encerrámos definitivamente o envio de análises de aflatoxina tanto para a BioNorte como para a LabMinho; todos os lotes passam agora para o Instituto DouroLab, em Vila Real.",
+        "kind": "fact",
+        "about": [
+          "DouroLab",
+          "LabMinho",
+          "BioNorte"
+        ],
+        "tags": [
+          "laboratorio",
+          "aflatoxina",
+          "lotes"
+        ],
+        "day": 17
+      },
+      {
+        "text": "Rui Valente confirmou que os vedantes de nitrilo da prensa hidráulica K-3 dilatam com o álcool de limpeza; usar apenas água morna a 50 °C na lavagem das camisas.",
+        "kind": "lesson",
+        "about": [
+          "Rui Valente"
+        ],
+        "tags": [
+          "prensagem",
+          "manutencao"
+        ],
+        "day": 19
+      }
+    ],
+    "searches": [
+      {
+        "query": "A que temperatura e durante quantas horas seca a castanha Judia na estufa Sul?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "O que acontece ao óleo de castanha se a extração na prensa K-3 ultrapassar 38 °C?",
+        "style": "question",
+        "answer": 2,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Como prefere Berta Nogueira recolher amostras durante a ensacagem?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "limpeza imas antes peneira 180",
+        "style": "keywords",
+        "answer": 4,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Depois de quantas toneladas de Martaínha foi necessário picar a mó do moinho nº 2?",
+        "style": "question",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "caminho ficheiros csv higrometro cinzas",
+        "style": "keywords",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Qual é o laboratório atual que faz as análises de aflatoxina aos lotes de farinha?",
+        "style": "question",
+        "answer": 9,
+        "outdated": 5,
+        "near": null
+      },
+      {
+        "query": "Que fluido deve usar-se para lavar as camisas da prensa K-3 sem danificar os vedantes?",
+        "style": "question",
+        "answer": 10,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Qual foi o teor final de proteína medido no lote C-401 de Longal?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 8
+      },
+      {
+        "query": "Quando está agendada a substituição completa do motor do moinho de pedra nº 2?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 6
+      },
+      {
+        "query": "tempo validade sacos kraft farinha",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 3
+      },
+      {
+        "query": "Que transportadora faz a recolha das paletes vazias no cais norte?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "tracks core trays and assay logs for a geothermal exploration rig",
+    "memories": [
+      {
+        "text": "Well GT-04 switched from rotary tricone to HQ3 triple-tube coring at 980 m to preserve clay-altered fracture fills.",
+        "kind": "fact",
+        "about": [
+          "GT-04",
+          "HQ3"
+        ],
+        "tags": [
+          "drilling",
+          "core-trays"
+        ],
+        "day": 0
+      },
+      {
+        "text": "All boxed HQ3 core trays from GT-04 are racked in Core Shed Bay B on galvanized pallets numbered B-01 through B-24.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "storage",
+          "core-trays"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Mud logger Przemysław Kamiński noted hydrogen sulfide spiking to 14 ppm during the 1,120 m connection on GT-04; rig floor scrubbers held it below alarm.",
+        "kind": "observation",
+        "about": [
+          "Przemysław Kamiński"
+        ],
+        "tags": [],
+        "day": 3
+      },
+      {
+        "text": "Karin Lindholm wants portable XRF scans with the Delta-X2 taken every 50 cm on wet-wiped core faces rather than dry dusty surfaces, to keep silica readings consistent.",
+        "kind": "preference",
+        "about": [
+          "Karin Lindholm"
+        ],
+        "tags": [
+          "assays",
+          "xrf"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Do not stack more than six aluminum core trays per pallet when moving them over the gravel apron; the bottom latch bent on tray 19 and spilled 1.2 m of tuff.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [],
+        "day": 6
+      },
+      {
+        "text": "Ewan Osei-Mensah paused coring on GT-04 for nine hours after total circulation loss at 1,245 m; pumped two cedar-fiber LCM pills before regaining 80% returns.",
+        "kind": "event",
+        "about": [
+          "Ewan Osei-Mensah",
+          "GT-04"
+        ],
+        "tags": [
+          "drilling",
+          "incident"
+        ],
+        "day": 7
+      },
+      {
+        "text": "Nightly depth-corrected assay tables are written by coretrack v1.9 to /data/rig7/assays/gt04.parquet with depth stored in measured meters below kelly bushing.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 9
+      },
+      {
+        "text": "Bottom-hole temperature probe at 1,310 m in GT-04 stabilized at 187 °C after 24 hours of shut-in, roughly 12 °C hotter than the pre-spud thermal model.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "assays",
+          "temperature"
+        ],
+        "day": 10
+      },
+      {
+        "text": "After roof leaks soaked pallets B-11 to B-16, we moved every GT-04 core tray out of Core Shed Bay B and permanently relocated the entire GT-04 rack to Core Shed Bay D.",
+        "kind": "fact",
+        "about": [
+          "Core Shed Bay D",
+          "Core Shed Bay B"
+        ],
+        "tags": [
+          "storage",
+          "core-trays"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Recalibrate the Delta-X2 window against the NIST basalt puck whenever ambient shed temperature drops below 5 °C; cold drift biased potassium readings high by 0.4%.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [],
+        "day": 12
+      },
+      {
+        "text": "Shipped 36 quartered core pulps from 1,150–1,330 m to GeoChem Nordic in Reykjavik under dispatch manifest GC-884 for ICP-MS trace-metal and lithium assays.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "assays",
+          "sampling"
+        ],
+        "day": 13
+      },
+      {
+        "text": "Open question logged for Karin Lindholm: should we split the fractured rhyolite interval from 1,410–1,425 m in GT-04 for thin-section petrography before shipping trays 48–50 to the core library? Still awaiting her decision.",
+        "kind": "observation",
+        "about": [
+          "Karin Lindholm",
+          "GT-04"
+        ],
+        "tags": [],
+        "day": 14
+      },
+      {
+        "text": "Pad preparation for offset well GT-05 is staked 420 m northeast of GT-04 along the fault scarp, targeting the same 1,300 m permeable breccia zone.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "drilling",
+          "planning"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Ewan Osei-Mensah asks that daily core-recovery percentages below 85% be flagged in red on the morning shift handover sheet before the 06:00 driller meeting.",
+        "kind": "preference",
+        "about": [
+          "Ewan Osei-Mensah"
+        ],
+        "tags": [],
+        "day": 17
+      },
+      {
+        "text": "Trays 51–53 (1,425–1,440 m) show heavy epidote and quartz veining with open vugs up to 8 mm across, indicating active hydrothermal fluid pathways.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 18
+      },
+      {
+        "text": "Przemysław Kamiński replaced the fouled oxygen sensor on the mud-gas trap after a 40-minute gap in chromatograph logs between 1,452 m and 1,455 m.",
+        "kind": "event",
+        "about": [
+          "Przemysław Kamiński"
+        ],
+        "tags": [],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "At what depth did well GT-04 transition to HQ3 triple-tube coring?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How should core faces be prepped and spaced for Delta-X2 XRF measurements?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What lost-circulation material restored returns after the 1,245 m loss on GT-04?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "gt04 parquet assay depth reference",
+        "style": "keywords",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What stabilized bottom-hole temperature was recorded at 1,310 m in GT-04?",
+        "style": "question",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which core shed bay currently holds the GT-04 core trays?",
+        "style": "question",
+        "answer": 8,
+        "outdated": 1,
+        "near": null
+      },
+      {
+        "query": "Reykjavik pulp dispatch manifest number",
+        "style": "keywords",
+        "answer": 10,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Below what core-recovery threshold does Ewan Osei-Mensah want shift handovers highlighted in red?",
+        "style": "question",
+        "answer": 13,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Should we split the 1,410–1,425 m fractured rhyolite interval in GT-04 for thin-section petrography before shipping trays 48–50?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 11
+      },
+      {
+        "query": "What spud date is scheduled for offset well GT-05?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 12
+      },
+      {
+        "query": "GeoChem Nordic ICP-MS turnaround days",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 10
+      },
+      {
+        "query": "What brand of blowout preventer ram seals is installed on the surface stack?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "coordinates customs, quarantine and air-freight crates for a travelling botanical seedbank across three countries",
+    "memories": [
+      {
+        "text": "Crate SB-14 is built from kiln-dried pine stamped ISPM-15 (code PT-0412 HT) so it clears UK and Spanish wood-packaging inspections without fumigation.",
+        "kind": "fact",
+        "about": [
+          "Crate SB-14",
+          "ISPM-15"
+        ],
+        "tags": [
+          "crates",
+          "customs"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Esteban Salgado gestiona el despacho fitosanitario en el puesto fronterizo de Barajas y exige los certificados CITES escaneados 48 horas antes del aterrizaje.",
+        "kind": "fact",
+        "about": [
+          "Esteban Salgado"
+        ],
+        "tags": [
+          "aduanas",
+          "permisos"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Os caixotes refrigerados da coleção de leguminosas seguem na rota Lisboa–Madrid pela transportadora aérea Ibéria Cargo.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "frete",
+          "leguminosas"
+        ],
+        "day": 1
+      },
+      {
+        "text": "Fiona MacLeod prefers foil-laminated seed pouches packed in clear polycarbonate inner bins so Edinburgh inspectors can verify lot labels without breaking vacuum seals.",
+        "kind": "preference",
+        "about": [
+          "Fiona MacLeod"
+        ],
+        "tags": [
+          "quarantine",
+          "packaging"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Registro 03/05: el registrador TempGuard-4 del cajón SB-19 marcó un pico de 11,4 °C durante dos horas en la pista de Valencia antes de entrar en cámara.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "temperatura",
+          "sensores"
+        ],
+        "day": 3
+      },
+      {
+        "text": "Dr. Inês Figueiredo alertou para nunca incluir sementes de Solanaceae no mesmo manifesto que gramíneas silvestres; uma suspeita de viroide numa espécie retém o caixote inteiro.",
+        "kind": "lesson",
+        "about": [
+          "Dr. Inês Figueiredo"
+        ],
+        "tags": [
+          "quarentena",
+          "sementes"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Customs packing lists are exported from seedctl v3.2 to /srv/seedbank/manifests/2026/ with HS tariff code 1209.99.91 for wild botanical germplasm.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "software",
+          "manifests"
+        ],
+        "day": 5
+      },
+      {
+        "text": "La aduana de Madrid retuvo Crate SB-14 seis horas porque el peso bruto declarado difería en 4,2 kg tras añadir dos bloques extra de gel refrigerante.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "aduanas",
+          "incidente"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Os pacotes de sílica-gel laranja nos frascos de sementes de sobreiro mudaram para verde em 18% das amostras após a travessia húmida pelo Porto.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "humidade",
+          "embalagem"
+        ],
+        "day": 7
+      },
+      {
+        "text": "UK border botanists require a separate 4-gram reference voucher packet of Iberian alpine gentian seed sealed outside the main foil pouch for destructive taxonomy checks.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "quarantine",
+          "vouchers"
+        ],
+        "day": 8
+      },
+      {
+        "text": "Cambiamos el transporte aéreo de los cajones refrigerados de leguminosas de Ibéria Cargo a Lusitânia Air Freight tras un retraso de 36 horas en Barajas.",
+        "kind": "fact",
+        "about": [
+          "Lusitânia Air Freight",
+          "Ibéria Cargo"
+        ],
+        "tags": [
+          "frete",
+          "leguminosas"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Diogo Azevedo pede que todas as etiquetas de trânsito incluam o número do certificado fitossanitário em fonte de pelo menos 14 pt no topo da caixa.",
+        "kind": "preference",
+        "about": [
+          "Diogo Azevedo"
+        ],
+        "tags": [
+          "frete",
+          "etiquetas"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Never place TempGuard-4 probes directly against phase-change ice packs; direct contact logged false -3 °C freeze alarms on the April Edinburgh flight.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "temperature",
+          "sensors"
+        ],
+        "day": 11
+      },
+      {
+        "text": "Esteban Salgado tramitó la exención de fumigación con bromuro de metilo para 32 lotes de orquídeas endémicas mediante el anexo técnico ES-904.",
+        "kind": "event",
+        "about": [
+          "Esteban Salgado"
+        ],
+        "tags": [
+          "cuarentena",
+          "permisos"
+        ],
+        "day": 12
+      },
+      {
+        "text": "A câmara de trânsito no aeroporto do Porto mantém os caixotes selados entre 4 °C e 6 °C com humidade relativa controlada a 30%.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "armazem",
+          "temperatura"
+        ],
+        "day": 13
+      },
+      {
+        "text": "Edinburgh border control now runs random X-ray checks on clay-coated seed pellets; Fiona MacLeod advised adding a 24-hour buffer to Friday arrivals.",
+        "kind": "observation",
+        "about": [
+          "Fiona MacLeod"
+        ],
+        "tags": [
+          "quarantine",
+          "inspections"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Imprimir siempre tres copias físicas del acuerdo de transferencia de material (MTA) en inglés y español dentro del sobre exterior; la versión solo digital fue rechazada en Lisboa.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "aduanas",
+          "documentos"
+        ],
+        "day": 15
+      },
+      {
+        "text": "Dr. Inês Figueiredo concluiu o teste de germinação pós-voo do lote L-88 de tomilho-bela-luz com 91% de viabilidade após catorze dias em estufa.",
+        "kind": "event",
+        "about": [
+          "Dr. Inês Figueiredo"
+        ],
+        "tags": [
+          "sementes",
+          "testes"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Effective with shipment SB-209, we cancelled both Ibéria Cargo and Lusitânia Air Freight for the refrigerated legume crates; all future dispatches move exclusively via Nordkapp Aero Cold.",
+        "kind": "fact",
+        "about": [
+          "Nordkapp Aero Cold",
+          "Ibéria Cargo",
+          "Lusitânia Air Freight"
+        ],
+        "tags": [
+          "frete",
+          "leguminosas"
+        ],
+        "day": 17
+      },
+      {
+        "text": "El testigo de vuelco del cajón SB-19 saltó en rojo durante la descarga nocturna en Lisboa, aunque los frascos interiores permanecieron intactos.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "cajas",
+          "sensores"
+        ],
+        "day": 18
+      },
+      {
+        "text": "O certificado CITES PT-4410 autoriza apenas a movimentação não comercial de 18 espécies de narcisos selvagens entre herbários acreditados.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "permisos",
+          "cites"
+        ],
+        "day": 19
+      },
+      {
+        "text": "Diogo Azevedo reconciled the Q2 customs ledger after flight NK-412 landed in Edinburgh with all 12 sealed crates intact and zero quarantine holds.",
+        "kind": "event",
+        "about": [
+          "Diogo Azevedo"
+        ],
+        "tags": [
+          "manifests",
+          "customs"
+        ],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "How far ahead of arrival does Esteban Salgado need scanned CITES paperwork for Barajas?",
+        "style": "question",
+        "answer": 1,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Em que tipo de recipientes internos prefere Fiona MacLeod que as bolsas de sementes sejam embaladas?",
+        "style": "question",
+        "answer": 3,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "HS tariff code wild germplasm",
+        "style": "keywords",
+        "answer": 6,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Cuántos gramos debe pesar el sobre testigo de semillas de genciana alpina ibérica que exigen los botánicos británicos en frontera?",
+        "style": "question",
+        "answer": 9,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "tamano minimo fuente etiquetas transito",
+        "style": "keywords",
+        "answer": 11,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which technical annex exempted the 32 endemic orchid lots from methyl bromide fumigation?",
+        "style": "question",
+        "answer": 13,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Qual foi a taxa de germinação obtida no lote L-88 de tomilho-bela-luz após o voo?",
+        "style": "question",
+        "answer": 17,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "¿Qué aerolínea de carga transporta actualmente los cajones refrigerados de leguminosas?",
+        "style": "question",
+        "answer": 18,
+        "outdated": 10,
+        "near": null
+      },
+      {
+        "query": "Qual é a espessura em milímetros das paredes de pinho do caixote SB-14?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 0
+      },
+      {
+        "query": "How many crates can the Porto airport transit cold room hold at full capacity?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 14
+      },
+      {
+        "query": "SB-19 tilt indicator trigger angle threshold",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 19
+      },
+      {
+        "query": "¿Qué aseguradora cubre los daños por granizo en el invernadero de cuarentena de Lisboa?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  },
+  {
+    "agent": "oversees tape transfers and checksum manifests for a national film archive",
+    "memories": [
+      {
+        "text": "Drive 4 in the IBM TS4500 tape library is dedicated to LTO-9 preservation writes; drives 1–3 remain pinned to LTO-8 for legacy deck compatibility.",
+        "kind": "fact",
+        "about": [
+          "IBM TS4500",
+          "LTO-9"
+        ],
+        "tags": [
+          "lto",
+          "hardware"
+        ],
+        "day": 0
+      },
+      {
+        "text": "Nitrate-derived acetate copy reels in Vault 3B are held at 4 °C and 30% relative humidity to slow vinegar syndrome.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 1
+      },
+      {
+        "text": "Owen Halvorsen logged four soft write-retries on cartridge FA0418L8 during the overnight copy of the 1962 newsreel collection; flagged the tape for migration.",
+        "kind": "observation",
+        "about": [
+          "Owen Halvorsen"
+        ],
+        "tags": [
+          "lto",
+          "errors"
+        ],
+        "day": 1
+      },
+      {
+        "text": "All FFV1 preservation masters generate sidecar manifests using SHA-256 checksums via manifest-gen v1.4 before writing to tape.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "checksums",
+          "manifests"
+        ],
+        "day": 2
+      },
+      {
+        "text": "Nadia Kovalev wants every 35 mm silent-era transfer wrapped in lossless FFV1 inside a Matroska container with embedded SMPTE timecode.",
+        "kind": "preference",
+        "about": [
+          "Nadia Kovalev"
+        ],
+        "tags": [],
+        "day": 3
+      },
+      {
+        "text": "Always run a cleaning cartridge after 80 hours of LTO-8 head motion; skipping the cycle on Drive 2 caused three consecutive LTFS mount timeouts.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "lto",
+          "maintenance"
+        ],
+        "day": 4
+      },
+      {
+        "text": "Priya Subramanian recalibrated the Scanity-4K wet-gate infrared dust-mapping lamp after faint cyan banding showed up on reel FA-812.",
+        "kind": "event",
+        "about": [
+          "Priya Subramanian",
+          "Scanity-4K"
+        ],
+        "tags": [],
+        "day": 5
+      },
+      {
+        "text": "Callum Baird mounted the staging RAID at /mnt/ingest/staging with ZFS recordsize=1M so sequential 4K DPX reads sustain 2.4 GB/s without starving the tape buffer.",
+        "kind": "fact",
+        "about": [
+          "Callum Baird"
+        ],
+        "tags": [
+          "storage",
+          "manifests"
+        ],
+        "day": 6
+      },
+      {
+        "text": "Checked vinegar-syndrome A-D strips in Vault 3B aisle 6: cans 114 through 119 shifted to level 2.0 and need priority scanning before summer.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 7
+      },
+      {
+        "text": "Completed dual-copy LTO-8 write for Reel FA-812 (1954 Harbor Documentary); primary went to Vault 5A and off-site mirror shipped to the northern salt-mine repository.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "qc",
+          "transfers"
+        ],
+        "day": 8
+      },
+      {
+        "text": "Priya Subramanian prefers 10-bit logarithmic DPX exports for faded Eastmancolor prints so restoration grading retains highlight roll-off.",
+        "kind": "preference",
+        "about": [
+          "Priya Subramanian"
+        ],
+        "tags": [],
+        "day": 8
+      },
+      {
+        "text": "Archive barcode labels follow the pattern FA-YYYY-NNNN-L9 where YYYY is the ingestion year and NNNN is the zero-padded accession sequence.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "lto",
+          "naming"
+        ],
+        "day": 9
+      },
+      {
+        "text": "Never run ltfs-verify concurrently on two drives sharing the same SAS HBA port; bus contention dropped throughput to 95 MB/s and triggered shoe-shining.",
+        "kind": "lesson",
+        "about": [
+          "ltfs-verify"
+        ],
+        "tags": [],
+        "day": 10
+      },
+      {
+        "text": "Owen Halvorsen caught a 42 ms audio-sync slip on the 24-bit WAV stem from reel FA-844 caused by a 24.000 vs 23.976 fps pulldown mismatch.",
+        "kind": "observation",
+        "about": [
+          "Owen Halvorsen"
+        ],
+        "tags": [
+          "qc",
+          "audio"
+        ],
+        "day": 10
+      },
+      {
+        "text": "Tape cartons leaving for the northern salt-mine repository must sit in the acclimation vestibule for 12 hours before sealing so humidity equalizes.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 11
+      },
+      {
+        "text": "Callum Baird drained and refilled the ultrasonic perchloroethylene bath on the Lipsner-Smith 35 mm film cleaner before running the 1948 coastal newsreels.",
+        "kind": "event",
+        "about": [
+          "Callum Baird"
+        ],
+        "tags": [
+          "hardware",
+          "cleaning"
+        ],
+        "day": 12
+      },
+      {
+        "text": "Batch FA-870 (1978 parliamentary broadcasts on U-matic) showed heavy oxide shedding on tape 03, requiring four hours of baking at 52 °C before playback.",
+        "kind": "observation",
+        "about": [],
+        "tags": [],
+        "day": 12
+      },
+      {
+        "text": "Vault 5A stores all master LTO cartridges vertically on grounded steel racks kept at 16 °C and 35% relative humidity.",
+        "kind": "fact",
+        "about": [],
+        "tags": [
+          "storage",
+          "vault"
+        ],
+        "day": 13
+      },
+      {
+        "text": "Callum Baird asks that failed checksum reports be written as JSON lines to /var/log/archive/mismatch.jsonl rather than emailed as plain-text tables.",
+        "kind": "preference",
+        "about": [
+          "Callum Baird"
+        ],
+        "tags": [],
+        "day": 14
+      },
+      {
+        "text": "Do not delete the staging DPX frames until both the primary LTO copy and the off-site mirror return zero errors from full read-back verification.",
+        "kind": "lesson",
+        "about": [],
+        "tags": [
+          "transfers",
+          "qc"
+        ],
+        "day": 14
+      },
+      {
+        "text": "Nadia Kovalev signed off on the 1931 coastal railway reel restoration after verifying frame-accurate splice metadata in the XML sidecar.",
+        "kind": "event",
+        "about": [
+          "Nadia Kovalev"
+        ],
+        "tags": [],
+        "day": 15
+      },
+      {
+        "text": "Open question sent to Nadia Kovalev: should we keep the 16 mm magnetic-stripe workprints on LTO-9 after the optical-track masters pass QC, or purge them to free vault slots? Still waiting on her answer.",
+        "kind": "observation",
+        "about": [
+          "Nadia Kovalev",
+          "LTO-9"
+        ],
+        "tags": [
+          "qc",
+          "policy"
+        ],
+        "day": 15
+      },
+      {
+        "text": "Annual fixity audits sample 10% of all LTO cartridges older than 24 months, reading every block from BOT to EOT.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 16
+      },
+      {
+        "text": "Cartridge FA-2025-0311-L8 failed index partition verification on Drive 1 but mounted cleanly on Drive 3; scheduled Drive 1 for head-alignment service.",
+        "kind": "observation",
+        "about": [],
+        "tags": [
+          "lto",
+          "errors"
+        ],
+        "day": 16
+      },
+      {
+        "text": "Switched preservation sidecar manifests from SHA-256 to BLAKE3 starting with reel batch FA-900; SHA-256 is retired for all new ingestions to cut verification time on 4K DPX sequences.",
+        "kind": "fact",
+        "about": [
+          "BLAKE3",
+          "SHA-256"
+        ],
+        "tags": [
+          "checksums",
+          "manifests"
+        ],
+        "day": 17
+      },
+      {
+        "text": "Check shrinkage gauge readings before loading shrunken 1940s 16 mm reels onto the Scanity-4K; sprocketless optical transport handles up to 2.5% shrinkage safely.",
+        "kind": "lesson",
+        "about": [
+          "Scanity-4K"
+        ],
+        "tags": [],
+        "day": 18
+      },
+      {
+        "text": "Ingested 14 reels of regional folk-dance footage (batch FA-904) totaling 18.6 TB across two LTO-9 cartridges with clean verified sidecar manifests.",
+        "kind": "event",
+        "about": [],
+        "tags": [
+          "transfers",
+          "manifests"
+        ],
+        "day": 18
+      },
+      {
+        "text": "Public access proxies are transcoded overnight to H.264 1080p at 8 Mbps with burned-in archive watermark and stored on /srv/proxies/.",
+        "kind": "fact",
+        "about": [],
+        "tags": [],
+        "day": 19
+      },
+      {
+        "text": "Owen Halvorsen noted that LTO-9 media initialization takes roughly 45 minutes per fresh cartridge before the first write can begin.",
+        "kind": "observation",
+        "about": [
+          "Owen Halvorsen"
+        ],
+        "tags": [],
+        "day": 19
+      },
+      {
+        "text": "Completed quarterly tape-library inventory reconciliation; all 1,420 active LTO cartridges matched their Postgres catalog locations.",
+        "kind": "event",
+        "about": [],
+        "tags": [],
+        "day": 20
+      }
+    ],
+    "searches": [
+      {
+        "query": "Which drive in the IBM TS4500 library is reserved for LTO-9 preservation writes?",
+        "style": "question",
+        "answer": 0,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "After how many hours of LTO-8 head motion should a cleaning cartridge be run?",
+        "style": "question",
+        "answer": 5,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "staging RAID ZFS recordsize throughput",
+        "style": "keywords",
+        "answer": 7,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What caused the 42 ms audio-sync drift on reel FA-844?",
+        "style": "question",
+        "answer": 13,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "How long and at what temperature was the shedding U-matic tape from batch FA-870 baked?",
+        "style": "question",
+        "answer": 16,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "checksum mismatch report log path",
+        "style": "keywords",
+        "answer": 18,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Which hash algorithm is currently used for new preservation sidecar manifests?",
+        "style": "question",
+        "answer": 24,
+        "outdated": 3,
+        "near": null
+      },
+      {
+        "query": "What maximum film shrinkage can the Scanity-4K sprocketless transport handle safely?",
+        "style": "question",
+        "answer": 25,
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Should we keep the 16 mm magnetic-stripe workprints on LTO-9 after the optical-track masters pass QC, or purge them?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 21
+      },
+      {
+        "query": "How many linear feet of 35 mm film can be cleaned in the Lipsner-Smith ultrasonic bath before the solvent needs to be distilled again?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": 15
+      },
+      {
+        "query": "public proxy watermark font size",
+        "style": "keywords",
+        "answer": null,
+        "outdated": null,
+        "near": 27
+      },
+      {
+        "query": "Which vendor supplies the archival polypropylene film cans for 70 mm reels?",
+        "style": "question",
+        "answer": null,
+        "outdated": null,
+        "near": null
+      }
+    ]
+  }
+]

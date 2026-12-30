@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::model::{enums::Stage, memory::RawTriple, predicates};
-use crate::read::{entities::unique_names, privacy::Privacy, said_by::SaidBy};
+use crate::read::{entities::unique_names, privacy::Privacy, said_by::SaidBy, setting::Setting};
 use crate::storage::*;
 use crate::text::{find_spans, fts, name_key};
 
@@ -24,6 +24,8 @@ pub(super) struct Scoped<'a> {
     pub partial_updates: Vec<(MemRid, MemRid)>,
     /// Who said what the memories quote.
     pub said_by: SaidBy,
+    /// What stood before the assistant's own words, for the memories that the verifier reads.
+    pub settings: HashMap<MemRid, Setting>,
 }
 
 fn query_names_subject(query: &str, subject: &str) -> bool {
@@ -236,5 +238,6 @@ pub(super) fn resolve<'a>(
         explicit_conflicts,
         partial_updates,
         said_by: SaidBy::of(txn, &mentions)?,
+        settings: HashMap::new(),
     }))
 }

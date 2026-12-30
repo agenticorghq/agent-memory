@@ -26,12 +26,13 @@ use crate::read::{
         episodes::{Snippet, Speakers},
         trace::{Operator, ReviewResult},
     },
-    said_by::SaidBy,
+    setting::one_exchange,
 };
 use crate::storage::*;
 use crate::text::fts;
 use asked::Reads;
 use fallback::{label_match, offline_fallback, semantic_label};
+pub(in crate::read::recall) use wording::Clock;
 use wording::{format_exchange, format_memory, format_snippet};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
@@ -113,7 +114,7 @@ pub(super) fn max_wait(deadline: Option<Instant>) -> Duration {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run(
     plan: Plan<'_>,
-    clock: i64,
+    clock: Clock,
     scoped: &Scoped<'_>,
     v_hits: &[(MemRid, f64)],
     snippets: &[Snippet],
@@ -235,8 +236,8 @@ fn grounds(score: &VerifierScores) -> bool {
 /// and B?", the earlier one first. Each pair of events goes to the verifier as one text.
 fn compare<'m>(
     query: &str,
-    clock: i64,
-    said_by: &SaidBy,
+    clock: Clock,
+    scoped: &Scoped<'_>,
     candidates: &[&'m Memory],
     verifier: &dyn Verifier,
     max_wait: Duration,
@@ -256,7 +257,7 @@ fn compare<'m>(
     }
     let texts: Vec<String> = both
         .iter()
-        .map(|(a, b)| format!("{} {}", format_memory(a, clock, said_by), format_memory(b, clock, said_by)))
+        .map(|(a, b)| format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)))
         .collect();
     let pairs: Vec<(&str, &str)> = texts.iter().map(|text| (query, text.as_str())).collect();
     let scores = ask(verifier, &pairs, max_wait)?;
@@ -268,10 +269,15 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
+/// The memories that the verifier reads.
+pub(super) fn candidates<'m>(ranked: &[&'m Memory], top: usize) -> Vec<&'m Memory> {
+    ranked.iter().copied().take(top.clamp(2, 16)).collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
-    clock: i64,
+    clock: Clock,
     scoped: &Scoped<'_>,
     snippets: &[Snippet],
     reads: &[Reads],
@@ -286,9 +292,9 @@ fn neural_verify(
     proof: &mut Proof,
 ) -> Result<Choice, &'static str> {
     let wait = max_wait(deadline);
+    let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
-    let max_mems = verifier_top.clamp(2, 16);
-    let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
+    let mem_cands = candidates(&scoped.eligible, verifier_top);
     let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
         .zip(reads)
@@ -323,23 +329,20 @@ fn neural_verify(
 
     let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len());
     for m in &mem_cands {
-        formatted.push(format_memory(m, clock, &scoped.said_by));
+        formatted.push(format_memory(m, clock, scoped));
     }
     for &(_, s, reads) in &messages {
-        formatted.push(match reads {
+        let text = match reads {
             Reads::With(said) => format_exchange(s, said),
             _ => format_snippet(s),
-        });
+        };
+        formatted.push(Clock { at: s.hit.at, ..clock }.held(text));
     }
     for &(a, b) in &hop_pairs {
-        formatted.push(format!(
-            "{} {}",
-            format_memory(a, clock, &scoped.said_by),
-            format_memory(b, clock, &scoped.said_by)
-        ));
+        formatted.push(format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)));
     }
 
-    let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
+    let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (asked.as_str(), text.as_str())).collect();
     proof.review.considered = pairs.len();
     // The batch rarely fills every thread, so what a marked query asks for is read along with it.
     let settles = plan.open && verifier.reads_intent();
@@ -359,7 +362,7 @@ fn neural_verify(
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
+        Intent::Comparison => compare(&asked, clock, scoped, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
     // Who turned on the second-stage adapter below gets that one instead.
@@ -487,10 +490,10 @@ fn neural_verify(
                 } else {
                     let mut s2_pairs: Vec<(&str, &str)> = Vec::with_capacity(total_check);
                     for (ord, _, _) in &mem_check {
-                        s2_pairs.push((plan.query, formatted[*ord].as_str()));
+                        s2_pairs.push((asked.as_str(), formatted[*ord].as_str()));
                     }
                     for (ord, _, _, _) in &snip_check {
-                        s2_pairs.push((plan.query, formatted[snip_start + *ord].as_str()));
+                        s2_pairs.push((asked.as_str(), formatted[snip_start + *ord].as_str()));
                     }
                     match s2.check_within(&s2_pairs, max_wait(deadline)) {
                         Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
@@ -515,8 +518,10 @@ fn neural_verify(
                     if mem_check.is_empty() {
                         supported_mems = finalize_mems(mem_auto, Vec::new(), &[]);
                     } else {
-                        let s2_pairs: Vec<(&str, &str)> =
-                            mem_check.iter().map(|(ord, _, _)| (plan.query, formatted[*ord].as_str())).collect();
+                        let s2_pairs: Vec<(&str, &str)> = mem_check
+                            .iter()
+                            .map(|(ord, _, _)| (asked.as_str(), formatted[*ord].as_str()))
+                            .collect();
                         match s2.check_within(&s2_pairs, max_wait(deadline)) {
                             Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
                                 supported_mems = finalize_mems(mem_auto, mem_check, &probs);
@@ -546,7 +551,7 @@ fn neural_verify(
                         } else {
                             let s2_pairs: Vec<(&str, &str)> = snip_check
                                 .iter()
-                                .map(|(ord, _, _, _)| (plan.query, formatted[snip_start + *ord].as_str()))
+                                .map(|(ord, _, _, _)| (asked.as_str(), formatted[snip_start + *ord].as_str()))
                                 .collect();
                             match s2.check_within(&s2_pairs, max_wait(deadline)) {
                                 Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
@@ -721,6 +726,7 @@ fn neural_verify(
                 && sb.support >= AMBIGUOUS_FLOOR
                 && (sa.support - sb.support).abs() <= AMBIGUOUS_MAX_GAP
                 && a.kind() == b.kind()
+                && !one_exchange(&scoped.settings, a.rid, b.rid)
             {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Competing;

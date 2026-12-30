@@ -126,7 +126,14 @@ V searches both spaces and scores a memory by the higher of its two cosines. Swi
 0.753 and every evidence turn reached an 11.8k-token context in 89.5 % of questions instead of
 87.6 %; it costs about 0.7 extra vectors per memory there (AM-ADR-107).
 
-Disabled generators (no vector capability, no active space, `as_of` set, the store's code index still
+What the assistant said gets another aside key: the request it replied to, the sentence before it and the
+text, at most 200 characters of each, read from the conversation that the memory was learned from. "I raised it to 512 MB" is
+found by the problem that it solved (AM-ADR-161).
+
+With `as_of`, V and L search the memories that held then. V includes the cold tier as `deep` does, since closed
+memories grow cold, and recent use doesn't rank (AM-ADR-160).
+
+Disabled generators (no vector capability, no active space, `known_at_revision` set, the store's code index still
 loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
 cut-off (`vector_late`, §3.5).
 
@@ -657,8 +664,10 @@ Packing for `recall` (deterministic for a given snapshot and input):
    memories that answer leave. A snippet that answers comes first and may take more than that share,
    with what was said around it; those that are only related follow (AM-ADR-159). When the check finds no answer there are none, and
    after a check a call with `kinds` or `about` gets only those that answer, because `E` doesn't know
-   either. Nothing changes in the budget split when
-   `E` finds nothing.
+   either. A sentence that is quoted by a memory which had ended at the recall's time (`as_of`, or now) is
+   marked in the excerpt and in the framing, with the memory that ended it (AM-ADR-162). That is done after
+   the check, which reads the words as they were said, and before packing, so a note of about 15 tokens counts
+   against the share. Nothing changes in the budget split when `E` finds nothing.
 5. Memories in descending `final` score up to `k`, packed greedily, whole lines only; a gist longer
    than 400 bytes is cut at a character boundary with `... (get <ref>)`.
 6. Grouping for display: FACTS (observations included), EVENTS, LESSONS, PREFERENCES, STALE,

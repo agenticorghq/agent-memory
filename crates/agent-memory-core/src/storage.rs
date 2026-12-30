@@ -126,7 +126,6 @@ pub trait Backend: Send + Sync + 'static {
             "this backend has no store files to attach",
         ))
     }
-    // P1a-A11 end
 }
 
 pub trait Registry: Send + Sync {
@@ -152,7 +151,6 @@ pub trait Registry: Send + Sync {
     fn stores_with_rule(&self, key: &RuleKey) -> Result<Vec<AgentId>, StoreError>;
     /// The agents whose store knows the external identity `ns:id`, by agent id.
     fn stores_knowing(&self, identity: &str) -> Result<Vec<AgentId>, StoreError>;
-    // P1b-B5 end
 }
 
 // P1a-A10: maintenance, purge and the outbox
@@ -452,6 +450,8 @@ pub trait ReadTxn {
     fn linked_messages_of(&self, memories: &[MemRid]) -> Result<Vec<Evidence>, StoreError>;
     /// Memories directly supported by these messages (cited or stored as the same turn).
     fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError>;
+    /// Memories learned from a conversation that has one of these messages, whichever of its messages they cite.
+    fn memories_heard_with(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError>;
     /// The memories whose evidence cites any message of the episode.
     fn evidence_in(&self, episode: EpisodeRid) -> Result<Vec<Evidence>, StoreError>;
     /// The `seq` and row id of the episode's messages.

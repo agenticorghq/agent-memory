@@ -144,7 +144,7 @@ version and is documented here first):
 | `vector_downloading`, `vector_loading` | The embedding model is downloading, or verifying and loading; recall runs lexical + graph |
 | `vector_unavailable` | No vector capability: a build without it, a failed model, a model that is missing with `download = "manual"`, or no active embedding space |
 | `vector_index_loading` | This store's resident binary-code index is still building after open |
-| `vector_as_of` | `as_of` is set: vectors cover current memories only, so the vector generator is off |
+| `vector_as_of` | `known_at_revision` is set: vectors have no state of an earlier revision, so the vector generator is off. A plain `as_of` uses them |
 | `historical_assertions` | Historical Recall reads assertion versions and direct claim endpoints. Current graph expansion, feedback and relationship projections are disabled |
 | `episode_candidates_exhausted`, `about_candidates_exhausted` | The bounded candidate window filled before the requested number of eligible results was found |
 | `vector_late` | The query embedding or the vector generator did not finish by the recall's cut-off: the answer fuses the other generators ([recall §3.5](agent-memory-recall.md#35-deadline-driven-recall), round 18) |
@@ -455,7 +455,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `max_tokens?` | int, default 1,000, max 32,000 (round 46; was 8,000) | Rules and conflicts are never dropped |
 | `k?` | int, default 20, max 200 (round 46; was 100) | Above 50 the call fills a reader's context: every candidate comes back in rank order and no answer is picked (round 51) |
 | `kinds?` | [`MemoryKind`] | Filter |
-| `as_of?` | time | Effective time of the assertions. Historical queries disable vectors. |
+| `as_of?` | time | Effective time of the assertions: what held then, by words and by meaning. The answer check reads the question and each memory as of that month. With `known_at_revision`, vectors are off. |
 | `known_at_revision?` | uint64 | Knowledge snapshot returned by an earlier Recall on this agent. Defaults to the latest. An unavailable revision is an error. |
 | `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
 | `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
@@ -535,7 +535,9 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   cannot establish an answer or count as shown to the agent.
 - `conflicts`: as in `check`.
 - `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
-  message `seq`, author ref, time, score and the snippet (≤ 300 bytes).
+  message `seq`, author ref, time, score and the snippet (≤ 300 bytes, and the notes in it). A sentence
+  that memory knows to be over stands in brackets, here and in `framing`:
+  `[over since 2026-03-02, see m-1a2b3c4d5e: I live in Graz.]` (AM-ADR-162).
 - `unmatched_terms`: the query's terms that occur in no memory of the store (document count 0 in
   every lexical index the call searched), in the caller's own spelling, dropped before the lexical query runs
   ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3));
@@ -1181,6 +1183,14 @@ EVIDENCE
 MEMORY>>>
 ```
 
+- An excerpt of a conversation stays as it was said. A sentence that no longer holds is put in brackets with
+  the day on which it ended and the memory that ended it, if that still holds: `"Hi! [over since 2026-03-02, see
+  m-1a2b3c4d5e: I live in Graz.] I like tea."` With `as_of` that is what had ended by then, and with
+  `known_at_revision` nothing is marked. Only a sentence that memory learned in the same words is known to be
+  over. A memory that quotes several sentences ends as a whole: the longest pieces of it that stand together are
+  marked, but no piece whose words stand in the message more than once. A sentence that a memory of the same
+  person still says is not marked. A message that has `[over since ` in its own words is shown with
+  `(over since `, so a note is always the store's.
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
   Observations render under FACTS (there is no section of their own).
   Dates (round 25): an event carries its day and its distance to the recall's time (`today`,
@@ -1188,6 +1198,9 @@ MEMORY>>>
   triple) carries `(since <day>, <distance>)`. When two packable candidates state the same claim
   (subject and predicate; single-valued claims are already collapsed), the one that became true last
   says `newest of N` and the others `older`, so a reader takes the current value.
+  Behind an answer that the assistant said in reply to a request stands `(asked: "<request>")`, once for each
+  request. It is read from the stored conversation with the caller's rights, is sanitized like memory text and has
+  no typed field. It is left out with `oneline`, and when the budget has no room for it next to the answers and the last line.
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
   Under the fence, the last line of a `recall` with a query says what its memories are worth (round 58,
