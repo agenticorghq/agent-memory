@@ -79,10 +79,13 @@ fn claim_of(m: &Memory) -> Option<(String, String)> {
 }
 
 /// Marks for memories that state the same claim (subject and predicate) as another candidate:
-/// `newest of N` for the one that became true last, `older` for the rest, so a reader takes the
+/// `newest of N` for the one that was told last (`again` says when those told more than once were), `older` for the rest, so a reader takes the
 /// current value of something that changed (round 25). Single-valued claims are already collapsed
 /// (§3.3); these are the multi-valued ones and claims the registry does not know.
-pub fn claim_marks(ranked: &[(Memory, f64)]) -> std::collections::HashMap<MemRid, String> {
+pub fn claim_marks(
+    ranked: &[(Memory, f64)],
+    again: &std::collections::HashMap<MemRid, Millis>,
+) -> std::collections::HashMap<MemRid, String> {
     let mut groups: std::collections::HashMap<(String, String), Vec<&Memory>> = std::collections::HashMap::new();
     for (m, _) in ranked {
         if let Some(k) = claim_of(m) {
@@ -91,7 +94,10 @@ pub fn claim_marks(ranked: &[(Memory, f64)]) -> std::collections::HashMap<MemRid
     }
     let mut out = std::collections::HashMap::new();
     for ms in groups.values().filter(|g| g.len() > 1) {
-        let newest = ms.iter().max_by_key(|m| (m.valid_from, m.rid)).map(|m| m.rid);
+        let newest = ms
+            .iter()
+            .max_by_key(|m| (again.get(&m.rid).copied().unwrap_or_default().max(m.valid_from), m.rid))
+            .map(|m| m.rid);
         for m in ms {
             let mark = if Some(m.rid) == newest {
                 format!("newest of {}", ms.len())
@@ -179,12 +185,13 @@ pub fn pack_with_mode(
     evidence: &[Snippet],
     now: Millis,
     notes: &std::collections::HashMap<MemRid, String>,
+    again: &std::collections::HashMap<MemRid, Millis>,
     verdict: Verdict<'_>,
     oneline: bool,
     indexing: &str,
 ) -> Packed {
     // Marks among what can be packed: a memory is never marked older than one the reader cannot see.
-    let marks = claim_marks(&ranked[..ranked.len().min(k)]);
+    let marks = claim_marks(&ranked[..ranked.len().min(k)], again);
     let mut text = Text::new();
     for d in rules {
         text.rule(delivered_line(d));
@@ -250,6 +257,13 @@ pub fn pack_with_mode(
         } else {
             line_of(m, with_year, marks.get(&m.rid).map(String::as_str))
         };
+        // Told again since, with nothing to end or dispute it in between.
+        let days = again
+            .get(&m.rid)
+            .map(|last| [m.valid_from, *last].map(|day| format_short_day(day, with_year)));
+        if let Some([_, last]) = days.filter(|[first, last]| first != last) {
+            line.push_str(&format!(" (again {last})"));
+        }
         // F1: a memory demoted by a feedback mark says so (model::feedback::note).
         if let Some(n) = notes.get(&m.rid) {
             line.push(' ');

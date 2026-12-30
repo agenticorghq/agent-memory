@@ -10,6 +10,7 @@ use crate::error::ApiError;
 use crate::model::enums::{RetiredReason, Status};
 use crate::model::memory::Origin;
 use crate::model::parse_ref;
+use crate::pipeline::shorten;
 use crate::runtime::lanes::Priority;
 use crate::storage::{MemoryChange, NewEvent};
 
@@ -50,6 +51,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
         let old = intake::resolve(txn, &r, "ref")?;
         let id = old.id.hyphenated();
+        let mut affected = vec![id.clone()];
         let out = match (action, prepared) {
             (ReviseAction::Supersede, Some(p)) => {
                 let (written, _, _) = intake::apply(txn, p, now)?;
@@ -90,6 +92,18 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 } else {
                     (old.status, old.retired_reason, old.retired_at)
                 };
+                if action == ReviseAction::Retract && old.status != Status::Retired {
+                    let rests = shorten::rests(txn, old.rid)?;
+                    affected.extend(rests.iter().map(|m| m.id.hyphenated()));
+                    let active = rests.iter().filter(|m| m.status == Status::Active);
+                    let changes = active.map(|m| MemoryChange {
+                        rid: m.rid,
+                        status: Some(to),
+                        ..Default::default()
+                    });
+                    txn.update_memories(&changes.collect::<Vec<_>>())?;
+                    affected.extend(shorten::undo(txn, std::slice::from_ref(&old), now)?);
+                }
                 if to.0 != old.status {
                     txn.update_memories(&[MemoryChange {
                         rid: old.rid,
@@ -104,6 +118,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                         session: None,
                         data,
                     }])?;
+                    if action == ReviseAction::Restore && old.status == Status::Retired {
+                        affected.extend(shorten::redo(txn, &old, old.retired_at, now)?);
+                    }
                 }
                 ReviseOutput {
                     replacement: None,
@@ -114,7 +131,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         };
         Ok(Done {
             data: out.encode_to_vec(),
-            affected: vec![id],
+            affected,
         })
     })?;
     let mut out = applied.output(revision);

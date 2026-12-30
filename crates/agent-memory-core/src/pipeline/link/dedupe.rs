@@ -7,11 +7,11 @@ use crate::text::normalize_gist;
 
 use super::reconcile;
 
-/// Keep content twins addressable by their original refs with their own evidence. A typed claim
-/// uses the exact indexed slot and validity, while a generic re-encounter can span sessions.
-pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<bool, ApiError> {
-    if m.is_rule() || m.stale || !m.valid_at(now) || m.supersedes.is_some() {
-        return Ok(false);
+/// The older memory that says the same as `m` in the same words. A typed claim uses the exact indexed
+/// slot and validity, while a generic re-encounter can span sessions.
+pub(in crate::pipeline) fn twin(txn: &dyn ReadTxn, m: &Memory, now: Millis) -> Result<Option<Memory>, ApiError> {
+    if m.is_rule() || m.stale || !m.valid_at(now) {
+        return Ok(None);
     }
     let typed = m.triple.is_some();
     let rids = if typed {
@@ -25,7 +25,7 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
         .take(reconcile::NEIGHBORS as usize)
         .collect();
     if rids.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     let gist = normalize_gist(&m.text);
     let mut candidates = txn.memories(&rids)?;
@@ -47,15 +47,14 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
             continue;
         }
         let Some(owners) = reconcile::owners(txn, m)? else {
-            return Ok(false);
+            return Ok(None);
         };
         if reconcile::owners(txn, &candidate)?.as_ref() != Some(&owners) || !same_detail(txn, m, &candidate)? {
             continue;
         }
-        merge(txn, m, &candidate, now)?;
-        return Ok(true);
+        return Ok(Some(candidate));
     }
-    Ok(false)
+    Ok(None)
 }
 
 fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiError> {
@@ -68,6 +67,7 @@ fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiErr
     Ok(detail(b.rid).as_ref() == Some(&left))
 }
 
+/// Keep content twins addressable by their original refs with their own evidence.
 pub(in crate::pipeline) fn merge(txn: &mut dyn WriteTxn, m: &Memory, survivor: &Memory, now: Millis) -> Result<(), ApiError> {
     // Older stores counted re-encounters of untyped memories as support. Keep the first use of
     // that counter for compatibility, with SAME_EVENT distinguishing it from corroboration.

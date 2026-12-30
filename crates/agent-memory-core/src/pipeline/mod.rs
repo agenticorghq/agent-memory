@@ -20,9 +20,12 @@ pub mod link;
 pub(crate) mod listen;
 pub(crate) mod neighbors;
 mod partial;
+mod plan;
 pub mod rem;
 pub mod replay;
 mod restate;
+mod retold;
+pub(crate) mod shorten;
 mod word_order;
 
 use std::collections::HashSet;
@@ -56,6 +59,8 @@ pub struct StageCtx {
     pub ids: Arc<dyn IdSource>,
     /// Cardinality-one supersession also applies to extracted memories (I3, `EngineConfig`).
     pub supersede_extracted: bool,
+    /// Whether something compares memories in meaning at stage consolidate.
+    pub compares: bool,
 }
 
 /// Paused agents (or all): the testkit's `pause` holds every stage job after intake.
@@ -172,7 +177,10 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
             .submit(agent, store.clone(), Priority::Pipeline, move |txn| {
                 let first: Vec<JobKind> = kinds.iter().copied().filter(|k| *k != JobKind::Consolidate).collect();
                 let mut leases = txn.claim(WORKER, &first, now, LEASE_MS, CLAIM_BATCH)?;
-                let turns = if leases.is_empty() { CONSOLIDATE_BATCH } else { 1 };
+                let turns = match leases.is_empty() {
+                    true => CONSOLIDATE_BATCH,
+                    false => u32::from(!shorten::waits(txn, &leases)?),
+                };
                 leases.extend(txn.claim(WORKER, &[JobKind::Consolidate], now, LEASE_MS, turns)?);
                 Ok(leases)
             })?
@@ -190,6 +198,7 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
         now,
         ids: engine.ids.clone(),
         supersede_extracted: engine.cfg.supersede_extracted,
+        compares: consolidate::compares(engine),
     };
     let space = encode::space_spec(engine);
     let added = Arc::new(Mutex::new(Vec::new()));

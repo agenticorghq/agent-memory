@@ -329,7 +329,11 @@ fn what_ends_a_part_of_another_is_not_merged_away() {
     bank.fact("By the way: the api runs version 3.");
     assert_eq!(bank.current().len(), 3);
     let rows = bank.rows();
-    assert_eq!(bank.links(rows[2].rid, LinkType::Supersedes), [rows[1].rid]);
+    let mut ended = bank.links(rows[2].rid, LinkType::Supersedes);
+    ended.sort();
+    assert_eq!(ended, [rows[0].rid, rows[1].rid]);
+    // It held until version 1 was told, and again from its new day.
+    assert_eq!(rows[0].valid_to, Some(rows[1].valid_from));
 }
 
 #[test]

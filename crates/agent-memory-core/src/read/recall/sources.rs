@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashMap};
 use crate::model::thread::{SessionInfo, SessionKind};
 use crate::read::said_by::SaidBy;
 use crate::sanitize::for_render;
-use crate::storage::{MemRid, Memory, ReadTxn, StoreError};
+use crate::storage::{Direction, LinkType, MemRid, Memory, Millis, ReadTxn, StoreError};
 
 /// The most distinct sessions looked up for one recall.
 const MAX_SESSIONS: usize = 32;
@@ -90,6 +90,24 @@ pub fn speakers(txn: &dyn ReadTxn, ranked: &[(Memory, f64)], k: usize, notes: &m
         *n = if n.is_empty() { note } else { format!("{note} {n}") };
     }
     Ok(())
+}
+
+/// When each of the first `k` memories was last told, of those that were told again by `now`: copies of a memory are merged into
+/// it and keep their own day.
+pub fn told_again(txn: &dyn ReadTxn, ranked: &[(Memory, f64)], k: usize, now: Millis) -> Result<HashMap<MemRid, Millis>, StoreError> {
+    let rids: Vec<MemRid> = ranked.iter().take(k).map(|(m, _)| m.rid).collect();
+    let copies = txn.links(&rids, Direction::In, Some(&[LinkType::SameEvent]), u32::MAX)?;
+    let into: HashMap<MemRid, MemRid> = copies.iter().map(|l| (l.from, l.to)).collect();
+    let mut last: HashMap<MemRid, Millis> = HashMap::new();
+    for copy in txn.memories(&into.keys().copied().collect::<Vec<_>>())? {
+        if copy.valid_from <= now {
+            let day = last.entry(into[&copy.rid]).or_insert(copy.valid_from);
+            *day = copy.valid_from.max(*day);
+        }
+    }
+    // A conversation that was imported later can be the older one.
+    last.retain(|rid, day| ranked.iter().any(|(m, _)| m.rid == *rid && m.valid_from < *day));
+    Ok(last)
 }
 
 #[cfg(test)]

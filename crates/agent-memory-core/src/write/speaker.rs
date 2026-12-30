@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::error::ApiError;
 use crate::pipeline::distill::{voices, Voices, ACTOR};
+use crate::pipeline::shorten;
 use crate::read::said_by::SaidBy;
 use crate::storage::{EpisodeMessage, MemRid, Memory, Node, NodeRid, ReadTxn};
 use crate::text::fts::{unicode61, FtsToken};
@@ -114,8 +115,12 @@ pub(super) fn of_memories(
         Some((*m, Speaker::new(Some(node), said_by.name(*m).filter(|_| person)?)))
     };
     let mut out: HashMap<MemRid, Speaker> = rids.iter().filter_map(author).collect();
-    let quotes = memories.iter().filter(|m| learned(m) && !out.contains_key(&m.rid));
-    let quotes: Vec<MemRid> = quotes.map(|m| m.rid).collect();
+    let mut quotes: Vec<MemRid> = Vec::new();
+    for m in memories.iter().filter(|m| !out.contains_key(&m.rid)) {
+        if learned(txn, m)? {
+            quotes.push(m.rid);
+        }
+    }
     let mut talks = BTreeMap::new();
     for e in txn.evidence_of(&quotes)? {
         if let Entry::Vacant(talk) = talks.entry(e.episode) {
@@ -130,6 +135,12 @@ pub(super) fn of_memories(
 }
 
 /// Whether background learning made it.
-pub(super) fn learned(m: &Memory) -> bool {
-    m.created_by == ACTOR || m.created_by.starts_with("pipeline:") || m.created_by.starts_with("extractor:")
+pub(super) fn learned(txn: &dyn ReadTxn, m: &Memory) -> Result<bool, ApiError> {
+    // What is left of a list is as the list was.
+    let list = match shorten::told(m) {
+        rid if rid == m.rid => None,
+        rid => txn.memories(&[rid])?.pop(),
+    };
+    let by = &list.as_ref().unwrap_or(m).created_by;
+    Ok(by == ACTOR || by.starts_with("pipeline:") || by.starts_with("extractor:"))
 }

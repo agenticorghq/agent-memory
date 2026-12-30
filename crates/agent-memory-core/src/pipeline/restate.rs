@@ -1,6 +1,6 @@
 //! A fact told again in other words: once the verifier is sure that a newer memory says the same as
-//! an older one, the newer is retired into it, as an exact twin is at stage link. The retired memory
-//! stays readable. Whatever could make the two different facts keeps both.
+//! an older one, the newer is retired into it, as an exact twin is. The retired memory
+//! stays readable. Whatever could make the two different facts keeps both, and what has changed in between is told in [`retold`].
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -13,7 +13,8 @@ use crate::read::said_by::SaidBy;
 use crate::storage::*;
 
 use super::consolidate::SURE;
-use super::link::merge;
+use super::link::dedupe::merge;
+use super::retold::{self, Between};
 
 /// Words that start a sentence with a capital without naming anything.
 const FUNCTION_WORDS: &[&str] = &[
@@ -164,18 +165,14 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
     if !alike {
         return Ok(false);
     }
-    // A fact that somebody disputes may have been told again to settle it: its date then matters.
-    // Some conflicts are linked one way only.
-    let disputed = txn.links(&[older.rid, newer.rid], Direction::Both, Some(&[LinkType::Contradicts]), 1)?;
-    if !disputed.is_empty() {
-        return Ok(false);
-    }
-    // Where news has ended one part of a memory, only links say so: the one that ended it is not retired,
-    // and the whole told again afterwards is news.
-    let ends = txn.links(&[newer.rid], Direction::Out, Some(&[LinkType::Supersedes]), 1)?;
-    let ended = txn.links(&[older.rid, newer.rid], Direction::In, Some(&[LinkType::Supersedes]), 1)?;
-    if !ends.is_empty() || !ended.is_empty() {
-        return Ok(false);
+    // What was told in between may have ended or disputed it: its new day then matters.
+    match retold::between(txn, newer, older)? {
+        Between::Nothing => (),
+        Between::Change(at) => {
+            retold::end_at(txn, newer.rid, older, at, now)?;
+            return Ok(false);
+        }
+        Between::Apart => return Ok(false),
     }
     // What the newer one is about stays findable through the older one.
     let mentions: Vec<Mention> = txn

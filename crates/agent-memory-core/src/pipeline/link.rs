@@ -21,16 +21,15 @@ use crate::model::{parse_ref, short_ref, RefInput, RefKind};
 use crate::storage::*;
 use crate::text::{find_spans, is_identity, name_key, node_similarity, FUZZY_MIN, FUZZY_MIN_CHARS};
 
-use super::{jobs, StageCtx};
+use super::{jobs, retold, StageCtx};
 
-mod dedupe;
-pub(super) use dedupe::merge;
+pub(super) mod dedupe;
 pub(super) mod reconcile;
 
 pub(crate) use reconcile::independent_support;
 
 /// A live status: what supersession, dedupe and the edge indexes consider.
-fn live(s: Status) -> bool {
+pub(super) fn live(s: Status) -> bool {
     matches!(s, Status::Active | Status::Probation | Status::Suspect)
 }
 
@@ -229,7 +228,8 @@ pub fn run(txn: &mut dyn WriteTxn, lease: &Lease, ctx: &StageCtx) -> Result<(), 
     let all = txn.mentions_in(&[m.rid])?;
     spans(txn, &m, &all)?;
     let m = txn.memories(&[m.rid])?.into_iter().next().unwrap_or(m);
-    let merged = live(m.status) && dedupe::run(txn, &m, now)?;
+    // What is to be compared yet may end what was told in between: see `retold`.
+    let merged = live(m.status) && !(ctx.compares && m.triple.is_none()) && retold::settle(txn, &m, now)?;
     if !merged {
         social(txn, &m, &all, now)?;
         crate::identity::stats::on_linked(txn, &m)?;

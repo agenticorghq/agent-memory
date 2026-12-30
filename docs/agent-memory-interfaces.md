@@ -1207,8 +1207,10 @@ MEMORY>>>
   distance to today). Excerpts do the same. It is the day from which the memory holds, `valid_from`: for an event
   the day on which it happened, for what was learned from a conversation mostly the day on which it was said. "Walked
   6,200 steps today" is of no use without it. When two packable candidates state the same claim
-  (subject and predicate; single-valued claims are already collapsed), the one that became true last
-  says `newest of N` and the others `older`, so a reader takes the current value.
+  (subject and predicate; single-valued claims are already collapsed), the one that became true last,
+  or was told again last, says `newest of N` and the others `older`, so a reader takes the current value.
+  A memory that was told again on a later day, with nothing to end or dispute it in between, has that day behind its
+  text: `(again Nov 18)`. It has no typed field; the copies that were merged into it keep their own day.
   Behind an answer that the assistant said in reply to a request stands `(asked: "<request>")`, once for each
   request. It is read from the stored conversation with the caller's rights, is sanitized like memory text and has
   no typed field. It is left out with `oneline`, and when the budget has no room for it next to the answers and the last line.

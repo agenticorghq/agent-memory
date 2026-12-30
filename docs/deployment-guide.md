@@ -164,7 +164,7 @@ verifier_unload_after_minutes = 15  # Load on the first background check, unload
 mode = "local"               # Requires curator-0.5b-v3-q8. Set to "off" if you skipped the optional curator (valid values: "off", "local", "command")
 threads = 1                  # The default. More threads need more processor time for the same work
 auto_curate_writes = false   # true: a `command` or API curator also says what a Remember replaces or contradicts. With `mode = "local"` it does what `check_saved_facts` does
-# check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each. Off, it is asked only about facts that the verifier is sure disagree with another
+# check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each. Off, it is asked only about facts that the verifier is sure disagree with another, or that name an item of a stored list
 unload_after_minutes = 15    # Load for the first conversation or saved fact it has to read, unload after 15m idle; 0 = always warm
 
 [worker]

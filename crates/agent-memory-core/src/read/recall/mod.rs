@@ -646,9 +646,11 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // An earlier revision is checked at any `k`, so asking for more brings nothing.
     let verdict = if historical { verdict.brief() } else { verdict };
     if input.oneline {
-        notes.clear(); // a line to scan has room for who said it only
+        notes.clear(); // a line to scan has room for who said it and when it was last told, no more
     }
+    let mut again = HashMap::new();
     if !historical {
+        again = sources::told_again(txn, &ranked, k as usize, t)?;
         sources::speakers(txn, &ranked, k as usize, &mut notes)?;
     }
     let mut packed = pack::pack_with_mode(
@@ -663,6 +665,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &snippets,
         ctx.now,
         &notes,
+        &again,
         verdict,
         input.oneline,
         indexing,
@@ -687,6 +690,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             &[],
             t,
             &notes,
+            &again,
             verdict.without_memories(true),
             false,
             indexing,

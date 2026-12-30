@@ -35,8 +35,10 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
+pub use super::plan::ConsolidatePlan;
+pub(super) use super::plan::Verdict;
 use super::word_order::reordered;
-use super::{decay, jobs, listen, partial, restate, StageCtx};
+use super::{decay, jobs, listen, partial, restate, retold, shorten, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -51,67 +53,9 @@ const POSSIBLE: f32 = 0.1;
 /// Maximum closely-overlapping neighbors forwarded to the background Tier 2 Curator SLM.
 const MAX_CURATOR_NEIGHBORS: usize = 3;
 
-/// Off-transaction background reconciliation work computed before acquiring the writer lane.
-#[derive(Debug, Default)]
-pub struct ConsolidatePlan {
-    pub contradicts: Vec<(MemRid, MemRid, f32)>,
-    pub supports: Vec<(MemRid, MemRid, f32)>,
-    /// The pairs of `supports` that may be merged ([`restate::mergeable`]).
-    pub merges: Vec<(MemRid, MemRid)>,
-    /// System-1 bi-temporal invalidations: `(newer_rid, older_rid, close_valid_to_ms, confidence)`.
-    pub supersedes: Vec<(MemRid, MemRid, Millis, f32)>,
-    /// Partial updates to multi-part memories: `(newer_rid, older_rid, confidence)` recorded as
-    /// `LinkType::Supersedes` without closing `older.valid_to`.
-    pub partial_supersedes: Vec<(MemRid, MemRid, f32)>,
-    pub actions: Vec<CuratorAction>,
-}
-
-impl ConsolidatePlan {
-    pub(super) fn is_empty(&self) -> bool {
-        self.contradicts.is_empty()
-            && self.supports.is_empty()
-            && self.supersedes.is_empty()
-            && self.partial_supersedes.is_empty()
-            && self.actions.is_empty()
-    }
-
-    /// Plans a link that leaves `older` open where `verdict` is against it but the news ends only one
-    /// of its parts. Returns whether it did.
-    pub(super) fn record_part(&mut self, newer: &Memory, older: &Memory, verdict: Verdict, said_by: &SaidBy) -> bool {
-        let (Verdict::Replaces(confidence) | Verdict::Contradicts(confidence)) = verdict else {
-            return false;
-        };
-        let part = partial::ends_one_part(newer, older, said_by);
-        if part {
-            self.partial_supersedes.push((newer.rid, older.rid, confidence));
-        }
-        part
-    }
-
-    /// Plans what `verdict` asks for. Returns whether `older` is to be closed.
-    pub(super) fn record(&mut self, newer: &Memory, older: &Memory, verdict: Verdict) -> bool {
-        match verdict {
-            Verdict::Replaces(p) => self.supersedes.push((newer.rid, older.rid, newer.valid_from, p)),
-            Verdict::Contradicts(p) => self.contradicts.push((newer.rid, older.rid, p)),
-            Verdict::Supports(p) => self.supports.push((newer.rid, older.rid, p)),
-            Verdict::Unclear => {}
-        }
-        matches!(verdict, Verdict::Replaces(_))
-    }
-}
-
-/// What a newer memory means for an older one.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) enum Verdict {
-    Replaces(f32),
-    Contradicts(f32),
-    Supports(f32),
-    Unclear,
-}
-
-/// The pair in time order, newer first.
+/// The pair in time order, newer first. What is left of a list is written after news of the same moment, but was told before.
 pub(super) fn by_time<'a>(a: &'a Memory, b: &'a Memory) -> (&'a Memory, &'a Memory) {
-    let key = |m: &Memory| (m.valid_from, m.recorded_at, m.rid);
+    let key = |m: &Memory| (m.valid_from, m.created_by != shorten::ACTOR, m.recorded_at, m.rid);
     if key(a) >= key(b) {
         (a, b)
     } else {
@@ -126,7 +70,8 @@ pub(super) fn may_replace(newer: &Memory, older: &Memory) -> bool {
     newer.valid_to.is_none()
         && older.valid_to.is_none()
         && older.valid_from <= newer.valid_from
-        && (older.valid_from < newer.valid_from || older.recorded_at < newer.recorded_at)
+        && by_time(newer, older).0.rid == newer.rid
+        && (older.valid_from < newer.valid_from || older.recorded_at < newer.recorded_at || older.created_by == shorten::ACTOR)
         && newer.trust.may_supersede(older.trust)
         && newer.kind() != Kind::Event
         && older.kind() != Kind::Event
@@ -207,7 +152,14 @@ pub(super) fn verdict(r: &Relation, newer: &Memory, older: &Memory) -> Verdict {
 /// also one that is less sure than a memory that says the same as `m`. Stops at the first that neither
 /// closes nor says the same. Returns the memories that `m` disagrees with and that stay. `m` itself stays if
 /// it `holds` in spite of a later match.
-fn settle(m: &Memory, matches: Vec<Match>, said_by: &SaidBy, holds: impl Fn(&Match) -> bool, p: &mut ConsolidatePlan) -> Vec<Memory> {
+fn settle(
+    m: &Memory,
+    matches: Vec<Match>,
+    said_by: &SaidBy,
+    holds: impl Fn(&Match) -> bool,
+    curator: Option<&dyn MemoryCurator>,
+    p: &mut ConsolidatePlan,
+) -> Vec<Memory> {
     for found in matches {
         // News that was stored before `m` was compared may end `m`.
         if holds(&found) {
@@ -217,7 +169,7 @@ fn settle(m: &Memory, matches: Vec<Match>, said_by: &SaidBy, holds: impl Fn(&Mat
         let (newer, older) = by_time(m, &memory);
         let whole = verdict(&relation, newer, older);
         // What is ended only in part stays open, so `m` has more to be held against.
-        if p.record_part(newer, older, whole, said_by) {
+        if p.record_part(newer, older, whole, said_by, curator) {
             continue;
         }
         if !p.record(newer, older, whole) {
@@ -352,7 +304,7 @@ fn update(
             return agreed;
         }
         let over = Verdict::Replaces(sure);
-        if sure >= LIKELY && !p.record_part(m, &f.memory, over, said_by) {
+        if sure >= LIKELY && !p.record_part(m, &f.memory, over, said_by, Some(curator)) {
             p.record(m, &f.memory, over);
         }
         sure < LIKELY
@@ -374,22 +326,26 @@ struct Answers {
 
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator alone.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &HashSet<MemRid>, said_by: &SaidBy, p: &mut ConsolidatePlan) {
-    let handled = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid) || p.partial_supersedes.iter().any(|s| s.1 == n.rid);
     if p.supersedes.iter().any(|s| s.1 == m.rid) {
         return;
     }
     let older = near
         .iter()
-        .filter(|n| askable(m, n) && !said_by.repeats(m, n) && !handled(n) && !asked.contains(&n.rid))
+        .filter(|n| askable(m, n) && !said_by.repeats(m, n) && !p.settled(n) && !asked.contains(&n.rid))
         .collect();
     for (n, odds) in outdated(curator, m, older, said_by).into_iter().filter(|(_, odds)| *odds >= SURE) {
         p.contradicts.retain(|c| c.1 != n.rid);
         p.supports.retain(|c| c.1 != n.rid);
         let over = Verdict::Replaces(odds);
-        if !p.record_part(m, n, over, said_by) {
+        if !p.record_part(m, n, over, said_by, Some(curator)) {
             p.record(m, n, over);
         }
     }
+}
+
+/// Whether [`plan`] has something to compare memories with.
+pub(super) fn compares(engine: &Engine) -> bool {
+    engine.verifier().is_some_and(|v| v.ready()) || engine.curator().is_some_and(|c| c.ready())
 }
 
 /// Computes semantic neighbor comparisons and curator reconciliation **outside** any write
@@ -433,7 +389,8 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
 
         for (job, rid) in targets {
             let Some(m) = mem_map.get(&rid) else { continue };
-            if m.stage >= Stage::Consolidated || !eligible(m) {
+            // What is left of a list was compared when it was longer.
+            if m.stage >= Stage::Consolidated || !eligible(m) || m.created_by == shorten::ACTOR {
                 continue;
             }
             let near = match &finder {
@@ -468,6 +425,19 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         let mut p = ConsolidatePlan::default();
         let mut found = verifier.and_then(|v| matches(v.as_ref(), &m, &neighbors, &said_by));
         let all = in_full(engine, &m);
+        // For a saved fact the curator's model may have to be loaded, so the verifier has a look at the items before.
+        let first = verifier.filter(|_| !all);
+        if let Some(c) = listener.filter(|_| all || (saved(&m) && first.is_some())) {
+            let lists = neighbors.iter().filter(|n| askable(&m, n) && !said_by.differ(&m, n));
+            for (n, left, odds) in partial::over(c.as_ref(), first.map(|v| v.as_ref()), &m, lists) {
+                if !p.record_left(&m, n, odds, left) {
+                    p.record(&m, n, Verdict::Replaces(odds));
+                }
+            }
+            if let Some(found) = &mut found {
+                found.retain(|f| !p.settled(&f.memory));
+            }
+        }
         let mut asked = Answers::default();
         if let (Some(c), Some(found)) = (listener, &mut found) {
             if all || saved(&m) {
@@ -475,7 +445,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             }
         }
         let holds = |f: &Match| listener.is_some_and(|c| outlives(engine, c.as_ref(), &m, f, &said_by));
-        let suspects = found.map(|found| settle(&m, found, &said_by, holds, &mut p));
+        let suspects = found.map(|found| settle(&m, found, &said_by, holds, listener.map(|c| c.as_ref()), &mut p));
         // What a curator was told or heard is put to it as a whole. For a saved fact its model may have to be loaded.
         if let Some(c) = listener.filter(|_| all) {
             overtake(c.as_ref(), &m, &neighbors, &asked.settled, &said_by, &mut p);
@@ -490,7 +460,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                     None => curator_neighbors(&m, &neighbors),
                 }
                 .into_iter()
-                .filter(|n| !p.supersedes.iter().any(|s| s.1 == n.rid) && !p.partial_supersedes.iter().any(|s| s.1 == n.rid))
+                .filter(|n| !p.settled(n))
                 .collect();
                 if !close.is_empty() {
                     let named = |n: &Memory| ExistingMemoryView {
@@ -664,7 +634,10 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
         }
     }
     // The links above may have retired it.
-    let m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
+    let mut m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
+    if super::link::live(m.status) && retold::settle(txn, &m, ctx.now)? {
+        m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
+    }
     init_activation(txn, &m, ctx.now)?;
     jobs::advance(txn, &m, Stage::Consolidated, ctx.now)?;
     Ok((conflicts_flagged, supersessions))
@@ -689,6 +662,8 @@ pub(super) fn apply_links(
     let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len() + p.partial_supersedes.len());
     let mut conflicts = 0u64;
     for &(a, b, weight) in &p.contradicts {
+        // A list that was shortened since the plan was made goes on as what is left of it.
+        let (a, b) = (shorten::now_as(txn, a)?, shorten::now_as(txn, b)?);
         // One of the two may have been replaced since the plan was made; then they do not disagree.
         if txn.memories(&[a, b])?.iter().filter(|m| eligible(m) && m.valid_at(now)).count() < 2 {
             continue;
@@ -701,6 +676,7 @@ pub(super) fn apply_links(
     let mut supersessions = 0u64;
     let mut seen_partial: HashSet<(MemRid, MemRid)> = HashSet::new();
     for &(newer, older, close_at, weight) in &p.supersedes {
+        let older = shorten::now_as(txn, older)?;
         let rows = txn.memories(&[newer, older])?;
         let row = |rid| rows.iter().find(|m| m.rid == rid);
         let (Some(new), Some(old)) = (row(newer), row(older)) else {
@@ -742,6 +718,11 @@ pub(super) fn apply_links(
         }
     }
     for &(newer, older, weight) in &p.partial_supersedes {
+        if p.shortened.contains(&(newer, older)) && shorten::apply(txn, newer, older, weight, now)? {
+            supersessions += 1;
+            continue;
+        }
+        let older = shorten::now_as(txn, older)?;
         let rows = txn.memories(&[newer, older])?;
         let row = |rid| rows.iter().find(|m| m.rid == rid);
         let (Some(new), Some(old)) = (row(newer), row(older)) else {
@@ -766,7 +747,7 @@ pub(super) fn apply_links(
         }
         if p.merges.contains(&(a, b)) && restate::retire(txn, a, b, weight, applying, now)? {
             retired.insert(a);
-        } else {
+        } else if txn.memories(&[b])?.iter().all(|m| m.valid_at(now)) {
             links.push(link(a, LinkType::Supports, b, weight));
         }
     }

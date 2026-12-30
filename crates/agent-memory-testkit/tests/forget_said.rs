@@ -51,6 +51,10 @@ impl MemoryCurator for Reader {
         };
         Ok(Some(said.iter().map(one).collect()))
     }
+    fn outdated(&self, news: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
+        let odds = |text: &&str| if news.contains("Elm") && text.contains("Elm") { 0.97 } else { 0.0 };
+        Ok(Some(older.iter().map(odds).collect()))
+    }
 }
 
 fn about_school(text: &str) -> bool {
@@ -393,6 +397,20 @@ fn what_a_learned_memory_says_besides_is_kept() {
         assert_eq!(txn.evidence_of(&[after.rid]).unwrap().len(), 1);
         let space = txn.spaces().unwrap()[0].id;
         assert_eq!(txn.codes_of(space, &[after.rid]).unwrap().len(), 1, "it has a vector again");
+    }
+}
+
+#[test]
+fn what_was_left_of_a_learned_list_goes_with_it() {
+    const STOPS: &str = "The bus stops at Hill, Elm and Oak.";
+    for kind in KINDS {
+        let b = Bank::open(kind, false);
+        b.capture(&[("user", STOPS)]);
+        b.capture(&[("user", "We had a meeting, and Elm is no stop any more.")]);
+        assert_eq!(b.refs_of("The bus stops at Hill and Oak.").len(), 1, "{:?}", b.memories());
+        let saved = b.remember(STOPS);
+        let (_, _) = b.purge(vec![saved], false);
+        assert!(b.memories().iter().all(|m| !m.contains("Hill")), "{:?}", b.memories());
     }
 }
 

@@ -14,7 +14,7 @@ use crate::model::episode::EpisodeEvidenceScope;
 use crate::model::graph::{Direction, LinkType};
 use crate::model::memory::{MemRid, Memory};
 use crate::model::query::{MemoryFilter, MemoryQuery, Standing, TimeSel};
-use crate::pipeline::listen;
+use crate::pipeline::{listen, shorten};
 use crate::read::lexical::query_terms;
 use crate::read::privacy::Privacy;
 use crate::read::said_by::SaidBy;
@@ -168,6 +168,14 @@ fn over<'a>(
     let mut newer: HashMap<MemRid, Memory> = HashMap::new();
     for (_, _, _, old) in &ended {
         if let Entry::Vacant(by) = newer.entry(*old) {
+            // What is left of a list says most about it.
+            if let Some(m) = txn.memories(&[*old])?.pop() {
+                let left = shorten::latest(txn, m)?;
+                if left.rid != *old && filter.admits(&left) {
+                    by.insert(left);
+                    continue;
+                }
+            }
             let mut q = MemoryQuery::new(filter.clone());
             q.standing = Some(Standing::Replaces(*old));
             q.limit = 1;
