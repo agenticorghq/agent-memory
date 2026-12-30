@@ -37,6 +37,11 @@ use crate::storage::{AgentId, JobKind, JobOutcome, Lease, Millis};
 
 /// Jobs claimed per round.
 pub const CLAIM_BATCH: u32 = 32;
+/// `consolidate` jobs claimed per round once no other job is ready: each runs models, and a new write waits
+/// for the round in flight.
+const CONSOLIDATE_BATCH: u32 = 4;
+/// The stages a memory passes before it is found by its meaning and its subjects.
+pub(crate) const INDEX_KINDS: [JobKind; 3] = [JobKind::Encode, JobKind::Appraise, JobKind::Link];
 /// In-process lease (ingestion §5).
 pub const LEASE_MS: i64 = 60_000;
 /// The worker id of the in-process pipeline.
@@ -108,7 +113,9 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
 }
 
 /// One round for an agent: indexes up to [`LEX_BATCH`] queued memories, then claims up to
-/// [`CLAIM_BATCH`] ready jobs and applies them. Returns how many jobs were claimed plus memories
+/// [`CLAIM_BATCH`] ready jobs and applies them. While another job is ready, a round takes only one
+/// `consolidate` job beside them: a run of writes is findable before most of it is compared, and writes that
+/// never stop cannot keep outdated memories open. Returns how many jobs were claimed plus memories
 /// indexed (0: nothing was ready). The worker pool calls this once per turn of an
 /// agent, so a busy agent yields to the others between rounds (ingestion §3.5).
 ///
@@ -160,7 +167,11 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
         engine
             .lanes
             .submit(agent, store.clone(), Priority::Pipeline, move |txn| {
-                Ok(txn.claim(WORKER, &kinds, now, LEASE_MS, CLAIM_BATCH)?)
+                let first: Vec<JobKind> = kinds.iter().copied().filter(|k| *k != JobKind::Consolidate).collect();
+                let mut leases = txn.claim(WORKER, &first, now, LEASE_MS, CLAIM_BATCH)?;
+                let turns = if leases.is_empty() { CONSOLIDATE_BATCH } else { 1 };
+                leases.extend(txn.claim(WORKER, &[JobKind::Consolidate], now, LEASE_MS, turns)?);
+                Ok(leases)
             })?
             .0
     } else {

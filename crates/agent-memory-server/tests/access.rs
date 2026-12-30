@@ -55,7 +55,12 @@ fn a_cached_token_renews_once_after_expiry_and_a_retry_repeats_the_idempotency_k
     }
     let again = w.cli(&["remember", "Renewal test: the first write", "--idempotency-key", "key-1"]);
     assert_eq!(again.code, 0, "{}", again.all());
-    assert_eq!(again.out, first.out, "the stored response of the first call comes back");
+    // The first line is the stored result. An `indexing:` line after it says how things stand now.
+    assert_eq!(
+        again.out.lines().next(),
+        first.out.lines().next(),
+        "the stored response of the first call comes back"
+    );
     assert!(auth.tokens(None).len() > issued, "one renewal");
     assert_eq!(total(&w.env), "1", "no duplicate write");
     // Expiry on the server's clock: a token is valid while now < expires_at.
