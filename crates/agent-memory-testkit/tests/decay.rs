@@ -275,7 +275,7 @@ fn a_vector_search_leaves_cold_memories_out_unless_it_is_deep() {
     });
 }
 
-/// What was told once and not used for months is still what memory knows (AM-ADR-171). The question shares no word
+/// What was told once and not used for months is still what memory knows (AM-ADR-172). The question shares no word
 /// with the memory, so only the search by meaning can find it.
 #[test]
 fn a_recall_finds_a_cold_memory_by_meaning() {

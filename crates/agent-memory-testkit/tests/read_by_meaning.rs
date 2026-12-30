@@ -1,4 +1,4 @@
-//! The answer check reads the best six memories, and always the two that are closest to the question by meaning (AM-ADR-172).
+//! The answer check reads the best six memories, and always the two that are closest to the question by meaning (AM-ADR-173).
 #![forbid(unsafe_code)]
 
 use std::sync::{Arc, Mutex};

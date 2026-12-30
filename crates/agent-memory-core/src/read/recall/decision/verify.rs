@@ -270,8 +270,8 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
-/// The memories that the verifier reads: the best ones, and always those closest to the question by meaning, up to a third
-/// (AM-ADR-172). Shared words and recent use count in the ranking, too, and can put the one that answers just behind.
+/// The memories that the verifier reads: the best ones, and always those closest to the question by meaning, up to a third$
+/// (AM-ADR-173). Shared words and recent use count in the ranking, too, and can put the one that answers just behind.
 pub(super) fn candidates<'m>(ranked: &[&'m Memory], v_hits: &[(MemRid, f64)], top: usize) -> Vec<&'m Memory> {
     let top = top.clamp(2, 16);
     let places = v_hits.iter().filter_map(|(rid, _)| ranked.iter().position(|m| m.rid == *rid));

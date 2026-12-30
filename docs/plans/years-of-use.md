@@ -122,6 +122,8 @@ The first is [built since](v2.2-the-newest-holds.md), with other words, which al
 
 Next in line: a fact that is told again counts from that day, and ends what was told in between. The rest is finding.
 
+**Finding is built, too** ([causes, numbers](v2.2-unused-memories.md)): most of what stood behind another memory was not searched by meaning any more, since it hadn't been used for months. A first recall now has what memory holds for 15 of these 20 questions, from 3.
+
 ### What was wrong in the test
 
 - **"Ines doesn't work on Fridays"** was used as a change of the day off, but it doesn't say that another day is over. It now says "The day off of Ines is Friday". Seven of the 97 lost answers about one fact, and up to four of the harder ones, had such a sentence, so they are partly the test's fault.

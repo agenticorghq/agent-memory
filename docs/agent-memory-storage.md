@@ -545,7 +545,7 @@ pub struct MemoryFilter {
     pub own_trajectory: Option<TrajectoryId>,
     pub authorities: AuthoritySet,
     pub min_trust: Option<Trust>,
-    pub tiers: TierSet,                 // default all; the search by meaning reads the cold ones, too (AM-ADR-171)
+    pub tiers: TierSet,                 // default all; the search by meaning reads the cold ones, too (AM-ADR-172)
     pub include_personal: bool,         // the agent and the admin may; false for derived uses (identity evidence)
     pub source: Option<SourceRid>,      // "which memories came from this source"
 }
@@ -1505,7 +1505,7 @@ Notes:
 - `memory_fts` covers every non-retired memory including superseded ones (they stay `active` with a
   past `valid_to`), so lexical as-of queries work. Current-time filtering happens in the join with
   `memories` before `LIMIT`.
-- The vector index holds the current memories of the active space, cold ones too (AM-ADR-171). Memories leave it on
+- The vector index holds the current memories of the active space, cold ones too (AM-ADR-172). Memories leave it on
   supersede, retire and delete; time-bounded memories
   whose `valid_to` passes are removed by the hourly purge and, until then, filtered after KNN with
   oversampling.
@@ -1848,7 +1848,7 @@ admin only) with no latency budget.
 | H29 | Events since a sequence | `memory_events` PK `seq` | btree PK | page |
 | H30 | Links of memories | `links` PK `(from_rid, type, to_rid)`, `links_in (to_rid, type)` | btree | ≤ 8 per memory |
 | H31 | Idempotent replay | `ops_idem (caller, idempotency_key)` | unique btree | 1 |
-| H32 | Vector search over all tiers: what Recall, the curator's context and the search for neighbours do (AM-ADR-171) | The same resident code index including cold entries + rerank by `memory_vectors` primary key | binary scan of the agent's cold rows / HNSW without `WHERE hot` | 32k |
+| H32 | Vector search over all tiers: what Recall, the curator's context and the search for neighbours do (AM-ADR-172) | The same resident code index including cold entries + rerank by `memory_vectors` primary key | binary scan of the agent's cold rows / HNSW without `WHERE hot` | 32k |
 
 ### 10.1 Complexity and budgets per agent
 
@@ -2086,7 +2086,7 @@ and the codes in a table of their own.**
   the `memory_vectors.rid` (8 B) and a tier and status byte per entry: about 57 B per memory with a
   vector, so **about 57 MB for a 1M-memory agent** (48 MB of it codes, plus 1.5 KB for the centre)
   and about 0.6 MB for a 10k-memory agent. Cold entries stay in the index, flagged. Recall searches
-  them, too (H32, AM-ADR-171).
+  them, too (H32, AM-ADR-172).
 - **Built on open, lazily, from its own table**: on the store's first vector query the index is
   read as one sequential range of `memory_codes` (the active space's codes and flags, about 60 B per
   memory: about 60 MB at 1M). The codes used to share rows with the 1.5 KB f32 vectors, so a build

@@ -356,7 +356,7 @@ without the embedding. **Round 18 replaces the 110 and 130 ms rows by the deadli
 waits for the lexical and graph generators (≤ 80 ms) and leaves out a vector branch that is still
 running, so full `recall` at 1M is ≤ 100 ms p95 for any query length, about 110 ms end to end. The
 99 ms end-to-end target holds at 1M only once lexical + graph fit the 76 ms cut-off (an open owner
-item). Cold memories are searched within these budgets (AM-ADR-171). The embedding budgets come from spike S-2, measured on a shared
+item). Cold memories are searched within these budgets (AM-ADR-172). The embedding budgets come from spike S-2, measured on a shared
 4-vCPU VM where `candle` ran its AVX2 kernels; they are expected to hold on an AVX2 laptop (an
 estimate) and are unmeasured on Apple Silicon (an implementation-plan check).
 

@@ -1,7 +1,7 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 79](#round-79-2026-12-30-the-year-of-a-day-and-no-hint-of-a-forgotten-person) (the days of a recall all have their year or none, and a forgotten person leaves no hint), comes first. Rounds [78](#round-78-2026-12-30-which-memory-holds-when-two-answer) (which memory holds, when two answer), [77](#round-77-2026-12-30-how-to-ask-again-when-nothing-answers) (when nothing answers, the text says how to ask again), [76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+[round 82](#round-82-2026-12-30-what-wasnt-used-for-months-is-still-known) (every recall searches all memories by meaning, and the answer check always reads the two closest), comes first. Rounds [81](#round-81-2026-12-30-the-same-words-in-another-order) (the same words in another order are not the same), [80](#round-80-2026-12-30-a-permanent-delete-says-what-it-leaves) (a permanent delete says what it leaves), [79](#round-79-2026-12-30-the-year-of-a-day-and-no-hint-of-a-forgotten-person) (the days of a recall all have their year or none, and a forgotten person leaves no hint), [78](#round-78-2026-12-30-which-memory-holds-when-two-answer) (which memory holds, when two answer), [77](#round-77-2026-12-30-how-to-ask-again-when-nothing-answers) (when nothing answers, the text says how to ask again), [76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
 an agent finds its own fixes again) are next. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
@@ -151,6 +151,17 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 82 (2026-12-30): what wasn't used for months is still known
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-172 | **Every Recall searches all memories by meaning, those that weren't used for months, too.** (Ends the exception of H32 that kept `cold` memories out of that search unless `deep` or, since AM-ADR-160, `as_of` was given.) A fact that is told once is cold after 100 days or more, and after three years 3,900 of 5,094 current memories are. Only shared words found them, and that was the cause of 10 of the 20 questions whose answer a recall missed in the [test over years with real agents](plans/years-of-use.md#where-the-lost-answers-were-lost). How cold a memory is still counts in the ranking. The code index held them before already and skipped them one by one, so neither the time nor the memory use changes, also with a million memories of which 77 % are cold. `deep` stays in the protocol and changes nothing |
+| AM-ADR-173 | **Of the six memories that the answer check reads, two are always the closest to the question by meaning** (among the first 24 of the ranking, `verify::candidates`). They replace the last of the six, so no more is read. The ranking also counts shared words and recent use, which puts a memory that answers at place 7 or 8. Round 73 had tried and rejected this, with as many new wrong answers as right ones, when the cold memories were not in that search. With them, in a second simulated life that was asked only after the limits were written, the right value is there for 371 of 386 known facts after three years instead of 358 (367 with AM-ADR-172 alone) |
+
+A small model with the real tools has 83 and 82 of 90 known facts right on which the two versions differ, from 76 and 64, reads 1,006 instead of 1,769 tokens for each, and makes nothing up. In return an old value that was never ended comes back beside the right one more often (129 instead of 110 of 386), which misled that model in none of 35 cases, and 30 instead of 27 of 60 questions that nobody ever answered get something ([causes, limits, numbers](plans/v2.2-unused-memories.md)).
+
+Rejected: the cold memories only when the first search finds no answer. It would search twice for each question that memory can't answer, and there is no time to win. More memories read by the answer check: [measured before](plans/v2.2-preferences.md), it answers more questions that memory can't answer.
 
 ## Round 81 (2026-12-30): the same words in another order
 
