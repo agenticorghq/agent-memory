@@ -10,7 +10,8 @@
   calls <run>              counts what was called, and the tokens
 
 <server> is an agent-memoryd built with `--features agent-memoryd/embed`. <stores> are kept stores of `agent-memory-bench beam|memora`, and <name> how they are
-called: `100K-{}`, or `weekly-{}`. Needs RA_WORK and the AGENT_MEMORY_*_DIR of the models. Listens on this machine only.
+called: `100K-{}`, or `weekly-{}`. With RA_KEEP=1 what the calls gave is kept in texts.jsonl, and RA_STRIP is a
+regular expression for what agents shall not see. Needs RA_WORK and the AGENT_MEMORY_*_DIR of the models. Listens on this machine only.
 """
 import collections
 import fcntl
@@ -129,10 +130,16 @@ def call(run, task, tool, args, page="1"):
     store, _, session = start(run, task)
     said = rpc(run, store, "tools/call", {"name": tool, "arguments": json.loads(args)}, session)[0]
     text, page = "\n".join(c.get("text", "") for c in said.get("result", {}).get("content", [])) or json.dumps(said.get("error")), int(page)
+    if strip := os.environ.get("RA_STRIP"):
+        text = re.sub(strip, "", text, flags=re.M)
     if page == 1:
         with open(WORK / "live" / run / "calls.jsonl", "a") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             f.write(json.dumps([task, tool, json.loads(args), len(text) // 4]) + "\n")
+        if os.environ.get("RA_KEEP"):
+            with open(WORK / "live" / run / "texts.jsonl", "a") as f:
+                fcntl.flock(f, fcntl.LOCK_EX)
+                f.write(json.dumps([task, tool, json.loads(args), text]) + "\n")
     print(text[(page - 1) * PAGE:page * PAGE])
     if (pages := -(-len(text) // PAGE)) > 1:
         print(f"[page {page} of {pages}: put the number of the page behind the JSON for the next]")

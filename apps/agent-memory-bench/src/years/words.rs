@@ -260,7 +260,7 @@ pub const SLOTS: &[Slot] = &[
         of: Of::Person,
         kind: "fact",
         values: Values::List(WEEKDAYS),
-        told: &["{s} is off every {v}.", "{s} doesn't work on {v}s."],
+        told: &["{s} is off every {v}.", "The day off of {s} is {v}."],
         changed: &["{s}'s day off is now {v}.", "{s} moved the day off from {o} to {v}."],
         ended: "{s} works full time now and has no day off any more.",
         asked: &["Which day is {s} off?", "What is {s}'s day off?"],
