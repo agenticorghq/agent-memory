@@ -11,7 +11,9 @@ use super::scope::Scoped;
 use super::{AbstainReason, Proof};
 
 mod again;
+mod earlier;
 mod fallback;
+mod wording;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
     feedback,
@@ -23,11 +25,13 @@ use crate::read::{
         episodes::{Snippet, Speakers},
         trace::{Operator, ReviewResult},
     },
-    said_by::SaidBy,
+    setting::one_exchange,
 };
 use crate::storage::*;
 use crate::text::fts;
 use fallback::{label_match, offline_fallback, semantic_label};
+pub(in crate::read::recall) use wording::Clock;
+use wording::{format_memory, format_snippet};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
@@ -78,52 +82,6 @@ fn fused_support(p1: f32, p2: f32) -> f32 {
     (1.0 / (1.0 + (-logit).exp())) as f32
 }
 
-/// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
-pub(super) fn iso_date(ms: i64) -> String {
-    let days = ms.div_euclid(86_400_000);
-    // Howard Hinnant's civil-from-days algorithm (Gregorian proleptic calendar).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = (yoe as i64) + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-fn format_memory(m: &Memory, clock: i64, said_by: &SaidBy) -> String {
-    let text = spoken(said_by.name(m.rid), &m.text);
-    if m.kind() == Kind::Event {
-        let days_ago = clock.div_euclid(86_400_000) - m.valid_from.div_euclid(86_400_000);
-        let rel = match days_ago {
-            0 => "today".to_string(),
-            1 => "yesterday".to_string(),
-            -1 => "tomorrow".to_string(),
-            d if d > 1 => format!("{d} days ago"),
-            d => format!("in {} days", -d),
-        };
-        format!("[Event {} ({}) | Today {}] {}", rel, iso_date(m.valid_from), iso_date(clock), text)
-    } else {
-        text
-    }
-}
-
-fn format_snippet(s: &Snippet) -> String {
-    spoken(s.author_name.as_deref(), &s.text)
-}
-
-/// Words with who said them, as the verifier reads both memories and messages.
-fn spoken(speaker: Option<&str>, text: &str) -> String {
-    match speaker {
-        Some(name) => format!("[Speaker: {name}] {text}"),
-        None => text.to_string(),
-    }
-}
-
 fn content_terms(text: &str) -> HashSet<String> {
     fts::unicode61(text)
         .into_iter()
@@ -154,7 +112,7 @@ pub(super) fn max_wait(deadline: Option<Instant>) -> Duration {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run(
     plan: Plan<'_>,
-    clock: i64,
+    clock: Clock,
     scoped: &Scoped<'_>,
     v_hits: &[(MemRid, f64)],
     snippets: &[Snippet],
@@ -263,8 +221,8 @@ fn grounds(score: &VerifierScores) -> bool {
 /// and B?", the earlier one first. Each pair of events goes to the verifier as one text.
 fn compare<'m>(
     query: &str,
-    clock: i64,
-    said_by: &SaidBy,
+    clock: Clock,
+    scoped: &Scoped<'_>,
     candidates: &[&'m Memory],
     verifier: &dyn Verifier,
     max_wait: Duration,
@@ -284,7 +242,7 @@ fn compare<'m>(
     }
     let texts: Vec<String> = both
         .iter()
-        .map(|(a, b)| format!("{} {}", format_memory(a, clock, said_by), format_memory(b, clock, said_by)))
+        .map(|(a, b)| format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)))
         .collect();
     let pairs: Vec<(&str, &str)> = texts.iter().map(|text| (query, text.as_str())).collect();
     let scores = ask(verifier, &pairs, max_wait)?;
@@ -296,10 +254,15 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
+/// The memories that the verifier reads.
+pub(super) fn candidates<'m>(ranked: &[&'m Memory], top: usize) -> Vec<&'m Memory> {
+    ranked.iter().copied().take(top.clamp(2, 16)).collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
-    clock: i64,
+    clock: Clock,
     scoped: &Scoped<'_>,
     snippets: &[Snippet],
     speakers: &Speakers,
@@ -313,9 +276,9 @@ fn neural_verify(
     proof: &mut Proof,
 ) -> Result<Choice, &'static str> {
     let wait = max_wait(deadline);
+    let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
-    let max_mems = verifier_top.clamp(2, 16);
-    let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
+    let mem_cands = candidates(&scoped.eligible, verifier_top);
     let snip_cands: Vec<(usize, &Snippet)> = snippets
         .iter()
         .enumerate()
@@ -347,20 +310,16 @@ fn neural_verify(
 
     let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len());
     for m in &mem_cands {
-        formatted.push(format_memory(m, clock, &scoped.said_by));
+        formatted.push(format_memory(m, clock, scoped));
     }
     for &(_, s) in &snip_cands {
-        formatted.push(format_snippet(s));
+        formatted.push(format_snippet(s, clock));
     }
     for &(a, b) in &hop_pairs {
-        formatted.push(format!(
-            "{} {}",
-            format_memory(a, clock, &scoped.said_by),
-            format_memory(b, clock, &scoped.said_by)
-        ));
+        formatted.push(format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)));
     }
 
-    let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
+    let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (asked.as_str(), text.as_str())).collect();
     proof.review.considered = pairs.len();
     // The batch rarely fills every thread, so what a marked query asks for is read along with it.
     let settles = plan.open && verifier.reads_intent();
@@ -380,7 +339,7 @@ fn neural_verify(
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison => compare(plan.query, clock, &scoped.said_by, &mem_cands, verifier, wait).unwrap_or(None),
+        Intent::Comparison => compare(&asked, clock, scoped, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
     // Who turned on the second-stage adapter below gets that one instead.
@@ -508,10 +467,10 @@ fn neural_verify(
                 } else {
                     let mut s2_pairs: Vec<(&str, &str)> = Vec::with_capacity(total_check);
                     for (ord, _, _) in &mem_check {
-                        s2_pairs.push((plan.query, formatted[*ord].as_str()));
+                        s2_pairs.push((asked.as_str(), formatted[*ord].as_str()));
                     }
                     for (ord, _, _, _) in &snip_check {
-                        s2_pairs.push((plan.query, formatted[snip_start + *ord].as_str()));
+                        s2_pairs.push((asked.as_str(), formatted[snip_start + *ord].as_str()));
                     }
                     match s2.check_within(&s2_pairs, max_wait(deadline)) {
                         Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
@@ -536,8 +495,10 @@ fn neural_verify(
                     if mem_check.is_empty() {
                         supported_mems = finalize_mems(mem_auto, Vec::new(), &[]);
                     } else {
-                        let s2_pairs: Vec<(&str, &str)> =
-                            mem_check.iter().map(|(ord, _, _)| (plan.query, formatted[*ord].as_str())).collect();
+                        let s2_pairs: Vec<(&str, &str)> = mem_check
+                            .iter()
+                            .map(|(ord, _, _)| (asked.as_str(), formatted[*ord].as_str()))
+                            .collect();
                         match s2.check_within(&s2_pairs, max_wait(deadline)) {
                             Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
                                 supported_mems = finalize_mems(mem_auto, mem_check, &probs);
@@ -567,7 +528,7 @@ fn neural_verify(
                         } else {
                             let s2_pairs: Vec<(&str, &str)> = snip_check
                                 .iter()
-                                .map(|(ord, _, _, _)| (plan.query, formatted[snip_start + *ord].as_str()))
+                                .map(|(ord, _, _, _)| (asked.as_str(), formatted[snip_start + *ord].as_str()))
                                 .collect();
                             match s2.check_within(&s2_pairs, max_wait(deadline)) {
                                 Ok(Some(probs)) if probs.len() == s2_pairs.len() && probs.iter().all(|p| p.is_finite()) => {
@@ -619,6 +580,13 @@ fn neural_verify(
     // Nothing directly supported: surface qualified context only if strongly conversational,
     // otherwise cleanly abstain (preserving 0 unsupported returns).
     if supported_mems.is_empty() && supported_snips.is_empty() {
+        let changed = earlier::answers(&asked, clock, scoped, &mem_cands, verifier, second_stage_budget_ms, deadline);
+        if let Some(m) = changed {
+            *operator = Operator::Time;
+            proof.review.result = ReviewResult::Assertion;
+            proof.replaced = scoped.replaced.get(&m.rid).map(|text| (m.rid, text.clone()));
+            return found(Decision::selected(vec![m.rid], vec![]));
+        }
         if !context_mems.is_empty() {
             context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
             *operator = Operator::Context;
@@ -719,7 +687,8 @@ fn neural_verify(
         let distinct_day_events = a.kind() == Kind::Event && b.kind() == Kind::Event && a.valid_from != b.valid_from;
         let same_triple_slot = a.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate))
             == b.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate));
-        if a.rid != b.rid && !distinct_day_events && same_triple_slot {
+        let one_exchange = one_exchange(&scoped.settings, a.rid, b.rid);
+        if a.rid != b.rid && !distinct_day_events && same_triple_slot && !one_exchange {
             let pair_scores = verifier
                 .verify_within(&[(&a.text, &b.text), (&b.text, &a.text)], wait)
                 .ok()
@@ -773,12 +742,6 @@ fn neural_verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn iso_date_formats_known_epochs() {
-        assert_eq!(iso_date(0), "1970-01-01");
-        assert_eq!(iso_date(1_735_689_600_000), "2025-01-01");
-    }
 
     #[test]
     fn fused_support_matches_open_w050_log_odds_symmetry() {

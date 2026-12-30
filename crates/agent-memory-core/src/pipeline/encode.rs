@@ -22,7 +22,9 @@ use crate::error::ApiError;
 use crate::model::enums::Stage;
 use crate::ports::{EmbedderState, EmbeddingSpaceSpec, Purpose};
 use crate::read::lexical::{LexConfig, SnapshotSearch};
+use crate::read::privacy::Privacy;
 use crate::read::said_by::SaidBy;
+use crate::read::setting::settings;
 use crate::storage::*;
 
 use super::{jobs, StageCtx};
@@ -31,7 +33,8 @@ use super::{jobs, StageCtx};
 pub struct Plan {
     pub row_version: u64,
     pub vector: Option<Vec<f32>>,
-    /// The aside key's vector (`aside_text`, recall §3.1): a gist of two sentences or more.
+    /// The aside key's vector: what the assistant said with what it was about, or else a gist of two sentences or
+    /// more without its first one (`aside_text`, recall §3.1).
     pub aside: Option<Vec<f32>>,
     /// `1 − max similarity` to the current memories, `None` when there was nothing to compare.
     pub novelty: Option<f32>,
@@ -113,10 +116,17 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
     if wanted.is_empty() {
         return Ok(HashMap::new());
     }
-    let (rows, said_by) = {
+    let (rows, said_by, settings) = {
         let snap = store.read()?;
         let rids: Vec<MemRid> = wanted.iter().map(|w| w.1).collect();
-        (snap.memories(&rids)?, SaidBy::load(snap.as_ref(), &rids)?)
+        let rows = snap.memories(&rids)?;
+        let scope = EpisodeEvidenceScope {
+            effective_at: Millis::MAX,
+            knowledge_revision: snap.knowledge_revision()?,
+            include_untrusted: false,
+        };
+        let settings = settings(snap.as_ref(), &rows.iter().collect::<Vec<_>>(), scope, &Privacy::default())?;
+        (rows, SaidBy::load(snap.as_ref(), &rids)?, settings)
     };
     let by_rid: HashMap<MemRid, &Memory> = rows.iter().map(|m| (m.rid, m)).collect();
     let mut vectors: HashMap<MemRid, Vec<f32>> = HashMap::new();
@@ -125,7 +135,11 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
         // The gists, then the aside keys (flagged), embedded in the same batches.
         let aside: Vec<(MemRid, String)> = if engine.cfg.aside_keys {
             rows.iter()
-                .filter_map(|m| crate::model::vectors::aside_text(&m.text).map(|t| (m.rid, t)))
+                .filter_map(|m| {
+                    let around = settings.get(&m.rid).and_then(|s| s.around(&m.text));
+                    let text = around.or_else(|| crate::model::vectors::aside_text(&m.text))?;
+                    Some((m.rid, text))
+                })
                 .collect()
         } else {
             vec![]
