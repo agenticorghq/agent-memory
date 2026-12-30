@@ -67,6 +67,7 @@ def up(run):
                 ["[recall]\nverify_on_read = true\n"]
                 + [f'{key} = "{os.environ[var]}"\n' for key, var in (("verifier_model_dir", "AGENT_MEMORY_VERIFIER_DIR"), ("deep_verifier_model_dir", "AGENT_MEMORY_DEEP_VERIFIER_DIR"))]))
             subprocess.run([live["server"], "init", "--listen", "127.0.0.1:0", "--socket", home / "run/s.sock"], env=env, check=True, capture_output=True)
+        (home / "run/s.sock").unlink(missing_ok=True)
         with open(home / "log", "w") as log:
             p = subprocess.Popen([live["server"], "serve", "--socket", home / "run/s.sock", "--listen", "off", "--mcp-http-listen", f"127.0.0.1:{s['port']}", "--mcp-http-no-tls",
                                   "--download", "manual", "--model-dir", os.environ["AGENT_MEMORY_MODEL_DIR"]], env=env, stdout=log, stderr=log, start_new_session=True)
@@ -77,6 +78,7 @@ def up(run):
             time.sleep(0.1)
         time.sleep(0.2)  # a server whose port is taken ends just after it has made the socket
         if p.poll() is not None or not (home / "run/s.sock").exists():
+            p.terminate()
             sys.exit(f"{name} did not start: {home / 'log'}. `down {run}` stops the others")
         if not (home / "key").exists():
             said = subprocess.run([live["server"], "mcp-key", "create", "agt_years"], env=env, check=True, capture_output=True, text=True).stdout
