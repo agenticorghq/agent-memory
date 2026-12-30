@@ -220,6 +220,46 @@ def judged(path: Path, times: int, rng: random.Random):
     return out
 
 
+def leave_out(parts, listed: Path):
+    """Without the pairs that say the same as a listed line (`file:line` in `answerability/`, from `overlap.py --drop`), whatever names they have. Lines
+    aren't deleted from the files, since others point to them by their position. Gives how many pairs went from each part."""
+    texts, where = set(), {}
+    for place in listed.read_text().split():
+        name, number = place.rsplit(":", 1)
+        where.setdefault(name, []).append(int(number) - 1)
+    for name, numbers in where.items():
+        lines = (task.HERE / name).read_text().split("\n")
+        for line in (lines[i] for i in numbers):
+            strings = re.findall(r'"((?:[^"\\]|\\.)*)"', line) if name.endswith("jsonl") else re.split(r" \| |; | =>>? ", line)
+            texts |= {re.sub(r"^[-?!=+] | @[\d,]+$", "", json.loads(f'"{t}"') if name.endswith("jsonl") else t).strip() for t in strings}
+    if (CACHE / "people.jsonl").exists():  # The same in other languages.
+        for case in map(json.loads, (CACHE / "people.jsonl").read_text().splitlines()):
+            said = {lang: case[lang]["notes"] + case[lang]["yes"] + [q for q, _ in case[lang]["no"]] for lang in case if lang not in ("p", "times")}
+            texts |= {other[i] for i, text in enumerate(said["en"]) if text in texts for other in said.values()}
+    starts, bare = {}, lambda word: word.strip(".,;:?!¿¡\"'()“”")
+    for text in texts:
+        if len(text.split()) < 4:
+            continue
+        fixed = [part.strip(" .?¿!") for part in re.split(r"\{\w\}|[<>]", text.lower())]
+        longest = [bare(w) for w in max(fixed, key=len).split()]
+        longest = longest[0 if fixed[0] and longest[0] == bare(fixed[0].split()[0]) else 1 :]  # after a gap the first word may be the end of one
+        if sum(len(part.split()) for part in fixed) >= 4 and len(longest) >= 3:
+            starts.setdefault(tuple(longest[:3]), []).append(re.compile(".{0,40}?".join(re.escape(part) for part in fixed if part)))
+
+    def close(text):
+        text = text.lower()
+        words = [bare(w) for w in text.split()]
+        return any(rx.search(text) for i in range(len(words) - 2) for rx in starts.get(tuple(words[i : i + 3]), ()))
+
+    known, lost = {}, {}
+    for name, rows in parts.items():
+        for text in {t for q, text, _ in rows for t in (q, text)} - known.keys():
+            known[text] = close(text)
+        parts[name] = [r for r in rows if not known[r[0]] and not known[r[1]]]
+        lost[name] = len(rows) - len(parts[name])
+    return lost
+
+
 def documents(path: Path, count: int, rng: random.Random):
     """Long questions that people wrote about documents (`documents.py`): with the sentences that answer them, with these without the answer, and with
     others of the document, also some that have no word of the question. Otherwise the shared words alone would tell the answered ones."""
@@ -627,6 +667,7 @@ def main():
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
     ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
     ap.add_argument("--judged", type=Path, help="notes and questions with the verdicts of a larger model")
+    ap.add_argument("--without", type=Path, help="a list of lines (`file:line`) that say the same as a sealed set")
     ap.add_argument("--documents", type=Path, help="long questions about documents, from `documents.py`")
     ap.add_argument("--long", type=int, default=30000, help="how many of these questions to use")
     ap.add_argument("--times", type=int, default=6, help="times each of these is used")
@@ -701,6 +742,8 @@ def main():
         parts["judged"] = judged(args.judged, args.times, rng)
         likely = sum(r[2] >= CHANCE + 500 for r in parts["judged"])
         print(f"  judged: {len(parts['judged'])} pairs, {likely} answered")
+    if args.without:
+        print("  left out:", leave_out(parts, args.without))
     for k, part in parts.items():
         print(f"  {k}: {len(part)} pairs, " + ", ".join(f"{sum(r[2] == c for r in part)} {name}" for c, name in ((1, "answered"), (0, "open"), (OWN, "as before"))), flush=True)
     rows = [r for part in parts.values() for r in part]
