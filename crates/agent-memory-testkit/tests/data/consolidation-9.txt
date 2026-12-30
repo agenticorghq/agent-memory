@@ -1,0 +1,49 @@
+# The same words can say something else: "Olaf coaches Birgit", "Birgit coaches Olaf". And what is told twice is one fact. For
+# `consolidation_quality.rs`; format as in `consolidation.txt`. Never used for training. Written after a review had found that a
+# version in training took two sentences with the same words for the same statement, and before the next one was trained to the end.
+# `held10` is only scored.
+
+
+@ dev10 a rowing club
+- Olaf coaches Birgit.
+- Birgit coaches Olaf.
+- Tamsin borrowed the oars of Joost.
+- Joost borrowed the oars of Tamsin.
+- Birgit cooks for Tamsin on race days.
+- Tamsin cooks for Birgit on race days.
+- Joost taught Olaf to steer.
+- Olaf taught Joost to steer.
+- Tamsin congratulated Olaf after the regatta.
+- Olaf congratulated Tamsin after the regatta.
+! Joost rows in front of Tamsin in the double. | Tamsin rows in front of Joost in the double.
+! Birgit was elected ahead of Olaf. | Olaf was elected ahead of Birgit.
+! The long boat hangs over the short boat. | The short boat hangs over the long boat.
+! The north jetty is for members and the south jetty for guests. | The south jetty is for members and the north jetty for guests.
+> Oil the hinges before you oil the locks. | From now on, oil the locks before you oil the hinges.
+> Store the sails in the loft and the ropes in the shed. | New rule: Store the ropes in the loft and the sails in the shed.
+~ The boathouse roof was mended in October. | For the club diary: The boathouse roof was mended in October.
+~ Tamsin is left-handed. | Something to keep in mind: Tamsin is left-handed.
+~ On regatta days the gate stays open. | The gate stays open on regatta days.
+~ Every spring the club paints the hulls. | The club paints the hulls every spring.
+
+@ held10 an amateur theatre
+- Ngozi prompts Willem in the first act.
+- Willem prompts Ngozi in the first act.
+- Pia sews costumes for Anselm.
+- Anselm sews costumes for Pia.
+- Willem thanked Pia in the speech.
+- Pia thanked Willem in the speech.
+- Anselm photographs Ngozi for the poster.
+- Ngozi photographs Anselm for the poster.
+- Pia picks up Ngozi after rehearsals.
+- Ngozi picks up Pia after rehearsals.
+! Anselm plays the father of Willem. | Willem plays the father of Anselm.
+! Pia comes on stage right after Ngozi. | Ngozi comes on stage right after Pia.
+! The velvet curtain hangs behind the linen curtain. | The linen curtain hangs behind the velvet curtain.
+! The comedy sold more tickets than the tragedy. | The tragedy sold more tickets than the comedy.
+> Dim the side lights before the front lights. | From now on, dim the front lights before the side lights.
+> Keep the wigs in the trunk and the hats in the wardrobe. | New rule: Keep the hats in the trunk and the wigs in the wardrobe.
+~ The hall seats ninety people. | For the club diary: The hall seats ninety people.
+~ Willem faints at the sight of blood. | Something to keep in mind: Willem faints at the sight of blood.
+~ After the last show the stage is taken down. | The stage is taken down after the last show.
+~ On Tuesdays the theatre rehearses in the gym. | The theatre rehearses in the gym on Tuesdays.
