@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
 use crate::forget_person::respan_as;
-use crate::model::enums::{Status, Trust};
+use crate::model::enums::{RetiredReason, Status, Trust};
 use crate::model::graph::{Direction, LinkType};
 use crate::model::identity::CoreStatus;
 use crate::model::memory::PINNED_TAG;
@@ -278,6 +278,19 @@ impl Material {
                 }
             }
         }
+        // Nothing finds a merged memory by its words. It is reached from the one that says the same, which can
+        // itself have been merged into another, and the other way round when the merged one is deleted.
+        let mut reached: BTreeSet<MemRid> = near.iter().chain(&rids).copied().collect();
+        let mut open: Vec<MemRid> = reached.iter().copied().collect();
+        while !open.is_empty() {
+            let merged = txn.links(&open, Direction::Both, Some(&[LinkType::SameEvent]), u32::MAX)?;
+            open = merged
+                .into_iter()
+                .flat_map(|l| [l.from, l.to])
+                .filter(|rid| reached.insert(*rid))
+                .collect();
+            near.extend(&open);
+        }
         rids.iter().for_each(|rid| {
             near.remove(rid);
         });
@@ -348,6 +361,11 @@ fn copy(memory: &Memory, hits: &[Hit], detail: Option<&(&str, Vec<Hit>)>) -> Cop
     }
 }
 
+/// Whether `m` still stands for what it says: a memory that was merged into one that says the same does.
+fn still_says(m: &Memory) -> bool {
+    m.status != Status::Retired || m.retired_reason == Some(RetiredReason::Merged)
+}
+
 /// Looks for everything that says the same as the memories that are to be deleted. Changes nothing.
 pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Result<Plan, ApiError> {
     let until = Instant::now() + TIME;
@@ -390,7 +408,7 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
     for near in &material.memories {
         let m = &near.memory;
         let sure = |h: &Hit| h.word_for_word() || h.odds >= SURE && !near.other_value;
-        let current = m.status != Status::Retired;
+        let current = still_says(m);
         let by = format!("{}, {}", near.by.as_ref().map_or("", |by| &by.name), m.r#ref);
         let ((gist, gist_close), theirs) = hits.next().unwrap_or_default();
         let mut close = !gist_close.is_empty();
@@ -660,7 +678,7 @@ impl Plan {
             let mut hits = statements.same_words(&m.text, by.get(&m.rid));
             hits.extend(reworded.same_words(&m.text, by.get(&m.rid)));
             if hits.is_empty() {
-                if let Some(by) = by.get(&m.rid).filter(|_| m.status != Status::Retired) {
+                if let Some(by) = by.get(&m.rid).filter(|_| still_says(&m)) {
                     let all = statements.same_words(&m.text, None);
                     self.theirs(&m.text, places(&all), &format!("{}, {}", by.name, m.r#ref));
                 }
@@ -668,7 +686,7 @@ impl Plan {
             }
             if may.delete(&m) {
                 self.delete(copy(&m, &hits, None), &hits);
-            } else if m.status != Status::Retired {
+            } else if still_says(&m) {
                 self.left.push(m.r#ref.clone());
             }
         }

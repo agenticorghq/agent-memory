@@ -107,8 +107,8 @@ impl Verifier for Topical {
     fn ready(&self) -> bool {
         true
     }
-    fn verify(&self, _: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
-        panic!("two memories are related, not verified");
+    fn verify(&self, pairs: &[(&str, &str)]) -> std::result::Result<Vec<VerifierScores>, EmbedError> {
+        Ok(vec![VerifierScores::default(); pairs.len()])
     }
     fn relate(&self, pairs: &[(&str, &str)]) -> std::result::Result<Option<Vec<Relation>>, EmbedError> {
         let one = |(later, earlier): &(&str, &str)| {
@@ -255,11 +255,12 @@ impl Bank {
     }
 }
 
+/// Each names a ticket of its own, so that stage consolidate keeps them all for the review.
 const FRAGMENTS: [&str; 4] = [
-    "Lantern deploys need the VPN.",
-    "Lantern can only be deployed over the VPN.",
-    "Lantern deployments fail without a VPN connection.",
-    "Lantern is deployed from inside the VPN, never outside.",
+    "Lantern deploys need the VPN (ticket 1).",
+    "Lantern can only be deployed over the VPN (ticket 2).",
+    "Lantern deployments fail without a VPN connection (ticket 3).",
+    "Lantern is deployed from inside the VPN, never outside (ticket 4).",
 ];
 
 fn supersede(r: &str) -> CuratorAction {
@@ -343,9 +344,9 @@ fn unrelated_memories_are_never_put_to_the_curator() {
 
 #[test]
 fn a_conflict_named_by_the_curator_counts_when_the_verifier_is_unsure() {
-    for (later, merged, left) in [("Lantern maybe holds the keys.", 0, 2), ("Lantern holds the keys.", 1, 1)] {
+    for (later, merged, left) in [("Lantern maybe holds key 2.", 0, 2), ("Lantern holds key 2.", 1, 1)] {
         let b = Bank::new(Some(conflict));
-        b.remember("Lantern keeps the keys.");
+        b.remember("Lantern keeps key 1.");
         b.remember(later);
         b.unrelated();
         let r = b.review();
@@ -527,8 +528,8 @@ fn memories_about_a_forgotten_person_are_not_read_or_merged() {
     for forgotten in [false, true] {
         let b = Bank::new(None);
         b.unrelated();
-        b.remember_about("Elena keeps spare keys in the shed.", &["Elena Vance"]);
-        b.remember_about("Elena has her spare keys in the shed.", &["Elena Vance"]);
+        b.remember_about("Elena keeps spare key 1 in the shed.", &["Elena Vance"]);
+        b.remember_about("Elena has her spare key 2 in the shed.", &["Elena Vance"]);
         if forgotten {
             forget_elena(&b.engine);
         }
@@ -580,5 +581,24 @@ fn a_review_keeps_a_memory_open_that_later_news_ends_or_repeats_in_part() {
 
         let current: Vec<String> = bank.current("Depot").into_iter().map(|m| m.text).collect();
         assert!(current.iter().any(|t| t == LIST) && current.len() == 2, "{news}: {current:?}");
+    }
+}
+
+#[test]
+fn the_same_words_in_another_order_are_not_the_same_again() {
+    for (first, second, both) in [
+        ("Debt: Ada owes Ivar 40 euros.", "Debt: Ivar owes Ada 40 euros.", true),
+        ("Debt: Ada owes Ivar 40 euros.", "Debt: ada owes ivar 40 euros", false),
+    ] {
+        let bank = Bank::new(None);
+        bank.unrelated();
+        bank.remember(first);
+        bank.remember(second);
+        bank.review();
+
+        let current = bank.current("Debt");
+        assert_eq!(current.len(), 1 + usize::from(both), "{second}: {current:?}");
+        let linked = current.iter().any(|m| !bank.links(m.rid, LinkType::Supports).is_empty());
+        assert!(!both || !linked, "{second}");
     }
 }

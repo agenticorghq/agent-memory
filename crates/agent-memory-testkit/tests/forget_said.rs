@@ -16,6 +16,8 @@ use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_testkit::BackendKind;
 use prost::Message;
 
+#[path = "forget_said/merged.rs"]
+mod merged;
 #[path = "forget_said/people.rs"]
 mod people;
 #[path = "forget_said/stays.rs"]

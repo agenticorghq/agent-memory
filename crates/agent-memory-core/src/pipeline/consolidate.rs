@@ -32,7 +32,8 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
-use super::{decay, jobs, listen, partial, StageCtx};
+use super::word_order::reordered;
+use super::{decay, jobs, listen, partial, restate, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
 /// closing takes it out of every current answer. A link hides nothing and only has to be more likely
@@ -49,6 +50,8 @@ const MAX_CURATOR_NEIGHBORS: usize = 3;
 pub struct ConsolidatePlan {
     pub contradicts: Vec<(MemRid, MemRid, f32)>,
     pub supports: Vec<(MemRid, MemRid, f32)>,
+    /// The pairs of `supports` that may be merged ([`restate::mergeable`]).
+    pub merges: Vec<(MemRid, MemRid)>,
     /// System-1 bi-temporal invalidations: `(newer_rid, older_rid, close_valid_to_ms, confidence)`.
     pub supersedes: Vec<(MemRid, MemRid, Millis, f32)>,
     /// Partial updates to multi-part memories: `(newer_rid, older_rid, confidence)` recorded as
@@ -140,22 +143,32 @@ pub(super) struct Match {
 }
 
 /// Those of `near` that more likely than not answer the same question as `m`, surest first. `None`
-/// when `v` cannot tell.
+/// when `v` cannot tell. A repeated sentence says the same without asking: the verifier can find that
+/// it conflicts with itself. The same words in another order never say the same ([`reordered`]).
 pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &SaidBy) -> Option<Vec<Match>> {
     let near: Vec<&Memory> = near.iter().filter(|n| comparable(m, n)).collect();
     if near.is_empty() {
         return Some(vec![]); // an idle model is not loaded for nothing
     }
-    let voices: Vec<_> = near
+    let (repeats, others): (Vec<&Memory>, Vec<&Memory>) = near.into_iter().partition(|n| said_by.repeats(m, n));
+    let voices: Vec<_> = others
         .iter()
         .map(|n| by_time(m, n))
         .map(|(newer, older)| said_by.voices(newer, older))
         .collect();
     let texts: Vec<(&str, &str)> = voices.iter().map(|(newer, older)| (newer.as_ref(), older.as_ref())).collect();
-    let relations = v.relate(&texts).ok()??;
-    let mut found: Vec<Match> = near
+    let mut relations = if texts.is_empty() { vec![] } else { v.relate(&texts).ok()?? };
+    for (r, _) in relations.iter_mut().zip(&texts).filter(|(_, (a, b))| reordered(a, b)) {
+        r.same = 0.0;
+    }
+    let same = Relation {
+        same: 1.0,
+        ..Default::default()
+    };
+    let mut found: Vec<Match> = repeats
         .into_iter()
-        .zip(relations)
+        .map(|n| (n, same))
+        .chain(others.into_iter().zip(relations))
         .filter(|(_, r)| r.related() > 0.5)
         .map(|(n, relation)| Match {
             memory: n.clone(),
@@ -184,8 +197,9 @@ pub(super) fn verdict(r: &Relation, newer: &Memory, older: &Memory) -> Verdict {
     }
 }
 
-/// Plans what the matches of `m` ask for, surest first, up to the first that closes nothing: several
-/// outdated versions of one fact all close. Returns the memories that `m` disagrees with and that stay.
+/// Plans what the matches of `m` ask for, surest first: several outdated versions of one fact all close,
+/// also one that is less sure than a memory that says the same as `m`. Stops at the first that neither
+/// closes nor says the same. Returns the memories that `m` disagrees with and that stay.
 fn settle(m: &Memory, matches: Vec<Match>, said_by: &SaidBy, p: &mut ConsolidatePlan) -> Vec<Memory> {
     for Match { memory, relation } in matches {
         let (newer, older) = by_time(m, &memory);
@@ -195,6 +209,9 @@ fn settle(m: &Memory, matches: Vec<Match>, said_by: &SaidBy, p: &mut Consolidate
             continue;
         }
         if !p.record(newer, older, whole) {
+            if matches!(whole, Verdict::Supports(_)) {
+                continue;
+            }
             return match whole {
                 Verdict::Contradicts(_) => vec![memory],
                 _ => vec![],
@@ -261,7 +278,7 @@ fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &Ha
     }
     let older = near
         .iter()
-        .filter(|n| askable(m, n) && !handled(n) && !asked.contains(&n.rid))
+        .filter(|n| askable(m, n) && !said_by.repeats(m, n) && !handled(n) && !asked.contains(&n.rid))
         .collect();
     for (n, odds) in outdated(curator, m, older, said_by).into_iter().filter(|(_, odds)| *odds >= SURE) {
         p.contradicts.retain(|c| c.1 != n.rid);
@@ -403,6 +420,10 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                 }
             }
         }
+        if let Some(v) = verifier {
+            let known: Vec<&Memory> = std::iter::once(&m).chain(&neighbors).collect();
+            p.merges = restate::mergeable(v.as_ref(), &p.supports, &known, &said_by);
+        }
         if !p.is_empty() {
             plans.insert(job, p);
         }
@@ -524,7 +545,10 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
     let mut conflicts_flagged = 0u64;
     let mut supersessions = 0u64;
     if let Some(p) = plan {
-        (conflicts_flagged, supersessions) = apply_links(txn, p, ctx.now)?;
+        // A curator's action that links from `m` comes after the links, so `m` must still be there for it.
+        let acts = |a: &CuratorAction| matches!(a, CuratorAction::Supersede { .. } | CuratorAction::FlagConflict { .. });
+        let applying = (!p.actions.iter().any(acts)).then_some(m.rid);
+        (conflicts_flagged, supersessions) = apply_links(txn, p, applying, ctx.now)?;
         if !p.actions.is_empty() {
             let by = crate::write::reconcile::Author {
                 name: "pipeline:consolidate",
@@ -535,14 +559,22 @@ pub fn apply(txn: &mut dyn WriteTxn, lease: &Lease, plan: Option<&ConsolidatePla
             supersessions += u64::from(report.superseded);
         }
     }
+    // The links above may have retired it.
+    let m = txn.memories(&[m.rid])?.pop().unwrap_or(m);
     init_activation(txn, &m, ctx.now)?;
     jobs::advance(txn, &m, Stage::Consolidated, ctx.now)?;
     Ok((conflicts_flagged, supersessions))
 }
 
 /// Writes the edges and invalidations of a plan, each checked against the rows as they are now.
+/// `applying` is the memory whose own job this is: see [`restate::retire`].
 /// Returns `(conflicts_flagged, supersessions)`.
-pub(super) fn apply_links(txn: &mut dyn WriteTxn, p: &ConsolidatePlan, now: Millis) -> Result<(u64, u64), ApiError> {
+pub(super) fn apply_links(
+    txn: &mut dyn WriteTxn,
+    p: &ConsolidatePlan,
+    applying: Option<MemRid>,
+    now: Millis,
+) -> Result<(u64, u64), ApiError> {
     let link = |from, kind, to, weight| Link {
         from,
         kind,
@@ -560,9 +592,6 @@ pub(super) fn apply_links(txn: &mut dyn WriteTxn, p: &ConsolidatePlan, now: Mill
         conflicts += 1;
         links.push(link(a, LinkType::Contradicts, b, weight));
         links.push(link(b, LinkType::Contradicts, a, weight));
-    }
-    for &(a, b, weight) in &p.supports {
-        links.push(link(a, LinkType::Supports, b, weight));
     }
     // Close `valid_to` (never `Status::Retired`), so `as_of` reads still see the old memory.
     let mut supersessions = 0u64;
@@ -622,6 +651,23 @@ pub(super) fn apply_links(txn: &mut dyn WriteTxn, p: &ConsolidatePlan, now: Mill
             supersessions += 1;
         }
     }
+    // Retiring reads these: what disputes a memory or ends a part of one stays.
+    txn.put_links(&links)?;
+    links.clear();
+    // After the closing above: a memory that ended another one stays.
+    let mut retired = HashSet::new();
+    for &(a, b, weight) in &p.supports {
+        if retired.contains(&a) {
+            continue;
+        }
+        if p.merges.contains(&(a, b)) && restate::retire(txn, a, b, weight, applying, now)? {
+            retired.insert(a);
+        } else {
+            links.push(link(a, LinkType::Supports, b, weight));
+        }
+    }
+    // What is merged into one memory is no second witness for another.
+    links.retain(|l| !retired.contains(&l.from));
     if !links.is_empty() {
         txn.put_links(&links)?;
     }

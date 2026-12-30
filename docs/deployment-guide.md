@@ -547,7 +547,16 @@ Rarely the delete still finds a sentence that was not shown: when the server had
 - what background learning made of those sentences.
 
 **What it can miss, or take by mistake**
-- **Other words.** In our tests 96 of 138 sentences that said the same in other words were taken out, and 3 of 179 about something else in the same conversation went by mistake (multilingual verifier). On memories that the comparison was not fitted on it was 20 of 25 and 5 of 36. What was true once, or is about somebody close, goes more often: "it used to cost 39 euros" with "it costs 39 euros". So read what the first call shows. If a sentence is another fact, save it again after the delete. The first call also shows sentences that come close and stay, and that were 40 of the 42 that were left. To delete one of them too, save it with `remember` and delete that new memory. The delete itself only says where they are, so that its answer doesn't bring them back. A sentence that has no word in common with the memory is neither found nor shown. Without the embedder and a verifier only the same words are found. The answer says when not everything could be compared.
+- **Other words.** In our tests 96 of 138 sentences that said the same in other words were taken out, and 3 of 179 about something else in the same conversation went by mistake (multilingual verifier). On memories that the comparison was not fitted on it was 20 of 25 and 5 of 36. What was true once, or is about somebody close, goes more often: "it used to cost 39 euros" with "it costs 39 euros". So does a sentence in which only the names change places: "Olaf coaches Birgit" with "Birgit coaches Olaf". So read what the first call shows. If a sentence is another fact, save it again after the delete. The first call also shows sentences that come close and stay, and that were 40 of the 42 that were left. The delete itself only says where they are, so that its answer doesn't bring them back. A sentence that has no word in common with the memory is neither found nor shown. Without the embedder and a verifier only the same words are found. The answer says when not everything could be compared.
+- **To finish such a delete**, read the sentences that the first call shows as staying. Most of them are other facts, about 2 for each delete in our tests: leave those alone. Save only the ones that still say what has to go, and delete those memories together with the first one:
+
+  ```sh
+  agent-memory remember "The code for the front door is 5512 now."   # ok m-2c08f8b074
+  agent-memory forget m-c1b53e0cd9 m-2c08f8b074 --purge --dry-run     # look once more
+  agent-memory forget m-c1b53e0cd9 m-2c08f8b074 --purge
+  ```
+
+  Most reworded sentences go with the first delete, and about 3 in 10 need this. In our tests every way to take more of them at once also took more true facts.
 - **What stays on purpose:** memories that somebody saved, a newer value for the same thing, and what another person said about themselves. The first answer names their refs, so that you can add them to the same delete if they still say it. A message of another person that has no memory is only quoted: to delete it, save its sentence with `remember` and delete that new memory.
 - **Messages of a more trusted source**, such as what the admin recorded. They stay, and the answer counts them. The admin can delete them.
 - **Places it doesn't search:** notes, reminders, the agent's identity, the names of people and things, exports, backups, and whatever the harness itself keeps of the conversation.
