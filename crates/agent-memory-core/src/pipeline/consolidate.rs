@@ -68,7 +68,7 @@ impl ConsolidatePlan {
 
     /// Plans a link that leaves `older` open where `verdict` is against it but the news ends only one
     /// of its parts. Returns whether it did.
-    fn record_part(&mut self, newer: &Memory, older: &Memory, verdict: Verdict, said_by: &SaidBy) -> bool {
+    pub(super) fn record_part(&mut self, newer: &Memory, older: &Memory, verdict: Verdict, said_by: &SaidBy) -> bool {
         let (Verdict::Replaces(confidence) | Verdict::Contradicts(confidence)) = verdict else {
             return false;
         };
@@ -190,10 +190,8 @@ fn settle(m: &Memory, matches: Vec<Match>, said_by: &SaidBy, p: &mut Consolidate
     for Match { memory, relation } in matches {
         let (newer, older) = by_time(m, &memory);
         let whole = verdict(&relation, newer, older);
+        // What is ended only in part stays open, so `m` has more to be held against.
         if p.record_part(newer, older, whole, said_by) {
-            if older.rid == m.rid {
-                break;
-            }
             continue;
         }
         if !p.record(newer, older, whole) {
@@ -258,7 +256,7 @@ fn update(curator: &dyn MemoryCurator, m: &Memory, matches: &mut Vec<Match>, sai
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator alone.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &HashSet<MemRid>, said_by: &SaidBy, p: &mut ConsolidatePlan) {
     let handled = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid) || p.partial_supersedes.iter().any(|s| s.1 == n.rid);
-    if handled(m) {
+    if p.supersedes.iter().any(|s| s.1 == m.rid) {
         return;
     }
     let older = near

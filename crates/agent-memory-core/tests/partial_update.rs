@@ -196,6 +196,20 @@ impl Bank {
         self.save_kind(text, MemoryKind::Fact)
     }
 
+    /// Saves what has held since `valid_from`, after what was saved before.
+    fn save_since(&self, text: &str, valid_from: i64) -> String {
+        self.clock.advance(HOUR).unwrap();
+        let input = RememberInput {
+            text: text.into(),
+            kind: Some(MemoryKind::Fact as i32),
+            valid_from: Some(agent_memory_core::proto::time::ms_timestamp(valid_from)),
+            ..Default::default()
+        };
+        let out: RememberOutput = self.call(&Caller::agent(AGENT, "tok"), "Remember", AGENT, input);
+        agent_memory_core::pipeline::run_pending(&self.engine, &AGENT.to_string(), true).unwrap();
+        out.written.first().expect("saved memory").r#ref.clone()
+    }
+
     fn forget(&self, mem_ref: &str, purge: bool) {
         self.call::<_, ForgetOutput>(
             &Caller::agent(AGENT, "tok"),
@@ -456,5 +470,39 @@ fn a_depot_named_in_a_list_inside_a_sentence_gets_the_new_version_first() {
             "the other depots must still be found:\n{}",
             out.text
         );
+    }
+}
+
+/// The list is written down after two of its depots have already changed.
+#[test]
+fn a_list_saved_late_gets_every_later_change_first() {
+    let bank = Bank::new(WholeBehavior::Conflicts);
+    let first = bank.save("Depot-1 now runs v2.2.0.");
+    let second = bank.save("Depot-2 now runs v2.2.0.");
+    let list = bank.save_since("Depot-1 runs v2.1.4. Depot-2 runs v2.1.4. Depot-3 runs v2.1.3.", T0);
+
+    for (depot, newest) in [("Depot-1", &first), ("Depot-2", &second), ("Depot-3", &list)] {
+        let out = bank.ask(&format!("What version is {depot} running?"));
+        assert_eq!(out.answer_status.as_deref(), Some("answerable"), "{depot}:\n{}", out.text);
+        assert_eq!(
+            out.memories.first().map(|m| m.r#ref.as_str()),
+            Some(newest.as_str()),
+            "{depot}:\n{}",
+            out.text
+        );
+    }
+}
+
+#[test]
+fn a_partial_update_is_no_replacement_to_inspect() {
+    let bank = Bank::new(WholeBehavior::Replaces);
+    let list = bank.save("Depot-1 runs v2.1.4. Depot-2 runs v2.1.4.");
+    let updated = bank.save("Depot-1 now runs v2.2.0.");
+
+    let inspector = bank.engine.inspect(AGENT).unwrap();
+    for mem_ref in [&list, &updated] {
+        let chain = inspector.lineage(mem_ref).unwrap().chain;
+        assert_eq!(chain.len(), 1, "{mem_ref}");
+        assert!(chain[0].supersedes.is_empty() && chain[0].superseded_by.is_empty(), "{mem_ref}");
     }
 }

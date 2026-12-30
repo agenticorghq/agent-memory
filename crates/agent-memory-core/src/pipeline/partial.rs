@@ -41,14 +41,25 @@ fn speaker(text: &str) -> Option<&str> {
 /// Whether the words that only one part of `older` has, as far as `news` has them too, all belong to
 /// the same part.
 fn names_one_part(news: &str, older: &str) -> bool {
-    if matches!((speaker(news), speaker(older)), (Some(new), Some(old)) if new != old) {
-        return false;
-    }
-    let parts: Vec<HashSet<String>> = split_parts(older).iter().map(|part| names(part)).collect();
+    let split = split_parts(older);
+    let parts: Vec<HashSet<String>> = split.iter().map(|part| names(part)).collect();
     if parts.len() < 2 {
         return false;
     }
-    let named: HashSet<usize> = names(news)
+    let mut said = names(news);
+    // `Yard: open. Gate: shut.` labels its parts: nobody is speaking.
+    let spoken = speaker(older).filter(|first| split.iter().all(|part| speaker(part).is_none_or(|name| name == *first)));
+    if let Some(own) = spoken {
+        // A name that `older` speaks of is none of another speaker.
+        if speaker(news).is_some_and(|new| !names(new).is_subset(&names(older))) {
+            return false;
+        }
+        // In front of the whole text, the speaker's name tells no part from another.
+        for name in names(own) {
+            said.remove(&name);
+        }
+    }
+    let named: HashSet<usize> = said
         .iter()
         .filter_map(|word| {
             let mut holders = parts.iter().enumerate().filter(|(_, part)| part.contains(word));
@@ -244,6 +255,22 @@ mod tests {
     fn a_sentence_that_leans_on_another_is_no_part() {
         let text = "I'm a big fan of Lena Ost's novels. Her language is so vivid.";
         assert_eq!(parts(text), vec!["I'm a big fan of Lena Ost's novels."]);
+    }
+
+    #[test]
+    fn a_label_is_no_speaker_and_a_speaker_names_no_part() {
+        let labels = "Depot-1: v2.1.4; Depot-2: v2.1.4; Depot-3: v2.1.3";
+        assert!(names_one_part("Depot-2: v2.2.0", labels));
+        assert!(names_one_part("Gate: shut", "Yard: open\nGate: open"));
+        assert!(names_one_part(
+            "Update: remove Ops Manager.",
+            "Stakeholders: Finance Lead, Ops Manager, and Legal Counsel."
+        ));
+
+        let spoken = "Adaeze: Depot-1 runs v2.1.4. Depot-2 runs v2.1.4.";
+        assert!(names_one_part("Adaeze: Depot-2 now runs v2.2.0.", spoken));
+        assert!(!names_one_part("Adaeze: I moved to Porto.", spoken));
+        assert!(!names_one_part("Kofi: Depot-2 now runs v2.2.0.", spoken));
     }
 
     #[test]

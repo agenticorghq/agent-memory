@@ -35,8 +35,10 @@ use agent_memory_proto::v1::MentionRole;
 
 use super::consolidate::{self, by_time, matches, may_replace, verdict, view, ConsolidatePlan, Verdict, SURE};
 use super::neighbors::{eligible, Finder, NEIGHBORS};
-use super::{control, jobs};
+use super::{control, jobs, partial};
 
+/// Replacement links read of one memory.
+const LINKS: u32 = 32;
 /// Memories read per page of the walk.
 const PAGE: u32 = 8;
 /// How long the walk waits for a memory to come through the pipeline, which gives it its vector. One
@@ -119,7 +121,10 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
         };
         match Finder::open(engine, agent, txn.as_ref(), now)? {
             Some(f) if f.reviewable(&m, now)? => match f.nearest(&m)? {
-                Some(near) => {
+                Some(mut near) => {
+                    // What `m` has ended in part stays open, and there is nothing more to do about it.
+                    let ended = txn.links(&[m.rid], Direction::Out, Some(&[LinkType::Supersedes]), LINKS)?;
+                    near.retain(|n| !ended.iter().any(|l| l.to == n.rid));
                     let rids: Vec<MemRid> = std::iter::once(m.rid).chain(near.iter().map(|n| n.rid)).collect();
                     let said_by = SaidBy::load(txn.as_ref(), &rids)?;
                     Some((m, near, said_by))
@@ -134,21 +139,23 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
         near.retain(|n| n.rid < m.rid);
         let v = engine.verifier().filter(|v| v.ready())?;
         let best = matches(v.as_ref(), &m, &near, &said_by)?.into_iter().next()?;
-        let two_people = said_by.differ(&m, &best.memory);
-        Some((m, best, two_people))
+        Some((m, best, said_by))
     });
     time.step = time.step.max(started.elapsed());
     let mut d = Decision::default();
-    let Some((m, best, two_people)) = best else {
+    let Some((m, best, said_by)) = best else {
         return Ok(Some(d));
     };
     let (newer, older) = by_time(&m, &best.memory);
     match (verdict(&best.relation, newer, older), engine.curator().filter(|c| c.ready())) {
         (v @ Verdict::Replaces(_), _) => {
-            d.links.record(newer, older, v);
+            if !d.links.record_part(newer, older, v, &said_by) {
+                d.links.record(newer, older, v);
+            }
         }
-        // The same from two people is no repetition: it holds for both.
-        (Verdict::Supports(_), Some(c)) if !two_people => {
+        // The same from two people is no repetition: it holds for both. News that names one part of the older
+        // memory does not say all it says.
+        (Verdict::Supports(_), Some(c)) if !said_by.differ(newer, older) && !partial::ends_one_part(newer, older, &said_by) => {
             let sure = best.relation.covers() >= SURE;
             return Ok(ask(c.as_ref(), newer, older, sure, time));
         }
@@ -276,6 +283,7 @@ fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m
             .chain(d.lesson.iter().flat_map(|l| [l.0, l.1]))
             .collect();
         let (ids, closing) = (engine.ids().clone(), touched.clone());
+        let in_part = !d.links.partial_supersedes.is_empty();
         let (r, _) = engine.lanes.submit(agent, store.clone(), Priority::Pipeline, move |txn| {
             // Somebody asked to forget it while the models ran: write no copy of it.
             if !Privacy::load(txn)?.hidden_memories(txn, &closing)?.is_empty() {
@@ -296,7 +304,7 @@ fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m
         engine.codes.changed(agent, &touched);
         done.merged += r.merged;
         done.procedures += r.procedures;
-        if r.merged == 0 || touched.contains(&m) {
+        if (r.merged == 0 && !in_part) || touched.contains(&m) {
             break;
         }
     }

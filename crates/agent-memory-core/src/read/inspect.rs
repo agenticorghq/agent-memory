@@ -335,9 +335,15 @@ impl Inspector {
     fn replacements(&self, txn: &dyn ReadTxn, rows: &[Memory]) -> Result<BTreeSet<(MemRid, MemRid)>, StoreError> {
         let rids: Vec<MemRid> = rows.iter().map(|m| m.rid).collect();
         let mut out: BTreeSet<_> = rows.iter().filter_map(|m| Some((m.rid, m.supersedes?))).collect();
-        for l in txn.links(&rids, Direction::Out, Some(&[LinkType::Supersedes]), NEIGHBOURS)? {
-            out.insert((l.from, l.to));
-        }
+        let links = txn.links(&rids, Direction::Out, Some(&[LinkType::Supersedes]), NEIGHBOURS)?;
+        // A link to a memory that is still open ends only a part of it: no replacement, as seen from either side.
+        let closed: BTreeSet<MemRid> = txn
+            .memories(&links.iter().map(|l| l.to).collect::<Vec<_>>())?
+            .into_iter()
+            .filter(|m| m.valid_to.is_some())
+            .map(|m| m.rid)
+            .collect();
+        out.extend(links.into_iter().filter(|l| closed.contains(&l.to)).map(|l| (l.from, l.to)));
         for old in rids {
             let mut q = MemoryQuery::new(self.filter(Show::All, None));
             q.standing = Some(Standing::Replaces(old));
