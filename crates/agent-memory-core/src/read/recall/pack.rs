@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use agent_memory_proto::time::format_day;
+use agent_memory_proto::time::{format_day, format_short_day};
 use agent_memory_proto::v1 as wire;
 
 use super::episodes::{preview_chars, Snippet, BUDGET_SHARE, GENERATOR, MAX_SNIPPETS_ONELINE, ONELINE_PREVIEW_CHARS};
@@ -67,18 +67,6 @@ pub fn cut_gist(text: &str, r#ref: &str) -> String {
     format!("{}... (get {})", &text[..end], r#ref)
 }
 
-/// How long before `now` a time is, in whole UTC days, as an agent reads it.
-pub fn age(ms: Millis, now: Millis) -> String {
-    const DAY: i64 = 86_400_000;
-    match now.div_euclid(DAY) - ms.div_euclid(DAY) {
-        0 => "today".into(),
-        1 => "yesterday".into(),
-        -1 => "tomorrow".into(),
-        d if d > 1 => format!("{d} days ago"),
-        d => format!("in {} days", -d),
-    }
-}
-
 /// The claim a memory states, for the newest / older marks: its subject (node, or name key before
 /// the link stage) and predicate.
 fn claim_of(m: &Memory) -> Option<(String, String)> {
@@ -116,26 +104,18 @@ pub fn claim_marks(ranked: &[(Memory, f64)]) -> std::collections::HashMap<MemRid
     out
 }
 
-/// One memory's line at `now`: an event carries its day and how long ago it was; a claim carries
-/// since when it holds, and its mark when another candidate states the same claim (round 25:
-/// relative dates spare the reader date arithmetic, the marks tell it which value is current).
+/// One memory's line: the day from which it holds, or on which it happened, in the shortest form that a
+/// reader takes for a date, then its text, and its mark when another candidate states the same claim,
+/// which tells which value is current (round 25). Without a day "I walked 6,200 steps today" is of no use
+/// (round 76). The year is left out if it is the reader's own, that of `now`.
 pub fn line_of(m: &Memory, now: Millis, mark: Option<&str>) -> String {
+    let day = format!("{}:", format_short_day(m.valid_from, now));
     let gist = cut_gist(&m.text, &m.r#ref);
-    if m.kind() == Kind::Event {
-        let date = format!("{}, {}", format_day(m.valid_from), age(m.valid_from, now));
-        let text = match mark {
-            Some(k) => format!("{gist} ({k})"),
-            None => gist,
-        };
-        return memory_line(&m.r#ref, Some(&date), &text, m.trust);
-    }
-    let text = match (m.triple.is_some(), mark) {
-        (true, Some(k)) => format!("{gist} (since {}, {}; {k})", format_day(m.valid_from), age(m.valid_from, now)),
-        (true, None) => format!("{gist} (since {}, {})", format_day(m.valid_from), age(m.valid_from, now)),
-        (false, Some(k)) => format!("{gist} ({k})"),
-        (false, None) => gist,
+    let text = match mark {
+        Some(k) => format!("{gist} ({k})"),
+        None => gist,
     };
-    memory_line(&m.r#ref, None, &text, m.trust)
+    memory_line(&m.r#ref, Some(&day), &text, m.trust)
 }
 
 // SPEC: recall §8 delivers proposed rules as `PROPOSED RULE (unconfirmed)` in `recall` and
@@ -293,7 +273,7 @@ pub fn pack_with_mode(
     let mut emitted: HashSet<(EpisodeRid, u32)> = HashSet::new();
     let mut lines: Vec<(Snippet, String)> = Vec::new();
     for s in found {
-        let line = if oneline { s.oneline() } else { s.line() };
+        let line = if oneline { s.oneline() } else { s.line(now) };
         let mut c = cost(&line);
         if spent == 0 {
             c += cost("EVIDENCE") + fence;
@@ -391,21 +371,4 @@ pub fn pack_with_mode(
     out.text = text.render();
     out.tokens = estimate_tokens(&out.text);
     out
-}
-
-#[cfg(test)]
-mod line_tests {
-    use super::*;
-
-    const DAY: i64 = 86_400_000;
-
-    #[test]
-    fn ages_read_as_an_agent_would() {
-        let now = 100 * DAY + 5_000;
-        assert_eq!(age(now - 1_000, now), "today");
-        assert_eq!(age(now - DAY, now), "yesterday");
-        assert_eq!(age(now - 35 * DAY, now), "35 days ago");
-        assert_eq!(age(now + DAY, now), "tomorrow");
-        assert_eq!(age(now + 3 * DAY, now), "in 3 days");
-    }
 }

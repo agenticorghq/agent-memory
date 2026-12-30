@@ -586,7 +586,7 @@ fn frequent_terms_scored_in_the_core_and_absent_terms_dropped() {
 }
 
 #[test]
-fn recall_lines_carry_relative_dates_and_newest_marks() {
+fn recall_lines_carry_newest_marks() {
     const DAY: i64 = 86_400_000;
     let f = Fx::new();
     let old = f.remember("Maya owns a road bike.", Some(("Maya", "OWNS", "Road_Bike")), &[]);
@@ -597,8 +597,31 @@ fn recall_lines_carry_relative_dates_and_newest_marks() {
     let (out, _) = f.recall(q("Maya owns bike"));
     let t = &out.text;
     let line = |r: &str| t.lines().find(|l| l.contains(r)).unwrap_or_default().to_string();
-    assert!(line(&old).contains("(since 2026-03-01, 12 days ago; older)"), "{t}");
-    assert!(line(&new).contains("(since 2026-03-11, 2 days ago; newest of 2)"), "{t}");
+    assert!(line(&old).ends_with(" Mar 1: Maya owns a road bike. (older)"), "{t}");
+    assert!(line(&new).ends_with(" Mar 11: Maya owns a gravel bike. (newest of 2)"), "{t}");
+}
+
+#[test]
+fn a_recalled_memory_says_on_which_day_it_was_told() {
+    const DAY: i64 = 86_400_000;
+    let f = Fx::new();
+    let walked = f.remember("Walked 6,200 steps today.", None, &[]);
+    f.clock.set(T0 + 2 * DAY).unwrap();
+    f.settle();
+    let line = |f: &Fx| {
+        let (out, _) = f.recall(q("steps walked today"));
+        out.text.lines().find(|l| l.contains(&walked)).unwrap_or_default().to_string()
+    };
+    assert_eq!(line(&f), format!("- {walked} Mar 1: Walked 6,200 steps today."));
+    f.clock.set(T0 + 400 * DAY).unwrap();
+    assert_eq!(line(&f), format!("- {walked} Mar 1, 2026: Walked 6,200 steps today."));
+    // Asked how it was last year: the year stays, since the reader lives in this one.
+    let as_of = Some(agent_memory_core::proto::time::ms_timestamp(T0 + DAY));
+    let (past, _) = f.recall(RecallInput {
+        as_of,
+        ..q("steps walked today")
+    });
+    assert!(past.text.contains(&format!("- {walked} Mar 1, 2026: ")), "{}", past.text);
 }
 
 #[test]

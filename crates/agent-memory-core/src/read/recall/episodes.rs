@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use agent_memory_proto::time::{format_day, ms_timestamp};
+use agent_memory_proto::time::{format_day, format_short_day, ms_timestamp};
 use agent_memory_proto::v1 as wire;
 
 use crate::read::lexical::{query_terms, Term};
@@ -119,20 +119,20 @@ impl Snippet {
         (self.hit.episode, self.hit.seq)
     }
 
-    /// `- e-1c2d3e4f5a 2026-11-21 Alice_Martin: "never deploy billing on Fridays" (get e-1c2d3e4f5a --around 2)`.
-    pub fn line(&self) -> String {
+    /// `- e-1c2d3e4f5a #2 Nov 21 Alice_Martin: "never deploy billing on Fridays"`: the message is named as in the last
+    /// line of a recall, which is also what `get --around` takes.
+    pub fn line(&self, now: Millis) -> String {
         let who = self
             .author_name
             .as_deref()
             .map(|n| format!(" {}", for_render(n)))
             .unwrap_or_default();
         format!(
-            "- {} {}{who}: \"{}\" (get {} --around {})",
-            self.hit.episode_ref,
-            format_day(self.hit.at),
-            for_render(&self.text).replace('"', "'"),
+            "- {} #{} {}{who}: \"{}\"",
             self.hit.episode_ref,
             self.hit.seq,
+            format_short_day(self.hit.at, now),
+            for_render(&self.text).replace('"', "'"),
         )
     }
 
@@ -158,17 +158,9 @@ impl Snippet {
         )
     }
 
-    /// Formats one framing turn line for rendered `EVIDENCE` output.
+    /// One message around the excerpt, on the line below it: of the same conversation, so only its number is named.
     pub fn format_framing_line(&self, f: &FramingTurn) -> String {
-        format!(
-            "  {} {} #{} (get {} --around {}): \"{}\"",
-            f.label,
-            self.hit.episode_ref,
-            f.seq,
-            self.hit.episode_ref,
-            f.seq,
-            for_render(&f.text).replace('"', "'"),
-        )
+        format!("  {} #{}: \"{}\"", f.label, f.seq, for_render(&f.text).replace('"', "'"),)
     }
 
     pub fn to_wire(&self) -> wire::EvidenceSnippet {

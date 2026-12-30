@@ -13,7 +13,7 @@ use agent_memory_core::ports::{Clock, Embedder, SeqIds, VirtualClock};
 use agent_memory_core::proto::time::ms_timestamp;
 use agent_memory_core::proto::v1::{
     AgentCreateInput, AgentCreateRequest, MemoryKind, RecallInput, RecallRequest, RecallResponse, RememberInput, RememberRequest,
-    RememberResponse, RequestMeta, Session as WireSession, Trust,
+    RememberResponse, Render, RequestMeta, Session as WireSession, Trust,
 };
 use agent_memory_core::read::lexical::LexConfig;
 use agent_memory_core::read::recall::rank::{FusionConfig, E1_FUSION};
@@ -520,10 +520,13 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         } else {
             vec![vec![]]
         };
-        let (mut mems, mut m, mut ms, mut status) = (Vec::new(), Default::default(), 0.0, None);
+        let (mut mems, mut m, mut ms, mut status, mut text) = (Vec::new(), Default::default(), 0.0, None, String::new());
         for (pass, kinds) in passes.into_iter().enumerate() {
             let req = RecallRequest {
-                meta: Some(meta(&agent)),
+                meta: Some(RequestMeta {
+                    render: Some(Render::Text as i32),
+                    ..meta(&agent)
+                }),
                 input: Some(RecallInput {
                     query: Some(q.question.clone()),
                     k: Some(s.k),
@@ -546,6 +549,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
             let data = resp.data.unwrap_or_default();
             if pass == 0 {
                 status = data.answer_status;
+                text = data.text;
             }
             for mem in data.memories {
                 if !mems.iter().any(|x: &agent_memory_core::proto::v1::Memory| x.r#ref == mem.r#ref) {
@@ -608,7 +612,7 @@ pub fn run(q: &Question, s: &Settings) -> Result<QResult, String> {
         }
         let rec = json!({
             "memories": mems.len(), "turns": ranked.len(), "facts": facts.len(), "truncated": m.truncated, "dropped": m.dropped,
-            "degraded": m.degraded, "warnings": m.warnings, "tokens": m.tokens, "status": status,
+            "degraded": m.degraded, "warnings": m.warnings, "tokens": m.tokens, "status": status, "text": text,
         });
         Ok((ranked, facts, rec, ms))
     };
