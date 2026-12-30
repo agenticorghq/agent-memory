@@ -1,4 +1,4 @@
-"""The pairs of statements that `outdated.py` trains on, from `around.txt`, `again.txt` and `events.txt` here and `../train-slots/slots.txt`.
+"""The pairs of statements that `outdated.py` trains on, from `around.txt`, `again.txt`, `events.txt` and `todos.txt` here and `../train-slots/slots.txt`.
 
 Needs what `../train-slots/fit.py` needs.
 """
@@ -28,6 +28,8 @@ EVENTS = 30
 MAYBE = 0.7
 # How many such pairs come from each question.
 PLAIN = 8
+# How many remarks from small talk are set against each task and each other remark.
+APART = 4
 # How often a pair is also given with the names of the two who said it in front, as the engine does when they differ.
 NAMED = 0.1
 
@@ -209,6 +211,47 @@ def happened(file, dice):
     return out
 
 
+def lists(file):
+    """What stands below each "@" line of `file`: remarks, or the parts of each task."""
+    read, lines = collections.defaultdict(list), None
+    for line in (HERE / file).read_text().splitlines():
+        line = line.strip()
+        if line.startswith("@"):
+            lines = read[line[1:].strip()]
+        elif line and line[0] != "#":
+            lines.append([[t.strip() for t in part.split(";")] for part in line.split("|")] if "|" in line else line)
+    return read
+
+
+def tasks(file, dice):
+    """Of each language in `file` the rows `(ended, what was said, the older one)` about things to do and small talk: a task is over
+    when it is done or given up, not when something near it is told, and small talk ends nothing."""
+    read = lists(file)
+    for language in ("en", "es", "pt"):
+        rows, own, small, long = [], read[language], read[f"talk {language}"], read[f"long {language}"]
+        for k, (ways, ends, near) in enumerate(own):
+            rest = own[:k] + own[k + 1 :]
+            rows += [(1, said, way) for said in ends for way in ways]
+            rows += [(0, said, way) for said in near for way in ways]
+            rows += [(0, *dice.sample(ways, 2))]
+            for way in ways:
+                rows += [(0, dice.choice(dice.choice(rest)[part]), way) for part in range(3)]
+                rows += [(0, said, way) for said in dice.sample(small, min(APART, len(small)))]
+        for older in small:
+            rows += [(0, said, older) for said in dice.sample([t for t in small if t != older], min(APART, len(small) - 1))]
+            rows += [(0, dice.choice(dice.choice(own)[part]), older) for part in range(3)]
+        for said in long:
+            rows += [(0, said, dice.choice(ways)) for ways, *_ in own]
+            rows += [(0, said, older) for older in small + long if older != said and dice.random() < 0.5]
+        # So that a long text is not a sign of anything: the end of a task, with a remark around it.
+        for ways, ends, _ in own:
+            for way in ways:
+                both = [dice.choice(ends), dice.choice(long)]
+                dice.shuffle(both)
+                rows.append((1, " ".join(both), way))
+        yield language, rows, long
+
+
 def named(rows, languages, names, known, dice):
     """Some of `rows` with who said it in front. What two people say about themselves has nothing to do with each other."""
     out = []
@@ -330,6 +373,16 @@ def pairs():
     out += [(e, first + s, slots.spoken(said, languages[first + s], dice), older) for e, s, said, older in plain(changing, dice)]
     for e, s, said, older in plain(habits("events.txt"), dice):
         out.append((e, len(languages) + s, said, older))
+    dice = random.Random(4)
+    for language, rows, long in tasks("todos.txt", dice):
+        s = len(languages)
+        plain_facts = [fact for spoken, fact, *_ in around if spoken == language]
+        rows += [(0, said, older) for said in long for older in dice.sample(plain_facts, 2 * APART)]
+        languages.append(language)
+        for e, said, older in rows:
+            out.append((e, s, slots.spoken(said, language, dice), slots.spoken(older, language, dice)))
+            if e:
+                out.append((e, s, together(slots.spoken(said, language, dice), s), older))
     return out
 
 
@@ -346,6 +399,15 @@ def unseen_plain():
 def unseen_events():
     """As `unseen`, about what happens again and again."""
     return [row for _, rows in happened("events-unseen.txt", random.Random(0)) for row in rows]
+
+
+def unseen_tasks():
+    """As `unseen`, about things to do, and about remarks that end nothing."""
+    read = lists("todos-unseen.txt")
+    own = [task for language in ("en", "es", "pt") for task in read[language]]
+    out = [(ended, said, way) for ways, ends, near in own for way in ways for ended, told in ((1, ends), (0, near)) for said in told]
+    older = [way for ways, *_ in own for way in ways] + read["talk en"]
+    return out + [(0, said, text) for said in read["long en"] for text in older]
 
 
 def unseen():

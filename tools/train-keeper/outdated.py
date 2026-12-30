@@ -4,7 +4,7 @@
 
 With a third argument it goes on from an adapter of the same curator: for new examples. A new curator starts without.
 Needs numpy, torch, transformers and gguf, and half an hour to two hours on four cores. It reports how it does on
-`unseen.txt`, `again-unseen.txt` and `events-unseen.txt`.
+`unseen.txt`, `again-unseen.txt`, `events-unseen.txt` and `todos-unseen.txt`.
 No evaluation set of this repository is read here.
 """
 
@@ -21,7 +21,7 @@ from gguf import GGUFReader
 from gguf.quants import dequantize
 from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
 
-from pairs import pairs, unseen, unseen_again, unseen_events, unseen_plain
+from pairs import pairs, unseen, unseen_again, unseen_events, unseen_plain, unseen_tasks
 
 # As in `outdated.rs`.
 FIRST, LAYERS, RANK = 8, 8, 8
@@ -153,7 +153,7 @@ def main():
     started = time.time()
     rows = [(ended, said, older) for ended, _, said, older in pairs()]
     train, rest = list(range(len(rows))), {}
-    for kind, more in (("facts", unseen()), ("second changes", unseen_again()), ("events", unseen_events()), ("plain", unseen_plain())):
+    for kind, more in (("facts", unseen()), ("second changes", unseen_again()), ("events", unseen_events()), ("plain", unseen_plain()), ("tasks", unseen_tasks())):
         rest[kind] = range(len(rows), len(rows) + len(more))
         rows += more
     y = torch.tensor([float(r[0]) for r in rows])
