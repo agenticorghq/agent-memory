@@ -32,11 +32,27 @@ alone.
 - `around.txt`: 841 invented facts in English, Spanish and Portuguese, each with news that ends it, one of them in plain
   words, talk that touches it and leaves it true (plans, one-time exceptions, changes that are only imagined or
   denied, news about somebody else), and other facts that stay true after that news.
-- `pairs.py`: makes the pairs from it and from `../train-slots/slots.txt`. The same news about somebody else is an
-  example that ends nothing.
-- `outdated.py`: trains the adapter. How to run it is at the top.
-- `unseen.txt`: 43 more facts that are never trained on. `outdated.py` reports how it does on them.
+- `again.txt`: questions about 58 invented subjects whose answer changes more than once, each with several values and several
+  ways to tell a change. So the older memory is itself worded as a change ("Benno's flat is in Leeds now"), which the
+  facts above never are. Next to them things of which there can be several, one-time exceptions, what holds only for a while, and the same said again.
+- `events.txt`: 54 lines about what happens again and again, each time for itself: meals, purchases, runs, visits, outages, deploys. Today's
+  lunch does not undo yesterday's. Only a correction ends an event ("no, lunch was $8, not $7"), and only the one it is about. Next to them 12 lines about habits, prices and states, which hold
+  until they change ("my usual run is 5 km"), so that the two are told apart.
+- `pairs.py`: makes the pairs from these three and from `../train-slots/slots.txt`. The same news about somebody else is an
+  example that ends nothing. One pair in ten also comes with two speakers in front ("Marta: ...", "Henrik: ..."), as the
+  engine gives what two people said: what they say about themselves ends nothing.
+  Two plain statements with different values ("The fee is 10 euros", "The fee is 15 euros") are trained as probably over (`MAYBE`), not as surely over: nobody said that something changed. The engine
+  closes the older one if the verifier is sure as well that they disagree. Without these pairs the adapter took them for two events.
+- `outdated.py`: trains the adapter, from nothing for a new curator or going on from the one there is for new examples.
+  The one in the binary was trained from nothing on `around.txt` and `slots.txt`, then went on with `again.txt` and `events.txt` added (4 rounds), and once more with the
+  plain pairs described above (2 rounds, with `MORE_EPOCHS = 2`).
+  From nothing on all four files it was only tried for one round, with an earlier draft, and knew little by then: expect to need two steps for a new curator too.
+  How to run it is at the top. Leave the machine alone meanwhile: next to other work it takes many times as long.
+- `unseen.txt`, `again-unseen.txt`, `events-unseen.txt`: 43 more facts, 9 more subjects and 16 more kinds of events that are never trained on.
+  `outdated.py` reports how it does on them, and on plain pairs made from the second.
 
 It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
 
-Check the results with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here.
+Check the results with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here. The first drafts of `again.txt` and `events.txt` had
+subjects of our tests in them, and sentences that also stand in the [test over years](../../docs/plans/years-of-use.md) or in Memora ("I walked 4,200 steps today"). Plain sentences are
+alike, so compare every statement that `pairs.py` makes, with numbers counted as equal, with the tests before training.

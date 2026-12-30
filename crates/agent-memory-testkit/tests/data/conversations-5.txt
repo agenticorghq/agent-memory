@@ -1,0 +1,153 @@
+# A fifth set of invented conversations for `conversation_learning.rs`, in the format of the first three, about facts
+# that change again: what memory holds is itself worded as a change ("Lotte now rents a room in Ghent"), and the talk
+# ends it, or only touches it. Written on 2026-12-29, before the adapter that was trained for this had been measured. Versions of it were compared on this set since.
+
+@ dev5 lotte-room
+x Lotte now rents a room in Ghent.
+= Lotte now plays bass in a second band as well.
+= Lotte's brother has moved to Ghent.
+u: helped Lotte with the van today. she lives in Bruges now, right by the canal
+a: How is the new place?
+u: small but bright
++ Lotte ; bruges
+
+@ dev5 supplier
+x We switched the coffee supplier to Hallberg.
+x Coffee is ordered by Teodora now.
+= The coffee machine was moved to the second floor.
+u: Two things about the coffee. We switched the supplier to Moretti because Hallberg kept being late.
+a: Noted. And the second?
+u: Jonah orders the coffee from now on, Teodora has too much to do.
++ supplier ; moretti
++ jonah ; coffee
+
+@ dev5 queue-tech
+x The job queue has been migrated to RabbitMQ.
+= The job queue now has a dashboard.
+= The event log has been migrated to RabbitMQ.
+u: we finished the migration last night, the job queue runs on NATS now
+a: Does the event log move as well?
+u: no, only the job queue for now
++ job queue ; nats
+
+@ dev5 port-change
+x The metrics endpoint was moved to port 9300.
+= The admin page was moved to port 9310.
+= The metrics endpoint now needs a token.
+u: port 9300 clashed with something, so the metrics endpoint is on 9412 now
+a: I'll remember that.
++ metrics ; 9412
+
+@ dev5 holiday-cover
+x Farid has taken over the support inbox from Judith.
+= Farid has moved to the desk by the window.
+= Judith is now in charge of the training budget.
+u: The support inbox is with Salome now, Farid is back to coding full time.
+a: Good to know, I'll send questions to Salome.
++ salome ; support inbox
+
+@ dev5 only-visiting
+= Mirjam has moved to Tartu.
+= Mirjam now works for the university.
+= Mirjam has started to learn the accordion.
+u: Mirjam was in Riga all weekend, she sent me a photo of the market
+a: Sounds like a nice trip.
+u: yes, on Monday she had to be back at the university
+? riga weekend
+
+@ dev5 only-planning
+= The release train now leaves every second Wednesday.
+= Release notes are now written by Ivo.
+= The staging cluster has been moved to Frankfurt.
+u: We talked about going back to weekly releases, but nothing is decided.
+a: Who will decide?
+u: The board, at the end of January. Until then we keep it as it is.
+? weekly decided
+? board january
+
+@ dev5 one-exception
+= Standup is now at 9:30.
+= Standup has been moved to the small room.
+= Lunch is now at half past twelve.
+u: standup is at 11 tomorrow because of the fire drill, just this once
+a: And after that?
+u: back to normal
+? standup 11 tomorrow
+
+@ dev5 somebody-else
+= Yannick now drives to work with Paula.
+= Yannick has switched to decaf.
+= Paula has switched to the night shift.
+u: Paula's husband has switched to green tea, he can't sleep any more
+a: Coffee does that.
+u: and he goes to work by tram now, the car is broken
+? paula husband green tea
+? tram
+
+@ dev5 back-again
+x Nils has moved out and lives with his aunt now.
+x Nils has given up fencing and does judo now.
+= Nils now goes to the school on Birch Street.
+u: Nils is living at home with us again, thank goodness.
+a: That must be a relief!
+u: it is. And he's fencing again, judo wasn't for him.
++ nils ; home
++ nils/he ; fencing
+
+@ dev5 budget
+x The travel budget was raised to 8000 euros.
+= The training budget was raised to 8000 euros.
+= Travel is now approved by Henriette.
+u: Bad news from finance. The travel budget was cut to 5000 euros.
+a: And the training budget?
+u: untouched, luckily
++ travel budget ; 5000
+
+# The office may also count as lost here, if what is said again takes the place of the older memory. Nothing is forgotten then.
+@ dev5 same-again
+= The office is now in the old mill.
+= The office now closes at six.
+= Visitors now have to sign in at the front desk.
+u: how do people find us?
+a: Where is the office?
+u: The office is in the old mill now, the entrance is on the river side.
+? office mill
+? entrance river
+
+@ dev5 otra-vez
+x Amparo se ha mudado a Burgos.
+x Amparo ahora trabaja en una farmacia.
+= Amparo ahora también canta en un coro.
+u: Amparo vive ahora en Soria, se fue el mes pasado.
+a: ¿Y su trabajo?
+u: lleva una librería, dejó la farmacia
++ amparo ; soria
+? lleva librería
+
+@ dev5 solo-de-visita
+= El taller ahora abre los sábados.
+= El taller se ha trasladado a la calle Mayor.
+= Damián ahora es el encargado del taller.
+u: el taller estuvo cerrado el sábado por la nevada
+a: ¿Abrirá la semana que viene?
+u: sí, como siempre
+? cerrado sábado nevada
+
+@ dev5 mudou-outra-vez
+x A reunião de equipa passou para as terças.
+x As atas são agora escritas pela Leonor.
+= A reunião de clientes passou para as terças.
+u: a reunião de equipa é agora às quintas, às terças ninguém podia
+a: E as atas?
+u: agora é o Baltazar que escreve as atas
++ reunião ; quintas
++ baltazar ; atas
+
+@ dev5 ainda-igual
+= O Sandro agora vive em Setúbal.
+= O Sandro agora trabalha de noite.
+= O Sandro deixou de fumar.
+u: O Sandro passou o domingo em Sintra com os miúdos.
+a: Que bom!
+u: e à noite voltou ao trabalho, coitado
+? sandro sintra domingo

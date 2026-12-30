@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 71 (2026-12-30): a question is no answer to itself
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-158 | **A stored message that only asks what the query asks is not read alone, but with what was said then.** The verifier took the question of last week for the answer to the same question, in 121 of 123 cases. A message with at most two new words is now put to the verifier as if it were a query: a question or the same search words ask, everything else tells. Its reply counts unless it hardly answers and fits "What does the assistant not know?". What the user wrote next counts, too, if a question doesn't lose support with it. For search words it always counts. If neither is left, the message is not read. No new model, no list of phrases ([rule, numbers, limits](plans/v2.2-asked-before.md)). Two prices: a known fact that is declined at first is now declined the second time, too, where it used to come back together with everything else. A fact told with a question mark ("The heating is on, yes?") can be taken for a question. |
+
+Rejected: to leave out such messages with their replies (59 of 124 facts that only the reply had were lost), and training the verifier for it now (a new one needs new additions and a new blind set).
+
 ## Round 70 (2026-12-30): the verifier's word list
 
 | Id | Decision |
@@ -188,7 +196,7 @@ Rejected: one reading in place for everything ("keep" fitted on it agrees with t
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-153 | **Of two facts that disagree, the later one wins if the curator agrees.** "The server is in Oslo", later "The server is in Turin": neither says that something changed, so the verifier calls it a conflict and both stayed current. It says the same of two restarts with two causes, which both stay true, so the later one can't simply win. If the verifier is 90 % sure that two memories disagree, the older one closes when the curator finds it likelier than not (50 %) that it no longer holds. Each alone still needs 90 %. This needs both to come from the same person, or from nobody who is known; what another person said is only closed by one that is 90 % sure alone, as before. Trust, time order, events and long notes keep their rules. A fact that an agent saves is put to the curator too, with `check_saved_facts` off only if the verifier is sure that it disagrees with something: that can load the curator's model. In return 3 more of 80 disputes between two named sources ("the wiki says") lose a side ([cause and numbers](plans/v2.2-facts-that-change-again.md)). |
+| AM-ADR-153 | **Of two facts that disagree, the later one wins if the curator agrees.** "The server is in Oslo", later "The server is in Turin": neither says that something changed, so the verifier calls it a conflict and both stayed current. It says the same of two restarts with two causes, which both stay true, so the later one can't simply win. If the verifier is 90 % sure that two memories disagree, the older one closes when the curator finds it likelier than not (50 %) that it no longer holds. Each alone still needs 90 %. This needs both to come from the same person, or from nobody who is known; what another person said is only closed by one that is 90 % sure alone, as before. Trust, time order, events and long notes keep their rules. A fact that an agent saves is put to the curator too, with `check_saved_facts` off only if the verifier is sure that it disagrees with something: that can load the curator's model. In return 3 more of 80 disputes between two named sources ("the wiki says") lose a side. The rule first closed things that happen again ("I spent $5 on coffee this morning"), because no model had seen such pairs. No cutoff separates them from changes, so the verifier's addition and the curator's adapter were both trained on them, and on facts that change a second time: of 96 pairs of events 3 close, from 11 with the verifier trained alone ([cause and numbers](plans/v2.2-facts-that-change-again.md)). |
 
 Rejected: the later one always wins if the verifier is 90 % sure and both are the same sentence with one other value. In the test over years it would have closed 129 of 242 pairs that are no new value of a fact, mostly things that both happened.
 

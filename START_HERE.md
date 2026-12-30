@@ -19,7 +19,7 @@
   replaced or in conflict ([results](docs/plans/v2.2-wrong-links.md); before, a [linear read-out](docs/plans/v2.2-outdated-facts.md)). It is told which words
   both have, and so keeps the same fact about two people apart ("Adaeze sits at desk 27", "Ines sits at desk 21"; on `main`, not in `v2.2.0-alpha.5`). On all our labelled memories and
   small sets of notes the multilingual one makes 26 wrong links (37 before) and closes 88 of 102 outdated facts (87), and in new banks of several people it makes 3 (11). What changes a second time is closed too. After one
-  [year of use](docs/plans/years-of-use.md) 75 % of the answers are right (67 %), and 49 of 114 changed facts keep an old value (73; not a blind test, it helped to choose the version). What happens again and again ("I spent 8 euros on lunch today") is hardly ever called a conflict any more. What one person wants done less often ends what another one wants. A task that goes from one person to another is seen as a change less often than before.
+  [year of use](docs/plans/years-of-use.md) 75 % of the answers are right (67 %), and 49 of 114 changed facts keep an old value (73; not a blind test, it helped to choose the version). What happens again and again ("I spent 8 euros on lunch today") is called a conflict less often; on Memora one of 52 such events was still ended by it, with the curator trained as below. What one person wants done less often ends what another one wants. A task that goes from one person to another is seen as a change less often than before.
   Text that a user quotes or forwards makes no memory. Three versions before this one went wrong in ways that the older tests did not show: #56 took close notes about two servers or tasks
   of one project for conflicts, #65 missed the same sentence with another value, and #66 took two people for one. **A new verifier needs its own addition** ([how](tools/train-slots/README.md)), or nothing is compared by meaning in the background.
 - **Changes told around the fact** ("he left the bakery" ends "he works at the bakery"): the curator is asked whether an older memory still holds, with a small adapter
@@ -29,7 +29,9 @@
   ([numbers](docs/plans/v2.2-indirect-changes.md#facts-that-an-agent-stores-itself)). **A new curator needs new read-outs and a new adapter** ([how](tools/train-keeper/README.md)).
 - **Facts that change again** ([cause, rule, numbers](docs/plans/v2.2-facts-that-change-again.md)): "The server is in Oslo", later "The server is in Turin" was a conflict, and both stayed current. Now the later one wins
   if the verifier is sure that they disagree and the curator finds it likelier than not that the older one is over: 44 of 64 such pairs close (0 before), and no more true facts on the labelled sets, but 3 more of 80 disputes
-  between two named sources lose a side. What another person said is not closed by this rule. A changed fact that changes once more ("moved to Oslo", then "moved to Turin") is closed by the verifier's new addition above. Not yet in a release.
+  between two named sources lose a side. What another person said is not closed by this rule. The rule also closed things that happen again ("I spent $5 on coffee this morning"), so the curator's adapter was trained further, on such events and
+  on facts that change a second time: in the public test Memora the next purchase or walk ends 1 of 52 (12 before). Plain changes close in 57 of 64 pairs (46 with the old adapter), and after a simulated year 211 of 279 answers are right (207) and 47 of 114 changed facts keep an old value (51).
+  In return a list that changes in part ("send it to A and B", then without A) ends as a whole more often, and with it what is still true, and in the older conversations 3 more of 174 true facts close. Not yet in a release.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
@@ -111,6 +113,9 @@
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
   A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
   Keywords that meet a known conflict show it only when it is about them, and the other memories stay in the list (AM-ADR-150).
+- **A question that was asked before is no longer its own answer** (on `main`, not released; [rule, numbers, limits](docs/plans/v2.2-asked-before.md)): conversations are captured, and the verifier took last week's question for the answer to the same one. Now Recall reads the assistant's reply to it, unless that
+  only says that it isn't known, and what the user wrote next. Of 123 questions that memory can't answer, asked again after an "I don't know", 34 get an answer, and 62 if the user had talked on about something else (120 before, 17 when asked for the first time). A known fact that is declined at first is now declined the second time, too,
+  unless the reply had it, and a fact told with a question mark ("The heating is on, yes?") can be missed. The older tests, in which nobody asks twice, give the same results.
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
@@ -124,7 +129,7 @@
   [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
-  The sixth is used up for the second reading. Still open on `main`: a question that was asked before is taken for its own answer.
+  The sixth is used up for the second reading.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

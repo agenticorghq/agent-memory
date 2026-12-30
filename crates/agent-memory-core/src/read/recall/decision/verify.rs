@@ -11,8 +11,10 @@ use super::scope::Scoped;
 use super::{AbstainReason, Proof};
 
 mod again;
+mod asked;
 mod fallback;
 mod partial;
+mod wording;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
     feedback,
@@ -28,7 +30,9 @@ use crate::read::{
 };
 use crate::storage::*;
 use crate::text::fts;
+use asked::Reads;
 use fallback::{label_match, offline_fallback, semantic_label};
+use wording::{format_exchange, format_memory, format_snippet};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
@@ -77,52 +81,6 @@ fn fused_support(p1: f32, p2: f32) -> f32 {
     let w = f64::from(SECOND_STAGE_LOGIT_WEIGHT);
     let logit = (1.0 - w) * safe_logit(p1) + w * safe_logit(p2);
     (1.0 / (1.0 + (-logit).exp())) as f32
-}
-
-/// Formats a UTC date (`YYYY-MM-DD`) from millisecond epoch timestamp without chrono/time deps.
-pub(super) fn iso_date(ms: i64) -> String {
-    let days = ms.div_euclid(86_400_000);
-    // Howard Hinnant's civil-from-days algorithm (Gregorian proleptic calendar).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = (yoe as i64) + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-fn format_memory(m: &Memory, clock: i64, said_by: &SaidBy) -> String {
-    let text = spoken(said_by.name(m.rid), &m.text);
-    if m.kind() == Kind::Event {
-        let days_ago = clock.div_euclid(86_400_000) - m.valid_from.div_euclid(86_400_000);
-        let rel = match days_ago {
-            0 => "today".to_string(),
-            1 => "yesterday".to_string(),
-            -1 => "tomorrow".to_string(),
-            d if d > 1 => format!("{d} days ago"),
-            d => format!("in {} days", -d),
-        };
-        format!("[Event {} ({}) | Today {}] {}", rel, iso_date(m.valid_from), iso_date(clock), text)
-    } else {
-        text
-    }
-}
-
-fn format_snippet(s: &Snippet) -> String {
-    spoken(s.author_name.as_deref(), &s.text)
-}
-
-/// Words with who said them, as the verifier reads both memories and messages.
-fn spoken(speaker: Option<&str>, text: &str) -> String {
-    match speaker {
-        Some(name) => format!("[Speaker: {name}] {text}"),
-        None => text.to_string(),
-    }
 }
 
 fn content_terms(text: &str) -> HashSet<String> {
@@ -181,11 +139,18 @@ pub(super) fn run(
     // verified `Contradicts` conflicts in O(1) across any language. A longer phrase that shares no
     // words with memory goes on to the verifier like a question.
     let label = plan.intent == Intent::Label;
+    let has_time = has_budget(verifier_budget_ms, deadline);
+    let reader = verifier.filter(|v| v.ready() && has_time && plan.unread.is_none());
+    let read = |reader| asked::reads(plan.query, label, snippets, speakers, reader, max_wait(deadline));
+    let (reads, failed) = match read(reader) {
+        Ok(reads) => (reads, None),
+        Err(why) => (read(None).unwrap_or_default(), Some(why)),
+    };
     if label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, &reads, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             return match verifier {
-                Some(v) if v.ready() => choice,
+                Some(v) if v.ready() && failed.is_none() => choice,
                 _ => choice.not_checked(),
             };
         }
@@ -195,6 +160,10 @@ pub(super) fn run(
     let ready_verifier = match verifier {
         _ if plan.unread.is_some() => {
             degraded.extend(plan.unread.map(String::from));
+            None
+        }
+        _ if failed.is_some() => {
+            degraded.extend(failed.map(String::from));
             None
         }
         Some(v) if v.ready() => {
@@ -229,6 +198,7 @@ pub(super) fn run(
         clock,
         scoped,
         snippets,
+        &reads,
         speakers,
         v,
         second_stage,
@@ -303,6 +273,7 @@ fn neural_verify(
     clock: i64,
     scoped: &Scoped<'_>,
     snippets: &[Snippet],
+    reads: &[Reads],
     speakers: &Speakers,
     verifier: &dyn Verifier,
     second_stage: Option<&dyn SecondStageChecker>,
@@ -317,12 +288,15 @@ fn neural_verify(
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
     let max_mems = verifier_top.clamp(2, 16);
     let mem_cands: Vec<&Memory> = scoped.eligible.iter().copied().take(max_mems).collect();
-    let snip_cands: Vec<(usize, &Snippet)> = snippets
+    let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
+        .zip(reads)
         .enumerate()
-        .filter(|&(i, _)| speakers.reviewable.get(i).copied().unwrap_or(true))
+        .map(|(i, (s, reads))| (i, s, *reads))
+        .filter(|&(i, _, reads)| reads != Reads::NOTHING && speakers.reviewable.get(i).copied().unwrap_or(true))
         .take(4)
         .collect();
+    let snip_cands: Vec<(usize, &Snippet)> = messages.iter().map(|&(i, s, _)| (i, s)).collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
         return found(Decision::Abstain(AbstainReason::NoCandidates));
@@ -350,8 +324,11 @@ fn neural_verify(
     for m in &mem_cands {
         formatted.push(format_memory(m, clock, &scoped.said_by));
     }
-    for &(_, s) in &snip_cands {
-        formatted.push(format_snippet(s));
+    for &(_, s, reads) in &messages {
+        formatted.push(match reads {
+            Reads::With(said) => format_exchange(s, said),
+            _ => format_snippet(s),
+        });
     }
     for &(a, b) in &hop_pairs {
         formatted.push(format!(
@@ -375,7 +352,7 @@ fn neural_verify(
     };
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, reads, operator) {
             return Ok(choice);
         }
     }
@@ -774,12 +751,6 @@ fn neural_verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn iso_date_formats_known_epochs() {
-        assert_eq!(iso_date(0), "1970-01-01");
-        assert_eq!(iso_date(1_735_689_600_000), "2025-01-01");
-    }
 
     #[test]
     fn fused_support_matches_open_w050_log_odds_symmetry() {
