@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
 use crate::model::enums::{Sensitivity, Status};
+use crate::model::memory::WISH_TAG;
 use crate::pipeline::neighbors::Finder;
 use crate::ports::{EmbedError, EmbedderState, Purpose};
 use crate::proto::v1::EventKind;
@@ -123,7 +124,7 @@ pub(super) fn link_saved(txn: &mut dyn WriteTxn, p: &Prepared, now: Millis) -> R
             || p.detail.is_some() && details(txn, &m)? != p.detail
             || new.triple.is_some() && m.triple != new.triple
             || new.sensitivity == Sensitivity::Personal && m.sensitivity != new.sensitivity
-            || new.tags.iter().any(|t| !m.tags.contains(t));
+            || new.tags.iter().any(|t| t != WISH_TAG && !m.tags.contains(t));
         let holds =
             m.status == Status::Active && m.valid_to.is_none_or(|t| t > now) && (new.valid_to.is_none() || new.valid_to == m.valid_to);
         let since = m.valid_from >= old.valid_from && (new.valid_from == now || new.valid_from == m.valid_from);
@@ -142,6 +143,15 @@ pub(super) fn link_saved(txn: &mut dyn WriteTxn, p: &Prepared, now: Millis) -> R
     next.limit = 1;
     if txn.query(&next)?.items.is_empty() {
         super::interval::preserve_tail(txn, &old, m.valid_to, now)?;
+    }
+    // An agent may add that it is a wish when it hears of the older one.
+    if let Some(tag) = new.tags.iter().find(|t| *t == WISH_TAG && !m.tags.contains(t)) {
+        m.tags.push(tag.clone());
+        changes.push(MemoryChange {
+            rid: m.rid,
+            tags: Some(m.tags.clone()),
+            ..Default::default()
+        });
     }
     if m.supersedes.is_none() {
         m.supersedes = Some(old.rid);

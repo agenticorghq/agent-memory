@@ -657,7 +657,7 @@ the warning `core_suppressed` ([model §8.5](agent-memory-model.md#85-admin-view
 
 The pinned text is RULES, WISHES OF THE USER, SELF and NOTES. Wishes are the one part of the fence that an agent
 follows, and the primer says so. They come from what a user said to the agent or what the agent saved, never from
-text of trust `external`. The `etag` is the first 16 hex digits of blake3 of the
+text of trust `external`; a text that a user pastes [can be taken for the user's](plans/v2.2-standing-wishes.md#orders-in-pasted-text). The `etag` is the first 16 hex digits of blake3 of the
 pinned text, so it is the same on a session's first call and on every later one. Deltas (session notes, rule
 changes since an `etag`, newly activated core memories) and fired reminders come separately, so
 hosts rebuild the stable prefix only when the etag changes. Every instance and sub-agent of the

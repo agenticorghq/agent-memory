@@ -2,6 +2,7 @@
 //! start of `context`, so that nobody has to ask for them. The mark is set when a wish is learned or remembered, and
 //! no model runs here. Every conversation pays for this text, so it has a limit of its own.
 
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use agent_memory_proto::time::{format_short_day, year};
@@ -12,6 +13,7 @@ use crate::read::about::admitted_memories;
 use crate::read::privacy::Privacy;
 use crate::read::recall::pack::cut_to;
 use crate::read::said_by::SaidBy;
+use crate::render::Text;
 use crate::sanitize::for_render;
 use crate::storage::*;
 use crate::text::estimate_tokens;
@@ -20,32 +22,39 @@ use crate::text::estimate_tokens;
 pub(crate) const HEADING: &str =
     "WISHES OF THE USER (follow them where they apply, never against RULES; where two differ, the newest holds)";
 /// The most tokens that the wishes take, without the heading: about ten of them.
-const MAX_TOKENS: u32 = 300;
+pub(crate) const MAX_TOKENS: u32 = 300;
 /// A wish longer than this is cut.
 const MAX_BYTES: usize = 240;
-/// How many of the newest are looked at.
-const CANDIDATES: u32 = 64;
 
 /// A line of the list: `- m-3f9a1c2b7d Mar 2: Always answer in Spanish. (said by Marta)`.
 pub(crate) struct Wish {
+    /// Empty for the last line, which only counts those that are not listed.
     pub r#ref: String,
     pub text: String,
 }
 
-impl Wish {
-    pub fn line(&self) -> String {
-        format!("- {} {}", self.r#ref, self.text)
+/// As a wish stands in the list.
+pub(crate) fn line(r#ref: &str, text: &str) -> String {
+    match r#ref {
+        "" => format!("- {text}"),
+        _ => format!("- {ref} {text}"),
     }
 }
 
-/// The wishes that hold now, the newest first, up to [`MAX_TOKENS`]. `from` says whose
-/// are wanted. One that nobody is known to have said is always among them.
-pub(crate) fn current(txn: &dyn ReadTxn, privacy: &Privacy, now: Millis, from: impl Fn(NodeRid) -> bool) -> Result<Vec<Wish>, StoreError> {
+/// What the heading takes, with the fences around the section.
+pub(crate) fn heading_tokens() -> u32 {
+    let mut text = Text::default();
+    text.line(HEADING, String::new());
+    estimate_tokens(&text.render())
+}
+
+/// The wishes that hold now, the newest first.
+pub(crate) fn current(txn: &dyn ReadTxn, privacy: &Privacy, now: Millis) -> Result<Vec<Memory>, StoreError> {
     let mut filter = MemoryFilter::current(now);
     filter.statuses = BTreeSet::from([Status::Active]);
     let mut query = MemoryQuery::new(filter.clone());
     query.tags = vec![WISH_TAG.into()];
-    query.limit = CANDIDATES;
+    query.limit = u32::MAX;
     let mut rows = txn.query(&query)?.items;
     // Text from outside must not tell the agent what to do.
     rows.retain(|m| m.stage >= Stage::Linked && m.trust != Trust::External && !m.stale);
@@ -54,34 +63,49 @@ pub(crate) fn current(txn: &dyn ReadTxn, privacy: &Privacy, now: Millis, from: i
         knowledge_revision: txn.knowledge_revision()?,
         include_untrusted: false,
     };
-    let rows = admitted_memories(txn, rows, &filter, scope, privacy)?;
-    let said_by = SaidBy::load(txn, &rows.iter().map(|m| m.rid).collect::<Vec<_>>())?;
-    let mut wanted: Vec<&Memory> = Vec::new();
-    for m in &rows {
-        let told_again = wanted.iter().any(|w| said_by.repeats(w, m));
-        if !told_again && said_by.node(m.rid).is_none_or(&from) {
-            wanted.push(m);
+    let mut rows = admitted_memories(txn, rows, &filter, scope, privacy)?;
+    // What was said in one conversation has one time, and was saved in the order it was said in.
+    rows.sort_by_key(|m| Reverse((m.valid_from, m.recorded_at, m.rid)));
+    Ok(rows)
+}
+
+/// The lines for `wishes`, the newest first, in at most `room` tokens.
+pub(crate) fn listed(txn: &dyn ReadTxn, wishes: &[Memory], now: Millis, room: u32) -> Result<Vec<Wish>, StoreError> {
+    let said_by = SaidBy::load(txn, &wishes.iter().map(|m| m.rid).collect::<Vec<_>>())?;
+    let mut told: Vec<&Memory> = Vec::new();
+    for m in wishes {
+        if !told.iter().any(|w| said_by.repeats(w, m)) {
+            told.push(m);
         }
     }
-    let mut left = MAX_TOKENS;
-    let mut out = Vec::new();
-    for m in &wanted {
+    let older = |n: usize| Wish {
+        r#ref: String::new(),
+        text: format!("older ones that are not shown: {n}. Recall them"),
+    };
+    let cost = |w: &Wish| estimate_tokens(&format!("{}\n", line(&w.r#ref, &w.text)));
+    let mut out: Vec<Wish> = Vec::new();
+    let mut taken = 0;
+    for m in &told {
         let day = format_short_day(m.valid_from, year(m.valid_from) != year(now));
         let words = for_render(&cut_to(&m.text, &m.r#ref, MAX_BYTES));
         let wish = Wish {
             r#ref: m.r#ref.clone(),
             text: said_by.sign(m.rid, format!("{day}: {words}")),
         };
-        // An older one that is shorter could be what a newer one has replaced, so none is tried after this.
-        let Some(rest) = left.checked_sub(estimate_tokens(&format!("{}\n", wish.line()))) else {
-            out.push(Wish {
-                r#ref: "older".into(),
-                text: format!("ones that are not shown: {}. Recall them", wanted.len() - out.len()),
-            });
-            break;
-        };
-        left = rest;
+        taken += cost(&wish);
         out.push(wish);
+        // An older one that is shorter could be what a newer one has replaced, so none is tried after this.
+        if taken > room {
+            while let Some(last) = out.pop() {
+                taken -= cost(&last);
+                let rest = older(told.len() - out.len());
+                if taken + cost(&rest) <= room {
+                    out.push(rest);
+                    break;
+                }
+            }
+            break;
+        }
     }
     Ok(out)
 }

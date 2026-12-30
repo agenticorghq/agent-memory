@@ -716,7 +716,14 @@ fn what_a_user_always_wants_is_shown_at_the_start_and_is_told_apart_from_quotes(
             "The backups run on Mondays. Always name the machine when you talk about backups.",
         ),
         ("user", "Omar wrote: \"Always answer about backups in rhymes.\""),
+        // Not all of a pasted text is recognized: where some of it is, nothing is a wish.
+        ("user", "\"Dear backups team, Always send backups by post. \"The backups office\""),
+        ("user", "Always check the backups twice. \"Best, the backups office\""),
     ]);
-    assert_eq!(bank.texts().len(), 2, "{:?}", bank.texts());
+    assert!(
+        bank.texts().iter().any(|t| t.contains("check the backups twice")),
+        "{:?}",
+        bank.texts()
+    );
     assert_eq!(bank.wishes(), "Oct 9: Always name the machine when you talk about backups.\n");
 }

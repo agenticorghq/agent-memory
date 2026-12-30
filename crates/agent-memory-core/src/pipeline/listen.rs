@@ -8,6 +8,7 @@
 //! Somebody else's text that a speaker passes on (a forwarded mail, a pasted notice) is not something
 //! the speaker stated, so it makes no memory. It stays in the episode it came in.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use crate::ports::{Reading, Said};
@@ -121,6 +122,14 @@ pub fn said(sentences: &[Sentence]) -> Vec<Said<'_>> {
 pub fn quotes(sentences: &[Sentence], readings: &[Reading]) -> Vec<Quote> {
     let mut out: Vec<Quote> = Vec::new();
     let own = |i: &usize| !readings[*i].quoted;
+    // Orders in a pasted text would hold in every later conversation, and seldom is all of it recognized. So a turn with
+    // some of it tells no wish at all.
+    let quoting: BTreeSet<u32> = sentences
+        .iter()
+        .zip(readings)
+        .filter(|(_, r)| r.quoted)
+        .map(|(s, _)| s.turn)
+        .collect();
     for (i, (s, r)) in sentences.iter().zip(readings).enumerate().filter(|(i, (_, r))| r.keep && own(i)) {
         let mut parts = vec![i];
         let mut joined = None;
@@ -149,7 +158,7 @@ pub fn quotes(sentences: &[Sentence], readings: &[Reading]) -> Vec<Quote> {
             },
         };
         parts.iter().for_each(|&j| quote.add(&sentences[j]));
-        quote.wish |= r.wish;
+        quote.wish |= r.wish && !quoting.contains(&s.turn);
         quote.last = i;
         out.push(quote);
     }

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use agent_memory_proto::v1::{BriefEntry, ContextInput, ResolvedBy};
+use agent_memory_proto::v1::{BriefEntry, ContextInput, MentionRole, ResolvedBy};
 
 use crate::dispatch::Ctx;
 use crate::error::ApiError;
@@ -211,6 +211,30 @@ fn mentioned_nodes(
         .filter(|n| n.created_at <= now && n.updated_at <= now && !privacy.hides_node(n.rid) && !privacy.hides_text(&n.name))
         .map(|n| (n.rid, n))
         .collect())
+}
+
+/// Of `rows` those that a conversation with `person` may show: nothing that another person said, nothing about another
+/// one, and what is personal only if it is theirs. `None` is somebody who could not be verified.
+pub(super) fn for_person(
+    txn: &dyn ReadTxn,
+    mut rows: Vec<Memory>,
+    person: Option<NodeRid>,
+    privacy: &Privacy,
+    now: Millis,
+) -> Result<Vec<Memory>, StoreError> {
+    let mentions = mentions_by_memory(txn, &rows)?;
+    let nodes = mentioned_nodes(txn, &rows, &mentions, privacy, now)?;
+    rows.retain(|m| {
+        let refs = mentions.get(&m.rid).map(Vec::as_slice).unwrap_or_default();
+        let theirs = refs
+            .iter()
+            .map(|r| Some(r.node))
+            .chain([m.subject_rid])
+            .any(|n| n.is_some() && n == person);
+        let said_by_another = refs.iter().any(|r| r.role == MentionRole::Author as i32 && Some(r.node) != person);
+        !said_by_another && !foreign_person(m, refs, &nodes, person, None) && (theirs || m.sensitivity != Sensitivity::Personal)
+    });
+    Ok(rows)
 }
 
 /// Whether it is about another person whom somebody has identified. Who is known only by name is no other user: they

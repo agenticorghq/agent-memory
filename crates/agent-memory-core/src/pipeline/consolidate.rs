@@ -660,10 +660,13 @@ pub(super) fn apply_links(
         if retired.contains(&a) {
             continue;
         }
-        if p.merges.contains(&(a, b)) && restate::retire(txn, a, b, weight, applying, now)? {
-            retired.insert(a);
-        } else {
-            links.push(link(a, LinkType::Supports, b, weight));
+        let gone = match p.merges.contains(&(a, b)) {
+            true => restate::retire(txn, a, b, weight, applying, now)?,
+            false => None,
+        };
+        match gone {
+            Some(rid) => drop(retired.insert(rid)),
+            None => links.push(link(a, LinkType::Supports, b, weight)),
         }
     }
     // What is merged into one memory is no second witness for another.

@@ -73,24 +73,34 @@ fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiErr
 }
 
 /// A wish that is told again holds from now on, and among wishes the newest wins: so it replaces the older one, where
-/// any other memory would be [`merge`]d into it. Returns whether it is a wish.
+/// any other memory would be [`merge`]d into it. One of the two may lack the mark. Returns whether it is a wish.
 pub(in crate::pipeline) fn renew(txn: &mut dyn WriteTxn, m: &Memory, older: &Memory, now: Millis) -> Result<bool, ApiError> {
-    if !m.tags.iter().any(|t| t == WISH_TAG) {
+    let marked = |m: &Memory| m.tags.iter().any(|t| t == WISH_TAG);
+    if !marked(m) && !marked(older) {
         return Ok(false);
     }
     if m.valid_from >= older.valid_from {
+        if !marked(m) {
+            txn.update_memories(&[MemoryChange {
+                rid: m.rid,
+                tags: Some(older.tags.clone()),
+                ..Default::default()
+            }])?;
+        }
         txn.update_memories(&[MemoryChange {
             rid: older.rid,
             valid_to: Some(Some(m.valid_from)),
             ..Default::default()
         }])?;
-        txn.put_links(&[Link {
-            from: m.rid,
-            kind: LinkType::Supersedes,
-            to: older.rid,
+        // The second link says that it is no other value, for whoever deletes one of them for good.
+        let link = |from: &Memory, kind, to: &Memory| Link {
+            from: from.rid,
+            kind,
+            to: to.rid,
             weight: 1.0,
             created_at: now,
-        }])?;
+        };
+        txn.put_links(&[link(m, LinkType::Supersedes, older), link(older, LinkType::SameEvent, m)])?;
     }
     Ok(true)
 }

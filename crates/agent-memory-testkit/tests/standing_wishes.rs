@@ -100,6 +100,12 @@ impl Bank {
         txn.memories(&(1..50).map(MemRid).collect::<Vec<_>>()).unwrap().pop().unwrap()
     }
 
+    fn rows(&self) -> Vec<Memory> {
+        let store = self.engine.store(AGENT).unwrap().unwrap();
+        let rows = store.read().unwrap().memories(&(1..50).map(MemRid).collect::<Vec<_>>());
+        rows.unwrap()
+    }
+
     fn context(&self, brief: bool) -> (String, String) {
         let input = ContextInput {
             brief: Some(brief),
@@ -119,7 +125,9 @@ impl Bank {
                 .map(|l| l.split_once(": ").unwrap().1.to_string());
             words.collect::<Vec<_>>()
         });
-        assert_eq!(plain, brief);
+        // The brief has less room.
+        assert_eq!(plain[..brief.len()], brief);
+        assert!(brief.len() == plain.len() || brief.len() > 3, "{brief:?}");
         plain
     }
 }
@@ -192,10 +200,112 @@ fn a_wish_that_is_told_again_is_listed_once_and_holds_since_then() {
         assert_eq!(bank.wishes(), ["Answer in English.", text]);
         bank.wish(text);
         assert_eq!(bank.wishes(), [text, "Answer in English."]);
-        let store = bank.engine.store(AGENT).unwrap().unwrap();
-        let rows = store.read().unwrap().memories(&(1..50).map(MemRid).collect::<Vec<_>>()).unwrap();
+        let rows = bank.rows();
         let open: Vec<_> = rows.iter().filter(|m| m.text == text && m.valid_at(bank.clock.now_ms())).collect();
         assert_eq!(open.len(), 1, "the older ones have ended");
+    });
+}
+
+/// The mark may be missing the second time.
+#[test]
+fn a_wish_that_is_told_again_without_the_mark_holds_since_then_too() {
+    both(|bank| {
+        let text = "Always answer in Spanish.";
+        bank.wish(text);
+        bank.wish("Answer in English.");
+        bank.save(RememberInput {
+            text: text.into(),
+            ..Default::default()
+        });
+        assert_eq!(bank.wishes(), [text, "Answer in English."]);
+    });
+}
+
+/// An agent may hear only from the answer to a save that the new wish ends an older one.
+#[test]
+fn the_same_text_sent_again_with_what_it_replaces_and_the_mark_is_saved_once() {
+    both(|bank| {
+        let spanish = bank.wish("Always answer in Spanish.");
+        let english = RememberInput {
+            text: "Always answer in English.".into(),
+            ..Default::default()
+        };
+        bank.save(english.clone());
+        bank.save(RememberInput {
+            replaces: Some(spanish),
+            tags: vec!["standing-wish".into()],
+            ..english
+        });
+        assert_eq!(bank.wishes(), ["Always answer in English."]);
+        assert_eq!(bank.rows().len(), 2);
+    });
+}
+
+#[test]
+fn of_two_wishes_in_one_conversation_the_later_one_comes_first() {
+    both(|bank| {
+        bank.wish("Always answer in Spanish.");
+        let store = bank.engine.store(AGENT).unwrap().unwrap();
+        // Said later in the same conversation: the times are the same, and a ref says nothing about the order.
+        for (i, name) in ["m-0000000001", "m-ffffffffff", "m-0000000002"].iter().enumerate() {
+            let mut memory = bank.newest(store.read().unwrap().as_ref());
+            memory.id.0[15] ^= 1 << i;
+            memory.r#ref = (*name).into();
+            memory.text = format!("Answer in language {i}.");
+            let mut txn = store.write(WriteOpts::default()).unwrap();
+            let link_hints = LinkHints::default();
+            txn.insert_memories(&[NewMemory { memory, link_hints }]).unwrap();
+            txn.commit().unwrap();
+        }
+        let wishes = bank.wishes();
+        assert_eq!(
+            wishes,
+            [
+                "Answer in language 2.",
+                "Answer in language 1.",
+                "Answer in language 0.",
+                "Always answer in Spanish."
+            ]
+        );
+    });
+}
+
+#[test]
+fn a_small_brief_leaves_out_the_oldest_wishes_and_says_so() {
+    both(|bank| {
+        bank.wish("Always answer in Spanish.");
+        bank.wish(&format!(
+            "Please answer me in English again, {}thank you.",
+            "and in full sentences, ".repeat(6)
+        ));
+        bank.wish("Never end an answer by asking whether I want anything else.");
+        bank.wish("No emojis.");
+        let all = bank.wishes();
+        assert_eq!(all.len(), 4);
+        let mut shown = Vec::new();
+        for max_tokens in (64..512).step_by(8) {
+            let input = ContextInput {
+                brief: Some(true),
+                max_tokens: Some(max_tokens),
+                ..Default::default()
+            };
+            let text = bank.agent::<_, ContextOutput>("Context", input).pinned.unwrap().text.unwrap();
+            assert!(estimate_tokens(&text) <= max_tokens, "{text}");
+            let listed: Vec<&str> = text
+                .lines()
+                .filter(|l| l.starts_with("- m-"))
+                .map(|l| l.split_once(": ").unwrap().1)
+                .collect();
+            assert_eq!(listed, all[..listed.len()], "the newest, without a gap");
+            let rest = format!("\n- older ones that are not shown: {}. Recall them\n", 4 - listed.len());
+            assert_eq!(
+                text.contains(&rest),
+                (1..4).contains(&listed.len()) || text.contains("older ones"),
+                "{text}"
+            );
+            shown.push(listed.len());
+        }
+        assert!(shown.is_sorted() && shown.contains(&2) && shown.last() == Some(&4), "{shown:?}");
     });
 }
 
@@ -242,7 +352,7 @@ fn many_wishes_stay_within_their_tokens_and_the_newest_are_kept() {
         );
         assert!(listed.len() > 7, "{listed:?}");
         let (with, without) = (bank.context(false).0, Bank::new(BackendKind::Memory).context(false).0);
-        assert!(estimate_tokens(&with) - estimate_tokens(&without) <= 360, "{with}");
+        assert!(estimate_tokens(&with) - estimate_tokens(&without) <= 345, "{with}");
         assert!(
             with.contains(&format!("\n- older ones that are not shown: {}. Recall them\n", 30 - listed.len())),
             "{with}"
@@ -284,6 +394,25 @@ fn one_person_is_not_served_by_the_wishes_of_another() {
         }
         bank.wish("Say the day of the week with every date.");
         bank.wish_of("Marta", "Always answer in Spanish.");
+        // What an agent saved about her has no speaker.
+        for (text, personal) in [
+            ("Marta wants large print.", false),
+            ("Marta's eyes are bad, so read the figures out to Marta.", true),
+        ] {
+            bank.save(RememberInput {
+                text: text.into(),
+                tags: vec!["standing-wish".into()],
+                about: vec!["person:Marta".into()],
+                personal,
+                ..Default::default()
+            });
+        }
+        bank.save(RememberInput {
+            text: "Ask about the sleep before anything else.".into(),
+            tags: vec!["standing-wish".into()],
+            personal: true,
+            ..Default::default()
+        });
         let seen = |user: Option<&str>| {
             let input = ContextInput {
                 brief: Some(true),
@@ -302,10 +431,18 @@ fn one_person_is_not_served_by_the_wishes_of_another() {
             all.contains("Always answer in Spanish. (said by Marta)") && all.contains("day of the week"),
             "{all}"
         );
-        assert!(seen(Some("Marta")).contains("Always answer in Spanish."));
+        let marta = seen(Some("Marta"));
+        assert!(
+            marta.contains("Always answer in Spanish.") && marta.contains("large print") && marta.contains("figures"),
+            "{marta}"
+        );
+        assert!(!marta.contains("sleep"), "personal, and nobody knows whose: {marta}");
         for other in ["Omar", "Nobody"] {
             let text = seen(Some(other));
-            assert!(!text.contains("Spanish") && text.contains("day of the week"), "{text}");
+            assert!(
+                !["Spanish", "Marta", "sleep"].iter().any(|w| text.contains(w)) && text.contains("day of the week"),
+                "{text}"
+            );
         }
     });
 }

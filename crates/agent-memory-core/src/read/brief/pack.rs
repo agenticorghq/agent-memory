@@ -101,7 +101,7 @@ fn display_line(entry: &BriefEntry) -> String {
         return entry.text.clone();
     }
     if entry.section == "wish" {
-        return format!("- {} {}", escaped(&entry.r#ref), entry.text);
+        return wishes::line(&escaped(&entry.r#ref), &entry.text);
     }
     let mut line = format!("- {}: {}", escaped(&entry.r#ref), entry.text);
     if let Some(due) = &entry.due_at {
@@ -272,6 +272,15 @@ fn fit(rows: &[Row], selected: &mut BTreeSet<usize>, groups: Vec<Vec<usize>>, ba
         }
     }
     rendered
+}
+
+/// How many tokens the wishes may take beside these rules: half of what the rules leave, so that the agent's own identity
+/// and what is due have a place too. They are listed to fit, as [`fit`] would leave out one and take an older one.
+pub(super) fn room_for_wishes(rules: &[BriefEntry], budget: u32) -> u32 {
+    let rules = rows(rules.to_vec(), true);
+    let mandatory = estimate_tokens(&render(&rules, &(0..rules.len()).collect()));
+    let half = budget.saturating_sub(mandatory) / 2;
+    half.saturating_sub(wishes::heading_tokens()).min(wishes::MAX_TOKENS)
 }
 
 pub(super) fn pack(stable: Vec<BriefEntry>, dynamic: Vec<BriefEntry>, budget: u32, if_etag: Option<&str>) -> Packed {

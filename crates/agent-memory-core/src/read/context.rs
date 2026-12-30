@@ -86,8 +86,9 @@ fn read(ctx: &Ctx, input: &ContextInput) -> Result<Option<Output>, ApiError> {
     for d in &always {
         text.rule(pack::delivered_line(d));
     }
-    for wish in wishes::current(txn, &privacy, ctx.now, |_| true)? {
-        text.line(wishes::HEADING, wish.line());
+    let wanted = wishes::current(txn, &privacy, ctx.now)?;
+    for wish in wishes::listed(txn, &wanted, ctx.now, wishes::MAX_TOKENS)? {
+        text.line(wishes::HEADING, wishes::line(&wish.r#ref, &wish.text));
     }
     // SELF: the self-model, after the rules (rules outrank identity), inside the fence (recall §9).
     let model = crate::identity::self_model::build_scoped(txn, ctx.now, &privacy)?;

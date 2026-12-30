@@ -171,8 +171,11 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
         });
     }
     // Whoever talks to one person must not follow, or show, what another one wants.
-    let anyone = input.bound_user.is_none();
-    for wish in wishes::current(txn, &privacy, ctx.now, |by| anyone || Some(by) == person)? {
+    let mut wanted = wishes::current(txn, &privacy, ctx.now)?;
+    if input.bound_user.is_some() {
+        wanted = profile::for_person(txn, wanted, person, &privacy, ctx.now)?;
+    }
+    for wish in wishes::listed(txn, &wanted, ctx.now, pack::room_for_wishes(&stable, budget))? {
         stable.push(BriefEntry {
             section: "wish".into(),
             version: context::etag(&wish.text),

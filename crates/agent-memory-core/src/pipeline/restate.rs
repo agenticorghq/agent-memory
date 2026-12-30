@@ -106,7 +106,7 @@ fn marks(text: &str) -> BTreeSet<String> {
 }
 
 /// Retires the newer of two memories that say the same into the older one, if nothing but the wording
-/// tells them apart and the verifier is [`SURE`] of it. Returns whether it did.
+/// tells them apart and the verifier is [`SURE`] of it. Returns the one that is gone: of two wishes the older ([`renew`]).
 ///
 /// The newer one stays until it has been compared itself, as only then is it known what it ends: its
 /// stage says so, or it is the memory `applying` whose links have just been written.
@@ -117,25 +117,25 @@ pub(super) fn retire(
     same: f32,
     applying: Option<MemRid>,
     now: Millis,
-) -> Result<bool, ApiError> {
+) -> Result<Option<MemRid>, ApiError> {
     if same < SURE {
-        return Ok(false);
+        return Ok(None);
     }
     let rows = txn.memories(&[newer, older])?;
     let row = |rid| rows.iter().find(|m| m.rid == rid);
     let (Some(newer), Some(older)) = (row(newer), row(older)) else {
-        return Ok(false);
+        return Ok(None);
     };
     if newer.stage < Stage::Consolidated && applying != Some(newer.rid) {
-        return Ok(false);
+        return Ok(None);
     }
     let said_by = SaidBy::load(txn, &[newer.rid, older.rid])?;
     restated(txn, newer, older, &said_by, now)
 }
 
 /// Retires `newer` into `older` if nothing but the wording tells them apart. The caller has found
-/// that they say the same; both rows are as they are now. Returns whether it did.
-fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &SaidBy, now: Millis) -> Result<bool, ApiError> {
+/// that they say the same; both rows are as they are now.
+fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &SaidBy, now: Millis) -> Result<Option<MemRid>, ApiError> {
     let open = |m: &Memory| m.status == Status::Active && !m.is_rule() && !m.stale && m.valid_at(now) && m.valid_to.is_none();
     let alike = open(newer)
         && open(older)
@@ -162,23 +162,23 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
         // "A coffee on Monday" and "a coffee on Tuesday", or "a coffee", are not one coffee.
         && marks(&newer.text) == marks(&older.text);
     if !alike {
-        return Ok(false);
+        return Ok(None);
     }
     // A fact that somebody disputes may have been told again to settle it: its date then matters.
     // Some conflicts are linked one way only.
     let disputed = txn.links(&[older.rid, newer.rid], Direction::Both, Some(&[LinkType::Contradicts]), 1)?;
     if !disputed.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     // Where news has ended one part of a memory, only links say so: the one that ended it is not retired,
     // and the whole told again afterwards is news.
     let ends = txn.links(&[newer.rid], Direction::Out, Some(&[LinkType::Supersedes]), 1)?;
     let ended = txn.links(&[older.rid, newer.rid], Direction::In, Some(&[LinkType::Supersedes]), 1)?;
     if !ends.is_empty() || !ended.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     if renew(txn, newer, older, now)? {
-        return Ok(false);
+        return Ok(Some(older.rid));
     }
     // What the newer one is about stays findable through the older one.
     let mentions: Vec<Mention> = txn
@@ -190,7 +190,7 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
         .collect();
     txn.put_mentions(&mentions)?;
     merge(txn, newer, older, now)?;
-    Ok(true)
+    Ok(Some(newer.rid))
 }
 
 #[cfg(test)]

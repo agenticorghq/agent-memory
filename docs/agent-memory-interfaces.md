@@ -811,10 +811,11 @@ write copies its parent's committed session notes, which it owns from then on.
 
 **Standing wishes** are the current memories with the tag `standing-wish`: how a user wants the agent to work or
 answer from now on, or that a wish no longer holds. Background learning sets the tag when a user says such a thing,
-and `remember` takes it in `tags`. They are listed newest first within 300 tokens, `- m-… Mar 2: Always answer in
+and `remember` takes it in `tags`. They are listed newest first within 300 tokens (in a brief within half of what the rules leave), `- m-… Mar 2: Always answer in
 Spanish. (said by Marta)`, with the year if it is not this one, and a last line says how many older ones do not fit.
-A brief for a `bound_user` leaves out what other known people said, and one for a user it cannot verify leaves out
-what any known person said.
+A brief for a `bound_user` leaves out what other known people said, what is about another identified person, and what is
+personal unless it is about that user. For a user it cannot verify every known person is another one. On New Year's Day the
+etag changes, as the lines then get their year.
 
 ```json
 → { "input": { "if_etag": "c41f0e9a7b2d33a1" } }

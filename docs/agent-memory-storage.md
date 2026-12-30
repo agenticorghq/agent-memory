@@ -1498,6 +1498,10 @@ CREATE TABLE tombstones (
   deleted_at INTEGER NOT NULL,
   reason     TEXT NOT NULL
 ) STRICT;
+
+-- Schema version 13 (migration 0013_standing_wishes).
+-- The wishes that `context` lists at the start of every conversation, without a look at the other memories.
+CREATE INDEX mem_standing_wishes ON memories(valid_from) WHERE instr(tags, '"standing-wish"') > 0;
 ```
 
 Notes:
