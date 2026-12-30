@@ -36,3 +36,6 @@ dist/
 
 # The Memory Explorer page
 node_modules/
+
+# Runs of LongMemEval, with its text
+per_question.jsonl

@@ -615,6 +615,13 @@ fn a_recalled_memory_says_on_which_day_it_was_told() {
     assert_eq!(line(&f), format!("- {walked} Mar 1: Walked 6,200 steps today."));
     f.clock.set(T0 + 400 * DAY).unwrap();
     assert_eq!(line(&f), format!("- {walked} Mar 1, 2026: Walked 6,200 steps today."));
+    // Asked how it was last year: the year stays, since the reader lives in this one.
+    let as_of = Some(agent_memory_core::proto::time::ms_timestamp(T0 + DAY));
+    let (past, _) = f.recall(RecallInput {
+        as_of,
+        ..q("steps walked today")
+    });
+    assert!(past.text.contains(&format!("- {walked} Mar 1, 2026: ")), "{}", past.text);
 }
 
 #[test]

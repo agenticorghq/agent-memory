@@ -163,7 +163,7 @@ def prompts_memora(run, folder, way):
 
 
 def dated(run, new, stores, store):
-    """What if the text said when each memory was told? The day is read from the stores."""
+    """What if the text said when each memory was told? The day is read from the stores, for lines that have none."""
     import datetime
     import sqlite3
     about, days, contexts, lines, unknown = load(WORK / "in" / run / "about.json"), {}, [], 0, 0
@@ -181,7 +181,7 @@ def dated(run, new, stores, store):
             nonlocal lines, unknown
             lines, unknown = lines + 1, unknown + (m[1] not in known)
             return f"- {m[1]} {known[m[1]]}: " if m[1] in known else m[0]
-        contexts.append(re.sub(r"^- (m-\w+) (?=\S)", day, (WORK / "in" / run / f"{task}.txt").read_text(), flags=re.M))
+        contexts.append(re.sub(r"^- (m-\w+) (?=\S)(?![A-Z][a-z]{2} \d\d?(?:, \d{4})?: )", day, (WORK / "in" / run / f"{task}.txt").read_text(), flags=re.M))
         write(new, task, contexts[-1], about)
     finish(new, about, contexts)
     print(lines, "memories,", unknown, "without a known day")
@@ -223,6 +223,8 @@ def more(run, task, page):
     (asked / task).touch()
     text, page = load(WORK / "in" / run / "again.json")[task], int(page)
     pages = -(-len(text) // PAGE)
+    if not text:
+        return print("[nothing came back]")
     print(f"[second recall for task {task}, page {page} of {pages}]\n{text[(page - 1) * PAGE:page * PAGE]}\n[end of page {page} of {pages}]")
 
 

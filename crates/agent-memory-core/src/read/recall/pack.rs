@@ -106,12 +106,15 @@ pub fn claim_marks(ranked: &[(Memory, f64)]) -> std::collections::HashMap<MemRid
 
 /// One memory's line: the day from which it holds, or on which it happened, in the shortest form that a
 /// reader takes for a date, then its text, and its mark when another candidate states the same claim,
-/// which tells which value is current (round 25). Without a day "I walked 6,200 steps today" is of no use
+/// which tells which value is current (round 25). The year is left out if it is the reader's own, `now`. Without a day "I walked 6,200 steps today" is of no use
 /// (round 76).
 pub fn line_of(m: &Memory, now: Millis, mark: Option<&str>) -> String {
     let day = format!("{}:", format_short_day(m.valid_from, now));
     let gist = cut_gist(&m.text, &m.r#ref);
-    let text = mark.map_or(gist.clone(), |k| format!("{gist} ({k})"));
+    let text = match mark {
+        Some(k) => format!("{gist} ({k})"),
+        None => gist,
+    };
     memory_line(&m.r#ref, Some(&day), &text, m.trust)
 }
 

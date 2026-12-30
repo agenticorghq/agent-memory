@@ -654,7 +654,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         max_tokens,
         &relationship,
         &snippets,
-        as_of.unwrap_or(t),
+        ctx.now,
         &notes,
         verdict,
         input.oneline,
