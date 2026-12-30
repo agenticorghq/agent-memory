@@ -1,0 +1,13 @@
+Memory curator models ("curator-0.5b-v2-q8", "curator-0.5b-v3-q8") of agent-memory
+https://github.com/agenticorghq/agent-memory
+Released under the Apache License 2.0.
+
+They were fine-tuned from and quantized from the following base model
+(how: tools/train-curator/README.md):
+
+Qwen2.5-0.5B-Instruct
+  https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+  Apache License 2.0, Copyright Alibaba Cloud / Qwen Team
+
+Fine-tuning scenarios were authored for this repository and are released
+under the Apache License 2.0.
