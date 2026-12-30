@@ -23,6 +23,7 @@ use crate::read::entities::{ambiguous, resolve as resolve_entity, Resolved};
 use crate::runtime::lanes::Priority;
 use crate::sanitize::{for_render, FENCE_CLOSE, FENCE_OPEN};
 use crate::storage::{Memory, MemoryChange, MentionOrder, NewEvent, ReadTxn, Tombstone, WriteTxn};
+use crate::write::quoted::{REWORDED_DELETED, REWORDED_UNCHECKED, SAID_ELSEWHERE};
 
 use super::forget_said::{look, statements, Plan, Quote};
 use super::intake::resolve;
@@ -132,6 +133,10 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let recent = &ctx.engine.recently_deleted;
     let plan = match plan.lock().ok().and_then(|mut p| p.take()) {
         Some(plan) => {
+            if !dry_run {
+                // A dry run before the delete quoted these, and is captured only when the turn ends.
+                recent.quoted(agent, now, plan.quoted());
+            }
             let plan = Arc::new(plan.told());
             if !dry_run && !ctx.meta.idempotency_key.is_empty() {
                 recent.answered(agent, now, key, plan.clone());
@@ -146,6 +151,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     out.text = Some(text);
     Ok(out)
 }
+
+/// The most sentences that only come close and are shown.
+const MOST_SHOWN: usize = 10;
 
 /// What else a purge did or would do, and what it leaves for the caller to decide: as text and as warnings. A caller that gets
 /// no text finds the sentences and refs in the warnings, since nothing may go unseen.
@@ -177,8 +185,8 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
         });
         text.push_str(&list("-", &plan.quotes));
         match as_text {
-            true => warn("reworded_deleted", String::new()),
-            false => plan.quotes.iter().for_each(|q| warn("reworded_deleted", q.to_string())),
+            true => warn(REWORDED_DELETED, String::new()),
+            false => plan.quotes.iter().for_each(|q| warn(REWORDED_DELETED, q.to_string())),
         }
     }
     let mut stays = vec![];
@@ -196,6 +204,39 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
         text.push_str(&list("*", &plan.theirs));
         stays.extend(plan.theirs.iter().map(Quote::to_string));
     }
+    if !plan.close.is_empty() {
+        let shown = &plan.close[..plan.close.len().min(MOST_SHOWN)];
+        let more = match plan.close.len() - shown.len() {
+            0 => String::new(),
+            n => format!("and {n} more\n"),
+        };
+        if dry_run {
+            text.push_str(
+                "these sentences in stored conversations come close and stay. To delete one too, save it with Remember and purge that new memory:\n",
+            );
+            text.push_str(&list("*", shown));
+            text.push_str(&more);
+            stays.extend(shown.iter().map(Quote::to_string));
+        } else {
+            // Only where they are: this answer becomes part of a conversation, too.
+            let mut places: Vec<String> = vec![];
+            for place in shown.iter().map(Quote::place) {
+                if !places.contains(&place) {
+                    places.push(place);
+                }
+            }
+            let come = match plan.close.len() {
+                1 => "1 sentence in stored conversations comes close and stays".into(),
+                n => format!("{n} sentences in stored conversations come close and stay"),
+            };
+            text.push_str(&format!("{come}: {}\n{more}", places.join("; ")));
+            text.push_str("a dry run before the delete shows their words. Now a recall about the fact may find them\n");
+            stays.extend(places);
+        }
+        if let Some(n) = plan.close.len().checked_sub(shown.len()).filter(|n| *n > 0) {
+            stays.push(format!("{n} more sentences that come close"));
+        }
+    }
     if plan.trusted > 0 {
         let n = plan.trusted;
         text.push_str(&format!("{n} messages of a more trusted source stay and still say it\n"));
@@ -205,14 +246,14 @@ fn tell(plan: &Plan, dry_run: bool, as_text: bool) -> (String, Vec<String>) {
         stays.truncate(1);
     }
     for detail in stays {
-        warn("said_elsewhere", detail);
+        warn(SAID_ELSEWHERE, detail);
     }
     if plan.unread > 0 {
         text.push_str("not every stored message could be compared, so one may still say it in other words\n");
         if dry_run {
             text.push_str("the delete compares them again, so it can take a sentence that is not shown here, and quotes it then\n");
         }
-        warnings.push("reworded_unchecked".into());
+        warnings.push(REWORDED_UNCHECKED.into());
     }
     (text, warnings)
 }

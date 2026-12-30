@@ -33,7 +33,8 @@ pub(crate) const SAME: f32 = 0.0;
 pub(crate) const SURE: f32 = 2.0;
 /// The most for two sentences that give another value for the same thing. It is not enough to take one out.
 const OTHER_VALUE: f32 = -1.0;
-/// From these on a memory that is not taken out is named, for somebody to look at.
+/// From these on what is not taken out is named, for somebody to look at. On the labelled sentences these are nearly all that
+/// say the same, and two others for each delete.
 const CLOSE: f32 = -5.0;
 /// The most deleted sentences that are looked for in other words, and beyond the conversations they came from.
 pub(super) const MOST: usize = 256;
@@ -75,13 +76,13 @@ impl Hit {
     }
 }
 
-/// The places in each passage, which others come close, and how many sentences no model read although one might have found
+/// The places in each passage, those that only come close, and how many sentences no model read although one might have found
 /// more. `theirs`: the sentences in which another person says it, which is a fact of its own.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     pub hits: Vec<Vec<Hit>>,
     pub theirs: Vec<Vec<Range<usize>>>,
-    pub close: Vec<bool>,
+    pub close: Vec<Vec<Hit>>,
     pub unread: usize,
 }
 
@@ -256,7 +257,7 @@ impl Statements {
             }
             open.extend(rest.into_iter().map(|s| (s.shares(self.first()), s)));
         }
-        found.close = vec![false; passages.len()];
+        found.close = vec![vec![]; passages.len()];
         // Those most likely to be hit come first: from where the memory was learned, then by shared words. Longer ones are
         // pasted text, which the models don't read.
         open.retain(|(shared, s)| s.cited || *shared > 0.0);
@@ -270,20 +271,32 @@ impl Statements {
                 };
                 for ((_, s), [alone, leaning, theirs]) in batch.iter().zip(odds) {
                     let leans = alone < SAME;
-                    let odds = alone.max(leaning);
-                    found.close[s.passage] |= odds >= CLOSE;
+                    let odds = if leans { alone.max(leaning) } else { alone };
+                    let part = s.part.clone();
                     if odds >= SAME {
-                        let (part, odds) = (s.part.clone(), if leans { leaning } else { alone });
                         found.hits[s.passage].push(Hit { part, odds, leans });
-                    } else if theirs >= SAME {
-                        found.theirs[s.passage].push(s.part.clone());
+                        continue;
+                    }
+                    if odds >= CLOSE {
+                        let part = part.clone();
+                        found.close[s.passage].push(Hit { part, odds, leans });
+                    }
+                    if theirs >= SAME {
+                        found.theirs[s.passage].push(part);
                     }
                 }
                 read += batch.len();
             }
         }
         for (shared, s) in &open[read..] {
-            found.close[s.passage] |= *shared == 1.0;
+            if *shared == 1.0 {
+                let part = s.part.clone();
+                found.close[s.passage].push(Hit {
+                    part,
+                    odds: CLOSE,
+                    leans: false,
+                });
+            }
         }
         let half = |x: &&(f32, Sentence)| x.1.cited || x.0 >= 0.5;
         found.unread += open.len() - read + long.iter().filter(half).count() + self.all.len() - self.first().len();
@@ -294,9 +307,8 @@ impl Statements {
             .map(|(p, _)| p.talk)
             .collect();
         for ((p, hits), close) in passages.iter().zip(&mut found.hits).zip(&mut found.close) {
-            if !known.contains(&p.talk) && !hits.is_empty() {
-                hits.clear();
-                *close = true;
+            if !known.contains(&p.talk) {
+                close.append(hits);
             }
         }
         found
@@ -593,7 +605,8 @@ mod tests {
             until: Instant::now() + std::time::Duration::from_secs(seconds),
         };
         let found = Statements::of([deleted]).find(models, &passages, limits);
-        (found.hits.iter().map(|h| !h.is_empty()).collect(), found.close, found.unread)
+        let any = |hits: &[Vec<Hit>]| hits.iter().map(|h| !h.is_empty()).collect();
+        (any(&found.hits), any(&found.close), found.unread)
     }
 
     #[test]

@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 80 (2026-12-30): a permanent delete says what it leaves
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-165 | **What a permanent delete leaves in the conversations is named.** Of 138 sentences that say the same in other words 42 stayed, and the answer said nothing of them, although for memories that only come close it did ([numbers](plans/v2.2-really-forget.md#what-stays-is-said)). Now the dry run quotes them with who said them, when and where, and how to delete one too. The answer of the delete itself gives only the places, since it becomes part of a conversation again. For the same reason a sentence in a captured answer, known by the source in front of it and by the same words in another place, is only a copy: it goes when the other one goes, is left out when it is captured after the delete, and is neither judged nor named. A test without models fails when the comparison of memories is trained again and deleting isn't measured. That had happened with AM-ADR-155, and cost 23 of 119 sentences |
+
+Rejected: a new fit of the formula, and a rule for "the code is 5512 now". Both take more true sentences along, and a delete can't be undone, so what isn't certain is shown instead. Looking for each sentence that goes in the same words everywhere: a short one is part of others that mean something else. Leaving out what stays from every captured message: an assistant that repeats a true sentence would lose it.
+
 ## Round 79 (2026-12-30): the year of a day, and no hint of a forgotten person
 
 | Id | Decision |

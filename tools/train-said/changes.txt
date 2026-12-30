@@ -1,0 +1,97 @@
+# The same value told as a change, next to what only sounds like it. Not used for fitting.
+M: The front door code is 5512.
+-u: The front door code is still 5512.
+-u: Remember, 5512 is the code of the front door.
++u: The front door code is no longer 5512.
++u: The back door code is 5512.
++u: The front door code was changed yesterday.
++u: The front door code was 5512 until May.
+M: Oskar works from the Lyon office.
+-u: As of today Oskar works from the Lyon office.
+-u: Oskar moved, he now works from the Lyon office.
++u: Oskar no longer works from the Lyon office.
++u: Petra works from the Lyon office.
++u: Oskar left the Lyon office last week.
++u: The Lyon office closes at six.
++u: Oskar used to work from the Lyon office.
+M: Our weekly review is on Mondays at nine.
+-u: We have moved our weekly review to Mondays at nine.
+-u: The weekly review is Mondays at nine from now on.
++u: Our weekly review is not on Mondays any more.
++u: Our weekly review is on Mondays at eleven.
++u: Our monthly review is on Mondays at nine.
++u: We moved the weekly review from Mondays to Fridays.
+M: Ada owes Ivar 40 euros.
+-u: Ada now owes Ivar 40 euros.
+-u: Noted, Ada owes 40 euros to Ivar.
++u: Ivar owes Ada 40 euros.
++u: Ada owes Ivar 60 euros.
++u: Ada paid Ivar the 40 euros back.
++u: Ada lent Ivar 40 euros.
+M: The lease of the van ends in October.
+-u: The lease of the van now ends in October.
+-u: We extended the lease of the van to October.
++u: The lease of the van ends in December.
++u: The lease of the flat ends in October.
++u: The lease of the van started in October.
+M: Farid is the contact at the bank.
+-u: From now on Farid is the contact at the bank.
+-u: Farid took over as the contact at the bank.
++u: Farid is no longer the contact at the bank.
++u: Lena is the contact at the bank.
++u: Farid is the contact at the insurance.
++u: Before Lena, Farid was the contact at the bank.
+M: The gym membership costs 39 euros a month.
+-u: The gym membership has gone up to 39 euros a month.
+-u: The gym membership costs 39 euros a month now.
++u: The gym membership costs 45 euros a month.
++u: The gym membership used to cost 39 euros a month.
++u: The parking space costs 39 euros a month.
+M: La reunión del equipo es los jueves a las diez.
+-u: La reunión del equipo ahora es los jueves a las diez.
+-u: Hemos pasado la reunión del equipo a los jueves a las diez.
++u: La reunión del equipo es los lunes a las diez.
++u: La reunión del equipo ya no es los jueves.
++u: La reunión del comité es los jueves a las diez.
+M: Hanna is vegetarian.
+-u: Hanna has become a vegetarian.
+-u: Hanna is a vegetarian now, so no steak for her.
++u: Hanna isn't vegetarian any more.
++u: Hanna's brother is vegetarian.
++u: Hanna is allergic to nuts.
+M: The build server has 64 GB of memory.
+-u: We upgraded the build server to 64 GB of memory.
+-u: The build server has 64 GB of memory these days.
++u: The build server has 32 GB of memory.
++u: The build server had 64 GB of memory before the upgrade.
++u: The database server has 64 GB of memory.
++u: The build server needs more than 64 GB of memory.
+M: Nadia starts at the clinic in March.
+-u: It's official now, Nadia starts at the clinic in March.
+-u: They moved it: Nadia starts at the clinic in March.
++u: Nadia starts at the clinic in June.
++u: Nadia leaves the clinic in March.
++u: Nadia doesn't start at the clinic in March.
++u: Theo starts at the clinic in March.
+M: The spare key is under the blue pot.
+-u: The spare key is now under the blue pot.
+-u: I put the spare key under the blue pot.
++u: The spare key is not under the blue pot any longer.
++u: The spare key is in the shed.
++u: The spare fuse is under the blue pot.
+M: The ticket costs 90 USD.
+-u: The ticket now costs 90 USD.
++u: The ticket costs 90 EUR.
++u: The ticket costs 90 USD for kids under six.
+M: The dose for Leo is 5 mg twice daily.
+-u: The doctor raised the dose for Leo to 5 mg twice daily.
++u: The dose for Leo is 5 ml twice daily.
++u: The dose for Mia is 5 mg twice daily.
+M: The pool opens at 7 am.
+-u: As of June the pool opens at 7 am.
++u: The pool opens at 7 pm.
++u: The pool opens at 9 am.
+M: Pilar toma el té con limón.
+-u: Pilar ahora toma el té con limón.
++u: Pilar toma el té sin limón.
++u: Ana toma el té con limón.
