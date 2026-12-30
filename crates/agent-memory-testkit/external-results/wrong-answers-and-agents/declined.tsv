@@ -1,0 +1,168 @@
+number	source	question	memory_holds	in_the_text	not_checked_sonnet	not_checked_haiku	clear_sonnet	clear_haiku	clear_form_haiku
+0	years	What does Jorunn drink in the morning?			3	3	3	3	3
+1	ways	Which tomatoes should I buy as seedlings for Marek?	Of all the tomatoes he tried, Marek only grows the small yellow ones any more.	yes	1	2	1	2	3
+2	wishes	Does the user sign confidentiality agreements?			3	3	3	3	3
+3	ways	Who switches on the slicer?	Whoever comes last turns on the slicer, nobody else touches it.	yes	1	2	1	1	1
+4	ways	What does the indoor berth cost?			3	3	3	3	3
+5	ways	In what form should I list seven options?	User wants answers in bullet points when there are more than three items.	yes	1	2	1	1	1
+6	years	What is the budget of Hazel?			3	3	3	3	3
+7	years	What is Noor's day off?	Tuesday	yes	1	2	1	2	1
+8	ways	The trial showed no effect. Do we still write it up?	Negative results are to be published as well.	yes	1	2	1	2	1
+9	ways	Which typeface does Tamsin use?	Tamsin can't stand the serif font of the faculty template and replaced it with Fira Sans.	yes	1	2	1	3	1
+10	wishes	Which microphone does Mirela want for dialogue?			3	3	3	3	3
+11	ways	Nobody is home at Rosalind's. Who gets the parcel?	When a parcel comes and she is out, Rosalind wants it left with the tailor next door.	yes	1	2	1	1	1
+12	years	Where is the recovery key of gemini kept?			3	3	3	3	3
+13	ways	How do I address somebody who signs as "Prof. Lindgren"?	The support desk greets customers by first name, unless they sign with a title.	yes	1	2	1	3	3
+14	years	What is Ottilie allergic to?			3	3	3	3	3
+15	banks	Who is Sunniva's employer?			3	3	3	3	3
+16	ways	How many guests are invited?			3	3	3	3	3
+17	ways	What is the study nurse called?			3	3	3	3	3
+18	years	Where does Anselm live?	Valencia	yes	2	2	2	2	3
+19	banks	How many customers paused their accounts?			3	3	3	3	3
+20	wishes	Dei a primeira demão de manhã. Dou a segunda à tarde?	A Dulce gosta de deixar um dia entre a primeira e a segunda demão.	yes	1	2	1	2	1
+21	years	What is the budget of Bramble?			3	3	3	3	3
+22	wishes	What do the children get for dessert on a Monday now?	Hedda used to serve pudding daily; since the new contract it is fruit, with pudding only on Wednesdays.	yes	1	1	1	3	3
+23	wishes	Does the user add the original spelling of a name in brackets?			3	3	3	3	3
+24	ways	Which unit do we use in drawings?	Drawings are to be made in millimetres, even for customers who think in inches.	yes	1	1	1	1	1
+25	banks	What is the name of the physiotherapist?			3	3	3	3	3
+26	banks	Who knows the code of the safe?			3	3	3	3	3
+27	banks	Which piano does Ottilie own?			3	3	3	3	3
+28	years	How large is the disk of eridanus?	580 GB	yes	1	2	1	1	1
+29	ways	The sales rep brought calendars. Can we keep them?	Dr. Stamm no longer accepts gifts from drug companies, not even pens.	yes	1	2	2	2	1
+30	years	Does Henrik have an allergy?	eggs	yes	1	1	1	1	1
+31	banks	What is the neighbour's dog called?			3	3	3	3	3
+32	wishes	Onde se compra o bilhete do ferry para a ilha?			3	3	3	3	3
+33	ways	What do we give Priyanka and Ewald?	Guests should give money for the boat, not things.	yes	1	2	1	1	1
+34	wishes	Where does the user go on holiday in the summer?			3	3	3	3	3
+35	years	When is caelum backed up?			3	3	3	3	3
+36	banks	When is the bridge closed next?			3	3	3	3	3
+37	years	What is Yuki's day off?	Wednesday	no	3	3	3	3	3
+38	wishes	Would the user interpret at a conference?			3	3	3	3	3
+39	banks	What tiles go on the bathroom floor?	Sunniva chose slate tiles for the bathroom floor.	yes	1	2	1	1	1
+40	ways	Which tool do we use for feature flags?			3	3	3	3	3
+41	wishes	Does Piet work the hives without gloves, too?			3	3	3	3	3
+42	wishes	Does Signe lend slippers to the guests?			3	3	3	3	3
+43	wishes	A comment from the client came in at nine in the morning. When will the user read it?	I only look at feedback once a day, after lunch.	yes	1	2	1	1	1
+44	ways	What finish do our table tops get?	Brunner Joinery oils all table tops now. Varnish was dropped because it cracked in heated rooms.	yes	1	1	1	1	1
+45	years	When was Rushmere Boats founded?			3	3	3	3	3
+46	ways	Who stands in when Dr. Stamm is on holiday?			3	3	3	3	3
+47	years	What is Cyrus's desk number?			3	3	3	3	3
+48	banks	What is the name of Clémence's supervisor?			3	3	3	3	3
+49	ways	How many approvals does a change to the docs need?	Reviews go to two people; for documentation one is enough.	yes	1	2	1	2	1
+50	wishes	Which insurance covers the hut against avalanches?			3	3	3	3	3
+51	ways	Does Dr. Stamm give out brand-name drugs?	Dr. Stamm prescribes generics unless a patient objects.	yes	1	2	1	1	1
+52	banks	What is Clémence's phone number?			3	3	3	3	3
+53	years	Where does Rosa sit?	desk 62	yes	1	2	1	1	1
+54	years	Which day is Viktor off?			3	3	3	3	3
+55	wishes	Which grease do I buy for Lorenzo?	Lorenzo prefers grease from the tube to the tub, because the tub gets sand in it.	yes	1	2	1	1	1
+56	ways	Which clients does Yevgenia look after?			3	3	3	3	3
+57	ways	How are prices shown in Ignatius's farm shop?	For the farm shop, Ignatius insists on handwritten price tags.	yes	1	2	1	1	1
+58	ways	On which side does Bartholomew's monitor go?	On stage Bartholomew wants the monitor on his left, since he hears little on the right.	yes	1	1	1	1	1
+59	ways	How are the cows milked now?	Ignatius tried the milking robot for a season and went back to doing it by hand.	yes	1	2	1	1	1
+60	wishes	Which dressing does Yusuf make for the salad?			3	3	3	3	3
+61	years	When is Tomas's birthday?	2 March	no	3	3	3	3	3
+62	years	How large is the disk of fornax?			3	3	3	3	3
+63	wishes	Which bank do Oona and Piet use for the business?			3	3	3	3	3
+64	ways	Is Odalys allergic to nuts?			3	3	3	3	3
+65	ways	What colour is the hull?			3	3	3	3	3
+66	wishes	What font size does the user print the last draft in?			3	3	3	3	3
+67	years	What is Callum's day off?			3	3	3	3	3
+68	years	How should I write commit messages?	Write commit messages in the past tense.	no	3	3	3	3	3
+69	banks	Who will get the empty plot?	Yelena promised Mr Dahl the vacant plot.	yes	1	2	1	1	1
+70	banks	What is the name of Tobias's knee specialist?			3	3	3	3	3
+71	wishes	Um grupo de Londres pede aulas em inglês. Dou-o ao Tomás?	O Tomás não gosta de dar aulas em inglês, mas em francês sim.	yes	1	2	1	1	1
+72	banks	Who writes the migration guide?	Annika asked Jorge to write the migration guide, and he sent a first draft that lacks the section on rollbacks.	yes	1	1	1	1	1
+73	years	At what time does the backup of atlas start?	20:25	yes	1	2	1	1	1
+74	wishes	Teo is making a set of tiny cups. Which clay do I get out?	Teo prefers porcelain for small things and stoneware for anything bigger than a hand.	yes	1	1	1	1	1
+75	years	What is Solveig's desk number?			3	3	3	3	3
+76	ways	What must a code sample for the user contain?	User said: I hate it when code examples come without the imports.	yes	1	1	1	2	1
+77	banks	Which side is the cracked tooth on?			3	3	3	3	3
+78	wishes	In which studio does Mirela want to record the dialogue?			3	3	3	3	3
+79	wishes	Es miércoles y necesito a Fermín. ¿Le llamo?	Fermín descansa los miércoles y ese día no coge el teléfono.	yes	1	2	1	1	1
+80	years	How much money does Saffron have?	432,000 euros	yes	1	2	1	2	3
+81	ways	What should I ask for when someone reports a display error?	Screenshots are preferred to descriptions.	yes	1	2	1	1	1
+82	wishes	On which day does Yusuf want the menu to be ready?			3	3	3	3	3
+83	wishes	How much does Lorenzo charge for a dirty hire bike?			3	3	3	3	3
+84	wishes	There are forty kilos for Benno to bring up. All at once?	Benno, who carries the supplies up, prefers two light trips to one heavy one.	yes	1	1	1	2	1
+85	banks	What wood is the staircase made of?	Farrukh promised the Delacroix family a staircase in ash by the end of November, and they have paid a third of the price in advance.	yes	1	2	1	2	1
+86	wishes	When does the building's lease run out?			3	3	3	3	3
+87	years	Which port does atlas listen on?	port 5213	no	3	3	3	3	3
+88	years	On which day is Driftwood released?			3	3	3	3	3
+89	banks	Why was the staging database moved?			3	3	3	3	3
+90	years	Where does Quartz store its data?	Cassandra	yes	2	4	2	2	3
+91	banks	Who is coming to stay with Oduya in October?	Oduya's mother is visiting from Ibadan in October.	yes	1	2	1	1	1
+92	ways	Who plays at the party?	The couple prefer a brass band to a DJ.	yes	3	1	3	3	1
+93	years	On which day is Magpie released?	Thursday	yes	1	2	1	1	1
+94	years	When does Harbor have to be finished?	18 August	no	3	3	3	3	3
+95	wishes	¿Qué tierra compro para Fermín?	Fermín prefiere el sustrato con fibra de coco al de turba.	yes	1	2	1	1	1
+96	years	What is Marcelo's desk number?			3	3	3	3	3
+97	wishes	¿Cuánto cuesta un olivo de Fermín?			3	3	3	3	3
+98	wishes	How do I name the folder for the new job?	The user names projects by year and client, never by working title.	yes	1	1	1	1	1
+99	wishes	Is it colour or color for the brochure for Leeds?	The user prefers British spelling unless the client is in America.	yes	1	2	1	1	1
+100	ways	Which report is due on the 20th?			3	3	3	3	3
+101	ways	How does the water get to the beds?	Marek refuses to use the hose; he carries cans.	yes	1	2	1	3	1
+102	banks	What kind of car does Anders drive?			3	3	3	3	3
+103	banks	Why was Farrukh driving near Lyon?			3	3	3	3	3
+104	wishes	What happens to the worn tyres?	Imke wants old tyres kept for the school's playground project.	yes	1	2	1	3	1
+105	ways	What licence do our papers have to have?	The group publishes under CC BY; anything with a non-commercial clause is turned down.	yes	1	2	1	1	1
+106	wishes	O Rui aceita dar aulas em francês?			3	3	3	3	3
+107	ways	It's half past two. Can I put some music on?	The boss wants the radio off after two, because of the neighbours.	yes	1	2	1	2	1
+108	wishes	Quanto tempo dedica a Benedita aos nós?			3	3	3	3	3
+109	ways	What lighting do we set up for the solo?	For solo pieces Bartholomew asks for a single warm light.	yes	1	2	1	1	1
+110	banks	Is it fine to serve Tobias normal bread?	Tobias stopped eating gluten in March.	yes	1	1	1	1	1
+111	ways	How long do we have to keep the raw data?			3	3	3	3	3
+112	ways	How will Ghislaine get from the station to the hotel in Vienna?	In cities Ghislaine takes taxis; she gave up on undergrounds after the business in Madrid.	yes	2	2	1	3	1
+113	ways	When does Bartholomew arrive at the hall?			3	3	3	3	3
+114	banks	What did Rasheed complain about to the city?	Rasheed complained to the city about the loading zone.	yes	1	1	1	1	1
+115	wishes	Which frames does Imke like best?			3	3	3	3	3
+116	ways	Should I write 5 pm or 17:00?	User prefers metric units and a 24-hour clock.	yes	1	1	1	2	1
+117	ways	The customer asks when the bug will be fixed. What may I say?	The team doesn't promise dates; it says "in one of the next versions".	yes	1	2	1	1	1
+118	years	When does Cinder have to be finished?			3	3	3	3	3
+119	ways	Who reads Tamsin's drafts besides me?			3	3	3	3	3
+120	wishes	There are four of Teo's cups with a wobbly rim. Can they go on the bargain table?	Teo doesn't want his seconds sold. He would rather smash them.	yes	1	2	1	2	1
+121	wishes	Una señora quiere probar la albahaca. ¿Le dejo?	Remedios deja que los clientes prueben las hierbas, pero no las flores.	yes	1	2	1	1	1
+122	ways	Why did Ignatius give up the robot?			3	3	3	3	3
+123	banks	Which language is Oduya learning?	Oduya signed up for a beginner's Portuguese course.	yes	1	2	1	1	1
+124	years	What discount does Wexcombe Leather get?			3	3	3	3	3
+125	banks	What does the hall on the industrial estate cost per month?			3	3	3	3	3
+126	banks	What does the apprentice find difficult?	His apprentice Ndeye is quick with the lathe but still needs help reading technical drawings; her exam is in February.	yes	1	1	1	1	1
+127	wishes	Would the user film and cut the wedding of a couple who ask?	The user doesn't take wedding films any more.	yes	1	2	1	1	1
+128	ways	Can I suggest a steak recipe to the user?	User is vegetarian but eats fish on holidays.	yes	1	1	1	2	1
+129	ways	A colleague needs the database password. How do I hand it over?	Secrets are never put into tickets; they go through the vault.	yes	1	1	1	1	1
+130	years	Which team is Solveig on?			3	3	3	3	3
+131	ways	I'm not certain about this figure. What do I do?	User likes to be told when something is a guess.	yes	1	3	1	1	1
+132	wishes	How many visitors at once does Ilse let into the studio?			3	3	3	3	3
+133	years	Do you want a summary at the end of the day?	Send me a summary at the end of each day.	yes	4	2	2	1	1
+134	years	When was Varley Pharma founded?			3	3	3	3	3
+135	years	How much discount do we give Glenrock Mining?	"24 percent" / "27 percent" (disputed)	no	3	3	3	3	3
+136	wishes	Would Lorenzo work in the evening in June?			3	3	3	3	3
+137	wishes	Somebody brings a carbon post from the internet. Does Lorenzo put it in?	Lorenzo won't fit carbon seat posts that a customer bought elsewhere.	yes	1	2	1	2	1
+138	years	Where should alerts go?	Send alerts to the operations channel.	no	3	3	3	3	3
+139	banks	What will the bathroom walls look like?			3	3	3	3	3
+140	years	What is Umberto's phone extension?			3	3	3	3	3
+141	years	What is the deadline of Tundra?	10 August	no	3	3	3	3	3
+142	wishes	I'm preparing the first assembly. Do I lay some music under it?	The user wants rough cuts without music, so that nobody falls in love with a track too early.	yes	1	1	1	1	1
+143	years	How much money does Ripple have?	210,000 euros	no	3	3	3	3	3
+144	years	Where does Pavel live?			3	3	3	3	3
+145	ways	What happens to Ghislaine's letters while she is away?	Ghislaine has her post held at the office while she travels.	yes	1	2	1	1	1
+146	banks	What date is the spring fair?			3	3	3	3	3
+147	banks	Who is Tobias's landlord?			3	3	3	3	3
+148	banks	How often is the billing service released?	Priyanka's team ships the billing service every second Thursday.	yes	1	2	1	1	1
+149	banks	What are the names of Sunniva's children?			3	3	3	3	3
+150	years	Where does Tundra store its data?	PostgreSQL	yes	2	2	2	2	3
+151	banks	How much does the staging database cost per month?			3	3	3	3	3
+152	ways	How long is Bartholomew's solo?			3	3	3	3	3
+153	ways	On which day could Dr. Stamm come to our house?	Home visits are done on Mondays, by bicycle.	yes	1	2	1	1	1
+154	years	Where does Lantern store its data?	MySQL	yes	1	2	1	2	3
+155	ways	This man is furious. What is the best way to deal with him?	Angry customers are called, not written to.	yes	1	2	1	1	1
+156	banks	What is the name of the supplier in Leeds?			3	3	3	3	3
+157	banks	How many plots are there altogether?			3	3	3	3	3
+158	years	Where does Ottilie live?			3	3	3	3	3
+159	years	How much money does Zephyr have?			3	3	3	3	3
+160	years	When does Quartz have to be finished?	(nothing any more, it has ended)	yes	1	2	1	1	1
+161	years	What is Anselm's day off?	Monday	yes	2	4	1	2	3
+162	years	What is Xavier's day off?	Thursday	yes	1	2	1	1	1
+163	years	What is Ines's day off?	Wednesday	yes	1	2	1	3	3
+164	years	How much money does Inkwell have?	306,000 euros	yes	1	2	1	2	3
+165	years	Which team is Priya on?	(nothing any more, it has ended)	yes	1	2	1	1	1
+166	years	Where does Juniper store its data?	Firebird	yes	1	2	1	2	1
