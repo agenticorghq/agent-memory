@@ -1,8 +1,9 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
-an agent finds its own fixes again), comes first. After rounds 72 to 56 below comes
+[round 74](#round-74-2026-12-30-many-clients-on-one-large-memory) (calls take turns by the time they have left, and goals for
+what a server may cost), comes first. [Round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+an agent finds its own fixes again) is next. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +152,15 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 74 (2026-12-30): many clients on one large memory
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-162 | **Of the Recalls that wait for a store, the one that has to give up first is next, and a store has six connections, five for Recalls.** Before, any waiting call could take a free connection, and with three at once some waited until the answer check had no time left. With 8 clients on 1M memories and 4 cores 21 of 95 answers go out unchecked on average, from 41, with a p95 of 263 ms, from 344 ([results](plans/v2.2-running-cost.md#many-clients-on-one-large-memory)). It replaces "three at once" in AM-ADR-136, which was right before answers were checked: more at once share the same cores, but a call that starts earlier still has time for its check. The process keeps 128 connections at most, as before. |
+| AM-ADR-163 | **What a server may cost is written down as goals**, for 1M memories and 1M messages on 4 cores ([table](plans/v2.2-running-cost.md#goals)). They were set after measuring, so they guard against getting slower and don't show that the numbers are good. 8 clients that never pause miss theirs on 4 cores, and need about one core each. |
+
+Rejected: a longer default limit (it hides the full cores), 5 or 8 connections, a larger page cache or file window, and one thread for each model (no clear gain).
 
 ## Round 73 (2026-12-30): the past, and an agent's own fixes
 

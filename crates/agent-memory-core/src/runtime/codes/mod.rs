@@ -4,7 +4,7 @@
 //! pipeline after each commit that adds vectors, and dropped when the store closes.
 //!
 //! A search computes the query's centred code, scans every admitted entry with a popcount of the
-//! XOR (Hamming distance), selects the `k' = 32k` nearest in one pass, then reranks
+//! XOR (Hamming distance), selects the `k' = 32k` nearest in one pass over the distances, then reranks
 //! them exactly by cosine over the canonical f32 vectors read by primary key in the caller's
 //! snapshot, applying the read's filter exactly to the memory rows (entries newer than the
 //! snapshot, or with stale flags, simply drop out).
@@ -187,12 +187,12 @@ impl CodeIndex {
 
     /// Selects the same nearest entries in row ID order for the store reads.
     fn shortlist(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> Vec<(u16, VecRid)> {
-        let q = pack(&centred_code(query, &self.centre), self.words);
-        let mut dist: Vec<u16> = Vec::with_capacity(self.rids.len());
-        popcount::distances(&self.codes, self.words, &q, &mut dist);
         if k_prime == 0 {
             return Vec::new();
         }
+        let q = pack(&centred_code(query, &self.centre), self.words);
+        let mut dist: Vec<u16> = Vec::with_capacity(self.rids.len());
+        popcount::distances(&self.codes, self.words, &q, &mut dist);
         // The rows up to `cutoff` and how many there are at each distance. As soon as `k_prime` rows are nearer, the
         // cutoff falls, so most of a large index is passed over in blocks.
         let mut cutoff = (self.words * 64) as u16;
@@ -745,7 +745,7 @@ mod tests {
         for filter in [MemoryFilter::current(0), with_trajectory, staged_only, no_statuses] {
             for deep in [false, true] {
                 for k in [0, 1, 15, 128, 256, 257] {
-                    let expected: Vec<_> = ix.shortlist(&q, k, |flags| admits_flags(&filter, deep, flags));
+                    let expected = ix.shortlist(&q, k, |flags| admits_flags(&filter, deep, flags));
                     let actual = ix.shortlist(&q, k, flag_admission(&filter, deep));
                     assert_eq!(actual, expected, "k={k}, deep={deep}, filter={filter:?}");
                 }
