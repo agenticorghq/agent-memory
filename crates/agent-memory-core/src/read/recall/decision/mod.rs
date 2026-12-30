@@ -20,14 +20,16 @@ mod scope;
 mod verify;
 
 pub(super) use plan::Plan;
-pub(super) use projection::Choice;
 use projection::Decision;
+pub(super) use projection::{Applied, Choice};
 
 /// Auxiliary trace and detail data carried from decision into packing.
 #[derive(Default)]
 pub(super) struct Proof {
     pub details: HashMap<MemRid, String>,
     pub review: ReviewTrace,
+    /// Stored messages that only ask what the query asks, with those that told the answer then, if any.
+    pub asks: HashMap<(EpisodeRid, u32), Vec<(EpisodeRid, u32)>>,
 }
 
 impl Proof {

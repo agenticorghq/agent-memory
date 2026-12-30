@@ -46,6 +46,8 @@ impl Verifier for Closes {
             .map(|(a, b)| match (a.contains('?'), a.contains("disputed") || b.contains("disputed")) {
                 // What the query asks for: `support` stands for keywords, `contradict` for a question.
                 _ if *b == QueryIntent::PAIR && a.split(' ').count() <= 3 => yes(1.0, 0.0, 0.0),
+                // "closes" tells something.
+                _ if *b == QueryIntent::PAIR && a.contains("closes") => yes(0.0, 0.0, 1.0),
                 _ if *b == QueryIntent::PAIR => yes(0.0, 1.0, 0.0),
                 (true, _) if b.contains("closes") => yes(0.95, 0.0, 0.05),
                 (true, _) if b.contains("mused") => VerifierScores {
@@ -154,9 +156,19 @@ impl Bank {
 
     /// A message of a conversation, in which nothing was learned yet.
     fn hear(&self, text: &str) {
-        let message = CapturedMessage {
-            role: "user".into(),
-            text: text.into(),
+        self.hear_all(&[text]);
+    }
+
+    /// Several messages of one conversation.
+    fn hear_all(&self, texts: &[&str]) {
+        let turns: Vec<_> = texts.iter().map(|text| ("user", *text)).collect();
+        self.talk(&turns);
+    }
+
+    fn talk(&self, turns: &[(&str, &str)]) {
+        let message = |(role, text): &(&str, &str)| CapturedMessage {
+            role: (*role).into(),
+            text: (*text).into(),
             ..Default::default()
         };
         let event = CaptureEvent {
@@ -164,7 +176,9 @@ impl Bank {
                 seconds: 1_759_999_000,
                 nanos: 0,
             }),
-            event: Some(capture_event::Event::Episode(EpisodeEvent { messages: vec![message] })),
+            event: Some(capture_event::Event::Episode(EpisodeEvent {
+                messages: turns.iter().map(message).collect(),
+            })),
         };
         let input = CaptureInput {
             events: vec![event],
@@ -317,6 +331,176 @@ fn an_answer_that_does_not_fit_is_not_called_missing() {
     });
     assert!(out.memories.is_empty() && meta.dropped > 0);
     assert!(verdict(&out).starts_with("NO ROOM"), "{}", out.text);
+}
+
+/// What was said about it follows the answer, as related memories do. Only the answer is called one.
+#[test]
+fn related_messages_follow_the_answer() {
+    let bank = Bank::new(true);
+    bank.hear("The office in Porto got a new door.");
+    let fact = bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("answerable"));
+    assert!(out.evidence.iter().any(|s| s.text.contains("new door")), "{}", out.text);
+    assert_eq!(
+        verdict(&out),
+        format!("ANSWERED BY {fact}. The others are related and may add to it.\n")
+    );
+}
+
+/// Two messages of one conversation, of which one answers: it comes first, and the last line names only it.
+#[test]
+fn a_message_that_answers_is_named_among_others() {
+    let bank = Bank::new(true);
+    bank.hear_all(&["The office in Porto got a new door.", "The office in Porto closes at six."]);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.evidence.len(), 2, "{}", out.text);
+    let answer = &out.evidence[0];
+    assert!(answer.text.contains("closes"), "{}", out.text);
+    assert_eq!(answer.episode, out.evidence[1].episode);
+    assert_eq!(
+        verdict(&out),
+        format!(
+            "ANSWERED BY {} #{}. The others are related and may add to it.\n",
+            answer.episode, answer.seq
+        )
+    );
+}
+
+/// The reply to a message that answers was found too, so it isn't cut down to a line of context.
+#[test]
+fn a_found_reply_to_the_answer_keeps_its_own_excerpt() {
+    let bank = Bank::new(true);
+    bank.hear_all(&["The office in Porto closes at six.", "The office in Porto got a new door."]);
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.evidence.len(), 2, "{}", out.text);
+    assert!(out.evidence[0].text.contains("closes"), "{}", out.text);
+}
+
+/// A reply that the search found as well is not left out when other excerpts match better.
+#[test]
+fn what_was_said_around_the_answer_stands_below_it() {
+    let bank = Bank::new(true);
+    for n in 0..8 {
+        bank.hear(&format!("The office in Porto got door {n}."));
+    }
+    let reply = "I wrote it down. The guard told me the same about Porto as we met there last week.";
+    bank.talk(&[("user", "The office in Porto closes at six."), ("assistant", reply)]);
+    let out = bank.ask(QUESTION);
+    assert!(out.evidence.len() > 2, "{}", out.text);
+    assert!(out.evidence[0].text.contains("closes"), "{}", out.text);
+    assert!(out.evidence[0].framing[0].text.contains("guard"), "{}", out.text);
+}
+
+/// The question was asked before. The reply comes with it unless the budget is tiny, and is named if the search found it.
+#[test]
+fn the_reply_to_the_same_question_is_shown() {
+    let next = format!("The office in Porto got a new door. {}", "It is a long story. ".repeat(15));
+    for (reply, named) in [
+        ("The office in Porto closes at six.", "#0, e-"),
+        ("At six, a sign discloses.", "#0. "),
+    ] {
+        let bank = Bank::new(true);
+        bank.talk(&[("user", QUESTION), ("assistant", reply), ("user", &next)]);
+        for max_tokens in (150..1000).step_by(10) {
+            let max_tokens = Some(max_tokens);
+            let (out, _) = bank.recall(RecallInput {
+                max_tokens,
+                ..asked(QUESTION)
+            });
+            assert!(out.evidence.is_empty() || out.text.contains(reply), "{max_tokens:?}: {}", out.text);
+        }
+        let out = bank.ask(QUESTION);
+        assert!(verdict(&out).contains(named), "{}", out.text);
+    }
+}
+
+/// It adds nothing next to a memory that answers.
+#[test]
+fn the_same_question_without_a_reply_is_not_related() {
+    let bank = Bank::new(true);
+    bank.hear(QUESTION);
+    bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    let out = bank.ask(QUESTION);
+    assert!(out.memories.len() == 1 && out.evidence.is_empty(), "{}", out.text);
+}
+
+/// A long message that answers takes the room it needs. Without it, no related one is shown.
+#[test]
+fn a_related_message_is_never_shown_without_the_answer() {
+    let bank = Bank::new(true);
+    bank.hear("The office in Porto got a new door.");
+    bank.hear(&format!("The office in Porto closes at six. {}", "It is a long story. ".repeat(20)));
+    for max_tokens in (24..600).step_by(8) {
+        let (out, _) = bank.recall(RecallInput {
+            max_tokens: Some(max_tokens),
+            ..asked(QUESTION)
+        });
+        let shown = out.evidence.iter().any(|s| s.text.contains("closes"));
+        assert!(shown || out.evidence.is_empty(), "{max_tokens}: {}", out.text);
+        assert!(shown || max_tokens < 200, "{max_tokens}: {}", out.text);
+    }
+}
+
+#[test]
+fn related_messages_go_when_nothing_answers() {
+    let bank = Bank::new(true);
+    bank.hear("The office in Porto got a new door.");
+    let out = bank.ask(QUESTION);
+    assert_eq!(out.answer_status.as_deref(), Some("abstain"));
+    assert!(out.evidence.is_empty(), "{}", out.text);
+}
+
+/// The search for messages doesn't know what a call is about.
+#[test]
+fn related_messages_stay_out_of_a_narrowed_recall() {
+    let bank = Bank::new(true);
+    bank.hear("The office in Porto got a new door.");
+    bank.save("The office in Porto closes at six.", MemoryKind::Lesson);
+    let by_kind = RecallInput {
+        kinds: vec![MemoryKind::Lesson as i32],
+        ..asked(QUESTION)
+    };
+    let about = RecallInput {
+        about: vec!["Porto".into()],
+        ..asked(QUESTION)
+    };
+    for input in [by_kind, about] {
+        let (out, _) = bank.recall(input);
+        assert_eq!(out.memories.len(), 1, "{}", out.text);
+        assert!(out.evidence.is_empty(), "{}", out.text);
+    }
+}
+
+/// They take no room from the answer, here two long ones that disagree.
+#[test]
+fn related_messages_never_push_the_answer_out() {
+    let bank = Bank::new(true);
+    for n in 0..4 {
+        bank.hear(&format!("The office in Porto got door number {n}."));
+    }
+    let long = "It is a long story. ".repeat(16);
+    bank.save(&format!("The office in Porto closes at six. {long}"), MemoryKind::Fact);
+    bank.save(
+        &format!("The office in Porto closes at eight, which is disputed. {long}"),
+        MemoryKind::Fact,
+    );
+    let mut both = false;
+    for max_tokens in (120..800).step_by(8) {
+        let (out, _) = bank.recall(RecallInput {
+            max_tokens: Some(max_tokens),
+            ..asked(QUESTION)
+        });
+        assert_eq!(out.memories.len() == 2, !out.memories.is_empty(), "{max_tokens}: {}", out.text);
+        assert!(!out.memories.is_empty() || out.evidence.is_empty(), "{max_tokens}: {}", out.text);
+        assert!(
+            !both || !out.memories.is_empty(),
+            "{max_tokens}: less room was enough: {}",
+            out.text
+        );
+        both = !out.memories.is_empty();
+    }
+    assert!(both);
 }
 
 /// The verdict is part of the budget. It takes the place of related memories, never of the answer.
@@ -569,7 +753,7 @@ fn a_message_can_be_the_answer() {
         let Some(message) = out.evidence.first() else { continue };
         let said = verdict(&out);
         assert!(
-            said.is_empty() || said.starts_with(&format!("ANSWERED BY {}.", message.episode)),
+            said.is_empty() || said.starts_with(&format!("ANSWERED BY {} #0.", message.episode)),
             "{}",
             out.text
         );

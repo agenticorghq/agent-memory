@@ -145,6 +145,7 @@ pub(super) fn run(
         Ok(reads) => (reads, None),
         Err(why) => (read(None).unwrap_or_default(), Some(why)),
     };
+    proof.asks = asked::told(snippets, &reads);
     if label {
         if let Some(choice) = label_match(plan.query, scoped, snippets, &reads, operator) {
             // Without a verifier even that it is a label is a guess from its length.
