@@ -19,6 +19,7 @@ use crate::error::ApiError;
 use crate::model::enums::{RetiredReason, Status, Trust};
 use crate::model::forget::{next_privacy_epoch, PRIVACY_EPOCH_KEY};
 use crate::model::query::{MemoryFilter, MemoryQuery, TimeSel};
+use crate::pipeline::shorten;
 use crate::read::entities::{ambiguous, resolve as resolve_entity, Resolved};
 use crate::runtime::lanes::Priority;
 use crate::sanitize::{for_render, FENCE_CLOSE, FENCE_OPEN};
@@ -73,12 +74,13 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             None
         }
     };
-    let select = move |txn: &dyn ReadTxn| match (&refs, &subject, &source) {
+    let named = move |txn: &dyn ReadTxn| match (&refs, &subject, &source) {
         (Some(refs), _, _) => resolve_refs(txn, refs, trust),
         (None, Some(name), _) => resolve_subject(txn, name, trust, now),
         (None, None, Some(name)) => resolve_source(txn, name, trust, now),
         (None, None, None) => Err(ApiError::internal("forget is missing a target")),
     };
+    let select = move |txn: &dyn ReadTxn| shorten::with_rests(txn, named(txn)?, purge);
     let said = if purge && !all_content && !idempotency::answered(ctx)? {
         said(ctx, &select)?
     } else {
@@ -98,6 +100,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
                 let rids = memories.iter().map(|m| m.rid).collect();
                 plan.catch_up(txn, &statements[0], trust)?;
                 memories.extend(plan.apply(txn, &rids, now)?);
+                memories = shorten::with_rests(txn, memories, purge)?;
                 if dry_run {
                     plan.going = going(txn, &memories)?;
                 }
@@ -345,6 +348,7 @@ fn apply_memories(
     let mut affected = Vec::with_capacity(memories.len());
     if !memories.is_empty() {
         let epoch = next_privacy_epoch(txn)?;
+        affected.extend(shorten::undo(txn, memories, now)?);
         for memory in memories {
             act(txn, memory, purge, reason, now, &mut out, &mut affected)?;
         }

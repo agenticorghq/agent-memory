@@ -125,7 +125,12 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
             Some(f) if f.reviewable(&m, now)? => match f.nearest(&m)? {
                 Some(mut near) => {
                     // Where one of the two has ended a part of the other, both stay open and nothing more is to be done.
-                    let ended = txn.links(&[m.rid], Direction::Both, Some(&[LinkType::Supersedes]), LINKS)?;
+                    let ended = txn.links(
+                        &[m.rid],
+                        Direction::Both,
+                        Some(&[LinkType::Supersedes, LinkType::DerivedFrom]),
+                        LINKS,
+                    )?;
                     near.retain(|n| !ended.iter().any(|l| l.from == n.rid || l.to == n.rid));
                     let rids: Vec<MemRid> = std::iter::once(m.rid).chain(near.iter().map(|n| n.rid)).collect();
                     let said_by = SaidBy::load(txn.as_ref(), &rids)?;
@@ -159,7 +164,7 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
         let (newer, older) = by_time(&m, &best.memory);
         match (verdict(&best.relation, newer, older), curator) {
             (v @ Verdict::Replaces(_), _) => {
-                if !d.links.record_part(newer, older, v, &said_by) {
+                if !d.links.record_part(newer, older, v, &said_by, curator.map(|c| c.as_ref())) {
                     d.links.record(newer, older, v);
                 }
             }
@@ -292,6 +297,7 @@ fn review(engine: &Engine, agent: &AgentId, store: &std::sync::Arc<dyn Store>, m
             .supersedes
             .iter()
             .map(|s| s.1)
+            .chain(d.links.shortened.iter().map(|s| s.1))
             .chain(d.lesson.iter().flat_map(|l| [l.0, l.1]))
             .collect();
         let (ids, closing) = (engine.ids().clone(), touched.clone());

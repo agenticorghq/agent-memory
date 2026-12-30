@@ -8,7 +8,7 @@ use crate::pipeline::listen;
 
 /// Clause openers that cannot begin an item of a list (relative pronouns, subordinators,
 /// coordinating conjunctions, and leading prepositional phrases).
-const NON_STANDALONE_OPENERS: &[&str] = &[
+pub(super) const NON_STANDALONE_OPENERS: &[&str] = &[
     "who",
     "whom",
     "whose",
@@ -62,8 +62,10 @@ const NON_STANDALONE_OPENERS: &[&str] = &[
 
 /// Relational words right before a coordinated pair (`between A and B`) that bind the two items
 /// into one inseparable relation rather than independent list entries.
-const RELATIONAL_LEADERS: &[&str] = &[
+pub(super) const RELATIONAL_LEADERS: &[&str] = &[
     "between",
+    "entre",
+    "zwischen",
     "among",
     "amongst",
     "both",
@@ -205,10 +207,21 @@ pub(super) fn split_parts(text: &str) -> Vec<Cow<'_, str>> {
     if trimmed.is_empty() {
         return Vec::new();
     }
+    match statements(trimmed)[..] {
+        [] => vec![Cow::Borrowed(trimmed)],
+        [only] => match split_coordinated_list(only) {
+            Some(items) => items.into_iter().map(Cow::Owned).collect(),
+            None => vec![Cow::Borrowed(only)],
+        },
+        ref parts => parts.iter().copied().map(Cow::Borrowed).collect(),
+    }
+}
 
+/// The sentences and `;` clauses of `text` that state something of their own.
+pub(super) fn statements(text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
-    for range in listen::parts(trimmed) {
-        let sent = trimmed[range].trim();
+    for range in listen::parts(text) {
+        let sent = text[range].trim();
         let semi: Vec<&str> = sent.split([';', '；']).map(str::trim).filter(|s| !s.is_empty()).collect();
         if semi.len() >= 2 && semi.iter().all(|s| token_count(s) >= 2) {
             parts.extend(semi);
@@ -219,24 +232,16 @@ pub(super) fn split_parts(text: &str) -> Vec<Cow<'_, str>> {
     parts.retain(|part| states_something(part));
     let mut first = true;
     parts.retain(|part| std::mem::take(&mut first) || !leans_back(part));
-
-    match parts[..] {
-        [] => vec![Cow::Borrowed(trimmed)],
-        [only] => match split_coordinated_list(only) {
-            Some(items) => items.into_iter().map(Cow::Owned).collect(),
-            None => vec![Cow::Borrowed(only)],
-        },
-        _ => parts.into_iter().map(Cow::Borrowed).collect(),
-    }
+    parts
 }
 
-fn leans_back(part: &str) -> bool {
+pub(super) fn leans_back(part: &str) -> bool {
     let first = part.split(|c: char| !c.is_alphanumeric()).find(|w| !w.is_empty());
     first.is_some_and(|w| LEANING.contains(&w.to_lowercase().as_str()))
 }
 
 /// Whether `part` says something of its own: not a question, a header, a lead-in or a filler.
-fn states_something(part: &str) -> bool {
+pub(super) fn states_something(part: &str) -> bool {
     !part.trim_end().ends_with([':', '?', '？'])
         && part.split(|c: char| !c.is_alphanumeric()).any(|word| {
             let word = word.to_lowercase();
@@ -294,7 +299,7 @@ fn last_word_lower(s: &str) -> String {
 
 /// `text` with what stands in brackets or quotes blanked out, byte for byte, so that no list is
 /// cut there ("Nora Falk (Sales, North)").
-fn mask(text: &str) -> String {
+pub(super) fn mask(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut closing = Vec::new();
     for c in text.chars() {

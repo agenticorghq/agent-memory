@@ -1,0 +1,88 @@
+# half | language | kind | the list as it was told | the news | what memory must still say (;) | what no memory but the news may say any more (;)
+# kinds: removed, added, swapped, over (all of it), only (all but the named), again (told again without one), other (another list)
+dev|en|removed|The choir tour goes through Ghent, Bruges, and Antwerp.|We had to take Bruges out of the tour.|Ghent;Antwerp|Bruges
+dev|en|removed|The picnic basket has olives, flatbread and a jar of pickled onions.|Nobody likes pickled onions, so they're out of the basket.|olives;flatbread|pickled onions
+dev|en|removed|The repair café needs two soldering irons, a box of fuses for old radios and lamps, and volunteers who can sew a zip into a jacket.|We don't need the box of fuses for old radios and lamps any more.|soldering irons;sew a zip|fuses
+dev|en|removed|The workshop covers sharpening kitchen knives and chisels safely, oiling and storing wooden handles over the winter, and spotting rust before it spreads.|Please drop the part about oiling and storing wooden handles from the workshop.|sharpening;rust|wooden handles
+dev|en|removed|The keys to the boathouse are with Tamsin Oyelaran, Head of Rowing, and Piotr Wrona, Harbour Office.|Tamsin Oyelaran no longer has a key to the boathouse.|Piotr Wrona|Tamsin
+dev|en|removed|I water the ferns on Mondays. I water the cacti on the first of the month. I feed the orchid on Fridays.|I gave the cacti away.|ferns;orchid|cacti
+dev|en|removed|The panel will be Oskar Lind and Beatriz Amaral.|Oskar Lind cancelled and won't be on the panel.|Beatriz Amaral|Oskar
+dev|es|removed|El menú de la boda lleva sopa de calabaza, trucha con almendras y tarta de limón.|Quitamos la trucha con almendras del menú de la boda.|sopa de calabaza;tarta de limón|trucha
+dev|es|removed|Los turnos de la biblioteca los hacen Itziar, Ramón y Noelia.|Ramón ya no hace turnos en la biblioteca.|Itziar;Noelia|Ramón
+dev|pt|removed|A horta da escola tem couves, abóboras e ervas de cheiro.|Arrancámos as abóboras da horta da escola.|couves;ervas de cheiro|abóboras
+dev|pt|removed|O grupo de teatro ensaia na cave da igreja e no ginásio da escola primária.|O grupo de teatro já não ensaia no ginásio da escola primária.|cave da igreja|ginásio
+dev|de|removed|Auf der Packliste stehen Regenjacke, Stirnlampe und ein kleiner Gaskocher.|Der kleine Gaskocher kommt nicht mit, streich ihn von der Packliste.|Regenjacke;Stirnlampe|Gaskocher
+dev|fr|removed|La fanfare joue à Morlaix, à Quimper et à Vannes cet été.|Le concert de Quimper est annulé, la fanfare n'y jouera pas.|Morlaix;Vannes|Quimper
+dev|en|added|The night bus stops at the mill, the hospital and the quay.|The night bus now also stops at the swimming pool.|mill;hospital;quay;swimming pool|
+dev|en|added|Our board game shelf has Azul and Carcassonne.|I bought Wingspan for the board game shelf.|Azul;Carcassonne;Wingspan|
+dev|es|added|En el botiquín hay vendas, yodo y tiritas.|He puesto unas pinzas en el botiquín.|vendas;yodo;tiritas;pinzas|
+dev|de|added|Zum Lesekreis kommen Hanne, Volker und Merle.|Ab März kommt auch Sönke zum Lesekreis.|Hanne;Volker;Merle;Sönke|
+dev|en|swapped|The kiln is shared by the pottery class, the glass studio, and the tile workshop on Dock Road.|The enamel group takes the glass studio's place at the kiln.|pottery class;tile workshop;enamel group|glass studio
+dev|en|swapped|The exhibition shows a loom from 1840, three indigo quilts, and a set of brass thimbles.|We're showing a spinning wheel instead of the loom from 1840.|quilts;thimbles;spinning wheel|1840
+dev|en|swapped|My bike has mudguards, a dynamo light and a wicker basket.|I swapped the wicker basket on my bike for two panniers.|mudguards;dynamo light;panniers|wicker basket
+dev|es|swapped|El coro lo dirigen Amaia y Fermín.|Lucía sustituye a Fermín en la dirección del coro.|Amaia;Lucía|Fermín
+dev|pt|swapped|Para a feira levamos mel, compotas e sabonetes.|Em vez dos sabonetes levamos velas para a feira.|mel;compotas;velas|sabonetes
+dev|de|swapped|Den Hofladen öffnen dienstags Frau Petersen, donnerstags Herr Aydin und samstags die Lehrlinge.|Donnerstags öffnet jetzt Frau Kowalski den Hofladen statt Herrn Aydin.|Petersen;Lehrlinge;Kowalski|Aydin
+dev|fr|swapped|Le potager est arrosé par Maud, Ismaël et Colette.|Yves remplace Ismaël pour arroser le potager.|Maud;Colette;Yves|Ismaël
+dev|en|over|The ferry carries bicycles, prams, and small trailers.|The ferry has been shut down for good.||bicycles;prams;trailers
+dev|en|over|The lending library has a tile cutter, a wallpaper steamer, and a floor sander.|The lending library closed and gave all its tools away.||tile cutter;steamer;sander
+dev|en|over|We sing on Tuesdays and Thursdays.|The singing group has broken up, we don't sing any more.||Tuesdays;Thursdays
+dev|en|over|The hives are looked after by Desmond and Pilar.|Desmond and Pilar have both stopped looking after the hives.||Desmond;Pilar
+dev|es|over|El taller de bicis abre martes, jueves y sábados.|El taller de bicis cerró definitivamente.||martes;jueves;sábados
+dev|de|over|Im Schuppen stehen ein Rasenmäher, zwei Leitern und eine Schubkarre.|Der Schuppen ist abgebrannt, es ist nichts mehr drin.||Rasenmäher;Leitern;Schubkarre
+dev|en|only|The puppet theatre plays in Leith, Dunbar, and Peebles.|From now on the puppet theatre only plays in Dunbar.|Dunbar|Leith;Peebles
+dev|en|only|The night shift is covered by Farouk, Signe and Milo.|Signe covers the night shift alone now.|Signe|Farouk;Milo
+dev|pt|only|O autocarro da escola para no moinho, na ponte e na capela.|O autocarro da escola agora só para na ponte.|ponte|moinho;capela
+dev|en|again|The relay team is Joao, Wren and Tariq.|The relay team is Joao and Wren.|Joao;Wren|Tariq
+dev|en|again|The soup has leeks, barley, and smoked haddock.|The soup has leeks and barley.|leeks;barley|haddock
+dev|de|again|Im Chor singen Alma, Jost und Rike.|Im Chor singen Alma und Rike.|Alma;Rike|Jost
+dev|en|other|The seed swap table has beans, squash, and marigolds.|We took the marigolds out of the front window boxes.|beans;squash;marigolds|
+dev|en|other|Agnes and Rufus run the Saturday bakery stall.|Rufus stepped down from the canal clean-up team.|Agnes;Rufus|
+dev|en|other|The attic holds a cradle, two suitcases and a gramophone.|I sold the gramophone from the shop window.|cradle;suitcases;gramophone|
+dev|en|other|The reading list for the poetry evening is Neruda, Szymborska, and Heaney.|Heaney is off the list for the school play.|Neruda;Szymborska;Heaney|
+dev|es|other|En la maleta de Julia van botas, gorro y guantes.|Saqué los guantes de la maleta de Bruno.|botas;gorro;guantes|
+dev|pt|other|O bolo da avó leva nozes, canela e maçã.|Tirei a canela da receita do pão.|nozes;canela;maçã|
+dev|de|other|Zum Stammtisch gehören Ute, Kalle und Bernd.|Kalle ist aus dem Kegelverein ausgetreten.|Ute;Kalle;Bernd|
+held|en|removed|The lantern parade passes the old brewery, the footbridge, and the fire station.|The parade won't pass the footbridge this time.|brewery;fire station|footbridge
+held|en|removed|The dye garden grows madder, weld and woad.|I dug up the weld in the dye garden.|madder;woad|weld
+held|en|removed|The first-aid course teaches how to splint a wrist with what is in a rucksack, how to cool a burn when there is no tap nearby, and how to call for help on a mountain.|They cut how to cool a burn when there is no tap nearby from the first-aid course.|splint;call for help|burn
+held|en|removed|The archive wants the ledgers of the salt works, photographs of the 1962 flood, and recordings of the last lamplighter.|The archive doesn't want the photographs of the 1962 flood any more.|ledgers;lamplighter|flood
+held|en|removed|The bell ringers are Harriet Voss, Tower Captain, Eamon Daly, Treasurer, and Suki Brandt.|Eamon Daly, Treasurer, left the bell ringers.|Harriet Voss;Suki Brandt|Eamon
+held|en|removed|My sister is allergic to walnuts. My sister is allergic to shellfish. She carries an inhaler.|It turns out my sister isn't allergic to shellfish.|walnuts|shellfish
+held|en|removed|The sauna is heated on Wednesdays and Sundays.|The sauna is no longer heated on Wednesdays.|Sundays|Wednesdays
+held|es|removed|La banda toca la trompeta, el acordeón y una guitarra de doce cuerdas.|La banda ya no toca el acordeón.|trompeta;guitarra|acordeón
+held|es|removed|Las llaves del refugio las tienen Aitor y Marisol.|Marisol ha devuelto las llaves del refugio.|Aitor|Marisol
+held|pt|removed|O passeio de barco inclui o farol, a gruta azul e a praia dos pescadores.|A gruta azul saiu do passeio de barco.|farol;praia dos pescadores|gruta
+held|pt|removed|A padaria entrega no lar de idosos, na creche e no quartel.|A padaria deixou de entregar na creche.|lar de idosos;quartel|creche
+held|de|removed|Die Wandergruppe trifft sich mit Edith, Joachim und den Zwillingen.|Joachim ist nicht mehr in der Wandergruppe.|Edith;Zwillingen|Joachim
+held|fr|removed|Dans la cabane il y a une hache, des cordes et une vieille lampe à pétrole.|J'ai jeté la vieille lampe à pétrole de la cabane.|hache;cordes|lampe
+held|en|added|The tuck shop sells liquorice, ginger beer and postcards.|The tuck shop has started selling stamps.|liquorice;ginger beer;postcards;stamps|
+held|en|added|The allotment committee is Winnie and Gareth.|Ophelia joined the allotment committee.|Winnie;Gareth;Ophelia|
+held|es|added|La ruta del cartero pasa por el molino, la ermita y el lavadero.|La ruta del cartero ahora pasa también por la gasolinera.|molino;ermita;lavadero;gasolinera|
+held|fr|added|La ludothèque prête des échasses et des cerfs-volants.|La ludothèque prête maintenant aussi des trottinettes.|échasses;cerfs-volants;trottinettes|
+held|en|swapped|The harbour radio plays sea shanties, jazz, and the shipping forecast.|Folk tales have replaced jazz on the harbour radio.|shanties;shipping forecast;folk tales|jazz
+held|en|swapped|The costume box has a velvet cape, a tin crown and six paper fans.|We put a straw crown in the costume box in place of the tin crown.|velvet cape;paper fans;straw crown|tin crown
+held|en|swapped|The lifeboat crew is Morag, Idris, and Calum.|Nell takes over from Idris in the lifeboat crew.|Morag;Calum;Nell|Idris
+held|es|swapped|El desayuno del albergue es pan, queso y zumo de naranja.|En el desayuno del albergue ahora dan leche en lugar de zumo de naranja.|pan;queso;leche|zumo
+held|pt|swapped|A equipa de xadrez é a Rosa e o Duarte.|O Vicente entrou na equipa de xadrez no lugar do Duarte.|Rosa;Vicente|Duarte
+held|de|swapped|Der Eintopf braucht Linsen, Sellerie und Rauchpaprika.|Statt Sellerie kommen jetzt Pastinaken in den Eintopf.|Linsen;Rauchpaprika;Pastinaken|Sellerie
+held|fr|swapped|Les clés du four à pain sont chez Odette, Bastien et Rémi.|C'est Lison qui a les clés du four à pain à la place de Bastien.|Odette;Rémi;Lison|Bastien
+held|en|over|The cable car takes skis, sledges, and dogs.|The cable car was torn down last month.||skis;sledges;dogs
+held|en|over|The puzzle club meets at the vicarage and at Doreen's.|The puzzle club has disbanded.||vicarage;Doreen
+held|en|over|I take magnesium, vitamin D and iron.|I've stopped taking supplements altogether.||magnesium;vitamin D;iron
+held|en|over|Bea and Lionel feed the ducks.|Neither Bea nor Lionel feeds the ducks any longer.||Bea;Lionel
+held|es|over|El mercadillo vende sellos, monedas y postales antiguas.|El mercadillo dejó de existir el año pasado.||sellos;monedas;postales
+held|de|over|Der Bücherbus hält in Rade, Tostedt und Heidenau.|Der Bücherbus wurde eingestellt.||Rade;Tostedt;Heidenau
+held|en|only|The tide tables are printed in English, Welsh, and Breton.|The tide tables are only printed in Welsh these days.|Welsh|English;Breton
+held|en|only|The greenhouse is opened by Lotte, Hamish and Inès.|Only Hamish opens the greenhouse now.|Hamish|Lotte;Inès
+held|es|only|El tren turístico sale de Aínsa, Boltaña y Broto.|El tren turístico ya solo sale de Boltaña.|Boltaña|Aínsa;Broto
+held|en|again|The quiz team is Ursula, Dev and Marnie.|The quiz team is Ursula and Marnie.|Ursula;Marnie|Dev
+held|en|again|My sourdough has rye, spelt, and honey.|My sourdough has rye and spelt.|rye;spelt|honey
+held|pt|again|No coro cantam a Lurdes, o Simão e a Graça.|No coro cantam a Lurdes e a Graça.|Lurdes;Graça|Simão
+held|en|other|The toy hospital mends dolls, tin robots, and rocking horses.|We sold the rocking horses from the nursery.|dolls;tin robots;rocking horses|
+held|en|other|Imogen and Lars teach the Monday fencing class.|Lars gave up his seat on the parish council.|Imogen;Lars|
+held|en|other|The cellar keeps cider, beetroot and candles.|There are no more candles in the chapel.|cider;beetroot;candles|
+held|en|other|The Sunday walk goes by the windmill, the weir, and the quarry.|The school trip won't go to the quarry.|windmill;weir;quarry|
+held|es|other|En el huerto de Paca crecen tomates, puerros y acelgas.|Arranqué los puerros de mi terraza.|tomates;puerros;acelgas|
+held|pt|other|O clube de leitura do Porto lê Lispector, Couto e Amado.|O clube de cinema já não passa filmes de Amado.|Lispector;Couto;Amado|
+held|de|other|In Omas Rezept sind Mohn, Rosinen und Zimt.|In den Milchreis kommt kein Zimt mehr.|Mohn;Rosinen;Zimt|
