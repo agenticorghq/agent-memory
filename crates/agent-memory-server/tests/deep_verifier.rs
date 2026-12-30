@@ -7,6 +7,7 @@
 
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -29,12 +30,20 @@ fn temp_base() -> PathBuf {
     std::env::var_os("TMPDIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
+        .unwrap_or_else(|| {
+            let d = std::env::temp_dir();
+            if d.as_os_str().is_empty() {
+                PathBuf::from("/tmp")
+            } else {
+                d
+            }
+        })
 }
 
 /// A server whose `[recall]` names both verifiers and has `more`. `embedder`: what is in the model cache of the embedder.
-fn start(tag: &str, more: &str, embedder: impl Fn(&Path)) -> (Result<Running, String>, PathBuf) {
-    let root = temp_base().join(format!("amd-{}-{tag}", std::process::id()));
+fn start(_tag: &str, more: &str, embedder: impl Fn(&Path)) -> (Result<Running, String>, PathBuf) {
+    static N: AtomicU64 = AtomicU64::new(0);
+    let root = temp_base().join(format!("d{:x}-{:x}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&root);
     let layout = Layout::new(root.join("data"));
     let socket = root.join("run/s.sock");

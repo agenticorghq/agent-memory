@@ -90,12 +90,19 @@ fn temp_base() -> PathBuf {
     std::env::var_os("TMPDIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
+        .unwrap_or_else(|| {
+            let d = std::env::temp_dir();
+            if d.as_os_str().is_empty() {
+                PathBuf::from("/tmp")
+            } else {
+                d
+            }
+        })
 }
 
-fn start(tag: &str, models: ModelsConfig) -> (Running, PathBuf) {
+fn start(_tag: &str, models: ModelsConfig) -> (Running, PathBuf) {
     static N: AtomicU64 = AtomicU64::new(0);
-    let root = temp_base().join(format!("amm-{}-{}-{tag}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    let root = temp_base().join(format!("m{:x}-{:x}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let layout = Layout::new(root.join("data"));

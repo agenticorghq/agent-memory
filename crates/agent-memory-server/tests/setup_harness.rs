@@ -13,7 +13,14 @@ fn temp_base() -> PathBuf {
     std::env::var_os("TMPDIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
+        .unwrap_or_else(|| {
+            let d = std::env::temp_dir();
+            if d.as_os_str().is_empty() {
+                PathBuf::from("/tmp")
+            } else {
+                d
+            }
+        })
 }
 
 fn temp(tag: &str) -> PathBuf {
