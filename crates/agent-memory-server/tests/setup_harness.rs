@@ -9,8 +9,22 @@ use std::path::{Path, PathBuf};
 
 use agent_memory_server::setup::{run, Harness, Options, Scope};
 
+fn temp_base() -> PathBuf {
+    std::env::var_os("TMPDIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            let d = std::env::temp_dir();
+            if d.as_os_str().is_empty() {
+                PathBuf::from("/tmp")
+            } else {
+                d
+            }
+        })
+}
+
 fn temp(tag: &str) -> PathBuf {
-    let d = PathBuf::from(format!("/tmp/amt-setup-{}-{tag}", std::process::id()));
+    let d = temp_base().join(format!("amt-setup-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
