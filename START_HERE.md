@@ -32,6 +32,9 @@
   between two named sources lose a side. What another person said is not closed by this rule. The rule also closed things that happen again ("I spent $5 on coffee this morning"), so the curator's adapter was trained further, on such events and
   on facts that change a second time: in the public test Memora the next purchase or walk ends 1 of 52 (12 before). Plain changes close in 57 of 64 pairs (46 with the old adapter), and after a simulated year 211 of 279 answers are right (207) and 47 of 114 changed facts keep an old value (51).
   In return a list that changes in part ("send it to A and B", then without A) ends as a whole more often, and with it what is still true, and in the older conversations 3 more of 174 true facts close. Not yet in a release.
+- **News seldom ends what it is not about, and most finished to-dos close** (on `main`, not released; [causes, numbers, limits](docs/plans/v2.2-end-what-the-news-is-about.md)): "I just love the feeling of the warm sun ..." ended "I need to plan some quiet research time", about half of the to-dos that were done
+  stayed open, and "He has breakfast every day now" ended the user's own "I never eat breakfast". The curator had next to no to-dos in its training, and took long remarks in the same mood for news. Only its adapter was trained further. On our own unseen lists 46 of 58 ways to finish a to-do end it (28 before), a long remark ends another memory in 2 of 2,544 pairs (11),
+  and somebody else's news in 5 of 72 (9), all in Spanish and Portuguese. On four people of Memora, together with the partial updates of `T-A1459`, 43 of 97 outdated facts close (35) and 31 of 46 finished to-dos (23), and documents are found as well in a large recall (94 and 79 %). In return a default recall has 58 instead of 64 % of what questions about documents need for two of the four people, and 69 instead of 70 of 80 disputes in notes are shown. None of these tests is blind. **When you write examples, compare them with all tests** ([how](tools/train-keeper/README.md)): two reviewers found some that reworded Memora.
 - **Since v2.2:** Recall with `verify_on_read = true` takes half the time (p50 78 to 38 ms on AVX2), with the same accuracy
   ([numbers](docs/plans/v2.2-results.md#after-v22-faster-recall)). The goal of 50 ms p95 on a busy CPU was missed then.
 - **Fast on a busy CPU too:** with every core taken by other programs, Recall takes 23 to 27 ms p95 without the answer check (40 to 56
@@ -77,9 +80,13 @@
   and LongMemEval evidence in context fell from 99.5 % to 33.9 %. A call with `k` above 50 now returns every candidate in rank
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
 - **A default recall returns what is related too:** it returned at most 3 memories, which gave 69 right answers on 118 LongMemEval
-  questions. The memories that answer now come first and related ones follow, up to `k` and `max_tokens`: 111 of 118. A recall
-  with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
+  questions. The memories that answer now come first and related ones follow, up to `k` and `max_tokens`: 111 of 118 with 32,000 tokens
+  (with the default of 1,000 it is 82 % of 150 other questions, arranged with dates by the test program, see the next point). A recall with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
   ([round 52](crates/agent-memory-testkit/external-results/longmemeval/round52/README.md)).
+- **Right answers, next to what others publish** ([numbers, differences in the setups, ranked gaps](crates/agent-memory-testkit/external-results/right-answers/README.md), measured at `3342611` with Claude Sonnet as the reader, no paid runs): with a large recall
+  (`k` = 200) 97 % on LongMemEval if a program arranges it with dates and replies (best published: 90 to 97), 70 to 72 on BEAM (four makers publish 73 to 92 with other readers and graders. On ten of the chats, nearly the shortest, 69 to 71, and the whole chat gives 72 to 73) and 57 to 59 on Memora (best published: 50, and we get 55 to 56 with as many memories).
+  **What an agent gets is less. The default recall gives 70, 57 and 46, 10 to 14 points below the large one. And the text of a memory doesn't say when it was told, so on LongMemEval even a large recall gives 80 to 82 % instead of 93 with the day in front.** Then come finished tasks and replaced values that are still told as if they held, and known
+  things for which the answer check returns nothing. `tools/public-tests/answers` repeats it after a change.
 - **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
   than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
   English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.
@@ -96,7 +103,7 @@
 - **Two public tests, Memora and BEAM** ([how to run them, numbers](crates/agent-memory-testkit/external-results/beam-and-memora/README.md)): `agent-memory-bench memora` and `beam`, with local models only. Measured at `803c6e8`. They count what Recall returns, so
   they are not comparable with published numbers, which a language model judged. Learning is what lacks most in Memora: a default recall has 46 % of what should be there, and 60 % if messages are just saved. It kept 1 of 122 new to-dos and 66 of 159 likes
   told in passing. In BEAM memory holds 79 % of what the answers need and a default recall returned 45 %, and the answer check declines half of the questions that need several sessions. For summaries, lists and
-  questions over several sessions ask with `k` above 50 (79 % with 100 memories and 4,000 tokens, since more excerpts come back). BEAM is CC BY-SA: measure with it, never copy or train on it. The page also lists what other platforms publish, and why it can't be put next to ours.
+  questions over several sessions ask with `k` above 50 (79 % with 100 memories and 4,000 tokens, since more excerpts come back). BEAM is CC BY-SA: measure with it, never copy or train on it. The page also lists what other platforms publish.
 - **Excerpts of conversations stay next to the answer** (on `main`, not released; [cause, numbers, what was left out](crates/agent-memory-testkit/external-results/beam-and-memora/README.md#excerpts-of-conversations-next-to-the-answer)): when the answer check found an answer, Recall threw away every excerpt
   that didn't answer alone, and never returned more than 3. Now related ones follow, in 30 % of the tokens that the answer leaves. On BEAM a default recall returns 51 % of what the answers need (45 before), with 2,000 tokens 58 % (47), with 4,000 64 % (51), in the same time.
   When nothing answers nothing is returned, as before. On Memora, with today's learning, it gains 2 points (66 to 68 %). More outdated facts come back too, some of them without the news that ended them. Twice as many candidates bring only 1 to 2 points. Reading the best memories as one text answers too many questions that memory can't answer.
@@ -138,7 +145,8 @@
   [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
-  The sixth is used up for the second reading.
+  The sixth is used up for the second reading, and so is the [seventh](docs/plans/persona/v22-blind-7-results.md): `verifier-deep-v3` was level with `verifier-deep-v1` there (16 and 16 wrong answers of 128, 9 and 7 of 208 known facts declined) and was not taken.
+  Both answer more than half of the questions about preferences that memory can't answer.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

@@ -110,7 +110,7 @@ How our runs differ from all of them:
 - **Learning runs on the processor of the server** with a model of 0.5 billion parameters. Where others tell what learns, it is a hosted model.
 - **Part of BEAM:** 12 of the 20 chats of the shortest size, and none of the longer ones.
 
-A comparable number needs a writer and a grader. We run no paid models, so that is left out.
+Since 30 December we also have written and graded answers, on [the page for right answers](../right-answers/README.md).
 
 ## Excerpts of conversations next to the answer
 

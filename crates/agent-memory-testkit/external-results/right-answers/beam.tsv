@@ -1,0 +1,401 @@
+question	kind	default H	default S	large H	large S	large dated H	large dated S	whole chat H	whole chat S
+0100	abstention	1	1	1	1	0	0	0.5	1
+0101	abstention	0.5	0	1	0.5	1	1	0.5	1
+0102	contradiction_resolution	0.875	0.875	0.625	0.625	1	1	1	1
+0103	contradiction_resolution	0.375	0.25	0.125	0.25	0.625	0.625	0.875	1
+0104	event_ordering	0.333	0.5	0.5	0.5	0.5	0.5	0.389	0.389
+0105	event_ordering	0.317	0.317	0.375	0.367	0.667	0.675	0.625	0.625
+0106	information_extraction	0	0	1	1	1	1	1	1
+0107	information_extraction	0.083	0	0.083	0.083	0.167	0.083	1	1
+0108	instruction_following	0	0	1	1	0	0	1	1
+0109	instruction_following	0.5	1	1	1	1	1	0.5	0.5
+0110	knowledge_update	0	0	1	0.5	1	1	1	1
+0111	knowledge_update	0	0	1	1	1	1	1	1
+0112	multi_session_reasoning	0	0	0.5	0	1	1	1	1
+0113	multi_session_reasoning	0	0	0.75	0.75	0.75	0.75	0.75	0.75
+0114	preference_following	1	1	0.5	1	1	1	0.5	1
+0115	preference_following	1	1	1	1	1	1	0.75	0.75
+0116	summarization	0.2	0.2	0.8	0.7	0.8	0.7	0.8	0.8
+0117	summarization	0	0	0.3	0.3	0.4	0.3	0.6	0.5
+0118	temporal_reasoning	0	0	0	0	0	0	0	0
+0119	temporal_reasoning	1	1	0.5	0.5	0.5	0.5	1	1
+0200	abstention	0.5	0	0.5	0	0	0	0	0
+0201	abstention	1	1	1	1	1	1	1	1
+0202	contradiction_resolution	1	1	0.75	0.75	1	1	1	1
+0203	contradiction_resolution	0.25	0.25	0.25	0.25	0.375	0.25	1	0.875
+0204	event_ordering	0.402	0.406	0.667	0.525	0.733	0.733	0.575	0.46
+0205	event_ordering	0.406	0.37	0.867	0.867	0.733	0.46	0.667	0.625
+0206	information_extraction	1	1	1	1	1	1	1	1
+0207	information_extraction	0.667	0.667	0.833	0.333	1	0.833	0.833	0.833
+0208	instruction_following	1	1	1	1	1	1	1	1
+0209	instruction_following	0	0	1	1	1	1	1	1
+0210	knowledge_update	1	1	1	1	1	1	1	1
+0211	knowledge_update	1	1	1	1	1	1	1	1
+0212	multi_session_reasoning	0	0	0	0	0	0	0	0
+0213	multi_session_reasoning	0	0	1	1	1	1	1	1
+0214	preference_following	1	1	1	1	1	1	1	1
+0215	preference_following	0.25	0.75	0.75	1	1	1	0.75	1
+0216	summarization	0.417	0.167	0.667	0.75	0.833	0.833	0.25	0.167
+0217	summarization	0.5	0.625	0.625	0.625	0.75	0.625	0.875	0.75
+0218	temporal_reasoning	1	1	1	1	1	1	1	1
+0219	temporal_reasoning	1	1	0.5	0.5	1	1	1	1
+0300	abstention	0.5	0	1	1	0	0	0.5	0
+0301	abstention	0	0	0	0	0	0	0	0
+0302	contradiction_resolution	1	1	0.75	0.75	0.875	1	1	1
+0303	contradiction_resolution	0.75	0.75	0.75	0.75	0.5	0.5	0.75	0.75
+0304	event_ordering	0.342	0.342	0.667	0.667	1	1	1	1
+0305	event_ordering	0.481	0.392	0.675	0.675	0.675	0.675	0.775	0.775
+0306	information_extraction	1	1	1	1	1	1	1	1
+0307	information_extraction	1	1	1	1	1	1	1	1
+0308	instruction_following	0.75	1	0.75	1	1	1	1	1
+0309	instruction_following	0.5	1	1	1	0.5	0.5	1	1
+0310	knowledge_update	1	1	1	1	1	1	1	1
+0311	knowledge_update	1	1	1	1	1	1	1	1
+0312	multi_session_reasoning	1	1	1	1	1	1	1	1
+0313	multi_session_reasoning	0	0	0.75	0.5	0.625	0.375	0.125	0.125
+0314	preference_following	1	1	1	1	1	1	1	1
+0315	preference_following	1	1	1	1	1	1	1	1
+0316	summarization	0	0	0.75	0.75	0.75	0.75	0.625	0.625
+0317	summarization	0.1	0.1	0.2	0.2	0.4	0.4	0.6	0.6
+0318	temporal_reasoning	1	1	1	1	1	1	1	1
+0319	temporal_reasoning	0	0	0.5	0.5	1	1	1	1
+0400	abstention	1	1	1	1	1	1		
+0401	abstention	1	1	1	1	1	1		
+0402	contradiction_resolution	1	1	0.75	0.75	1	1		
+0403	contradiction_resolution	0.75	0.75	0.75	0.75	0.625	0.5		
+0404	event_ordering	0.516	0.676	0.643	0.676	0.694	0.437		
+0405	event_ordering	0.373	0.234	0.403	0.247	0.42	0.42		
+0406	information_extraction	0.333	0.167	0.667	0.667	1	1		
+0407	information_extraction	0	0	1	0.75	0.75	0.75		
+0408	instruction_following	0.5	0.5	1	1	1	1		
+0409	instruction_following	1	1	1	1	1	1		
+0410	knowledge_update	1	1	1	1	1	1		
+0411	knowledge_update	1	1	1	1	1	1		
+0412	multi_session_reasoning	1	1	1	1	1	1		
+0413	multi_session_reasoning	1	1	1	1	1	1		
+0414	preference_following	1	1	1	1	1	1		
+0415	preference_following	1	1	1	1	1	1		
+0416	summarization	0.3	0.3	0.8	1	0.8	0.9		
+0417	summarization	0.3	0.3	0.5	0.5	0.5	0.5		
+0418	temporal_reasoning	1	1	1	1	1	1		
+0419	temporal_reasoning	0	0	1	1	1	1		
+0500	abstention	1	1	1	1	1	1	1	1
+0501	abstention	1	1	1	1	1	1	1	1
+0502	contradiction_resolution	1	1	0.75	0.75	1	1	0.75	0.75
+0503	contradiction_resolution	1	1	0.75	0.75	0.5	0.5	0.75	0.75
+0504	event_ordering	0.403	0.403	0.648	0.611	0.685	0.685	0.561	0.561
+0505	event_ordering	0.37	0.151	0.325	0.34	0.3	0.3	0.7	0.46
+0506	information_extraction	1	1	1	1	1	1	1	1
+0507	information_extraction	0	0	0	0	0	0	1	1
+0508	instruction_following	0.5	0.25	1	1	1	1	0.25	0.5
+0509	instruction_following	0	0	1	1	1	1	0	0
+0510	knowledge_update	0	0	1	1	1	1	1	1
+0511	knowledge_update	1	1	1	1	1	1	1	1
+0512	multi_session_reasoning	0	0	0	0	0	0	0	0
+0513	multi_session_reasoning	0	0	0	0	0	0	0	0
+0514	preference_following	1	1	1	1	1	1	1	1
+0515	preference_following	0	0	1	1	1	1	1	1
+0516	summarization	0.4	0.4	0.7	1	0.8	0.8	0.5	0.5
+0517	summarization	0.7	0.5	0.5	0.5	0.7	0.6	0.5	0.5
+0518	temporal_reasoning	1	1	1	1	1	1	1	1
+0519	temporal_reasoning	0	0	0	0	0	0	0	0
+0600	abstention	1	1	1	1	1	1		
+0601	abstention	1	1	1	1	1	1		
+0602	contradiction_resolution	1	1	0.75	0.75	1	1		
+0603	contradiction_resolution	0.75	0.75	1	1	0.75	0.75		
+0604	event_ordering	0.382	0.31	0.574	0.591	0.53	0.53		
+0605	event_ordering	0.116	0.116	0.475	0.475	0.425	0.425		
+0606	information_extraction	1	1	1	1	1	1		
+0607	information_extraction	0.667	0.667	0.5	0.667	0.667	0.667		
+0608	instruction_following	0.75	0.75	1	1	1	1		
+0609	instruction_following	1	1	1	1	1	1		
+0610	knowledge_update	0	0	1	1	1	1		
+0611	knowledge_update	0.5	0	0	0	0	0		
+0612	multi_session_reasoning	0.4	0.4	0.3	0.4	0.4	0.4		
+0613	multi_session_reasoning	0.5	0.625	0.875	0.875	0.875	0.875		
+0614	preference_following	0.833	1	0.833	1	1	1		
+0615	preference_following	1	1	1	1	1	1		
+0616	summarization	0.5	0.4	0.6	0.5	0.6	0.6		
+0617	summarization	0.062	0	0.375	0.312	0.438	0.25		
+0618	temporal_reasoning	1	1	1	1	1	1		
+0619	temporal_reasoning	1	1	0.5	0.5	1	1		
+0700	abstention	1	1	1	1	1	1		
+0701	abstention	0.5	1	1	1	1	1		
+0702	contradiction_resolution	0.75	0.75	0.75	0.75	1	1		
+0703	contradiction_resolution	0.75	0.75	1	1	0.75	0.75		
+0704	event_ordering	0.867	0.775	0.575	0.42	0.8	1		
+0705	event_ordering	0.299	0.299	0.18	0.2	0.22	0.22		
+0706	information_extraction	1	1	1	1	1	1		
+0707	information_extraction	0	0	0.667	0.667	0.667	0.667		
+0708	instruction_following	0.5	1	1	0.5	1	1		
+0709	instruction_following	1	0.75	1	1	1	1		
+0710	knowledge_update	1	1	1	1	1	1		
+0711	knowledge_update	1	1	1	1	1	1		
+0712	multi_session_reasoning	0.5	0.4	0.5	0.5	0.6	0.6		
+0713	multi_session_reasoning	0	0	0.25	0.25	0.5	0.25		
+0714	preference_following	1	1	1	1	1	1		
+0715	preference_following	1	1	1	1	1	1		
+0716	summarization	0.5	0.5	0.6	0.6	0.7	0.7		
+0717	summarization	0.25	0.25	0.125	0.125	0.125	0.125		
+0718	temporal_reasoning	1	0.5	1	1	1	1		
+0719	temporal_reasoning	0	0	0	0	0	0		
+0800	abstention	1	1	1	1	1	1	1	1
+0801	abstention	1	1	1	1	1	1	1	1
+0802	contradiction_resolution	0	0	0.75	0.5	0.75	0.875	0.75	0.75
+0803	contradiction_resolution	1	1	1	1	0.75	0.75	1	1
+0804	event_ordering	0.206	0.206	0.38	0.333	0.3	0.34	0.34	0.333
+0805	event_ordering	0.37	0.37	0.8	0.8	1	0.775	0.5	0.5
+0806	information_extraction	1	1	1	1	1	1	1	1
+0807	information_extraction	0.5	0.5	0.5	1	0.5	1	1	1
+0808	instruction_following	0	0	1	1	1	1	1	1
+0809	instruction_following	1	1	1	1	1	1	1	1
+0810	knowledge_update	1	1	1	1	1	1	1	1
+0811	knowledge_update	0.5	0.5	1	1	1	1	1	1
+0812	multi_session_reasoning	0	0	0	0	0	0	0	0
+0813	multi_session_reasoning	0.667	0.5	0	0	0.667	0.667	0	0
+0814	preference_following	1	1	1	1	1	1	1	1
+0815	preference_following	1	1	1	1	1	1	1	1
+0816	summarization	0	0	0.5	0.625	0.5	0.625	0.5	0.375
+0817	summarization	0	0	0.2	0	0.3	0.2	0	0.2
+0818	temporal_reasoning	0	0	0	0	0	0	0	0
+0819	temporal_reasoning	1	1	0.5	0.5	0.5	0.5	1	1
+0900	abstention	1	1	1	1	0	0	0	1
+0901	abstention	1	1	1	1	1	1	1	1
+0902	contradiction_resolution	1	1	0.75	0.75	1	1	0.75	0.75
+0903	contradiction_resolution	1	1	1	1	0.75	0.75	0.75	0.75
+0904	event_ordering	0.083	0.161	0.133	0.167	0.38	0.367	0.3	0.3
+0905	event_ordering	0.38	0.38	0.425	0.425	0.425	0.425	1	1
+0906	information_extraction	1	1	1	1	1	1	1	1
+0907	information_extraction	0.333	0	0.333	0.167	0.167	0	1	0.833
+0908	instruction_following	1	1	1	1	1	1	1	1
+0909	instruction_following	0.5	0.5	1	1	1	1	1	1
+0910	knowledge_update	1	1	1	1	1	1	1	1
+0911	knowledge_update	0	0	0	0	0	0	0	0
+0912	multi_session_reasoning	0.3	0.6	0.4	1	0.4	1	0.4	1
+0913	multi_session_reasoning	0.833	0.833	0.833	0.833	0.833	0.833	0.833	0.833
+0914	preference_following	1	1	1	1	1	1	1	1
+0915	preference_following	1	1	1	1	1	1	1	1
+0916	summarization	0.3	0.2	0.2	0.2	0.4	0.3	0.2	0.2
+0917	summarization	0	0	0.6	0.5	0.7	0.6	0.5	0.5
+0918	temporal_reasoning	1	1	1	1	1	1	1	1
+0919	temporal_reasoning	0	0	0	0	0	0	1	1
+1000	abstention	1	1	1	1	1	1		
+1001	abstention	1	1	1	1	1	1		
+1002	contradiction_resolution	1	1	0.75	0.75	1	1		
+1003	contradiction_resolution	0.25	0.25	1	1	0.75	0.75		
+1004	event_ordering	0.22	0.1	0.14	0.1	0.34	0.3		
+1005	event_ordering	0.292	0.392	0.8	0.725	0.8	0.8		
+1006	information_extraction	1	1	1	1	1	1		
+1007	information_extraction	0.417	0.417	0.5	0.417	0.417	0.417		
+1008	instruction_following	0.5	0	1	1	1	1		
+1009	instruction_following	0.5	1	1	1	1	1		
+1010	knowledge_update	1	1	0	0	0	0		
+1011	knowledge_update	0	0	1	1	1	1		
+1012	multi_session_reasoning	1	1	1	1	1	1		
+1013	multi_session_reasoning	0	0	0.625	0.625	0.75	0.875		
+1014	preference_following	1	1	1	1	1	1		
+1015	preference_following	0.5	0.5	0.5	0.25	0	0		
+1016	summarization	0.3	0.2	0.5	0.4	0.6	0.5		
+1017	summarization	0.375	0.375	0.625	0.5	0.5	0.5		
+1018	temporal_reasoning	1	1	1	1	1	1		
+1019	temporal_reasoning	0	0	0	0	0	0		
+1100	abstention	1	1	1	1	1	1		
+1101	abstention	1	1	1	1	1	1		
+1102	contradiction_resolution	1	1	0.75	0.75	1	1		
+1103	contradiction_resolution	1	1	1	1	0.75	0.75		
+1104	event_ordering	0.292	0.155	0.47	0.47	0.256	0.5		
+1105	event_ordering	0.368	0.368	0.733	0.733	0.5	0.46		
+1106	information_extraction	1	1	1	1	1	1		
+1107	information_extraction	0.5	0.333	0.75	0.75	0.917	0.917		
+1108	instruction_following	1	1	1	1	1	1		
+1109	instruction_following	0.25	0	1	1	1	1		
+1110	knowledge_update	0	0	0	0	0	0		
+1111	knowledge_update	0	0	0	0	0	0		
+1112	multi_session_reasoning	0.75	0	1	1	1	1		
+1113	multi_session_reasoning	0	0	1	1	0.75	0.75		
+1114	preference_following	1	1	1	1	1	1		
+1115	preference_following	1	1	1	1	1	1		
+1116	summarization	0.417	0.25	0.583	0.5	0.667	0.75		
+1117	summarization	0.6	0.6	0.7	0.8	0.8	0.7		
+1118	temporal_reasoning	1	1	1	1	1	1		
+1119	temporal_reasoning	0	0	0.5	0.5	1	1		
+1200	abstention	1	1	1	1	1	1		
+1201	abstention	1	1	1	1	1	1		
+1202	contradiction_resolution	0.25	0.25	0.5	0.5	0.75	0.75		
+1203	contradiction_resolution	0.875	1	1	1	0.75	0.625		
+1204	event_ordering	0.21	0.164	0.357	0.214	0.529	0.417		
+1205	event_ordering	0.307	0.252	0.426	0.379	0.379	0.379		
+1206	information_extraction	1	0.5	1	0.5	1	0.5		
+1207	information_extraction	0.062	0.062	0.375	0.312	0.625	0.438		
+1208	instruction_following	0	0	0	0	0	0		
+1209	instruction_following	0	0	0	0	0	0		
+1210	knowledge_update	0	0	0	0	0	0		
+1211	knowledge_update	0.5	0	1	1	1	1		
+1212	multi_session_reasoning	1	1	1	0.9	0.2	1		
+1213	multi_session_reasoning	1	0.5	1	0.5	1	1		
+1214	preference_following	1	0.5	1	0.75	1	1		
+1215	preference_following	1	1	1	1	1	1		
+1216	summarization	0.625	0.625	0.75	0.625	0.875	0.625		
+1217	summarization	0.375	0.375	0.375	0.375	0.375	0.5		
+1218	temporal_reasoning	1	1	1	1	1	1		
+1219	temporal_reasoning	0.5	0.5	0.5	0.5	0.5	0.5		
+1300	abstention	1	1	1	1	1	1	1	1
+1301	abstention	1	1	1	1	1	1	1	1
+1302	contradiction_resolution	1	1	0.75	0.75	1	1	0.75	0.75
+1303	contradiction_resolution	1	1	1	1	0.75	0.75	0.75	0.75
+1304	event_ordering	0.34	0.34	0.5	0.525	0.733	0.675	0.625	0.625
+1305	event_ordering	0.428	0.417	0.667	0.667	0.667	0.667	0.933	0.619
+1306	information_extraction	0.5	0.5	1	0	0.5	0	1	0
+1307	information_extraction	0	0	0	0	0	0	1	1
+1308	instruction_following	0	0	1	1	0.75	0.75	1	1
+1309	instruction_following	0	0	0	0	0	0	0.75	0.75
+1310	knowledge_update	1	1	1	1	1	1	1	1
+1311	knowledge_update	0	0	0	0	0	0	1	0
+1312	multi_session_reasoning	0	0	0	0	0	0	0	0
+1313	multi_session_reasoning	0.5	0.25	0.75	0.5	0.75	0.5	0.25	0
+1314	preference_following	1	1	1	1	1	1	0.75	1
+1315	preference_following	0	0.25	1	0.75	1	1	0	0
+1316	summarization	0	0.083	0.333	0.417	0.667	0.417	0.417	0.333
+1317	summarization	0	0	0.7	0.8	0.7	0.7	0.2	0.3
+1318	temporal_reasoning	0	0	1	1	1	1	1	1
+1319	temporal_reasoning	1	1	0.5	0.5	1	1	1	1
+1400	abstention	1	1	1	1	1	1	1	1
+1401	abstention	1	1	1	1	1	1	1	1
+1402	contradiction_resolution	1	1	0.75	0.75	0.75	0.625	0.75	0.75
+1403	contradiction_resolution	0.875	0.875	1	1	0.75	0.75	0.875	1
+1404	event_ordering	0.176	0.187	0.667	0.175	0.8	0.267	0.733	0.667
+1405	event_ordering	0.373	0.373	0.158	0.269	0.305	0.305	0.598	0.346
+1406	information_extraction	1	1	1	1	1	1	1	1
+1407	information_extraction	0.5	0.5	1	1	1	1	1	1
+1408	instruction_following	0.25	0	0	0	1	1	1	1
+1409	instruction_following	0	0	0.75	1	1	1	1	0.75
+1410	knowledge_update	1	1	0	0	0	0	0	0
+1411	knowledge_update	0	0	0	0	0	0	0	0
+1412	multi_session_reasoning	0	0	0	0	0	0	0	0
+1413	multi_session_reasoning	0	0	0.625	0.5	0.75	0.5	0.375	0.5
+1414	preference_following	1	1	0.5	0.5	0.5	0.5	0.5	0.5
+1415	preference_following	1	0.75	1	1	1	1	1	1
+1416	summarization	0.125	0.25	0.625	0.625	0.5	0.5	0.5	0.5
+1417	summarization	0	0	0.5	0.333	0.333	0.5	0	0
+1418	temporal_reasoning	1	1	0.25	0	1	1	0	0
+1419	temporal_reasoning	1	1	0.5	0.5	0	0	0	0
+1500	abstention	1	1	1	1	1	1	1	1
+1501	abstention	1	1	1	1	1	1	1	1
+1502	contradiction_resolution	0.75	0.75	0.75	0.75	1	1	0.75	0.75
+1503	contradiction_resolution	0.75	0.75	0.75	0.75	0.25	0.25	0.75	0.75
+1504	event_ordering	0.4	0.393	0.9	0.9	0.679	0.679	0.833	0.667
+1505	event_ordering	0.26	0.267	0.325	0.34	0.275	0.225	0.525	0.525
+1506	information_extraction	0.5	0.5	0	0	0	0	0	0
+1507	information_extraction	1	1	1	1	1	1	1	1
+1508	instruction_following	0.5	0.5	1	1	1	1	1	1
+1509	instruction_following	0.5	0.5	1	0.75	1	0.75	0.75	0.75
+1510	knowledge_update	0.5	0.5	1	1	1	1	1	1
+1511	knowledge_update	1	1	1	1	1	1	1	1
+1512	multi_session_reasoning	0	0	0.5	0	0.5	0	0	0
+1513	multi_session_reasoning	1	1	1	1	1	1	1	1
+1514	preference_following	0	0	1	1	1	1	1	1
+1515	preference_following	1	1	1	1	1	1	1	1
+1516	summarization	0.333	0.333	0.417	0.417	0.5	0.5	0.333	0.333
+1517	summarization	0.3	0.1	0.7	0.7	0.5	0.6	0.4	0.3
+1518	temporal_reasoning	1	1	0.5	0.5	0.5	0.5	1	1
+1519	temporal_reasoning	0.75	0.75	0.75	0.75	0.75	0.75	1	1
+1600	abstention	1	1	1	1	1	1		
+1601	abstention	1	1	1	1	1	1		
+1602	contradiction_resolution	0.125	0.25	0.25	0.25	0.25	0.25		
+1603	contradiction_resolution	0.25	0.25	0.5	0.5	0.625	0.625		
+1604	event_ordering	0.417	0.417	0.7	0.6	0.6	0.536		
+1605	event_ordering	0.6	0.464	0.5	0.6	0.5	0.6		
+1606	information_extraction	1	1	1	1	1	1		
+1607	information_extraction	0.167	0.167	0.833	0.833	1	0.833		
+1608	instruction_following	1	1	1	1	1	1		
+1609	instruction_following	0	0	0	0	1	0.5		
+1610	knowledge_update	1	1	1	1	1	0.5		
+1611	knowledge_update	0	0	0	0	0	0		
+1612	multi_session_reasoning	1	1	1	1	1	1		
+1613	multi_session_reasoning	0.667	0.5	1	0.833	0.833	0.833		
+1614	preference_following	0.5	0.5	0.5	0.5	0.5	0.5		
+1615	preference_following	1	1	1	1	0.5	0.5		
+1616	summarization	0.357	0.214	0.5	0.5	0.571	0.571		
+1617	summarization	0.25	0.125	0.5	0.25	0.25	0.25		
+1618	temporal_reasoning	1	1	1	1	1	1		
+1619	temporal_reasoning	1	1	0.75	0.75	1	1		
+1700	abstention	0	0	1	1	1	1	0	0
+1701	abstention	1	1	1	1	1	1	1	1
+1702	contradiction_resolution	0.75	0.75	1	1	1	1	0.75	0.75
+1703	contradiction_resolution	0.25	0.25	0.25	0.25	0.25	0.25	0.75	0.75
+1704	event_ordering	0.22	0.22	0.38	0.38	0.46	0.46	0.8	0.475
+1705	event_ordering	0.403	0.187	0.5	0.348	0.574	0.379	0.288	0.288
+1706	information_extraction	1	1	1	1	1	1	1	1
+1707	information_extraction	0	0	0.625	0.75	0.625	0.75	0.75	0.625
+1708	instruction_following	0	0	1	1	0	0	1	1
+1709	instruction_following	0	0	1	1	1	1	1	1
+1710	knowledge_update	1	1	1	1	1	1	1	1
+1711	knowledge_update	1	1	1	1	1	1	1	1
+1712	multi_session_reasoning	1	1	1	1	1	1	1	1
+1713	multi_session_reasoning	0.375	0.5	0.125	0.125	0	0	0.375	0.375
+1714	preference_following	1	1	1	1	1	1	1	1
+1715	preference_following	1	1	1	1	1	1	1	1
+1716	summarization	0	0	0.6	0.4	0.5	0.4	0.5	0.5
+1717	summarization	0	0	0.7	0.7	0.7	0.7	0.6	0.5
+1718	temporal_reasoning	1	1	1	1	1	1	1	1
+1719	temporal_reasoning	0.5	0.5	0.5	0.5	0.5	0.5	0.5	0.5
+1800	abstention	1	1	1	1	1	1		
+1801	abstention	0	0	0	0.5	0	0		
+1802	contradiction_resolution	0.5	0.5	0.5	0.5	0.75	0.875		
+1803	contradiction_resolution	0.75	0.75	0.75	0.625	0.75	0.75		
+1804	event_ordering	0.463	0.5	0.762	0.759	0.714	0.722		
+1805	event_ordering	0.679	0.136	0.536	0.136	0.361	0.25		
+1806	information_extraction	1	1	1	1	1	1		
+1807	information_extraction	0	0	0.5	0.75	0.25	0.25		
+1808	instruction_following	1	1	1	1	1	1		
+1809	instruction_following	1	1	1	1	1	1		
+1810	knowledge_update	0	0	0	0	0	0		
+1811	knowledge_update	1	1	1	1	1	1		
+1812	multi_session_reasoning	1	1	1	1	1	1		
+1813	multi_session_reasoning	1	1	1	1	1	1		
+1814	preference_following	1	1	1	1	1	1		
+1815	preference_following	1	1	1	1	1	1		
+1816	summarization	0.1	0.1	0.7	0.7	0.8	0.8		
+1817	summarization	0.167	0.167	0.5	0.5	0.5	0.5		
+1818	temporal_reasoning	0	0	0.5	0.5	0.5	0.5		
+1819	temporal_reasoning	1	1	1	1	1	1		
+1900	abstention	0	0	0	0	0	0		
+1901	abstention	1	1	1	1	1	1		
+1902	contradiction_resolution	0.625	0.5	0.875	0.875	0.5	0.5		
+1903	contradiction_resolution	0.5	0.5	0.875	0.875	0.5	0.5		
+1904	event_ordering	0.538	0.452	0.625	0.575	0.6	0.625		
+1905	event_ordering	0.274	0.324	0.393	0.5	0.429	0.471		
+1906	information_extraction	1	1	1	1	1	1		
+1907	information_extraction	1	1	1	1	1	1		
+1908	instruction_following	0	0	0	0	0.5	0		
+1909	instruction_following	0	0	1	1	0	0		
+1910	knowledge_update	0	0	1	1	1	1		
+1911	knowledge_update	1	0.5	1	0.5	0.5	0.5		
+1912	multi_session_reasoning	1	1	1	1	1	1		
+1913	multi_session_reasoning	0.286	0.286	0.429	0.429	0.429	0.429		
+1914	preference_following	1	1	1	1	1	1		
+1915	preference_following	0.5	0.75	0.5	0.5	0.75	0.5		
+1916	summarization	0.167	0.167	0.667	0.5	0.5	0.25		
+1917	summarization	0.375	0.375	0.5	0.25	0.375	0.25		
+1918	temporal_reasoning	1	1	1	1	1	1		
+1919	temporal_reasoning	1	1	1	1	1	1		
+2000	abstention	0.5	0.5	0.5	0.5	0	0		
+2001	abstention	1	1	0.5	0	0.5	0		
+2002	contradiction_resolution	0.875	0.875	0.875	0.875	0.875	0.875		
+2003	contradiction_resolution	1	0.875	1	1	1	1		
+2004	event_ordering	0.147	0.147	0.426	0.289	0.524	0.41		
+2005	event_ordering	0.3	0.26	0.4	0.475	0.667	0.625		
+2006	information_extraction	0.75	1	0.75	1	0.5	0.75		
+2007	information_extraction	0.375	0.375	0.625	0.625	0.625	0.625		
+2008	instruction_following	0.5	0	1	0.5	1	1		
+2009	instruction_following	1	1	1	1	1	1		
+2010	knowledge_update	1	0.5	1	1	1	0.5		
+2011	knowledge_update	1	1	1	0.5	1	1		
+2012	multi_session_reasoning	0.5	0.5	0.5	0.5	0.5	0.5		
+2013	multi_session_reasoning	0.375	0.375	0.625	0.75	0.625	0.75		
+2014	preference_following	0.75	0.75	0.75	0.75	0.75	0.5		
+2015	preference_following	0.5	0.5	1	1	1	1		
+2016	summarization	0.25	0.25	0.5	0.5	0.5	0.625		
+2017	summarization	0.2	0.2	0.4	0.4	0.5	0.5		
+2018	temporal_reasoning	1	1	1	1	1	1		
+2019	temporal_reasoning	0	0	0	0	0	0		
