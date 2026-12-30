@@ -48,13 +48,12 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
             ..Choice::by_words(conflict)
         });
     }
-    if q_terms.len() >= 2 {
+    let mut mem_ids: Vec<MemRid> = mems.into_iter().map(|(r, _)| r).collect();
+    let reordered = partial::order_rids(&mut mem_ids, &scoped.partial_updates);
+    if q_terms.len() >= 2 && !reordered {
         return Some(Choice::by_words(Decision::Answerable));
     }
-    Some(Choice::by_words(Decision::selected(
-        mems.into_iter().map(|(r, _)| r).collect(),
-        snips,
-    )))
+    Some(Choice::by_words(Decision::selected(mem_ids, snips)))
 }
 
 /// A phrase without shared words and without a verifier: the closest memories by cosine, since the
@@ -118,12 +117,21 @@ pub(super) fn offline_fallback(
     }
     if !scoped.direct.is_empty() {
         let mut ids: Vec<MemRid> = scoped.eligible.iter().map(|m| m.rid).collect();
+        partial::order_rids(&mut ids, &scoped.partial_updates);
         ids.truncate(10);
         let snips: Vec<usize> = (0..snippets.len().min(4)).collect();
         return Decision::selected(ids, snips);
     }
     if lex.hits.is_empty() && scoped.eligible.is_empty() && snippets.is_empty() {
         return Decision::Abstain(AbstainReason::NoCandidates);
+    }
+    if !scoped.partial_updates.is_empty() {
+        let mut ids: Vec<MemRid> = scoped.eligible.iter().map(|m| m.rid).collect();
+        if partial::order_rids(&mut ids, &scoped.partial_updates) {
+            ids.truncate(10);
+            let snips: Vec<usize> = (0..snippets.len().min(4)).collect();
+            return Decision::selected(ids, snips);
+        }
     }
     Decision::Answerable
 }

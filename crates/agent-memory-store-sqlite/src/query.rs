@@ -58,14 +58,19 @@ fn standing_sql(s: Standing, f: &MemoryFilter, sql: &mut String, args: &mut Vec<
     let (replaced, contradicts) = (LinkType::Supersedes.as_int(), LinkType::Contradicts.as_int());
     match s {
         Standing::Superseded => sql.push_str(&format!(
-            " AND (EXISTS (SELECT 1 FROM memories n WHERE n.supersedes_rid = m.rid)
+            " AND m.valid_to IS NOT NULL AND (EXISTS (SELECT 1 FROM memories n WHERE n.supersedes_rid = m.rid)
                OR EXISTS (SELECT 1 FROM links l WHERE l.to_rid = m.rid AND l.type = {replaced}))"
         )),
         Standing::Replaces(old) => {
             sql.push_str(&format!(
-                " AND (m.supersedes_rid = ? OR m.rid IN (SELECT from_rid FROM links WHERE to_rid = ? AND type = {replaced}))"
+                " AND EXISTS (SELECT 1 FROM memories o WHERE o.rid = ? AND o.valid_to IS NOT NULL)
+                   AND (m.supersedes_rid = ? OR m.rid IN (SELECT from_rid FROM links WHERE to_rid = ? AND type = {replaced}))"
             ));
-            args.extend([Value::Integer(old.0 as i64), Value::Integer(old.0 as i64)]);
+            args.extend([
+                Value::Integer(old.0 as i64),
+                Value::Integer(old.0 as i64),
+                Value::Integer(old.0 as i64),
+            ]);
         }
         // Inside the subquery `m` is the other side, which passes the same filter.
         Standing::Contested => {
