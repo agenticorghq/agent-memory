@@ -1,6 +1,6 @@
 # Agent Memory v1 — Release Notes (Draft)
 
-> **Draft:** Covers everything merged on `main` since `v2.2.0-alpha.5` (through `d779138`). More changes are expected before the v1 tag; sections marked *Pending* are placeholders for work still in progress and are **not** in `main` yet.
+> **Draft:** Covers everything merged on `main` since `v2.2.0-alpha.5` (through `c3bb49c`). More changes are expected before the v1 tag; sections marked *Pending* are placeholders for work still in progress and are **not** in `main` yet.
 
 This release is the first non-alpha version of `agent-memory`. Everything runs locally on CPU with Apache-2.0-compatible code, models, and built-in data.
 
@@ -8,10 +8,9 @@ This release is the first non-alpha version of `agent-memory`. Everything runs l
 
 ## Pending before v1 (not yet merged)
 
-*Leave room here as each item lands on `main`; none of the items below are included yet.*
+*Leave room here as remaining work lands on `main`; the item below is not included yet.*
 
-- **[Pending] Indirect fact changes:** closing an older fact when a change is told indirectly in other words (model retraining in progress; numbers to follow).
-- **[Pending] Improved second-stage answer check:** declining fewer known preferences and giving fewer wrong answers, to be scored on the sixth blind recall set.
+- **[Pending] Indirect fact changes:** closing an older fact when a change is told indirectly in other words, and fixing repeated-event over-closure (model retraining in progress; numbers to follow).
 
 ---
 
@@ -63,6 +62,34 @@ Previously, background learning linked facts of the same kind about two differen
   - Repeated events stay apart.
 - **Trade-offs (what got worse):** A task that moves to another person is closed in **`21 of 112`** cases (down from `25` with the multilingual checker; English: **`39`** from `51`). Temporary changes (changes that hold only for a while) remain open.
 
+### To-dos and likes mentioned in passing are now learned
+
+Previously, the curator's `"keep"` read-out rarely saved to-dos or likes mentioned in passing (`"That reminds me, I need to renew my passport"`, `"I love the cello"`).
+
+- **Refitted `"keep"` read-out:** Trained on `685` new sentences across five languages (English, Spanish, Portuguese, German, and French). Only the built-in `"keep"` read-out changed; no code or external model archive changes are needed.
+- **Measured impact:**
+  - Held-out sentences written after the last fit: to-dos and plans **`12 of 12`** (up from `3 of 12`), likes and dislikes **`12 of 12`** (from `9 of 12`), finished to-dos/facts/findings `11 of 13` (from `10 of 13`), while general knowledge and assistant chatter wrongly kept dropped from `8 of 17` to **`1 of 17`**.
+  - New 16-conversation suite: **`16 of 16`** facts learned (from `12 of 16`), unnecessary memories dropped from `10` to **`2`**, and finished to-dos closed rose from `5 of 7` to **`7 of 7`**. On the 136 older conversations: `136 of 148` facts learned (`138` before), `30` unnecessary (`33` before), and `0 of 56` tracked quoted sentences saved as facts.
+  - Memora (first 2 of 10 people, 303 conversations, 30 questions): new to-dos kept **`23 of 23`** (from `0 of 23`), new likes **`29 of 29`** (from `6 of 29`), memory holds **`85%`** of what it should (from `47%`), default recall returns **`70%`** (from `41%`), FAMA rose from `39` to **`65`**, and median recall stayed `29 ms`.
+- **Trade-offs:** Because more facts are learned (`49 of 51` ended facts vs `19` before on those 2 Memora people), outdated facts returned without the news that ended them rose from `10%` to `24%` (`81%` → `55%` left out). Keeping more sentences adds ~`1.2 s` CPU per extra memory on Memora (`916 s` vs `773 s`); in the 30-day multi-year test total CPU is `164 s` (vs `162 s`), while the fixed 6-talk working-day metric rises from `4.5–4.6 s` to `4.9–5.6 s` because more remarks are kept.
+
+### New memories index ahead of comparisons, with live `indexing:` status
+
+Previously, a backlog of background comparison (`consolidate`) jobs could delay indexing newly saved memories, and callers had no text indication that a recent save was still being indexed.
+
+- **Indexing prioritized over comparisons:** While any memory still has encoding, appraisal, or linking pending, the background pipeline claims at most one `consolidate` job per round. `consolidate` jobs now run at a flat base priority in arrival order so a continuous stream of higher-salience saves cannot starve older comparisons.
+- **Measured (stand-in 100 ms comparison cost, SQLite release build, no embedder, one run each):** a note saved `0.5 s` after `100` or `300` queued notes was indexed in **`0.4–0.6 s`** or **`2.1 s`** (down from `9.9 s` and `31 s`), with total queue drain time unchanged.
+- **Live `indexing:` status line:** Text replies for `remember`, `recall`, and `about` now end with a line starting `indexing:` while indexing is in progress (`recall` and `about` omit it if it would exceed `max_tokens`; non-text renders do zero extra store reads).
+
+### Smarter secret redaction and save-time notices
+
+- **Harmless config values kept:** Non-strict key/value settings with harmless values (booleans, small numbers, `null`/`nil`/`undefined`, safe flags such as `refreshToken:true` or `apiKey:false`) are no longer needlessly redacted. Strict secret keys (`password`, `passwd`, `pwd`, `passphrase`, `secret`, `pin`, `passcode`, `credentials`, compound OTP/MFA/verification/reset/auth/recovery token/code keys, etc.) and URL query secrets remain strictly redacted.
+- **Redaction notices on save:** Save responses (`Remember`, `Revise`, `Reflect`, `Reconcile`, `Capture`, `Notes`, `Watch`, `RuleAdd`, `IdentityEdit`) now report when values were redacted, leaving the AMP v1 wire schema unchanged.
+
+### Clearer start-up warnings when models are missing
+
+- **Missing-model log messages:** Starting `agent-memoryd` without an embedding model (for example with `--download manual` and no `--model-dir` or cached embedder) or without a checker model now logs which model is missing and what that means for recall quality.
+
 ### Relationship and identity provenance
 
 - **Session preserved:** Relationship updates (`UpdateRelationship`) and identity proposals (`ProposeIdentity`) created via `reconcile` or conversation distillation now keep the originating conversation's `session` metadata.
@@ -75,7 +102,8 @@ Previously, background learning linked facts of the same kind about two differen
 ### New evaluation tools and updated documentation
 
 - **`agent-memory-bench years`:** A self-contained 3-year single-agent benchmark (no paid APIs) measuring accuracy, fact changes, deletion, latency, RAM, and CPU as a bank ages.
-- **Sixth blind recall set (`v22-blind-6`):** Sealed evaluation set adding preference, multi-person, and repeated-conflict checks (not yet scored).
+- **`agent-memory-bench memora` and `beam`:** Local-model runners measuring retrieval on the public long-memory tests Memora (Apache 2.0) and BEAM (CC BY-SA 4.0, downloaded separately and never stored in or trained on by this repository). No LLM answers or judges, so scores compare versions of `agent-memory` rather than published leaderboards.
+- **Sixth blind recall set (`v22-blind-6`):** Sealed evaluation set adding preference, multi-person, and repeated-conflict checks. Scored against `main` + `verifier-deep-v1` (`271 of 352` passed, `41 of 128` unanswerable answered, `21 of 208` known declined). A candidate `verifier-deep-v2` with wider reading rules was tested and **not merged** because it traded fewer declined known facts (`6 of 208`) for more wrong answers (`63 of 128`) and lower overall pass count (`257 of 352`).
 - **Refreshed docs:** `README.md` and `docs/deployment-guide.md` updated to match current behavior, tested end-to-end on a clean setup.
 
 ---
@@ -107,7 +135,7 @@ All CPU and latency numbers below were measured on 4-core x86-64 Xeon (AVX-512, 
 - **Measured (first month of the multi-year test, 4 cores):**
   - Curator load time: `3.1 s` → **`0.9 s`** CPU.
   - Peak server RAM while learning: `1,048 MiB` → **`709 MiB`**.
-  - One agent working day (2 conversations, 6 saved memories, 2 recalls): `9.4 s` → `5.3 s` (cheaper loading) → **`4.4 s`** CPU (read once + skip tool calls).
+  - One agent working day (2 conversations, 6 saved memories, 2 recalls): `9.4 s` → `5.3 s` (cheaper loading) → **`4.4 s`** CPU (read once + skip tool calls), then `4.9–5.6 s` after refitting `"keep"` to retain more to-dos, likes, and remarks.
   - Long agent turn with tool calls (model loaded): `6.6 s` → **`4.0 s`** CPU, learning **`18` memories** instead of `13`.
   - `136` labelled conversations: `138 of 148` facts learned (`140` before) and **`0 of 56`** quoted sentences saved as facts (`1` before), in **`43 s`** instead of `75 s`.
   - Unseen long pasted mails and reports: **`104 of 172`** quoted sentences recognized (`48 of 172` before); documentation sentences falsely rejected as quotes dropped from `17 of 290` to **`2 of 290`**.
@@ -142,7 +170,9 @@ Follow [Section 5 of the deployment guide](deployment-guide.md#5-updating-and-go
 ## Current limitations (what it still can't do)
 
 - **Repeated, indirect, and temporary fact changes:** In the simulated year, `49 of 114` changed facts still keep an older value as current (down from `73`, and `214 of 264` after three years before the later-wins rule). Facts told indirectly in other words or changes that hold only for a while remain open, and a task moving to another person is closed less often (`21 of 112` multilingual, `39 of 112` English).
-- **Unanswerable questions and declined preferences:** With `verifier-v5-multilingual` + `verifier-deep-v1`, `33` and `12` of `128` unanswerable questions still get an answer on the fourth and fifth blind sets, and `25` and `17` of `208` known ones are declined (including known preferences). In the multi-year test, `24 of 60` never-told questions still return memories.
+- **Unanswerable questions, declined preferences, and repeated questions:** With `verifier-v5-multilingual` + `verifier-deep-v1`, `33`, `12`, and `41` of `128` unanswerable questions still get an answer on the fourth, fifth, and sixth blind sets, and `25`, `17`, and `21` of `208` known ones are declined (on the sixth set: `11 of 120` known preferences declined, `41 of 60` unanswerable preferences answered, and `5 of 30` disagreements shown). In the multi-year test, `24 of 60` never-told questions still return memories. In addition, a previously asked question stored in a captured conversation is nearly always taken by the verifier as its own answer when asked again.
+- **Multi-session and summary recall under default budgets:** On BEAM (12 chats, 240 questions), default recall (`k=20`, `1,000` tokens, answer check on) returns `45%` of needed exchanges vs `75%` for `100` memories / `4,000` tokens (unchecked) and `79%` held in memory, with the largest gaps on multi-session questions (`29%`, `50%` declined) and summaries (`4%`, `46%` declined). Callers asking for summaries or broad lists should pass `k > 50`.
+- **Background learning gaps:** Bare orders to agents pasted without attribution are still kept as user facts (never rules); short notices of something that changed (`"My shoulder doesn't hurt any more"`) are missed slightly more often after the `"keep"` refit; to-dos stay current until someone says they are done.
 - **Remaining false links and clutter over years:** False links between similar facts about different people are much lower (`3` in new multi-person banks, down from `11`), but duplicate current memories and conflict pairs still accumulate over three years in the benchmark.
 - **Permanent delete (`forget --purge`):** Deletes whole sentences; reworded matching can miss paraphrases or remove a neighboring fact — always check `--dry-run` (or the first MCP call) and re-save any unrelated fact if needed. Does not search notes, reminders, identity, entity names, exports, backups, or harness logs. Sentences over 400 characters match exact words only; deleting a single conversation by `e-` ref is not supported yet; facts stated again more than an hour later are learned again.
 - **Speaker attribution:** Requires the host to send speaker `author` metadata (Claude Code and Codex hooks do not name speakers). Memories learned before this release have no speaker. Two people with the same name merge unless an admin sends identities. A shared fact told by one named speaker and corrected by another is still flagged as a conflict rather than closed.
