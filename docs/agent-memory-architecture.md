@@ -565,7 +565,7 @@ timeout_s = 120
 [workspace]                                 # C4c: documents source read and the built-in worker may read
 roots = []                                  # directories; repo:<dir name>/<path> and file:///<path> under them only
 
-[dogfood]                                   # round 37: the record `agentmemoryd dogfood report` scores
+[dogfood]                                   # round 37: the record `agent-memoryd dogfood report` scores
 log = false                                 # true: append recall, feedback, reflect, remember and captured prompts to <data root>/dogfood.jsonl (0600)
 text = true                                 # false: keep content-term hashes instead of query and prompt text
 

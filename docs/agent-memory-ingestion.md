@@ -376,7 +376,7 @@ The engine never calls an LLM. Workers are clients of the worker protocol
 | Tests and bench | testkit | Recorded outputs (golden files); no live LLM in CI |
 
 As built (P2 C1, round 30, AM-ADR-105): `[worker] extractor = "command"` turns extraction jobs on
-and runs one built-in worker thread inside `agentmemoryd serve`, for every agent. The program
+and runs one built-in worker thread inside `agent-memoryd serve`, for every agent. The program
 (`worker.command`, an argv, no shell) reads `{"schema", "schema_json", "system", "input"}` on stdin
 and prints the payload JSON on stdout; `worker.timeout_s` (default 120) bounds a call. A timeout or
 exit status 75 is retryable, any other failure fails the job; stdout is capped at 8 MiB and stderr

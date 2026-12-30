@@ -11,16 +11,18 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn files(dir: &Path, kinds: &[&str], out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let p = e.path();
         let name = e.file_name().to_string_lossy().into_owned();
         if p.is_dir() {
-            if name != "target" && name != "fixtures" && !name.starts_with('.') {
-                rs_files(&p, out);
+            // Build output and installed packages aren't ours.
+            let skip = ["target", "node_modules", "dist", "fixtures"];
+            if !skip.contains(&name.as_str()) && !name.starts_with('.') {
+                files(&p, kinds, out);
             }
-        } else if name.ends_with(".rs") {
+        } else if p.extension().is_some_and(|x| kinds.iter().any(|k| x == *k)) {
             out.push(p);
         }
     }
@@ -28,8 +30,8 @@ fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
 
 fn ours() -> Vec<PathBuf> {
     let mut v = Vec::new();
-    rs_files(&root().join("crates"), &mut v);
-    rs_files(&root().join("apps"), &mut v);
+    files(&root().join("crates"), &["rs"], &mut v);
+    files(&root().join("apps"), &["rs"], &mut v);
     v.sort();
     v
 }
@@ -58,6 +60,18 @@ fn file_size_ratchet() {
         over_target.is_empty(),
         "files over the 800-line target (split them): {over_target:?}"
     );
+}
+
+/// The program is `agent-memoryd`. No help, hint or document may name it without the hyphen.
+#[test]
+fn the_daemon_is_named_as_it_is_installed() {
+    // In two parts, so that this file doesn't name it wrongly itself.
+    let wrong = concat!("agent", "memoryd");
+    let mut texts = Vec::new();
+    let kinds = ["rs", "md", "toml", "py", "sh", "ts", "tsx", "mjs", "html", "conf", "policy"];
+    files(&root(), &kinds, &mut texts);
+    texts.retain(|f| std::fs::read_to_string(f).unwrap().contains(wrong));
+    assert!(texts.is_empty(), "{wrong} is not a program, write agent-memoryd: {texts:?}");
 }
 
 /// `.github/unsafe.allow`: the files allowed to contain `unsafe` (plan §3).

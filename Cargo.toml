@@ -92,7 +92,7 @@ rustls = { version = "=0.23.47", default-features = false, features = ["std", "r
 tss-esapi = { version = "=7.7.0", default-features = false }
 # lexopt: the light CLI's argument parser (not clap, S-1).
 lexopt = "=0.3.2"
-# rcgen: the server's self-signed ECDSA P-256 certificate at `agentmemoryd init`; never in the CLI.
+# rcgen: the server's self-signed ECDSA P-256 certificate at `agent-memoryd init`; never in the CLI.
 rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "ring"] }
 
 # The models' kernels are inlined into each other for the CPU found at run time. Split over several units, some of
