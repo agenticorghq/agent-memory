@@ -52,7 +52,10 @@ impl ReadOut {
         let pinned = CURATOR_0_5B_V3_Q8.files.iter().find(|f| f.name == GGUF_WEIGHTS)?;
         let floats = |b: &[u8]| -> Vec<f32> { b.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect() };
         let (values, wish) = (floats(CURATOR_0_5B_V3), floats(WISH_CURATOR_0_5B_V3));
-        if wish.len() != 2 * hidden + 1 || weights.to_hex().as_str() != pinned.blake3 || values.len() != 2 * (2 * hidden + 1) + 2 * (6 * hidden + 1) {
+        if wish.len() != 2 * hidden + 1
+            || weights.to_hex().as_str() != pinned.blake3
+            || values.len() != 2 * (2 * hidden + 1) + 2 * (6 * hidden + 1)
+        {
             return None;
         }
         let (keep, rest) = values.split_at(2 * hidden + 1);

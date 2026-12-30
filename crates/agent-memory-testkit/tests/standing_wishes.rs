@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
+use agent_memory_core::model::enums::Trust;
 use agent_memory_core::pipeline::run_pending;
 use agent_memory_core::ports::{Clock, SeqIds, VirtualClock};
 use agent_memory_core::proto::v1::*;
-use agent_memory_core::model::enums::Trust;
 use agent_memory_core::storage::{LinkHints, MemRid, Memory, MentionWrite, NewMemory, ReadTxn, WriteOpts};
 use agent_memory_core::text::estimate_tokens;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
@@ -35,7 +35,11 @@ impl Bank {
             clock.clone(),
             Arc::new(SeqIds::new(5)),
         );
-        let bank = Bank { engine, clock, _inst: inst };
+        let bank = Bank {
+            engine,
+            clock,
+            _inst: inst,
+        };
         let create = AgentCreateInput {
             agent_id: Some(AGENT.into()),
             display_name: "Wishes".into(),
@@ -110,7 +114,9 @@ impl Bank {
         let [plain, brief] = [false, true].map(|brief| {
             let text = self.context(brief).0;
             let lines = text.lines().skip_while(|l| !l.starts_with(HEADING)).skip(1);
-            let words = lines.take_while(|l| l.starts_with("- m-")).map(|l| l.split_once(": ").unwrap().1.to_string());
+            let words = lines
+                .take_while(|l| l.starts_with("- m-"))
+                .map(|l| l.split_once(": ").unwrap().1.to_string());
             words.collect::<Vec<_>>()
         });
         assert_eq!(plain, brief);
@@ -220,14 +226,27 @@ fn many_wishes_stay_within_their_tokens_and_the_newest_are_kept() {
     both(|bank| {
         let long = "When I ask for a route, name the shops on the way, the stairs and the lifts, and where I can sit down. ".repeat(4);
         for i in 0..30 {
-            bank.wish(&format!("Wish number {i}: {}", if i == 28 { &long } else { "say the day of the week with every date" }));
+            bank.wish(&format!(
+                "Wish number {i}: {}",
+                if i == 28 {
+                    &long
+                } else {
+                    "say the day of the week with every date"
+                }
+            ));
         }
         let listed = bank.wishes();
-        assert!(listed[0].starts_with("Wish number 29") && listed[1].contains("... (get m-"), "{listed:?}");
+        assert!(
+            listed[0].starts_with("Wish number 29") && listed[1].contains("... (get m-"),
+            "{listed:?}"
+        );
         assert!(listed.len() > 7, "{listed:?}");
         let (with, without) = (bank.context(false).0, Bank::new(BackendKind::Memory).context(false).0);
         assert!(estimate_tokens(&with) - estimate_tokens(&without) <= 360, "{with}");
-        assert!(with.contains(&format!("\n- older ones that are not shown: {}. Recall them\n", 30 - listed.len())), "{with}");
+        assert!(
+            with.contains(&format!("\n- older ones that are not shown: {}. Recall them\n", 30 - listed.len())),
+            "{with}"
+        );
     });
 }
 
@@ -272,10 +291,17 @@ fn one_person_is_not_served_by_the_wishes_of_another() {
                 ..Default::default()
             };
             let caller = Caller::agent(AGENT, &format!("dev_{}", user.unwrap_or("nobody")));
-            bank.call::<_, ContextOutput>(&caller, "Context", input).pinned.unwrap().text.unwrap()
+            bank.call::<_, ContextOutput>(&caller, "Context", input)
+                .pinned
+                .unwrap()
+                .text
+                .unwrap()
         };
         let all = seen(None);
-        assert!(all.contains("Always answer in Spanish. (said by Marta)") && all.contains("day of the week"), "{all}");
+        assert!(
+            all.contains("Always answer in Spanish. (said by Marta)") && all.contains("day of the week"),
+            "{all}"
+        );
         assert!(seen(Some("Marta")).contains("Always answer in Spanish."));
         for other in ["Omar", "Nobody"] {
             let text = seen(Some(other));

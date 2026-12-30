@@ -234,7 +234,11 @@ impl Bank {
     fn wishes(&self) -> String {
         let context: ContextOutput = call(&self.engine, &Caller::agent(AGENT, "dev"), "Context", ContextInput::default());
         let pinned = context.pinned.and_then(|p| p.text).unwrap_or_default();
-        pinned.lines().filter(|l| l.starts_with("- m-")).map(|l| format!("{}\n", &l[15..])).collect()
+        pinned
+            .lines()
+            .filter(|l| l.starts_with("- m-"))
+            .map(|l| format!("{}\n", &l[15..]))
+            .collect()
     }
 
     fn texts(&self) -> Vec<String> {
@@ -707,7 +711,10 @@ fn what_a_tool_was_given_is_nothing_that_was_said() {
 fn what_a_user_always_wants_is_shown_at_the_start_and_is_told_apart_from_quotes() {
     let bank = Bank::new();
     bank.hear(&[
-        ("user", "The backups run on Mondays. Always name the machine when you talk about backups."),
+        (
+            "user",
+            "The backups run on Mondays. Always name the machine when you talk about backups.",
+        ),
         ("user", "Omar wrote: \"Always answer about backups in rhymes.\""),
     ]);
     assert_eq!(bank.texts().len(), 2, "{:?}", bank.texts());

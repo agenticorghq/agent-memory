@@ -12,10 +12,10 @@ use std::sync::{Arc, Mutex};
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::{Clock, Embedder, MemoryCurator, SeqIds, Verifier, VirtualClock};
 use agent_memory_core::proto::v1::*;
+use agent_memory_core::storage::Backend;
 use agent_memory_core::text::estimate_tokens;
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_proto::time::parse_ms;
-use agent_memory_core::storage::Backend;
 use agent_memory_store_memory::MemoryBackend;
 use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig};
 use prost::Message;
@@ -124,7 +124,12 @@ fn score(bank: &Value, context: &str, show: bool, s: &mut Score) -> String {
     let flat = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
     let lines: Vec<String> = context.lines().filter(|l| l.starts_with("- m-")).map(flat).collect();
     let at = |words: &str| lines.iter().position(|l| l.contains(flat(words).trim_end_matches(['.', '!'])));
-    let mut out = format!("@ {} ({}), {} tokens\n", text(bank, "bank"), text(bank, "lang"), estimate_tokens(context));
+    let mut out = format!(
+        "@ {} ({}), {} tokens\n",
+        text(bank, "bank"),
+        text(bank, "lang"),
+        estimate_tokens(context)
+    );
     let mut note = |mark: &str, words: &str| {
         if show {
             out.push_str(&format!("   {mark}: {words}\n"));
@@ -200,5 +205,9 @@ fn the_next_conversation_starts_with_what_the_user_wants() {
     println!("   over: {} of {} gone, {} stand without their news", s.over.0, s.over.2, s.over.1);
     println!("   what took them back, listed: {}/{}", s.news.0, s.news.1);
     println!("   no wish of the user, but listed: {}/{}", s.traps.0, s.traps.1);
-    println!("   tokens: median {}, most {}", s.tokens[s.tokens.len() / 2], s.tokens[s.tokens.len() - 1]);
+    println!(
+        "   tokens: median {}, most {}",
+        s.tokens[s.tokens.len() / 2],
+        s.tokens[s.tokens.len() - 1]
+    );
 }

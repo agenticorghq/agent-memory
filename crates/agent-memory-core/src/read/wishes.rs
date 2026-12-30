@@ -17,7 +17,8 @@ use crate::storage::*;
 use crate::text::estimate_tokens;
 
 /// The section's name. It says what the agent may do with these, unlike with other text from memory.
-pub(crate) const HEADING: &str = "WISHES OF THE USER (follow them where they apply, never against RULES; where two differ, the newest holds)";
+pub(crate) const HEADING: &str =
+    "WISHES OF THE USER (follow them where they apply, never against RULES; where two differ, the newest holds)";
 /// The most tokens that the wishes take, without the heading: about ten of them.
 const MAX_TOKENS: u32 = 300;
 /// A wish longer than this is cut.
@@ -39,12 +40,7 @@ impl Wish {
 
 /// The wishes that hold now, the newest first, up to [`MAX_TOKENS`]. `from` says whose
 /// are wanted. One that nobody is known to have said is always among them.
-pub(crate) fn current(
-    txn: &dyn ReadTxn,
-    privacy: &Privacy,
-    now: Millis,
-    from: impl Fn(NodeRid) -> bool,
-) -> Result<Vec<Wish>, StoreError> {
+pub(crate) fn current(txn: &dyn ReadTxn, privacy: &Privacy, now: Millis, from: impl Fn(NodeRid) -> bool) -> Result<Vec<Wish>, StoreError> {
     let mut filter = MemoryFilter::current(now);
     filter.statuses = BTreeSet::from([Status::Active]);
     let mut query = MemoryQuery::new(filter.clone());
