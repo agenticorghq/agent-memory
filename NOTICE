@@ -17,12 +17,13 @@ from third-party works under permissive licences:
    - Granite Embedding 97M Multilingual R2 (`granite-embedding-97m-multilingual-r2`)
      https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
      Apache License 2.0, Copyright IBM Corp. and the Granite Embedding authors.
-     Also used as the shared word vectors and tokenizer for `verifier-deep-v1`.
+     Also used as the shared word vectors and tokenizer for `verifier-deep-v1`
+     and `verifier-deep-v3`.
    - Granite 4.1 3B and Granite Library for RAG r1.0
      https://huggingface.co/ibm-granite/granite-4.1-3b
      https://huggingface.co/ibm-granite/granitelib-rag-r1.0
      Apache License 2.0, Copyright IBM Corp. (used to generate and judge
-     synthetic training examples for `verifier-deep-v1`).
+     synthetic training examples for `verifier-deep-v1` and `-v3`).
 
 3. Alibaba Qwen2.5 (memory curator and embedded read-out / adapter weights)
    - Qwen2.5-0.5B-Instruct (`curator-0.5b-v2-q8`, `curator-0.5b-v3-q8`)
@@ -31,7 +32,8 @@ from third-party works under permissive licences:
      Fine-tuned on repository-authored scenarios; embedded read-out and LoRA
      adapter weights in `crates/agent-memory-embed` were fitted on this model.
 
-4. Answer checkers (`verifier-v5`, `verifier-v5-multilingual`, `verifier-deep-v1`)
+4. Answer checkers (`verifier-v5`, `verifier-v5-multilingual`, `verifier-deep-v1`,
+   `verifier-deep-v3`)
    Trained from and with the following third-party works (see also
    `tools/train-verifier/NOTICE` and `tools/train-verifier/README.md`):
    - MiniLMv2 (`MiniLMv2-L6-H384-distilled-from-BERT-Large` and `mMiniLMv2-L6-H384`)
@@ -51,6 +53,11 @@ from third-party works under permissive licences:
    - MultiNLI (excluding the "fiction" genre)
      https://cims.nyu.edu/~sbowman/multinli/
      Open American National Corpus (OANC) licence: free for any use.
+   - RepLiQA (questions about invented documents; `verifier-deep-v3` only)
+     https://huggingface.co/datasets/ServiceNow/repliqa
+     Creative Commons Attribution 4.0 (CC BY 4.0), ServiceNow Research,
+     https://creativecommons.org/licenses/by/4.0/. Used in parts, shortened,
+     and partly translated.
    - Helsinki-NLP OPUS-MT translation models
      https://huggingface.co/Helsinki-NLP
      Apache License 2.0; `opus-mt-en-de` and `opus-mt-tc-big-en-pt` under

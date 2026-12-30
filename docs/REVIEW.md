@@ -152,6 +152,15 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 76 (2026-12-30): a second reading of twice the size
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-165 | **The model that reads the best memories again keeps the whole width of the embedder.** `verifier-deep-v3` (57 MB) is used if it is installed, then `verifier-deep-v1` (24 MB, a thinned copy). How it is used stays as in AM-ADR-141. The thinned one took long, specific questions for answered and learned little from new texts about them. The larger one gives fewer wrong answers and declines fewer known facts ([numbers](plans/v2.2-long-questions.md)), for about 4 ms more per recall and 20 ms more processor time. |
+| AM-ADR-166 | **A trained check may be the mean of several trainings that started from the same weights.** One file, no extra cost at run time, and fewer mistakes than nearly each of them alone. The start is named in the training guide, since without it the files can't be made again. |
+
+Rejected: more memories read again (it answered what memory doesn't know, [why](plans/v2.2-preferences.md)), a stricter setting, and a language model as a judge while Recall waits (a quarter of a second for each pair).
+
 ## Round 75 (2026-12-30): many clients on one large memory
 
 | Id | Decision |

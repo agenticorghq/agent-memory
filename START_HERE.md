@@ -86,10 +86,10 @@
 - **The [fourth blind set](docs/plans/persona/v22-blind-4-results.md)** replaces the third, which is used up, and adds ten small memory banks like those of working
   agents. There the memory that answers comes first for 51 of 80 searches with the answer check (44 before #59) and 58 without (38), and 20 of 40 searches
   without an answer get one. Of the 80, 2 are wrongly called a conflict. On the 352 other checks `verifier-v5-multilingual` passes 259 (245).
-- **A second reading before Recall answers** (optional, `verifier-deep-v1`, 24 MB, [results](docs/plans/v2.2-deep-verifier.md)): a deeper model reads the best two memories again. On the
-  [fourth](docs/plans/persona/v22-blind-4-results.md) and [fifth blind set](docs/plans/persona/v22-blind-5-results.md) 33 and 12 of 128 questions without an answer get one (51 and 24
-  before), and 25 and 17 of 208 known ones are declined (22 and 9). That is as accurate as the adapter behind `recall.second_stage_check`, for 3 ms per recall instead of 18. Only
-  one of the two runs, and the adapter wins if it is turned on. **A new embedder needs a new one**, since they share the word vectors.
+- **A second reading before Recall answers** (optional, [first version](docs/plans/v2.2-deep-verifier.md), [this one](docs/plans/v2.2-long-questions.md)): a deeper model reads the best two memories again. **On `main`, not released: `verifier-deep-v3`** (57 MB) takes the
+  place of `verifier-deep-v1` (24 MB), which stays in use where only that one is installed. @@BLIND7S@@ On the fourth and fifth, which helped to choose it, 34 instead of 45 of 256 questions without an answer get one, and 29 instead of 38 of 416 known facts are declined. After three years of
+  use 6 instead of 24 of 60 questions about things nobody told get an answer, and 15 instead of 9 of 370 told ones are declined. In small banks with short questions both are level. A recall takes about 4 ms and 20 ms of processor time more. Only one second reading runs, and the
+  adapter behind `recall.second_stage_check` wins if it is turned on. **A new embedder needs a new one**, since they share the word vectors.
 - **A test over years of use** ([how to run it, numbers](docs/plans/years-of-use.md)): `agent-memory-bench years` follows one invented agent for 3 years, without paid services. What was told in the first month and is
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
@@ -134,11 +134,11 @@
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts, plus neighbor pruning under `auto_curate_writes = true`. Since then off by default, because of its cost (`[curator] check_saved_facts`).
-- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. A new one was tried and failed the
-  [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
+- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer.
+  Once a release has `verifier-deep-v3`, compare the adapter with that one. Known gaps of it are typos in questions and preferences.
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
-  The sixth is used up for the second reading.
+  The sixth and seventh are used up for the second reading.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

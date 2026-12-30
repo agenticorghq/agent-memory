@@ -1,6 +1,6 @@
 # Deploying `agent-memory`
 
-This guide covers installing `agent-memory` on pure CPU, installing and enabling the local models (`granite-embedding-97m-multilingual-r2`, `verifier-v5-multilingual`, `verifier-deep-v1`, and `curator-0.5b-v3-q8`), connecting agents, backing up and restoring data, updating a server, and going back to a previous version.
+This guide covers installing `agent-memory` on pure CPU, installing and enabling the local models (`granite-embedding-97m-multilingual-r2`, `verifier-v5-multilingual`, `verifier-deep-v3`, and `curator-0.5b-v3-q8`), connecting agents, backing up and restoring data, updating a server, and going back to a previous version.
 
 Agents connect through the **3-layer integration stack**:
 1. **Layer 1 · Light CLI + Portable Skill (`agent-memory` + `skills/agent-memory/SKILL.md`)** — works in any terminal, SSH box, CI job, or container (`~1.2–1.7 MB` binary, zero ML runtime in the CLI).
@@ -79,7 +79,7 @@ mkdir -p ./models-download && cd ./models-download
 curl -fLO "${MBASE}/SHA256SUMS"
 curl -fLO "${MBASE}/granite-embedding-97m-multilingual-r2.tar"
 curl -fLO "${MBASE}/verifier-v5-multilingual.tar"
-curl -fLO "${MBASE}/verifier-deep-v1.tar"          # optional second reader (24 MB)
+curl -fLO "${MBASE}/verifier-deep-v3.tar"          # optional second reader (57 MB)
 curl -fLO "${MBASE}/curator-0.5b-v3-q8.tar"         # optional local curator (512 MB)
 sha256sum -c --ignore-missing SHA256SUMS
 ```
@@ -105,11 +105,11 @@ agent-memoryd model install --name granite-embedding-97m-multilingual-r2 \
 agent-memoryd model install --name verifier-v5-multilingual \
   --from "$PWD/verifier-v5-multilingual.tar"
 
-# 4. Optional, with `verify_on_read = true`: `verifier-deep-v1` (24 MB tar) reads the best memories again
+# 4. Optional, with `verify_on_read = true`: `verifier-deep-v3` (57 MB tar) reads the best memories again
 #    before Recall answers with them, cutting wrong answers on unanswerable questions. It shares the embedder's
 #    word vectors and turns on automatically once installed.
-agent-memoryd model install --name verifier-deep-v1 \
-  --from "$PWD/verifier-deep-v1.tar"
+agent-memoryd model install --name verifier-deep-v3 \
+  --from "$PWD/verifier-deep-v3.tar"
 
 # 5. Optional System-2 local GGUF Curator (500.8 MiB Q8_0, full 152k multilingual vocab)
 agent-memoryd model install --name curator-0.5b-v3-q8 \
@@ -120,20 +120,20 @@ agent-memoryd model list
 kill -TERM "$DAEMON_PID"
 ```
 
-After writing `config.toml` in Section 3, start `agent-memoryd serve` normally. On startup, `agent-memoryd` **auto-discovers** `verifier-v5-multilingual` (falling back to `verifier-v5`), `verifier-deep-v1`, and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) from `<data_root>/models/` with zero manual file paths. Check the startup log to confirm:
+After writing `config.toml` in Section 3, start `agent-memoryd serve` normally. On startup, `agent-memoryd` **auto-discovers** `verifier-v5-multilingual` (falling back to `verifier-v5`), `verifier-deep-v3` (falling back to `verifier-deep-v1`), and `curator-0.5b-v3-q8` (falling back to `curator-0.5b-v2-q8`) from `<data_root>/models/` with zero manual file paths. Check the startup log to confirm:
 
-- `Recall has the best memories read again by ...` confirms `verifier-deep-v1` is active.
+- `Recall has the best memories read again by ...` confirms that the second reader is active, and names its folder.
 - `runtime ... verify_on_read=true curator=local` confirms your active profile.
 - If no embedding model is installed (for example with `--download manual` and no `--model-dir`), the startup log warns: `no embedding model is installed: Recall searches by words only and is much weaker...`.
 - If no verifier is installed, the startup log warns: `no verifier is installed: Recall does not check its answers...`.
 
-**Program and verifier belong together.** The verifiers of `models-v2.2-alpha` need `v2.2.0-alpha.3` or newer (`verifier-deep-v1` needs `v2.2.0-alpha.4` or newer). Earlier alphas refuse them (`blake3 does not match the manifest`).
+**Program and verifier belong together.** The verifiers of `models-v2.2-alpha` need `v2.2.0-alpha.3` or newer (`verifier-deep-v1` needs `v2.2.0-alpha.4` or newer, `verifier-deep-v3` a version after `v2.2.0-alpha.5`). Earlier alphas refuse them (`blake3 does not match the manifest`).
 
 **Coming from an older version?** The verifiers up to `v4.5` are no longer in the code: they descend from data that allows non-commercial use only
 ([details](plans/v2.2-open-checkers.md)). The daemon does not use one that is still installed. Until `verifier-v5` or `verifier-v5-multilingual` is
 installed, Recall answers without checking, and outdated facts and conflicts are not found by meaning. So:
 
-1. Install `verifier-v5-multilingual` (and optionally `verifier-deep-v1`) right after the update.
+1. Install `verifier-v5-multilingual` (and optionally `verifier-deep-v3`) right after the update.
 2. If `recall.verifier_model_dir` or `AGENT_MEMORY_VERIFIER_DIR` names the folder of an older one, remove that setting. Such a verifier still checks answers, but it no longer compares memories by meaning.
 3. Restart the daemon. `agent-memoryd model gc` then removes the older one, and the two cross-encoders (`ms-marco-*`) that earlier versions downloaded for
    recall. They are no longer used either, and settings that begin with `recall.rerank` can go from the configuration file.
@@ -204,12 +204,12 @@ already held. Rules, external and pinned memories, events and forgotten people a
 - `Status` reports `rem_rounds`, `rem_merged` and `rem_procedures` under `metrics.curator`.
 
 ### Profile B · Recall That Checks Every Answer *(Recommended Default)*
-- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with `verifier-v5-multilingual` (plus ~`3 ms` with `verifier-deep-v1`). The verifier reads each candidate before Recall answers, so fewer questions that
+- **Live `Recall`:** about `25 ms` p50 on 4 idle AVX2 cores with `verifier-v5-multilingual` (plus ~`8 ms` with `verifier-deep-v3`). The verifier reads each candidate before Recall answers, so fewer questions that
   memory cannot answer get an answer: on a blind set 50 of 128 with `verifier-v5-multilingual` and 65 with `verifier-v5`, all 128 without `verify_on_read`.
   They also decline 15 and 25 of 208 that memory can answer. [Results](plans/v2.2-open-checkers.md).
 - **Take `verifier-v5-multilingual` unless size counts.** On English it is as good as `verifier-v5`, and only it can answer a question in another language than the memory.
 - **How to turn on both answer checks:**
-  1. Install `verifier-v5-multilingual` and `verifier-deep-v1` (Section 2.3).
+  1. Install `verifier-v5-multilingual` and `verifier-deep-v3` (Section 2.3).
   2. Set `verify_on_read = true` under `[recall]` (also the daemon default). Both models are auto-discovered from `<data_root>/models/` on startup — or point `verifier_model_dir` and `deep_verifier_model_dir` at unpacked folders when running with `--model-dir`.
   3. Confirm in the startup log: `Recall has the best memories read again by ...` and `verify_on_read=true`.
 - **RAM:** about **`144 MiB`** right after start with both answer checks loaded (`verifier-v5-multilingual` + `verifier-deep-v1`), peaking around **`466 MiB`** while learning with the curator loaded.
@@ -224,7 +224,7 @@ unload_after_minutes = 0     # Keep granite-r2 resident in RAM (~90 MiB with INT
 quant = "int8"
 
 [recall]
-verify_on_read = true        # Default; uses verifier-v5-multilingual (+ verifier-deep-v1 when installed)
+verify_on_read = true        # Default; uses verifier-v5-multilingual (+ verifier-deep-v3 when installed)
 
 [curator]
 mode = "local"               # Requires curator-0.5b-v3-q8. Set to "off" if you skipped the optional curator (valid values: "off", "local", "command")
@@ -238,19 +238,22 @@ extractor = "curator"        # Set "none" if curator.mode = "off"
 
 #### A second reading of the best memories
 
-With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets that takes the questions that
-get an answer although memory has none from 51 and 24 of 128 to `33` and `12` with `verifier-deep-v1` (about `30` and `12` with the second-stage adapter), and declines a few more known ones. There are two such models, equally accurate. Only one runs. When
-`verifier-deep-v1` is installed, the start-up log says whether it is used:
+With `verify_on_read = true`, a larger model can read the memories that are about to be returned once more. On the fourth and fifth blind sets, 75 of 256 questions without an answer got one with the first verifier alone, `45` with
+`verifier-deep-v1` or about `42` with the second-stage adapter, and `34` with `verifier-deep-v3`. Only one of them runs. The start-up log says which:
 
-| | Turned on by | Added to a recall, on average | Results |
-| --- | --- | ---: | --- |
-| `verifier-deep-v1` | installing it (`model install`), or `recall.deep_verifier_model_dir` | 3 ms | [here](plans/v2.2-deep-verifier.md) |
-| The second-stage adapter | `recall.second_stage_check = true` and `recall.second_stage_adapter` | 18 ms | [compared here](plans/v2.2-deep-verifier.md#next-to-the-second-stage-adapter) |
+| | Turned on by | Added to a recall, on average | File | Results |
+| --- | --- | ---: | ---: | --- |
+| **`verifier-deep-v3`** | installing it (`model install`), or `recall.deep_verifier_model_dir` | 8 ms | 57 MB | [here](plans/v2.2-long-questions.md) |
+| `verifier-deep-v1` | the same, if the newer one is not installed | 4 ms | 24 MB | [here](plans/v2.2-deep-verifier.md) |
+| The second-stage adapter | `recall.second_stage_check = true` and `recall.second_stage_adapter` | 18 ms | 3 MB | [compared here](plans/v2.2-deep-verifier.md#next-to-the-second-stage-adapter) |
 
-**From the adapter to `verifier-deep-v1`:**
+**From `verifier-deep-v1` to `verifier-deep-v3`:** update the server, install the new one while it runs, and restart. If `recall.deep_verifier_model_dir` is set, point it at the new folder. `agent-memoryd model gc` keeps both. To go back, name the folder of the first one in
+`recall.deep_verifier_model_dir`.
 
-1. Update the server first. Versions up to `v2.2.0-alpha.3` don't know the model.
-2. Install `verifier-deep-v1` while the server runs. A server that was started with `--model-dir` can't install models: unpack the archive and name its folder in
+**From the adapter to a deep verifier:**
+
+1. Update the server first. Versions up to `v2.2.0-alpha.3` know neither, and those up to `v2.2.0-alpha.5` only the first one.
+2. Install `verifier-deep-v3` while the server runs. A server that was started with `--model-dir` can't install models: unpack the archive and name its folder in
    `recall.deep_verifier_model_dir`.
 3. Set `second_stage_check = false` in the configuration file and restart. The file wins over `AGENT_MEMORY_SECOND_STAGE_CHECK` in the environment. The log then says
    `Recall has the best memories read again by …`.
@@ -259,7 +262,7 @@ get an answer although memory has none from 51 and 24 of 128 to `33` and `12` wi
 
 **No second reading at all:** `second_stage_check = false` and `deep_verifier_model_dir = ""`.
 
-Either one takes about 13 MiB of memory beside the loaded embedder. When a call has less than `recall.second_stage_budget_ms` (25) left, or the model is busy, the first verdict counts and
+Each takes less than 20 MiB of memory beside the loaded embedder. When a call has less than `recall.second_stage_budget_ms` (25) left, or the model is busy, the first verdict counts and
 `meta.degraded` has `second_stage_late`.
 
 ### Profile C · Small Edge CPU (English Verifier, No Generative Curator)
@@ -409,7 +412,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
      systemctl stop --no-block <service>; sleep 6; systemctl kill --signal=TERM <service>
      ```
 4. **Switch the binary path and start the new server** on the same `<data_root>`. From `v2.1.0-alpha.8` onward, nothing in the data has to be converted.
-5. **Install any new models and restart:** If upgrading from `v2.1.x` or `v2.2.0-alpha.1/.2`, install `verifier-v5-multilingual` (and optionally `verifier-deep-v1`), remove any `recall.verifier_model_dir` / `AGENT_MEMORY_VERIFIER_DIR` pointing at an old verifier, restart `agent-memoryd`, and run `agent-memoryd model gc` to remove unused old models.
+5. **Install any new models and restart:** If upgrading from `v2.1.x` or `v2.2.0-alpha.1/.2`, install `verifier-v5-multilingual` (and optionally `verifier-deep-v3`), remove any `recall.verifier_model_dir` / `AGENT_MEMORY_VERIFIER_DIR` pointing at an old verifier, restart `agent-memoryd`, and run `agent-memoryd model gc` to remove unused old models.
 6. **Verify:** Check the startup log, run `agent-memoryd model list`, and test `agent-memory recall` on a known memory.
 
 ### 5.2 Going back (rollback)
@@ -418,7 +421,7 @@ Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.
-3. If you changed `config.toml` for settings the older binary does not support (for example `verifier-deep-v1` when rolling back to `v2.2.0-alpha.3` or earlier, or `verifier-v5-*` when rolling back to `v2.1.0-alpha.8`), restore the previous `config.toml` and model paths.
+3. If you changed `config.toml` for settings the older binary does not support (for example `verifier-deep-v3` when rolling back to `v2.2.0-alpha.5` or earlier, `verifier-deep-v1` when rolling back to `v2.2.0-alpha.3` or earlier, or `verifier-v5-*` when rolling back to `v2.1.0-alpha.8`), restore the previous `config.toml` and model paths.
 4. If you also need to undo data changes made while on the new version, restore the pre-update backup from Section 4 (`maintain backup` `.db` or cold archive) before starting.
 5. Start the previous `agent-memoryd` binary and verify with `agent-memory recall` and `agent-memory status --format json`.
 

@@ -143,6 +143,24 @@ Three things are new in it, each for a mistake of the first version:
   passed for the answer: "Where is reticulum hosted?" with "pavo is hosted in Zurich". `answerability/named.txt` has 400 names of people, projects, servers and firms, and what one says about them. As many
   pairs come from the other parts: the name in an answering memory is replaced, which makes it no answer, or the name in both.
 
+**`verifier-deep-v3` is the one in use.** It has the whole width of the language model and learned from long questions ([why, and results](../../docs/plans/v2.2-long-questions.md)). It starts from `<b>` above, the full-size model:
+
+```sh
+python documents.py                                               # once: RepLiQA, 74,722 long questions after the lines close to the sealed set were left out
+python documents.py --models <translation models> --said 4000     # some of them in Spanish and Portuguese
+D=~/.cache/verifier-data; L="--documents $D/documents.jsonl $D/documents-said.jsonl --judged answerability/long/judged.jsonl --without <lines to leave out> --people"
+python contrast.py --base <b> $L --long 25000 --times 8 --share 0.45 --phrases 2000 --names 2500 --copies 0.4 --questions 1500 --kept 0.05 --lr 6e-5 --seed 82 --out <e>    # without documents-said.jsonl
+python contrast.py --base <b> $L --long 25000 --times 8 --share 0.45 --phrases 2000 --names 2500 --copies 0.4 --questions 1500 --kept 0.05 --lr 6e-5 --seed 83 --out <f>
+python contrast.py --base <b> $L --long 25000 --times 5 --share 0.3 --phrases 1500 --names 2000 --copies 0.3 --questions 1200 --kept 0.04 --lr 6e-5 --seed 84 --out <g>
+python average.py <mean 3> <e> <f> <g>
+python contrast.py --base <mean 3> $L --long 4000 --times 2 --share 0.6 --phrases 3000 --names 4000 --copies 0.3 --questions 1000 --kept 0.04 --lr 4e-5 --seed 85 --out <h>    # more short questions
+python average.py <mean 4> <mean 3> <h>
+python deep.py <mean 4> <out> --embedder <granite-embedding-97m-multilingual-r2> --check
+```
+
+Each `contrast.py` takes 25 to 40 minutes on 4 cores. `overlap.py --also ... --drop 0.6` writes the lines to leave out when a sealed set waits. `--check` prints the numbers for `crates/agent-memory-embed/tests/deep.rs`.
+Choose by the used-up blind sets and by `banks-dev.txt` **together**: the long questions alone made small memories a little worse, and no test of long questions showed it.
+
 ## The data
 
 **Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it

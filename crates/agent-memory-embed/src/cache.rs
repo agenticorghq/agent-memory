@@ -64,6 +64,7 @@ pub fn auxiliary_manifests() -> &'static [&'static Manifest] {
     &[
         &manifest::VERIFIER_V5_MULTILINGUAL,
         &manifest::VERIFIER_V5,
+        &manifest::VERIFIER_DEEP_V3,
         &manifest::VERIFIER_DEEP_V1,
         &manifest::CURATOR_0_5B_V3_Q8,
         &manifest::CURATOR_0_5B_V2_Q8,
@@ -147,10 +148,12 @@ impl ModelCache {
             .map(|m| self.dir_for(m))
     }
 
-    /// The installed verifier that reads the best memories again ([`crate::deep`]).
+    /// The newest installed verifier that reads the best memories again ([`crate::deep`]).
     pub fn preferred_deep_verifier_dir(&self) -> Option<PathBuf> {
-        let m = &manifest::VERIFIER_DEEP_V1;
-        self.is_installed(m).then(|| self.dir_for(m))
+        [&manifest::VERIFIER_DEEP_V3, &manifest::VERIFIER_DEEP_V1]
+            .into_iter()
+            .find(|m| self.is_installed(m))
+            .map(|m| self.dir_for(m))
     }
 
     /// Returns the preferred installed local Curator directory, preferring the latest pinned
@@ -483,13 +486,18 @@ mod tests {
         let cache = ModelCache::new(&root);
         seed_manifest_files(&cache, &manifest::VERIFIER_V5_MULTILINGUAL);
         assert!(cache.preferred_deep_verifier_dir().is_none());
-        seed_manifest_files(&cache, &manifest::VERIFIER_DEEP_V1);
-        let deep = cache.dir_for(&manifest::VERIFIER_DEEP_V1);
-        assert_eq!(cache.preferred_deep_verifier_dir(), Some(deep.clone()));
+        // The newer one takes over.
+        for m in [&manifest::VERIFIER_DEEP_V1, &manifest::VERIFIER_DEEP_V3] {
+            seed_manifest_files(&cache, m);
+            assert_eq!(cache.preferred_deep_verifier_dir(), Some(cache.dir_for(m)), "{}", m.model);
+        }
+        let deep = cache.dir_for(&manifest::VERIFIER_DEEP_V3);
         assert_ne!(cache.preferred_verifier_dir(), Some(deep.clone()), "it only reads again");
         let keep: Vec<String> = auxiliary_manifests().iter().map(|m| cache_id(m).to_string()).collect();
         cache.gc(&keep);
-        assert!(cache.is_installed(&manifest::VERIFIER_DEEP_V1));
+        assert!([&manifest::VERIFIER_DEEP_V1, &manifest::VERIFIER_DEEP_V3]
+            .iter()
+            .all(|m| cache.is_installed(m)));
         cache.gc(&[]);
         assert!(!deep.exists());
         let _ = fs::remove_dir_all(&root);
