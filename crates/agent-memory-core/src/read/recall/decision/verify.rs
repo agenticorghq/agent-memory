@@ -204,6 +204,7 @@ pub(super) fn run(
         speakers,
         v,
         second_stage,
+        v_hits,
         verifier_top,
         second_stage_budget_ms,
         deadline,
@@ -269,9 +270,14 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
-/// The memories that the verifier reads.
-pub(super) fn candidates<'m>(ranked: &[&'m Memory], top: usize) -> Vec<&'m Memory> {
-    ranked.iter().copied().take(top.clamp(2, 16)).collect()
+/// The memories that the verifier reads: the best ones, and always those closest to the question by meaning, up to a third
+/// (AM-ADR-172). Shared words and recent use count in the ranking, too, and can put the one that answers just behind.
+pub(super) fn candidates<'m>(ranked: &[&'m Memory], v_hits: &[(MemRid, f64)], top: usize) -> Vec<&'m Memory> {
+    let top = top.clamp(2, 16);
+    let places = v_hits.iter().filter_map(|(rid, _)| ranked.iter().position(|m| m.rid == *rid));
+    let behind: Vec<usize> = places.take(top / 3).filter(|&at| at >= top).collect();
+    let best = ranked.iter().take(top - behind.len());
+    best.chain(behind.iter().map(|&at| &ranked[at])).copied().collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -284,6 +290,7 @@ fn neural_verify(
     speakers: &Speakers,
     verifier: &dyn Verifier,
     second_stage: Option<&dyn SecondStageChecker>,
+    v_hits: &[(MemRid, f64)],
     verifier_top: usize,
     second_stage_budget_ms: u64,
     deadline: Option<Instant>,
@@ -294,7 +301,7 @@ fn neural_verify(
     let wait = max_wait(deadline);
     let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
-    let mem_cands = candidates(&scoped.eligible, verifier_top);
+    let mem_cands = candidates(&scoped.eligible, v_hits, verifier_top);
     let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
         .zip(reads)

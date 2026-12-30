@@ -275,6 +275,21 @@ fn cold_memories_leave_the_hot_vector_index_and_come_back_with_deep() {
     });
 }
 
+/// What was told once and not used for months is still what memory knows (AM-ADR-171). The question shares no word
+/// with the memory, so only the search by meaning can find it.
+#[test]
+fn a_recall_finds_a_cold_memory_by_meaning() {
+    both(|kind| {
+        let f = fx(kind, true);
+        let m = f.remember(json!({"text": "Quartz pipeline runs nightly in the staging cluster", "kind": "event"}));
+        f.drain();
+        f.pass(400);
+        assert_eq!(f.tier(&m), "cold", "{kind:?}");
+        let r = f.agent("Recall", json!({"query": "at what hour does it start", "k": 60}));
+        assert_eq!(r["data"]["memories"][0]["ref"], json!(m), "{kind:?}: {r}");
+    });
+}
+
 #[test]
 fn side_effects_do_not_touch_ops_log_or_the_revision_and_are_dropped_under_back_pressure() {
     both(|kind| {
