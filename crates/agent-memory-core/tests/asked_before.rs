@@ -37,6 +37,7 @@ impl Verifier for Words {
                     score.support = if text.contains("don't know") { 0.4 } else { 0.01 };
                 }
                 false if text.contains(QUESTION) && text.contains("stored") && !text.contains("seven") => score.support = 0.1,
+                false if text.contains("haiku") => score.support = 0.1,
                 false if text.contains("gym") => score.support = if text.contains("calendar") { 0.7 } else { 0.9 },
                 false => score.support = if text.contains("seven") { 0.05 } else { 0.005 },
             }
@@ -191,6 +192,10 @@ fn what_the_user_tells_later_is_not_lost() {
     let (status, messages, _) = recall(QUESTION, &talk[..2], Some(Words::default()));
     assert_eq!((status.as_str(), messages), ("abstain", 0));
     talk[1].1 = UNKNOWN.unwrap();
+    // The reply had it, and what the user asked for next doesn't hide it.
+    let gone_on = [("user", QUESTION), ("assistant", "At seven."), ("user", "Now write me a haiku.")];
+    let (status, messages, _) = recall(QUESTION, &gone_on, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 1));
     // It was about something else.
     talk[2].1 = "What's on my calendar?";
     let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));

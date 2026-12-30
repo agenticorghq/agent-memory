@@ -938,3 +938,19 @@ short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in
 short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Thanks! And tell me a joke about penguins.
 short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Good. What is 18 percent of 240?
 short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Alright, next topic: the slides for Monday.
+doubt | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40.
+doubt | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna.
+doubt | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think.
+doubt | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction.
+doubt | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No.
+doubt | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain.
+doubt | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June.
+doubt | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one.
+doubt | When is the rent due? | third | u: When is the rent due? | a: On the third.
+doubt | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold.
+doubt | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit.
+doubt | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo.
+doubt | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen.
+doubt | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita.
+doubt | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine.
+doubt | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years.
