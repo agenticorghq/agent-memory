@@ -128,10 +128,10 @@ V searches both spaces and scores a memory by the higher of its two cosines. Swi
 
 What the assistant said gets another aside key: the request it replied to, the sentence before it and the
 text, at most 200 characters of each, read from the conversation that the memory was learned from. "I raised it to 512 MB" is
-found by the problem that it solved (AM-ADR-160).
+found by the problem that it solved (AM-ADR-161).
 
 With `as_of`, V and L search the memories that held then. V includes the cold tier as `deep` does, since closed
-memories grow cold, and recent use doesn't rank (AM-ADR-159).
+memories grow cold, and recent use doesn't rank (AM-ADR-160).
 
 Disabled generators (no vector capability, no active space, `known_at_revision` set, the store's code index still
 loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
