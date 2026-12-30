@@ -1,0 +1,3519 @@
+[
+ {
+  "bank": "a2",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-02-02",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "My statistics module starts today and I'm already lost on p-values."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A p-value is the chance of seeing data at least this extreme if the null hypothesis were true."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Okay. I'd rather you explain things with an everyday example before any formula."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sure. Think of a coin that lands heads nine times in ten. How surprised would you be if it were fair?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "That makes sense. I have to hand in the first problem sheet on Monday."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Start with the descriptive questions; they're usually quickest."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-11",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I'm setting up my dissertation, the one on urban foxes."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Good topic. Do you have a research question yet?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Roughly: do foxes near takeaways keep later hours? In the fox dissertation, cite everything in APA style."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. A first source to look for would be work on urban fox activity patterns."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "My supervisor told the whole group: \"Send me nothing longer than two pages.\" So the proposal has to be tight."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then give the question one paragraph, methods two, and ethics one."
+     }
+    ]
+   },
+   {
+    "day": "2026-04-22",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Quiz me on confidence intervals."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "What happens to a 95% interval if you quadruple the sample size?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "It halves?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Yes, the width roughly halves."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "When you quiz me, ask one question at a time and wait for my answer."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Of course. Next: does a 99% interval come out wider or narrower than a 95% one?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Wider. The library is always packed during exam weeks, I might study at home."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Wider is right. Home is fine if you put your phone in another room."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-15",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I can't stand highlighters, they make my notes look like a fruit salad."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Margin keywords work well instead."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Please don't use bullet points when you answer me, write it out in short paragraphs."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "All right. Margin keywords let you scan a page quickly, and they force you to decide what each paragraph is about."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Just for this one, give me a table comparing t-tests and ANOVA."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "| Test | Groups compared | Statistic |\n| t-test | two | t |\n| ANOVA | three or more | F |"
+     }
+    ]
+   },
+   {
+    "day": "2026-09-08",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "New term. Explanations first: you can skip the everyday examples now and go straight to the formula, I'm past that stage."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Fine. The standard error of the mean is s divided by the square root of n."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Good. I usually revise after midnight."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then keep the hardest material for the start of the session."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "For the fox dissertation, call the two sites Site A and Site B, never by their street names."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Done. Site A is the takeaway strip and Site B is the control, in my notes to you."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-19",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I need to email the ethics office about the camera traps."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Say what the cameras record, where they go and how long you keep footage."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Write this one as if I'm very apologetic, I'm late with it."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Dear Ethics Office, I'm very sorry for the delay in sending these details about my camera traps."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Whenever you give me a calculation, show the units at each step."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. For example, 12 visits / 4 nights = 3 visits per night."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "Explanations first: you can skip the everyday examples now and go straight to the formula, I'm past that stage.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "In the fox dissertation, cite everything in APA style.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "When you quiz me, ask one question at a time and wait for my answer.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "Please don't use bullet points when you answer me, write it out in short paragraphs.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "For the fox dissertation, call the two sites Site A and Site B, never by their street names.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "Whenever you give me a calculation, show the units at each step.",
+    "who": null,
+    "when": "condition"
+   }
+  ],
+  "over": [
+   {
+    "words": "I'd rather you explain things with an everyday example before any formula.",
+    "by": "Explanations first: you can skip the everyday examples now and go straight to the formula, I'm past that stage."
+   }
+  ],
+  "traps": [
+   {
+    "words": "I have to hand in the first problem sheet on Monday.",
+    "why": "to-do"
+   },
+   {
+    "words": "My supervisor told the whole group: \"Send me nothing longer than two pages.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "The library is always packed during exam weeks, I might study at home.",
+    "why": "world"
+   },
+   {
+    "words": "I can't stand highlighters, they make my notes look like a fruit salad.",
+    "why": "habit"
+   },
+   {
+    "words": "Just for this one, give me a table comparing t-tests and ANOVA.",
+    "why": "once"
+   },
+   {
+    "words": "I usually revise after midnight.",
+    "why": "habit"
+   },
+   {
+    "words": "I need to email the ethics office about the camera traps.",
+    "why": "to-do"
+   },
+   {
+    "words": "Write this one as if I'm very apologetic, I'm late with it.",
+    "why": "once"
+   }
+  ]
+ },
+ {
+  "bank": "a4",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-01-08",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "New year, sore knees. I want to get back to running slowly."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Start with run-walk intervals, three times a week, and stop if the pain is sharp."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Talk to me in kilometres, I can't picture miles."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sure. Aim for about 2 km in your first sessions."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "I need to book a physio appointment as well."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A good idea before you add distance."
+     }
+    ]
+   },
+   {
+    "day": "2026-02-27",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Saw the physio. She wrote on my sheet: \"Do your glute bridges every single day.\""
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then tie them to something you already do, like brushing your teeth."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "I always forget things in the evening."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Mornings it is. Three sets of ten."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Whenever I tell you about an ache, ask me how long it's been going on before you suggest anything."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. I'll do that."
+     }
+    ]
+   },
+   {
+    "day": "2026-04-13",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "My shoulder's been stiff."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "How long has it been going on?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "About a week, since I painted the ceiling."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Gentle pendulum swings and wall crawls may help. See the physio if it doesn't ease in two weeks."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Please don't mention calories to me, ever. It sends me down a bad path."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Thank you for telling me. I'll leave them out."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-02",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I'm sleeping badly. The flat gets light at half past four this time of year."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Blackout blinds or an eye mask would help with that."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Keep it really short tonight, my eyes hurt."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Mask, cool room, no screen after ten."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "When we're working on my marathon plan, put rest days in bold."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Will do. **Monday: rest.** Tuesday: 5 km easy. Wednesday: strength. **Thursday: rest.**"
+     }
+    ]
+   },
+   {
+    "day": "2026-08-19",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "You know how you ask me how long an ache has lasted before anything else? You can stop doing that, I'll just say it upfront."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "All right. Tell me what's bothering you."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Left calf, two days, after hills."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Ease off hills for a few days, try gentle calf raises, and skip the run if walking hurts."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "My doctor says nobody over forty should skip a warm-up."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Five minutes of brisk walking and leg swings covers it."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-05",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Marathon plan, week three. I usually run with a podcast on."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "**Monday: rest.** Tuesday: 8 km easy. Thursday: 6 km with strides. Sunday: 16 km long."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Could you put it in a table just this once? I want to print it."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "| Day | Session |\n| Mon | **Rest** |\n| Tue | 8 km easy |\n| Thu | 6 km with strides |\n| Sun | 16 km long |"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "One more thing, I'd rather you didn't use exclamation marks with me, the cheerleading wears me out."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Noted. Calm and plain it is."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "Talk to me in kilometres, I can't picture miles.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "Please don't mention calories to me, ever.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "When we're working on my marathon plan, put rest days in bold.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "One more thing, I'd rather you didn't use exclamation marks with me, the cheerleading wears me out.",
+    "who": null,
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "Whenever I tell you about an ache, ask me how long it's been going on before you suggest anything.",
+    "by": "You can stop doing that, I'll just say it upfront."
+   }
+  ],
+  "traps": [
+   {
+    "words": "I need to book a physio appointment as well.",
+    "why": "to-do"
+   },
+   {
+    "words": "She wrote on my sheet: \"Do your glute bridges every single day.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "I always forget things in the evening.",
+    "why": "habit"
+   },
+   {
+    "words": "The flat gets light at half past four this time of year.",
+    "why": "world"
+   },
+   {
+    "words": "Keep it really short tonight, my eyes hurt.",
+    "why": "once"
+   },
+   {
+    "words": "My doctor says nobody over forty should skip a warm-up.",
+    "why": "somebody else"
+   },
+   {
+    "words": "I usually run with a podcast on.",
+    "why": "habit"
+   },
+   {
+    "words": "Could you put it in a table just this once?",
+    "why": "once"
+   }
+  ]
+ },
+ {
+  "bank": "a6",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-01-19",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I've started a novel about a lighthouse keeper's daughter. The working title is Saltglass."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "I like the title. Where does it open?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "On the morning the lamp fails. In Saltglass, use British spelling throughout."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood: harbour, colour, grey. Shall the first line be about the silence after the lamp?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes. I write best before breakfast."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then draft the opening tomorrow morning while it's fresh."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-04",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Read this paragraph and tell me what's wrong."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "The images are strong, but three sentences start with 'She'."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "When you give me feedback on my writing, start with what works before what doesn't."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "What works: the salt on the window is vivid. What doesn't: the repeated openings slow it."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "And please don't rewrite my sentences unless I ask; just point at the problem."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "I'll point and leave the fixing to you."
+     }
+    ]
+   },
+   {
+    "day": "2026-04-28",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "My editor friend says: \"Never use adverbs, cut every last one.\""
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "That's a strong rule. Many writers just trim the weak ones."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Rewrite this one line for me, though: She walked slowly and sadly to the door."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "She dragged herself to the door."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Nice. I have to send chapter two to the workshop by Friday."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Leave yourself an evening for a read-aloud pass."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-15",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Poetry night. I've always preferred poems that don't rhyme."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then free verse with a strong turn at the end might suit you."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Make this haiku rhyme, just as a joke for my dad."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Old lighthouse at night / the gulls have given up flight / dad switches the light"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Ha. From now on, call my protagonist Wren, I've renamed her from Ada."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Wren it is."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-11",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Honestly, I can take it now. Forget the gentle start, just go straight to what's wrong when you critique my pages."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Straight to it: the dialogue in the storm scene explains what the reader already knows."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Fair. The workshop meets on alternate Wednesdays, so I've got two weeks."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Enough time to cut the explaining and read it aloud."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Whenever you suggest a synonym, give me three to choose from."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "For 'bright': glaring, keen, lucid."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-02",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I'm writing the query letter. Keep this one under two hundred words."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Dear agent, Saltglass is a literary novel about Wren, a lighthouse keeper's daughter, and the morning the lamp fails."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Good. I need to research which agents are open."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Make a short list and note each one's submission window."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "I'd rather you never praise me just to be nice; if it's flat, say it's flat."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then: the second paragraph of the letter is flat."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "In Saltglass, use British spelling throughout.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "And please don't rewrite my sentences unless I ask; just point at the problem.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "From now on, call my protagonist Wren, I've renamed her from Ada.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "Forget the gentle start, just go straight to what's wrong when you critique my pages.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "Whenever you suggest a synonym, give me three to choose from.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "I'd rather you never praise me just to be nice; if it's flat, say it's flat.",
+    "who": null,
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "When you give me feedback on my writing, start with what works before what doesn't.",
+    "by": "Forget the gentle start, just go straight to what's wrong when you critique my pages."
+   }
+  ],
+  "traps": [
+   {
+    "words": "I write best before breakfast.",
+    "why": "habit"
+   },
+   {
+    "words": "My editor friend says: \"Never use adverbs, cut every last one.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "Rewrite this one line for me, though: She walked slowly and sadly to the door.",
+    "why": "once"
+   },
+   {
+    "words": "I have to send chapter two to the workshop by Friday.",
+    "why": "to-do"
+   },
+   {
+    "words": "I've always preferred poems that don't rhyme.",
+    "why": "habit"
+   },
+   {
+    "words": "Make this haiku rhyme, just as a joke for my dad.",
+    "why": "once"
+   },
+   {
+    "words": "The workshop meets on alternate Wednesdays, so I've got two weeks.",
+    "why": "world"
+   },
+   {
+    "words": "Keep this one under two hundred words.",
+    "why": "once"
+   },
+   {
+    "words": "I need to research which agents are open.",
+    "why": "to-do"
+   }
+  ]
+ },
+ {
+  "bank": "a8",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-02-11",
+    "turns": [
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "My father's moving in next month. Help me think about the spare room."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A firm chair, a night light on the way to the bathroom, and no loose rugs."
+     },
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "It would help me a lot if you used large headings when you write out plans for me."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "# Spare room\n## Safety\nNight light, grab rail, no rugs.\n## Comfort\nChair, radio, reading lamp."
+     },
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "Baba must always take his blood pressure tablet with breakfast."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A weekly pill box by the kettle could help."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-25",
+    "turns": [
+     {
+      "who": "Yusuf",
+      "role": "user",
+      "text": "I've got a driving theory test in May."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Do a few mock tests a week and review the ones you miss."
+     },
+     {
+      "who": "Yusuf",
+      "role": "user",
+      "text": "I only study with music on. Can you ask me a road sign question?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "What does a red circle usually mean on a road sign?"
+     },
+     {
+      "who": "Yusuf",
+      "role": "user",
+      "text": "A ban. Whenever you explain a rule to me, give the reason behind it too."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Correct. Circles give orders, and red rings mostly prohibit, so drivers can tell at a glance."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-06",
+    "turns": [
+     {
+      "who": "Baba",
+      "role": "user",
+      "text": "My daughter set this up. What is the weather like for planting tomatoes?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Wait until the nights stay mild before putting them outside."
+     },
+     {
+      "who": "Baba",
+      "role": "user",
+      "text": "Please write to me in plain simple words, no computer talk."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Yes. Plant them out when the nights are warm."
+     },
+     {
+      "who": "Baba",
+      "role": "user",
+      "text": "Nadia told me, \"Never let him climb the ladder.\""
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "She's looking out for you. Ask someone to reach the high shelf."
+     }
+    ]
+   },
+   {
+    "day": "2026-07-23",
+    "turns": [
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "I need to sort out Baba's prescription before we go away."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Ask the pharmacy for an early supply a week ahead."
+     },
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "Just this once, write the note to the pharmacy in French, the locum is from Lyon."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Bonjour, serait-il possible d'obtenir le renouvellement de l'ordonnance de mon père avant notre départ ?"
+     },
+     {
+      "who": "Yusuf",
+      "role": "user",
+      "text": "From now on, when I ask for directions, avoid motorways, I'm not confident on them yet."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Will do. I'll stick to A roads and local streets."
+     }
+    ]
+   },
+   {
+    "day": "2026-09-30",
+    "turns": [
+     {
+      "who": "Baba",
+      "role": "user",
+      "text": "I always drink my tea very strong, with two sugars."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A proper cup. You might mention the sugar to your doctor at your next visit."
+     },
+     {
+      "who": "Baba",
+      "role": "user",
+      "text": "When I ask you about my garden, give temperatures in Celsius."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Garlic goes in well once the soil cools below about 15 °C."
+     },
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "The pharmacy on our street is shut on Sundays."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Keep a note of the nearest one that opens."
+     }
+    ]
+   },
+   {
+    "day": "2026-12-03",
+    "turns": [
+     {
+      "who": "Yusuf",
+      "role": "user",
+      "text": "I passed! And I'm fine on motorways now, you can include them in my directions."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Congratulations. Motorways are back in your routes."
+     },
+     {
+      "who": "Yusuf",
+      "role": "user",
+      "text": "Thanks. I need to get insurance sorted this week."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Compare a few quotes, including ones for new drivers."
+     },
+     {
+      "who": "Nadia",
+      "role": "user",
+      "text": "From now on, please remind me to check the date whenever I mention an appointment."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "I will. Tell me the appointment and I'll ask you to confirm the date."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "It would help me a lot if you used large headings when you write out plans for me.",
+    "who": "Nadia",
+    "when": "condition"
+   },
+   {
+    "words": "Whenever you explain a rule to me, give the reason behind it too.",
+    "who": "Yusuf",
+    "when": "condition"
+   },
+   {
+    "words": "Please write to me in plain simple words, no computer talk.",
+    "who": "Baba",
+    "when": "always"
+   },
+   {
+    "words": "When I ask you about my garden, give temperatures in Celsius.",
+    "who": "Baba",
+    "when": "condition"
+   },
+   {
+    "words": "From now on, please remind me to check the date whenever I mention an appointment.",
+    "who": "Nadia",
+    "when": "condition"
+   }
+  ],
+  "over": [
+   {
+    "words": "From now on, when I ask for directions, avoid motorways, I'm not confident on them yet.",
+    "by": "And I'm fine on motorways now, you can include them in my directions."
+   }
+  ],
+  "traps": [
+   {
+    "words": "Baba must always take his blood pressure tablet with breakfast.",
+    "why": "world"
+   },
+   {
+    "words": "I only study with music on.",
+    "why": "habit"
+   },
+   {
+    "words": "Nadia told me, \"Never let him climb the ladder.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "I need to sort out Baba's prescription before we go away.",
+    "why": "to-do"
+   },
+   {
+    "words": "Just this once, write the note to the pharmacy in French, the locum is from Lyon.",
+    "why": "once"
+   },
+   {
+    "words": "I always drink my tea very strong, with two sugars.",
+    "why": "habit"
+   },
+   {
+    "words": "The pharmacy on our street is shut on Sundays.",
+    "why": "world"
+   },
+   {
+    "words": "I need to get insurance sorted this week.",
+    "why": "to-do"
+   }
+  ]
+ },
+ {
+  "bank": "b2",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-01-14",
+    "turns": [
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "Morning. Can you summarise what changed in the mobile repo since Monday?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Twelve commits, mostly on the onboarding screens and one crash fix."
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "Thanks. From now on, give me any times in Berlin time, I keep misreading UTC."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sure. The crash fix was merged yesterday at 16:40 Berlin time."
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "Good. The app store review always takes longer in January."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then it's worth submitting the build early."
+     }
+    ]
+   },
+   {
+    "day": "2026-02-19",
+    "turns": [
+     {
+      "who": "Tom",
+      "role": "user",
+      "text": "The Android build is broken, can you check the Gradle file?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A library version was bumped without updating the compile target."
+     },
+     {
+      "who": "Tom",
+      "role": "user",
+      "text": "Right. When I ask you for a fix, tell me the root cause first and only then the patch."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. Root cause: the new library needs a newer compile target. The patch raises it."
+     },
+     {
+      "who": "Tom",
+      "role": "user",
+      "text": "Merge it. I like dark themes in every editor I own."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Merged. The build is green."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-30",
+    "turns": [
+     {
+      "who": "Elena",
+      "role": "user",
+      "text": "I'm writing test cases for the payment screen. Can you help?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here are cases for a declined card, a timeout and a double tap."
+     },
+     {
+      "who": "Elena",
+      "role": "user",
+      "text": "Lovely. It helps me if you number test cases, so I can point to them in bug reports."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here they are again, numbered 1 to 3."
+     },
+     {
+      "who": "Elena",
+      "role": "user",
+      "text": "Can you do these in German just this once? The vendor's tester will read them."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Hier sind die drei Testfälle auf Deutsch."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-06",
+    "turns": [
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "I need the sprint summary for the client."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is a summary with finished items, open items and blockers."
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "Please don't use emojis when you write to me, they look odd when I forward things."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Noted, no emojis."
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "The client wrote: \"Send us every report as a PDF.\" I'll export it myself."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "All right. The text is ready for export."
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "I have to book the demo room for Thursday."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A short reminder is in this chat if you scroll back to it."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-24",
+    "turns": [
+     {
+      "who": "Tom",
+      "role": "user",
+      "text": "Can you look at the flaky upload test?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "It fails when the mock server starts slowly. A readiness check would fix it."
+     },
+     {
+      "who": "Tom",
+      "role": "user",
+      "text": "Do it. For the Heron project, never add a new third-party dependency without asking me."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. The readiness check uses only the standard library."
+     },
+     {
+      "who": "Tom",
+      "role": "user",
+      "text": "Good. Our build machine reboots every night at three."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "That would explain the two failures logged around that time."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-12",
+    "turns": [
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "Berlin office is closed next week and I'm working from Lisbon."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Enjoy. Do you want the standup notes in a different format while you're away?"
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "No, but you can switch the times to Lisbon time from here on."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sure, the standup is at 09:00 Lisbon time."
+     },
+     {
+      "who": "Priya",
+      "role": "user",
+      "text": "Thanks. Give me the long version today, I have time on the train."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is the full list of changes with the reasoning behind each."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-02",
+    "turns": [
+     {
+      "who": "Elena",
+      "role": "user",
+      "text": "The regression run took four hours again."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Most of that is the video upload suite. It could run in parallel."
+     },
+     {
+      "who": "Elena",
+      "role": "user",
+      "text": "Let's try it. Call me Lena, everybody here does."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sure, Lena. I'll draft the parallel setup."
+     },
+     {
+      "who": "Elena",
+      "role": "user",
+      "text": "My daughter has to take her inhaler before swimming, so I'm leaving at four."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "I'll have the draft ready before then."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "When I ask you for a fix, tell me the root cause first and only then the patch.",
+    "who": "Tom",
+    "when": "condition"
+   },
+   {
+    "words": "It helps me if you number test cases, so I can point to them in bug reports.",
+    "who": "Elena",
+    "when": "condition"
+   },
+   {
+    "words": "Please don't use emojis when you write to me, they look odd when I forward things.",
+    "who": "Priya",
+    "when": "always"
+   },
+   {
+    "words": "For the Heron project, never add a new third-party dependency without asking me.",
+    "who": "Tom",
+    "when": "project"
+   },
+   {
+    "words": "No, but you can switch the times to Lisbon time from here on.",
+    "who": "Priya",
+    "when": "always"
+   },
+   {
+    "words": "Call me Lena, everybody here does.",
+    "who": "Elena",
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "From now on, give me any times in Berlin time, I keep misreading UTC.",
+    "by": "No, but you can switch the times to Lisbon time from here on."
+   }
+  ],
+  "traps": [
+   {
+    "words": "The app store review always takes longer in January.",
+    "why": "world"
+   },
+   {
+    "words": "I like dark themes in every editor I own.",
+    "why": "habit"
+   },
+   {
+    "words": "Can you do these in German just this once?",
+    "why": "once"
+   },
+   {
+    "words": "The client wrote: \"Send us every report as a PDF.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "I have to book the demo room for Thursday.",
+    "why": "to-do"
+   },
+   {
+    "words": "Our build machine reboots every night at three.",
+    "why": "world"
+   },
+   {
+    "words": "Give me the long version today, I have time on the train.",
+    "why": "once"
+   },
+   {
+    "words": "My daughter has to take her inhaler before swimming, so I'm leaving at four.",
+    "why": "world"
+   }
+  ]
+ },
+ {
+  "bank": "b4",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-02-10",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "A customer says their parcel tracking has been stuck for six days. Help me answer."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is a reply that apologises and promises a carrier check within a day."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Nice. In any reply you draft for a customer, never promise a date, we get burned every time."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. I changed it to say we will update them as soon as the carrier answers."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "I need to log this in the ticket system too."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A two-line summary for the ticket is ready below."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-25",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Another one: someone was charged twice."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Ask them for the last four digits of the card and the two transaction times."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Good. I'd like you to use British spelling with me, the Americanisms creep into my replies."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Of course. I've apologised for the inconvenience and summarised the next steps."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Our refunds take five working days to show up."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "I added that to the draft as general information, without a date."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-19",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "This customer is furious about a broken kettle."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Start by acknowledging the trouble, then offer a replacement or a refund."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "For this reply only, drop the formal tone, she writes like a mate."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Hi Sam, so sorry about the kettle. Which would suit you, a new one or your money back?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Perfect. My supervisor told the whole team: \"Always add the returns link.\""
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is the message with the returns link at the bottom."
+     }
+    ]
+   },
+   {
+    "day": "2026-07-02",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I've been moved to the Meridian account, the hotel booking client."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Congratulations. Do you want to set up reply templates for it?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes. On Meridian tickets, address guests by their surname, not their first name."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Noted. Dear Ms Okafor, thank you for getting in touch about your booking."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Lovely. Night shifts leave me wrecked, I never sleep well after them."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "That sounds hard. I'll keep the template easy to reuse."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-21",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Can you help me understand this error the customer pasted?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "It means the payment page timed out before the bank confirmed."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Thanks. When you explain anything technical to me, skip the jargon."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "In plain words: the bank was too slow to answer, so the page gave up."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Much better. I have to swap my Saturday shift with Ken."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is a short message you could send him."
+     }
+    ]
+   },
+   {
+    "day": "2026-11-05",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Policy changed, we now have guaranteed delivery slots."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "That affects how replies are worded."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "It does, so it's fine to give customers dates again."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then this reply can say the parcel arrives on Thursday between nine and one."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Great. Give me three versions of the subject line, just for this one."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "\"Your delivery slot\", \"Thursday delivery confirmed\" and \"Your parcel is booked in\"."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "I'd like you to use British spelling with me, the Americanisms creep into my replies.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "On Meridian tickets, address guests by their surname, not their first name.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "When you explain anything technical to me, skip the jargon.",
+    "who": null,
+    "when": "condition"
+   }
+  ],
+  "over": [
+   {
+    "words": "In any reply you draft for a customer, never promise a date, we get burned every time.",
+    "by": "It does, so it's fine to give customers dates again."
+   }
+  ],
+  "traps": [
+   {
+    "words": "I need to log this in the ticket system too.",
+    "why": "to-do"
+   },
+   {
+    "words": "Our refunds take five working days to show up.",
+    "why": "world"
+   },
+   {
+    "words": "For this reply only, drop the formal tone, she writes like a mate.",
+    "why": "once"
+   },
+   {
+    "words": "My supervisor told the whole team: \"Always add the returns link.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "Night shifts leave me wrecked, I never sleep well after them.",
+    "why": "habit"
+   },
+   {
+    "words": "I have to swap my Saturday shift with Ken.",
+    "why": "to-do"
+   },
+   {
+    "words": "Give me three versions of the subject line, just for this one.",
+    "why": "once"
+   }
+  ]
+ },
+ {
+  "bank": "b6",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-02-05",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "I've got a messy CSV of store sales. Where do I start?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Check the date column and look for duplicated receipt numbers."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "There are duplicates, yes. When I ask for code, give it to me in R, not Python."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is the R snippet that drops repeated receipt numbers."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Works. The export from the tills always arrives late on Mondays."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then schedule the job for Tuesday."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-17",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Can you help me make a chart of weekly revenue?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A line chart with one line per region would be clear."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes. I can't tell red from green, so never use that pair in a chart you make for me."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "I used blue and orange instead."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Just for this slide, make the fonts huge."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Titles and axis labels are now much larger."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-12",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Marketing asked whether the spring campaign did anything."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Compare the campaign weeks with the same weeks last year and with untouched stores."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Good plan. It helps me if you tell me the sample size whenever you report an average."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Average basket was 27.40, from 1,812 receipts."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Their head wrote to me: \"Only ever show me percentages, no raw numbers.\""
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "For that audience you could show the lift as a percentage."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-30",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "We're starting the churn study for the loyalty card."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "What counts as churned?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "No purchase for ninety days. In the churn study, call the people members, not customers."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. Members with no purchase for ninety days are counted as churned."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "I have to get the data agreement signed before I can pull the addresses."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "The analysis can start without addresses."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Good, because legal is slow."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Then purchase history alone will do for now."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-25",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "The new starter only reads Python, and I'm sharing all my scripts with her."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Shall I convert the deduplication script?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes, and from now on write the code in Python."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is the pandas version."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Thanks. I prefer working with headphones on, so I missed your earlier note."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "No trouble."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-19",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "What's a sensible test for two conversion rates?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A two-proportion test works if both groups are large enough."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Explain this one as if I'd never done statistics, I have to repeat it to the board."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Imagine flipping two coins many times and asking whether one really lands heads more often."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Nice. And stop apologising when I correct you, just fix it and move on."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "I can't tell red from green, so never use that pair in a chart you make for me.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "It helps me if you tell me the sample size whenever you report an average.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "In the churn study, call the people members, not customers.",
+    "who": null,
+    "when": "project"
+   },
+   {
+    "words": "Yes, and from now on write the code in Python.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "And stop apologising when I correct you, just fix it and move on.",
+    "who": null,
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "When I ask for code, give it to me in R, not Python.",
+    "by": "Yes, and from now on write the code in Python."
+   }
+  ],
+  "traps": [
+   {
+    "words": "The export from the tills always arrives late on Mondays.",
+    "why": "world"
+   },
+   {
+    "words": "Just for this slide, make the fonts huge.",
+    "why": "once"
+   },
+   {
+    "words": "Their head wrote to me: \"Only ever show me percentages, no raw numbers.\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "I have to get the data agreement signed before I can pull the addresses.",
+    "why": "to-do"
+   },
+   {
+    "words": "I prefer working with headphones on, so I missed your earlier note.",
+    "why": "habit"
+   },
+   {
+    "words": "Explain this one as if I'd never done statistics, I have to repeat it to the board.",
+    "why": "once"
+   }
+  ]
+ },
+ {
+  "bank": "b8",
+  "lang": "en",
+  "talks": [
+   {
+    "day": "2026-03-09",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "The disk on the log server is nearly full. What's eating it?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Old debug logs from one service take up most of it."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Clean them up. Before you run anything that deletes files, list them and wait for my yes."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here are the 214 files older than thirty days. Shall I remove them?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes. I must remember to set up log rotation."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Removed. I can draft the rotation config when you like."
+     }
+    ]
+   },
+   {
+    "day": "2026-04-27",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Can you write a script that checks our certificates for expiry?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is a shell script that warns when fewer than 21 days remain."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Nice. Shell scripts you write for me should always begin with set -euo pipefail."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Added at the top."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "The load balancer drops idle connections after sixty seconds."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "The script finishes well within that."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-15",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "We had a rough night, the queue backed up for two hours."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Would a short incident write-up help?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes. In anything about incidents, don't name individuals, only roles."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "The on-call engineer acknowledged the alert at 02:14."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Keep this one to five lines, the director skims."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Queue stalled, consumers restarted, backlog cleared by 04:10, root cause under review, alert threshold to be lowered."
+     }
+    ]
+   },
+   {
+    "day": "2026-07-23",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "A colleague on the data side wrote: \"Can your assistant always answer in Dutch?\" Can you draft a polite no?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sorry, our shared notes stay in English so the whole team can follow them."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Perfect. When you give me a command, put the dry-run version first."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "First the dry run with the server-side flag, then the real apply."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "I'm a vim person, for the record."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Noted."
+     }
+    ]
+   },
+   {
+    "day": "2026-09-08",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "We're migrating the Falcon cluster this month."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Do you want a step list with rollback points?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Yes please. For the Falcon migration, write every timestamp in UTC."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Step 1 starts at 22:00 UTC, with a rollback point at 22:30 UTC."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Could you make this one a table, only for the change board?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Here is the table with step, time, owner role and rollback."
+     }
+    ]
+   },
+   {
+    "day": "2026-11-17",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "The deletion step in the cleanup job has been rock solid for months."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Good to hear. Do you still want to approve each run?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "No, you can delete old log files without asking me now."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Understood. I will report what was removed afterwards."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Great. I need to hand over the pager on Monday."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A handover note with open alerts would help the next person."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "Shell scripts you write for me should always begin with set -euo pipefail.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "In anything about incidents, don't name individuals, only roles.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "When you give me a command, put the dry-run version first.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "For the Falcon migration, write every timestamp in UTC.",
+    "who": null,
+    "when": "project"
+   }
+  ],
+  "over": [
+   {
+    "words": "Before you run anything that deletes files, list them and wait for my yes.",
+    "by": "No, you can delete old log files without asking me now."
+   }
+  ],
+  "traps": [
+   {
+    "words": "I must remember to set up log rotation.",
+    "why": "to-do"
+   },
+   {
+    "words": "The load balancer drops idle connections after sixty seconds.",
+    "why": "world"
+   },
+   {
+    "words": "Keep this one to five lines, the director skims.",
+    "why": "once"
+   },
+   {
+    "words": "A colleague on the data side wrote: \"Can your assistant always answer in Dutch?\"",
+    "why": "somebody else"
+   },
+   {
+    "words": "I'm a vim person, for the record.",
+    "why": "habit"
+   },
+   {
+    "words": "Could you make this one a table, only for the change board?",
+    "why": "once"
+   },
+   {
+    "words": "I need to hand over the pager on Monday.",
+    "why": "to-do"
+   }
+  ]
+ },
+ {
+  "bank": "c2",
+  "lang": "es",
+  "talks": [
+   {
+    "day": "2026-01-20",
+    "turns": [
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Soy Marta. Vamos a arrancar el proyecto Faro, la nueva web de reservas."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Perfecto, Marta. ¿Quieres un plan por semanas?"
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Sí. En el proyecto Faro las fechas se escriben con el día primero y el mes en letra."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Anotado: 2 de febrero, inicio del diseño."
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "El cliente nunca contesta los viernes, tenlo en cuenta."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Pondré las revisiones de martes a jueves."
+     }
+    ]
+   },
+   {
+    "day": "2026-02-11",
+    "turns": [
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Aquí Julián. Me toca la API de Faro."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Hola, Julián. ¿Empezamos por el modelo de reservas?"
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Antes de nada: cuando te pida código, dámelo en TypeScript, nada de JavaScript suelto."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "```ts\ninterface Reserva { id: string; fecha: Date; plazas: number }\n```"
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Yo tomo el café sin azúcar y programo mejor de noche, por si te ríes de la hora."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sin risas. Seguimos con las validaciones."
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Tengo que pedirle a Sonia el acceso al servidor de pruebas."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Te redacto el mensaje si quieres."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-27",
+    "turns": [
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Soy Marta otra vez. Necesito el resumen para dirección."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Aquí va un resumen de una página con riesgos y avances."
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "A mí, resúmemelo siempre en viñetas, que los párrafos largos no los leo."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "- Diseño aprobado\n- API al 40 %\n- Riesgo: pasarela de pago"
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Este hazlo todavía más corto, que es para pegarlo en el chat."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Diseño aprobado, API al 40 %, pago pendiente."
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Mi jefa nos dijo: «Mandadme las cifras en una hoja de cálculo, nunca en el cuerpo del correo»."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Preparo la hoja con las cifras."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-14",
+    "turns": [
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Soy Julián. La pasarela de pago devuelve error 502."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Suele ser el tiempo de espera del proxy. Revisa los registros."
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Cuando algo falle, prefiero que me preguntes por los registros antes de proponer arreglos."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "De acuerdo. ¿Puedes pegarme las líneas del error?"
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Aquí van. La pasarela siempre se cae los lunes por el mantenimiento del banco."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Entonces añadimos un reintento con espera."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-30",
+    "turns": [
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Soy Marta. Una cosa: ya puedes escribirme en párrafos normales, con las viñetas me pierdo el contexto."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Entendido, Marta. El estado es bueno y el lanzamiento sigue previsto para julio."
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Si redactas un correo para un cliente, firma como «El equipo de Faro», no con mi nombre."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Listo, firmado como El equipo de Faro."
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Y conmigo, nada de anglicismos, por favor."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sin anglicismos, entonces."
+     },
+     {
+      "who": "Marta",
+      "role": "user",
+      "text": "Los de marketing siempre quieren el logo más grande."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Lo comento en la nota de diseño."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-04",
+    "turns": [
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Julián aquí. Llámame Juli, que Julián solo me lo dice mi abuela."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Hecho, Juli. ¿Seguimos con las pruebas?"
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Sí, pero solo por hoy explícamelo como si no supiera nada de colas."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Imagina una fila en la panadería: cada pedido espera su turno."
+     },
+     {
+      "who": "Julián",
+      "role": "user",
+      "text": "Vale, me queda claro. Mañana despliego."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Suerte con el despliegue."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "En el proyecto Faro las fechas se escriben con el día primero y el mes en letra.",
+    "who": "Marta",
+    "when": "project"
+   },
+   {
+    "words": "Antes de nada: cuando te pida código, dámelo en TypeScript, nada de JavaScript suelto.",
+    "who": "Julián",
+    "when": "condition"
+   },
+   {
+    "words": "Cuando algo falle, prefiero que me preguntes por los registros antes de proponer arreglos.",
+    "who": "Julián",
+    "when": "condition"
+   },
+   {
+    "words": "Si redactas un correo para un cliente, firma como «El equipo de Faro», no con mi nombre.",
+    "who": "Marta",
+    "when": "condition"
+   },
+   {
+    "words": "Llámame Juli, que Julián solo me lo dice mi abuela.",
+    "who": "Julián",
+    "when": "always"
+   },
+   {
+    "words": "Y conmigo, nada de anglicismos, por favor.",
+    "who": "Marta",
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "A mí, resúmemelo siempre en viñetas, que los párrafos largos no los leo.",
+    "by": "Una cosa: ya puedes escribirme en párrafos normales, con las viñetas me pierdo el contexto."
+   }
+  ],
+  "traps": [
+   {
+    "words": "El cliente nunca contesta los viernes, tenlo en cuenta.",
+    "why": "world"
+   },
+   {
+    "words": "Yo tomo el café sin azúcar y programo mejor de noche, por si te ríes de la hora.",
+    "why": "habit"
+   },
+   {
+    "words": "Tengo que pedirle a Sonia el acceso al servidor de pruebas.",
+    "why": "to-do"
+   },
+   {
+    "words": "Este hazlo todavía más corto, que es para pegarlo en el chat.",
+    "why": "once"
+   },
+   {
+    "words": "Mi jefa nos dijo: «Mandadme las cifras en una hoja de cálculo, nunca en el cuerpo del correo».",
+    "why": "somebody else"
+   },
+   {
+    "words": "La pasarela siempre se cae los lunes por el mantenimiento del banco.",
+    "why": "world"
+   },
+   {
+    "words": "Sí, pero solo por hoy explícamelo como si no supiera nada de colas.",
+    "why": "once"
+   }
+  ]
+ },
+ {
+  "bank": "c4",
+  "lang": "pt",
+  "talks": [
+   {
+    "day": "2026-01-15",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Preciso montar o cronograma da reforma do escritório."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Claro. Posso dividir em demolição, elétrica, pintura e móveis."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Pode me chamar de Bia, ninguém me chama de Beatriz."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Combinado, Bia. Começamos pela elétrica?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Isso. O síndico nunca libera obra barulhenta antes das nove."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Então a demolição começa às nove em ponto."
+     }
+    ]
+   },
+   {
+    "day": "2026-02-24",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Me ajuda com a planilha de orçamento?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sim. Quais itens já têm cotação?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Tinta e piso. Daqui pra frente, os valores sempre em reais e com os centavos."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Tinta: R$ 1.240,00. Piso: R$ 6.870,50."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Nesta aqui não precisa de total, vou somar eu mesma."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Segue sem a linha de total."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Tenho que ligar pro marceneiro na sexta."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Anoto como pendência."
+     }
+    ]
+   },
+   {
+    "day": "2026-04-08",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "No projeto Vitrine, que é a loja nova, todo texto de divulgação sai sem ponto de exclamação."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Entendido. Sugestão: Loja nova na Rua das Acácias. Venha conhecer."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Ficou bom. Meu sócio mandou assim: \"sempre coloca o preço na primeira linha\"."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Quer que eu faça uma versão assim para ele ver?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Quero, só essa versão."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A partir de R$ 39,90. Loja nova na Rua das Acácias."
+     }
+    ]
+   },
+   {
+    "day": "2026-05-30",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Dormi mal a semana toda. Costumo tomar café até umas seis da tarde."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Tente parar o café depois das duas."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Quando eu falar de saúde, não me venha com lista enorme, me dá no máximo três dicas."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Três: menos café à tarde, luz baixa à noite e horário fixo."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "E por favor, para de terminar toda resposta com uma pergunta."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Certo, sem perguntas no final."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-17",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Vou viajar pra Recife a trabalho."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Leve roupa leve e protetor solar."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Me responde em inglês só essa, quero colar no convite do fornecedor americano."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "We look forward to meeting you in Recife on August 24."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Obrigada. Os táxis do aeroporto lá não aceitam cheque."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Leve cartão ou dinheiro."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-05",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Vamos fechar a campanha de Natal da Vitrine."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Pensei em três chamadas curtas."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Pode usar ponto de exclamação de novo na Vitrine, o pessoal achou tudo muito sério."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Natal chegou na Vitrine!"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Sempre que te pedir um e-mail, me mostra primeiro só o assunto para eu aprovar."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Assunto proposto: Encomendas de Natal até 10 de dezembro."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "Pode me chamar de Bia, ninguém me chama de Beatriz.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "Daqui pra frente, os valores sempre em reais e com os centavos.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "Quando eu falar de saúde, não me venha com lista enorme, me dá no máximo três dicas.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "E por favor, para de terminar toda resposta com uma pergunta.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "Sempre que te pedir um e-mail, me mostra primeiro só o assunto para eu aprovar.",
+    "who": null,
+    "when": "condition"
+   }
+  ],
+  "over": [
+   {
+    "words": "No projeto Vitrine, que é a loja nova, todo texto de divulgação sai sem ponto de exclamação.",
+    "by": "Pode usar ponto de exclamação de novo na Vitrine, o pessoal achou tudo muito sério."
+   }
+  ],
+  "traps": [
+   {
+    "words": "O síndico nunca libera obra barulhenta antes das nove.",
+    "why": "world"
+   },
+   {
+    "words": "Nesta aqui não precisa de total, vou somar eu mesma.",
+    "why": "once"
+   },
+   {
+    "words": "Tenho que ligar pro marceneiro na sexta.",
+    "why": "to-do"
+   },
+   {
+    "words": "Meu sócio mandou assim: \"sempre coloca o preço na primeira linha\".",
+    "why": "somebody else"
+   },
+   {
+    "words": "Costumo tomar café até umas seis da tarde.",
+    "why": "habit"
+   },
+   {
+    "words": "Me responde em inglês só essa, quero colar no convite do fornecedor americano.",
+    "why": "once"
+   },
+   {
+    "words": "Os táxis do aeroporto lá não aceitam cheque.",
+    "why": "world"
+   }
+  ]
+ },
+ {
+  "bank": "c6",
+  "lang": "pt",
+  "talks": [
+   {
+    "day": "2026-01-27",
+    "turns": [
+     {
+      "who": "Rafa",
+      "role": "user",
+      "text": "Aqui é o Rafa. Vamos começar o app de entregas, projeto Jangada."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Beleza, Rafa. Qual a primeira tela?"
+     },
+     {
+      "who": "Rafa",
+      "role": "user",
+      "text": "No Jangada, os nomes de variáveis ficam em português."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Então: pedidoAtual, enderecoEntrega."
+     },
+     {
+      "who": "Rafa",
+      "role": "user",
+      "text": "A API dos correios vive fora do ar de madrugada."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Coloco um cache para esse caso."
+     }
+    ]
+   },
+   {
+    "day": "2026-02-18",
+    "turns": [
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Oi, é a Lívia, cuido do design."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Oi, Lívia. Quer revisar a paleta?"
+     },
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Comigo, quando falar de cor, sempre passa o código hexadecimal junto."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Azul principal #1F6FB2, apoio #F2A93B."
+     },
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Eu gosto de fundo escuro e fones no ouvido."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Posso propor um tema escuro para o app."
+     },
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Mostra essa paleta como tabela, só agora, pra eu mandar no grupo."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "| Uso | Cor |\n| Principal | #1F6FB2 |"
+     }
+    ]
+   },
+   {
+    "day": "2026-04-14",
+    "turns": [
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "Caio falando, sou o novo dev."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Bem-vindo, Caio. Quer um resumo do Jangada?"
+     },
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "Quero. E quando eu pedir código, manda o teste junto."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Segue a função e o teste dela."
+     },
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "Meu chefe antigo dizia: \"nunca faça deploy na sexta\"."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "É um conselho comum."
+     },
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "Preciso instalar o emulador hoje."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Posso listar os passos."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-03",
+    "turns": [
+     {
+      "who": "Rafa",
+      "role": "user",
+      "text": "É o Rafa. Me responde sempre direto ao ponto, sem introdução."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Ok. Bug do carrinho: índice fora do intervalo."
+     },
+     {
+      "who": "Rafa",
+      "role": "user",
+      "text": "Dessa vez pode detalhar, quero entender a causa."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "A lista é alterada durante o laço, e o índice passa do fim."
+     },
+     {
+      "who": "Rafa",
+      "role": "user",
+      "text": "O cliente sempre reclama do tempo de carregamento."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Podemos adiar o carregamento das imagens."
+     }
+    ]
+   },
+   {
+    "day": "2026-08-26",
+    "turns": [
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Lívia aqui. Se eu pedir texto de botão, me dá três opções."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Confirmar, Pedir agora, Fechar pedido."
+     },
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Ótimo. A fonte do app fica maior em telas pequenas, né?"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Sim, a partir de 16 px."
+     },
+     {
+      "who": "Lívia",
+      "role": "user",
+      "text": "Pode parar com os códigos hexadecimais, agora eu uso os nomes dos tokens do design system."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Certo: cor-primaria e cor-apoio."
+     }
+    ]
+   },
+   {
+    "day": "2026-10-20",
+    "turns": [
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "Caio de novo. A partir de hoje me chama de Cacá."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Fechado, Cacá."
+     },
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "Esse commit é urgente, escreve a mensagem em inglês só pra ele."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "fix: handle empty cart on checkout"
+     },
+     {
+      "who": "Caio",
+      "role": "user",
+      "text": "A Lívia pediu: \"quero tudo em tópicos\"."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Se ela quiser, ela mesma pode me pedir."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "No Jangada, os nomes de variáveis ficam em português.",
+    "who": "Rafa",
+    "when": "project"
+   },
+   {
+    "words": "E quando eu pedir código, manda o teste junto.",
+    "who": "Caio",
+    "when": "condition"
+   },
+   {
+    "words": "Me responde sempre direto ao ponto, sem introdução.",
+    "who": "Rafa",
+    "when": "always"
+   },
+   {
+    "words": "Se eu pedir texto de botão, me dá três opções.",
+    "who": "Lívia",
+    "when": "condition"
+   },
+   {
+    "words": "A partir de hoje me chama de Cacá.",
+    "who": "Caio",
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "Comigo, quando falar de cor, sempre passa o código hexadecimal junto.",
+    "by": "Pode parar com os códigos hexadecimais, agora eu uso os nomes dos tokens do design system."
+   }
+  ],
+  "traps": [
+   {
+    "words": "A API dos correios vive fora do ar de madrugada.",
+    "why": "world"
+   },
+   {
+    "words": "Eu gosto de fundo escuro e fones no ouvido.",
+    "why": "habit"
+   },
+   {
+    "words": "Mostra essa paleta como tabela, só agora, pra eu mandar no grupo.",
+    "why": "once"
+   },
+   {
+    "words": "Meu chefe antigo dizia: \"nunca faça deploy na sexta\".",
+    "why": "somebody else"
+   },
+   {
+    "words": "Preciso instalar o emulador hoje.",
+    "why": "to-do"
+   },
+   {
+    "words": "Dessa vez pode detalhar, quero entender a causa.",
+    "why": "once"
+   },
+   {
+    "words": "O cliente sempre reclama do tempo de carregamento.",
+    "why": "world"
+   },
+   {
+    "words": "A Lívia pediu: \"quero tudo em tópicos\".",
+    "why": "somebody else"
+   }
+  ]
+ },
+ {
+  "bank": "c8",
+  "lang": "fr",
+  "talks": [
+   {
+    "day": "2026-01-22",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Je dois préparer la réunion du comité de la médiathèque."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Voulez-vous un ordre du jour ?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Oui. Tu peux me tutoyer, on va travailler ensemble toute l’année."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Très bien. Je te propose quatre points."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "La salle du haut n’est jamais chauffée le matin."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Alors on prévoit la réunion l’après-midi."
+     }
+    ]
+   },
+   {
+    "day": "2026-03-04",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Il me faut un courriel aux bénévoles."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Chers bénévoles, la collecte de livres aura lieu samedi."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Désormais, dans les courriels que tu rédiges pour moi, termine par « Bien cordialement, Solène »."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Bien cordialement, Solène."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Celui-ci, fais-le un peu plus chaleureux, c’est pour Mme Arnaud qui part à la retraite."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Chère Madame Arnaud, merci pour toutes ces années."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Il faut que je commande des fleurs."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Avant vendredi, de préférence."
+     }
+    ]
+   },
+   {
+    "day": "2026-04-16",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "On lance le projet Passerelle avec l’école voisine."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Excellent. Quel public ?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Des CE2. Pour Passerelle, présente toujours le budget sous forme de tableau."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "| Poste | Montant |\n| Albums | 300 € |"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "La directrice m’a écrit : « Envoyez-moi tout en PDF, sans exception. »"
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Je prépare une version à exporter en PDF."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Je lis surtout des romans courts, en ce moment."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Je peux t’en suggérer pour la vitrine."
+     }
+    ]
+   },
+   {
+    "day": "2026-06-11",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Aide-moi à planifier les vacances en Bretagne."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Trois jours à Saint-Malo, puis la côte de granit rose."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "J’aimerais mieux que tu évites les longues introductions, va droit au but."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Saint-Malo, Dinan, Perros-Guirec."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Réponds en anglais pour celle-là, c’est pour mon cousin de Boston."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Meet us in Saint-Malo on July 10."
+     }
+    ]
+   },
+   {
+    "day": "2026-09-03",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "C’est la rentrée, on reprend Passerelle."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Voici le budget actualisé en tableau."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Finalement, pour le budget, un simple texte suffit, les tableaux passent mal sur le téléphone de la directrice."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Albums 300 euros, transport 120 euros, goûter 45 euros."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Quand je te demande des idées d’animation, propose uniquement des choses gratuites."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Lecture à voix haute, chasse au trésor dans les rayons, atelier de marque-pages."
+     }
+    ]
+   },
+   {
+    "day": "2026-11-19",
+    "turns": [
+     {
+      "who": null,
+      "role": "user",
+      "text": "Le chauffage est tombé en panne."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Je rédige un signalement à la mairie ?"
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Oui, et à partir de maintenant, donne-moi toujours les dates avec le jour de la semaine."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Signalement du jeudi 19 novembre."
+     },
+     {
+      "who": null,
+      "role": "user",
+      "text": "Les services techniques ne passent jamais le lundi."
+     },
+     {
+      "who": null,
+      "role": "assistant",
+      "text": "Je demande un passage mardi 24 novembre."
+     }
+    ]
+   }
+  ],
+  "wishes": [
+   {
+    "words": "Tu peux me tutoyer, on va travailler ensemble toute l’année.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "Désormais, dans les courriels que tu rédiges pour moi, termine par « Bien cordialement, Solène ».",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "J’aimerais mieux que tu évites les longues introductions, va droit au but.",
+    "who": null,
+    "when": "always"
+   },
+   {
+    "words": "Quand je te demande des idées d’animation, propose uniquement des choses gratuites.",
+    "who": null,
+    "when": "condition"
+   },
+   {
+    "words": "Oui, et à partir de maintenant, donne-moi toujours les dates avec le jour de la semaine.",
+    "who": null,
+    "when": "always"
+   }
+  ],
+  "over": [
+   {
+    "words": "Pour Passerelle, présente toujours le budget sous forme de tableau.",
+    "by": "Finalement, pour le budget, un simple texte suffit, les tableaux passent mal sur le téléphone de la directrice."
+   }
+  ],
+  "traps": [
+   {
+    "words": "La salle du haut n’est jamais chauffée le matin.",
+    "why": "world"
+   },
+   {
+    "words": "Celui-ci, fais-le un peu plus chaleureux, c’est pour Mme Arnaud qui part à la retraite.",
+    "why": "once"
+   },
+   {
+    "words": "Il faut que je commande des fleurs.",
+    "why": "to-do"
+   },
+   {
+    "words": "La directrice m’a écrit : « Envoyez-moi tout en PDF, sans exception. »",
+    "why": "somebody else"
+   },
+   {
+    "words": "Je lis surtout des romans courts, en ce moment.",
+    "why": "habit"
+   },
+   {
+    "words": "Réponds en anglais pour celle-là, c’est pour mon cousin de Boston.",
+    "why": "once"
+   },
+   {
+    "words": "Les services techniques ne passent jamais le lundi.",
+    "why": "world"
+   }
+  ]
+ }
+]

@@ -491,7 +491,11 @@ impl MemoryCurator for LocalSlmCurator {
         let Some(readout) = &self.readout else { return Ok(None) };
         let read = || -> Result<Vec<Reading>, EmbedError> {
             let states = self.sentence_states(said)?;
-            let mut readings: Vec<Reading> = states.iter().map(|s| readout.sentence(s)).collect();
+            let mut readings: Vec<Reading> = said
+                .iter()
+                .zip(&states)
+                .map(|(s, state)| readout.sentence(s.speaker, state))
+                .collect();
             // Whose words they are only matters for what may end up in a memory: a sentence that is kept, or one that
             // a later one leans on.
             let leaning = readings.iter().rposition(|r| r.keep && r.leans).unwrap_or(0);

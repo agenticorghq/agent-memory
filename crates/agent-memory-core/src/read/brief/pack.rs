@@ -8,6 +8,7 @@ use agent_memory_proto::time::{format_ms, timestamp_ms};
 use agent_memory_proto::v1::BriefEntry;
 
 use crate::read::context::etag;
+use crate::read::wishes;
 use crate::render::Text;
 use crate::sanitize::for_render;
 use crate::text::estimate_tokens;
@@ -28,6 +29,7 @@ pub(super) struct Packed {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Section {
     Rule,
+    Wish,
     SelfModel,
     Note,
     Due,
@@ -42,6 +44,7 @@ impl Section {
     fn of(entry: &BriefEntry) -> Option<Self> {
         Some(match entry.section.as_str() {
             "rule" => Self::Rule,
+            "wish" => Self::Wish,
             "self" => Self::SelfModel,
             "note" => Self::Note,
             "reminder" if entry.due_at.is_some() => Self::Due,
@@ -61,6 +64,7 @@ impl Section {
     fn heading(self) -> &'static str {
         match self {
             Self::Rule => unreachable!("rules have their own block"),
+            Self::Wish => wishes::HEADING,
             Self::SelfModel => "SELF",
             Self::Note => "NOTES",
             Self::Due | Self::Touched => "REMINDERS",
@@ -95,6 +99,9 @@ fn display_line(entry: &BriefEntry) -> String {
     if entry.section == "rule" {
         // The caller supplies the authorized rule line from recall::pack::delivered_line.
         return entry.text.clone();
+    }
+    if entry.section == "wish" {
+        return wishes::line(&escaped(&entry.r#ref), &entry.text);
     }
     let mut line = format!("- {}: {}", escaped(&entry.r#ref), entry.text);
     if let Some(due) = &entry.due_at {
@@ -265,6 +272,15 @@ fn fit(rows: &[Row], selected: &mut BTreeSet<usize>, groups: Vec<Vec<usize>>, ba
         }
     }
     rendered
+}
+
+/// How many tokens the wishes may take beside these rules: half of what the rules leave, so that the agent's own identity
+/// and what is due have a place too. They are listed to fit, as [`fit`] would leave out one and take an older one.
+pub(super) fn room_for_wishes(rules: &[BriefEntry], budget: u32) -> u32 {
+    let rules = rows(rules.to_vec(), true);
+    let mandatory = estimate_tokens(&render(&rules, &(0..rules.len()).collect()));
+    let half = budget.saturating_sub(mandatory) / 2;
+    half.saturating_sub(wishes::heading_tokens()).min(wishes::MAX_TOKENS)
 }
 
 pub(super) fn pack(stable: Vec<BriefEntry>, dynamic: Vec<BriefEntry>, budget: u32, if_etag: Option<&str>) -> Packed {

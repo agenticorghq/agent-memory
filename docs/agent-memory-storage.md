@@ -196,7 +196,7 @@ Kind hints come from the write (`remember`'s `entity_kinds`, capture authors, `e
 | `DERIVED_FROM` | Extracted claim, reflection or lesson → its evidence | Extraction, reflection, `reflect --from` |
 | `SUPPORTS`, `CONTRADICTS` | Corroboration or conflict between memories | Link stage, replay |
 | `SUPERSEDES` | New version → old version (mirror of `supersedes_rid`) | Revise, link stage, re-reading a source |
-| `SAME_EVENT` | Two memories of one event (the agent's own note and the host capture) | Link stage |
+| `SAME_EVENT` | Two memories of one event (the agent's own note and the host capture), or from a wish that has ended to the one that tells it again | Link stage, background review |
 | `FOLLOWED_BY` | Sequence inside a trajectory | Link stage |
 | `EXEMPLIFIES` | Episode or event → the lesson it illustrates | Reflection |
 | `RELATED` | Semantic neighbour (cosine ≥ 0.85, at most 8 per memory) | Link stage |
@@ -1500,6 +1500,10 @@ CREATE TABLE tombstones (
   deleted_at INTEGER NOT NULL,
   reason     TEXT NOT NULL
 ) STRICT;
+
+-- Schema version 13 (migration 0013_standing_wishes).
+-- The wishes that `context` lists at the start of every conversation, without a look at the other memories.
+CREATE INDEX mem_standing_wishes ON memories(valid_from) WHERE instr(tags, '"standing-wish"') > 0;
 ```
 
 Notes:
@@ -2067,10 +2071,10 @@ and the codes in a table of their own.**
   centre for the same model is a new space too, built by the `reembed` job, which then copies the
   f32 vectors and recomputes the codes (2.1 s per 1M memories, no model needed) and switches atomically
   like re-embedding. The query's code is the sign of `q − μ` of the same space.
-  **As built** (`v2.2.0-alpha.6`, and round 86): a program with a new centre goes on with the space that a bank has, of the
+  **As built** (`v2.2.0-alpha.6`, and round 87): a program with a new centre goes on with the space that a bank has, of the
   same model, and begins one with its own centre only in a new bank. Where an older program began a second
   space in such a bank, a background round copies the vectors into the space with the older centre, which
-  every version finds, recomputes their codes, switches and deletes the other one (AM-ADR-177).
+  every version finds, recomputes their codes, switches and deletes the other one (AM-ADR-178).
 - **Candidates**: `search.code_candidates` = **32** (k' = 32k = 1,600 for k = 50). Recall@50
   against exact, **measured on 1M real embeddings** (S-6 follow-up run): **0.977** for held-out
   sentences and **0.969** for question-shaped queries (NQ questions), with the worst 5 % of queries

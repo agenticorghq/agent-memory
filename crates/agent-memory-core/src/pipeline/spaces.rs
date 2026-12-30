@@ -1,4 +1,4 @@
-//! One embedding space for a bank that programs with different code centres wrote to (AM-ADR-177).
+//! One embedding space for a bank that programs with different code centres wrote to (AM-ADR-178).
 //!
 //! Up to `v2.2.0-alpha.5` a program finds a bank's space only by the name that its own centre gives. In a bank that a
 //! newer program began it therefore began a second space, and each of the two holds what the other doesn't search.

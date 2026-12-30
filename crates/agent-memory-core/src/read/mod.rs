@@ -27,3 +27,4 @@ pub mod sketch;
 pub mod status;
 pub mod trace;
 pub mod walk;
+pub(crate) mod wishes;

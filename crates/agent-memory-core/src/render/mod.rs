@@ -16,6 +16,7 @@ pub const SECTIONS: &[&str] = &[
     "REMINDERS",
     "RELATIONSHIP",
     "_PROFILE",
+    crate::read::wishes::HEADING,
     "SELF",
     "NOTES",
     "FACTS",

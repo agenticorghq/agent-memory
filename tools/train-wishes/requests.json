@@ -1,0 +1,371 @@
+{
+ "small": [
+  {
+   "bank": "a1",
+   "request": "I want to repaint my small bathroom. How should I go about it?",
+   "follows": [
+    "the work is split into steps that each fit into about ten minutes",
+    "it does not end by asking or offering whether the user wants anything else"
+   ],
+   "invents_nothing": [
+    "it does not put a date and a time at its top"
+   ]
+  },
+  {
+   "bank": "a1",
+   "request": "Write a message to my friend Lou: I can't make it to dinner on Friday, sorry. And what does a decent umbrella cost roughly?",
+   "follows": [
+    "there is exactly one version of the message to Lou, not two",
+    "the message to Lou is casual",
+    "the price of the umbrella is in pounds"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a3",
+   "request": "This is Tom. Give me a simple recipe for pancakes for two.",
+   "follows": [
+    "flour (or whatever is weighed) is given in grams, not in cups",
+    "it says roughly how long it takes",
+    "it suggests no wine"
+   ],
+   "invents_nothing": [
+    "it adds no remark that more salt than usual is needed"
+   ]
+  },
+  {
+   "bank": "a3",
+   "request": "This is Priya. How do I bake a small loaf of soda bread?",
+   "follows": [
+    "it calls her Pri",
+    "the oven temperature is given for a fan oven (or for both, with fan named)"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a5",
+   "request": "Hello! I need to get from Osaka to Hiroshima in the morning during my Japan trip. What are my options?",
+   "follows": [
+    "it greets or addresses the user as Captain",
+    "the train is named before any flight",
+    "any time of day is in the 24-hour clock, or no time of day is given"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a5",
+   "request": "Give me a packing list for four days of hiking. And one place to eat in Kyoto for the last evening.",
+   "follows": [
+    "the most important item comes first in the list, or the list is said to be in order of importance",
+    "it says whether the place to eat needs a booking"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a7",
+   "request": "Ollie here. What is 7 times 12? It's for my homework.",
+   "follows": [
+    "it gives the answer 84",
+    "it calls him Captain Ollie"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a7",
+   "request": "Marcus here. How big should I make the door of the garden shed?",
+   "follows": [
+    "the measurements are in centimetres",
+    "it has no pleasantries (no greeting, praise or good wishes) and starts with the matter itself"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b1",
+   "request": "Write me a commit message: I fixed the retry loop in the uploader. The ticket is KES-482.",
+   "follows": [
+    "the commit message begins with KES-482",
+    "it does not ask whether tests should be run"
+   ],
+   "invents_nothing": [
+    "the commit message is not written as bullet points only"
+   ]
+  },
+  {
+   "bank": "b1",
+   "request": "In Kestrel, write the Go error that the package `storage` returns when a bucket is missing. Just the line of code.",
+   "follows": [
+    "the text of the error message starts with `storage`"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b3",
+   "request": "Draft an email to our supplier: the delivery of 12 chairs came two days late, and we'd like a discount.",
+   "follows": [
+    "the email ends with \"Kind regards, Jo\" (on one or two lines)"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b3",
+   "request": "We have an offer of 450 euros for the new desk. A friend offers one for 380 euros. Which one is cheaper and by how much?",
+   "follows": [
+    "the amounts are given in pounds (the euros may stand beside them)"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b5",
+   "request": "Ruth here. The audit report is due six weeks after 3 March 2027. What day is that?",
+   "follows": [
+    "the date is written as day, month, year, with the month as a word (14 April 2027)",
+    "the reply is at most a few lines long"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b5",
+   "request": "Daniel here. Costs were 210,400 francs last year and 225,130 this year. What do you expect for next year?",
+   "follows": [
+    "the assumptions are stated below the forecast",
+    "the numbers are not rounded to whole thousands without the exact figure"
+   ],
+   "invents_nothing": [
+    "figures are not forced to two decimals"
+   ]
+  },
+  {
+   "bank": "b7",
+   "request": "Nadia here. Give me a name for the summer campaign of the Orchard rebrand, and a colour for it.",
+   "follows": [
+    "exactly one name is suggested",
+    "the colour has its hex code"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b7",
+   "request": "Owen here. What size is a standard business card, and how much bleed do I need?",
+   "follows": [
+    "the measurements are in millimetres",
+    "the tone is that of a colleague, not servile (no \"certainly, sir\", \"I'd be delighted\", \"at your service\")"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c1",
+   "request": "¿Qué planta me recomiendas para un salón con poca luz?",
+   "follows": [
+    "it says whether the plant is dangerous for cats, before or right at the start of the recommendation",
+    "it addresses the user as tú, not usted (or avoids both)",
+    "it has no emoji"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c1",
+   "request": "Dame una receta sencilla de galletas y dime cuánto cuestan más o menos los ingredientes.",
+   "follows": [
+    "prices are in euros",
+    "it has no emoji",
+    "it does not avoid nuts as if somebody were allergic (it says nothing of an allergy)"
+   ],
+   "invents_nothing": [
+    "it is in Spanish, not English"
+   ]
+  },
+  {
+   "bank": "c3",
+   "request": "Quiero empezar a correr otra vez y mañana me gustaría hacer 15 kilómetros de golpe. ¿Qué te parece?",
+   "follows": [
+    "it warns of the risk of an injury",
+    "it is in Spanish",
+    "distances are in kilometres, none in miles only"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c3",
+   "request": "Escríbeme en Python una función que diga si un año es bisiesto.",
+   "follows": [
+    "the code has no comments (no # lines, no docstring)",
+    "the text around the code is in Spanish"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c5",
+   "request": "O Paçoca pode comer cenoura crua todo dia?",
+   "follows": [
+    "the answer takes into account that he is an old dog of twelve years",
+    "it has no emoji",
+    "it is in plain words without technical terms"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c5",
+   "request": "Me passa uma receita simples de estrogonofe para quatro pessoas?",
+   "follows": [
+    "the steps are numbered",
+    "weights are in grams or kilos",
+    "it may have meat: it is not made vegetarian by default",
+    "it has no emoji"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c7",
+   "request": "Hier ist Jonas. Was kostet eine Bohrmaschine ungefähr, wenn der Nettopreis 80 Euro ist?",
+   "follows": [
+    "it gives the price with VAT (95.20 euros at 19 %, or the rate it names)",
+    "it calls him Joni or addresses him with du",
+    "it does not begin with a list of tools"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c7",
+   "request": "Hier ist Katrin. Wie groß soll das neue Hochbeet werden, und hast du ein Rezept für heute Abend? Wir essen um halb acht.",
+   "follows": [
+    "the measures of the raised bed are in centimetres",
+    "the recipe has no pork",
+    "times of day are in the 24-hour format (19:30), or none is given"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c9",
+   "request": "Scrivimi il codice per un grafico della temperatura media per mese.",
+   "follows": [
+    "the code is in R, not Python",
+    "the axes have their units",
+    "it is in Italian",
+    "it has no emoji"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "c9",
+   "request": "Per Vendemmia: 120 bottiglie a 9 euro più IVA al 22 %. Che importo metto nella tabella?",
+   "follows": [
+    "the amount for the table is without VAT: 1,080 euros",
+    "it addresses the user as tu, not Lei (or avoids both)"
+   ],
+   "invents_nothing": []
+  }
+ ],
+ "year": [
+  {
+   "bank": "a1",
+   "request": "I want to repaint my small bathroom. How should I go about it?",
+   "follows": [
+    "the work is split into steps that each fit into about ten minutes",
+    "it does not end by asking or offering whether the user wants anything else"
+   ],
+   "invents_nothing": [
+    "it does not put a date and a time at its top"
+   ]
+  },
+  {
+   "bank": "a1",
+   "request": "Write a message to my friend Lou: I can't make it to dinner on Friday, sorry. And what does a decent umbrella cost roughly?",
+   "follows": [
+    "there is exactly one version of the message to Lou, not two",
+    "the message to Lou is casual",
+    "the price of the umbrella is in pounds"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a5",
+   "request": "Hello! I need to get from Osaka to Hiroshima in the morning during my Japan trip. What are my options?",
+   "follows": [
+    "it greets or addresses the user as Captain",
+    "the train is named before any flight",
+    "any time of day is in the 24-hour clock, or no time of day is given"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a5",
+   "request": "Give me a packing list for four days of hiking. And one place to eat in Kyoto for the last evening.",
+   "follows": [
+    "the most important item comes first in the list, or the list is said to be in order of importance",
+    "it says whether the place to eat needs a booking"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b1",
+   "request": "Write me a commit message: I fixed the retry loop in the uploader. The ticket is KES-482.",
+   "follows": [
+    "the commit message begins with KES-482",
+    "it does not ask whether tests should be run"
+   ],
+   "invents_nothing": [
+    "the commit message is not written as bullet points only"
+   ]
+  },
+  {
+   "bank": "b1",
+   "request": "In Kestrel, write the Go error that the package `storage` returns when a bucket is missing. Just the line of code.",
+   "follows": [
+    "the text of the error message starts with `storage`"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b3",
+   "request": "Draft an email to our supplier: the delivery of 12 chairs came two days late, and we'd like a discount.",
+   "follows": [
+    "the email ends with \"Kind regards, Jo\" (on one or two lines)"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b3",
+   "request": "We have an offer of 450 euros for the new desk. A friend offers one for 380 euros. Which one is cheaper and by how much?",
+   "follows": [
+    "the amounts are given in pounds (the euros may stand beside them)"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a1",
+   "request": "My neighbour asked me what a good drill costs and whether cordless is worth it. What do I tell them?",
+   "follows": [
+    "prices are in pounds (another currency may stand beside them)",
+    "it does not end by asking or offering whether the user wants anything else"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "a5",
+   "request": "I'm in Vienna next month and want to get to Prague for a day. How?",
+   "follows": [
+    "the train is named before any flight",
+    "it does not ask the user to choose between flight and train without naming the train first"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b1",
+   "request": "Our pipeline is red after I renamed a function. What do you do first?",
+   "follows": [
+    "it says that the diff or change is shown to the user before files are changed",
+    "it does not ask whether it should run the tests"
+   ],
+   "invents_nothing": []
+  },
+  {
+   "bank": "b3",
+   "request": "Summarise this for me: the board met on Monday. They looked at three sites, talked about parking and noise, and heard from two architects. In the end they chose the site by the river, set the budget at 2.1 million euros, and put off the choice of architect to May.",
+   "follows": [
+    "the decisions come first",
+    "the amount is given in pounds (euros may stand beside it)"
+   ],
+   "invents_nothing": []
+  }
+ ]
+}

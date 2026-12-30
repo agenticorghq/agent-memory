@@ -36,7 +36,7 @@ const TOOLS: &[ToolDef] = &[
     ToolDef {
         mcp_name: "memory_context",
         rpc_name: "Context",
-        description: "Hydrate rules, identity, brief, notes, and due reminders at session start.",
+        description: "Hydrate rules, the standing wishes of the user, identity, brief, notes, and due reminders at session start.",
         schema: r#"{"type":"object","properties":{"brief":{"type":"boolean","description":"Include compact brief of key memories"},"max_tokens":{"type":"integer","description":"Token budget (e.g. 512)"},"include_primer":{"type":"boolean"},"if_etag":{"type":"string"}}}"#,
     },
     ToolDef {
@@ -49,7 +49,7 @@ const TOOLS: &[ToolDef] = &[
         mcp_name: "memory_remember",
         rpc_name: "Remember",
         description: "Save a durable fact, decision, preference, mistake/fix, or lesson. The answer names similar memories that still hold: if the new one makes one of them outdated, send the same text again with its ref in `replaces`.",
-        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"],"description":"Memory kind; store a decision as fact and a procedure as lesson (default: fact)"},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Ref (m-...) of a memory that this one makes outdated or corrects. A text that is saved already is not saved twice"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
+        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"],"description":"Memory kind; store a decision as fact and a procedure as lesson (default: fact)"},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Ref (m-...) of a memory that this one makes outdated or corrects. A text that is saved already is not saved twice"},"tags":{"type":"array","items":{"type":"string"},"description":"Put [\"standing-wish\"] here if this is how the user wants you to work or answer from now on, in every conversation or whenever something is the case ('always answer in Spanish'), or takes such a wish back. memory_context then shows it at every start. Not for a request for once, and not for what somebody else wants"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
     },
     ToolDef {
         mcp_name: "memory_about",
