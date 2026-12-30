@@ -414,7 +414,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 
 ### 5.2 Going back (rollback)
 
-Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks also keep their stored embedding code centre across upgrades and downgrades with zero re-encoding; a brand-new bank created on v1 uses the Wikinews centre and will re-encode if rolled back to `v2.2.0-alpha.5` or earlier):
+Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks upgraded from `v2.2.0-alpha.5` keep their stored embedding code centre and roll back with full vector search; a brand-new bank created on v1 uses the Wikinews centre, which `v2.2.0-alpha.5` and earlier do not match—they fall back to lexical-only search with `vector_unavailable` for those memories rather than automatically re-encoding them, so to move a v1-created bank back to `v2.2.0-alpha.5` or earlier with vector search, restore a pre-upgrade backup or export and re-import without `--vectors`):
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.
