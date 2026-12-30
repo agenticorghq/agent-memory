@@ -182,7 +182,7 @@ def main():
 
     if limit is not None:
         close = {j for j, cosine in enumerate(near.max(0).values.tolist()) if cosine >= max(limit, SURE)}
-        for text, cosines in zip(new, near.tolist()):
+        for text, cosines in zip(new, map(torch.Tensor.tolist, near)):
             close |= {k for k, shared in by_words(text).items() if shared >= WORDS_LIMIT or shared >= SOME_WORDS and cosines[k] >= limit}
         found = sorted({place for j in close for place in places[texts[j]]})
         out.write_text("".join(f"{place}\n" for place in found), encoding="utf-8")
