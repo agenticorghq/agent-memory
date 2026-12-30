@@ -14,7 +14,7 @@ use crate::error::ApiError;
 use crate::model::enums::{RuleScope, Status};
 use crate::read::entities::{resolve, Resolved};
 use crate::read::privacy::Privacy;
-use crate::read::{context, recall, reminders, walk};
+use crate::read::{context, recall, reminders, walk, wishes};
 use crate::storage::*;
 use crate::text::estimate_tokens;
 
@@ -170,6 +170,23 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
             ..Default::default()
         });
     }
+    // Whoever talks to one person must not follow, or show, what another one wants.
+    let mut wanted = wishes::current(txn, &privacy, ctx.now)?;
+    if input.bound_user.is_some() {
+        wanted = profile::for_person(txn, wanted, person, &privacy, ctx.now)?;
+    }
+    let (listed, unlisted) = wishes::listed(txn, &wanted, ctx.now, pack::room_for_wishes(&stable, budget))?;
+    for wish in listed {
+        stable.push(BriefEntry {
+            section: "wish".into(),
+            version: context::etag(&wish.text),
+            r#ref: wish.r#ref,
+            text: wish.text,
+            pinned: true,
+            support: "asserted".into(),
+            ..Default::default()
+        });
+    }
     let (projection, suppressed) = ctx.engine.brief_cache.project(ctx, input, txn, &privacy, scope, &rules)?;
     stable.extend(projection.iter().cloned());
     if input.include_notes.unwrap_or(true) {
@@ -203,6 +220,7 @@ fn read(ctx: &Ctx, input: &ContextInput, budget: u32) -> Result<Option<Output>, 
     let omitted = packed
         .omitted
         .saturating_add(capped)
+        .saturating_add(unlisted)
         .saturating_add(watches.remaining_due)
         .saturating_add(watches.remaining_touched);
     let section = |name| {

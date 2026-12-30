@@ -26,8 +26,8 @@ const NOTE: &str = "[over since ";
 const NO_NOTE: &str = "(over since ";
 /// Its start, before any space that the message may have more of.
 const NOTE_WORD: &str = "[over";
-/// How often a memory that was merged into another one is followed.
-const MERGES: usize = 4;
+/// How many memories in a row are followed that were merged into another one or told again: a wish has one for each telling.
+const MERGES: usize = 64;
 
 /// The number of a message in its conversation.
 type Place = (EpisodeRid, u32);
@@ -206,9 +206,10 @@ fn over<'a>(
     Ok(out)
 }
 
-/// The memories that quotes were merged into, since a merged memory has no end of its own.
+/// The memories that say today what quotes said: a merged memory has no end of its own, and the end of a wish that was told again
+/// is only when it was.
 fn merged_into(txn: &dyn ReadTxn, quoted: &HashMap<MemRid, Memory>) -> Result<HashMap<MemRid, Memory>, StoreError> {
-    let merged = |m: &Memory| m.status == Status::Retired && m.retired_reason == Some(RetiredReason::Merged);
+    let merged = |m: &Memory| m.valid_to.is_some() || m.status == Status::Retired && m.retired_reason == Some(RetiredReason::Merged);
     let mut out: HashMap<MemRid, Memory> = HashMap::new();
     let mut open: Vec<(MemRid, MemRid)> = quoted.values().filter(|m| merged(m)).map(|m| (m.rid, m.rid)).collect();
     for _ in 0..MERGES {

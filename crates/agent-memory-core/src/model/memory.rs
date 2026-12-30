@@ -191,6 +191,10 @@ pub struct MemoryChange {
 /// review closes it.
 pub const PINNED_TAG: &str = "pinned";
 
+/// The tag of a memory that says how a user wants the agent to work or answer from now on ("always answer in
+/// Spanish"). `context` lists these at the start of every conversation.
+pub const WISH_TAG: &str = "standing-wish";
+
 /// A claim edge's ends (storage §3.1): the predicate with its subject and object nodes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {

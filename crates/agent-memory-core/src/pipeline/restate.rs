@@ -13,7 +13,7 @@ use crate::read::said_by::SaidBy;
 use crate::storage::*;
 
 use super::consolidate::SURE;
-use super::link::dedupe::merge;
+use super::link::dedupe::{merge, renew, same_tags};
 use super::retold::{self, Between};
 
 /// Words that start a sentence with a capital without naming anything.
@@ -107,7 +107,7 @@ fn marks(text: &str) -> BTreeSet<String> {
 }
 
 /// Retires the newer of two memories that say the same into the older one, if nothing but the wording
-/// tells them apart and the verifier is [`SURE`] of it. Returns whether it did.
+/// tells them apart and the verifier is [`SURE`] of it. Returns the one that is gone: of two wishes the older ([`renew`]).
 ///
 /// The newer one stays until it has been compared itself, as only then is it known what it ends: its
 /// stage says so, or it is the memory `applying` whose links have just been written.
@@ -118,25 +118,25 @@ pub(super) fn retire(
     same: f32,
     applying: Option<MemRid>,
     now: Millis,
-) -> Result<bool, ApiError> {
+) -> Result<Option<MemRid>, ApiError> {
     if same < SURE {
-        return Ok(false);
+        return Ok(None);
     }
     let rows = txn.memories(&[newer, older])?;
     let row = |rid| rows.iter().find(|m| m.rid == rid);
     let (Some(newer), Some(older)) = (row(newer), row(older)) else {
-        return Ok(false);
+        return Ok(None);
     };
     if newer.stage < Stage::Consolidated && applying != Some(newer.rid) {
-        return Ok(false);
+        return Ok(None);
     }
     let said_by = SaidBy::load(txn, &[newer.rid, older.rid])?;
     restated(txn, newer, older, &said_by, now)
 }
 
 /// Retires `newer` into `older` if nothing but the wording tells them apart. The caller has found
-/// that they say the same; both rows are as they are now. Returns whether it did.
-fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &SaidBy, now: Millis) -> Result<bool, ApiError> {
+/// that they say the same; both rows are as they are now.
+fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &SaidBy, now: Millis) -> Result<Option<MemRid>, ApiError> {
     let open = |m: &Memory| m.status == Status::Active && !m.is_rule() && !m.stale && m.valid_at(now) && m.valid_to.is_none();
     let alike = open(newer)
         && open(older)
@@ -156,23 +156,26 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
         && newer.object_rid == older.object_rid
         // Two sources that agree corroborate each other.
         && newer.source == older.source
-        && newer.tags == older.tags
+        && same_tags(newer, older)
         && !newer.has_detail
         // What two people said are two facts, and so is what one said and what nobody is known to have said.
         && said_by.one_voice(newer, older)
         // "A coffee on Monday" and "a coffee on Tuesday", or "a coffee", are not one coffee.
         && marks(&newer.text) == marks(&older.text);
     if !alike {
-        return Ok(false);
+        return Ok(None);
+    }
+    if renew(txn, newer, older, now)? {
+        return Ok(Some(older.rid));
     }
     // What was told in between may have ended or disputed it: its new day then matters.
     match retold::between(txn, newer, older)? {
         Between::Nothing => (),
         Between::Change(at) => {
             retold::end_at(txn, newer.rid, older, at, now)?;
-            return Ok(false);
+            return Ok(None);
         }
-        Between::Apart => return Ok(false),
+        Between::Apart => return Ok(None),
     }
     // What the newer one is about stays findable through the older one.
     let mentions: Vec<Mention> = txn
@@ -184,7 +187,7 @@ fn restated(txn: &mut dyn WriteTxn, newer: &Memory, older: &Memory, said_by: &Sa
         .collect();
     txn.put_mentions(&mentions)?;
     merge(txn, newer, older, now)?;
-    Ok(true)
+    Ok(Some(newer.rid))
 }
 
 #[cfg(test)]

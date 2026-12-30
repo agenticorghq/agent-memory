@@ -295,7 +295,10 @@ impl Material {
             near.remove(rid);
         });
         let types = [LinkType::Supersedes, LinkType::Contradicts];
-        let links = txn.links(&rids, Direction::Both, Some(&types), u32::MAX)?;
+        let mut links = txn.links(&rids, Direction::Both, Some(&types), u32::MAX)?;
+        // A wish that was told again ended the older one, and says the same.
+        let same = txn.links(&rids, Direction::Both, Some(&[LinkType::SameEvent]), u32::MAX)?;
+        links.retain(|l| !same.iter().any(|s| (s.from, s.to) == (l.to, l.from)));
         let mut others: HashSet<MemRid> = links.iter().flat_map(|l| [l.from, l.to]).collect();
         others.extend(purged.iter().filter_map(|m| m.supersedes));
         let near: Vec<MemRid> = near.into_iter().collect();

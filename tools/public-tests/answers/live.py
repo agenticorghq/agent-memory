@@ -10,7 +10,7 @@
   calls <run>              counts what was called, and the tokens
 
 <server> is an agent-memoryd built with `--features agent-memoryd/embed`. <stores> are kept stores of `agent-memory-bench beam|memora`, and <name> how they are
-called: `100K-{}`, or `weekly-{}`. With RA_KEEP=1 what the calls gave is kept in texts.jsonl, and RA_STRIP is a
+called: `100K-{}`, or `weekly-{}`. RA_AGENT names the agent of the stores, if it is not agt_years. With RA_KEEP=1 what the calls gave is kept in texts.jsonl, and RA_STRIP is a
 regular expression for what agents shall not see. Needs RA_WORK and the AGENT_MEMORY_*_DIR of the models. Listens on this machine only.
 """
 import collections
@@ -82,7 +82,7 @@ def up(run):
             p.terminate()
             sys.exit(f"{name} did not start: {home / 'log'}. `down {run}` stops the others")
         if not (home / "key").exists():
-            said = subprocess.run([live["server"], "mcp-key", "create", "agt_years"], env=env, check=True, capture_output=True, text=True).stdout
+            said = subprocess.run([live["server"], "mcp-key", "create", os.environ.get("RA_AGENT", "agt_years")], env=env, check=True, capture_output=True, text=True).stdout
             (home / "key").write_text(re.search(r"^key\s+(\S+)", said, re.M)[1])
     print(len(live["stores"]), "servers")
 

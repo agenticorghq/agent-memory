@@ -28,14 +28,22 @@ pub(super) enum Between {
 /// Goes after `m` has been compared, if anything compares memories: only then is it known what `m` ends or disputes.
 /// If the curator `objected` to what `m` would end, `m` may be news all the same, so it isn't merged.
 pub(super) fn settle(txn: &mut dyn WriteTxn, m: &Memory, objected: bool, now: Millis) -> Result<bool, ApiError> {
-    let Some(twin) = dedupe::twin(txn, m, now)? else {
+    let twins = dedupe::twins(txn, m, now)?;
+    let Some(twin) = twins.first() else {
         whole_again(txn, m, now)?;
         return Ok(false);
     };
-    match between(txn, m, &twin)? {
+    // Of a wish the newest stays, however often it was told.
+    if dedupe::renew(txn, m, twin, now)? {
+        for wish in &twins[1..] {
+            dedupe::renew(txn, m, wish, now)?;
+        }
+        return Ok(false);
+    }
+    match between(txn, m, twin)? {
         Between::Nothing if objected => (),
-        Between::Nothing => dedupe::merge(txn, m, &twin, now)?,
-        Between::Change(at) => end_at(txn, m.rid, &twin, at, now)?,
+        Between::Nothing => dedupe::merge(txn, m, twin, now)?,
+        Between::Change(at) => end_at(txn, m.rid, twin, at, now)?,
         Between::Apart => (),
     }
     Ok(txn.memories(&[m.rid])?.iter().any(|m| m.status == Status::Retired))
