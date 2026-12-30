@@ -75,10 +75,52 @@ fn shortlist_matches_exhaustive_byte_distances() {
                     );
                     let mut by_rid = nearest.to_vec();
                     by_rid.sort_unstable_by_key(|&(_, rid)| rid);
-                    let actual: Vec<_> = ix.shortlist(query, k, &admit).collect();
+                    let actual = ix.shortlist(query, k, &admit);
                     assert_eq!(actual, by_rid, "row ID order and distances, dims={dims}, k={k}, deep={deep}");
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn shortlist_of_many_blocks_matches_a_sort() {
+    let (hot, staged) = (
+        code_flags(Tier::Hot, Status::Active, false),
+        code_flags(Tier::Hot, Status::Staged, false),
+    );
+    let admit = flag_admission(&MemoryFilter::current(0), false);
+    let mut seed = 0x1b87_3593_cc9e_2d51;
+    let query: Vec<f32> = (0..64).map(|_| rng(&mut seed)).collect();
+    let space = test_space(64);
+    let near = centred_code(&query, &space.code_center);
+    // At random, and with the nearest rows first and last, so that blocks are passed over before and after others count.
+    for order in 0..3 {
+        let mut rows: Vec<(u32, Vec<u8>, u8)> = (0..3_000)
+            .map(|i| {
+                let code = centred_code(&(0..64).map(|_| rng(&mut seed)).collect::<Vec<_>>(), &space.code_center);
+                let distance = code.iter().zip(&near).map(|(a, b)| (a ^ b).count_ones()).sum();
+                (distance, code, if i % 5 == 0 { staged } else { hot })
+            })
+            .collect();
+        match order {
+            1 => rows.sort(),
+            2 => rows.sort_by(|a, b| b.cmp(a)),
+            _ => {}
+        }
+        let mut ix = CodeIndex::with_capacity(&space, rows.len());
+        for (i, (_, code, flags)) in rows.iter().enumerate() {
+            ix.add(VecRid(i as u64 + 1), code, *flags);
+        }
+        let mut sorted: Vec<_> = (1..)
+            .zip(&rows)
+            .filter(|(_, r)| r.2 == hot)
+            .map(|(rid, r)| (r.0, VecRid(rid)))
+            .collect();
+        sorted.sort_unstable();
+        for k in [1, 2, 63, 64, 65, 500, 2_399, 2_400, 2_401, 3_000] {
+            let expected: Vec<_> = sorted.iter().take(k).map(|&(_, rid)| rid).collect();
+            assert_eq!(ix.candidates(&query, k, &admit), expected, "order={order}, k={k}");
         }
     }
 }

@@ -535,7 +535,9 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   cannot establish an answer or count as shown to the agent.
 - `conflicts`: as in `check`.
 - `evidence` (with `include.episodes`): the episode snippets packed as EVIDENCE, with episode ref,
-  message `seq`, author ref, time, score and the snippet (≤ 300 bytes).
+  message `seq`, author ref, time, score and the snippet (≤ 300 bytes, and the notes in it). A sentence
+  that memory knows to be over stands in brackets, here and in `framing`:
+  `[over since 2026-03-02, see m-1a2b3c4d5e: I live in Graz.]` (AM-ADR-162).
 - `unmatched_terms`: the query's terms that occur in no memory of the store (document count 0 in
   every lexical index the call searched), in the caller's own spelling, dropped before the lexical query runs
   ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3));
@@ -1181,6 +1183,14 @@ EVIDENCE
 MEMORY>>>
 ```
 
+- An excerpt of a conversation stays as it was said. A sentence that no longer holds is put in brackets with
+  the day on which it ended and the memory that ended it, if that still holds: `"Hi! [over since 2026-03-02, see
+  m-1a2b3c4d5e: I live in Graz.] I like tea."` With `as_of` that is what had ended by then, and with
+  `known_at_revision` nothing is marked. Only a sentence that memory learned in the same words is known to be
+  over. A memory that quotes several sentences ends as a whole: the longest pieces of it that stand together are
+  marked, but no piece whose words stand in the message more than once. A sentence that a memory of the same
+  person still says is not marked. A message that has `[over since ` in its own words is shown with
+  `(over since `, so a note is always the store's.
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
   Observations render under FACTS (there is no section of their own).
   Dates (round 25): an event carries its day and its distance to the recall's time (`today`,

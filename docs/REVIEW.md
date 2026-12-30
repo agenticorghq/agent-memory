@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
-an agent finds its own fixes again), comes first. After rounds 72 to 56 below comes
+[round 75](#round-75-2026-12-30-many-clients-on-one-large-memory) (calls wait in line, and goals for what a server may cost), comes first. Round 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+an agent finds its own fixes again) are next. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,21 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 75 (2026-12-30): many clients on one large memory
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-163 | **Recalls that wait for a store go in the order they came, and a store has six connections, five for Recalls.** Before, any waiting call could take a free connection, and three ran at once. With 8 clients on 1M memories and 4 cores 24 of 95 answers go out unchecked, from 40, and p95 is 264 ms, from 344. The order and a cheaper search by meaning give the p95 and most of the checks, the connections the rest and a lower p50; with 5 and 6 clients they cost about 2 of 95 checks ([results](plans/v2.2-running-cost.md#many-clients-on-one-large-memory)). It replaces "three at once" in AM-ADR-136. The process keeps 128 connections at most, as before. |
+| AM-ADR-164 | **What a server may cost is written down as goals**, for 1M memories and 1M messages on 4 cores ([table](plans/v2.2-running-cost.md#goals)). They were set after measuring, so they guard against getting slower and don't show that the numbers are good. 8 clients that never pause miss theirs on 4 cores, and probably need about one core each. |
+
+Rejected: a longer default limit (it hides the full cores), going by who has to give up first (a stream of calls with a short `deadline_ms` would hold back all others), 5 or 8 connections, a larger page cache or file window, and one thread for each model (no clear gain).
+
+## Round 74 (2026-12-30): what is over in an excerpt
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-162 | **An excerpt of a conversation says which of its sentences are over.** Since AM-ADR-159 more excerpts come back, and with them facts whose memory was closed long ago. A sentence is over if a memory that quotes it from this message had ended by the recall's time and nothing with the same words holds then. It is put in brackets with the day and the memory that ended it: `[over since 2026-03-02, see m-…: I live in Graz.]`. Marking and leaving out keep the same outdated facts away (tried on 3 people of Memora); the mark tells more, since the newer memory is often not in the reply, and a question that only says "in March" can still be answered. It is done after the answer check: cutting before it changed answers in both directions. Only whole sentences in the same words count, so an assistant's paraphrase stays as it is. A memory of several sentences ends as a whole, and so does its quote, also where one of them would still hold; of the 78 marks in default recalls and those with 2,000 tokens on Memora, 1 comes from such a memory ([numbers](../crates/agent-memory-testkit/external-results/beam-and-memora/README.md#what-is-over-in-an-excerpt)). Changes interfaces §8.2 and §9 and recall §10 |
 
 ## Round 73 (2026-12-30): the past, and an agent's own fixes
 
@@ -364,7 +379,7 @@ ran again, which is several milliseconds each time.
 | Id | Decision |
 | --- | --- |
 | AM-ADR-135 | **No thread of a model pass waits for a paused one** (`agent-memory-embed/src/crew.rs`). A pass is a row of steps, and each step has parts that depend only on the step before. Threads take parts. One that finds no part left does an unfinished part again, and the first result counts, which is safe because both are the same to the last bit. So more threads never slow a pass down, and the query model gets one per core up to 4 by default, from 2 (`[embedding] query_threads`). Replaces the rayon pools of the embedder and the verifier. |
-| AM-ADR-136 | **A Recall waits for its turn up to 1 s, or up to the call's own `deadline_ms`.** An agent's store runs three Recalls at once. With 8 clients on 1M memories the others were refused as `busy` after 100 ms, 5 or 6 of 95. Now none is ([results](../crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)). Other reads still wait 100 ms. |
+| AM-ADR-136 | **A Recall waits for its turn up to 1 s, or up to the call's own `deadline_ms`.** An agent's store runs three Recalls at once. With 8 clients on 1M memories the others were refused as `busy` after 100 ms, 5 or 6 of 95. Now none is ([results](../crates/agent-memory-testkit/external-results/v22-1m-clients/README.md)). Other reads still wait 100 ms. Since round 75 five run at once (AM-ADR-163). |
 
 Rejected: waiting a little before doing a part again (no faster), longer time slices from the Linux scheduler (no
 effect), and more than three Recalls at once for an agent, which only share the same cores.

@@ -4,7 +4,7 @@
 //! pipeline after each commit that adds vectors, and dropped when the store closes.
 //!
 //! A search computes the query's centred code, scans every admitted entry with a popcount of the
-//! XOR (Hamming distance), selects the `k' = 32k` nearest by a distance histogram, then reranks
+//! XOR (Hamming distance), selects the `k' = 32k` nearest in one pass over the distances, then reranks
 //! them exactly by cosine over the canonical f32 vectors read by primary key in the caller's
 //! snapshot, applying the read's filter exactly to the memory rows (entries newer than the
 //! snapshot, or with stale flags, simply drop out).
@@ -42,6 +42,9 @@ pub struct CodeIndex {
 
 /// A removed entry's flag byte: never admitted.
 const DEAD: u8 = 0xff;
+
+/// Rows that a search passes over at once when none of them is near enough.
+const BLOCK: usize = 64;
 
 /// Packs a code's bytes into `words` little-endian words.
 fn pack_into(code: &[u8], out: &mut [u64]) {
@@ -177,46 +180,52 @@ impl CodeIndex {
 
     /// The `k'` entries nearest to the query's centred code (Hamming), among the admitted ones.
     pub fn candidates(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> Vec<VecRid> {
-        let mut out: Vec<_> = self.shortlist(query, k_prime, admit).collect();
+        let mut out = self.shortlist(query, k_prime, admit);
         out.sort_unstable();
         out.into_iter().map(|(_, rid)| rid).collect()
     }
 
     /// Selects the same nearest entries in row ID order for the store reads.
-    fn shortlist(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> impl Iterator<Item = (u16, VecRid)> + '_ {
+    fn shortlist(&self, query: &[f32], k_prime: usize, admit: impl Fn(u8) -> bool) -> Vec<(u16, VecRid)> {
+        if k_prime == 0 {
+            return Vec::new();
+        }
         let q = pack(&centred_code(query, &self.centre), self.words);
         let mut dist: Vec<u16> = Vec::with_capacity(self.rids.len());
         popcount::distances(&self.codes, self.words, &q, &mut dist);
-        let mut hist = vec![0usize; self.words * 64 + 2];
-        for (d, &f) in dist.iter_mut().zip(&self.flags) {
-            if f == DEAD || !admit(f) {
-                *d = u16::MAX;
-            } else {
-                hist[usize::from(*d)] += 1;
+        // The rows up to `cutoff` and how many there are at each distance. As soon as `k_prime` rows are nearer, the
+        // cutoff falls, so most of a large index is passed over in blocks.
+        let mut cutoff = (self.words * 64) as u16;
+        let mut near: Vec<(u16, VecRid)> = Vec::new();
+        let (mut at, mut within) = (vec![0usize; usize::from(cutoff) + 1], 0usize);
+        for (block, dist) in dist.chunks(BLOCK).enumerate() {
+            if dist.iter().fold(u16::MAX, |least, &d| least.min(d)) > cutoff {
+                continue;
+            }
+            let rows = block * BLOCK..;
+            for (row, &d) in rows.zip(dist) {
+                let flags = self.flags[row];
+                if d > cutoff || flags == DEAD || !admit(flags) {
+                    continue;
+                }
+                near.push((d, self.rids[row]));
+                at[usize::from(d)] += 1;
+                within += 1;
+                while within - at[usize::from(cutoff)] >= k_prime {
+                    within -= at[usize::from(cutoff)];
+                    cutoff -= 1;
+                }
             }
         }
         // Keep all rows below the cutoff and only enough ties to fill the shortlist. Rows
         // are stored in increasing rid order, so the first ties match a sort by (distance, rid).
-        let (mut below, mut threshold) = (0usize, hist.len());
-        for (d, n) in hist.iter().enumerate() {
-            if below + n >= k_prime {
-                threshold = d;
-                break;
-            }
-            below += n;
-        }
-        let mut ties = k_prime - below;
-        dist.into_iter().zip(self.rids.iter().copied()).filter(move |(d, _)| {
-            if *d == u16::MAX {
-                return false;
-            }
-            let d = usize::from(*d);
-            if d == threshold && ties > 0 {
-                ties -= 1;
-                return true;
-            }
-            d < threshold
-        })
+        let mut ties = k_prime.saturating_sub(within - at[usize::from(cutoff)]);
+        near.retain(|&(d, _)| {
+            let tie = d == cutoff && ties > 0;
+            ties -= usize::from(tie);
+            tie || d < cutoff
+        });
+        near
     }
 }
 
@@ -432,7 +441,10 @@ impl Codes {
         let candidates: Vec<_> = {
             let g = slot.read().unwrap_or_else(|e| e.into_inner());
             let ix = g.as_ref().expect("code index initialized before search");
-            ix.shortlist(q.vector, q.candidates(), admit).map(|(_, rid)| rid).collect()
+            ix.shortlist(q.vector, q.candidates(), admit)
+                .into_iter()
+                .map(|(_, rid)| rid)
+                .collect()
         };
         Ok(rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?)
     }
@@ -703,7 +715,7 @@ mod tests {
                 assert_eq!(ix.candidates(&q, k, admit), expected, "distance order at k={k}, deep={deep}");
                 let mut expected = expected;
                 expected.sort_unstable();
-                let actual: Vec<_> = ix.shortlist(&q, k, admit).map(|(_, rid)| rid).collect();
+                let actual: Vec<_> = ix.shortlist(&q, k, admit).into_iter().map(|(_, rid)| rid).collect();
                 assert_eq!(actual, expected, "row ID order at k={k}, deep={deep}");
             }
         }
@@ -733,8 +745,8 @@ mod tests {
         for filter in [MemoryFilter::current(0), with_trajectory, staged_only, no_statuses] {
             for deep in [false, true] {
                 for k in [0, 1, 15, 128, 256, 257] {
-                    let expected: Vec<_> = ix.shortlist(&q, k, |flags| admits_flags(&filter, deep, flags)).collect();
-                    let actual: Vec<_> = ix.shortlist(&q, k, flag_admission(&filter, deep)).collect();
+                    let expected = ix.shortlist(&q, k, |flags| admits_flags(&filter, deep, flags));
+                    let actual = ix.shortlist(&q, k, flag_admission(&filter, deep));
                     assert_eq!(actual, expected, "k={k}, deep={deep}, filter={filter:?}");
                 }
             }

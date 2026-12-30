@@ -16,6 +16,7 @@ pub mod episodes;
 pub mod focus;
 pub mod graph;
 mod history;
+mod over;
 pub mod pack;
 pub mod rank;
 pub mod rated;
@@ -592,6 +593,16 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         tr.evidence.selected = ranked.len() + answering.len();
         tr.evidence.verification_us = trace::us(started.elapsed());
     }
+    let found = ranked.iter().chain(&related).map(|(m, _)| m);
+    over::mark(
+        txn,
+        &mut snippets,
+        &query,
+        (!historical).then_some(&filter),
+        found,
+        scope,
+        &scoped_privacy,
+    )?;
     // RELATIONSHIP lines (recall §10 step 3): the relationship core memory of each spotted person or
     // agent, at most 2; they appear only in the text.
     let mut relationship: Vec<String> = Vec::new();
