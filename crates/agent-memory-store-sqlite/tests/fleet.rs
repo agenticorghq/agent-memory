@@ -424,12 +424,12 @@ fn readers_are_pooled_globally_with_the_most_recently_used_stores() {
 }
 
 #[test]
-fn a_store_has_at_most_four_readers() {
+fn a_store_has_at_most_six_readers() {
     let r = root("two");
     let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
     let id = new_store(b.as_ref(), 0);
     let s = b.open(&id).unwrap();
-    let held: Vec<_> = (0..4).map(|_| s.read().unwrap()).collect();
+    let held: Vec<_> = (0..6).map(|_| s.read().unwrap()).collect();
     let busy = s.read().err().unwrap();
     assert_eq!(busy.kind, StoreErrorKind::Busy);
     assert_eq!(busy.message, "no read connection came free in time; retry");
