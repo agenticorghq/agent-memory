@@ -339,7 +339,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         match prepared.unwrap_or_else(|| embedded(&vb, cutoff)) {
             Embedded::Ready(v) => {
                 let t = Instant::now();
-                match vector_search(ctx, txn, &filter, &vb.space, &v, input.deep || as_of.is_some(), (gsize, vsize))? {
+                match vector_search(ctx, txn, &filter, &vb.space, &v, (gsize, vsize))? {
                     Ok(list) => {
                         v_list = list.iter().map(|x| x.0).collect();
                         v_hits = list;

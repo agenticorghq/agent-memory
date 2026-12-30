@@ -462,7 +462,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `kinds?` | [`MemoryKind`] | Filter |
 | `as_of?` | time | Effective time of the assertions: what held then, by words and by meaning. The answer check reads the question and each memory as of that month. With `known_at_revision`, vectors are off. |
 | `known_at_revision?` | uint64 | Knowledge snapshot returned by an earlier Recall on this agent. Defaults to the latest. An unavailable revision is an error. |
-| `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
+| `deep?` | bool | Changes nothing any more: every Recall searches cold memories, by meaning too (AM-ADR-173) |
 | `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
 | `min_score_ratio?` | float `0.0..=1.0`, default `0.25` (`0.0` disables) | Relative-to-top score cutoff for dropping low-relevance tail hits; verified answers, reading mode (`k > 50`, unless explicitly set), and empty-query `about` browse are exempt |

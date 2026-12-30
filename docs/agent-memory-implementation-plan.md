@@ -516,7 +516,7 @@ round 18);
 1M scale: the resident code index
 at 1M with the real-embedding recall gate on the pinned 1M fixture (S-6 measured 0.977, and 0.969
 for questions; `search.code_candidates` 64 only for larger stores or other models), its cold-open
-build from `memory_codes` (≤ 1 s), cold entries for `--deep`, the lexical budgets at 1M with
+build from `memory_codes` (≤ 1 s), cold entries (every recall searches them since AM-ADR-173), the lexical budgets at 1M with
 questions with non-frequent terms re-budgeted to ≤ 70 ms, and the f16-rerank candidate measured
 against its gate ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 
@@ -526,7 +526,7 @@ against its gate ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memo
 | A2-2 | S4 and the S10 P2 subset: no rule from extraction; no active rule from a document without an exact quote of hash-verified text; paraphrased projections stay `agent`; nothing from external messages above `external`; no supersession outside the provided refs |
 | A2-3 | S8 complete (reflection threshold, replay); S1 supersession by re-reading |
 | A2-4 | Entity resolution precision ≥ 0.95 on name variants; persons and agents never merged without a shared identity or the admin |
-| A2-5 | Budgets at 1M memories / 100k entities per agent, including `--deep`; H16 ≤ 25 ms p95 for frequent-only queries and ≤ 70 ms for real questions with non-frequent terms, mixed or rare-only, at least 300 per class (owner re-budget, rounds 10 and 11), `recall` lexical + graph ≤ 80 ms and full ≤ 100 ms; the code index built within ≤ 1 s after a cold open; binary-code path recall@50 ≥ 0.95 of exact cosine on real embeddings at 1M, on the pinned 1M fixture, for sentence- and question-shaped queries (S-6: 0.977 and 0.969) |
+| A2-5 | Budgets at 1M memories / 100k entities per agent, with cold memories; H16 ≤ 25 ms p95 for frequent-only queries and ≤ 70 ms for real questions with non-frequent terms, mixed or rare-only, at least 300 per class (owner re-budget, rounds 10 and 11), `recall` lexical + graph ≤ 80 ms and full ≤ 100 ms; the code index built within ≤ 1 s after a cold open; binary-code path recall@50 ≥ 0.95 of exact cosine on real embeddings at 1M, on the pinned 1M fixture, for sentence- and question-shaped queries (S-6: 0.977 and 0.969) |
 | A2-6 | Utility worked example reproduced ([recall §11](agent-memory-recall.md#11-utility-model)), U continuous at the first rating; eviction reversible; epoch bumps leave rules, facts, preferences and core memories untouched; suspect lessons auto-restore on helpful use |
 | A2-7 | AC-11 TPM part through the `agent-memory-keys` helper; the light CLI's closure still excludes TPM and HID libraries; TPM signing latency measured on hardware TPMs |
 

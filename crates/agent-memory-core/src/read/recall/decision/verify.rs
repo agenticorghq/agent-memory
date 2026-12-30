@@ -14,6 +14,7 @@ mod again;
 mod asked;
 mod fallback;
 mod partial;
+mod places;
 mod wording;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
@@ -32,6 +33,7 @@ use crate::storage::*;
 use crate::text::fts;
 use asked::Reads;
 use fallback::{label_match, offline_fallback, semantic_label};
+pub(super) use places::candidates;
 pub(in crate::read::recall) use wording::Clock;
 use wording::{format_exchange, format_memory, format_snippet};
 
@@ -204,6 +206,7 @@ pub(super) fn run(
         speakers,
         v,
         second_stage,
+        v_hits,
         verifier_top,
         second_stage_budget_ms,
         deadline,
@@ -269,11 +272,6 @@ fn compare<'m>(
         .map(|(pair, _)| pair))
 }
 
-/// The memories that the verifier reads.
-pub(super) fn candidates<'m>(ranked: &[&'m Memory], top: usize) -> Vec<&'m Memory> {
-    ranked.iter().copied().take(top.clamp(2, 16)).collect()
-}
-
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
@@ -284,6 +282,7 @@ fn neural_verify(
     speakers: &Speakers,
     verifier: &dyn Verifier,
     second_stage: Option<&dyn SecondStageChecker>,
+    v_hits: &[(MemRid, f64)],
     verifier_top: usize,
     second_stage_budget_ms: u64,
     deadline: Option<Instant>,
@@ -294,7 +293,7 @@ fn neural_verify(
     let wait = max_wait(deadline);
     let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
-    let mem_cands = candidates(&scoped.eligible, verifier_top);
+    let mem_cands = candidates(&scoped.eligible, v_hits, verifier_top);
     let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
         .zip(reads)

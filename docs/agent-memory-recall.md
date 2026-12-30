@@ -92,7 +92,7 @@ the whole path or of its last component.
 ```
 query ─┬─ resolution & spotting ─────────── seeds (+ workspace, session focus) ──┐
        ├─ lexical (memory FTS)                         ─ ranked list L ──────────┤
-       ├─ vector (hot index; cold with --deep)          ─ ranked list V ──────────┤─▶ weighted RRF ─▶ multipliers ─▶ collapse ─▶ pack ─▶ render
+       ├─ vector (all current memories)                 ─ ranked list V ──────────┤─▶ weighted RRF ─▶ multipliers ─▶ collapse ─▶ pack ─▶ render
        ├─ spreading activation from seeds               ─ ranked list G ──────────┘
        ├─ episodes (messages FTS, seed authors boosted) ─ evidence list E ── (own budget share)
        ├─ rules: matched by explicit, spotted and touched seeds + conflict walk ── never dropped
@@ -105,7 +105,7 @@ query ─┬─ resolution & spotting ─────────── seeds (+
 | Generator | Input | Filter | Size | Rank by |
 | --- | --- | --- | --- | --- |
 | Lexical (L) | Query terms: the query's `unicode61` tokens (so `half-even` is two terms and FTS syntax never survives), unique by stem. Drop absent terms first and return them as `unmatched_terms`. Select up to 24 matched terms by rarity, quoted and OR-ed. frequent terms (in more than max(2 % of the agent's memories, 500)) left out of the `MATCH` when a rarer term remains but scored in the core on its candidates, and frequent-only queries taking the newest 2,000 matches without FTS5's `bm25()`; stores below the floor run plain BM25 ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)) | The store takes the top `4 × 50` by BM25, then `MemoryFilter` (current or `as_of`, statuses, own staged, tiers, personal) is applied; up to two retries at 16× and 64× when fewer than 50 survive (H16); details are searched while they are in the hot set, archived details only with `deep` ([model §3.2](agent-memory-model.md#32-gist-and-detail)); as built in P1b, archived details stay searchable and `deep` changes nothing for them (AM-ADR-89) | 50; **never fewer** (AM-ADR-82: the frequent-term shape is within 1 point of the unwindowed one at 50 candidates, -0.38 on NQ, and fails at 10, -1.60) | BM25 (`text` 1.0, `search_extra` 0.6) over all query terms: FTS5's for the rarer terms plus the frequent terms' contributions computed in the core with FTS5's formula and tokenizer. A memory found through its gist and its detail scores the better of the two BM25 values |
-| Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current, non-cold entries of the core-resident index of centred binary codes (H17), k' = 32 × 50 = 1,600 by Hamming distance, also when V returns more than 50; `deep` includes the cold entries (H32), with its own budget | 50; a recall that asks for more (`k` > 50) gets min(`k`, 200), fused as a tail and a second vector share (§3.2; round 47, AM-ADR-131) | Exact cosine after the primary-key rerank |
+| Vector (V) | Query embedding in the active space of the query's first 32 tokens (computed while L, G and E run; a repeated query hits the per-store cache; cut at the deadline, §3.5) | Current entries of the core-resident index of centred binary codes (H32), k' = 32 × 50 = 1,600 by Hamming distance, also when V returns more than 50. Cold entries are searched, too (AM-ADR-173, below) | 50; a recall that asks for more (`k` > 50) gets min(`k`, 200), fused as a tail and a second vector share (§3.2; round 47, AM-ADR-131) | Exact cosine after the primary-key rerank |
 | Spreading activation (G) | Seeds with weights: explicit 1.0, spotted 0.7 (split when ambiguous), touched 0.5, session focus ≤ 0.3, workspace 0.2. The hits of L and V seed nothing (AM-ADR-138) | Current; per node ≤ 32 most recent + ≤ 32 most salient mentions (H8, H9); one claim-edge hop to neighbouring entities, then their mentions | 50 | Activation (below); its share in the fusion is as strong as the seed that led to it (§3.2) |
 | Episodes (E) | Same terms as L | Messages not purged; messages authored by an explicit, spotted or touched person or agent (never a weak seed) are boosted; capture records a message's author when it resolves to a node (round 22) | 10 | BM25, author boost ×1.5 |
 
@@ -130,8 +130,12 @@ What the assistant said gets another aside key: the request it replied to, the s
 text, at most 200 characters of each, read from the conversation that the memory was learned from. "I raised it to 512 MB" is
 found by the problem that it solved (AM-ADR-161).
 
-With `as_of`, V and L search the memories that held then. V includes the cold tier as `deep` does, since closed
-memories grow cold, and recent use doesn't rank (AM-ADR-160).
+With `as_of`, V and L search the memories that held then, and recent use doesn't rank (AM-ADR-160).
+
+**V searches the cold tier, too (AM-ADR-173).** A fact that was told once and not used is cold after some months, and an
+agent that lives for years still has to know it. Before, only the words found it, so a question in other words missed it. How
+cold a memory is still counts in the ranking (`R`, §3.2). Memories that have ended keep their codes. If they fill the
+shortlist, so that fewer memories pass the filter than V returns, those without an end get a shortlist of their own.
 
 Disabled generators (no vector capability, no active space, `known_at_revision` set, the store's code index still
 loading) are skipped and listed in `meta.degraded`; so is a vector branch that misses the recall's
@@ -407,6 +411,13 @@ questions on whole chat messages, for 10 ms per recall, 135 MB of memory and a 1
 ([numbers](../crates/agent-memory-testkit/external-results/longmemeval/round54/README.md)). Recall now answers in fused order, with the memories that
 the verifier finds to answer the question first. The settings `recall.rerank*` are ignored with a warning, and no server sends `rerank_late` or
 `rerank_unavailable` any more.
+
+### 3.8 What the answer check reads
+
+With `recall.verify_on_read`, the verifier reads the first six memories of the fused order (`recall.verifier_top`) and up to four excerpts. **A third of these places, two of the six, are for the
+memories closest to the question by meaning (AM-ADR-174).** The others are for the best of the rest, so no more is read. The order also counts shared words and recent use, and can put the one that
+answers just behind. The closest are looked for among the memories that the check may choose from: the first 24 of the order, or the first `k` if that is more, and the first 64 for keywords. If the search by meaning was late or isn't there, the best six are read.
+Keywords are settled by their words: only four or more of which no memory has two are checked. Text that asks nothing, such as a file name, isn't checked, and neither is a recall with `k` above 50.
 
 ## 4. Worked example: what did Alice say about the deploy
 
