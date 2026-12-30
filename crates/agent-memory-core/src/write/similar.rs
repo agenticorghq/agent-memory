@@ -20,8 +20,9 @@ use super::intake::{resolve, supersede_change, Prepared};
 /// The most memories that are named.
 const MOST: usize = 3;
 /// How alike two memories must be to be compared, and how likely it must then be that they have to do with each other. That is
-/// far too little to end one, and enough to ask: on labelled notes 30 of 33 replaced ones are named, and 14 % of the
-/// others name anything (`docs/plans/v2.2-ask-when-saving.md`).
+/// far too little to end one, and enough to ask. The most alike one is named even if that seems unlikely: news told in passing
+/// ("Callum got his first pay from the boatyard" and "Callum is looking for a job") looks unrelated to the verifier, and agents
+/// end most of the outdated ones that they see and seldom one that still holds (`docs/plans/v2.2-ask-when-saving.md`).
 const ALIKE: f32 = 0.80;
 const RELATED: f32 = 0.01;
 /// How long the answer to a save waits for all of this, for instance if other work keeps the models busy.
@@ -81,8 +82,9 @@ pub(super) fn find(ctx: &Ctx, saved: &str) -> Result<Vec<(Memory, Option<String>
     let Ok(Some(relations)) = verifier.relate_within(&pairs, left) else {
         return Ok(vec![]);
     };
-    let related = near.into_iter().zip(relations).filter(|(_, r)| r.related() >= RELATED);
-    Ok(related.map(|(old, _)| old).collect())
+    let named = near.into_iter().zip(relations).enumerate();
+    let named = named.filter(|(i, (_, r))| *i == 0 || r.related() >= RELATED);
+    Ok(named.map(|(_, (old, _))| old).collect())
 }
 
 /// What the answer says about them.

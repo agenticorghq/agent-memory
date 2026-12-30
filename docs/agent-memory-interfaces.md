@@ -427,8 +427,8 @@ AMP-JSON with envelope fields other than `input` omitted; `→` request, `←` r
 CLI: `agent-memory remember "<text>" [--kind ...] [--about X]... [--outcome ...] [--felt ...]
 [--detail-file F | --detail -] [--replaces m-...]`.
 
-The text of the answer is `ok m-...`. When current memories are similar and may be outdated by the new one, it names up to three
-of them inside the `MEMORY` fence and says how to end one ([why, numbers](plans/v2.2-ask-when-saving.md)). Nothing ends without
+The text of the answer is `ok m-...`. It names the most alike current memory, if that is alike enough, and up to two more that may be related
+to the new one, inside the `MEMORY` fence and says how to end one ([why, numbers](plans/v2.2-ask-when-saving.md)). Nothing ends without
 that second call.
 
 ```json

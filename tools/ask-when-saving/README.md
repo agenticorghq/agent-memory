@@ -9,4 +9,4 @@ you chose the words with these.
 3. Five agents for each run, with 10 messages each: "Read reader.md and do exactly what it says. SAVES is `python3 -I …/saves.py`, RUN is `<run>`, the message numbers are 0 to 9."
 4. `saves.py score <run>`, then `saves.py stop <run>`. In the lines, A are messages that replace a memory, B only look like it, and C are new. "Ended besides" counts notes that no message is about. For B "ended" is a mistake, and "named the right one" means that the one they look like was named.
 
-`messages-1.txt` was used to find mistakes, `messages-2.txt` for the results. All people and things in them are invented.
+`messages-1.txt` was used to find mistakes, `messages-2.txt` for the first results. `messages-3.txt` has news that is told in passing and was used to choose the rule that the closest memory is always named. `messages-4.txt` is the blind test of that rule: 100 messages, so use the numbers 0 to 99. It is used up now. All people and things in them are invented.

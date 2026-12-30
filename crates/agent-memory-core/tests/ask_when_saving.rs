@@ -19,7 +19,7 @@ const START: i64 = 1_760_000_000_000;
 const OLD: &str = "The pump is oiled on Mondays.";
 const NEW: &str = "The pump is oiled every second Friday now.";
 
-/// Texts about the pump are alike, all others are not.
+/// Texts about the pump are alike, those with "every" a little less so (0.89), and all others are not.
 struct Pump(EmbeddingSpaceSpec, bool);
 
 impl Embedder for Pump {
@@ -40,6 +40,9 @@ impl Embedder for Pump {
             let mut v = vec![0.0; 64];
             let at = if t.contains("pump") { 0 } else { 1 + t.len() % 60 };
             v[at] = 1.0;
+            if t.contains("pump") && t.contains("every") {
+                (v[at], v[62]) = (0.8944, 0.4472);
+            }
             v
         };
         Ok(texts.iter().map(one).collect())
@@ -434,8 +437,25 @@ fn nothing_is_asked_that_the_agent_could_not_answer() {
     };
     let staged = busy.save(lesson);
     assert!(!staged.text.contains("similar"), "{}", staged.text);
-    // Alike, but the checker finds that they have nothing to do with each other.
-    assert!(!bank.save(text("The pump was bought in Lyon.")).text.contains("similar"));
+}
+
+#[test]
+fn the_most_alike_memory_is_named_even_if_it_seems_to_have_nothing_to_do_with_the_new_one() {
+    const BOUGHT: &str = "The pump was bought in Lyon.";
+    let bank = Bank::new();
+    let old = bank.save(text(OLD));
+    let less = bank.save(text(NEW));
+    // The checker sees no relation to either.
+    let new = bank.save(text(BOUGHT));
+    assert_eq!(new.warnings, [format!("similar_memories: {}", old.r#ref)]);
+    assert!(new.text.contains(OLD) && !new.text.contains(&less.r#ref), "{}", new.text);
+    // What isn't alike is never named.
+    assert!(!bank.save(text("The door was painted blue.")).text.contains("similar"));
+    // When the agent can't end the most alike one, the next takes its place.
+    let bank = Bank::new();
+    bank.save_as(&Caller::admin("adm"), text(OLD), false).unwrap();
+    let less = bank.save(text(NEW));
+    assert_eq!(bank.save(text(BOUGHT)).warnings, [format!("similar_memories: {}", less.r#ref)]);
 }
 
 #[test]
