@@ -1,7 +1,7 @@
 # P1a A13 measurements (dev VM, 4 vCPU, shared; provisional until the reference runner, D2)
 
 Produced by `agent-memory-bench recall-e2e`, `remember-e2e` and `recall-fusion` (release build,
-`agentmemoryd` with the embedding model, the light CLI built with the `cli` profile). Each file
+`agent-memoryd` with the embedding model, the light CLI built with the `cli` profile). Each file
 records the load average at its start and end; the single-client runs started at a 1-minute load of
 0.7 to 1.2 (below the 1.5 bar), and the bench's own processes account for the load at the end.
 

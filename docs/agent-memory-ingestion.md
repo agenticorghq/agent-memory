@@ -87,7 +87,8 @@ renderer whenever it is shown, as is every other rendered string.
 Collecting a memory costs the agent one CLI call; the server does nothing slow before the memory
 is durable: no embedding, no entity resolution, no deduplication, no LLM. After that, and only if an
 embedder and a verifier are ready, the answer to `remember` waits up to 0.5 s to name similar memories
-that the new one may replace ([AM-ADR-172](plans/v2.2-ask-when-saving.md)). The acknowledgement
+that the new one may replace, and always the most alike one
+([AM-ADR-172, AM-ADR-176](plans/v2.2-ask-when-saving.md)). The acknowledgement
 still means durable: it is released only after the batch's commit is durable
 ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)), and a writer
 thread never waits on an fsync, so many agents writing at once keep many fsyncs in flight (spike
@@ -376,7 +377,7 @@ The engine never calls an LLM. Workers are clients of the worker protocol
 | Tests and bench | testkit | Recorded outputs (golden files); no live LLM in CI |
 
 As built (P2 C1, round 30, AM-ADR-105): `[worker] extractor = "command"` turns extraction jobs on
-and runs one built-in worker thread inside `agentmemoryd serve`, for every agent. The program
+and runs one built-in worker thread inside `agent-memoryd serve`, for every agent. The program
 (`worker.command`, an argv, no shell) reads `{"schema", "schema_json", "system", "input"}` on stdin
 and prints the payload JSON on stdout; `worker.timeout_s` (default 120) bounds a call. A timeout or
 exit status 75 is retryable, any other failure fails the job; stdout is capped at 8 MiB and stderr

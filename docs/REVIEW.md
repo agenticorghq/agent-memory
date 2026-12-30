@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 85 (2026-12-30): the closest memory is always named
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-176 | **The answer to `remember` always names the most alike memory (at least 0.80), even if the comparison finds no relation.** (Relaxes AM-ADR-172, [numbers](plans/v2.2-ask-when-saving.md#the-closest-memory-is-always-named).) News told in passing looks unrelated to the verifier, so a small model never saw the old memory in half of the cases, and it ends nearly every outdated one that it sees and seldom one that still holds. On 100 sealed messages Haiku ends 71 instead of 59 of 80 outdated memories, and Sonnet 40 instead of 37 of 40, with about as many true ones ended. **As it first ran, Haiku ended 65, which misses the limit of 10 more:** one agent had stopped before it had saved anything, and its 17 messages were run again. That was decided after seeing the number. An ordinary save costs about 90 to 130 tokens more, and no more time. Another limit was missed as written: 2 instead of at most 1 more `replaces` or `forget` after ordinary messages, both right |
+
+Rejected: a sentence in the primer that asks for full sentences about what no longer holds. It helped on talks that we had read, and not on new messages. Naming two or three memories each time finds the old one after 1 more of 71 saves, and after up to 3 more of 53 in a memory of three years, for about twice as many named memories
+
 ## Round 84 (2026-12-30): a fact ends only if both models can believe it
 
 | Id | Decision |
@@ -1753,7 +1761,7 @@ P1a builders' and audit fixer's notes (the coordinator's list, numbered as repor
 | 6 | Registry v2 also adds `enrollments.admin_key`, `credential_id`, `agent_result` and `auth_log_at`; a v1 `polkit` or `unprotected` row fails the copy's CHECK and the migration is refused | storage §7.5 |
 | 7 | Self-approval is told apart by the connection: an owner key approving an enrollment started on the same connection is `enroll_auto`; any other approval is `enroll_approved` | access §6.3 |
 | 8 | Unix-challenge proofs sign `agent-memory-auth-unix/1`; TLS-exporter proofs keep `agent-memory-auth/1`; the server picks the label by transport | access §6.4 (canonical-bytes table); protocol §7.3 (label row), §7.4, §7.6 (diagram), §11 |
-| 9 | Before writing anything the CLI requires the socket's peer uid to be its euid and the socket's directory its own and `0700` (`wrong_server` otherwise); identity files name only `unix:default` or `unix:/absolute/path`; without `XDG_RUNTIME_DIR` on Linux the default socket is `$TMPDIR/agent-memory-<uid>/agent-memoryd.sock` (the note wrote `agentmemoryd.sock`; the code's name is `agent-memoryd.sock`) | access §3.1, §6.4, AC-1, AC-7; server and CLI §4.1; protocol §7.4 |
+| 9 | Before writing anything the CLI requires the socket's peer uid to be its euid and the socket's directory its own and `0700` (`wrong_server` otherwise); identity files name only `unix:default` or `unix:/absolute/path`; without `XDG_RUNTIME_DIR` on Linux the default socket is `$TMPDIR/agent-memory-<uid>/agent-memoryd.sock` (the note left the hyphen out of the program's name; the code's name is `agent-memoryd.sock`) | access §3.1, §6.4, AC-1, AC-7; server and CLI §4.1; protocol §7.4 |
 | 10 | An archived agent's credentials are revoked first, so its tokens answer `unauthenticated`; an admin call naming it answers `not_found` | storage §12; interfaces §8.16 |
 | 11 | One id grammar for agent and server ids, `[A-Za-z0-9_-]`, 1-128 bytes, the server enforcing it too: **AM-ADR-79** (decision); the server still accepts any id without whitespace: code follow-up | access §3.1, AC-1; storage §2.3, §7.5; interfaces §8.16, §12.3; architecture §2 |
 | 12 | Archive moves the store to `trash/<location>`, or `trash/<location>.<created_at>` when that name is taken; attach reads the store's own `store_meta`, so either name restores | storage §2.2, §12 |

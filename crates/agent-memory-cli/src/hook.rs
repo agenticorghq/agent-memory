@@ -214,7 +214,7 @@ pub fn run(env: &Env, io: &mut Io, op: &'static Op, args: &[String]) -> i32 {
                     Failure::new(
                         "unavailable",
                         format!("the memory server is offline ({why}); this turn was not captured"),
-                        "start it: agentmemoryd serve",
+                        "start it: agent-memoryd serve",
                     ),
                 )
             }

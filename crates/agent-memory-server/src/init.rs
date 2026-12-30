@@ -1,6 +1,6 @@
-//! `agentmemoryd init` (server and CLI §8, access §6.5): the data root, the server id, the TLS key
+//! `agent-memoryd init` (server and CLI §8, access §6.5): the data root, the server id, the TLS key
 //! pairs and their pins, the settings, and the owner's admin key; `init --service-admin <path>`
-//! and the offline `agentmemoryd admin key add` add more keys.
+//! and the offline `agent-memoryd admin key add` add more keys.
 //!
 //! Admin is whoever holds an admin credential: the owner's key, a `0600` key file in the user's
 //! configuration directory created here, or a host's service admin key. There is no presence
@@ -22,7 +22,7 @@ use crate::util;
 pub struct InitOptions {
     pub layout: Layout,
     pub settings: Settings,
-    /// Create the owner's admin key (the `agentmemoryd init` default).
+    /// Create the owner's admin key (the `agent-memoryd init` default).
     pub owner_admin_key: bool,
     /// Where the admin key file goes (default: the user's configuration directory).
     pub config_dir: Option<PathBuf>,
@@ -145,7 +145,7 @@ pub fn id_sidecar(key_file: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// `agentmemoryd admin key add`, the server stopped: a new admin key straight into the registry.
+/// `agent-memoryd admin key add`, the server stopped: a new admin key straight into the registry.
 /// An owner key's file goes where `init` puts it (or under `config_dir`), a service key's to
 /// `out`. Returns the credential id and the key file.
 pub fn add_admin_key_offline(
