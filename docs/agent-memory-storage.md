@@ -1506,8 +1506,8 @@ Notes:
   past `valid_to`), so lexical as-of queries work. Current-time filtering happens in the join with
   `memories` before `LIMIT`.
 - The code index holds every memory of the active space until it is deleted, with its tier, its status and whether it
-  has a `valid_to`. A search for what holds now passes over the statuses that it doesn't read and what is cold and has an end
-  (AM-ADR-172). It filters the rest after KNN, with oversampling. A search for an earlier time reads the ended ones, too (AM-ADR-160).
+  has a `valid_to`. A search passes over the statuses that it doesn't read, and filters by time after KNN, with oversampling.
+  If ended ones fill the shortlist of a search for what holds now, those without a `valid_to` get one of their own (AM-ADR-172).
 - `mentions.current`, `mentions.salience` and `mentions.class` are maintained in the same
   transaction as the memory change (status, supersession, re-appraisal), by the
   `memory_mentions_au` trigger in SQLite. `current` is an index filter, never the answer: a

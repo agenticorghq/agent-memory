@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn shortlist_matches_exhaustive_byte_distances() {
     let hot = code_flags(Tier::Hot, Status::Active, false);
-    let cold = code_flags(Tier::Cold, Status::Active, false);
+    let cold = code_flags(Tier::Cold, Status::Active, true);
     let staged = code_flags(Tier::Hot, Status::Staged, false);
     let mut filter = MemoryFilter::current(0);
     filter.own_trajectory = Some("own".into());

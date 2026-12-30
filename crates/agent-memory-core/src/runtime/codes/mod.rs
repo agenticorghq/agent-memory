@@ -232,10 +232,8 @@ impl CodeIndex {
 /// Whether a flag byte may hold a result of the filter (a pre-filter: the rerank is exact).
 fn admits_flags(f: &MemoryFilter, deep: bool, flags: u8) -> bool {
     let status_ok = flags_status(flags).is_some_and(|s| f.statuses.contains(&s) || (s == Status::Staged && f.own_trajectory.is_some()));
-    // What is cold and has an end is over: what still holds until a day doesn't go cold (`pipeline::decay`), unless it is
-    // suspect or stale. Left out here, all that ever changed can't fill the shortlist of what holds now (AM-ADR-172).
-    let over = flags_bounded(flags) && matches!(f.at, TimeSel::Current(_));
-    status_ok && (flags_tier(flags) != Some(Tier::Cold) || (deep && !over))
+    let tier_ok = deep || flags_tier(flags) != Some(Tier::Cold);
+    status_ok && tier_ok
 }
 
 fn flag_admission(f: &MemoryFilter, deep: bool) -> impl Fn(u8) -> bool {
@@ -440,7 +438,7 @@ impl Codes {
             }
         }
         let admit = flag_admission(q.filter, q.deep);
-        let candidates: Vec<_> = {
+        let nearest = |admit: &dyn Fn(u8) -> bool| -> Vec<VecRid> {
             let g = slot.read().unwrap_or_else(|e| e.into_inner());
             let ix = g.as_ref().expect("code index initialized before search");
             ix.shortlist(q.vector, q.candidates(), admit)
@@ -448,7 +446,19 @@ impl Codes {
                 .map(|(_, rid)| rid)
                 .collect()
         };
-        Ok(rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?)
+        let candidates = nearest(&admit);
+        let mut found = rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?;
+        // What has ended keeps its code. If the old values of something fill the shortlist of a search for what holds now,
+        // the memories without an end get a list of their own (AM-ADR-172).
+        if found.len() < q.k && candidates.len() >= q.candidates() && matches!(q.filter.at, TimeSel::Current(_)) {
+            let open = nearest(&|flags| admit(flags) && !flags_bounded(flags));
+            let more = rerank_sorted(txn, space.id, q.vector, &open, q.k, q.filter)?;
+            let known: HashSet<MemRid> = found.iter().map(|h| h.0).collect();
+            found.extend(more.into_iter().filter(|h| !known.contains(&h.0)));
+            found.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            found.truncate(q.k);
+        }
+        Ok(found)
     }
 }
 
@@ -670,13 +680,6 @@ mod tests {
             vec![VecRid(1)],
             "deep includes cold"
         );
-        let over = code_flags(Tier::Cold, Status::Active, true);
-        assert!(!admits_flags(&f, true, over), "and what is over only for an earlier time");
-        let then = MemoryFilter {
-            at: TimeSel::AsOf(0),
-            ..f.clone()
-        };
-        assert!(admits_flags(&then, true, over));
         ix.upsert(&row(3, 0xff));
         ix.remove(VecRid(2));
         assert_eq!(ix.candidates(&q, 5, adm), vec![VecRid(3)]);

@@ -1,10 +1,13 @@
-//! The answer check reads the best six memories, and always the two that are closest to the question by meaning (AM-ADR-173).
+//! What a recall reads by meaning: two of the six memories that the answer check reads are those closest to the question
+//! (AM-ADR-173), and what has ended doesn't hide what holds now (AM-ADR-172).
 #![forbid(unsafe_code)]
 
 use std::sync::{Arc, Mutex};
 
 use agent_memory_core::pipeline::run_pending;
 use agent_memory_core::ports::*;
+use agent_memory_core::runtime::codes::Knn;
+use agent_memory_core::storage::{MemoryFilter, TimeSel};
 use agent_memory_core::{Caller, Engine, EngineConfig};
 use agent_memory_testkit::BackendKind;
 use serde_json::{json, Value};
@@ -131,4 +134,30 @@ fn the_best_six_are_read_when_they_hold_the_closest() {
     assert_eq!(r["memories"][0]["text"], "Anselm does live in Valencia.", "{r}");
     let has = |word: &str| read.iter().filter(|t| t.contains(word)).count();
     assert_eq!((has("Valencia"), has("Spain"), has("demo")), (1, 1, 4), "{read:?}");
+}
+
+/// What has ended is nearer to the question here, and fills the list of the nearest codes (32 for one result).
+#[test]
+fn what_has_ended_does_not_hide_what_holds_now() {
+    let (engine, _) = told(&["The family moved to Spain.".to_string()]);
+    for n in 1..=40 {
+        let ended = json!({
+            "text": format!("His home number {n} is in Valencia."),
+            "valid_from": "2025-01-01T00:00:00.000Z",
+            "valid_to": "2025-02-01T00:00:00.000Z"
+        });
+        call(&engine, &Caller::agent(AGENT, "dev"), "Remember", ended);
+    }
+    run_pending(&engine, &AGENT.to_string(), true).unwrap();
+    let nearest = |filter: MemoryFilter| match engine.vector_knn(&AGENT.to_string(), QUESTION, 1, &filter, true).unwrap() {
+        Knn::Hits(hits) => hits.iter().map(|h| h.1).collect::<Vec<f32>>(),
+        other => panic!("{other:?}"),
+    };
+    let now = nearest(MemoryFilter::current(1_760_100_000_000));
+    assert!(now.len() == 1 && (now[0] - 0.8).abs() < 0.01, "{now:?}");
+    let then = nearest(MemoryFilter {
+        at: TimeSel::AsOf(1_737_000_000_000),
+        ..MemoryFilter::current(0)
+    });
+    assert!(then.len() == 1 && then[0] > 0.99, "{then:?}");
 }

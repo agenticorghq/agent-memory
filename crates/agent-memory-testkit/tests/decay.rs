@@ -287,6 +287,16 @@ fn a_recall_finds_a_cold_memory_by_meaning() {
         assert_eq!(f.tier(&m), "cold", "{kind:?}");
         let r = f.agent("Recall", json!({"query": "at what hour does it start", "k": 60}));
         assert_eq!(r["data"]["memories"][0]["ref"], json!(m), "{kind:?}: {r}");
+        // It still holds until the day that something else is said to begin.
+        f.remember(json!({
+            "text": "The nightly job moves to another vendor",
+            "kind": "event",
+            "replaces": m,
+            "valid_from": "2030-01-01T00:00:00.000Z"
+        }));
+        assert_eq!(f.tier(&m), "cold", "{kind:?}");
+        let r = f.agent("Recall", json!({"query": "at what hour does it start", "k": 60}));
+        assert_eq!(r["data"]["memories"][0]["ref"], json!(m), "{kind:?}: {r}");
     });
 }
 
