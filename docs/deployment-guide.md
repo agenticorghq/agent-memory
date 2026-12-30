@@ -414,13 +414,54 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 
 ### 5.2 Going back (rollback)
 
-Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks upgraded from `v2.2.0-alpha.5` keep their stored embedding code centre and roll back with full vector search; a brand-new bank created on v1 uses the Wikinews centre, which `v2.2.0-alpha.5` and earlier do not match—they fall back to lexical-only search with `vector_unavailable` for those memories rather than automatically re-encoding them, so to move a v1-created bank back to `v2.2.0-alpha.5` or earlier with vector search, restore a pre-upgrade backup or export and re-import without `--vectors`):
+`v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, so going back is a switch of the program. **One exception:** `v2.2.0-alpha.5` and older can't search by meaning in the memory of an agent whose *first* memory was saved on `v2.2.0-alpha.6` or newer. Agents that already had memories before the update are fine in both directions. If any agent got its first memory since the update, or was imported without `--vectors` since then, read [the part below](#agents-that-were-created-on-the-newer-version) before you go back.
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.
 3. If you changed `config.toml` for settings the older binary does not support (for example `verifier-deep-v1` when rolling back to `v2.2.0-alpha.3` or earlier, or `verifier-v5-*` when rolling back to `v2.1.0-alpha.8`), restore the previous `config.toml` and model paths.
 4. If you also need to undo data changes made while on the new version, restore the pre-update backup from Section 4 (`maintain backup` `.db` or cold archive) before starting.
 5. Start the previous `agent-memoryd` binary and verify with `agent-memory recall` and `agent-memory status --format json`.
+
+#### Agents that were created on the newer version
+
+`v2.2.0-alpha.6` brought a new built-in centre for the embeddings. A bank keeps the one that its first memory was saved with, and `v2.2.0-alpha.5` and older don't know the new one.
+
+**What happens on `v2.2.0-alpha.5` or older:**
+
+- Recall finds memories by their words only. Its JSON reply has `"degraded": ["vector_unavailable"]`. `status` doesn't show it.
+- **The first memory that is saved there, or learned from a conversation, ends this warning, but not the problem.** From then on, Recall searches by meaning only what was saved since going back. So don't take a missing warning as a sign that all is well.
+
+**What happens when you update again:** what the newer version had saved is searched by meaning again. What was saved in between on the older version is not: it is found by its words only, and there is no warning.
+
+**Which banks are affected** (this only reads, and needs `sqlite3` 3.37 or newer):
+
+```sh
+for db in <data_root>/agents/*/memory.db; do
+  echo "$db"
+  sqlite3 "file:$db?mode=ro" "
+    SELECT substr(s.center_hash, 1, 8), count(*)
+    FROM embedding_spaces s JOIN memory_vectors v ON v.space_id = s.id
+    WHERE s.name NOT LIKE '%#aside' GROUP BY 1"
+done
+```
+
+`registry.db` says which folder belongs to which agent ([Section 4.1](#41-live-per-agent-sqlite-backup-no-downtime)). For each bank:
+
+- Only `f7c1a2df`: begun on `v2.2.0-alpha.5` or older. Fine on every version.
+- Only `19d08f15`: begun on `v2.2.0-alpha.6` or newer. Fine there, words only on older versions.
+- Both: memories were saved on both sides. No version searches all of them by meaning.
+- No line: nothing has been encoded yet.
+
+**How to repair one:** export it and import it as a new agent, without `--vectors`, on the version that you want to stay on. All its memories are then encoded again, which took about 20 seconds for 2,500 memories on four processor cores.
+
+1. Stop the agent, so that nothing is saved after the export. Wait until `agent-memoryd status --agent <agent_id>` shows `0 running` and the number of `ready jobs` no longer falls. One can stay: a background reflection that waits for a worker. Conversations that are still waiting when you export are not learned in the copy.
+2. Export and import:
+   ```sh
+   agent-memoryd agent export <agent_id> --episodes --out "$PWD/agent.export"
+   agent-memoryd agent import --path "$PWD/agent.export" --as-agent <new_agent_id>
+   ```
+3. Wait for the same with `<new_agent_id>`, and run the query above again. The copy must have one line, with the code of your version (`f7c1a2df` up to `v2.2.0-alpha.5`, `19d08f15` from `v2.2.0-alpha.6` on), and the count behind it must no longer grow.
+4. The copy has no keys yet. Give it one, and point the agent to it. Keep the old bank until you are sure of the copy, and delete the export file, which holds all memories as plain text.
 
 ### 5.3 After an update: conversations that could not be learned from
 
