@@ -87,6 +87,10 @@
 - **A test over years of use** ([how to run it, numbers](docs/plans/years-of-use.md)): `agent-memory-bench years` follows one invented agent for 3 years, without paid services. What was told in the first month and is
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
+- **Two public tests, Memora and BEAM** ([how to run them, numbers](crates/agent-memory-testkit/external-results/beam-and-memora/README.md)): `agent-memory-bench memora` and `beam`, with local models only. Measured at `803c6e8`. They count what Recall returns, so
+  they are not comparable with published numbers, which a language model judged. Learning is what lacks most in Memora: a default recall has 46 % of what should be there, and 60 % if messages are just saved. It keeps 1 of 122 new to-dos and 66 of 159 likes
+  told in passing. In BEAM memory holds 79 % of what the answers need and a default recall returns 45 %: it looks at too few memories, and the answer check declines half of the questions that need several sessions. For summaries, lists and
+  questions over several sessions ask with `k` above 50 (75 % with 100 memories and 4,000 tokens). BEAM is CC BY-SA: measure with it, never copy or train on it.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
   agent turn, from 60 to 129, and 0.4 to 1.1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
