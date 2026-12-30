@@ -7,8 +7,9 @@
 //!
 //! To avoid extra model work, parts are compared **only** when the whole-memory comparison already
 //! says the two memories disagree (`Verdict::Contradicts`) or that the older one is over
-//! (`Verdict::Replaces`). Splitting prefers sentences and `;`, and only splits on `, ` when every
-//! resulting piece can stand alone. When in doubt, the memory stays as it is today.
+//! (`Verdict::Replaces`). A memory has parts where it has several sentences or clauses set off by
+//! `;`, or where one sentence lists several things ("A, B and C"). A comma alone separates nothing.
+//! When in doubt, the memory stays as it is today.
 //!
 //! When some (but not all) parts are replaced, consolidation keeps `older.valid_to` open and
 //! records a `LinkType::Supersedes(newer -> older)` edge. Recall uses that edge to put `newer`
@@ -17,6 +18,7 @@
 
 use std::borrow::Cow;
 
+use crate::model::feedback::STOP;
 use crate::ports::{MemoryCurator, Verifier};
 use crate::read::said_by::SaidBy;
 use crate::storage::Memory;
@@ -36,8 +38,8 @@ pub(super) enum Outcome {
     Partial(f32),
 }
 
-/// Clause openers that cannot begin a standalone comma-separated item (relative pronouns,
-/// subordinators, coordinating conjunctions, and leading prepositional phrases).
+/// Clause openers that cannot begin an item of a list (relative pronouns, subordinators,
+/// coordinating conjunctions, and leading prepositional phrases).
 const NON_STANDALONE_OPENERS: &[&str] = &[
     "who",
     "whom",
@@ -181,120 +183,121 @@ const LIST_INTRODUCERS: &[&str] = &[
 /// Words that begin a trailing clause/prepositional phrase after the last item of a coordinated
 /// list (e.g. `"Invite Clara, Mateo, and Priya to the review."` -> suffix `" to the review."`).
 const SUFFIX_BOUNDARIES: &[&str] = &[
-    "to",
-    "for",
-    "with",
-    "from",
-    "by",
-    "in",
-    "on",
-    "at",
-    "about",
-    "during",
-    "before",
-    "after",
-    "until",
-    "as",
-    "is",
-    "are",
-    "was",
-    "were",
-    "will",
-    "should",
-    "shall",
-    "can",
-    "could",
-    "must",
-    "may",
-    "might",
-    "have",
-    "has",
-    "had",
-    "that",
-    "which",
-    "who",
-    "where",
-    "when",
+    "to", "for", "with", "from", "by", "in", "on", "at", "about", "during", "before", "after", "until", "as", "is", "are", "was", "were",
+    "will", "should", "shall", "can", "could", "must", "may", "might", "have", "has", "had", "that", "which", "who", "where", "when",
 ];
 
-const DETERMINERS: &[&str] = &["the", "a", "an", "our", "my", "your", "their", "his", "her", "this", "that", "these", "those"];
+const DETERMINERS: &[&str] = &[
+    "the", "a", "an", "our", "my", "your", "their", "his", "her", "this", "that", "these", "those",
+];
+
+/// Words of a lead-in or filler ("Oh, one more thing") beyond [`STOP`]: a sentence of nothing but
+/// these states nothing that news could end.
+#[rustfmt::skip]
+const FILLER: &[&str] = &[
+    "actually", "ah", "alright", "also", "anyway", "anyways", "btw", "come", "d", "fyi", "great", "hello", "here", "hey",
+    "hi", "hmm", "honestly", "i", "just", "listen", "ll", "look", "m", "me", "more", "my", "no", "note", "now", "oh", "ok",
+    "okay", "one", "quick", "re", "right", "s", "so", "sure", "t", "thank", "thanks", "that", "thing", "things", "think",
+    "this", "um", "update", "ve", "way", "well", "yeah", "yes", "you",
+];
+
+/// Verbs that put something next to what is known.
+#[rustfmt::skip]
+const ADDING: &[&str] = &[
+    "add", "added", "bring", "cc", "copied", "copy", "enjoy", "enjoys", "include", "included", "invite", "invited", "like",
+    "likes", "love", "loves", "notify", "send",
+];
+
+/// Words that take something away again, so that an addition is not all the news says.
+#[rustfmt::skip]
+const CHANGING: &[&str] = &[
+    "anymore", "but", "cancel", "cancelled", "drop", "dropped", "instead", "longer", "never", "no", "not", "only", "rather",
+    "remove", "removed", "replace", "replaced", "stop", "stopped",
+];
 
 /// Splits `text` into standalone parts (borrowed when unprojected, owned when a coordinated list
 /// is expanded into single-item sentences).
 ///
-/// 1. Sentences and line breaks via [`listen::parts`], then `;` / `；` within each sentence.
-///    Pure header lines ending in `:` (with nothing after `:`) are dropped if `>= 2` real parts
-///    remain.
-/// 2. Only when step 1 yields a single piece, splits on `, ` if **every** resulting piece can
-///    stand alone (at least two tokens, no relative/conjunction/preposition opener, and looks like
-///    an independent assertion).
-/// 3. Only when steps 1 and 2 yield a single piece, expands a coordinated list inside one sentence
+/// 1. Sentences and line breaks via [`listen::parts`], then `;` / `；` within each sentence. Parts
+///    that state nothing (a lead-in, a filler, a header) are left out.
+/// 2. Only when one part is left, expands a coordinated list inside it
 ///    (`"<prefix> A, B, and C <suffix>"` or `"<prefix> A and B <suffix>"`) into projected
-///    single-item sentences (`"<prefix> A <suffix>"`, ...). Otherwise returns the original text.
+///    single-item sentences (`"<prefix> A <suffix>"`, ...). Otherwise returns that part.
 pub(super) fn split_parts(text: &str) -> Vec<Cow<'_, str>> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Vec::new();
     }
 
-    let mut primary = Vec::new();
+    let mut parts = Vec::new();
     for range in listen::parts(trimmed) {
         let sent = trimmed[range].trim();
-        if sent.is_empty() {
-            continue;
-        }
-        let semi: Vec<&str> = sent
-            .split([';', '；'])
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect();
+        let semi: Vec<&str> = sent.split([';', '；']).map(str::trim).filter(|s| !s.is_empty()).collect();
         if semi.len() >= 2 && semi.iter().all(|s| token_count(s) >= 2) {
-            primary.extend(semi);
+            parts.extend(semi);
         } else {
-            primary.push(sent);
+            parts.push(sent);
         }
     }
+    parts.retain(|part| states_something(part));
 
-    // Drop pure header lines like "Current versions:" when at least two content parts remain.
-    if primary.len() >= 3 {
-        let content: Vec<&str> = primary.iter().copied().filter(|s| !is_header_line(s)).collect();
-        if content.len() >= 2 {
-            primary = content;
-        }
+    match parts[..] {
+        [] => vec![Cow::Borrowed(trimmed)],
+        [only] => match split_coordinated_list(only) {
+            Some(items) => items.into_iter().map(Cow::Owned).collect(),
+            None => vec![Cow::Borrowed(only)],
+        },
+        _ => parts.into_iter().map(Cow::Borrowed).collect(),
     }
-
-    if primary.len() >= 2 {
-        return primary.into_iter().map(Cow::Borrowed).collect();
-    }
-
-    // Only attempt comma splitting when sentences + semicolons did not split the text.
-    if let Some(items) = split_comma_list(trimmed) {
-        return items.into_iter().map(Cow::Borrowed).collect();
-    }
-
-    // Expand a single-sentence coordinated list ("sent to A and B", "invite A, B, and C to X").
-    if let Some(projected) = split_coordinated_list(trimmed) {
-        return projected.into_iter().map(Cow::Owned).collect();
-    }
-
-    vec![Cow::Borrowed(trimmed)]
 }
 
-fn is_header_line(s: &str) -> bool {
-    let t = s.trim();
-    t.ends_with(':') && token_count(t) <= 6
+/// Whether `part` says something of its own: not a question, a header, a lead-in or a filler.
+fn states_something(part: &str) -> bool {
+    !part.trim_end().ends_with([':', '?', '？'])
+        && part.split(|c: char| !c.is_alphanumeric()).any(|word| {
+            let word = word.to_lowercase();
+            !word.is_empty() && !STOP.contains(&word.as_str()) && !FILLER.contains(&word.as_str())
+        })
+}
+
+/// Whether `news` only puts something next to what is known ("please also invite Nora"), so that
+/// it ends nothing.
+pub(super) fn only_adds(news: &str) -> bool {
+    let mut said = listen::parts(news)
+        .into_iter()
+        .map(|range| news[range].to_lowercase())
+        .filter(|sentence| states_something(sentence))
+        .peekable();
+    said.peek().is_some() && said.all(|sentence| sentence_only_adds(&sentence))
+}
+
+fn sentence_only_adds(sentence: &str) -> bool {
+    let words: Vec<&str> = sentence
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '’'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    if words
+        .iter()
+        .any(|w| CHANGING.contains(w) || w.ends_with("n't") || w.ends_with("n’t"))
+    {
+        return false;
+    }
+    let adds = |w: &&str| ADDING.contains(w);
+    let before = words
+        .iter()
+        .enumerate()
+        .any(|(i, w)| matches!(*w, "also" | "additionally") && words[i + 1..].iter().take(2).any(adds));
+    let after = matches!(words[..], [.., "too" | "also"] | [.., "as", "well"]) || words.windows(2).any(|w| w == ["in", "addition"]);
+    before || (after && words.iter().any(adds))
 }
 
 /// Counts whitespace-delimited tokens that contain at least one alphanumeric character.
 fn token_count(s: &str) -> usize {
-    s.split_whitespace()
-        .filter(|tok| tok.chars().any(char::is_alphanumeric))
-        .count()
+    s.split_whitespace().filter(|tok| tok.chars().any(char::is_alphanumeric)).count()
 }
 
 fn word_lower(tok: &str) -> String {
-    tok.trim_matches(|c: char| !c.is_alphanumeric())
-        .to_ascii_lowercase()
+    tok.trim_matches(|c: char| !c.is_alphanumeric()).to_ascii_lowercase()
 }
 
 fn first_word_lower(s: &str) -> String {
@@ -305,45 +308,39 @@ fn last_word_lower(s: &str) -> String {
     s.split_whitespace().last().map(word_lower).unwrap_or_default()
 }
 
-fn looks_like_standalone_comma_item(s: &str) -> bool {
-    let tokens = token_count(s);
-    if tokens < 2 {
-        return false;
-    }
-    let first = first_word_lower(s);
-    if first.is_empty() || NON_STANDALONE_OPENERS.contains(&first.as_str()) {
-        return false;
-    }
-    // Two-token items must carry a value separator (`:`, `=`) or a digit (e.g. "EU-01 v2.1.4").
-    // Longer items (>= 3 tokens, e.g. "Ana lives in Porto") can stand alone without digits.
-    tokens >= 3 || s.contains(':') || s.contains('=') || s.chars().any(|c| c.is_ascii_digit())
-}
-
-fn split_comma_list(text: &str) -> Option<Vec<&str>> {
-    if !text.contains(", ") {
-        return None;
-    }
-    let mut parts: Vec<&str> = text
-        .split(", ")
-        .map(|s| s.trim().trim_end_matches('.').trim())
-        .filter(|s| !s.is_empty())
-        .collect();
-    if parts.len() < 2 {
-        return None;
-    }
-    // Allow an Oxford-comma final clause ("A runs v1, B runs v2, and C runs v3").
-    if let Some(last) = parts.last_mut() {
-        if let Some(rest) = last.strip_prefix("and ") {
-            if looks_like_standalone_comma_item(rest) {
-                *last = rest;
+/// `text` with what stands in brackets or quotes blanked out, byte for byte, so that no list is
+/// cut there ("Nora Falk (Sales, North)").
+fn mask(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut closing = Vec::new();
+    for c in text.chars() {
+        if closing.last() == Some(&c) {
+            closing.pop();
+            if closing.is_empty() {
+                out.push(c);
+                continue;
+            }
+        } else if let Some(end) = match c {
+            '(' => Some(')'),
+            '[' => Some(']'),
+            '"' => Some('"'),
+            '“' => Some('”'),
+            '«' => Some('»'),
+            _ => None,
+        } {
+            closing.push(end);
+            if closing.len() == 1 {
+                out.push(c);
+                continue;
             }
         }
+        if closing.is_empty() {
+            out.push(c);
+        } else {
+            out.extend(std::iter::repeat_n('x', c.len_utf8()));
+        }
     }
-    if parts.iter().all(|p| looks_like_standalone_comma_item(p)) {
-        Some(parts)
-    } else {
-        None
-    }
+    out
 }
 
 /// Splits the first segment of a coordinated list into `(prefix, first_item)`.
@@ -453,15 +450,24 @@ fn looks_like_list_item(s: &str) -> bool {
         return false;
     }
     let first = first_word_lower(s);
-    !first.is_empty() && !NON_STANDALONE_OPENERS.contains(&first.as_str())
+    !first.is_empty() && !NON_STANDALONE_OPENERS.contains(&first.as_str()) && states_something(s)
 }
 
 /// Expands a single-sentence coordinated list (`"<prefix> A, B, and C <suffix>"` or
 /// `"<prefix> A and B <suffix>"`) into projected single-item sentences.
 fn split_coordinated_list(text: &str) -> Option<Vec<String>> {
-    let (body, punct) = match text.chars().last() {
-        Some(c @ ('.' | '!' | '?')) => (&text[..text.len() - c.len_utf8()], &text[text.len() - c.len_utf8()..]),
-        _ => (text, ""),
+    // The list is found in the masked text and quoted from the original.
+    let masked = mask(text);
+    let original = |s: &str| {
+        if s.is_empty() {
+            return "";
+        }
+        let at = s.as_ptr() as usize - masked.as_ptr() as usize;
+        &text[at..at + s.len()]
+    };
+    let (body, punct) = match masked.chars().last() {
+        Some(c @ ('.' | '!' | '?')) => (&masked[..masked.len() - c.len_utf8()], &text[text.len() - c.len_utf8()..]),
+        _ => (masked.as_str(), ""),
     };
 
     // Prefer ", and " (Oxford comma) before bare " and " or " & ".
@@ -481,11 +487,8 @@ fn split_coordinated_list(text: &str) -> Option<Vec<String>> {
     }
     // If there are commas in `left` without an Oxford comma, check that middle items are short
     // list items (not a leading adverbial clause like "On Monday, Ana and Bob met").
-    if !had_oxford && left_parts.len() == 2 && first_word_lower(left_parts[0]) != "" {
-        let opener = first_word_lower(left_parts[0]);
-        if NON_STANDALONE_OPENERS.contains(&opener.as_str()) {
-            return None;
-        }
+    if !had_oxford && left_parts.len() == 2 && NON_STANDALONE_OPENERS.contains(&first_word_lower(left_parts[0]).as_str()) {
+        return None;
     }
 
     let first_seg = left_parts.remove(0);
@@ -522,7 +525,7 @@ fn split_coordinated_list(text: &str) -> Option<Vec<String>> {
     Some(
         items
             .into_iter()
-            .map(|item| format!("{prefix}{item}{suffix}{punct}"))
+            .map(|item| format!("{}{}{}{punct}", original(prefix), original(item), original(suffix)))
             .collect(),
     )
 }
@@ -553,11 +556,7 @@ pub(super) fn assess(
 
     // Preserve speaker framing when two different people spoke, matching `consolidate::matches`.
     let differ = said_by.differ(newer, older);
-    let newer_voice: Cow<'_, str> = if differ {
-        said_by.voice(newer)
-    } else {
-        Cow::Borrowed(&newer.text)
-    };
+    let newer_voice: Cow<'_, str> = if differ { said_by.voice(newer) } else { Cow::Borrowed(&newer.text) };
     let older_speaker = if differ { said_by.name(older.rid) } else { None };
     let older_voices: Vec<Cow<'_, str>> = parts
         .iter()
@@ -567,10 +566,7 @@ pub(super) fn assess(
         })
         .collect();
 
-    let pairs: Vec<(&str, &str)> = older_voices
-        .iter()
-        .map(|p| (newer_voice.as_ref(), p.as_ref()))
-        .collect();
+    let pairs: Vec<(&str, &str)> = older_voices.iter().map(|p| (newer_voice.as_ref(), p.as_ref())).collect();
     let Ok(Some(relations)) = verifier.relate(&pairs) else {
         return Outcome::Unchanged;
     };
@@ -617,12 +613,7 @@ pub(super) fn assess(
 /// after whole-memory `update` or `overtake` already decided `older` is over.
 ///
 /// Makes zero model calls for ineligible or single-part memories.
-pub(super) fn assess_curator(
-    curator: &dyn MemoryCurator,
-    newer: &Memory,
-    older: &Memory,
-    said_by: &SaidBy,
-) -> Outcome {
+pub(super) fn assess_curator(curator: &dyn MemoryCurator, newer: &Memory, older: &Memory, said_by: &SaidBy) -> Outcome {
     if !askable(newer, older) {
         return Outcome::Unchanged;
     }
@@ -633,11 +624,7 @@ pub(super) fn assess_curator(
     }
 
     let differ = said_by.differ(newer, older);
-    let news: Cow<'_, str> = if differ {
-        said_by.voice(newer)
-    } else {
-        Cow::Borrowed(&newer.text)
-    };
+    let news: Cow<'_, str> = if differ { said_by.voice(newer) } else { Cow::Borrowed(&newer.text) };
     let older_speaker = if differ { said_by.name(older.rid) } else { None };
     let older_voices: Vec<Cow<'_, str>> = parts
         .iter()
@@ -655,10 +642,7 @@ pub(super) fn assess_curator(
         return Outcome::Unchanged;
     }
 
-    let replaced: Vec<Option<f32>> = odds
-        .into_iter()
-        .map(|score| (score >= LIKELY).then_some(score))
-        .collect();
+    let replaced: Vec<Option<f32>> = odds.into_iter().map(|score| (score >= LIKELY).then_some(score)).collect();
     summarize(&replaced)
 }
 
@@ -709,10 +693,7 @@ mod tests {
             parts("Depot-1, south gate, closes at nine."),
             vec!["Depot-1, south gate, closes at nine."]
         );
-        assert_eq!(
-            parts("On Monday, Ana moved to Porto."),
-            vec!["On Monday, Ana moved to Porto."]
-        );
+        assert_eq!(parts("On Monday, Ana moved to Porto."), vec!["On Monday, Ana moved to Porto."]);
         assert_eq!(
             parts("Ana works at Acme, which is in Porto."),
             vec!["Ana works at Acme, which is in Porto."]
@@ -728,24 +709,62 @@ mod tests {
     }
 
     #[test]
-    fn splits_standalone_comma_lists() {
+    fn a_comma_alone_separates_nothing() {
+        for text in [
+            "Now that I think of it, I still have to repaint the shed",
+            "Depot-1 runs v2.1.4, Depot-2 runs v2.1.4, Depot-3 runs v2.1.3",
+            "Honestly, we need paint and brushes.",
+        ] {
+            assert_eq!(parts(text), vec![text]);
+        }
+    }
+
+    #[test]
+    fn lead_ins_and_fillers_are_no_parts() {
         assert_eq!(
-            parts("Depot-1 runs v2.1.4, Depot-2 runs v2.1.4, Depot-3 runs v2.1.3, Depot-4 runs v2.1.4."),
+            parts("Oh, one more thing. I still have to repaint the shed."),
+            vec!["I still have to repaint the shed."]
+        );
+        assert_eq!(
+            parts("Quick update. Invite Clara and Mateo to the review. Thanks!"),
+            vec!["Invite Clara to the review.", "Invite Mateo to the review."]
+        );
+    }
+
+    #[test]
+    fn brackets_and_quotes_stay_whole() {
+        assert_eq!(
+            parts("Invite Nora Falk (Sales, North) and Ben Ito (Ops and Stores) to the review."),
             vec![
-                "Depot-1 runs v2.1.4",
-                "Depot-2 runs v2.1.4",
-                "Depot-3 runs v2.1.3",
-                "Depot-4 runs v2.1.4"
+                "Invite Nora Falk (Sales, North) to the review.",
+                "Invite Ben Ito (Ops and Stores) to the review."
             ]
         );
         assert_eq!(
-            parts("EU-01: v2.1.4, EU-02: v2.1.4, EU-03: v2.1.3"),
-            vec!["EU-01: v2.1.4", "EU-02: v2.1.4", "EU-03: v2.1.3"]
+            parts("She likes \"Salt, Sand and Sea\" and “Zoë’s Café”."),
+            vec!["She likes \"Salt, Sand and Sea\".", "She likes “Zoë’s Café”."]
         );
-        assert_eq!(
-            parts("Depot-1 runs v2.1.4, Depot-2 runs v2.1.4, and Depot-3 runs v2.1.3."),
-            vec!["Depot-1 runs v2.1.4", "Depot-2 runs v2.1.4", "Depot-3 runs v2.1.3"]
-        );
+    }
+
+    #[test]
+    fn additions_are_told_from_changes() {
+        for news in [
+            "Please also invite Nora.",
+            "Add Ben to the list too.",
+            "Additionally, please copy the Finance Lead. Thanks!",
+            "We've also added Mira to the rota.",
+        ] {
+            assert!(only_adds(news), "{news}");
+        }
+        for news in [
+            "Invite Nora.",
+            "I also moved to a town like Porto.",
+            "Also invite Nora instead of Ben.",
+            "Please also add Nora. Ben isn't coming.",
+            "I also finished repainting the shed.",
+        ] {
+            assert!(!only_adds(news), "{news}");
+        }
     }
 
     #[test]
@@ -775,10 +794,7 @@ mod tests {
         );
         assert_eq!(
             parts("Clara and Mateo are on the release team."),
-            vec![
-                "Clara are on the release team.",
-                "Mateo are on the release team."
-            ]
+            vec!["Clara are on the release team.", "Mateo are on the release team."]
         );
         assert_eq!(
             parts("She likes tea, coffee, and juice."),

@@ -401,3 +401,24 @@ fn genuine_alternatives_for_different_cases_remain_ambiguous() {
     let out = bank.ask("When does Depot-1 close?");
     assert_eq!(out.answer_status.as_deref(), Some("ambiguous"), "{}", out.text);
 }
+
+#[test]
+fn news_after_a_lead_in_ends_the_whole_memory() {
+    let bank = Bank::new(WholeBehavior::Replaces);
+    let old = bank.save("Oh, one more thing. Depot-1 runs v2.1.4.");
+    let new = bank.save("Depot-1 now runs v2.2.0.");
+
+    let out = bank.ask("What version is Depot-1 running?");
+    let refs: Vec<&str> = out.memories.iter().map(|m| m.r#ref.as_str()).collect();
+    assert!(refs.contains(&new.as_str()) && !refs.contains(&old.as_str()), "{}", out.text);
+}
+
+#[test]
+fn news_that_only_adds_ends_nothing() {
+    let bank = Bank::new(WholeBehavior::Replaces);
+    let old = bank.save("Depot-1 runs v2.1.4.");
+    bank.save("Please also add that Depot-1 runs v2.2.0.");
+
+    let out = bank.ask("What version is Depot-1 running?");
+    assert!(out.memories.iter().any(|m| m.r#ref == old), "{}", out.text);
+}

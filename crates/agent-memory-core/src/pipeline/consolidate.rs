@@ -156,7 +156,11 @@ pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &S
 /// What `newer` means for `older`, given how they are related.
 pub(super) fn verdict(r: &Relation, newer: &Memory, older: &Memory) -> Verdict {
     let disagree = r.disagree();
-    if r.replaces > r.same && r.covers() >= SURE && may_replace(newer, older) {
+    let replaces = r.replaces > r.same && r.covers() >= SURE && may_replace(newer, older);
+    // News that only adds neither ends what was known nor disagrees with it.
+    if (replaces || disagree > 0.5) && partial::only_adds(&newer.text) {
+        Verdict::Unclear
+    } else if replaces {
         Verdict::Replaces(r.covers())
     } else if disagree > 0.5 {
         Verdict::Contradicts(disagree)
@@ -214,7 +218,7 @@ fn settle(
 /// one piece of news does not end it, nor does a long note act as one piece of news.
 pub(super) fn askable(m: &Memory, older: &Memory) -> bool {
     let short = |n: &Memory| !n.has_detail && n.text.chars().count() <= listen::MAX_QUOTE_CHARS;
-    short(m) && short(older) && comparable(m, older) && may_replace(m, older)
+    short(m) && short(older) && comparable(m, older) && may_replace(m, older) && !partial::only_adds(&m.text)
 }
 
 /// How likely the curator finds it, for each of `older`, that it no longer holds now that `m` is true.
@@ -257,18 +261,13 @@ fn update(curator: &dyn MemoryCurator, m: &Memory, matches: &mut Vec<Match>, sai
         }
     }
     let asked = odds.iter().map(|(n, _)| n.rid).collect();
-    matches.retain(|f| {
-        !p.supersedes.iter().any(|s| s.1 == f.memory.rid)
-            && !p.partial_supersedes.iter().any(|s| s.1 == f.memory.rid)
-    });
+    matches.retain(|f| !p.supersedes.iter().any(|s| s.1 == f.memory.rid) && !p.partial_supersedes.iter().any(|s| s.1 == f.memory.rid));
     asked
 }
 
 /// Closes those of `near` that no longer hold now that `m` is true, going by the curator alone.
 fn overtake(curator: &dyn MemoryCurator, m: &Memory, near: &[Memory], asked: &HashSet<MemRid>, said_by: &SaidBy, p: &mut ConsolidatePlan) {
-    let handled = |n: &Memory| {
-        p.supersedes.iter().any(|s| s.1 == n.rid) || p.partial_supersedes.iter().any(|s| s.1 == n.rid)
-    };
+    let handled = |n: &Memory| p.supersedes.iter().any(|s| s.1 == n.rid) || p.partial_supersedes.iter().any(|s| s.1 == n.rid);
     if handled(m) {
         return;
     }
@@ -391,10 +390,7 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
                     None => curator_neighbors(&m, &neighbors),
                 }
                 .into_iter()
-                .filter(|n| {
-                    !p.supersedes.iter().any(|s| s.1 == n.rid)
-                        && !p.partial_supersedes.iter().any(|s| s.1 == n.rid)
-                })
+                .filter(|n| !p.supersedes.iter().any(|s| s.1 == n.rid) && !p.partial_supersedes.iter().any(|s| s.1 == n.rid))
                 .collect();
                 if !close.is_empty() {
                     let named = |n: &Memory| ExistingMemoryView {
@@ -574,9 +570,7 @@ pub(super) fn apply_links(txn: &mut dyn WriteTxn, p: &ConsolidatePlan, now: Mill
         weight,
         created_at: now,
     };
-    let mut links = Vec::with_capacity(
-        p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len() + p.partial_supersedes.len(),
-    );
+    let mut links = Vec::with_capacity(p.contradicts.len() * 2 + p.supports.len() + p.supersedes.len() + p.partial_supersedes.len());
     let mut conflicts = 0u64;
     for &(a, b, weight) in &p.contradicts {
         // One of the two may have been replaced since the plan was made; then they do not disagree.
