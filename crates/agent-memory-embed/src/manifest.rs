@@ -170,25 +170,6 @@ pub const VERIFIER_DEEP_V1: Manifest = Manifest {
     ..VERIFIER_V5
 };
 
-/// The same with the whole width of the encoder, trained on long questions too (`docs/plans/v2.2-long-questions.md`).
-pub const VERIFIER_DEEP_V3: Manifest = Manifest {
-    model: "verifier-deep-v3",
-    repo: "agenticorghq/agent-memory-verifier-deep-v3",
-    files: &[
-        ModelFile {
-            name: "config.json",
-            size: 1_470,
-            blake3: "bb8d729f39cb894899b931127ca7c9a94bd3a6c90ff3c711387236482f9fa449",
-        },
-        ModelFile {
-            name: WEIGHTS,
-            size: 57_267_716,
-            blake3: "8743befef0fe09908a39b99cfecc506b190e8e476470a68c009aa86a15115915",
-        },
-    ],
-    ..VERIFIER_DEEP_V1
-};
-
 /// v2 System-2 Q8_0 quantized local GGUF Memory Curator (Qwen2.5-0.5B, full 152k multilingual
 /// vocab, 500.8 MiB, 54.8 tok/s CPU, 100% JSON syntax & prompt-injection refusal).
 pub const CURATOR_0_5B_V2_Q8: Manifest = Manifest {

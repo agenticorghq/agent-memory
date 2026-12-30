@@ -12,28 +12,28 @@ const EXPECTED: [(&str, &str, [f32; 3]); 6] = [
     (
         "Where are the spare keys kept?",
         "The spare keys are in the blue tin on the shelf.",
-        [0.007540, 0.969126, 0.007783],
+        [0.007325, 0.969684, 0.008040],
     ),
     (
         "Where are the spare keys kept?",
         "Marta asked twice this week where the spare keys are kept.",
-        [0.966654, 0.011574, 0.006829],
+        [0.965963, 0.012041, 0.007035],
     ),
     (
         "¿Cuándo vence el contrato del almacén?",
         "The warehouse contract runs out on 31 March 2027.",
-        [0.007961, 0.969021, 0.007811],
+        [0.023775, 0.954035, 0.007280],
     ),
     (
         "Quem cuida do jardim aos sábados?",
         "O jardim é regado todos os sábados às oito.",
-        [0.965503, 0.012308, 0.007179],
+        [0.965730, 0.011943, 0.007523],
     ),
-    ("What did the plumber charge for the boiler?", LONG, [0.965543, 0.012211, 0.007519]),
+    ("What did the plumber charge for the boiler?", LONG, [0.930638, 0.044510, 0.009819]),
     (
         "release branch owner",
         "Dana owns the release branch until the end of the sprint.",
-        [0.026689, 0.951368, 0.007286],
+        [0.256861, 0.712018, 0.011906],
     ),
 ];
 

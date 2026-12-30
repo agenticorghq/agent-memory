@@ -32,7 +32,7 @@ release decision, the next engineering tasks and how to verify changes.
 ## Use it in an agent
 
 The [deployment guide](docs/deployment-guide.md) covers installing (pre-built Linux binaries or
-from source), installing and turning on the models (`verifier-v5-multilingual`, `verifier-deep-v3`,
+from source), installing and turning on the models (`verifier-v5-multilingual`, `verifier-deep-v1`,
 and the local curator), choosing settings, connecting agents, backup and restore, updating, and
 going back to a previous version. There are four ways to connect an agent:
 

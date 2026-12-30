@@ -143,7 +143,7 @@ Three things are new in it, each for a mistake of the first version:
   passed for the answer: "Where is reticulum hosted?" with "pavo is hosted in Zurich". `answerability/named.txt` has 400 names of people, projects, servers and firms, and what one says about them. As many
   pairs come from the other parts: the name in an answering memory is replaced, which makes it no answer, or the name in both.
 
-**`verifier-deep-v3` is the one in use.** It has the whole width of the language model and learned from long questions ([why, and results](../../docs/plans/v2.2-long-questions.md)). It starts from `<b>` above, the full-size model:
+**`verifier-deep-v3` is no better than the first one either** ([results](../../docs/plans/v2.2-long-questions.md)). It has the whole width of the language model and learned from long questions. It starts from `<b>` above, the full-size model:
 
 ```sh
 python documents.py                                               # once: RepLiQA, 74,722 long questions after the lines close to the sealed set were left out
@@ -159,7 +159,7 @@ python deep.py <mean 4> <out> --embedder <granite-embedding-97m-multilingual-r2>
 ```
 
 Each `contrast.py` takes 25 to 40 minutes on 4 cores. `overlap.py --also ... --drop 0.6` writes the lines to leave out when a sealed set waits. `--check` prints the numbers for `crates/agent-memory-embed/tests/deep.rs`.
-Choose by the used-up blind sets and by `banks-dev.txt` **together**: the long questions alone made small memories a little worse, and no test of long questions showed it.
+The mean of trainings from the same start makes fewer mistakes than nearly each of them alone, for no cost at run time. Choose by the used-up blind sets and by `banks-dev.txt` **together**, and count how many versions were compared there: the best of about ten looked better than it was.
 
 ## The data
 

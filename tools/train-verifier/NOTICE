@@ -4,7 +4,7 @@ Released under the Apache License 2.0.
 
 They were trained from and with the following work. How: tools/train-verifier/README.md.
 
-Granite Embedding 97M Multilingual R2 (the deep ones, verifier-deep-v1 and -v3, whose word vectors and tokenizer are used as they are)
+Granite Embedding 97M Multilingual R2 (the deep one, verifier-deep-v1, whose word vectors and tokenizer are used as they are)
   https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
   Apache License 2.0, IBM
 
@@ -31,10 +31,6 @@ FairytaleQA
 MultiNLI, without the genre "fiction"
   https://cims.nyu.edu/~sbowman/multinli/
   Open American National Corpus licence: free for any use
-
-RepLiQA, its questions, answers and documents, in parts, shortened and partly translated (the deep one from version 3 on)
-  https://huggingface.co/datasets/ServiceNow/repliqa
-  Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/, ServiceNow Research
 
 Translation models of Helsinki-NLP (the multilingual one and the deep one)
   https://huggingface.co/Helsinki-NLP
