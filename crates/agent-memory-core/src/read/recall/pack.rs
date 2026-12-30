@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use agent_memory_proto::time::{format_day, format_short_day};
+use agent_memory_proto::time::{format_day, format_short_day, year};
 use agent_memory_proto::v1 as wire;
 
 use super::episodes::{preview_chars, Snippet, BUDGET_SHARE, GENERATOR, MAX_SNIPPETS_ONELINE, ONELINE_PREVIEW_CHARS};
@@ -107,9 +107,9 @@ pub fn claim_marks(ranked: &[(Memory, f64)]) -> std::collections::HashMap<MemRid
 /// One memory's line: the day from which it holds, or on which it happened, in the shortest form that a
 /// reader takes for a date, then its text, and its mark when another candidate states the same claim,
 /// which tells which value is current (round 25). Without a day "I walked 6,200 steps today" is of no use
-/// (round 76). The year is left out if it is the reader's own, that of `now`.
-pub fn line_of(m: &Memory, now: Millis, mark: Option<&str>) -> String {
-    let day = format!("{}:", format_short_day(m.valid_from, now));
+/// (round 76).
+pub fn line_of(m: &Memory, with_year: bool, mark: Option<&str>) -> String {
+    let day = format!("{}:", format_short_day(m.valid_from, with_year));
     let gist = cut_gist(&m.text, &m.r#ref);
     let text = match mark {
         Some(k) => format!("{gist} ({k})"),
@@ -240,11 +240,15 @@ pub fn pack_with_mode(
     // budget for cheap scanning.
     let ev_cap = if oneline { MAX_SNIPPETS_ONELINE } else { GENERATOR as usize };
     let ev_share = if oneline { 0.5 } else { BUDGET_SHARE };
+    // Each day has its year, or none when all that was found is of the present one: "Jan 2" next to "Mar 4, 2028" was
+    // taken for a memory without a date (round 79).
+    let told = ranked.iter().map(|(m, _)| m.valid_from);
+    let with_year = told.chain(evidence.iter().map(|s| s.hit.at)).any(|at| year(at) != year(now));
     let written = |m: &Memory| {
         let mut line = if oneline {
             oneline_of(m)
         } else {
-            line_of(m, now, marks.get(&m.rid).map(String::as_str))
+            line_of(m, with_year, marks.get(&m.rid).map(String::as_str))
         };
         // F1: a memory demoted by a feedback mark says so (model::feedback::note).
         if let Some(n) = notes.get(&m.rid) {
@@ -273,7 +277,7 @@ pub fn pack_with_mode(
     let mut emitted: HashSet<(EpisodeRid, u32)> = HashSet::new();
     let mut lines: Vec<(Snippet, String)> = Vec::new();
     for s in found {
-        let line = if oneline { s.oneline() } else { s.line(now) };
+        let line = if oneline { s.oneline() } else { s.line(with_year) };
         let mut c = cost(&line);
         if spent == 0 {
             c += cost("EVIDENCE") + fence;

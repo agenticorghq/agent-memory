@@ -1,7 +1,7 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 77](#round-77-2026-12-30-how-to-ask-again-when-nothing-answers) (when nothing answers, the text says how to ask again), comes first. Rounds [76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+[round 79](#round-79-2026-12-30-the-year-of-a-day-and-no-hint-of-a-forgotten-person) (the days of a recall all have their year or none, and a forgotten person leaves no hint), comes first. Rounds [78](#round-78-2026-12-30-which-memory-holds-when-two-answer) (which memory holds, when two answer), [77](#round-77-2026-12-30-how-to-ask-again-when-nothing-answers) (when nothing answers, the text says how to ask again), [76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
 an agent finds its own fixes again) are next. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
@@ -151,6 +151,13 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 79 (2026-12-30): the year of a day, and no hint of a forgotten person
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-169 | **The days in the text of a recall all have their year, or none of them has.** (Amends AM-ADR-166.) None has it when everything that was found, memories and excerpts, is of the present year, also what the tokens had no room for. Before, each day was judged by itself, so `Jan 2:` stood beside `Mar 4, 2028:`, and Claude Haiku took it for a memory without a date in 4 of 4 runs of one question. Always giving the year costs 2 tokens for each memory, so fewer fit: a default recall has 57.5 instead of 58.2 % of what the answers of BEAM need, and 66.3 instead of 67.2 % on Memora. With this rule both stay as they were, and so do all counts of the [test over years](plans/years-of-use.md) after one and after three years. |
+| AM-ADR-170 | **`NOT IN MEMORY` and `unmatched_terms` name the same words whether a person was forgotten or never known.** Hidden memories stay in the full-text index until they are erased, so a word that only they have counted as known, and the missing line told that there had been something. Now such a word is named as missing. A word is known if a memory that comes back or one that still waits for the index has it, or one of the newest 200 memories that have it isn't hidden (4 are read first, then 32, then 200). With 200 newer ones that are all hidden, a word is named though an older memory has it. The same holds with `as_of`. With `known_at_revision` it was so before. Only banks that have forgotten a person pay for it: in the memory of three years a recall takes 67 instead of 62 ms (p50) for a short question, 70 instead of 63 for one of 40 words and 89 instead of 67 for one of 2,000 bytes. |
 
 ## Round 78 (2026-12-30): which memory holds, when two answer
 
