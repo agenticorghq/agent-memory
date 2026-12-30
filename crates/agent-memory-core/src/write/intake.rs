@@ -58,6 +58,8 @@ pub struct Prepared {
     pub prefix: String,
     /// C4a: the `--source` anchor, registered at apply.
     pub source: Option<crate::write::sources::Anchor>,
+    /// Number of values replaced with `[REDACTED]` across `text`, `detail` and `tags`.
+    pub redactions: u32,
 }
 
 fn f(prefix: &str, field: &str) -> String {
@@ -261,14 +263,29 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
     // Redaction (the choke-point), then the gist/detail split, then sanitization of the gist.
     // Decided in round 13 (was a SPEC note of E0): ingestion §2 runs sanitize "at intake"; E0 sanitizes the gist and tags only and keeps
     // the detail verbatim after redaction (model §3.2); the renderer sanitizes whatever it shows.
-    let text = redact(&input.text).text;
+    let text_red = redact(&input.text);
+    let mut redactions = text_red.redactions;
+    let text = text_red.text;
     let (gist, detail) = if input.text.len() > GIST_MAX {
         (gist_of(&text), Some(text))
     } else {
-        (text, input.detail.as_ref().map(|d| redact(d).text))
+        let detail = input.detail.as_ref().map(|d| {
+            let r = redact(d);
+            redactions += r.redactions;
+            r.text
+        });
+        (text, detail)
     };
     let gist = sanitize(&gist);
-    let tags: Vec<String> = input.tags.iter().map(|t| sanitize(&redact(t).text)).collect();
+    let tags: Vec<String> = input
+        .tags
+        .iter()
+        .map(|t| {
+            let r = redact(t);
+            redactions += r.redactions;
+            sanitize(&r.text)
+        })
+        .collect();
     let trust = ctx.grant.trust;
     let (authority, stored_kind) = kind.authority_and_stored();
     let id = ctx.engine.ids.uuid_v7(now);
@@ -340,6 +357,7 @@ pub fn prepare(ctx: &Ctx, input: &RememberInput, origin: Origin, valid_from: Opt
         about_refs,
         prefix: prefix.to_string(),
         source,
+        redactions,
     })
 }
 

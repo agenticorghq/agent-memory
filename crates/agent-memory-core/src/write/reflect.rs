@@ -183,6 +183,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         })?),
         None => None,
     };
+    let redactions = lesson.as_ref().map_or(0, |p| p.redactions);
     let late = if lesson.is_none() {
         intake::self_report(&as_remember, ctx.now, ctx.grant.trust, ctx.calibration_model().as_deref())
     } else {
@@ -251,11 +252,15 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             affected.extend(ids);
         }
         let applied = txn.memories(&judged)?.len() as u32;
-        let text = match &written {
+        let mut text = match &written {
             Some(w) => format!("ok {}\n", w.r#ref),
             None if unattached => format!("ok {applied} judged; the outcome was not kept, it needs a lesson\n"),
             None => format!("ok {applied} judged\n"),
         };
+        if redactions > 0 {
+            text.push_str(&crate::redact::notice(redactions));
+            text.push('\n');
+        }
         let out = ReflectOutput {
             lesson: written,
             feedback_applied: applied,
@@ -269,5 +274,8 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     })?;
     let mut out = applied.output(revision);
     out.text = ReflectOutput::decode(out.data.as_slice()).ok().map(|o| o.text);
+    if redactions > 0 {
+        out.warnings.push(crate::redact::notice(redactions));
+    }
     Ok(out)
 }
