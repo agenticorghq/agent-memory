@@ -12,7 +12,7 @@
 //! The Hamming scan uses the hardware popcount picked at run time ([`popcount`], the core's one
 //! documented `unsafe` module).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, RwLock};
 
 use crate::error::ApiError;
@@ -284,7 +284,10 @@ fn rerank_sorted(
     Ok(out)
 }
 
-type Slot = Arc<RwLock<Option<CodeIndex>>>;
+/// A space's index once a search has read it. Until then the last [`KEPT`] codes that were added, since that search may
+/// have a snapshot from before them.
+type Slot = Arc<RwLock<(Option<CodeIndex>, VecDeque<CodeRow>)>>;
+const KEPT: usize = 1_024;
 
 /// A vector search: the space (its name, `EmbeddingSpaceSpec::space_name`), the unit query
 /// vector, how many results, the read's filter, and whether cold entries count (only the novelty of a new memory does without).
@@ -342,15 +345,17 @@ impl Codes {
         map.entry((agent.clone(), space.to_string())).or_default().clone()
     }
 
-    /// Vectors a pipeline commit added: appended when the index is built (else it reads them on
-    /// its build).
+    /// Vectors a pipeline commit added: appended to the index, now or when it is read.
     pub fn added(&self, agent: &AgentId, rows: &[Added]) {
         for r in rows {
             let slot = self.slot(agent, &r.space);
-            let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
-            if let Some(ix) = g.as_mut() {
+            let (index, last) = &mut *slot.write().unwrap_or_else(|e| e.into_inner());
+            if let Some(ix) = index {
                 ix.upsert(&r.row);
+                continue;
             }
+            last.truncate(KEPT - 1);
+            last.push_front(r.row.clone());
         }
     }
 
@@ -422,12 +427,18 @@ impl Codes {
     ) -> Result<Vec<(MemRid, f32)>, ApiError> {
         let slot = self.slot(agent, &space.name);
         {
-            let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
-            match g.as_mut() {
+            let (index, last) = &mut *slot.write().unwrap_or_else(|e| e.into_inner());
+            match index {
                 None => {
                     // Mark loaded before scanning so concurrent writes record flag invalidations.
                     self.mark_loaded(agent);
-                    *g = Some(CodeIndex::load(space, txn)?);
+                    let mut ix = CodeIndex::load(space, txn)?;
+                    for row in last.drain(..) {
+                        if ix.find(row.rid).is_err() {
+                            ix.upsert(&row);
+                        }
+                    }
+                    *index = Some(ix);
                 }
                 Some(ix) if !pending.is_empty() => {
                     for (_, row) in txn.codes_of(space.id, pending)? {
@@ -440,7 +451,7 @@ impl Codes {
         let admit = flag_admission(q.filter, q.deep);
         let nearest = |admit: &dyn Fn(u8) -> bool| -> Vec<VecRid> {
             let g = slot.read().unwrap_or_else(|e| e.into_inner());
-            let ix = g.as_ref().expect("code index initialized before search");
+            let ix = g.0.as_ref().expect("code index initialized before search");
             ix.shortlist(q.vector, q.candidates(), admit)
                 .into_iter()
                 .map(|(_, rid)| rid)

@@ -139,7 +139,7 @@ pub enum Undo {
     Hints(MemRid, Option<LinkHints>),
     Link((MemRid, LinkType, MemRid), Option<Link>),
     Spans((SpanTarget, u64), Option<Spans>),
-    Spaces(usize),
+    Spaces(Vec<EmbeddingSpace>),
     Vector(VecRid, Option<Box<VectorEntry>>),
     Episode(EpisodeRid, Option<Box<(Episode, Vec<EpisodeMessage>)>>),
     Evidence(usize),
@@ -413,7 +413,7 @@ impl State {
             Undo::Spans(k, v) => {
                 self.set_spans(k, v);
             }
-            Undo::Spaces(n) => self.spaces.truncate(n),
+            Undo::Spaces(before) => self.spaces = before,
             Undo::Vector(rid, v) => {
                 self.set_vector(rid, v.map(|b| *b));
             }

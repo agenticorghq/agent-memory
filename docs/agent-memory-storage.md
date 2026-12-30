@@ -453,6 +453,8 @@ pub trait WriteTxn: ReadTxn {
     fn put_source(&mut self, s: &SourceWrite, chunks: &[ChunkWrite]) -> Result<SourceDiff, StoreError>;
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError>;
+    /// Retires a space and deletes up to `max` of its vectors, then the space itself; true once it is gone.
+    fn drop_space(&mut self, space: SpaceId, max: u32) -> Result<bool, StoreError>;
     /// Vectors with their codes, computed by the core (one implementation of centring for every
     /// backend); replaces a memory's vector in the space; returns the new rows' ids for the resident index.
     fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError>;
@@ -2069,6 +2071,10 @@ and the codes in a table of their own.**
   centre for the same model is a new space too, built by the `reembed` job, which then copies the
   f32 vectors and recomputes the codes (2.1 s per 1M memories, no model needed) and switches atomically
   like re-embedding. The query's code is the sign of `q − μ` of the same space.
+  **As built** (`v2.2.0-alpha.6`, and round 87): a program with a new centre goes on with the space that a bank has, of the
+  same model, and begins one with its own centre only in a new bank. Where an older program began a second
+  space in such a bank, a background round copies the vectors into the space with the older centre, which
+  every version finds, recomputes their codes, switches and deletes the other one (AM-ADR-178).
 - **Candidates**: `search.code_candidates` = **32** (k' = 32k = 1,600 for k = 50). Recall@50
   against exact, **measured on 1M real embeddings** (S-6 follow-up run): **0.977** for held-out
   sentences and **0.969** for question-shaped queries (NQ questions), with the worst 5 % of queries

@@ -58,6 +58,17 @@ pub fn remove_all(c: &Connection) {
     }
 }
 
+/// Removes one space's file and what is noted about it.
+pub fn remove(c: &Connection, space: SpaceId) -> Result<(), StoreError> {
+    let e = |x| err("code snapshot", x);
+    if let Some(db) = db_path(c) {
+        let _ = std::fs::remove_file(path_of(&db, space));
+    }
+    c.execute("DELETE FROM store_meta WHERE key = ?", [meta_key(space)]).map_err(e)?;
+    c.execute("DELETE FROM memory_codes_log WHERE space_id = ?", [space]).map_err(e)?;
+    Ok(())
+}
+
 /// Writes the snapshot of every large space whose file is missing, foreign or out of date (on the
 /// writer connection, between batches: the store is quiet), then prunes the log. A file is out of
 /// date once a code it holds was deleted (a forgotten memory's code leaves the file at the next
@@ -66,7 +77,7 @@ pub fn write_all(c: &Connection) -> Result<(), StoreError> {
     let e = |x| err("code snapshot", x);
     let Some(db) = db_path(c) else { return Ok(()) };
     let spaces: Vec<i64> = {
-        let mut st = c.prepare("SELECT id FROM embedding_spaces").map_err(e)?;
+        let mut st = c.prepare("SELECT id FROM embedding_spaces WHERE state <> 'retiring'").map_err(e)?;
         let it = st.query_map([], |r| r.get(0)).map_err(e)?;
         it.collect::<rusqlite::Result<_>>().map_err(e)?
     };
@@ -111,9 +122,7 @@ pub fn write_all(c: &Connection) -> Result<(), StoreError> {
             .map_err(e)?;
         if (some as u64) < SNAPSHOT_MIN {
             if recorded.is_some() || file.exists() {
-                let _ = std::fs::remove_file(&file);
-                c.execute("DELETE FROM store_meta WHERE key = ?", [meta_key(space)]).map_err(e)?;
-                c.execute("DELETE FROM memory_codes_log WHERE space_id = ?", [space]).map_err(e)?;
+                remove(c, space)?;
             }
             continue;
         }

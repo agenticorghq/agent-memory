@@ -169,6 +169,7 @@ dependencies = [
  "agent-memory-store-sqlite",
  "blake3",
  "prost",
+ "rusqlite",
  "serde_json",
 ]
 

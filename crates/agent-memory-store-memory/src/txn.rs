@@ -358,14 +358,30 @@ impl WriteTxn for Txn<'_> {
             return Ok(e.id);
         }
         self.counters_undo();
-        let len = self.st().spaces.len();
-        self.undo.push(Undo::Spaces(len));
+        let before = self.st().spaces.clone();
+        self.undo.push(Undo::Spaces(before));
         let st = self.st_mut();
         st.counters.space += 1;
         let mut row = s.clone();
         row.id = st.counters.space;
         st.spaces.push(row);
         Ok(st.counters.space)
+    }
+
+    fn drop_space(&mut self, space: SpaceId, max: u32) -> Result<bool, StoreError> {
+        let before = self.st().spaces.clone();
+        self.undo.push(Undo::Spaces(before));
+        for s in self.st_mut().spaces.iter_mut().filter(|s| s.id == space) {
+            s.state = SpaceState::Retiring;
+        }
+        for r in crate::export::vector_rows(self.st(), space, VecRid(0), max) {
+            self.log(|st| st.set_vector(r.rid, None));
+        }
+        let gone = crate::export::vector_rows(self.st(), space, VecRid(0), 1).is_empty();
+        if gone {
+            self.st_mut().spaces.retain(|s| s.id != space);
+        }
+        Ok(gone)
     }
 
     fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError> {

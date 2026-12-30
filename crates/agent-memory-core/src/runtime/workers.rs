@@ -12,7 +12,7 @@
 //! Embedding is done by the pipeline threads but gated to `embedding.background_threads` at a
 //! time ([`Gate`]), so a pool of several workers cannot starve the foreground query embedder.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
@@ -78,9 +78,28 @@ struct State {
     running: HashSet<AgentId>,
     /// Notified while running: run again.
     again: HashSet<AgentId>,
+    /// Agents that need a round at a certain time, whoever asks for one before.
+    later: HashMap<AgentId, Instant>,
     /// Agents met since the start (lease reclaim done).
     seen: HashSet<AgentId>,
     stop: bool,
+}
+
+impl State {
+    /// Queues the agents whose time has come; returns how long it is until the next one's.
+    fn queue_due(&mut self) -> Option<Duration> {
+        let now = Instant::now();
+        let due: Vec<AgentId> = self.later.iter().filter(|(_, at)| **at <= now).map(|(a, _)| a.clone()).collect();
+        for a in &due {
+            self.later.remove(a);
+            if self.running.contains(a) {
+                self.again.insert(a.clone());
+            } else if self.queued.insert(a.clone()) {
+                self.order.push_back(a.clone());
+            }
+        }
+        self.later.values().min().map(|at| at.saturating_duration_since(now))
+    }
 }
 
 struct Shared {
@@ -243,6 +262,7 @@ impl PipelinePool {
             st.stop = true;
             st.order.clear();
             st.queued.clear();
+            st.later.clear();
         }
         self.shared.cv.notify_all();
     }
@@ -254,6 +274,9 @@ impl Drop for PipelinePool {
     }
 }
 
+/// When a move to one space goes on after a fault, if no round comes before.
+const RETRY: Duration = Duration::from_secs(60);
+
 fn worker(sh: Arc<Shared>, on_error: ErrorHook) {
     loop {
         let agent = {
@@ -262,31 +285,46 @@ fn worker(sh: Arc<Shared>, on_error: ErrorHook) {
                 if st.stop {
                     return;
                 }
+                let rest = st.queue_due();
                 if let Some(a) = st.order.pop_front() {
                     st.queued.remove(&a);
                     st.running.insert(a.clone());
+                    if rest.is_some() {
+                        // This round may be long: another worker watches the time.
+                        sh.cv.notify_one();
+                    }
                     break a;
                 }
-                st = sh.cv.wait(st).unwrap_or_else(|e| e.into_inner());
+                st = match rest {
+                    Some(rest) => sh.cv.wait_timeout(st, rest).unwrap_or_else(|e| e.into_inner()).0,
+                    None => sh.cv.wait(st).unwrap_or_else(|e| e.into_inner()),
+                };
             }
         };
-        let r = crate::pipeline::worker_round(&sh.engine, &agent);
+        let ran = crate::pipeline::worker_round(&sh.engine, &agent);
+        // Apart from the jobs, so that a fault in it holds up none of them.
+        let moved = match ran {
+            Ok(_) => crate::pipeline::spaces::turn(&sh.engine, &agent),
+            Err(_) => Ok(None),
+        };
         sh.rounds.fetch_add(1, Ordering::SeqCst);
-        let more = match &r {
-            Ok(n) => *n > 0,
-            Err(e) => {
-                sh.failing.store(true, Ordering::SeqCst);
-                on_error(&agent, e);
-                false
-            }
-        };
-        if r.is_ok() {
-            sh.failing.store(false, Ordering::SeqCst);
+        let fault = ran.as_ref().err().or(moved.as_ref().err());
+        sh.failing.store(fault.is_some(), Ordering::SeqCst);
+        if let Some(e) = fault {
+            on_error(&agent, e);
         }
+        let more = ran.is_ok_and(|n| n > 0);
+        let next = moved.unwrap_or_else(|_| Some(Instant::now() + RETRY));
         let mut st = sh.state.lock().unwrap_or_else(|e| e.into_inner());
         st.running.remove(&agent);
         let again = st.again.remove(&agent);
-        if (more || again) && !st.stop && st.queued.insert(agent.clone()) {
+        if st.stop {
+            continue;
+        }
+        if let Some(at) = next {
+            st.later.insert(agent.clone(), at);
+        }
+        if (more || again) && st.queued.insert(agent.clone()) {
             st.order.push_back(agent);
             sh.cv.notify_one();
         }
@@ -346,6 +384,23 @@ fn release(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_rests_gets_a_turn_on_a_busy_server_too() {
+        let (now, soon) = (Instant::now(), Duration::from_secs(60));
+        let name = |a: &str| a.to_string();
+        let mut st = State {
+            order: [name("busy")].into(),
+            queued: [name("busy")].into(),
+            running: [name("runs")].into(),
+            later: [(name("due"), now), (name("runs"), now), (name("rests"), now + soon)].into(),
+            ..State::default()
+        };
+        let rest = st.queue_due().unwrap();
+        assert!(rest <= soon && rest > soon / 2, "{rest:?}");
+        assert_eq!(st.order, [name("busy"), name("due")]);
+        assert!(st.again.contains("runs") && st.later.len() == 1);
+    }
 
     #[test]
     fn the_gate_bounds_concurrent_sections() {

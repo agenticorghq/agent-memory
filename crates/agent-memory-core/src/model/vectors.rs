@@ -54,6 +54,13 @@ pub struct EmbeddingSpace {
     pub created_at: Millis,
 }
 
+impl EmbeddingSpace {
+    /// Whether it is in use and holds the vectors of whole memories, not of what they say in passing.
+    pub fn is_main(&self) -> bool {
+        self.state == SpaceState::Active && !self.name.ends_with(ASIDE_SUFFIX)
+    }
+}
+
 /// A vector to store with its centred code (computed by the core, so both backends hold the same
 /// bits).
 #[derive(Debug, Clone, PartialEq)]

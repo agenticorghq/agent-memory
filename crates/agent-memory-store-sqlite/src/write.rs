@@ -483,37 +483,12 @@ impl WriteTxn for SqliteWriteTxn {
         crate::spaces::put_space(self.c(), s)
     }
 
+    fn drop_space(&mut self, space: SpaceId, max: u32) -> Result<bool, StoreError> {
+        crate::spaces::drop_space(self.c(), space, max)
+    }
+
     fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError> {
-        let known: Option<i64> = self
-            .c()
-            .query_row("SELECT id FROM embedding_spaces WHERE id = ?", [space], |r| r.get(0))
-            .optional()
-            .map_err(|e| err("put_vectors", e))?;
-        if known.is_none() {
-            return Err(StoreError::new(StoreErrorKind::NotFound, "unknown embedding space"));
-        }
-        let mut out = Vec::with_capacity(rows.len());
-        for r in rows {
-            let m = r.memory.0 as i64;
-            self.exec(
-                "put_vectors",
-                "DELETE FROM memory_vectors WHERE space_id = ? AND memory_rid = ?",
-                params![space, m],
-            )?;
-            let rid: i64 = self
-                .c()
-                .prepare_cached("INSERT INTO memory_vectors(space_id, memory_rid, vec) VALUES (?, ?, ?) RETURNING rid")
-                .and_then(|mut st| st.query_row(params![space, m, f32_bytes(&r.vec)], |x| x.get(0)))
-                .map_err(|e| err("put_vectors", e))?;
-            self.exec(
-                "put_vectors codes",
-                "INSERT INTO memory_codes(space_id, rid, code, flags)
-                 SELECT ?, ?, ?, tier | (status << 2) | ((valid_to IS NOT NULL) << 5) FROM memories WHERE rid = ?",
-                params![space, rid, r.code, m],
-            )?;
-            out.push(VecRid(rid as u64));
-        }
-        Ok(out)
+        crate::spaces::put_vectors(self.c(), space, rows)
     }
 
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError> {
