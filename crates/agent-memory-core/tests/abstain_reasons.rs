@@ -349,17 +349,19 @@ fn a_forgotten_person_reads_like_one_never_known() {
             "vault code",
             "person",
         ] {
-            for k in [None, Some(60)] {
+            let today = || Some(agent_memory_core::proto::time::ms_timestamp(1_760_000_000_000));
+            for (k, as_of) in [(None, None), (Some(60), None), (None, today())] {
                 let ask = |bank: &Bank| {
                     let query = Some(query.into());
                     let out = bank.output(RecallInput {
                         query,
                         k,
+                        as_of,
                         ..Default::default()
                     });
                     (out.unmatched_terms, out.answer_status, out.text)
                 };
-                assert_eq!(ask(&bank), ask(&never), "{way}: {query} {k:?}");
+                assert_eq!(ask(&bank), ask(&never), "{way}: {query} {k:?} {as_of:?}");
             }
         }
     }

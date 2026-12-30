@@ -1207,7 +1207,7 @@ MEMORY>>>
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text. A word that only
   memories of a forgotten person have is named like one that was never heard: a missing line would tell that there
-  was something (AM-ADR-168).
+  was something (AM-ADR-169).
   Under the fence, the last line of a `recall` with a query says what its memories are worth (round 58,
   AM-ADR-143). It starts with one of these; the words after them are advice to the reader and may change:
 
