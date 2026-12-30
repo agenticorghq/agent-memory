@@ -18,6 +18,9 @@ use crate::identity::ServerIdentity;
 use crate::layout::{Layout, Settings};
 use crate::listener::{self, Listener};
 use crate::pipeline::Background;
+use crate::runtime_models;
+#[cfg(feature = "embed")]
+pub(crate) use crate::runtime_models::{limit_curator_threads, load_embedder};
 
 /// How long a stop waits for background work, such as a model that is thinking.
 const WORKERS_GRACE: Duration = Duration::from_secs(2);
@@ -156,178 +159,6 @@ fn seed_memory_credentials(backend: &dyn Backend, layout: &Layout) -> Result<(),
     Ok(())
 }
 
-#[cfg(feature = "embed")]
-fn embed_config(file: &crate::config_file::FileConfig, model_dir: Option<PathBuf>) -> agent_memory_embed::EmbedConfig {
-    let mut cfg = agent_memory_embed::EmbedConfig {
-        model_dir,
-        ..Default::default()
-    };
-    if let Some(n) = file.int("embedding.query_threads") {
-        cfg.query_threads = n.max(1) as usize;
-    }
-    if let Some(n) = file.int("embedding.background_threads") {
-        cfg.background_threads = n.max(1) as usize;
-    }
-    cfg.quant = weight_quant(file, "embedding.quant", agent_memory_embed::WeightQuant::default());
-    cfg
-}
-
-/// How a model's weights are held; `AGENT_MEMORY_WEIGHT_QUANT` wins for every model, for A/B runs.
-#[cfg(feature = "embed")]
-fn weight_quant(
-    file: &crate::config_file::FileConfig,
-    key: &str,
-    default: agent_memory_embed::WeightQuant,
-) -> agent_memory_embed::WeightQuant {
-    file.str(key)
-        .and_then(agent_memory_embed::WeightQuant::parse)
-        .unwrap_or(default)
-        .or_env()
-}
-
-/// Adds the deep verifier in `dir`, which shares the files of the embedder. Recall answers without it too, so a server
-/// whose embedder is damaged starts all the same. A directory that holds no such verifier is a mistake in the settings.
-#[cfg(feature = "embed")]
-fn with_deep_verifier(
-    verifier: agent_memory_embed::managed_verifier::ManagedVerifier,
-    cfg: &ServeConfig,
-    cache: &agent_memory_embed::cache::ModelCache,
-    dir: PathBuf,
-    threads: usize,
-    idle: std::time::Duration,
-) -> Result<agent_memory_embed::managed_verifier::ManagedVerifier, String> {
-    use agent_memory_embed::managed_verifier::ManagedVerifier;
-    let shown = dir.display().to_string();
-    agent_memory_embed::deep::DeepVerifier::check_dir(&dir).map_err(|e| format!("loading the deep verifier from {shown}: {e}"))?;
-    let of_embedder = || cache.dir_for(&agent_memory_embed::GRANITE_R2);
-    let embedder = cfg.model_dir.clone().unwrap_or_else(of_embedder);
-    let quant = weight_quant(&cfg.file, "embedding.quant", agent_memory_embed::WeightQuant::default());
-    match ManagedVerifier::open_deep(dir, embedder, threads, quant, idle) {
-        Ok(deep) => {
-            eprintln!("agent-memoryd: Recall has the best memories read again by {shown}");
-            Ok(verifier.with_second(deep))
-        }
-        Err(e) => {
-            eprintln!("agent-memoryd: Recall goes on without the deep verifier from {shown}: {e}");
-            Ok(verifier)
-        }
-    }
-}
-
-#[cfg(feature = "embed")]
-pub(crate) fn load_embedder(dir: &std::path::Path) -> Result<Arc<dyn agent_memory_core::ports::Embedder>, String> {
-    let cfg = agent_memory_embed::EmbedConfig {
-        model_dir: Some(dir.to_path_buf()),
-        ..Default::default()
-    };
-    let e = agent_memory_embed::GraniteEmbedder::load(&cfg).map_err(|e| format!("loading the model: {e}"))?;
-    Ok(Arc::new(e))
-}
-
-/// An idle limit in minutes from `env`, else from the file's `key`. Zero keeps the model in memory.
-#[cfg(feature = "embed")]
-fn unload_after(file: &crate::config_file::FileConfig, env: &str, key: &str) -> Result<Option<std::time::Duration>, String> {
-    let minutes = match std::env::var(env) {
-        Ok(raw) if !raw.trim().is_empty() => Some(
-            raw.trim()
-                .parse::<u64>()
-                .map_err(|_| format!("{env} {raw:?}: expected non-negative integer minutes (0 = always loaded)"))?,
-        ),
-        _ => file.int(key).map(|n| n.max(0) as u64),
-    };
-    Ok(minutes.map(|m| std::time::Duration::from_secs(m.saturating_mul(60))))
-}
-
-#[cfg(feature = "embed")]
-fn curator_threads(file: &crate::config_file::FileConfig) -> usize {
-    file.int("curator.threads")
-        .map_or(agent_memory_embed::curator::DEFAULT_THREADS, |n| n as usize)
-}
-
-/// Holds the curator to `[curator] threads`. Call it before the first other thread starts: it sets a variable of
-/// this process, unless the operator did.
-#[cfg(feature = "embed")]
-pub(crate) fn limit_curator_threads(file: &crate::config_file::FileConfig) {
-    let var = agent_memory_embed::curator::CANDLE_THREADS_ENV;
-    if std::env::var_os(var).is_none() {
-        std::env::set_var(var, curator_threads(file).to_string());
-    }
-}
-
-fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_dir: &std::path::Path) -> Result<Engine, String> {
-    let _ = models_dir;
-    let mode = file.str("curator.mode");
-    match mode {
-        Some("off") => Ok(engine),
-        Some("command") => {
-            let argv = file.strs("curator.command").unwrap_or_default();
-            let timeout = std::time::Duration::from_secs(file.int("curator.timeout_s").unwrap_or(60) as u64);
-            let curator = agent_memory_extract::CommandCurator::new(argv, timeout)?;
-            Ok(engine.with_curator(Arc::new(curator)))
-        }
-        Some("local") | None => {
-            #[cfg(feature = "embed")]
-            {
-                let cache = agent_memory_embed::cache::ModelCache::new(models_dir);
-                let cached_curator = cache.preferred_curator_dir();
-                let dir = file
-                    .path("curator.model_dir")
-                    .or_else(|| std::env::var_os(agent_memory_embed::curator::CURATOR_DIR_ENV).map(PathBuf::from))
-                    .or(cached_curator)
-                    .filter(|p| !p.as_os_str().is_empty());
-                if let Some(dir) = dir {
-                    let max_tokens = file
-                        .int("curator.max_tokens")
-                        .map(|n| n as usize)
-                        .unwrap_or(agent_memory_embed::curator::DEFAULT_MAX_NEW_TOKENS);
-                    let threads = curator_threads(file);
-                    let unload_after = unload_after(
-                        file,
-                        agent_memory_embed::managed_curator::CURATOR_UNLOAD_MINUTES_ENV,
-                        "curator.unload_after_minutes",
-                    )?
-                    .unwrap_or(agent_memory_embed::managed_curator::DEFAULT_UNLOAD_AFTER);
-                    let curator = agent_memory_embed::managed_curator::ManagedCurator::open(
-                        dir.clone(),
-                        max_tokens,
-                        threads,
-                        agent_memory_platform::yield_to_others,
-                        unload_after,
-                    )
-                    .map_err(|e| format!("loading local curator from {}: {e}", dir.display()))?;
-                    return Ok(engine.with_curator(Arc::new(curator)));
-                } else if mode == Some("local") {
-                    return Err(
-                        "curator.mode = \"local\" requires curator.model_dir, AGENT_MEMORY_CURATOR_DIR, or `agent-memoryd model install --name curator-0.5b-v3-q8 --from <dir|tar>`"
-                            .into(),
-                    );
-                }
-            }
-            #[cfg(not(feature = "embed"))]
-            if mode == Some("local") {
-                return Err("curator.mode = \"local\" requires the embed feature".into());
-            }
-            Ok(engine)
-        }
-        Some(other) => Err(format!("curator.mode = {other:?}: expected off, local or command")),
-    }
-}
-
-#[cfg(feature = "embed")]
-fn missing_embedder_warning(model: &str) -> String {
-    format!(
-        "agent-memoryd: no embedding model is installed: Recall searches by words only and is much weaker (install {model} or pass --model-dir)"
-    )
-}
-
-#[cfg(feature = "embed")]
-fn missing_verifier_warning() -> String {
-    format!(
-        "agent-memoryd: no verifier is installed: Recall does not check its answers, and outdated facts are not found by meaning (install {})",
-        agent_memory_embed::VERIFIER_V5_MULTILINGUAL.model
-    )
-}
-
 /// Starts a server: lock, backend, engine, listeners. Errors are one line for the operator.
 pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let layout = cfg.layout.clone();
@@ -409,11 +240,22 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
     }
     // P2 C1: `[worker] extractor = "command"` turns extraction jobs on and runs the built-in worker.
-    let worker_plan = crate::extract_worker::plan(&cfg.file)?;
-    engine_cfg.extract_jobs |= worker_plan.is_some();
     let models_dir = layout.root.join("models");
+    let curator_choice = runtime_models::build_curator(&cfg.file, &models_dir)?;
+    let has_curator = matches!(curator_choice, runtime_models::CuratorChoice::Attached(_));
+    let mut worker_plan = crate::extract_worker::plan(&cfg.file)?;
+    if matches!(worker_plan, Some(crate::extract_worker::WorkerPlan::Curator)) && !has_curator {
+        worker_plan = None;
+    }
+    engine_cfg.extract_jobs |= worker_plan.is_some();
     #[allow(unused_mut)]
     let mut engine = Engine::open(engine_cfg, backend.clone(), cfg.clock.clone(), Arc::new(RandomIds::default()));
+    match curator_choice {
+        runtime_models::CuratorChoice::Attached(c) => engine = engine.with_curator(c),
+        #[cfg(feature = "embed")]
+        runtime_models::CuratorChoice::Missing(m) => engine = engine.with_missing_model(m),
+        runtime_models::CuratorChoice::Disabled => {}
+    }
     // C4c: `[workspace] roots` lets `source read` and the built-in worker read `file:` and
     // `repo:` documents under those directories (and nowhere else).
     let workspace: Option<Arc<dyn agent_memory_core::workspace::Workspace>> = match cfg.file.strs("workspace.roots") {
@@ -425,7 +267,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     }
     #[cfg(feature = "embed")]
     let direct_embedder = if let Some(dir) = &cfg.model_dir {
-        let ecfg = embed_config(&cfg.file, Some(dir.clone()));
+        let ecfg = runtime_models::embed_config(&cfg.file, Some(dir.clone()));
         let e = Arc::new(agent_memory_embed::GraniteEmbedder::load(&ecfg).map_err(|e| format!("loading the model: {e}"))?);
         engine = engine.with_embedder(e.clone());
         Some(e)
@@ -435,7 +277,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     #[cfg(feature = "embed")]
     let (models, managed_embedder) = match (&cfg.models, &cfg.model_dir) {
         (Some(mc), None) => {
-            let managed = agent_memory_embed::managed::ManagedEmbedder::new(embed_config(&cfg.file, None));
+            let managed = agent_memory_embed::managed::ManagedEmbedder::new(runtime_models::embed_config(&cfg.file, None));
             engine = engine.with_embedder(managed.clone());
             (
                 Some(crate::model::ModelService::new(
@@ -453,10 +295,10 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         match &models {
             Some(svc) => {
                 if let Some(model) = svc.missing_manual_model() {
-                    eprintln!("{}", missing_embedder_warning(model));
+                    eprintln!("{}", runtime_models::missing_embedder_warning(model));
                 }
             }
-            None => eprintln!("{}", missing_embedder_warning(agent_memory_embed::GRANITE_R2.model)),
+            None => eprintln!("{}", runtime_models::missing_embedder_warning(agent_memory_embed::GRANITE_R2.model)),
         }
     }
     #[cfg(feature = "embed")]
@@ -510,8 +352,9 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         } else {
             DEFAULT_UNLOAD_AFTER
         };
-        let idle = unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?.unwrap_or(default);
-        let quant = weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
+        let idle = runtime_models::unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?
+            .unwrap_or(default);
+        let quant = runtime_models::weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
         let mut verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;
         // Only Recall reads again, so without `verify_on_read` there is nothing for it to do.
@@ -526,14 +369,19 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
             if engine.second_stage().is_some() {
                 eprintln!("agent-memoryd: recall.second_stage_check is on, so the deep verifier is not used");
             } else {
-                verifier = with_deep_verifier(verifier, &cfg, &cache, dir, threads, idle)?;
+                verifier = runtime_models::with_deep_verifier(verifier, &cfg, &cache, dir, threads, idle)?;
             }
         }
         engine = engine.with_verifier(Arc::new(verifier));
     } else {
-        eprintln!("{}", missing_verifier_warning());
+        let message = runtime_models::missing_verifier_message();
+        eprintln!("agent-memoryd: {message}");
+        engine = engine.with_missing_model(agent_memory_core::engine::MissingModel {
+            role: "verifier",
+            degraded: "verifier_unavailable",
+            message,
+        });
     }
-    engine = attach_curator(engine, &cfg.file, &models_dir)?;
     #[cfg(not(feature = "embed"))]
     if cfg.model_dir.is_some() {
         return Err("this build has no embedding model support (feature embed)".into());
@@ -733,66 +581,5 @@ impl Running {
         if r.leases_released > 0 {
             eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
         }
-    }
-}
-
-#[cfg(all(test, feature = "embed"))]
-mod tests {
-    use super::*;
-    use crate::model::{DownloadMode, ModelService, ModelsConfig};
-
-    #[test]
-    fn missing_model_warnings_name_model_and_impact() {
-        let emb = missing_embedder_warning(agent_memory_embed::GRANITE_R2.model);
-        assert!(emb.contains("no embedding model is installed"), "{emb}");
-        assert!(emb.contains("words only"), "{emb}");
-        assert!(emb.contains(agent_memory_embed::GRANITE_R2.model), "{emb}");
-        assert!(emb.contains("--model-dir"), "{emb}");
-
-        let ver = missing_verifier_warning();
-        assert!(ver.contains("no verifier is installed"), "{ver}");
-        assert!(ver.contains("does not check its answers"), "{ver}");
-        assert!(ver.contains(agent_memory_embed::VERIFIER_V5_MULTILINGUAL.model), "{ver}");
-    }
-
-    #[test]
-    fn missing_manual_model_reports_only_manual_mode_when_cache_empty() {
-        let root = std::env::temp_dir().join(format!("am-runtime-model-warn-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-
-        let managed = agent_memory_embed::managed::ManagedEmbedder::new(agent_memory_embed::EmbedConfig::default());
-        let manual = ModelService::new(
-            root.clone(),
-            managed.clone(),
-            ModelsConfig {
-                download: DownloadMode::Manual,
-                ..Default::default()
-            },
-        );
-        assert_eq!(manual.missing_manual_model(), Some(agent_memory_embed::GRANITE_R2.model));
-
-        let auto = ModelService::new(
-            root.clone(),
-            managed,
-            ModelsConfig {
-                download: DownloadMode::Auto,
-                ..Default::default()
-            },
-        );
-        assert_eq!(auto.missing_manual_model(), None);
-
-        let dir = manual.cache().dir_for(&agent_memory_embed::GRANITE_R2);
-        std::fs::create_dir_all(&dir).unwrap();
-        for f in agent_memory_embed::GRANITE_R2.files {
-            let path = dir.join(f.name);
-            if let Some(p) = path.parent() {
-                std::fs::create_dir_all(p).unwrap();
-            }
-            std::fs::File::create(&path).unwrap().set_len(f.size).unwrap();
-        }
-        assert_eq!(manual.missing_manual_model(), None);
-
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
