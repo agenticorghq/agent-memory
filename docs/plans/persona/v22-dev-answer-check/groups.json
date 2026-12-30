@@ -1,208 +1,248 @@
 [
   {
     "group": "preferences",
-    "agent": "tracks voicing logs and shop routines for a pipe-organ restoration workshop",
+    "agent": "assists a split-cane bamboo fly-rod making workshop",
     "memories": [
       {
-        "text": "Henrik Lindqvist prefers voicing wooden gedackt pipes at 65 mm water-column wind pressure before raising them to the church's final pressure.",
+        "text": "Caleb Aldridge prefers curing freshly flamed Tonkin cane culms in a forced-air oven at 175 degrees Celsius for twelve minutes instead of open-torch tempering.",
         "kind": "preference",
         "about": [
-          "Henrik Lindqvist"
+          "Caleb Aldridge"
         ],
         "tags": [
-          "voicing",
-          "wind-pressure"
+          "cane",
+          "tempering"
         ],
         "day": 0
       },
       {
-        "text": "Mireille Dufour always lines slider-chest tables with unbleached sheep leather rather than synthetic felt because felt swells in damp naves.",
+        "text": "Haruka Fujimoto always wraps nickel-silver snake guides with translucent Pearsall Gossamer silk in chestnut brown so the bamboo nodes show through after varnishing.",
         "kind": "preference",
         "about": [
-          "Mireille Dufour"
+          "Haruka Fujimoto"
         ],
         "tags": [
-          "windchests"
+          "wrapping",
+          "silk"
         ],
         "day": 1
       },
       {
-        "text": "Tomasz Kowalczyk casts spotted-metal sheets on fustian cloth stretched over a granite bench; he refuses linen backing because it scorches faster.",
+        "text": "Gideon Novak insists on hand-turning Portuguese flor-grade cork rings on the headstock lathe using 320-grit linen cloth strips rather than foam sanding blocks.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Gideon Novak"
+        ],
         "tags": [
-          "casting",
-          "pipe-metal"
+          "cork",
+          "grips"
         ],
         "day": 2
       },
       {
-        "text": "Nadia Okafor insists on quarter-sawn Sitka spruce for long horizontal trackers—anything flat-sawn warps over a winter heating cycle.",
+        "text": "Paloma Reyes glues six-strip hexagonal blanks with resorcinol-formaldehyde resin mixed strictly 4:1 by weight on a digital gram scale.",
         "kind": "preference",
         "about": [
-          "Nadia Okafor"
+          "Paloma Reyes"
         ],
-        "tags": [],
+        "tags": [
+          "glue",
+          "blanks"
+        ],
         "day": 3
       },
       {
-        "text": "The workshop's main blowing room holds a 1928 Laukhuff centrifugal blower rated at 22 cubic metres per minute.",
+        "text": "The cast-iron Garrison planing forms on the north bench are 152 cm long and calibrated with dial indicators every 12.7 cm.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "equipment"
+          "planing",
+          "tools"
         ],
         "day": 4
       },
       {
-        "text": "Henrik refuses to nick flue-pipe languids on historic Baroque ranks unless the cathedral consultant signs off in writing.",
+        "text": "Caleb never uses synthetic epoxy for ferrule seating; he warms pine-rosin ferrule cement over an alcohol lamp so joints can be re-pulled cleanly.",
         "kind": "preference",
         "about": [
-          "Henrik"
+          "Caleb"
         ],
-        "tags": [],
+        "tags": [
+          "ferrules",
+          "adhesive"
+        ],
         "day": 5
       },
       {
-        "text": "Mireille wants every windchest pallet spring wound from phosphor bronze wire instead of brass, even on small choir positives.",
+        "text": "Haruka dips finished rod sections vertically into a heated tung-oil spar varnish tube at 2 mm per second to avoid surface bubbles.",
         "kind": "preference",
         "about": [
-          "Mireille"
+          "Haruka"
         ],
         "tags": [
-          "windchests",
-          "hardware"
+          "varnish",
+          "finishing"
         ],
         "day": 6
       },
       {
-        "text": "We measured the St. Clara gallery floor beams last Tuesday; the structural engineer has not yet sent back the maximum load figure for the new pedal tower.",
+        "text": "The Montana outfitter requested four 7-foot-6 three-weight trout rods for autumn, but their buyer has not yet decided between blued or bright nickel-silver ferrules.",
         "kind": "observation",
         "about": [],
         "tags": [
-          "st-clara"
+          "commission",
+          "ferrules"
         ],
         "day": 7
       },
       {
-        "text": "2027-03-09: Henrik stopped pre-voicing wooden gedackt pipes at 65 mm water column after two oak ranks split at the mouth; he now starts them at 50 mm and steps up slowly.",
+        "text": "2027-03-10: Caleb switched from forced-air oven curing at 175 degrees Celsius to a gentler 160-degree fifteen-minute bake after two brittle tip sections snapped during load testing.",
         "kind": "fact",
         "about": [
-          "Henrik"
+          "Caleb"
         ],
         "tags": [
-          "voicing"
-        ],
-        "day": 8
-      },
-      {
-        "text": "Tomasz likes to keep the casting-pot thermostat calibrated with a handheld K-type probe every Monday morning before lighting the burners.",
-        "kind": "preference",
-        "about": [],
-        "tags": [
-          "casting"
+          "cane",
+          "tempering"
         ],
         "day": 9
       },
       {
-        "text": "Nadia asked whether the parish wants ivory-substitute bone or ebony naturals on the St. Clara manual keyboards; the vestry deferred that choice to their April meeting.",
-        "kind": "event",
+        "text": "Gideon prefers fitting burled boxelder wood reel-seat spacers stabilized in vacuum-cured cactus juice rather than raw oiled walnut.",
+        "kind": "preference",
         "about": [
-          "Nadia"
+          "Gideon"
         ],
-        "tags": [],
+        "tags": [
+          "reel-seat",
+          "wood"
+        ],
         "day": 10
       },
       {
-        "text": "When soldering zinc bass pipes, Tomasz uses tallow flux rather than rosin paste because rosin leaves dark streaks along the seam.",
-        "kind": "preference",
+        "text": "Paloma asked Caleb whether the new shipment of 60 mm diameter Guangdong culms should be split into eight strips for quad rods or standard six-strip hex tapers; he has not measured their wall thickness yet.",
+        "kind": "event",
         "about": [
-          "Tomasz"
+          "Paloma",
+          "Caleb"
         ],
-        "tags": [],
+        "tags": [
+          "cane",
+          "taper"
+        ],
         "day": 11
       },
       {
-        "text": "Mireille prefers to glue bellows gussets in the late afternoon when the shop humidity settles below 50 percent.",
+        "text": "Haruka prefers honing her Stanley 9-1/2 block plane irons on a 8,000-grit Japanese waterstone before final taper passes.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Haruka"
+        ],
         "tags": [
-          "bellows"
+          "planing",
+          "sharpening"
         ],
         "day": 12
       },
       {
-        "text": "Our voicing machine sits in the north bay with 61 notes and four interchangeable toe-boards for 8-foot and 4-foot stops.",
+        "text": "The overhead dehumidifier keeps the cane storage loft at 42 percent relative humidity year-round.",
         "kind": "fact",
         "about": [],
-        "tags": [],
+        "tags": [
+          "storage",
+          "humidity"
+        ],
         "day": 13
       },
       {
-        "text": "Nadia prefers hand-planing rollerboard arms out of seasoned European oak rather than routing them on the CNC.",
+        "text": "Paloma refuses to bind glued blanks with cotton butcher twine—she runs a weighted Binder cord of 0.8 mm braided polyester at 6 kg tension.",
         "kind": "preference",
         "about": [
-          "Nadia"
+          "Paloma"
         ],
         "tags": [
-          "woodwork"
+          "binding",
+          "blanks"
         ],
         "day": 14
       },
       {
-        "text": "2027-03-16: Mireille switched away from unbleached sheep leather on slider-chest tables after a dry-heated sanctuary shrank the seals; she now uses twin-ring telescoping sleeves.",
+        "text": "2027-03-16: Haruka stopped wrapping snake guides in translucent Pearsall Gossamer chestnut silk because the spool stock ran out, and now uses YLI 100-weight olive silk thread.",
         "kind": "fact",
         "about": [
-          "Mireille"
+          "Haruka"
         ],
         "tags": [
-          "windchests"
+          "wrapping",
+          "silk"
         ],
         "day": 15
       },
       {
-        "text": "Henrik never allows reed tongues to be burnished with steel wool—only a curved agate burnisher on a boxwood block.",
+        "text": "Gideon prefers hand-inscribing rod serial numbers and owner initials in India ink with a Hunt 102 crow-quill nib instead of using decal transfers.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Gideon"
+        ],
         "tags": [
-          "reeds",
-          "tools"
+          "inscription",
+          "finishing"
         ],
         "day": 16
       },
       {
-        "text": "The parish organist at St. Clara sent a note praising the warmth of the principal chorus, though she did not mention which temperament she wants for the final tuning.",
+        "text": "Three sample agate stripping guides arrived from the German lapidary in moss green, amber, and carnelian; Haruka has not yet chosen which colour suits the demo five-weight.",
         "kind": "observation",
-        "about": [],
+        "about": [
+          "Haruka"
+        ],
         "tags": [
-          "st-clara",
-          "tuning"
+          "guides",
+          "agate"
         ],
         "day": 17
       },
       {
-        "text": "Nadia keeps a separate set of brass-ferruled chisels solely for ivory-nut and ebony stop-knob inlays; nobody else may borrow them for rough mortising.",
+        "text": "Caleb always staggers bamboo culm nodes in a 3-3 spiral pattern across the six splines so no two nodes sit opposite each other on a stress plane.",
         "kind": "preference",
-        "about": [],
-        "tags": [],
+        "about": [
+          "Caleb"
+        ],
+        "tags": [
+          "cane",
+          "nodes"
+        ],
         "day": 18
       },
       {
-        "text": "We received three sample tin ingots from the Rotterdam smelter yesterday; Tomasz has not run a test pour yet to judge their cooling grain.",
-        "kind": "event",
+        "text": "Paloma noted that the exhaust hood fan over the resorcinol mixing bench needs a replacement capacitor, though nobody has confirmed the microfarad rating on the motor plate yet.",
+        "kind": "observation",
         "about": [
-          "Tomasz"
+          "Paloma"
         ],
         "tags": [
-          "pipe-metal"
+          "ventilation",
+          "maintenance"
         ],
         "day": 19
+      },
+      {
+        "text": "Gideon packs every finished rod into a sewn heavy-canvas sock inside a brushed aluminium tube with a knurled brass cap.",
+        "kind": "preference",
+        "about": [
+          "Gideon"
+        ],
+        "tags": [
+          "packaging",
+          "tubes"
+        ],
+        "day": 20
       }
     ],
     "messages": [],
     "searches": [
       {
-        "query": "What cloth backing does Tomasz use on the granite bench when casting spotted metal?",
+        "query": "How does Gideon prefer to shape Portuguese cork rings for rod grips?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -212,7 +252,7 @@
         "near": null
       },
       {
-        "query": "Nadia tracker wood species",
+        "query": "Paloma blank glue resin ratio",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -222,7 +262,7 @@
         "near": null
       },
       {
-        "query": "What is the airflow rating of the 1928 Laukhuff blower in the blowing room?",
+        "query": "How long are the Garrison planing forms on the north bench?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -232,7 +272,7 @@
         "near": null
       },
       {
-        "query": "Under what condition will Henrik nick languids on a Baroque flue rank?",
+        "query": "What adhesive does Caleb use to seat nickel-silver ferrules?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -242,7 +282,7 @@
         "near": null
       },
       {
-        "query": "Which wire alloy does Mireille insist on for pallet springs?",
+        "query": "How fast does Haruka dip rod sections into the spar varnish tube?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -252,8 +292,18 @@
         "near": null
       },
       {
-        "query": "Tomasz zinc pipe soldering flux",
+        "query": "Gideon reel-seat spacer wood",
         "style": "keywords",
+        "sort": "known",
+        "answer": [
+          9
+        ],
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What grit waterstone does Haruka use to hone her block plane irons?",
+        "style": "question",
         "sort": "known",
         "answer": [
           11
@@ -262,27 +312,17 @@
         "near": null
       },
       {
-        "query": "When during the day does Mireille like to glue bellows gussets?",
+        "query": "How does Gideon write serial numbers and initials on finished rods?",
         "style": "question",
         "sort": "known",
         "answer": [
-          12
+          15
         ],
         "outdated": null,
         "near": null
       },
       {
-        "query": "What tool does Henrik require for burnishing reed tongues?",
-        "style": "question",
-        "sort": "known",
-        "answer": [
-          16
-        ],
-        "outdated": null,
-        "near": null
-      },
-      {
-        "query": "What wind pressure does Henrik start with when pre-voicing wooden gedackt pipes?",
+        "query": "At what temperature and duration does Caleb currently cure Tonkin cane culms?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -292,17 +332,17 @@
         "near": null
       },
       {
-        "query": "How does Mireille seal slider-chest tables now?",
+        "query": "Which silk thread does Haruka now use to wrap nickel-silver snake guides?",
         "style": "question",
         "sort": "changed",
         "answer": [
-          15
+          14
         ],
         "outdated": 1,
         "near": null
       },
       {
-        "query": "What wood stain finish does Henrik prefer on oak organ casework?",
+        "query": "What brand of calipers does Caleb prefer for measuring spline apex angles?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -310,55 +350,15 @@
         "near": 5
       },
       {
-        "query": "Which brand of digital tuning app does Mireille like to use during church visits?",
+        "query": "What magnifier lamp does Haruka prefer over her guide-wrapping cradle?",
         "style": "question",
         "sort": "near",
         "answer": [],
         "outdated": null,
-        "near": 6
+        "near": 11
       },
       {
-        "query": "Does Tomasz prefer vertical or horizontal pipe-rack transport crates?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 9
-      },
-      {
-        "query": "What lighting temperature does Nadia want over her joinery bench?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 14
-      },
-      {
-        "query": "What maximum floor load did the structural engineer approve for the St. Clara pedal tower?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 7
-      },
-      {
-        "query": "Did St. Clara choose bone or ebony naturals for the manual keyboards?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 10
-      },
-      {
-        "query": "Which musical temperament does the St. Clara organist want for the final tuning?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 17
-      },
-      {
-        "query": "How did the Rotterdam sample tin ingots perform in Tomasz's test pour?",
+        "query": "What wood lathe chuck size does Gideon prefer for turning brass butt caps?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -366,15 +366,55 @@
         "near": 19
       },
       {
-        "query": "Nadia CNC router bit preference",
+        "query": "Which work apron fabric does Paloma prefer when mixing resorcinol?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 13
+      },
+      {
+        "query": "Does the Montana outfitter want blued or bright nickel-silver ferrules on their four trout rods?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 7
+      },
+      {
+        "query": "Did Caleb decide to split the new Guangdong culms into quad or six-strip hex tapers?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 10
+      },
+      {
+        "query": "Which agate stripping guide colour did Haruka pick for the demo five-weight rod?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 16
+      },
+      {
+        "query": "What microfarad capacitor rating does the resorcinol exhaust hood fan require?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 18
+      },
+      {
+        "query": "Caleb bamboo culm splitting knife brand",
         "style": "keywords",
         "sort": "near",
         "answer": [],
         "outdated": null,
-        "near": 14
+        "near": 17
       },
       {
-        "query": "Which shipping carrier does the workshop hire for overseas organ exports?",
+        "query": "What annual insurance premium does the workshop pay for its vintage lathe equipment?",
         "style": "question",
         "sort": "nothing",
         "answer": [],
@@ -385,207 +425,248 @@
   },
   {
     "group": "preferences",
-    "agent": "keeps curation notes for an alpine botanical seed-vault",
+    "agent": "assists a letterpress wood-type and cylinder-press printshop",
     "memories": [
       {
-        "text": "Sora Takahashi prefers equilibrating high-elevation gentian seeds at 15 percent relative humidity for three weeks before sealing them in foil.",
+        "text": "Bramwell Osei prefers printing broadside posters on dampened 300 gsm Somerset cotton rag damped overnight between blotters rather than dry calendered stock.",
         "kind": "preference",
         "about": [
-          "Sora Takahashi"
+          "Bramwell Osei"
         ],
         "tags": [
-          "drying",
-          "gentians"
+          "paper",
+          "broadside"
         ],
         "day": 0
       },
       {
-        "text": "Lukas Novak always runs cold-stratification trials on dark agar plates rather than damp filter paper because paper dries out unevenly near the incubator fan.",
+        "text": "Dagmar Kolar insists on setting poetry chapbooks in 12-point Caslon metal foundry type spaced with brass 1-point hair spaces between caps.",
         "kind": "preference",
         "about": [
-          "Lukas Novak"
+          "Dagmar Kolar"
         ],
         "tags": [
-          "germination"
+          "typesetting",
+          "metal-type"
         ],
         "day": 1
       },
       {
-        "text": "Priya Subramanian collects alpine saxifrage capsules only in unbleached cotton drawstring bags; plastic zip pouches trap condensation on the descent.",
+        "text": "Ibrahim Darwish cleans inked end-grain maple wood type exclusively with mineral spirits on lint-free cotton rags—never water, which raises the grain.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Ibrahim Darwish"
+        ],
         "tags": [
-          "fieldwork",
-          "containers"
+          "wood-type",
+          "cleaning"
         ],
         "day": 2
       },
       {
-        "text": "Camila Reyes insists on pressing two herbarium voucher sheets per accession—one for the vault archive and one for the cantonal university.",
+        "text": "Tessa Lindeman mixes Pantone spot colours on a honed Carrara marble ink slab using flexible steel palette knives instead of glass plates.",
         "kind": "preference",
         "about": [
-          "Camila Reyes"
+          "Tessa Lindeman"
         ],
-        "tags": [],
+        "tags": [
+          "ink",
+          "mixing"
+        ],
         "day": 3
       },
       {
-        "text": "Freezer Bay B holds 14,200 accessions at minus 20 degrees Celsius and runs on a dual-compressor cascade loop.",
+        "text": "The Vandercook SP-15 cylinder proof press takes a maximum sheet size of 37 by 50 cm and runs on a single-phase 230-volt motor.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "freezers"
+          "press",
+          "vandercook"
         ],
         "day": 4
       },
       {
-        "text": "Sora refuses to split any wild seed lot with fewer than 400 viable seeds for external exchange requests; those stay strictly in the base collection.",
+        "text": "Bramwell locks every poster form into the chase using Challenge hi-speed steel quoins rather than wooden wedges so impression stays square.",
         "kind": "preference",
         "about": [
-          "Sora"
+          "Bramwell"
         ],
         "tags": [
-          "exchange"
+          "lockup",
+          "quoins"
         ],
         "day": 5
       },
       {
-        "text": "We asked the forestry office whether Priya's autumn transect above Lake Oeschinen needs a new permit; no reply has arrived yet.",
-        "kind": "event",
+        "text": "Dagmar always packs the cylinder tympan with four sheets of oiled manila paper and two sheets of hard pressboard for crisp kiss impression.",
+        "kind": "preference",
         "about": [
-          "Priya"
+          "Dagmar"
         ],
         "tags": [
-          "permits"
+          "tympan",
+          "makeready"
         ],
         "day": 6
       },
       {
-        "text": "Lukas prefers scoring radicle emergence at 2 mm length under a 10x stereomicroscope instead of counting by naked eye.",
-        "kind": "preference",
+        "text": "The civic opera theatre asked for 250 two-colour season playbills, but their artistic director has not yet approved whether the accent colour will be vermilion or Prussian blue.",
+        "kind": "observation",
         "about": [],
-        "tags": [],
+        "tags": [
+          "commission",
+          "ink"
+        ],
         "day": 7
       },
       {
-        "text": "2027-03-10: Sora stopped using three-week drying at 15 percent RH for gentian seeds after viability dropped on thin-coated lots; she now dries them at 20 percent RH for ten days.",
+        "text": "2027-03-10: Bramwell switched from dampened 300 gsm Somerset cotton rag to dry 250 gsm Crane Lettra Pearl White for broadsides because overnight damping slowed two-colour registration.",
         "kind": "fact",
         "about": [
-          "Sora"
+          "Bramwell"
         ],
         "tags": [
-          "drying"
+          "paper",
+          "broadside"
         ],
         "day": 9
       },
       {
-        "text": "Camila writes every accession label with pigment archival ink on spunbonded polyethylene tags; thermal-printed labels fade inside liquid-nitrogen vapor.",
+        "text": "Ibrahim prefers storing freshly pulled poster proofs flat on the slotted birch drying racks for 48 hours before trimming on the guillotine.",
         "kind": "preference",
         "about": [
-          "Camila"
+          "Ibrahim"
         ],
         "tags": [
-          "labelling"
+          "drying",
+          "finishing"
         ],
         "day": 10
       },
       {
-        "text": "Priya likes to depart the base hut before 05:30 on ridge-collecting days so she reaches scree slopes before afternoon thunderstorms roll in.",
-        "kind": "preference",
+        "text": "Tessa asked Ibrahim whether the spare pair of nitrile form rollers should be sent to the re-covering shop in Lyon or Sheffield; he is waiting on shipping quotes from both.",
+        "kind": "event",
         "about": [
-          "Priya"
+          "Tessa",
+          "Ibrahim"
         ],
-        "tags": [],
+        "tags": [
+          "rollers",
+          "maintenance"
+        ],
         "day": 11
       },
       {
-        "text": "The new X-ray seed scanner arrived in shipping crate 4, but the radiation-safety officer has not scheduled its acceptance calibration yet.",
-        "kind": "observation",
-        "about": [],
+        "text": "Dagmar prefers checking roller height before every run with a machined brass type-high gauge rather than eyeballing the ink stripe width.",
+        "kind": "preference",
+        "about": [
+          "Dagmar"
+        ],
         "tags": [
-          "equipment"
+          "rollers",
+          "calibration"
         ],
         "day": 12
       },
       {
-        "text": "Lukas avoids gibberellic acid pre-treatments on Primula lots unless a control batch fails to break dormancy after 28 days.",
-        "kind": "preference",
+        "text": "The California job-case cabinet along the east wall holds 44 drawers of metal type ranging from 6-point to 36-point.",
+        "kind": "fact",
         "about": [],
         "tags": [
-          "germination"
+          "type-cabinet",
+          "inventory"
         ],
         "day": 13
       },
       {
-        "text": "2027-03-15: Lukas dropped dark agar plates for cold-stratification trials and switched to quartz-sand Petri dishes because agar encouraged fungal mats on woolly achenes.",
-        "kind": "fact",
+        "text": "Tessa never adds cobalt drier to oil-based rubber inks on uncoated cotton stock; she mixes in 2 percent magnesium carbonate when a tint runs too tacky.",
+        "kind": "preference",
         "about": [
-          "Lukas"
+          "Tessa"
         ],
         "tags": [
-          "germination"
+          "ink",
+          "additives"
         ],
         "day": 14
       },
       {
-        "text": "The drying room dehumidifier uses lithium-chloride desiccant rotors regenerated every six hours.",
+        "text": "2027-03-16: Dagmar stopped setting poetry chapbooks in 12-point Caslon metal foundry type after the lowercase 'e' sort wore down, and now sets them in 11-point Bembo.",
         "kind": "fact",
-        "about": [],
-        "tags": [],
+        "about": [
+          "Dagmar"
+        ],
+        "tags": [
+          "typesetting",
+          "metal-type"
+        ],
         "day": 15
       },
       {
-        "text": "Camila prefers sorting incoming herbarium folders by watershed elevation band before alphabetizing by genus.",
+        "text": "Ibrahim insists on oiling the press bed rails and rack gears with SAE 30 non-detergent oil every Friday afternoon before covering the cylinder.",
         "kind": "preference",
-        "about": [],
-        "tags": [],
+        "about": [
+          "Ibrahim"
+        ],
+        "tags": [
+          "maintenance",
+          "lubrication"
+        ],
         "day": 16
       },
       {
-        "text": "Sora mentioned that the cryo-tank liquid nitrogen supply contract expires in June, though she has not decided whether to stay with AlpineGas or switch suppliers.",
+        "text": "Four sample deckle-edge envelope stocks arrived from the Fabriano mill; Tessa has not yet tested which weight feeds cleanly without creasing under the grippers.",
         "kind": "observation",
         "about": [
-          "Sora"
+          "Tessa"
         ],
         "tags": [
-          "cryo"
+          "envelopes",
+          "paper"
         ],
         "day": 17
       },
       {
-        "text": "Priya always logs GPS waypoints in WGS84 decimal degrees with barometric altitude noted alongside the satellite reading.",
+        "text": "Bramwell always sets display headlines in 12-line gothic condensed wood type when designing gig posters for local venues.",
         "kind": "preference",
         "about": [
-          "Priya"
+          "Bramwell"
         ],
         "tags": [
-          "fieldwork"
+          "wood-type",
+          "posters"
         ],
         "day": 18
       },
       {
-        "text": "Lukas left a note asking which incubator shelf should host the 2027 Pyrenean saxifrage trial once Chamber 3 finishes its defrost cycle.",
+        "text": "Dagmar flagged that the foot pedal spring on the Challenge paper cutter feels weak, though the machinist has not yet measured the wire gauge needed for a replacement coil.",
         "kind": "observation",
         "about": [
-          "Lukas"
+          "Dagmar"
         ],
-        "tags": [],
+        "tags": [
+          "cutter",
+          "maintenance"
+        ],
         "day": 19
       },
       {
-        "text": "Camila never trims rootstocks off alpine cushions when pressing vouchers unless the specimen exceeds the 42 cm mounting sheet.",
+        "text": "Tessa keeps every client's Pantone ink recipe card clipped inside a numbered kraft job jacket on the ink-room pegboard.",
         "kind": "preference",
         "about": [
-          "Camila"
+          "Tessa"
         ],
-        "tags": [],
+        "tags": [
+          "ink",
+          "records"
+        ],
         "day": 20
       }
     ],
     "messages": [],
     "searches": [
       {
-        "query": "What kind of bags does Priya use when collecting alpine saxifrage capsules?",
+        "query": "What solvent does Ibrahim use to clean inked maple wood type?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -595,7 +676,7 @@
         "near": null
       },
       {
-        "query": "Camila herbarium voucher sheet count",
+        "query": "Tessa ink mixing slab",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -605,7 +686,7 @@
         "near": null
       },
       {
-        "query": "How many accessions are stored in Freezer Bay B?",
+        "query": "What is the maximum sheet size the Vandercook SP-15 press can print?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -615,7 +696,7 @@
         "near": null
       },
       {
-        "query": "What is Sora's minimum viable seed count before sharing a wild lot externally?",
+        "query": "What kind of quoins does Bramwell use to lock poster forms into the chase?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -625,8 +706,18 @@
         "near": null
       },
       {
-        "query": "How does Camila label accessions destined for liquid-nitrogen vapor?",
+        "query": "How does Dagmar pack the cylinder tympan for kiss impression?",
         "style": "question",
+        "sort": "known",
+        "answer": [
+          6
+        ],
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Ibrahim poster proof drying time",
+        "style": "keywords",
         "sort": "known",
         "answer": [
           9
@@ -635,37 +726,27 @@
         "near": null
       },
       {
-        "query": "Priya ridge collecting departure time",
-        "style": "keywords",
-        "sort": "known",
-        "answer": [
-          10
-        ],
-        "outdated": null,
-        "near": null
-      },
-      {
-        "query": "When will Lukas use gibberellic acid on Primula seed lots?",
+        "query": "How does Dagmar verify roller height before a press run?",
         "style": "question",
         "sort": "known",
         "answer": [
-          12
+          11
         ],
         "outdated": null,
         "near": null
       },
       {
-        "query": "What coordinate format does Priya use for field GPS waypoints?",
+        "query": "What oil does Ibrahim use on the press bed rails every Friday?",
         "style": "question",
         "sort": "known",
         "answer": [
-          17
+          15
         ],
         "outdated": null,
         "near": null
       },
       {
-        "query": "What humidity and duration does Sora currently use to dry gentian seeds?",
+        "query": "Which paper stock does Bramwell currently use for printing broadside posters?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -675,17 +756,17 @@
         "near": null
       },
       {
-        "query": "What substrate does Lukas now use for cold-stratification trials?",
+        "query": "Which metal typeface does Dagmar now set poetry chapbooks in?",
         "style": "question",
         "sort": "changed",
         "answer": [
-          13
+          14
         ],
         "outdated": 1,
         "near": null
       },
       {
-        "query": "What brand of foil heat-sealer does Sora prefer in the packaging bay?",
+        "query": "What brand of pica line gauge does Bramwell prefer to carry in his shop apron?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -693,39 +774,7 @@
         "near": 5
       },
       {
-        "query": "What hiking boots does Priya prefer for wet limestone scree?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 10
-      },
-      {
-        "query": "Which digital camera lens does Camila use to photograph pressed specimens?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 19
-      },
-      {
-        "query": "What day-night light cycle does Lukas prefer in germination Chamber 2?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 7
-      },
-      {
-        "query": "Did the forestry office approve Priya's Lake Oeschinen autumn transect permit?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 6
-      },
-      {
-        "query": "When is the new X-ray seed scanner scheduled for acceptance calibration?",
+        "query": "What composing stick length does Dagmar prefer when setting wide book measures?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -733,7 +782,39 @@
         "near": 11
       },
       {
-        "query": "Will Sora renew the cryo-tank liquid nitrogen contract with AlpineGas in June?",
+        "query": "Which brand of hand brayer does Ibrahim prefer for proofing linocuts?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 15
+      },
+      {
+        "query": "What colour temperature ceiling bulbs does Tessa prefer over the ink slab?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 19
+      },
+      {
+        "query": "Did the civic opera theatre choose vermilion or Prussian blue for their playbills?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 7
+      },
+      {
+        "query": "Is Ibrahim sending the spare nitrile form rollers to Lyon or Sheffield for re-covering?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 10
+      },
+      {
+        "query": "Which Fabriano deckle-edge envelope weight fed cleanly under the press grippers?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -741,7 +822,7 @@
         "near": 16
       },
       {
-        "query": "Which shelf in Chamber 3 will hold the 2027 Pyrenean saxifrage trial?",
+        "query": "What wire gauge is required for the replacement spring on the Challenge paper cutter?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -749,15 +830,15 @@
         "near": 18
       },
       {
-        "query": "Camila mounting paper weight",
+        "query": "Bramwell gig poster wood-type border ornaments",
         "style": "keywords",
         "sort": "near",
         "answer": [],
         "outdated": null,
-        "near": 19
+        "near": 17
       },
       {
-        "query": "How often does the vault run public guided tours for visiting school groups?",
+        "query": "Which recycling hauler collects scrap paper trimmings from the alley bin?",
         "style": "question",
         "sort": "nothing",
         "answer": [],
@@ -806,7 +887,7 @@
         "day": 2
       },
       {
-        "text": "Claire Beaumont grinds ultramarine and yellow ochre pigments on a porphyry slab with a glass muller rather than buying pre-dispersed acrylics.",
+        "text": "Solange Moreau grinds ultramarine and yellow ochre pigments on a porphyry slab with a glass muller rather than buying pre-dispersed acrylics.",
         "kind": "preference",
         "about": [],
         "tags": [
@@ -874,10 +955,10 @@
         "day": 10
       },
       {
-        "text": "Claire asked Matteo whether we should order 120 gsm or 160 gsm Zerkall mould-made sheets for the autumn endpaper edition; he has not answered yet.",
+        "text": "Solange asked Matteo whether we should order 120 gsm or 160 gsm Zerkall mould-made sheets for the autumn endpaper edition; he has not answered yet.",
         "kind": "event",
         "about": [
-          "Claire",
+          "Solange",
           "Matteo"
         ],
         "tags": [
@@ -904,10 +985,10 @@
         "day": 13
       },
       {
-        "text": "Claire prefers brushing potassium-alum mordant onto sheets in two thin cross-coats instead of one heavy pass so the paper does not cockle.",
+        "text": "Solange prefers brushing potassium-alum mordant onto sheets in two thin cross-coats instead of one heavy pass so the paper does not cockle.",
         "kind": "preference",
         "about": [
-          "Claire"
+          "Solange"
         ],
         "tags": [],
         "day": 14
@@ -953,10 +1034,10 @@
         "day": 18
       },
       {
-        "text": "Claire logged a reminder that the skylight blinds over the pigment bench need replacing before summer glare hits, though no fabric shade has been picked.",
+        "text": "Solange logged a reminder that the skylight blinds over the pigment bench need replacing before summer glare hits, though no fabric shade has been picked.",
         "kind": "observation",
         "about": [
-          "Claire"
+          "Solange"
         ],
         "tags": [],
         "day": 19
@@ -984,7 +1065,7 @@
         "near": null
       },
       {
-        "query": "Claire pigment grinding method",
+        "query": "Solange pigment grinding method",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -1098,7 +1179,7 @@
         "near": 19
       },
       {
-        "query": "Which bristle brush width does Claire prefer for sizing Japanese kozo paper?",
+        "query": "Which bristle brush width does Solange prefer for sizing Japanese kozo paper?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1157,221 +1238,258 @@
   },
   {
     "group": "preferences",
-    "agent": "supports an offshore lighthouse Fresnel-lens and clockwork maintenance crew",
+    "agent": "assists a heritage dry-stone walling and lime-mortar masonry crew",
     "memories": [
       {
-        "text": "Ewan MacAllister prefers polishing first-order Fresnel bull's-eye prisms with jeweller's rouge mixed in denatured alcohol rather than commercial glass spray.",
+        "text": "Gareth Llewellyn prefers laying limestone field walls with a 1-in-6 batter set by wooden A-frame templates rather than eyeballing the slope.",
         "kind": "preference",
         "about": [
-          "Ewan MacAllister"
+          "Gareth Llewellyn"
         ],
         "tags": [
-          "optics",
-          "polishing"
+          "walling",
+          "batter"
         ],
         "day": 0
       },
       {
-        "text": "Ingrid Solberg always inspects the mercury-bath float level with a brass dipstick before unlocking the optic carriage after a gale.",
+        "text": "Salma Benali insists on repointing medieval sandstone arches with NHL 3.5 natural hydraulic lime mixed 1:2.5 with sharp washed river sand.",
         "kind": "preference",
         "about": [
-          "Ingrid Solberg"
+          "Salma Benali"
         ],
         "tags": [
-          "mercury-bath"
+          "lime-mortar",
+          "repointing"
         ],
         "day": 1
       },
       {
-        "text": "Rafael Mendes insists on whale-oil-free synthetic clock oil (ISO VG 10) for the governor bevel gears; heavier grease slows the rotation in winter.",
+        "text": "Rory MacAllister shapes stubborn whinstone quoins using a 1.8 kg tungsten-carbide walling hammer instead of a steel bolster chisel.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Rory MacAllister"
+        ],
         "tags": [
-          "clockwork",
-          "lubrication"
+          "stone-dressing",
+          "tools"
         ],
         "day": 2
       },
       {
-        "text": "Keiko Watanabe will not transfer optic crates by winch in swells over 1.8 metres—she delays the landing until the slack tide.",
+        "text": "Anika Deshpande always packs the wall hearting tightly with flat wedged Pennant stone pinnings laid horizontally, never poured gravel.",
         "kind": "preference",
         "about": [
-          "Keiko Watanabe"
+          "Anika Deshpande"
         ],
         "tags": [
-          "rigging"
+          "hearting",
+          "walling"
         ],
         "day": 3
       },
       {
-        "text": "Skerry Rock tower carries a 1894 Barbier & Bénard second-order hyper-radial lens rotating once every twenty seconds.",
+        "text": "The crew's twin-axle flatbed trailer carries up to 2,400 kg of dressed quarry stone and is parked in Bay 2 of the parish yard.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "skerry-rock"
+          "trailer",
+          "logistics"
         ],
         "day": 4
       },
       {
-        "text": "Ewan refuses to swap out a metal-halide lamp while the lantern glass is still warm; he waits forty minutes after shutdown to avoid thermal shock.",
+        "text": "Gareth places full-width through-stones every 90 cm along the wall at mid-height so both faces lock together against frost heave.",
         "kind": "preference",
         "about": [
-          "Ewan"
+          "Gareth"
         ],
-        "tags": [],
+        "tags": [
+          "through-stones",
+          "walling"
+        ],
         "day": 5
       },
       {
-        "text": "Ingrid prefers white lint-free linen aprons in the lantern room so dropped brass screws stand out immediately on the cast-iron deck.",
+        "text": "Salma hangs damp Hessian burlap sheets over freshly pointed lime joints for seven days so the mortar carbonates slowly without crazing.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Salma"
+        ],
         "tags": [
-          "lantern-room"
+          "lime-mortar",
+          "curing"
         ],
         "day": 6
       },
       {
-        "text": "The maritime authority asked whether we can move the autumn mercury-filtering service on Skerry Rock forward by two weeks; Ewan has not checked the tide tables yet.",
-        "kind": "event",
-        "about": [
-          "Ewan"
-        ],
+        "text": "The county parks trust commissioned 85 metres of boundary wall restoration along Mill Lane, but their heritage officer has not yet decided between vertical cock-and-hen coping or flat turf-capped copes.",
+        "kind": "observation",
+        "about": [],
         "tags": [
-          "skerry-rock",
-          "schedule"
+          "commission",
+          "coping"
         ],
         "day": 7
       },
       {
-        "text": "2027-03-10: Ewan stopped using jeweller's rouge on the 1894 prisms after microscopic hazing showed under a grazing beam; he switched to precipitated chalk in distilled water.",
+        "text": "2027-03-10: Gareth switched from a 1-in-6 batter to a steeper 1-in-8 batter on the Mill Lane limestone section to match the surviving 1840s gate piers.",
         "kind": "fact",
         "about": [
-          "Ewan"
+          "Gareth"
         ],
         "tags": [
-          "optics"
+          "walling",
+          "batter"
         ],
         "day": 9
       },
       {
-        "text": "Rafael winds the drive-weight drum only with the braided phosphor-bronze cable rated for 600 kg—he rejects galvanized steel wire because salt air pits the strands.",
+        "text": "Rory prefers sorting delivered quarry loads into three ground piles—footings, face stones, and copes—before stringing the first guide line.",
         "kind": "preference",
         "about": [
-          "Rafael"
+          "Rory"
         ],
-        "tags": [],
+        "tags": [
+          "sorting",
+          "workflow"
+        ],
         "day": 10
       },
       {
-        "text": "We found hairline crazing in two storm-pane putty fillets on the west quadrant of Skerry Rock, but the heritage board has not ruled whether to re-putty with red lead or linseed-whiting.",
-        "kind": "observation",
-        "about": [],
+        "text": "Anika asked Salma whether the north culvert wing-wall needs crushed brick pozzolan added to the mortar mix for wet-ground set; Salma is waiting on the soil-moisture reading.",
+        "kind": "event",
+        "about": [
+          "Anika",
+          "Salma"
+        ],
         "tags": [
-          "skerry-rock"
+          "lime-mortar",
+          "culvert"
         ],
         "day": 11
       },
       {
-        "text": "Keiko prefers approaching the east landing steps from the leeward buoy at dead slow rather than coming straight in on the flood current.",
+        "text": "Salma prefers brushing set lime-mortar joints back with a stiff churn brush at leather-hard stage to expose the coarse sand aggregate.",
         "kind": "preference",
         "about": [
-          "Keiko"
+          "Salma"
         ],
-        "tags": [],
+        "tags": [
+          "lime-mortar",
+          "finishing"
+        ],
         "day": 12
       },
       {
-        "text": "The backup diesel generator in the tower base holds 450 litres of winter-grade marine gas oil.",
+        "text": "The parish yard mortar pan mixer has a 140-litre drum capacity and runs off a 110-volt site transformer.",
         "kind": "fact",
         "about": [],
-        "tags": [],
+        "tags": [
+          "mixer",
+          "equipment"
+        ],
         "day": 13
       },
       {
-        "text": "Ingrid always logs prism-cement cracks with a millimeter scale ruler placed beside the joint in every macro photo.",
+        "text": "Anika refuses to build over disturbed tree roots without first digging a 25 cm foundation trench compacted with hand-rammed crushed limestone.",
         "kind": "preference",
         "about": [
-          "Ingrid"
+          "Anika"
         ],
         "tags": [
-          "optics"
+          "foundations",
+          "walling"
         ],
         "day": 14
       },
       {
-        "text": "2027-03-16: Rafael replaced ISO VG 10 synthetic clock oil on the governor bevel gears with a cold-rated ester oil (ISO VG 5) after February frosts added 0.4 seconds per revolution.",
+        "text": "2027-03-16: Salma stopped repointing the medieval sandstone arches with NHL 3.5 hydraulic lime after tests showed the soft stone needed a gentler binder, and switched to mature lime putty mixed 1:3 with grit sand.",
         "kind": "fact",
         "about": [
-          "Rafael"
+          "Salma"
         ],
         "tags": [
-          "clockwork"
+          "lime-mortar",
+          "repointing"
         ],
         "day": 15
       },
       {
-        "text": "Keiko packs spare bronze shackles in oiled canvas rolls instead of plastic toolboxes so they do not rattle against the ribs of the launch.",
+        "text": "Rory prefers marking cut lines on sandstone lintels with French chalk soapstone sticks instead of carpenter pencils that smudge in rain.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Rory"
+        ],
         "tags": [
-          "rigging"
+          "marking",
+          "tools"
         ],
         "day": 16
       },
       {
-        "text": "Ingrid noted that the fog-signal diaphragm compressor needs a new intake filter before summer, though she did not write down which spare part number fits.",
+        "text": "Three quarry samples arrived from Brecon, Yorkshire, and Mendip for the ruined bridge parapet; Gareth has not yet compared their frost-resistance test sheets.",
         "kind": "observation",
         "about": [
-          "Ingrid"
+          "Gareth"
         ],
-        "tags": [],
+        "tags": [
+          "quarry",
+          "stone"
+        ],
         "day": 17
       },
       {
-        "text": "Ewan insists on drawing the lantern-room sun curtains every morning before 08:00 so focused daylight never scorches the oak watch-room desk.",
+        "text": "Gareth always builds sheep-creep lintel openings 45 cm wide by 55 cm tall using a single uncracked flagstone header.",
         "kind": "preference",
         "about": [
-          "Ewan"
+          "Gareth"
         ],
         "tags": [
-          "lantern-room"
+          "walling",
+          "openings"
         ],
         "day": 18
       },
       {
-        "text": "Rafael asked Keiko whether the depot crane can lift the spare cast-iron drive weights onto the tender next Friday; she still has to check crane availability.",
-        "kind": "event",
+        "text": "Anika noted that the oak A-frame batter templates need new brass wing-nuts on their folding crossbars, though nobody has checked the thread pitch yet.",
+        "kind": "observation",
         "about": [
-          "Rafael",
-          "Keiko"
+          "Anika"
         ],
-        "tags": [],
+        "tags": [
+          "tools",
+          "maintenance"
+        ],
         "day": 19
       },
       {
-        "text": "Ingrid prefers checking the rotation period with a mechanical split-second stopwatch over three full revolutions rather than relying on the digital tach.",
+        "text": "Rory stores his forged steel stone wedges and feathers coated in boiled linseed oil inside a canvas tool roll in the cab.",
         "kind": "preference",
         "about": [
-          "Ingrid"
+          "Rory"
         ],
-        "tags": [],
+        "tags": [
+          "tools",
+          "storage"
+        ],
         "day": 20
       }
     ],
     "messages": [],
     "searches": [
       {
-        "query": "How does Ingrid check the mercury-bath float level after a gale?",
+        "query": "What tool does Rory use to shape whinstone quoins?",
         "style": "question",
         "sort": "known",
         "answer": [
-          1
+          2
         ],
         "outdated": null,
         "near": null
       },
       {
-        "query": "Keiko winch swell limit",
+        "query": "Anika wall hearting method",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -1381,7 +1499,7 @@
         "near": null
       },
       {
-        "query": "How fast does the Skerry Rock hyper-radial lens rotate?",
+        "query": "How much dressed quarry stone can the crew's flatbed trailer carry?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -1391,7 +1509,7 @@
         "near": null
       },
       {
-        "query": "How long does Ewan wait after shutdown before swapping a metal-halide lamp?",
+        "query": "How far apart does Gareth place full-width through-stones along a wall?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -1401,8 +1519,18 @@
         "near": null
       },
       {
-        "query": "Why does Rafael reject galvanized steel wire for the drive-weight drum?",
+        "query": "How long does Salma keep damp Hessian burlap over freshly pointed lime joints?",
         "style": "question",
+        "sort": "known",
+        "answer": [
+          6
+        ],
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "Rory quarry stone sorting workflow",
+        "style": "keywords",
         "sort": "known",
         "answer": [
           9
@@ -1411,8 +1539,18 @@
         "near": null
       },
       {
-        "query": "Keiko spare bronze shackle storage",
-        "style": "keywords",
+        "query": "How does Salma finish lime-mortar joints once they reach leather-hard stage?",
+        "style": "question",
+        "sort": "known",
+        "answer": [
+          11
+        ],
+        "outdated": null,
+        "near": null
+      },
+      {
+        "query": "What does Rory use to mark cut lines on sandstone lintels?",
+        "style": "question",
         "sort": "known",
         "answer": [
           15
@@ -1421,27 +1559,7 @@
         "near": null
       },
       {
-        "query": "Why does Ewan insist on drawing the lantern-room sun curtains before 08:00?",
-        "style": "question",
-        "sort": "known",
-        "answer": [
-          17
-        ],
-        "outdated": null,
-        "near": null
-      },
-      {
-        "query": "How does Ingrid measure the optic rotation period?",
-        "style": "question",
-        "sort": "known",
-        "answer": [
-          19
-        ],
-        "outdated": null,
-        "near": null
-      },
-      {
-        "query": "What polishing compound does Ewan currently use on the 1894 Fresnel prisms?",
+        "query": "What batter slope is Gareth currently using on the Mill Lane limestone wall?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -1451,17 +1569,17 @@
         "near": null
       },
       {
-        "query": "Which oil does Rafael now use on the governor bevel gears?",
+        "query": "What mortar mix does Salma now use to repoint the medieval sandstone arches?",
         "style": "question",
         "sort": "changed",
         "answer": [
           14
         ],
-        "outdated": 2,
+        "outdated": 1,
         "near": null
       },
       {
-        "query": "What foul-weather boot brand does Ewan wear on the stone landing?",
+        "query": "What brand of steel-toe work boots does Gareth prefer on wet hillside sites?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1469,7 +1587,7 @@
         "near": 5
       },
       {
-        "query": "What VHF radio channel does Keiko prefer for crew check-ins?",
+        "query": "What width pointing trowel does Salma prefer for narrow ashlar joints?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1477,23 +1595,23 @@
         "near": 11
       },
       {
-        "query": "Which brand of brass polish does Rafael prefer for the pedestal nameplate?",
+        "query": "Which colour mason's string line does Rory prefer in low winter light?",
         "style": "question",
         "sort": "near",
         "answer": [],
         "outdated": null,
-        "near": 9
+        "near": 19
       },
       {
-        "query": "What headlamp brightness setting does Ingrid prefer inside the watch room?",
+        "query": "What leather work gloves does Anika prefer when handling rough gritstone?",
         "style": "question",
         "sort": "near",
         "answer": [],
         "outdated": null,
-        "near": 6
+        "near": 13
       },
       {
-        "query": "Will the autumn mercury-filtering service on Skerry Rock move forward by two weeks?",
+        "query": "Did the county parks trust choose cock-and-hen coping or turf-capped copes for Mill Lane?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1501,7 +1619,7 @@
         "near": 7
       },
       {
-        "query": "Should the west quadrant storm panes be re-puttied with red lead or linseed-whiting?",
+        "query": "Will Salma add crushed brick pozzolan to the north culvert wing-wall mortar?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1509,7 +1627,7 @@
         "near": 10
       },
       {
-        "query": "What spare part number fits the fog-signal compressor intake filter?",
+        "query": "Which of the three quarry samples did Gareth select for the bridge parapet?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1517,7 +1635,7 @@
         "near": 16
       },
       {
-        "query": "Is the depot crane available next Friday to load the spare drive weights?",
+        "query": "What thread pitch do the replacement brass wing-nuts for the A-frame templates need?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -1525,15 +1643,15 @@
         "near": 18
       },
       {
-        "query": "Ingrid macro camera lens model",
+        "query": "Gareth dry-stone stile step spacing",
         "style": "keywords",
         "sort": "near",
         "answer": [],
         "outdated": null,
-        "near": 13
+        "near": 17
       },
       {
-        "query": "Who supplies the emergency heli-hoist harnesses for the lighthouse service?",
+        "query": "Which local pub hosts the regional dry-stone walling association's annual dinner?",
         "style": "question",
         "sort": "nothing",
         "answer": [],
@@ -1581,7 +1699,7 @@
         "day": 2
       },
       {
-        "text": "Diego Morales refuels the twin 15 kVA diesel generators only after sunset when the wind drops below 12 knots so exhaust never drifts into the clean-air sampling sector.",
+        "text": "Ramiro Delgado refuels the twin 15 kVA diesel generators only after sunset when the wind drops below 12 knots so exhaust never drifts into the clean-air sampling sector.",
         "kind": "preference",
         "about": [],
         "tags": [
@@ -1651,10 +1769,10 @@
         "day": 10
       },
       {
-        "text": "Diego prefers steel-runner Nansen sleds over polyethylene pulks when hauling fuel drums across sastrugi ridges.",
+        "text": "Ramiro prefers steel-runner Nansen sleds over polyethylene pulks when hauling fuel drums across sastrugi ridges.",
         "kind": "preference",
         "about": [
-          "Diego"
+          "Ramiro"
         ],
         "tags": [],
         "day": 11
@@ -1678,7 +1796,7 @@
         "day": 13
       },
       {
-        "text": "2027-03-15: Elena switched from single heat-crimped polyethylene sleeves to foil-lined barrier pouches for the deepest pre-industrial ice sections to curb air diffusion.",
+        "text": "2027-03-15: Elena switched from double-bagged heat-crimped polyethylene sleeves to foil-lined barrier pouches for the deepest pre-industrial ice sections to curb air diffusion.",
         "kind": "fact",
         "about": [
           "Elena"
@@ -1689,11 +1807,11 @@
         "day": 14
       },
       {
-        "text": "Mikkel asked Diego whether the spare stainless auger barrel can be re-tapped in camp or has to fly back to Reykjavik; Diego has not inspected the stripped threads yet.",
+        "text": "Mikkel asked Ramiro whether the spare stainless auger barrel can be re-tapped in camp or has to fly back to Reykjavik; Ramiro has not inspected the stripped threads yet.",
         "kind": "event",
         "about": [
           "Mikkel",
-          "Diego"
+          "Ramiro"
         ],
         "tags": [],
         "day": 15
@@ -1708,7 +1826,7 @@
         "day": 16
       },
       {
-        "text": "Diego warms the snowmobile carburettors with a catalytic tent heater for twenty minutes rather than using ether starting spray.",
+        "text": "Ramiro warms the snowmobile carburettors with a catalytic tent heater for twenty minutes rather than using ether starting spray.",
         "kind": "preference",
         "about": [],
         "tags": [
@@ -1757,7 +1875,7 @@
         "near": null
       },
       {
-        "query": "Diego generator refuelling wind rule",
+        "query": "Ramiro generator refuelling wind rule",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -1797,7 +1915,7 @@
         "near": null
       },
       {
-        "query": "Diego sled preference sastrugi",
+        "query": "Ramiro sled preference sastrugi",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -1807,7 +1925,7 @@
         "near": null
       },
       {
-        "query": "How does Diego warm snowmobile carburettors instead of using ether spray?",
+        "query": "How does Ramiro warm snowmobile carburettors instead of using ether spray?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -1871,7 +1989,7 @@
         "near": 9
       },
       {
-        "query": "What viscosity of engine oil does Diego use in the snowmobiles?",
+        "query": "What viscosity of engine oil does Ramiro use in the snowmobiles?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -2314,224 +2432,258 @@
   },
   {
     "group": "preferences",
-    "agent": "keeps shop notes for a coastal wooden sailing-dhow boatyard",
+    "agent": "assists a bespoke hand-welted shoemaking workshop",
     "memories": [
       {
-        "text": "Salim Al-Harthy prefers Burma teak knees cut from natural branch crooks rather than laminated straight timber for stem-post breasthooks.",
+        "text": "Lorenzo Ferraro prefers carving bespoke shoe lasts from kiln-seasoned European hornbeam rather than plastic-moulded lasts because hornbeam grips lasting tacks cleanly.",
         "kind": "preference",
         "about": [
-          "Salim Al-Harthy"
+          "Lorenzo Ferraro"
         ],
         "tags": [
-          "framing",
-          "timber"
+          "lasts",
+          "wood"
         ],
         "day": 0
       },
       {
-        "text": "Tariq Mansour always drives spun coconut-coir oakum soaked in shark-liver oil into hull seams below the waterline instead of synthetic polyurethane sealant.",
+        "text": "Klara Vestergaard insists on hand-welting dress oxfords with 9-ply waxed Irish linen thread twisted onto twin boar-bristle needles.",
         "kind": "preference",
         "about": [
-          "Tariq Mansour"
+          "Klara Vestergaard"
         ],
         "tags": [
-          "caulking"
+          "welting",
+          "thread"
         ],
         "day": 1
       },
       {
-        "text": "Beatriz Nogueira cuts lateen mainsails from 14-ounce unbleached cotton duck and insists on hand-sewn rope boltrope along the luff.",
+        "text": "Daisuke Morimoto skives French box-calf upper edges on a honed slate slab using a curved Japanese kawa-bocho knife instead of a bell skiving machine.",
         "kind": "preference",
         "about": [
-          "Beatriz Nogueira"
+          "Daisuke Morimoto"
         ],
         "tags": [
-          "sails"
+          "clicking",
+          "skiving"
         ],
         "day": 2
       },
       {
-        "text": "Hassan Juma shapes garboard strakes with a curved lipped adze rather than a power planer so he can feel hidden iron-nail pockets before the blade hits.",
+        "text": "Chidi Nwankwo cuts outsoles exclusively from 5.5 mm oak-bark tanned Devon sole bends soaked for twenty minutes and tempered overnight in damp linen.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Chidi Nwankwo"
+        ],
         "tags": [
-          "planking",
-          "tools"
+          "soles",
+          "leather"
         ],
         "day": 3
       },
       {
-        "text": "The main slipway cradle handles hulls up to 18 metres overall and 35 tonnes displacement.",
+        "text": "The Singer 29K71 cylinder-arm patcher machine in the closing corner runs 138-weight bonded nylon up to 6 stitches per centimetre.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "slipway"
+          "closing",
+          "machinery"
         ],
         "day": 4
       },
       {
-        "text": "Salim refuses to launch a freshly planked hull until the interior bilge timbers have received three coats of warm sesame oil.",
+        "text": "Lorenzo fills the midsole cavity beneath the foot with hot granulated cork bound in pine-tar paste rather than sheet felt.",
         "kind": "preference",
         "about": [
-          "Salim"
+          "Lorenzo"
         ],
         "tags": [
-          "finishing"
+          "cork",
+          "bottoming"
         ],
         "day": 5
       },
       {
-        "text": "Tariq prefers caulking topside seams during cool early-morning hours before midday sun opens the plank gaps.",
+        "text": "Klara builds stacked leather heels in 4 mm lifts bonded with natural hirschkleber rye-flour paste and pegged with maple wood pegs.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Klara"
+        ],
         "tags": [
-          "caulking"
+          "heels",
+          "bottoming"
         ],
         "day": 6
       },
       {
-        "text": "The harbour master inspected the new 14-metre sambuk hull yesterday, though he has not yet issued the final passenger-capacity certificate.",
-        "kind": "event",
+        "text": "A Tokyo diplomat commissioned two pairs of cap-toe derby boots for winter, but has not yet chosen between dark espresso suede or burgundy museum calf.",
+        "kind": "observation",
         "about": [],
         "tags": [
-          "sambuk"
+          "commission",
+          "leather"
         ],
         "day": 7
       },
       {
-        "text": "2027-03-10: Tariq stopped soaking hull-seam coir in shark-liver oil after local supply dried up; he now blends boiled linseed oil with pine tar and lime.",
+        "text": "2027-03-10: Lorenzo switched from kiln-seasoned European hornbeam to steamed European beech for his bespoke shoe lasts after the hornbeam supplier ran out of wide-girth billets.",
         "kind": "fact",
         "about": [
-          "Tariq"
+          "Lorenzo"
         ],
         "tags": [
-          "caulking"
+          "lasts",
+          "wood"
         ],
         "day": 9
       },
       {
-        "text": "Beatriz splices all halyard eyes around bronze thimbles using three-strand laid hemp rope—she dislikes braided polyester on traditional spars.",
+        "text": "Daisuke prefers clicking vamp quarters along the spine backbone direction so stretch runs strictly across the instep rather than toe-to-heel.",
         "kind": "preference",
         "about": [
-          "Beatriz"
+          "Daisuke"
         ],
         "tags": [
-          "rigging"
+          "clicking",
+          "uppers"
         ],
         "day": 10
       },
       {
-        "text": "Hassan asked Salim whether the owner of the red-transom jalboot wants carved teak rail stanchions or plain chamfered ones; the owner has not replied.",
+        "text": "Chidi asked Klara whether the upcoming country brogues should have a storm welt or a flat 270-degree bevelled waist; she is waiting on the client's second fitting notes.",
         "kind": "event",
         "about": [
-          "Hassan",
-          "Salim"
+          "Chidi",
+          "Klara"
         ],
-        "tags": [],
+        "tags": [
+          "welting",
+          "fitting"
+        ],
         "day": 11
       },
       {
-        "text": "Salim fastens sheer-strake planks with square-shank hand-forged copper nails clenched over roves rather than stainless wood screws.",
+        "text": "Klara prefers burnishing sole edges with a heated brass fudge wheel at 85 degrees Celsius lubricated with pure carnauba wax.",
         "kind": "preference",
         "about": [
-          "Salim"
+          "Klara"
         ],
         "tags": [
-          "fasteners"
+          "finishing",
+          "edges"
         ],
         "day": 12
       },
       {
-        "text": "Our steam box behind the saw shed measures 7.5 metres long and runs off a wood-fired copper boiler.",
+        "text": "The basement leather vault holds 62 numbered wooden pigeonholes for client last pairs and hangs full calf hides on beech dowels.",
         "kind": "fact",
         "about": [],
-        "tags": [],
+        "tags": [
+          "storage",
+          "lasts"
+        ],
         "day": 13
       },
       {
-        "text": "2027-03-16: Beatriz switched from 14-ounce unbleached cotton duck to 12-ounce tanbark-dyed flax canvas for coastal charter dhows because wet cotton was too heavy to furl shorthanded.",
-        "kind": "fact",
+        "text": "Chidi refuses to use steel shanks in hand-welted dress shoes; he shapes every arch shank from compressed vegetable-tanned belly leather.",
+        "kind": "preference",
         "about": [
-          "Beatriz"
+          "Chidi"
         ],
         "tags": [
-          "sails"
+          "shanks",
+          "bottoming"
+        ],
+        "day": 14
+      },
+      {
+        "text": "2027-03-16: Klara stopped using 9-ply waxed Irish linen thread on fine dress oxfords and switched to 7-ply waxed hemp cord for a tighter ten-stitches-per-inch welt seam.",
+        "kind": "fact",
+        "about": [
+          "Klara"
+        ],
+        "tags": [
+          "welting",
+          "thread"
         ],
         "day": 15
       },
       {
-        "text": "Hassan sharpens his adze irons on a hand-cranked sandstone wheel cooled with rainwater rather than a dry bench grinder.",
+        "text": "Daisuke prefers lining dress shoes in 1.1 mm vegetable-tanned kidskin dyed natural russet so perspiration wicks away without staining socks.",
         "kind": "preference",
-        "about": [],
+        "about": [
+          "Daisuke"
+        ],
         "tags": [
-          "tools"
+          "lining",
+          "leather"
         ],
         "day": 16
       },
       {
-        "text": "We unloaded a shipment of Malabar teak logs at the quay, but Salim has not graded the heartwood moisture percentage yet.",
+        "text": "Three sample tins of sole-stain pigment arrived from Bologna in chestnut, oxblood, and antique oak; Chidi has not yet tested them on scrap oak-bark sole leather.",
         "kind": "observation",
         "about": [
-          "Salim"
+          "Chidi"
         ],
         "tags": [
-          "timber"
+          "finishing",
+          "stain"
         ],
         "day": 17
       },
       {
-        "text": "Tariq always paints the lower antifouling band in traditional white lime-and-tallow paste up to 15 cm above the loaded waterline.",
+        "text": "Lorenzo always leaves 14 mm of toe-spring allowance on classic almond-toe lasts so the sole rolls naturally during stride.",
         "kind": "preference",
         "about": [
-          "Tariq"
+          "Lorenzo"
         ],
-        "tags": [],
+        "tags": [
+          "lasts",
+          "fit"
+        ],
         "day": 18
       },
       {
-        "text": "Beatriz mentioned that the long lateen yard for the sambuk needs a new mast-parrel ring, though she has not decided between hornbeam and bronze.",
+        "text": "Daisuke noted that the brass eyelet press on the closing bench needs a new anvil die for 4 mm blind eyelets, though nobody has confirmed the shank diameter of the press ram yet.",
         "kind": "observation",
         "about": [
-          "Beatriz"
+          "Daisuke"
         ],
         "tags": [
-          "rigging"
+          "closing",
+          "maintenance"
         ],
         "day": 19
       },
       {
-        "text": "Hassan refuses to steam-bend ribs that show pin-knot clusters within 30 cm of the turn of the bilge.",
+        "text": "Chidi polishes finished uppers with two thin layers of neutral beeswax cream buffed by hand with a horsehair brush and damp chamois cloth.",
         "kind": "preference",
         "about": [
-          "Hassan"
+          "Chidi"
         ],
-        "tags": [],
-        "day": 20
-      },
-      {
-        "text": "Salim keeps a cedar tally board by the shed door where every rib station offset is chalked before anyone cuts a frame.",
-        "kind": "preference",
-        "about": [
-          "Salim"
+        "tags": [
+          "polishing",
+          "finishing"
         ],
-        "tags": [],
         "day": 20
       }
     ],
     "messages": [],
     "searches": [
       {
-        "query": "What kind of timber does Salim prefer for stem-post breasthooks?",
+        "query": "How does Daisuke skive French box-calf upper edges?",
         "style": "question",
         "sort": "known",
         "answer": [
-          0
+          2
         ],
         "outdated": null,
         "near": null
       },
       {
-        "query": "Hassan garboard strake shaping tool",
+        "query": "Chidi outsole leather preparation",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -2541,7 +2693,7 @@
         "near": null
       },
       {
-        "query": "What is the maximum displacement the main slipway cradle can handle?",
+        "query": "What thread weight does the Singer 29K71 cylinder-arm patcher run?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -2551,7 +2703,7 @@
         "near": null
       },
       {
-        "query": "How many coats of warm sesame oil does Salim require on bilge timbers before launch?",
+        "query": "What material does Lorenzo use to fill the midsole cavity?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -2561,7 +2713,7 @@
         "near": null
       },
       {
-        "query": "What time of day does Tariq prefer for caulking topside seams?",
+        "query": "How does Klara bond and peg stacked leather heel lifts?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -2571,7 +2723,7 @@
         "near": null
       },
       {
-        "query": "Beatriz halyard rope preference",
+        "query": "Daisuke vamp leather cutting direction",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -2581,7 +2733,7 @@
         "near": null
       },
       {
-        "query": "What fasteners does Salim use on sheer-strake planks?",
+        "query": "What wax and tool temperature does Klara use to burnish sole edges?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -2591,37 +2743,53 @@
         "near": null
       },
       {
-        "query": "How does Hassan sharpen his adze irons?",
+        "query": "What lining leather does Daisuke prefer inside dress shoes?",
         "style": "question",
         "sort": "known",
         "answer": [
-          14
+          15
         ],
         "outdated": null,
         "near": null
       },
       {
-        "query": "What oil mixture does Tariq currently soak hull-seam coir in?",
+        "query": "Which wood does Lorenzo currently carve bespoke shoe lasts from?",
         "style": "question",
         "sort": "changed",
         "answer": [
           8
         ],
+        "outdated": 0,
+        "near": null
+      },
+      {
+        "query": "What thread does Klara now use when hand-welting fine dress oxfords?",
+        "style": "question",
+        "sort": "changed",
+        "answer": [
+          14
+        ],
         "outdated": 1,
         "near": null
       },
       {
-        "query": "What cloth does Beatriz now use for coastal charter dhow mainsails?",
+        "query": "What brand of lasting pincers does Lorenzo prefer when pulling toe caps?",
         "style": "question",
-        "sort": "changed",
-        "answer": [
-          13
-        ],
-        "outdated": 2,
-        "near": null
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 5
       },
       {
-        "query": "What anchor weight does Salim prefer for 14-metre dhows?",
+        "query": "What awl blade profile does Klara prefer for piercing holdfast channels?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 11
+      },
+      {
+        "query": "What brand of waxed cotton shoelaces does Chidi prefer for derby boots?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -2629,47 +2797,7 @@
         "near": 19
       },
       {
-        "query": "Which brand of brass compass does Beatriz prefer for cockpit binnacles?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 9
-      },
-      {
-        "query": "What mallet wood does Tariq prefer for driving caulking irons?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 16
-      },
-      {
-        "query": "What wood glue does Hassan prefer for interior cabin lockers?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 18
-      },
-      {
-        "query": "What passenger capacity did the harbour master certify for the new 14-metre sambuk?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 7
-      },
-      {
-        "query": "Does the owner of the red-transom jalboot want carved or chamfered rail stanchions?",
-        "style": "question",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 10
-      },
-      {
-        "query": "What is the heartwood moisture percentage of the new Malabar teak logs?",
+        "query": "Which brass brogueing punch set does Daisuke prefer for wingtip medallions?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -2677,23 +2805,47 @@
         "near": 15
       },
       {
-        "query": "Will Beatriz fit a hornbeam or bronze mast-parrel ring on the sambuk yard?",
+        "query": "Did the Tokyo diplomat choose dark espresso suede or burgundy museum calf for the derby boots?",
         "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 7
+      },
+      {
+        "query": "Will the country brogues be built with a storm welt or a 270-degree bevelled waist?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 10
+      },
+      {
+        "query": "Which of the three Bologna sole-stain pigments did Chidi approve for oak-bark soles?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 16
+      },
+      {
+        "query": "What is the shank diameter of the brass eyelet press ram on the closing bench?",
+        "style": "question",
+        "sort": "near",
+        "answer": [],
+        "outdated": null,
+        "near": 18
+      },
+      {
+        "query": "Lorenzo bespoke shoe-tree hinge style",
+        "style": "keywords",
         "sort": "near",
         "answer": [],
         "outdated": null,
         "near": 17
       },
       {
-        "query": "steam box fuel wood species",
-        "style": "keywords",
-        "sort": "near",
-        "answer": [],
-        "outdated": null,
-        "near": 12
-      },
-      {
-        "query": "Which marine insurer underwrites hull trials for the boatyard?",
+        "query": "How much monthly rent does the workshop pay for its ground-floor showroom?",
         "style": "question",
         "sort": "nothing",
         "answer": [],
@@ -2719,10 +2871,10 @@
         "day": 0
       },
       {
-        "text": "Mei-Ling Zhou casts replacement puppet hands in Shore 00-30 platinum-cure silicone tinted with dry oil pigments instead of liquid dyes.",
+        "text": "Shu-Fen Lin casts replacement puppet hands in Shore 00-30 platinum-cure silicone tinted with dry oil pigments instead of liquid dyes.",
         "kind": "preference",
         "about": [
-          "Mei-Ling Zhou"
+          "Shu-Fen Lin"
         ],
         "tags": [
           "silicone",
@@ -2772,7 +2924,7 @@
         "day": 5
       },
       {
-        "text": "Mei-Ling degasses every silicone batch in the vacuum chamber for at least six minutes until the dome collapses twice.",
+        "text": "Shu-Fen degasses every silicone batch in the vacuum chamber for at least six minutes until the dome collapses twice.",
         "kind": "preference",
         "about": [],
         "tags": [
@@ -2790,10 +2942,10 @@
         "day": 7
       },
       {
-        "text": "2027-03-10: Mei-Ling switched puppet hand casts from Shore 00-30 to Shore 10A platinum silicone because the softer fingers tore around the aluminium wire cores.",
+        "text": "2027-03-10: Shu-Fen switched puppet hand casts from Shore 00-30 to Shore 10A platinum silicone because the softer fingers tore around the aluminium wire cores.",
         "kind": "fact",
         "about": [
-          "Mei-Ling"
+          "Shu-Fen"
         ],
         "tags": [
           "silicone",
@@ -2824,11 +2976,11 @@
         "day": 11
       },
       {
-        "text": "Oskar asked Mei-Ling how many magnetic replacement-brow plates the lead fox puppet needs for Scene 14; she is still waiting on the dialogue breakdown from editorial.",
+        "text": "Oskar asked Shu-Fen how many magnetic replacement-brow plates the lead fox puppet needs for Scene 14; she is still waiting on the dialogue breakdown from editorial.",
         "kind": "event",
         "about": [
           "Oskar",
-          "Mei-Ling"
+          "Shu-Fen"
         ],
         "tags": [
           "puppets"
@@ -2872,10 +3024,10 @@
         "day": 17
       },
       {
-        "text": "Mei-Ling seals silicone puppet seams with naphtha-thinned silicone adhesive applied using a single-bristle eyeliner brush.",
+        "text": "Shu-Fen seals silicone puppet seams with naphtha-thinned silicone adhesive applied using a single-bristle eyeliner brush.",
         "kind": "preference",
         "about": [
-          "Mei-Ling"
+          "Shu-Fen"
         ],
         "tags": [],
         "day": 18
@@ -2953,7 +3105,7 @@
         "near": null
       },
       {
-        "query": "How long does Mei-Ling degas silicone in the vacuum chamber?",
+        "query": "How long does Shu-Fen degas silicone in the vacuum chamber?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -2983,7 +3135,7 @@
         "near": null
       },
       {
-        "query": "How does Mei-Ling seal seams on silicone puppets?",
+        "query": "How does Shu-Fen seal seams on silicone puppets?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -2993,7 +3145,7 @@
         "near": null
       },
       {
-        "query": "Which silicone hardness does Mei-Ling currently cast puppet hands in?",
+        "query": "Which silicone hardness does Shu-Fen currently cast puppet hands in?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -3021,7 +3173,7 @@
         "near": 14
       },
       {
-        "query": "What release agent does Mei-Ling prefer for plaster head moulds?",
+        "query": "What release agent does Shu-Fen prefer for plaster head moulds?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -3509,10 +3661,10 @@
         "day": 1
       },
       {
-        "text": "Kenji Sato builds creaking wooden ship-deck props out of dry Oregon pine planks screwed loosely onto hollow birch boxes.",
+        "text": "Taro Watanabe builds creaking wooden ship-deck props out of dry Oregon pine planks screwed loosely onto hollow birch boxes.",
         "kind": "preference",
         "about": [
-          "Kenji Sato"
+          "Taro Watanabe"
         ],
         "tags": [
           "props"
@@ -3520,7 +3672,7 @@
         "day": 2
       },
       {
-        "text": "Leila Haddad insists on recording leather-coat movement in real sheepskin jackets rather than vinyl substitutes, which squeak at the wrong pitch.",
+        "text": "Farida Mansouri insists on recording leather-coat movement in real sheepskin jackets rather than vinyl substitutes, which squeak at the wrong pitch.",
         "kind": "preference",
         "about": [],
         "tags": [
@@ -3579,10 +3731,10 @@
         "day": 9
       },
       {
-        "text": "Kenji stores metallic sword and armour props wrapped in wool blankets on shelf 4 so they never ring sympathetically during quiet dialogue-replacement sessions.",
+        "text": "Taro stores metallic sword and armour props wrapped in wool blankets on shelf 4 so they never ring sympathetically during quiet dialogue-replacement sessions.",
         "kind": "preference",
         "about": [
-          "Kenji"
+          "Taro"
         ],
         "tags": [
           "props"
@@ -3590,20 +3742,20 @@
         "day": 10
       },
       {
-        "text": "Leila prefers doing wet-puddle footsteps barefoot in a shallow fibreglass tray before layering a separate boot-splash pass.",
+        "text": "Farida prefers doing wet-puddle footsteps barefoot in a shallow fibreglass tray before layering a separate boot-splash pass.",
         "kind": "preference",
         "about": [
-          "Leila"
+          "Farida"
         ],
         "tags": [],
         "day": 11
       },
       {
-        "text": "Dario asked Kenji whether the antique cast-iron car door in the prop vault still latches cleanly for Reel 4; Kenji has not pulled it off the pallet yet.",
+        "text": "Dario asked Taro whether the antique cast-iron car door in the prop vault still latches cleanly for Reel 4; Taro has not pulled it off the pallet yet.",
         "kind": "event",
         "about": [
           "Dario",
-          "Kenji"
+          "Taro"
         ],
         "tags": [],
         "day": 12
@@ -3637,19 +3789,19 @@
         "day": 16
       },
       {
-        "text": "Leila noticed a faint buzz from the overhead projection screen motor during yesterday's cueing, but the stage engineer has not traced which transformer is vibrating.",
+        "text": "Farida noticed a faint buzz from the overhead projection screen motor during yesterday's cueing, but the stage engineer has not traced which transformer is vibrating.",
         "kind": "observation",
         "about": [
-          "Leila"
+          "Farida"
         ],
         "tags": [],
         "day": 17
       },
       {
-        "text": "Kenji prefers salvaging real brass doorknobs and mortise locks from demolition yards instead of buying lightweight modern hardware.",
+        "text": "Taro prefers salvaging real brass doorknobs and mortise locks from demolition yards instead of buying lightweight modern hardware.",
         "kind": "preference",
         "about": [
-          "Kenji"
+          "Taro"
         ],
         "tags": [],
         "day": 18
@@ -3666,10 +3818,10 @@
         "day": 19
       },
       {
-        "text": "Leila warms up with five minutes of slow wrist-and-ankle rolls before recording heavy armour-fight scenes.",
+        "text": "Farida warms up with five minutes of slow wrist-and-ankle rolls before recording heavy armour-fight scenes.",
         "kind": "preference",
         "about": [
-          "Leila"
+          "Farida"
         ],
         "tags": [],
         "day": 20
@@ -3687,7 +3839,7 @@
     "messages": [],
     "searches": [
       {
-        "query": "How does Kenji construct creaking wooden ship-deck props?",
+        "query": "How does Taro construct creaking wooden ship-deck props?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3697,7 +3849,7 @@
         "near": null
       },
       {
-        "query": "Leila leather coat prop preference",
+        "query": "Farida leather coat prop preference",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -3737,7 +3889,7 @@
         "near": null
       },
       {
-        "query": "Kenji sword armour storage",
+        "query": "Taro sword armour storage",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -3747,7 +3899,7 @@
         "near": null
       },
       {
-        "query": "How does Leila layer wet-puddle footsteps?",
+        "query": "How does Farida layer wet-puddle footsteps?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3803,7 +3955,7 @@
         "near": 6
       },
       {
-        "query": "What glue does Kenji prefer when repairing broken ceramic plates for re-use?",
+        "query": "What glue does Taro prefer when repairing broken ceramic plates for re-use?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -3811,7 +3963,7 @@
         "near": 16
       },
       {
-        "query": "What brand of knee pads does Leila wear during crawling-scene foley?",
+        "query": "What brand of knee pads does Farida wear during crawling-scene foley?",
         "style": "question",
         "sort": "near",
         "answer": [],
