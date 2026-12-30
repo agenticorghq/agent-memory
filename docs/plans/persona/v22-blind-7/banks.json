@@ -592,10 +592,10 @@
         "day": 0
       },
       {
-        "text": "Priya Nambiar set the default gearmotor stall-current cutoff in curtain_cfg.h to 4.8 A with a 350 ms blanking window to absorb cold-morning start-up torque.",
+        "text": "Revathi Krishnan set the default gearmotor stall-current cutoff in curtain_cfg.h to 4.8 A with a 350 ms blanking window to absorb cold-morning start-up torque.",
         "kind": "fact",
         "about": [
-          "Priya Nambiar"
+          "Revathi Krishnan"
         ],
         "tags": [
           "motor",
@@ -683,17 +683,17 @@
         "day": 9
       },
       {
-        "text": "Bench soak test on driver U4 showed the TVS diode reaching 79 C during rapid reversal cycles; Priya Nambiar flagged it for a copper pour expansion in rev D.",
+        "text": "Bench soak test on driver U4 showed the TVS diode reaching 79 C during rapid reversal cycles; Revathi Krishnan flagged it for a copper pour expansion in rev D.",
         "kind": "observation",
         "about": [],
         "tags": [],
         "day": 10
       },
       {
-        "text": "After a jammed rack stripped the brass worm gear in Bay 3, Priya Nambiar lowered the gearmotor stall-current cutoff in curtain_cfg.h to 3.6 A (250 ms blanking); the old 4.8 A limit is retired across all builds.",
+        "text": "After a jammed rack stripped the brass worm gear in Bay 3, Revathi Krishnan lowered the gearmotor stall-current cutoff in curtain_cfg.h to 3.6 A (250 ms blanking); the old 4.8 A limit is retired across all builds.",
         "kind": "fact",
         "about": [
-          "Priya Nambiar"
+          "Revathi Krishnan"
         ],
         "tags": [
           "motor",
@@ -719,10 +719,10 @@
         "day": 13
       },
       {
-        "text": "Open question from Priya Nambiar on 2026-06-08: should the winter snow-load override disable the night thermal screen automatically, or must the grower confirm it on the HMI? Still waiting on the structural engineer's sign-off.",
+        "text": "Open question from Revathi Krishnan on 2026-06-08: should the winter snow-load override disable the night thermal screen automatically, or must the grower confirm it on the HMI? Still waiting on the structural engineer's sign-off.",
         "kind": "observation",
         "about": [
-          "Priya Nambiar"
+          "Revathi Krishnan"
         ],
         "tags": [
           "safety",
@@ -1970,12 +1970,12 @@
         "day": 7
       },
       {
-        "text": "DEFRA phytosanitary certificate UK-772 covers 140 accessions of Iberian alpine flora and expires on 2026-09-30 unless renewed through the IPAFFS portal.",
+        "text": "UK border botanists require a separate 4-gram reference voucher packet of Iberian alpine gentian seed sealed outside the main foil pouch for destructive taxonomy checks.",
         "kind": "fact",
         "about": [],
         "tags": [
           "quarantine",
-          "permits"
+          "vouchers"
         ],
         "day": 8
       },
@@ -2085,12 +2085,12 @@
         "day": 17
       },
       {
-        "text": "Dos cierres de acero inoxidable del cajón SB-19 presentan holgura en la junta de silicona y dejan entrar condensación al abrir la cámara.",
+        "text": "El testigo de vuelco del cajón SB-19 saltó en rojo durante la descarga nocturna en Lisboa, aunque los frascos interiores permanecieron intactos.",
         "kind": "observation",
         "about": [],
         "tags": [
           "cajas",
-          "mantenimiento"
+          "sensores"
         ],
         "day": 18
       },
@@ -2140,7 +2140,7 @@
         "near": null
       },
       {
-        "query": "¿Cuándo caduca el certificado fitosanitario DEFRA UK-772 para la flora alpina ibérica?",
+        "query": "¿Cuántos gramos debe pesar el sobre testigo de semillas de genciana alpina ibérica que exigen los botánicos británicos en frontera?",
         "style": "question",
         "answer": 9,
         "outdated": null,
@@ -2189,7 +2189,7 @@
         "near": 14
       },
       {
-        "query": "SB-19 silicone gasket replacement part number",
+        "query": "SB-19 tilt indicator trigger angle threshold",
         "style": "keywords",
         "answer": null,
         "outdated": null,
@@ -2355,14 +2355,14 @@
         "day": 11
       },
       {
-        "text": "Callum Baird updated the IBM TS4500 library controller firmware to 1.8.4.0 during the Sunday window; cartridge barcode reads are now 20% faster.",
+        "text": "Callum Baird drained and refilled the ultrasonic perchloroethylene bath on the Lipsner-Smith 35 mm film cleaner before running the 1948 coastal newsreels.",
         "kind": "event",
         "about": [
           "Callum Baird"
         ],
         "tags": [
           "hardware",
-          "firmware"
+          "cleaning"
         ],
         "day": 12
       },
@@ -2562,7 +2562,7 @@
         "near": 21
       },
       {
-        "query": "When is the next IBM TS4500 firmware release scheduled to be installed?",
+        "query": "How many linear feet of 35 mm film can be cleaned in the Lipsner-Smith ultrasonic bath before the solvent needs to be distilled again?",
         "style": "question",
         "answer": null,
         "outdated": null,

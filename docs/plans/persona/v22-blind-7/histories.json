@@ -352,11 +352,11 @@
       {
         "language": "es",
         "answerable": true,
-        "text": "En su camioneta de campo, Haruto Nishimura siempre lleva un carrete de cable coaxial blindado de doble malla por si los roedores muerden la línea de telemetría.",
+        "text": "Para que las cuadrillas orienten bien los sensores triaxiales en cada revisión, Haruto Nishimura empotra una placa de latón grabada con el acimut magnético en el brocal de hormigón de cada pozo.",
         "ask": {
-          "en": "What kind of spare cable does Haruto Nishimura keep in his field truck in case rodents chew through a telemetry line?",
-          "es": "¿Qué tipo de cable de repuesto lleva siempre Haruto Nishimura en su camioneta por si los roedores muerden la línea de telemetría?",
-          "pt": "Que tipo de cabo reserva Haruto Nishimura sempre carrega na caminhonete caso roedores roam a linha de telemetria?"
+          "en": "What does Haruto Nishimura embed in each borehole's concrete collar so crews can orient the triaxial sensors during servicing?",
+          "es": "¿Qué empotra Haruto Nishimura en el brocal de hormigón de cada pozo para que las cuadrillas orienten los sensores triaxiales?",
+          "pt": "O que Haruto Nishimura embute na borda de concreto de cada poço para que as equipes orientem os sensores triaxiais durante a manutenção?"
         }
       },
       {

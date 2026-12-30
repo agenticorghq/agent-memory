@@ -378,10 +378,10 @@
         "day": 1
       },
       {
-        "text": "Pasture rule from Nadia Okafor: every grazed-down paddock gets at least 28 days of rest before donkeys return, even if summer rain greens it up early, to break the lungworm cycle.",
+        "text": "Pasture rule from Chidinma Nwachukwu: every grazed-down paddock gets at least 28 days of rest before donkeys return, even if summer rain greens it up early, to break the lungworm cycle.",
         "kind": "preference",
         "about": [
-          "Nadia Okafor"
+          "Chidinma Nwachukwu"
         ],
         "tags": [
           "pastures"
@@ -389,7 +389,7 @@
         "day": 2
       },
       {
-        "text": "Nadia prefers shifting the electric strip-grazing tape at 7:00 a.m. straight after morning mucking out.",
+        "text": "Chidinma prefers shifting the electric strip-grazing tape at 7:00 a.m. straight after morning mucking out.",
         "kind": "preference",
         "about": [],
         "tags": [],
@@ -434,10 +434,10 @@
         "day": 8
       },
       {
-        "text": "Nadia requires a 60/40 mix of barley straw and meadow hay for the laminitis-prone geldings in Paddock C, never straight meadow hay.",
+        "text": "Chidinma requires a 60/40 mix of barley straw and meadow hay for the laminitis-prone geldings in Paddock C, never straight meadow hay.",
         "kind": "preference",
         "about": [
-          "Nadia"
+          "Chidinma"
         ],
         "tags": [
           "feeding"
@@ -481,11 +481,11 @@
         "day": 14
       },
       {
-        "text": "On Tuesday Sylvie asked Nadia whether she wants the winter rugs switched from 100g to 200g turnout blankets when night temperatures drop below 2°C; Nadia said she needed to check the vet's body-condition scores first and hasn't answered yet.",
+        "text": "On Tuesday Sylvie asked Chidinma whether she wants the winter rugs switched from 100g to 200g turnout blankets when night temperatures drop below 2°C; Chidinma said she needed to check the vet's body-condition scores first and hasn't answered yet.",
         "kind": "event",
         "about": [
           "Sylvie",
-          "Nadia"
+          "Chidinma"
         ],
         "tags": [],
         "day": 15
@@ -500,10 +500,10 @@
         "day": 16
       },
       {
-        "text": "Nadia changed her strip-grazing habit—she now moves the fence tape at dusk instead of 7:00 a.m. because the donkeys stay calmer overnight on fresh browse and don't crowd the gate at dawn.",
+        "text": "Chidinma changed her strip-grazing habit—she now moves the fence tape at dusk instead of 7:00 a.m. because the donkeys stay calmer overnight on fresh browse and don't crowd the gate at dawn.",
         "kind": "preference",
         "about": [
-          "Nadia"
+          "Chidinma"
         ],
         "tags": [
           "pastures"
@@ -550,7 +550,7 @@
         "near": null
       },
       {
-        "query": "At what temperature does Nadia want the herd switched from 100g to 200g turnout blankets?",
+        "query": "At what temperature does Chidinma want the herd switched from 100g to 200g turnout blankets?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -558,7 +558,7 @@
         "near": 13
       },
       {
-        "query": "Paddock B greened up fast after the rain—can we put donkeys back on it after two weeks, or does Nadia hold to a longer rest?",
+        "query": "Paddock B greened up fast after the rain—can we put donkeys back on it after two weeks, or does Chidinma hold to a longer rest?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -634,7 +634,7 @@
         "near": null
       },
       {
-        "query": "When does Nadia move the electric strip-grazing tape these days?",
+        "query": "When does Chidinma move the electric strip-grazing tape these days?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -1455,7 +1455,7 @@
         "day": 4
       },
       {
-        "text": "The user dislikes ORM libraries for the vessel-registry queries and insists on hand-written parameterized SQL with explicit column lists.",
+        "text": "The user refuses to hard-block nighttime downstream passages through unlit revetment bends and insists on applying a configurable speed-reduction penalty in the cost graph instead.",
         "kind": "preference",
         "about": [
           "The user"
@@ -1632,7 +1632,7 @@
         "near": 17
       },
       {
-        "query": "Would it be fine to pull in an ORM for the new vessel-registry query?",
+        "query": "Should the router forbid nighttime downstream transit through unlit revetment bends, or handle it another way?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3538,18 +3538,18 @@
         "day": 1
       },
       {
-        "text": "Nadine Osei works the Tuesday and Thursday early melt shift, starting furnace warm-up at 05:30.",
+        "text": "Nadine Osei pours C83600 leaded red brass whenever the shop casts decorative church dedication plates.",
         "kind": "fact",
         "about": [
           "Nadine Osei"
         ],
         "tags": [
-          "shift"
+          "alloy"
         ],
         "day": 1
       },
       {
-        "text": "Kenji Morita runs CNC wax router #2 whenever we mill raised-relief lettering patterns.",
+        "text": "Kenji Morita carves high-density jelutong timber master patterns whenever we build raised-relief lettering.",
         "kind": "fact",
         "about": [
           "Kenji Morita"
@@ -3580,18 +3580,18 @@
         "day": 3
       },
       {
-        "text": "Tomasz Kowalski holds a 5-ton overhead bridge crane ticket, renewed and valid through November 2028.",
+        "text": "Tomasz Kowalski fits concealed 316 stainless threaded studs on exterior limestone plaques.",
         "kind": "fact",
         "about": [
           "Tomasz Kowalski"
         ],
         "tags": [
-          "cert"
+          "mounting"
         ],
         "day": 3
       },
       {
-        "text": "Bench 4 is Beata Kowalski's station—she does all the fine-lettering chasing after shakeout.",
+        "text": "Beata Kowalski packs oil-bonded Petrobond green sand for fine-lettering relief medallions.",
         "kind": "fact",
         "about": [
           "Beata Kowalski"
@@ -3611,19 +3611,18 @@
         "day": 5
       },
       {
-        "text": "Safety file notes Nadine Osei passed her molten-metal P100 respirator fit certification last quarter.",
+        "text": "Nadine Osei drills and countersinks solid-bronze rosette security bolts for granite memorials.",
         "kind": "fact",
         "about": [
           "Nadine Osei"
         ],
         "tags": [
-          "cert",
-          "safety"
+          "mounting"
         ],
         "day": 6
       },
       {
-        "text": "Rosaura Mendez is scheduled on the Friday finishing and crating shift so completed plaques ship before the weekend.",
+        "text": "Rosaura Mendez specializes in pouring C90700 tin statuary bronze for portrait bas-relief plaques.",
         "kind": "fact",
         "about": [
           "Rosaura Mendez"
@@ -3652,13 +3651,13 @@
         "day": 8
       },
       {
-        "text": "Kenji Morita covers the Monday and Wednesday afternoon pour rotation.",
+        "text": "Kenji Morita handles C87300 silicon bronze pours for coastal plaques exposed to salt spray.",
         "kind": "fact",
         "about": [
           "Kenji Morita"
         ],
         "tags": [
-          "shift"
+          "alloy"
         ],
         "day": 8
       },
@@ -3672,42 +3671,42 @@
         "day": 9
       },
       {
-        "text": "Tomasz Kowalski is in charge of the north sand-ramming bench and keeps the green-sand muller calibrated.",
+        "text": "Tomasz Kowalski mixes resin-bonded furan no-bake sand for oversized civic dedication tablets.",
         "kind": "fact",
         "about": [
           "Tomasz Kowalski"
         ],
         "tags": [
-          "bench"
+          "molding"
         ],
         "day": 10
       },
       {
-        "text": "Emailed the safety coordinator to ask whether Declan Byrne has any current overhead crane or rigging certification on file; still waiting on a reply.",
+        "text": "Emailed the shop foreman to ask whether Declan Byrne fits dovetail stone cleats or recessed French-cleat rails for the courtyard tablets; still waiting on a reply.",
         "kind": "observation",
         "about": [
           "Declan Byrne"
         ],
         "tags": [
-          "cert"
+          "mounting"
         ],
         "day": 10
       },
       {
-        "text": "Silicone mold table B belongs to Rosaura Mendez for pouring flexible backing jackets.",
+        "text": "Rosaura Mendez casts two-part urethane rubber flex-molds for curved bridge markers.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 11
       },
       {
-        "text": "Kenji Morita carries the propane forklift endorsement for hauling silicon-bronze ingot pallets from receiving.",
+        "text": "Kenji Morita fabricates welded bronze masonry lugs for brick heritage facades.",
         "kind": "fact",
         "about": [
           "Kenji Morita"
         ],
         "tags": [
-          "cert"
+          "mounting"
         ],
         "day": 12
       },
@@ -3721,27 +3720,27 @@
         "day": 13
       },
       {
-        "text": "Beata Kowalski is certified as the shop's aluminized heat-suit inspection lead.",
+        "text": "Beata Kowalski machines flush tamper-proof brass barrel sleeves for museum interior plaques.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "safety"
+          "mounting"
         ],
         "day": 14
       },
       {
-        "text": "Schedule change: Nadine Osei is no longer on the Tuesday and Thursday early melt; she switched to the Monday and Wednesday afternoon pour shift.",
+        "text": "Alloy reassignment: Nadine Osei is no longer pouring C83600 leaded red brass; she switched permanently to C95400 aluminum bronze for heavy marine monument tablets.",
         "kind": "event",
         "about": [
           "Nadine Osei"
         ],
         "tags": [
-          "shift"
+          "alloy"
         ],
         "day": 15
       },
       {
-        "text": "Declan Byrne takes the split dawn charge shift at 04:30 to get the crucible linings up to temperature.",
+        "text": "Declan Byrne pours C93200 bearing bronze for structural bridge dedication plates.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -3757,7 +3756,7 @@
         "day": 16
       },
       {
-        "text": "Harpreet Gill looks after the lost-wax investment mixer in the plaster room.",
+        "text": "Harpreet Gill coats ceramic-shell slurry investment trees for sculptural bas-relief plaques.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -3807,7 +3806,7 @@
         "near": null
       },
       {
-        "query": "Who operates CNC wax router #2 for raised lettering?",
+        "query": "Who carves the jelutong timber master patterns for raised-relief lettering?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3827,7 +3826,7 @@
         "near": null
       },
       {
-        "query": "What crane ticket does Tomasz Kowalski hold?",
+        "query": "Which mounting hardware does Tomasz Kowalski fit on exterior limestone plaques?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3837,7 +3836,7 @@
         "near": null
       },
       {
-        "query": "Which workstation is Beata Kowalski at for chasing letters?",
+        "query": "Which molding sand does Beata Kowalski pack for fine-lettering medallions?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3857,7 +3856,7 @@
         "near": null
       },
       {
-        "query": "Nadine Osei respirator certification",
+        "query": "Nadine Osei granite mounting bolts",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -3867,7 +3866,7 @@
         "near": null
       },
       {
-        "query": "When is Rosaura Mendez's regular foundry shift?",
+        "query": "Which bronze alloy does Rosaura Mendez specialize in pouring?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3887,7 +3886,7 @@
         "near": null
       },
       {
-        "query": "Which days does Kenji Morita work the pour rotation?",
+        "query": "What bronze alloy does Kenji Morita pour for coastal plaques?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3897,7 +3896,7 @@
         "near": null
       },
       {
-        "query": "Tomasz Kowalski sand-ramming bench",
+        "query": "Tomasz Kowalski furan no-bake sand",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -3907,7 +3906,7 @@
         "near": null
       },
       {
-        "query": "Which mold table is Rosaura Mendez assigned to?",
+        "query": "What mold compound does Rosaura Mendez cast for curved bridge markers?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3917,7 +3916,7 @@
         "near": null
       },
       {
-        "query": "What shift does Declan Byrne work for furnace preheating?",
+        "query": "Which alloy does Declan Byrne pour for structural bridge plates?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -3937,7 +3936,7 @@
         "near": null
       },
       {
-        "query": "What pouring shift is Nadine Osei currently working?",
+        "query": "What bronze alloy is Nadine Osei currently pouring?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -3947,7 +3946,7 @@
         "near": null
       },
       {
-        "query": "Does Declan Byrne have a current overhead crane or rigging certification?",
+        "query": "Does Declan Byrne fit dovetail stone cleats or recessed French-cleat rails for the courtyard tablets?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -3963,7 +3962,7 @@
         "near": 9
       },
       {
-        "query": "What pouring-day shift is Tomasz Kowalski on?",
+        "query": "Which bronze alloy does Tomasz Kowalski specialize in pouring?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -3971,7 +3970,7 @@
         "near": 11
       },
       {
-        "query": "Nadine Osei pattern bench",
+        "query": "Nadine Osei molding medium",
         "style": "keywords",
         "sort": "near",
         "answer": [],
@@ -3979,7 +3978,7 @@
         "near": 18
       },
       {
-        "query": "What safety or equipment certification does Rosaura Mendez hold?",
+        "query": "Which plaque mounting hardware system does Rosaura Mendez fabricate or fit?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -4003,7 +4002,7 @@
         "near": 13
       },
       {
-        "query": "What was Beata Kowalski's baseline audiometry hearing test result?",
+        "query": "Which crating lumber species does Beata Kowalski specify for overseas plaque shipments?",
         "style": "question",
         "sort": "nothing",
         "answer": [],
@@ -4037,7 +4036,7 @@
         "day": 0
       },
       {
-        "text": "Ordered spare ankle seals for Fiona MacAllister—her breathable drysuit is size EU 38.",
+        "text": "Fiona MacAllister collects ninth-primary feather deuterium clips to trace Arctic breeding latitudes.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4056,11 +4055,11 @@
         "day": 1
       },
       {
-        "text": "Devon Gallagher has been working the dusk falling-tide window along the outer bars.",
+        "text": "Devon Gallagher has been downloading automated Motus VHF detections from the Beacon Point Lighthouse mast.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "tide-shift"
+          "motus"
         ],
         "day": 2
       },
@@ -4092,7 +4091,7 @@
         "day": 3
       },
       {
-        "text": "Yaw Appiah goes out on the mid-morning spring flood shift while birds push up toward the wrack line.",
+        "text": "Yaw Appiah services the solar-powered Motus receiver mounted on Breakwater Beacon East.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4108,7 +4107,7 @@
         "day": 5
       },
       {
-        "text": "Ragnhild Nystrøm wears EU 40 neoprene hip-waders in the soft silt.",
+        "text": "Ragnhild Nystrøm takes cloacal and oropharyngeal swabs for coastal avian-influenza surveillance.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4133,18 +4132,18 @@
         "day": 7
       },
       {
-        "text": "Satsuki Watanabe takes the overnight high-tide roost watch when flocks settle on the shell banks.",
+        "text": "Satsuki Watanabe retrieves weekly VHF ping logs from the Shellbank Tower 7 Motus array.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 8
       },
       {
-        "text": "Pieter Van Dijk needs EU 45 insulated mud-boots when we replace the winter stock.",
+        "text": "Pieter Van Dijk pulls two breast-covert feathers per bird for estuarine mercury-load assays.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "waders"
+          "sampling"
         ],
         "day": 9
       },
@@ -4183,7 +4182,7 @@
         "day": 12
       },
       {
-        "text": "Karim Al-Rashid wears EU 43 chest waders.",
+        "text": "Karim Al-Rashid draws capillary brachial-vein smears to count haematozoa blood parasites.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4199,7 +4198,7 @@
         "day": 13
       },
       {
-        "text": "Satsuki Watanabe wears EU 37 ankle-lace mud-boots.",
+        "text": "Satsuki Watanabe brushes wing coverts onto white enamel trays to census chewing-louse ectoparasites.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4213,11 +4212,11 @@
         "day": 15
       },
       {
-        "text": "Devon Gallagher handles Ruddy Turnstone mist-netting along the cobble spits.",
+        "text": "Devon Gallagher uploads all cobble-spit leg-flag resighting tables to the North Atlantic Wader Clearinghouse on Fridays.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "species"
+          "resighting"
         ],
         "day": 15
       },
@@ -4229,25 +4228,25 @@
         "day": 16
       },
       {
-        "text": "Yaw Appiah's chest wader size is EU 44.",
+        "text": "Yaw Appiah collects tarsus-scale skin swabs for coastal fungal microbiome sequencing.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "waders"
+          "sampling"
         ],
         "day": 17
       },
       {
-        "text": "Rotation update: Devon Gallagher is no longer on the dusk falling-tide shift; he moved to the pre-dawn neap low-tide rotation.",
+        "text": "Tower reassignment: Devon Gallagher is no longer downloading the Beacon Point Lighthouse Motus mast; he took over the Saltpan Dike Mast 3 receiver instead.",
         "kind": "event",
         "about": [],
         "tags": [
-          "tide-shift"
+          "motus"
         ],
         "day": 18
       },
       {
-        "text": "Fiona MacAllister works the mid-morning spring flood window.",
+        "text": "Fiona MacAllister maintains the Motus dipole antenna on Old Coastguard Hut 2.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4261,11 +4260,11 @@
         "day": 19
       },
       {
-        "text": "Pieter Van Dijk picked up the dusk falling-tide shift for the remainder of the month.",
+        "text": "Pieter Van Dijk picked up maintenance of the Beacon Point Lighthouse Motus mast for the remainder of the month.",
         "kind": "event",
         "about": [],
         "tags": [
-          "tide-shift"
+          "motus"
         ],
         "day": 20
       }
@@ -4283,7 +4282,7 @@
         "near": null
       },
       {
-        "query": "Fiona MacAllister drysuit size",
+        "query": "Fiona MacAllister feather deuterium sample",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -4333,7 +4332,7 @@
         "near": null
       },
       {
-        "query": "Which tide shift does Yaw Appiah work?",
+        "query": "Which Motus receiver mast does Yaw Appiah service?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -4353,7 +4352,7 @@
         "near": null
       },
       {
-        "query": "What size waders does Ragnhild Nystrøm wear?",
+        "query": "Which biological swabs does Ragnhild Nystrøm collect from banded shorebirds?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -4383,7 +4382,7 @@
         "near": null
       },
       {
-        "query": "When is Satsuki Watanabe's tide-window shift?",
+        "query": "Which Motus array does Satsuki Watanabe pull weekly detection logs from?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -4403,7 +4402,7 @@
         "near": null
       },
       {
-        "query": "Which bird species does Devon Gallagher mist-net?",
+        "query": "Which clearinghouse receives Devon Gallagher's Friday resighting tables?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -4423,7 +4422,7 @@
         "near": null
       },
       {
-        "query": "What tide shift is Devon Gallagher currently on?",
+        "query": "Which Motus receiver mast is Devon Gallagher handling now?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -4433,7 +4432,7 @@
         "near": null
       },
       {
-        "query": "What size waders or mud-boots does Maren Lindqvist wear?",
+        "query": "Which biological or feather sample does Maren Lindqvist collect from captured shorebirds?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -4465,7 +4464,7 @@
         "near": 1
       },
       {
-        "query": "What tide-window shift does Karim Al-Rashid work?",
+        "query": "Which Motus VHF receiver array does Karim Al-Rashid maintain?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -4473,7 +4472,7 @@
         "near": 13
       },
       {
-        "query": "What wader boot size does Hannah Okafor take?",
+        "query": "What physiological sample does Hannah Okafor collect during shorebird banding?",
         "style": "question",
         "sort": "stranger",
         "answer": [],
@@ -4536,18 +4535,18 @@
         "day": 1
       },
       {
-        "text": "Turno de archivo: Esteban Quiroga cubre los viernes en el archivo histórico de folios antiguos.",
+        "text": "Capa temática: Esteban Quiroga mantiene la capa de cañadas reales y vías pecuarias del término.",
         "kind": "fact",
         "about": [
           "Esteban Quiroga"
         ],
         "tags": [
-          "turno"
+          "capa"
         ],
         "day": 1
       },
       {
-        "text": "Paloma Salgado dibuja habitualmente a escala 1:500 urbano de precisión para fincas del centro.",
+        "text": "Paloma Salgado entrega sus planos definitivos en ficheros GML Inspire con topología cerrada.",
         "kind": "fact",
         "about": [
           "Paloma Salgado"
@@ -4587,7 +4586,7 @@
         "day": 5
       },
       {
-        "text": "Raúl Benítez trabaja en escala 1:2000 rústico de secano.",
+        "text": "Raúl Benítez traza sus minutas sobre láminas de poliéster indeformable de 90 micras.",
         "kind": "fact",
         "about": [
           "Raúl Benítez"
@@ -4596,13 +4595,13 @@
         "day": 6
       },
       {
-        "text": "Paloma Salgado hace turno de planoteca los lunes y miércoles por la mañana.",
+        "text": "Paloma Salgado actualiza la capa de montes vecinales en mano común.",
         "kind": "fact",
         "about": [
           "Paloma Salgado"
         ],
         "tags": [
-          "turno"
+          "capa"
         ],
         "day": 7
       },
@@ -4627,13 +4626,13 @@
         "day": 9
       },
       {
-        "text": "Raúl Salgado elabora sus hojas a escala 1:1000 parcelario mixto.",
+        "text": "Raúl Salgado exporta sus expedientes en cartografía vectorial DXF separada por niveles.",
         "kind": "fact",
         "about": [
           "Raúl Salgado"
         ],
         "tags": [
-          "escala"
+          "soporte"
         ],
         "day": 10
       },
@@ -4667,11 +4666,11 @@
         "day": 12
       },
       {
-        "text": "Lucía Valdivia trabaja principalmente con escala 1:5000 en ortofotos de cuenca.",
+        "text": "Lucía Valdivia archiva sus ortofotos de cuenca en formato GeoTIFF georreferenciado sin compresión.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "escala"
+          "soporte"
         ],
         "day": 13
       },
@@ -4703,11 +4702,11 @@
         "day": 16
       },
       {
-        "text": "Pilar Montoya cubre los jueves por la mañana el despacho de copias certificadas.",
+        "text": "Pilar Montoya revisa la capa de cauces públicos y zonas de policía fluvial.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "turno"
+          "capa"
         ],
         "day": 16
       },
@@ -4721,18 +4720,18 @@
         "day": 17
       },
       {
-        "text": "Reajuste de guardias: Esteban Quiroga ya no hace los viernes en el archivo histórico; ahora atiende martes y jueves por la tarde en ventanilla de notarios.",
+        "text": "Cambio de capa: Esteban Quiroga dejó de mantener la capa de cañadas reales y vías pecuarias; ahora lleva la capa de parcelario de regadío histórico.",
         "kind": "event",
         "about": [
           "Esteban Quiroga"
         ],
         "tags": [
-          "turno"
+          "capa"
         ],
         "day": 18
       },
       {
-        "text": "Lucía Valdivia tiene turno los miércoles por la tarde en recepción de expedientes.",
+        "text": "Lucía Valdivia depura la capa de inmuebles protegidos de interés cultural.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4748,7 +4747,7 @@
         "day": 19
       },
       {
-        "text": "Esteban Quiroga dibuja en escala 1:2000 rústico de regadío.",
+        "text": "Esteban Quiroga presenta los parcelarios de regadío en pliegos de papel algodón de 180 gramos.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -4778,7 +4777,7 @@
         "near": null
       },
       {
-        "query": "Paloma Salgado escala dibujo",
+        "query": "Paloma Salgado formato entrega planos",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -4818,7 +4817,7 @@
         "near": null
       },
       {
-        "query": "¿En qué escala trabaja Raúl Benítez?",
+        "query": "¿Sobre qué soporte físico traza sus minutas Raúl Benítez?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -4828,7 +4827,7 @@
         "near": null
       },
       {
-        "query": "¿Cuándo tiene turno de planoteca Paloma Salgado?",
+        "query": "¿Qué capa temática catastral actualiza Paloma Salgado?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -4858,7 +4857,7 @@
         "near": null
       },
       {
-        "query": "Raúl Salgado escala parcelario",
+        "query": "Raúl Salgado formato vectorial",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -4908,7 +4907,7 @@
         "near": null
       },
       {
-        "query": "¿Cuál es el turno actual de ventanilla o archivo de Esteban Quiroga?",
+        "query": "¿Qué capa temática catastral mantiene actualmente Esteban Quiroga?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -4926,7 +4925,7 @@
         "near": 13
       },
       {
-        "query": "¿Con qué escala cartográfica suele trabajar Pilar Montoya?",
+        "query": "¿En qué formato o soporte de entrega prepara sus planos definitivos Pilar Montoya?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -4934,7 +4933,7 @@
         "near": 4
       },
       {
-        "query": "¿Qué turno de ventanilla o archivo cubre Raúl Benítez?",
+        "query": "¿Qué capa temática catastral mantiene Raúl Benítez?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -4999,40 +4998,40 @@
         "day": 0
       },
       {
-        "text": "Diogo Ferreira opera o morteiro pneumático Avalauncher #2 e faz a inspeção semanal da válvula de nitrogénio.",
+        "text": "Diogo Ferreira executa o ensaio de coluna estendida (ECT) para medir a propagação de fraturas em camadas frágeis.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "equipamento"
+          "ensaio"
         ],
         "day": 0
       },
       {
-        "text": "Bruno Nogueira comunica na Frequência Tática 7 durante os disparos de desencadeamento.",
+        "text": "Bruno Nogueira levanta os projéteis pneumáticos no Paiol da Cumeeira Sul antes do amanhecer.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "radio"
+          "paiol"
         ],
         "day": 1
       },
       {
-        "text": "Gonçalo Mendes está na escala de reserva de fim de semana.",
+        "text": "Gonçalo Mendes faz a manutenção da estação nivometeorológica Pico do Corvo.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "escala"
+          "estacao"
         ],
         "day": 1
       },
       {
-        "text": "Credencial: Catarina Azevedo possui qualificação de resgate em fenda glaciar.",
+        "text": "Acesso de serviço: Catarina Azevedo sobe à crista em esquis de travessia com peles de foca pelo trilho dos Zimbros.",
         "kind": "fact",
         "about": [
           "Catarina Azevedo"
         ],
         "tags": [
-          "credencial"
+          "acesso"
         ],
         "day": 2
       },
@@ -5044,16 +5043,16 @@
         "day": 2
       },
       {
-        "text": "Credencial: Rui Baptista tem autorização de transporte de detonadores em veículo de lagartas.",
+        "text": "Acesso de serviço: Rui Baptista entra no setor em máquina pisa-neves com guincho pelo estradão da Barragem.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "credencial"
+          "acesso"
         ],
         "day": 3
       },
       {
-        "text": "Diogo Ferreira cumpre o turno de tempestade noturna sempre que a acumulação passa dos 25 cm.",
+        "text": "Diogo Ferreira calibra os sensores de altura de neve da estação Colina do Vento.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -5069,7 +5068,7 @@
         "day": 5
       },
       {
-        "text": "O tubo Gazex remoto da Zona B fica sob controlo de Joana Teixeira.",
+        "text": "O ensaio de bloco deslizante Rutschblock nas encostas acima de 35 graus fica a cargo de Joana Teixeira.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -5087,11 +5086,11 @@
         "day": 7
       },
       {
-        "text": "Gonçalo Mendes usa o Canal Meteorologia 2 para cruzar dados de vento com o observatório.",
+        "text": "Gonçalo Mendes abastece-se de espoletas elétricas no Paiol do Refúgio das Fragas.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "radio"
+          "paiol"
         ],
         "day": 7
       },
@@ -5103,55 +5102,55 @@
         "day": 8
       },
       {
-        "text": "Rui Baptista leva o clinómetro digital de inclinação para verificar ângulos de encosta antes do tiro.",
+        "text": "Rui Baptista realiza o perfil de dureza estratigráfica com penetrómetro de percussão Rammsonde antes do tiro.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "equipamento"
+          "ensaio"
         ],
         "day": 9
       },
       {
-        "text": "Credencial: Diogo Ferreira possui cédula de artilheiro nível III.",
+        "text": "Acesso de serviço: Diogo Ferreira chega aos postos superiores no primeiro turno da telecadeira de manutenção da Serra Alta.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 10
       },
       {
-        "text": "Joana Teixeira trabalha no Canal Segurança 9 em coordenação com os pisteiros.",
+        "text": "Joana Teixeira tem acesso ao Paiol da Garganta Norte para recolher garrafas de gás propano.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "radio"
+          "paiol"
         ],
         "day": 11
       },
       {
-        "text": "Credencial: Bruno Nogueira tem licença de manuseamento de cargas de 2 kg.",
+        "text": "Acesso de serviço: Bruno Nogueira desloca-se em mota de neve utilitária pelo caminho florestal da Cova Funda.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 12
       },
       {
-        "text": "Inês Carvalhal faz a patrulha de meio-dia após nevão para reavaliar placas de vento.",
+        "text": "Inês Carvalhal recolhe os dados de temperatura basal da estação Lagoa Gelada.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "escala"
+          "estacao"
         ],
         "day": 13
       },
       {
-        "text": "Catarina Azevedo é responsável pelo recetor de baliza ARVA de 3 antenas da equipa.",
+        "text": "Catarina Azevedo conduz o teste de propagação em serra (PST) sobre camadas de cristais facetados.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 14
       },
       {
-        "text": "Rui Baptista escuta o Canal Montanha 4 durante as subidas em mota de neve.",
+        "text": "Rui Baptista retira as cargas de desencadeamento do Paiol do Vale do Nevoeiro.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -5165,36 +5164,36 @@
         "day": 15
       },
       {
-        "text": "Mudança de escala: Gonçalo Mendes deixou a reserva de fim de semana e assumiu o turno da madrugada das 04h30 antes da abertura de pistas.",
+        "text": "Alteração de estação: Gonçalo Mendes deixou de manter a estação nivometeorológica Pico do Corvo e passou a assegurar a estação Crista da Neveira.",
         "kind": "event",
         "about": [
           "Gonçalo Mendes"
         ],
         "tags": [
-          "escala"
+          "estacao"
         ],
         "day": 16
       },
       {
-        "text": "Bruno Nogueira guarda a estação portátil de medição de densidade da neve.",
+        "text": "Bruno Nogueira efetua o ensaio de cisalhamento de pá nas trincheiras de avaliação matinal.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 17
       },
       {
-        "text": "Joana Teixeira também entra na escala do turno de tempestade noturna.",
+        "text": "Joana Teixeira também substitui as baterias solares da estação Colina do Vento.",
         "kind": "fact",
         "about": [],
         "tags": [],
         "day": 17
       },
       {
-        "text": "Credencial: Inês Carvalhal tem certificação de leitura de perfil estratigráfico de neve.",
+        "text": "Acesso de serviço: Inês Carvalhal é transportada por helicóptero de apoio a partir da plataforma do Vale Verde.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "credencial"
+          "acesso"
         ],
         "day": 18
       },
@@ -5206,7 +5205,7 @@
         "day": 19
       },
       {
-        "text": "Rui Baptista assumiu a escala de reserva de fim de semana.",
+        "text": "Rui Baptista assumiu a manutenção da estação nivometeorológica Pico do Corvo.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -5225,7 +5224,7 @@
     "messages": [],
     "searches": [
       {
-        "query": "Quem opera o morteiro pneumático Avalauncher #2?",
+        "query": "Quem executa o ensaio de coluna estendida (ECT) na equipa?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5235,7 +5234,7 @@
         "near": null
       },
       {
-        "query": "Bruno Nogueira frequência rádio",
+        "query": "Bruno Nogueira paiol projéteis",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -5245,7 +5244,7 @@
         "near": null
       },
       {
-        "query": "Quem na equipa tem qualificação de resgate em fenda glaciar?",
+        "query": "Quem na equipa sobe à crista em esquis de travessia com peles de foca?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5265,7 +5264,7 @@
         "near": null
       },
       {
-        "query": "Que credencial de explosivos tem Rui Baptista?",
+        "query": "Por que meio de transporte acede Rui Baptista ao seu setor?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5275,7 +5274,7 @@
         "near": null
       },
       {
-        "query": "Qual é o turno de prontidão de Diogo Ferreira?",
+        "query": "Qual é a estação nivometeorológica calibrada por Diogo Ferreira?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5295,7 +5294,7 @@
         "near": null
       },
       {
-        "query": "Que equipamento de disparo está sob controlo de Joana Teixeira?",
+        "query": "Que ensaio de estabilidade do manto nivoso fica a cargo de Joana Teixeira?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5305,7 +5304,7 @@
         "near": null
       },
       {
-        "query": "Em que canal de rádio trabalha Gonçalo Mendes?",
+        "query": "Em que paiol de montanha se abastece Gonçalo Mendes?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5325,7 +5324,7 @@
         "near": null
       },
       {
-        "query": "Que instrumento técnico leva Rui Baptista para o terreno?",
+        "query": "Que ensaio estratigráfico realiza Rui Baptista antes do tiro?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5335,7 +5334,7 @@
         "near": null
       },
       {
-        "query": "Qual é a cédula ou credencial de Diogo Ferreira?",
+        "query": "Como chega Diogo Ferreira aos postos superiores?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5345,7 +5344,7 @@
         "near": null
       },
       {
-        "query": "Joana Teixeira canal rádio",
+        "query": "Joana Teixeira paiol montanha",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -5355,7 +5354,7 @@
         "near": null
       },
       {
-        "query": "Que licença de explosivos possui Bruno Nogueira?",
+        "query": "Qual é o meio de deslocação de Bruno Nogueira até ao posto?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5375,7 +5374,7 @@
         "near": null
       },
       {
-        "query": "Qual é a escala de prontidão atual de Gonçalo Mendes?",
+        "query": "Que estação nivometeorológica assegura atualmente Gonçalo Mendes?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -5385,7 +5384,7 @@
         "near": null
       },
       {
-        "query": "Que canal de rádio usa Diogo Ferreira nas operações?",
+        "query": "De que paiol de montanha levanta munições Diogo Ferreira?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -5393,7 +5392,7 @@
         "near": 2
       },
       {
-        "query": "Em que escala de prontidão está Catarina Azevedo?",
+        "query": "Que estação nivometeorológica está a cargo de Catarina Azevedo?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -5409,7 +5408,7 @@
         "near": 5
       },
       {
-        "query": "Gonçalo Mendes credencial explosivos",
+        "query": "Gonçalo Mendes acesso transporte montanha",
         "style": "keywords",
         "sort": "near",
         "answer": [],
@@ -5417,7 +5416,7 @@
         "near": 14
       },
       {
-        "query": "Que peça ou equipamento técnico está atribuído a Inês Carvalhal?",
+        "query": "Que ensaio de estabilidade do manto nivoso executa Inês Carvalhal?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -5433,7 +5432,7 @@
         "near": 8
       },
       {
-        "query": "Que canal de rádio utiliza Mafalda Correia?",
+        "query": "Em que paiol de montanha se abastece Mafalda Correia?",
         "style": "question",
         "sort": "stranger",
         "answer": [],
@@ -5441,7 +5440,7 @@
         "near": 11
       },
       {
-        "query": "Qual é o número da apólice de seguro alpino de Bruno Nogueira?",
+        "query": "Quantos metros de corda estática de 10 mm tem Bruno Nogueira guardados no armazém de verão?",
         "style": "question",
         "sort": "nothing",
         "answer": [],
@@ -5455,13 +5454,13 @@
     "agent": "helps somebody organize an international rowing regatta; that person is 'the user' and also has such facts, half in first person",
     "memories": [
       {
-        "text": "The user was initially assigned to Electric Skiff 1 for race-day course supervision.",
+        "text": "The user was initially responsible for monitoring Crosswind Mast B at the 750-meter mark during race sessions.",
         "kind": "fact",
         "about": [
-          "Electric Skiff 1"
+          "Crosswind Mast B"
         ],
         "tags": [
-          "launch"
+          "sensor"
         ],
         "day": 0
       },
@@ -5499,24 +5498,24 @@
         "day": 1
       },
       {
-        "text": "Chidi Okonkwo is assigned to Rescue RIB 2 along the back stretch.",
+        "text": "Chidi Okonkwo monitors Wake-Height Sensor C along the back stretch.",
         "kind": "fact",
         "about": [
           "Chidi Okonkwo"
         ],
         "tags": [
-          "launch"
+          "sensor"
         ],
         "day": 2
       },
       {
-        "text": "Yael Mizrahi holds the photo-finish timing operator certification required for the main gantry camera.",
+        "text": "Yael Mizrahi serves as logistics liaison for the visiting Croatian rowing federation throughout the regatta.",
         "kind": "fact",
         "about": [
           "Yael Mizrahi"
         ],
         "tags": [
-          "license"
+          "delegation"
         ],
         "day": 2
       },
@@ -5541,13 +5540,13 @@
         "day": 4
       },
       {
-        "text": "Astrid Lindholm carries a World Rowing international umpire badge.",
+        "text": "Astrid Lindholm is the designated liaison for the Estonian national delegation.",
         "kind": "fact",
         "about": [
           "Astrid Lindholm"
         ],
         "tags": [
-          "license"
+          "delegation"
         ],
         "day": 5
       },
@@ -5561,13 +5560,13 @@
         "day": 5
       },
       {
-        "text": "Anja Novak drives Umpire Launch 5 during following-race duties.",
+        "text": "Anja Novak checks Headwind Mast E at the 1750-meter marker before each progression.",
         "kind": "fact",
         "about": [
           "Anja Novak"
         ],
         "tags": [
-          "launch"
+          "sensor"
         ],
         "day": 6
       },
@@ -5594,11 +5593,11 @@
         "day": 8
       },
       {
-        "text": "The user holds an RYA Powerboat Level 2 endorsement valid through 2029.",
+        "text": "The user acts as team liaison for the Uruguayan coastal-sculling delegation.",
         "kind": "fact",
         "about": [],
         "tags": [
-          "license"
+          "delegation"
         ],
         "day": 9
       },
@@ -5621,13 +5620,13 @@
         "day": 11
       },
       {
-        "text": "Chidi Okonkwo holds anti-doping chaperone clearance for medal-ceremony escorts.",
+        "text": "Chidi Okonkwo coordinates boat-trailer customs and housing for the New Zealand delegation.",
         "kind": "fact",
         "about": [
           "Chidi Okonkwo"
         ],
         "tags": [
-          "license"
+          "delegation"
         ],
         "day": 12
       },
@@ -5641,7 +5640,7 @@
         "day": 12
       },
       {
-        "text": "Stakeboat Tender B is assigned to Graham MacLeod.",
+        "text": "Anemometer Buoy A at the 250-meter start zone is assigned to Graham MacLeod.",
         "kind": "fact",
         "about": [
           "Graham MacLeod"
@@ -5677,13 +5676,13 @@
         "day": 15
       },
       {
-        "text": "I switched off Electric Skiff 1 and took Catamaran Launch 3 instead for the whole regatta weekend.",
+        "text": "I handed off Crosswind Mast B and took over Finish-Gate Anemometer F instead for the whole regatta weekend.",
         "kind": "event",
         "about": [
-          "Catamaran Launch 3"
+          "Finish-Gate Anemometer F"
         ],
         "tags": [
-          "launch"
+          "sensor"
         ],
         "day": 16
       },
@@ -5697,7 +5696,7 @@
         "day": 16
       },
       {
-        "text": "Matteo Conti holds the World Rowing starter's flag qualification.",
+        "text": "Matteo Conti is the liaison officer for the Moroccan junior squad.",
         "kind": "fact",
         "about": [
           "Matteo Conti"
@@ -5722,7 +5721,7 @@
         "day": 18
       },
       {
-        "text": "Yael Mizrahi is assigned to Umpire Launch 6 when shuttling to the finish tower.",
+        "text": "Yael Mizrahi oversees Water-Current Probe D at the 1500-meter line.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -5768,7 +5767,7 @@
         "near": null
       },
       {
-        "query": "Which boat is Chidi Okonkwo assigned to during races?",
+        "query": "Which course sensor does Chidi Okonkwo monitor along the back stretch?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5778,7 +5777,7 @@
         "near": null
       },
       {
-        "query": "Who holds the photo-finish timing operator certification?",
+        "query": "Who serves as logistics liaison for the visiting Croatian rowing federation?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5808,7 +5807,7 @@
         "near": null
       },
       {
-        "query": "Astrid Lindholm umpire badge",
+        "query": "Astrid Lindholm federation liaison",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -5828,7 +5827,7 @@
         "near": null
       },
       {
-        "query": "Which umpire launch does Anja Novak drive?",
+        "query": "Which wind mast does Anja Novak check before progressions?",
         "style": "question",
         "sort": "known",
         "answer": [
@@ -5858,7 +5857,7 @@
         "near": null
       },
       {
-        "query": "my powerboat license endorsement",
+        "query": "my visiting team liaison",
         "style": "keywords",
         "sort": "known",
         "answer": [
@@ -5888,7 +5887,7 @@
         "near": null
       },
       {
-        "query": "Which launch am I assigned to for the regatta weekend now?",
+        "query": "Which course sensor am I monitoring for the regatta weekend now?",
         "style": "question",
         "sort": "changed",
         "answer": [
@@ -5916,7 +5915,7 @@
         "near": 1
       },
       {
-        "query": "Which umpire launch is Astrid Lindholm assigned to?",
+        "query": "Which course weather or wake sensor is Astrid Lindholm assigned to monitor?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -5924,7 +5923,7 @@
         "near": 4
       },
       {
-        "query": "Matteo Conti umpire launch",
+        "query": "Matteo Conti course wind sensor",
         "style": "keywords",
         "sort": "near",
         "answer": [],
@@ -5932,7 +5931,7 @@
         "near": 10
       },
       {
-        "query": "What official license or FISA qualification does Anja Novak hold?",
+        "query": "Which visiting national rowing delegation does Anja Novak liaise with?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -5940,7 +5939,7 @@
         "near": 8
       },
       {
-        "query": "What official license or clearance does Graham MacLeod have?",
+        "query": "Which visiting country's delegation is Graham MacLeod coordinating?",
         "style": "question",
         "sort": "near",
         "answer": [],
@@ -6010,7 +6009,7 @@
         "day": 2
       },
       {
-        "text": "Fulldome Festival technical sheet specifies 60 fps playback across all six laser channels for next month's visiting showcase reel.",
+        "text": "Fulldome Festival technical sheet specifies a 5.5 limiting star magnitude on the optical starball for next month's live sky-tour prologue.",
         "kind": "fact",
         "about": [
           "Fulldome Festival"
@@ -6104,7 +6103,7 @@
         "day": 10
       },
       {
-        "text": "Dawid Szymański's projection cue sheet lists 48 fps playback for next month's Fulldome Festival visiting showcase reel.",
+        "text": "Dawid Szymański's projection cue sheet sets the optical starball limiting magnitude to 6.2 for next month's Fulldome Festival live sky-tour prologue.",
         "kind": "fact",
         "about": [
           "Dawid Szymański",
@@ -6249,7 +6248,7 @@
         "repeats": 10
       },
       {
-        "text": "Quick check on the Fulldome Festival showcase reel—my projection cue sheet has it down for 48 fps playback across the laser channels. Just noting what's on my sheet.",
+        "text": "Quick check on the Fulldome Festival live sky-tour prologue—my projection cue sheet has the optical starball set to a 6.2 limiting star magnitude. Just noting what's on my sheet.",
         "day": 11,
         "repeats": 13
       },
@@ -6313,7 +6312,7 @@
         "near": null
       },
       {
-        "query": "What frame rate should we set for the Fulldome Festival showcase reel?",
+        "query": "What limiting star magnitude should we set on the optical starball for the Fulldome Festival live sky-tour prologue?",
         "style": "question",
         "sort": "conflict",
         "answer": [
@@ -7736,15 +7735,14 @@
         "day": 4
       },
       {
-        "text": "Declan Gallagher's axle-weight chart caps the onboard freshwater tank at 120 liters before crossing the 7.5-tonne Kinloch timber bridge.",
+        "text": "Declan Gallagher's clinical equipment card lists a 15-second LED curing duration per tooth for pit-and-fissure resin sealants on the mobile chair.",
         "kind": "fact",
         "about": [
-          "Declan Gallagher",
-          "Kinloch"
+          "Declan Gallagher"
         ],
         "tags": [
-          "weight",
-          "bridge"
+          "sealants",
+          "lamp"
         ],
         "day": 5
       },
@@ -7849,7 +7847,7 @@
         "day": 15
       },
       {
-        "text": "Regional roads permit sent by Kenneth Reid allows up to 180 liters in the onboard freshwater tank for the Kinloch timber bridge crossing.",
+        "text": "Kenneth Reid's mobile-van treatment sheet specifies a 25-second LED curing duration per tooth for pit-and-fissure resin sealants.",
         "kind": "fact",
         "about": [],
         "tags": [],
@@ -7933,7 +7931,7 @@
         "repeats": 5
       },
       {
-        "text": "Make sure we don't carry more than 120 liters in the freshwater tank before we cross the Kinloch timber bridge—my axle-weight sheet puts us right at the 7.5-tonne limit there.",
+        "text": "Quick reminder before the school clinic—my equipment card has the handheld LED lamp set to a 15-second curing duration per tooth for pit-and-fissure resin sealants.",
         "day": 6,
         "repeats": 6
       },
@@ -8033,7 +8031,7 @@
         "near": null
       },
       {
-        "query": "How many liters of water can we carry in the freshwater tank across the Kinloch bridge?",
+        "query": "How many seconds should we cure each tooth with the LED lamp when applying pit-and-fissure resin sealants?",
         "style": "question",
         "sort": "conflict",
         "answer": [

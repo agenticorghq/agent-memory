@@ -27,7 +27,7 @@ The format, size and rules match [the sixth set](../v22-blind-6/README.md) exact
   - **Name reuse:** 18 person names that appeared in older sets (11 in structured fields + 7 in full-text 2-word scan) and 3 names shared across authors within set 7 were replaced with verified-unused names, bringing name reuse against the older corpus and duplicate towns within set 7 to **0**.
   - **Exact masked sentence matches:** 6 `ask_address` questions (made alike by the format itself, e.g. "Where does X live?") and 0 story/fact sentences.
   - **Rare-word IDF overlap (same `by_words` algorithm as `tools/blind-set/overlap.py`) and 5-gram check:** 0 copied stories or sentences; the top lexical matches are format-mandated `ask_address` and `ask_timeline` templates or single shared trade nouns in unrelated contexts.
-  - **Note on semantic embedding pass:** `torch` / `transformers` are not installed on the authoring host, so `tools/blind-set/overlap.py` (which adds Granite-R2 cosine similarity on top of `by_words`) should be run on a host with PyTorch before training any candidate on new texts (`--also <dir> --drop 0.6`).
+  - **Semantic & public-test overlap pass:** `tools/blind-set/overlap.py` flagged 34 semantic-overlap items against older sets and 2 colliding person names against public tests (0 matching texts). All 34 items (plus same-kind neighbors in `groups.json` banks 10–14) and both person names were replaced with fresh trade-specific subjects and verified-unused names; all 81 affected checks were answered blindly by fresh read-only readers without expected answers (81/81 match) before resealing.
 - **All of them are language models**, so habits of wording may be shared. No native speaker has read the Spanish and Portuguese texts.
 
 ## Fixed before scoring
