@@ -139,13 +139,18 @@ impl Bank {
 
     /// The text of a recall of `k` memories.
     fn text(&self, query: &str, k: Option<u32>) -> String {
-        let input = RecallInput {
-            query: Some(query.into()),
+        let query = Some(query.into());
+        self.output(RecallInput {
+            query,
             k,
             ..Default::default()
-        };
+        })
+        .text
+    }
+
+    fn output(&self, input: RecallInput) -> RecallOutput {
         let reply = call(&self.engine, &self.agent, "Recall", input);
-        RecallOutput::decode(reply.raw().data.unwrap_or_default().as_slice()).unwrap().text
+        RecallOutput::decode(reply.raw().data.unwrap_or_default().as_slice()).unwrap()
     }
 }
 
@@ -167,8 +172,8 @@ fn a_label_that_no_memory_has_and_a_question_that_none_answers() {
     assert_eq!(bank.ask("Where are the spare keys kept?", &[]), abstained("verifier_abstain"));
 }
 
-/// The check may be wrong, and most agents read more only when they are told how. Where a larger recall
-/// brings nothing either, nobody is sent there.
+/// The check may be wrong, and most agents read more only when they are told how. Where no
+/// check read anything, nobody is sent there.
 #[test]
 fn the_text_says_how_to_read_what_is_closest() {
     let question = "Where are the spare keys kept?";
@@ -186,6 +191,50 @@ fn the_text_says_how_to_read_what_is_closest() {
     for k in [None, Some(60)] {
         let text = empty.text(question, k);
         assert!(text.contains("NO MEMORY ANSWERS THIS. Ask in other words"), "{text}");
+    }
+}
+
+/// What was found counts more than how to go on.
+#[test]
+fn where_the_long_advice_has_no_room_the_short_one_stands() {
+    let bank = Bank::new(&[("The spare keys are in the blue tin.", &[])]);
+    let advice = |max_tokens| {
+        let query = Some("Where are the spare keys kept?".into());
+        let text = bank
+            .output(RecallInput {
+                query,
+                max_tokens: Some(max_tokens),
+                ..Default::default()
+            })
+            .text;
+        match () {
+            _ if text.contains("NO MEMORY ANSWERS THIS. Ask once more in other words") => "long",
+            _ if text.contains("NO MEMORY ANSWERS THIS. Ask in other words") => "short",
+            _ => "none",
+        }
+    };
+    let mut said: Vec<_> = (1..=100).map(advice).collect();
+    said.dedup();
+    assert_eq!(said, ["none", "short", "long"]);
+}
+
+/// A recall of what was known earlier is checked at any size, so a larger one brings nothing.
+#[test]
+fn an_earlier_revision_gets_the_short_advice() {
+    let bank = Bank::new(&[("The spare keys are in the blue tin.", &[])]);
+    let input = RecallInput {
+        query: Some("Where are the spare keys kept?".into()),
+        ..Default::default()
+    };
+    let known_at_revision = bank.output(input.clone()).knowledge_revision;
+    assert!(known_at_revision.is_some());
+    for k in [None, Some(60)] {
+        let out = bank.output(RecallInput {
+            known_at_revision,
+            k,
+            ..input.clone()
+        });
+        assert!(out.text.contains("NO MEMORY ANSWERS THIS. Ask in other words"), "{}", out.text);
     }
 }
 

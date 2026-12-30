@@ -216,7 +216,7 @@ already held. Rules, external and pinned memories, events and forgotten people a
 - **To fill a model's context instead**, ask for more than 50 memories (`k` 60 and `max_tokens` 3,000 are enough for most questions, 100 and 6,000 to count or add up, and up to `k` 200 is possible).
   Such a call skips the verifier and returns every candidate in rank order. That is the safest way to count, add up or
   order events, and the second step when a smaller call did not bring enough. A smaller call returns the memories that answer first, then up to `10` related conversation excerpts in `30%` of remaining tokens under `EVIDENCE`, and then related memories up to `k` (default 20)
-  and `max_tokens` (default 1,000) — or nothing when no memory answers. Text replies end with a single verdict line (`ANSWERED BY m-...`, `THESE DISAGREE: ...`, `NO MEMORY ANSWERS THIS`, `NOT CHECKED`, etc.). When something close was read and doesn't answer, that line also says how to ask once more, and nearly all agents that we measured then do.
+  and `max_tokens` (default 1,000) — or nothing when no memory answers. Text replies end with a single verdict line (`ANSWERED BY m-...`, `THESE DISAGREE: ...`, `NO MEMORY ANSWERS THIS`, `NOT CHECKED`, etc.). When the check read something and none of it answers, that line also says how to ask once more, and nearly all agents that we measured then do.
 
 ```toml
 [embedding]

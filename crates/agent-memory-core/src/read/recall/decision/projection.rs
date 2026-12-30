@@ -107,7 +107,7 @@ impl Choice {
         match (&self.decision, self.check) {
             (Decision::Ambiguous, _) => Finding::UnclearName,
             (Decision::Abstain(AbstainReason::LabelLexicalMiss), _) => Finding::NoMatch,
-            (Decision::Abstain(AbstainReason::VerifierAbstain | AbstainReason::EntityScopedEmpty), _) => Finding::NoneAnswers,
+            (Decision::Abstain(AbstainReason::VerifierAbstain), _) => Finding::NoneAnswers,
             (Decision::Abstain(_), _) => Finding::Nothing,
             (Decision::Supported { conflict: true, .. }, _) => Finding::Disagree,
             (Decision::Alternatives(_), _) => Finding::Several,

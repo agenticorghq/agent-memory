@@ -24,9 +24,9 @@ pub enum Finding {
     /// Nothing judged them.
     Unchecked,
     NoMatch,
-    /// Something is close, and none of it says the answer.
+    /// The check read what is closest, and none of it says the answer.
     NoneAnswers,
-    /// Nothing is even close.
+    /// There is nothing that it could read.
     Nothing,
 }
 
@@ -59,6 +59,17 @@ impl Verdict<'_> {
                 finding: Some(Finding::Nothing),
                 ..self
             },
+        }
+    }
+
+    /// The same finding without the advice to ask for more.
+    pub(super) fn brief(self) -> Self {
+        match self.finding {
+            Some(Finding::NoneAnswers) => Self {
+                finding: Some(Finding::Nothing),
+                ..self
+            },
+            _ => self,
         }
     }
 

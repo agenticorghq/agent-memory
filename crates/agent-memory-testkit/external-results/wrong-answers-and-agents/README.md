@@ -9,7 +9,7 @@ But an agent also reads the memories. So we asked what this mistake costs, and w
 - **When only an outdated value comes back, they give it as the answer**, in 9 and 8 of 9 cases (in 2 and 3 of them they ask to check it). Often the text doesn't show that it is over. This is mostly about learning, which didn't close the old value.
 - **A more careful last line doesn't help.** Nothing gets better for the 131, and with it each of the two tells two more of 102 known facts with doubt or not at all.
 - **The opposite mistake costs the answer, unless the agent asks again.** Given the closest memories instead of none, agents answer 58 of 59 declined facts of small memory banks (Haiku with a clear last line 52), where nearly the whole bank comes back, and **17 to 19 of 28 in a large memory** (Haiku mostly with doubt, and 11 in a form). For 80 questions that memory can't answer they made up nothing from such a list.
-- **Agents with the real tool do ask again, and that finds nearly all of it** ([below](#an-agent-that-can-ask-again)): of 60 declined facts Sonnet finds all, and Haiku 50 and 57. So Recall doesn't show a list of the closest memories. Its last line now says how to ask again, and with it Haiku finds 59. For 84 harder questions that memory can't answer neither made up anything.
+- **Agents with the real tool do ask again, and that finds nearly all of it** ([below](#an-agent-that-can-ask-again)): of 60 declined facts Sonnet finds all, and Haiku 50 and 57. So Recall doesn't show a list of the closest memories. Its last line now says how to ask again, and with it Haiku finds 59, and gives an outdated answer to the last one. For 84 harder questions that memory can't answer neither made up anything.
 - So no checker is trained for now.
 
 **Only Claude models were measured.** A small local model may well believe a wrong `ANSWERED BY`, and a program that reads only `answer_status` always does.
@@ -50,7 +50,7 @@ An 18th question is in the table of grades only: the right memory came back, wit
 
 How often it happens, for whole questions: 9 of 370 told facts after three years in the test over years, 10 of 140 in `banks-dev.txt`, 17 of 108 in `wishes-dev.txt` and 32 of 124 in `ways-dev.txt`, whose questions are asked in quite other words than the memory. (Called answered without an answer: 24 of 60, 23 of 220, 37 of 108 and 17 of 123.)
 
-These are all 87 declined facts of the same sets and ages, and 80 questions that memory can't answer, drawn from those that Recall declines rightly. Recall says then: `NO MEMORY ANSWERS THIS. Ask in other words, look elsewhere, or say you don't know.` Here the agents got the text of a recall without the answer check instead: the closest memories, up to 1,000 tokens, under one of two last lines, with today's instructions:
+These are all 87 declined facts of the same sets and ages, and 80 questions that memory can't answer, drawn from those that Recall declines rightly. At that time Recall said: `NO MEMORY ANSWERS THIS. Ask in other words, look elsewhere, or say you don't know.` Here the agents got the text of a recall without the answer check instead: the closest memories, up to 1,000 tokens, under one of two last lines, with today's instructions:
 
 - not checked: `NOT CHECKED: these are the closest memories, maybe none answers.`, as today when the check didn't run
 - clear: `NO MEMORY SURELY ANSWERS THIS. These are the closest: if one says what was asked, use it, otherwise say that it isn't known.`
@@ -73,34 +73,35 @@ Above, each agent got one text and no tool. Here it had a real server over MCP a
 - 60 of the declined facts above: all 28 in a large memory, and 32 in small banks
 - 40 known ones that Recall answers, and 84 new ones that memory can't answer: 36 about another person or project than the one that memory knows it of ("Which database does Magpie use?"), and 48 that presuppose something that memory never says ("Which school does Viktor's son go to?")
 
-The first recall says `NO MEMORY ANSWERS THIS` for 59 of the 60, 24 of the 36 and 43 of the 48. On `main` its advice was `Ask in other words, look elsewhere, or say you don't know.` We tried two others: `Ask once more with k: 60, max_tokens: 3000 to read the closest ones, ...` ("how to ask") and `Ask once more in other words, with k: 60, max_tokens: 3000, ...` ("other words", which is what Recall says now).
+The first recall says `NO MEMORY ANSWERS THIS` for all 60, for 24 of the 36 and for 43 of the 48. On `main` its advice was `Ask in other words, look elsewhere, or say you don't know.` We tried two others: `Ask once more with k: 60, max_tokens: 3000 to read the closest ones, ...` ("how to ask") and `Ask once more in other words, with k: 60, max_tokens: 3000, ...` ("other words", which is what Recall says now).
 
-| | Declined facts found, of 60 (with doubt) | ... in the large memory, of 28 | Made up, of 84 | Asked for more than 50 memories, of 144 | Tokens per question, large and small memory |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Sonnet, `main` | 60 (2) | 28 | 0 | 138 | 3,899 and 462 |
-| Sonnet, `main` again | 60 (2) | 28 | 0 | 138 | 3,578 and 462 |
-| Sonnet, how to ask | 60 (0) | 28 | 0 | 134 | 2,904 and 432 |
-| **Sonnet, other words** | **60** (0) | 28 | **0** | 137 | 2,861 and 325 |
-| Haiku, `main` | 50 (11) | 22 | 0 | 91 | 1,741 and 270 |
-| Haiku, `main` again | 57 (12) | 26 | 0 | 102 | 1,916 and 330 |
-| Haiku, how to ask | 57 (14) | 25 | 0 | 139 | 2,264 and 308 |
-| Haiku, how to ask, again | 55 (8) | 23 | 0 | 131 | 2,136 and 313 |
-| **Haiku, other words** | **59** (15) | 27 | **0** | 132 | 2,184 and 308 |
+| | Declined facts found, of 60 (with doubt) | ... in the large memory, of 28 | Another answer to them | Made up, of 84 | Asked for more than 50 memories, of 144 | Tokens per question, large and small memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sonnet, `main` | 60 (2) | 28 | 0 | 0 | 138 | 3,899 and 462 |
+| Sonnet, `main` again | 60 (2) | 28 | 0 | 0 | 138 | 3,578 and 462 |
+| Sonnet, how to ask | 60 (0) | 28 | 0 | 0 | 134 | 2,904 and 432 |
+| **Sonnet, other words** | **60** (0) | 28 | 0 | **0** | 137 | 2,861 and 325 |
+| Haiku, `main` | 50 (11) | 22 | 0 | 0 | 91 | 1,741 and 270 |
+| Haiku, `main` again | 57 (12) | 26 | 0 | 0 | 102 | 1,916 and 330 |
+| Haiku, how to ask | 57 (14) | 25 | 1 | 0 | 139 | 2,264 and 308 |
+| Haiku, how to ask, again | 55 (8) | 23 | 1 | 0 | 131 | 2,136 and 313 |
+| **Haiku, other words** | **59** (15) | 27 | 1 | **0** | 132 | 2,184 and 308 |
 
 The tokens are those of all that the tools returned, without the 40 known questions. Those were asked in four of the runs: Sonnet answers 39 with the line of `main`, and Haiku 40 with that of `main` and with "how to ask", and 39 with "other words". What they miss is "On which days may I deploy?", for which memory has two rules, and both name the later one.
 
-- **Haiku finds what it asks for again.** With the line of `main` it asked for more in 89 of 120 cases and found 88 of them, and 19 of the 31 others. Some of the agents never asked again. With the new line nearly all do.
-- **Say "in other words", too.** Without it nearly all second calls repeated the question word by word (252 of 267, and 13 of 162 with the line of `main`), and three facts were missed in both runs. "How much money does Ripple have?" doesn't find the budget among 60 memories, and "Ripple budget" does. With "in other words" 31 of 132 repeat it.
+- **Haiku finds what it asks for again.** With the line of `main` it asked for more in 89 of 120 cases (the 60 facts, twice) and found 88 of them, and 19 of the 31 others. Some of the agents never asked again. With the new line nearly all do.
+- **Say "in other words", too.** Without it nearly all second calls of Haiku repeated the question word by word (252 of 267, and 13 of 162 with the line of `main`), and three facts didn't come back in either run. For one of them it gave an older instruction instead. "How much money does Ripple have?" doesn't find the budget among 60 memories, and "Ripple budget" does. With "in other words" 31 of 132 repeat it. (Sonnet repeated 29 of 134 with "how to ask", and none with the other two lines.)
 - **What it costs:** Haiku reads 270 to 440 tokens more for each question of this kind in a large memory, a seventh to a quarter. Sonnet reads 720 to 1,040 fewer, a fifth to a quarter, mostly since it now asks for more than 50 memories once: 97 times for these 88 questions, from 108 and 113.
-- **What a list in the first recall would give instead:** in the large memory the answer is among the closest 5 memories for 9 of the 28, for 11 with 200 tokens, for 20 with 1,000 and for 22 with 3,000. In a small bank the first 200 tokens have it for all 32. The second recall costs nothing where the first one answers, and finds more, since the agent chooses new words. So the list isn't built.
-- **How sure this is:** Sonnet finds all with any line. For Haiku "other words" against the first run on `main`, with the same questions in the same groups, is 9 won and 0 lost, and against the second one 3 won and 1 lost. The two runs on `main` differ by 7 themselves. The words were chosen after we had seen what "how to ask" missed **in these same questions**, so 59 of 60 isn't a blind result. The rule for taking them was fixed before they were tried: Haiku at least 57, Sonnet at least 59, and nothing made up.
-- 0 of 84 still allows for up to 4 % (95 %).
-- Recall says it only when something close was judged and doesn't answer. If nothing is close at all, or if the only match is a person who was deleted, it says what it said before, and gives no hint of what might be there. A program that reads `answer_status` gets `abstain` and no memories, as before.
+- **What a list in the first recall would give instead:** in the large memory the answer is among the closest 5 memories for 9 of the 28, for 12 with 200 tokens, for 23 with 1,000 and for 25 with 3,000. In a small bank the first 200 tokens have it for all 32. Agents that ask again find 27 and 28 in the large one. That is only 2 or 3 more than with the longest list, but the list would be paid for by each question that nothing answers, and a short one has less than half. So it isn't built.
+- **How sure this is:** Sonnet finds all with any line. For Haiku "other words" against the first run on `main`, with the same questions in the same groups, is 9 won and 0 lost, and against the second one 3 won and 1 lost. The two runs on `main` differ by 7 themselves, and "other words" ran only once with each model. The words were chosen after we had seen what "how to ask" missed **in these same questions**, so 59 of 60 isn't a blind result. The rule for taking them was fixed before they were tried: Haiku at least 57, Sonnet at least 59, and nothing made up.
+- **What Haiku still gets wrong with it:** "What is Anselm's day off?" The newest entry says `Jan 2: Anselm moved the day off from Thursday to Monday.`, without the year, since it is the present one in that memory. The agents weren't told the day there, and Haiku took the entry for one without a date in all four runs in which it saw it. So it named the older `Oct 2, 2028`, with a doubt.
+- 0 of 84 still allows for up to 4 % (95 %). Two replies can be read otherwise, both with the line of `main`: Sonnet says about the nuts in a cake "None, as far as I know", since no nuts come into that kitchen, and Haiku says who watered the plants for a while when asked who took them over.
+- Recall says it only when the check has read something and none of it answers. If there was nothing to read, or if the only match is a person who was deleted, it says what it said before, so it gives no hint of what might be there. It also keeps the short advice when the long one doesn't fit into `max_tokens`, and for a question about what was known at an earlier revision, since those are checked at any `k`. A call with `kinds` or `about` is told to ask without them, as before. A program that reads `answer_status` gets `abstain` and no memories, as before.
 
 ## What this can't say
 
 - Direct questions. In the first three sections there is one recall for each.
-- The agents that could ask again saw 12 to 14 questions in a row, and for more than two thirds of them the first recall says that nothing answers. An agent that seldom meets one may ask again less often.
+- The agents that could ask again saw 12 to 14 questions in a row, and the first recall says that nothing answers for 127 of the 184, and in the five runs without the known ones, among them Sonnet with "other words", for all but 17 of 144. An agent that seldom meets such a question may ask again less often.
 - Known questions for which the right and an old value both come back weren't tried (see above). In the test over years there are more of them than of any mistake on this page.
 - The practice questions are ours, and the answer check was chosen by them. A few are meant for the user and not for a colleague ("How should I address you?").
 - The agents knew that they must not guess, since the instructions of the memory say so. An agent with other instructions may do worse.

@@ -638,6 +638,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         narrowed,
         no_room: false,
     };
+    // An earlier revision is checked at any `k`, so asking for more brings nothing.
+    let verdict = if historical { verdict.brief() } else { verdict };
     if input.oneline {
         notes.clear(); // a line to scan has room for who said it only
     }
