@@ -274,6 +274,31 @@ mod tests {
     }
 
     #[test]
+    fn news_about_one_part_of_a_spoken_or_labelled_memory_keeps_the_others() {
+        let duties = "Marta: I run the Tuesday standup. I own the release notes.";
+        let belongings = "Marta: I drive a blue Skoda. My flat is on Linden Street.";
+        let yards = "North yard: open for trucks; South yard: open for vans";
+        let hours = "Depot-1: opens at 7:00; Depot-2: opens at 7:00";
+        let rota = "Marta: I cover Mondays. Jonas: I cover Fridays.";
+        let builds = "Marta: Depot-1: v2.1.4; Depot-2: v2.1.4";
+
+        for (older, news) in [
+            (duties, "Marta: Jonas runs the Tuesday standup now."),
+            (duties, "Jonas runs the Tuesday standup now."),
+            (duties, "Marta no longer owns the release notes."),
+            (belongings, "Marta: I sold the Skoda."),
+            (yards, "The south yard is closed."),
+            (hours, "Depot-2: opens at 8:30"),
+            (rota, "Marta: I cover Tuesdays now."),
+            (rota, "Priya: Jonas swapped to Thursdays."),
+            (builds, "Depot-2 is on v2.2.0."),
+            (builds, "Marta: Depot-1 is on v2.2.0."),
+        ] {
+            assert!(names_one_part(news, older), "{news}");
+        }
+    }
+
+    #[test]
     fn news_ends_a_part_only_if_it_names_that_part_alone() {
         let novels = "I'm a big fan of Lena Ost's novels. Her language is so vivid.";
         let batik = "I find the colours and shapes of batik calming";
