@@ -158,7 +158,7 @@ python average.py <mean 4> <mean 3> <h>
 python deep.py <mean 4> <out> --embedder <granite-embedding-97m-multilingual-r2> --check
 ```
 
-Each `contrast.py` takes 25 to 40 minutes on 4 cores. When a sealed set waits, `python tools/blind-set/overlap.py <its files> --also tools/train-verifier/answerability --drop 0.6 <lines to leave out>` writes the list for `--without`. The tested model was trained before a correction in `documents.py`: 365 of its 2,991 texts without
+Each `contrast.py` takes 25 to 40 minutes on 4 cores. When a sealed set waits, `python tools/blind-set/overlap.py <its files> --also tools/train-verifier/answerability --also <folder with documents.jsonl and documents-said.jsonl> --drop 0.6 <lines to leave out>` writes the list for `--without`. The tested model was trained before a correction in `documents.py`: 365 of its 2,991 texts without
 their date had kept a part of it, or two words had grown together. `--check` prints the numbers for `crates/agent-memory-embed/tests/deep.rs`.
 The mean of trainings from the same start makes fewer mistakes than nearly each of them alone, for no cost at run time. Choose by the used-up blind sets and by `banks-dev.txt` **together**, and count how many versions were compared there: the best of about ten looked better than it was.
 
