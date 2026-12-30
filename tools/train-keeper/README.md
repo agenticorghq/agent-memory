@@ -39,7 +39,12 @@ alone.
 - `events.txt`: 54 lines about what happens again and again, each time for itself: meals, purchases, runs, visits, outages, deploys. Today's
   lunch does not undo yesterday's. Only a correction ends an event ("no, lunch was $8, not $7"), and only the one it is about. Next to them 12 lines about habits, prices and states, which hold
   until they change ("my usual run is 5 km"), so that the two are told apart.
-- `pairs.py`: makes the pairs from these three and from `../train-slots/slots.txt`. The same news about somebody else is an
+- `todos.txt`: 66 tasks ("I need to have the chimney swept"), each with what ends it (done, or not wanted any more) and what is near it and leaves it open. The same for 26 tastes ("I love rowing before breakfast"),
+  which remarks alone taught the curator to keep too long. Then 56 short remarks from small talk and 72 long
+  ones, which end nothing. The long ones matter: "I just love ... being surrounded by all that nature" shares a mood with "I need some quiet time", and the curator took that for news. Short remarks without anything in common
+  taught it nothing about this. To find more of the kind, write remarks, put each next to all older statements and read the pairs that the shipped adapter ends.
+  At the end stand 42 memories with what somebody else gave up, bought or likes now, which leaves the user's own as it is, and the other way round ("He gave up the accordion", "I play the accordion"). Unlike the rest, nothing in this file is also trained with speakers in front.
+- `pairs.py`: makes the pairs from these four and from `../train-slots/slots.txt`. The same news about somebody else is an
   example that ends nothing. One pair in ten also comes with two speakers in front ("Marta: ...", "Henrik: ..."), as the
   engine gives what two people said: what they say about themselves ends nothing.
   Two plain statements with different values ("The fee is 10 euros", "The fee is 15 euros") are trained as probably over (`MAYBE`), not as surely over: nobody said that something changed. The engine
@@ -47,13 +52,14 @@ alone.
 - `outdated.py`: trains the adapter, from nothing for a new curator or going on from the one there is for new examples.
   The one in the binary was trained from nothing on `around.txt` and `slots.txt`, then went on with `again.txt` and `events.txt` added (4 rounds), and once more with the
   plain pairs described above (2 rounds, with `MORE_EPOCHS = 2`).
-  From nothing on all four files it was only tried for one round, with an earlier draft, and knew little by then: expect to need two steps for a new curator too.
+  `todos.txt` came last, in 2 more rounds from the file before, with all the others.
+  From nothing it was only tried for one round, with an earlier draft, and knew little by then: expect to need two steps for a new curator too.
   How to run it is at the top. Leave the machine alone meanwhile: next to other work it takes many times as long.
-- `unseen.txt`, `again-unseen.txt`, `events-unseen.txt`: 43 more facts, 9 more subjects and 16 more kinds of events that are never trained on.
+- `unseen.txt`, `again-unseen.txt`, `events-unseen.txt`, `todos-unseen.txt`: 43 more facts, 9 more subjects, 16 more kinds of events, and 29 more tasks, 40 tastes, 92 remarks and 12 memories next to somebody else's news that are never trained on.
   `outdated.py` reports how it does on them, and on plain pairs made from the second.
 
 It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
 
 Check the results with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here. The first drafts of `again.txt` and `events.txt` had
 subjects of our tests in them, and sentences that also stand in the [test over years](../../docs/plans/years-of-use.md) or in Memora ("I walked 4,200 steps today"). Plain sentences are
-alike, so compare every statement that `pairs.py` makes, with numbers counted as equal, with the tests before training.
+alike, so compare every statement that `pairs.py` makes, with numbers counted as equal, with the tests before training. For `todos.txt` that wasn't enough: remarks had been reworded without noticing. Compare runs of five words and rare words too, in all languages, and short sentences without their subject ("I drive an old Saab", "Stellan drives an old Saab").
