@@ -35,6 +35,10 @@ serde_json = { workspace = true, optional = true }
 agent-memory-store-memory.workspace = true
 
 [[test]]
+name = "distill"
+required-features = ["testkit"]
+
+[[test]]
 name = "engine"
 required-features = ["testkit"]
 
