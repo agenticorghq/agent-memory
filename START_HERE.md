@@ -138,7 +138,8 @@
   [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
-  The sixth is used up for the second reading.
+  The sixth is used up for the second reading, and so is the [seventh](docs/plans/persona/v22-blind-7-results.md): `verifier-deep-v3` was level with `verifier-deep-v1` there (16 and 16 wrong answers of 128, 9 and 7 of 208 known facts declined) and was not taken.
+  Both answer more than half of the questions about preferences that memory can't answer.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
