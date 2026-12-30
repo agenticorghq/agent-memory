@@ -78,9 +78,18 @@ struct Curator {
     forget_meanwhile: OnceLock<Arc<Engine>>,
     /// How many times it runs out of time before it answers.
     slow: AtomicUsize,
+    /// Finds every memory surely true, after this long.
+    objects: Option<Duration>,
 }
 
 impl MemoryCurator for Curator {
+    fn outdated(&self, _: &str, older: &[&str]) -> std::result::Result<Option<Vec<f32>>, String> {
+        Ok(self.objects.map(|time| {
+            std::thread::sleep(time);
+            vec![0.0; older.len()]
+        }))
+    }
+
     fn choose(&self, new: &str, existing: &[ExistingMemoryView], _: Instant) -> std::result::Result<Option<Choice>, String> {
         let one_less = |n: usize| n.checked_sub(1);
         if self.slow.try_update(Ordering::Relaxed, Ordering::Relaxed, one_less).is_ok() {
@@ -160,12 +169,20 @@ fn forget_elena(engine: &Engine) {
 
 impl Bank {
     fn new(action: Option<fn(&str) -> CuratorAction>) -> Bank {
-        let curator = Arc::new(Curator {
+        Bank::with(Curator {
             action,
             ..Default::default()
-        });
+        })
+    }
+
+    fn with(curator: Curator) -> Bank {
+        let cfg = EngineConfig {
+            check_saved_facts: curator.objects.is_some(),
+            ..Default::default()
+        };
+        let curator = Arc::new(curator);
         let (clock, ids) = (Arc::new(VirtualClock::new(T0)), Arc::new(SeqIds::new(9)));
-        let engine = Engine::open(EngineConfig::default(), Arc::new(MemoryBackend::new()), clock.clone(), ids.clone())
+        let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), ids.clone())
             .with_embedder(Arc::new(TopicEmbedder::new()))
             .with_curator(curator.clone())
             .with_verifier(Arc::new(Topical));
@@ -495,6 +512,24 @@ fn an_unfinished_review_goes_before_the_other_agents() {
     assert_eq!(b.current("Lantern").len(), 4);
     assert_eq!(go(left.as_ref()), None);
     assert_eq!(b.current("Lantern").len(), 1);
+}
+
+#[test]
+fn a_review_gets_past_a_memory_whose_news_the_curator_objects_to() {
+    let budget = Duration::from_millis(100);
+    let b = Bank::with(Curator {
+        objects: Some(budget),
+        ..Default::default()
+    });
+    b.unrelated();
+    // Each of them ends all before it, says the verifier.
+    (1..=4).for_each(|port| b.remember(&format!("Lantern now runs on port {port}.")));
+    let mut rounds = 0;
+    while rem::run_round(&b.engine, &AGENT.to_string(), budget).unwrap().more {
+        rounds += 1;
+        assert!(rounds < 50, "the review stands still");
+    }
+    assert_eq!(b.current("Lantern").len(), 4);
 }
 
 #[test]

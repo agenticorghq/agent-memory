@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 84 (2026-12-30): a fact ends only if both models can believe it
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-175 | **What the verifier takes for the end of a memory ends it only if the curator gives that at least 10 %.** ([Cause and numbers](plans/v2.2-both-models-agree.md).) The verifier sees two sentences, and took "He gave up golf as well", said of the user's father, for the end of the user's own golf. This holds for what a conversation taught, in the background review too, and for saved facts with `check_saved_facts`. Where there is no curator or it fails, the verifier decides alone as before. In talks about likes 252 instead of 212 of 294 true facts stay. It missed the first rule set for it (47 instead of 51 of 97 outdated facts close on Memora, where 2 fewer were allowed), since that rule counted wrong endings as good ones, and passed the second one on new talks, where only one fact comes out differently |
+
+Rejected: 93 instead of 90 % for what the curator ends alone. On our lists it saves 3 of 16 wrong endings and costs 7 of 265 right ones
+
 ## Round 83 (2026-12-30): what wasn't used for months is still known
 
 | Id | Decision |

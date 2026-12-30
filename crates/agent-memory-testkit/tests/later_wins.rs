@@ -1,6 +1,6 @@
 //! Of two memories that disagree and that nobody else said, the later one is an update if the curator finds it
 //! likelier than not that the older one is over. That one stays readable as the past. Every other two that
-//! disagree stay, as a conflict.
+//! disagree stay, as a conflict. Where the verifier says that the later one replaces the older, the curator can object.
 #![forbid(unsafe_code)]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -20,22 +20,19 @@ const AGENT: &str = "agt";
 const DAY: i64 = 86_400_000;
 const T0: i64 = 1_760_054_400_000; // 2025-10-10
 
-/// Calls every pair a conflict, this sure.
-struct Disagree(f32);
+/// Finds this relation between a memory and an older one.
+struct Relates<F>(F);
 
-impl Verifier for Disagree {
+impl<F: Fn(&str, &str) -> Relation + Send + Sync> Verifier for Relates<F> {
     fn ready(&self) -> bool {
         true
     }
-    fn verify(&self, _: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
-        panic!("two memories are related, not verified");
+    fn verify(&self, pairs: &[(&str, &str)]) -> Result<Vec<VerifierScores>, EmbedError> {
+        // Asked before a merge whether both are something to do: neither is.
+        Ok(vec![VerifierScores::default(); pairs.len()])
     }
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
-        let relation = Relation {
-            conflicts: self.0,
-            ..Default::default()
-        };
-        Ok(Some(vec![relation; pairs.len()]))
+        Ok(Some(pairs.iter().map(|(newer, older)| self.0(newer, older)).collect()))
     }
 }
 
@@ -69,10 +66,20 @@ struct Bank {
 }
 
 impl Bank {
+    /// The verifier calls every pair a conflict, this sure.
     fn new(sure: f32, odds: f32) -> Bank {
+        let conflict = Relation {
+            conflicts: sure,
+            ..Default::default()
+        };
+        Bank::with(move |_, _| conflict, odds, false)
+    }
+
+    fn with(relation: impl Fn(&str, &str) -> Relation + Send + Sync + 'static, odds: f32, check_saved_facts: bool) -> Bank {
         let clock = Arc::new(VirtualClock::new(T0));
         let mut cfg = EngineConfig::default();
         cfg.recall.verify_on_read = false;
+        cfg.check_saved_facts = check_saved_facts;
         let percent = if odds.is_nan() {
             CANNOT_TELL
         } else {
@@ -85,7 +92,7 @@ impl Bank {
             asked: asked.clone(),
         };
         let engine = Engine::open(cfg, Arc::new(MemoryBackend::new()), clock.clone(), Arc::new(SeqIds::new(7)))
-            .with_verifier(Arc::new(Disagree(sure)))
+            .with_verifier(Arc::new(Relates(relation)))
             .with_curator(Arc::new(over));
         let bank = Bank {
             odds,
@@ -169,7 +176,11 @@ impl Bank {
 
     fn current(&self) -> Vec<String> {
         let now = self.clock.now_ms();
-        self.rows().into_iter().filter(|m| m.valid_at(now)).map(|m| m.text).collect()
+        self.rows()
+            .into_iter()
+            .filter(|m| m.valid_at(now) && m.retired_at.is_none())
+            .map(|m| m.text)
+            .collect()
     }
 
     fn conflicts(&self) -> usize {
@@ -336,4 +347,77 @@ fn a_less_trusted_source_an_event_or_an_earlier_time_closes_nothing() {
     bank.save(earlier, |_, _| {});
     assert_eq!((bank.current().len(), bank.conflicts()), (2, 1), "an earlier time");
     assert_eq!(bank.asked.load(Ordering::SeqCst), 0);
+}
+
+/// What is current after a memory and then one that the verifier surely takes for its end, and how often the curator was asked.
+fn replaced(odds: f32, check_saved_facts: bool) -> (Vec<String>, usize) {
+    let replaces = Relation {
+        replaces: 0.97,
+        ..Default::default()
+    };
+    let bank = Bank::with(move |_, _| replaces, odds, check_saved_facts);
+    bank.fact("I play golf at the weekend.");
+    bank.fact("He gave up golf as well.");
+    assert_eq!(bank.conflicts(), 0);
+    (bank.current(), bank.asked.load(Ordering::SeqCst))
+}
+
+#[test]
+fn what_the_verifier_takes_for_over_stays_if_the_curator_is_sure_that_it_holds() {
+    let news = || vec!["He gave up golf as well.".to_string()];
+    let both = || vec!["I play golf at the weekend.".to_string(), "He gave up golf as well.".to_string()];
+    assert_eq!(replaced(0.05, true), (both(), 1));
+    assert_eq!(replaced(0.2, true), (news(), 1));
+    // Where the curator can't tell or isn't to be woken, the verifier decides alone.
+    assert_eq!(replaced(f32::NAN, true).0, news());
+    assert_eq!(replaced(0.05, false), (news(), 0));
+}
+
+#[test]
+fn news_about_one_item_of_a_list_is_linked_to_it_whatever_the_curator_says_of_the_whole() {
+    let replaces = Relation {
+        replaces: 0.97,
+        ..Default::default()
+    };
+    let bank = Bank::with(move |_, _| replaces, 0.02, true);
+    let list = "Depot North runs v7.1; Depot South runs v7.2; Depot West runs v7.3.";
+    let news = "Depot South runs v7.4.";
+    bank.fact(list);
+    bank.fact(news);
+    assert_eq!(bank.current(), [list, news]);
+    assert_eq!(bank.asked.load(Ordering::SeqCst), 0);
+    let store = bank.engine.store(AGENT).unwrap().unwrap();
+    let txn = store.read().unwrap();
+    let links = txn
+        .links(&[MemRid(1), MemRid(2)], Direction::Out, Some(&[LinkType::Supersedes]), 10)
+        .unwrap();
+    assert_eq!(links.len(), 1);
+}
+
+#[test]
+fn news_that_the_curator_objects_to_is_not_merged_into_what_was_said_before() {
+    // The curator doesn't see that the second and the third end the one before. The third says the same as the first.
+    let given_up = |text: &str| text.contains(" up ");
+    let relation = move |newer: &str, older: &str| match given_up(newer) == given_up(older) {
+        true => Relation {
+            same: 0.97,
+            ..Default::default()
+        },
+        false => Relation {
+            replaces: 0.97,
+            ..Default::default()
+        },
+    };
+    let texts = [
+        "We gave up the backups to tape.",
+        "We write the backups to tape.",
+        "We have given up the backups to tape.",
+    ];
+    let bank = Bank::with(relation, 0.0, true);
+    texts.iter().for_each(|text| bank.fact(text));
+    assert_eq!(bank.current(), texts);
+    // It would be otherwise.
+    let bank = Bank::with(relation, 0.0, true);
+    [texts[0], texts[2]].iter().for_each(|text| bank.fact(text));
+    assert_eq!(bank.current(), [texts[0]]);
 }

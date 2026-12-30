@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use agent_memory_core::model::enums::Stage;
 use agent_memory_core::model::memory::Origin;
-use agent_memory_core::pipeline::{distill, run_pending};
+use agent_memory_core::pipeline::{distill, rem, run_pending};
 use agent_memory_core::ports::*;
 use agent_memory_core::proto::v1::*;
-use agent_memory_core::storage::{EpisodeRid, JobKind, MemRid, Memory, NewJob, NewMemory, WriteOpts};
+use agent_memory_core::storage::{EpisodeRid, JobKind, MemRid, Memory, MemoryChange, NewJob, NewMemory, WriteOpts};
 use agent_memory_core::{Caller, Engine, EngineConfig, Reply};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
@@ -71,6 +71,8 @@ impl MemoryCurator for Reader {
         let one = |older: &&str| match (said.contains("timer"), older.contains("by hand")) {
             (true, true) => 0.95,
             (true, false) => 0.6,
+            _ if older.contains("of Jonas") => 0.0,
+            _ if said.starts_with("The") && said.contains("Fridays") && older.contains("Mondays") => 0.2,
             _ => 0.0,
         };
         Ok(Some(older.iter().map(one).collect()))
@@ -224,6 +226,22 @@ impl Bank {
         self.settle();
     }
 
+    fn review(&self) -> rem::Review {
+        rem::run_round(&self.engine, &AGENT.to_string(), std::time::Duration::from_secs(60)).unwrap()
+    }
+
+    fn end(&self, rid: MemRid, at: Option<i64>) {
+        let store = self.engine.store(AGENT).unwrap().unwrap();
+        let mut txn = store.write(WriteOpts::default()).unwrap();
+        let change = MemoryChange {
+            rid,
+            valid_to: Some(at),
+            ..Default::default()
+        };
+        txn.update_memories(&[change]).unwrap();
+        txn.commit().unwrap();
+    }
+
     fn current(&self) -> Vec<Memory> {
         let store = self.engine.store(AGENT).unwrap().unwrap();
         let rows = store.read().unwrap().memories(&(1..20).map(MemRid).collect::<Vec<_>>()).unwrap();
@@ -259,6 +277,47 @@ fn what_was_just_said_closes_the_older_memory_it_replaces() {
     bank.remember("The mail server stands in the cellar.");
     bank.hear(&[("user", NEW)]);
     assert_eq!(bank.texts(), ["The mail server stands in the cellar.", NEW]);
+}
+
+#[test]
+fn what_the_curator_is_sure_of_outlives_the_verifiers_mistake_and_the_review() {
+    let his = "His backups run on Fridays now.";
+    // Learned from a conversation, and saved by the agent.
+    for hear in [true, false] {
+        let bank = Bank::new();
+        bank.remember(OLD);
+        if hear {
+            bank.hear(&[("user", his)]);
+        } else {
+            bank.remember(his);
+        }
+        assert_eq!(bank.texts(), [OLD, his]);
+        assert_eq!(bank.review().reviewed, 2);
+        assert_eq!(bank.texts(), [OLD, his]);
+    }
+    // Learned in one round, so that the older one is compared when the later one is there already.
+    let bank = Bank::new();
+    bank.capture(&[("user", OLD)]);
+    bank.capture(&[("user", his)]);
+    bank.learn();
+    assert_eq!(bank.texts(), [OLD, his]);
+}
+
+#[test]
+fn the_review_goes_on_after_a_memory_that_the_curator_keeps() {
+    let kept = "The backups of Jonas run on Mondays.";
+    for older in [[kept, OLD], [OLD, kept]] {
+        let bank = Bank::new();
+        older.iter().for_each(|text| bank.remember(text));
+        // The other one is over while the news comes, and open again before the review.
+        let other = MemRid(if older[0] == OLD { 1 } else { 2 });
+        bank.end(other, Some(bank.clock.now_ms()));
+        bank.remember(NEW);
+        bank.end(other, None);
+        assert_eq!(bank.texts().len(), 3);
+        assert_eq!(bank.review().merged, 1);
+        assert_eq!(bank.texts(), [kept, NEW]);
+    }
 }
 
 #[test]
@@ -561,7 +620,7 @@ fn reflection_and_projection_origins_skip_overtake() {
 }
 
 #[test]
-fn self_superseded_memory_skips_curator_outdated() {
+fn a_memory_that_is_over_already_ends_nothing_itself() {
     let bank = Bank::new();
     let t0 = bank.clock.now_ms();
     bank.remember(BY_HAND);
@@ -583,8 +642,8 @@ fn self_superseded_memory_skips_curator_outdated() {
 
     assert_eq!(
         bank.outdated_calls(),
-        calls_before,
-        "memory already superseded in settle() must skip curator.outdated"
+        calls_before + 1,
+        "asked whether NEW ends it, and nothing more about a memory that is over"
     );
     assert_eq!(bank.texts(), [BY_HAND, NEW]);
 }

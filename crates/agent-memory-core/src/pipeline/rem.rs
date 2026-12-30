@@ -9,7 +9,8 @@
 //!
 //! 1. Ask the verifier which older memory answers the same question, among the closest in meaning in
 //!    the whole bank ([`super::neighbors`]). None: nothing to do.
-//! 2. If it says that the newer one replaces the older, that stands.
+//! 2. If it says that the newer one replaces the older, that stands, unless the curator is asked too and finds the
+//!    older one surely true ([`consolidate::contested`]). Then the next closest is looked at.
 //! 3. If it says that the two say the same, ask the curator.
 //! 4. Close the older memory's validity, or turn a repeated fix into a lesson.
 //!
@@ -49,7 +50,8 @@ pub const REVIEWED_KEY: &str = "rem_reviewed";
 /// `created_by` of the lessons a review makes.
 pub const ACTOR: &str = "pipeline:rem";
 /// How long a round takes. A curator call that runs out of time stops, and the next round goes on
-/// with it. Loading a model that was idle comes on top.
+/// with it. Loading a model that was idle comes on top, and so does asking the curator about what
+/// the verifier would end.
 pub const ROUND_BUDGET: Duration = Duration::from_secs(2);
 
 /// What a round did.
@@ -138,29 +140,39 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
         // Both members of a pair are visited; the one written later decides.
         near.retain(|n| n.rid < m.rid);
         let v = engine.verifier().filter(|v| v.ready())?;
-        let best = matches(v.as_ref(), &m, &near, &said_by)?.into_iter().next()?;
-        Some((m, best, said_by))
+        Some((matches(v.as_ref(), &m, &near, &said_by)?, m, said_by))
     });
     time.step = time.step.max(started.elapsed());
     let mut d = Decision::default();
-    let Some((m, best, said_by)) = best else {
+    let Some((found, m, said_by)) = best else {
         return Ok(Some(d));
     };
-    let (newer, older) = by_time(&m, &best.memory);
-    match (verdict(&best.relation, newer, older), engine.curator().filter(|c| c.ready())) {
-        (v @ Verdict::Replaces(_), _) => {
-            if !d.links.record_part(newer, older, v, &said_by) {
-                d.links.record(newer, older, v);
+    let curator = engine.curator().filter(|c| c.ready());
+    // Asked at once, and not counted: the answer isn't kept, so a round that ended here would begin the next one here.
+    let asked = Instant::now();
+    let contested = curator.map(|c| consolidate::contested(engine, c.as_ref(), &m, &found, &said_by));
+    time.until += asked.elapsed();
+    for best in found {
+        if contested.as_ref().is_some_and(|c| c.contains(&best.memory.rid)) {
+            continue;
+        }
+        let (newer, older) = by_time(&m, &best.memory);
+        match (verdict(&best.relation, newer, older), curator) {
+            (v @ Verdict::Replaces(_), _) => {
+                if !d.links.record_part(newer, older, v, &said_by) {
+                    d.links.record(newer, older, v);
+                }
             }
+            // The same from two people is no repetition: it holds for both. News that names one part of the older
+            // memory does not say all it says.
+            (Verdict::Supports(_), Some(c)) if !said_by.differ(newer, older) && !partial::ends_one_part(newer, older, &said_by) => {
+                let sure = best.relation.covers() >= SURE;
+                return Ok(ask(c.as_ref(), newer, older, sure, time));
+            }
+            // Stage consolidate already wrote what the verifier alone can say.
+            _ => {}
         }
-        // The same from two people is no repetition: it holds for both. News that names one part of the older
-        // memory does not say all it says.
-        (Verdict::Supports(_), Some(c)) if !said_by.differ(newer, older) && !partial::ends_one_part(newer, older, &said_by) => {
-            let sure = best.relation.covers() >= SURE;
-            return Ok(ask(c.as_ref(), newer, older, sure, time));
-        }
-        // Stage consolidate already wrote what the verifier alone can say.
-        _ => {}
+        break;
     }
     Ok(Some(d))
 }

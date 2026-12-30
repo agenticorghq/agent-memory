@@ -51,7 +51,8 @@ impl MemoryCurator for Reader {
         Ok(Some(said.iter().map(one).collect()))
     }
     fn outdated(&self, _: &str, older: &[&str]) -> Result<Option<Vec<f32>>, String> {
-        Ok(Some(vec![0.0; older.len()]))
+        // Closes nothing alone, and objects to nothing that the verifier finds.
+        Ok(Some(vec![0.5; older.len()]))
     }
 }
 
