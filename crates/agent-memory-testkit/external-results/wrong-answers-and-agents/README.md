@@ -87,6 +87,8 @@ The first recall says `NO MEMORY ANSWERS THIS` for all 60, for 24 of the 36 and 
 | Haiku, how to ask, again | 55 (8) | 23 | 1 | 0 | 131 | 2,136 and 313 |
 | **Haiku, other words** | **59** (15) | 27 | 1 | **0** | 132 | 2,184 and 308 |
 
+Each agent had 12 to 14 of these questions, several of them about the same memory, so it could have used what it read for another one. For the last row we looked: of the 60 declined facts 57 have their answer in the recalls of that very question. For two of the other three the thing has ended, and for one two people disagree.
+
 The tokens are those of all that the tools returned, counted as a quarter of the characters (Recall itself counts more strictly), without the 40 known questions. Those were asked in four of the runs: Sonnet answers 39 with the line of `main`, and Haiku 40 with that of `main` and with "how to ask", and 39 with "other words". What they miss is "On which days may I deploy?", for which memory has two rules, and both name the later one.
 
 - **Haiku finds what it asks for again.** With the line of `main` it asked for more in 89 of 120 cases (the 60 facts, twice) and found 88 of them, and 19 of the 31 others. It depends on the agent: one of the 26 never asked again, and a few seldom did. With the new line nearly all do.

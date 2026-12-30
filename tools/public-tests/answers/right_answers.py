@@ -195,7 +195,7 @@ def tasks(run, per):
     for t, a in sorted(about.items()):
         groups[a.get("whose", t)].append(t)
     # Never two questions of one chat or person for the same reader: agents reuse what they read for the first one
-    count = max(-(-len(about) // int(per)), *map(len, groups.values()))
+    count = max([-(-len(about) // int(per)), *map(len, groups.values())])
     readers = [[] for _ in range(count)]
     for g in groups.values():
         random.Random(g[0]).shuffle(g)  # else reader n gets question n of every chat, all of one kind

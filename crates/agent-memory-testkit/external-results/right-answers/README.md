@@ -93,7 +93,7 @@ All grades, calls and tokens are in [`real-tool.tsv`](real-tool.tsv). The column
 
 ### The same on new questions, one for each agent and chat
 
-In the table above up to two questions of the same chat or person went to one agent, on both sides alike. Later we saw that an agent then uses what it read for the first one, and that this can make a change look 6 to 10 points better than it is ([below](#where-real-agents-lose-points-on-beam)). So we asked the 175 questions of chats 1 to 10 and of Memora that this comparison hadn't used,
+In the table above up to two questions of the same chat or person went to one agent, on both sides alike. Later we saw that an agent then sometimes uses what it read for the first one, which can make a change look better than it is ([below](#where-real-agents-lose-points-on-beam)). So we asked the 175 questions of chats 1 to 10 and of Memora that this comparison hadn't used,
 with at most one question of a store for each agent. `main` before the change is `627e9dd`, and now is `b8ab6430`:
 
 | | BEAM, right | Tokens (median) | Recalls | Memora, right | Tokens (median) | Recalls |
@@ -298,7 +298,7 @@ named. [One study](https://arxiv.org/abs/2610.24671) gets only 78 to 80 with per
 
 ## Where real agents lose points on BEAM
 
-Agents (Claude Sonnet 5.6) with the real tools of `19ca23d`, 240 questions of the chats 1 to 12, two graders: **73.3 of 100** (74.9 and 71.7; 69 to 78). One reader for each chat (Claude Opus) looked up every lost point in the chat, the store and the calls, and a second one agreed on 63 of 79.
+Agents (Claude Sonnet 5.6) with the real tools of `19ca23d`, 240 questions of the chats 1 to 12, two graders: **73.3 of 100** (74.9 and 71.7; 69 to 78). One reader for each chat (Claude Opus) looked up every lost point in the chat, the store and the calls, and a second one, for three of the chats, agreed on whose loss it is for 63 of 79.
 
 | Why the points are missing | of 100 |
 | --- | ---: |
@@ -308,10 +308,9 @@ Agents (Claude Sonnet 5.6) with the real tools of `19ca23d`, 240 questions of th
 | Ended by mistake | 0.2 |
 | Never learned or stored | 0 |
 
-- **By kind:** preferences 94, contradictions, instructions and questions that can't be answered 81 to 82, times 78, single facts 75, changed values 73, several sessions 64, the order of events 52, summaries 51. The last two lose most to the test (which five of twenty events?) and to what an agent leaves out.
-- Without the seven questions of our 240 that match published errors of the test it is 75.5.
-- Claude Opus as the agent gets 4.5 more (80 questions). So the reader matters as much as anything that is left in memory.
-- **Much of it is luck:** 39 questions lost points for a memory that didn't come in one run, and 54 in the next, without a change.
+- **By kind:** preferences 94, contradictions, instructions and questions that can't be answered 81 to 82, times 78, single facts 75, changed values 73, several sessions 64, the order of events 52, summaries 51. The order of events loses most to the test (which five of twenty events?). Summaries lose most to memories that didn't come (27 of 49) and to what the agent leaves out (18).
+- Claude Opus as the agent gets 4.4 more (80 questions, 1.5 to 7.4), more than half of what memory still loses.
+- Of 100 questions that were asked twice without a change 45 and 42 lost points, 36 of them both times. The scores were 75.8 and 78.1 (from 1.3 lower to 5.7 higher), so a difference of a few points between two runs says little.
 
 **Three ideas, tried in front of the server without a build. None is taken:**
 
@@ -321,7 +320,7 @@ Agents (Claude Sonnet 5.6) with the real tools of `19ca23d`, 240 questions of th
 | A timeline of the conversations as a tool | 74.7 | 78.1 |
 | 24 questions about instructions, three runs each: the user's standing wishes at the end of a recall | 84.0 | 79.5 (from 3.0 lower to 12.8 higher) |
 
-- **The first two had looked 6 to 10 points better.** Agents then had several questions about the same chat, and answered from what they had opened for an earlier one, 8 of 100 without any call. A plain second run also showed how far runs differ (73.3 to 78.1). So: one question of a store for each agent, and the plain version twice.
+- **The first two had looked 6 to 8 points better, and both together 10,** on other questions, and with several about the same chat for each agent. With the timeline 8 of 100 were answered without any call, from what the agent had opened for an earlier one. So reuse is a likely part of that gain, and the other questions and chance may be the rest. Since then: one question of a store for each agent, and the plain version twice.
 - **What the third one showed is not about BEAM:** `memory_context`, which an agent reads at the start, held none of the wishes "always ... when I ask about ...". They are saved as notes and only come when they are searched for.
 
 The causes and grades by question, without any text, are in [`beam-causes.tsv`](beam-causes.tsv).
