@@ -323,12 +323,14 @@ fn without_items(sentence: &str, news: &[Word]) -> Option<Rest> {
     // it begins at the first word that fits. If it goes, the news alone says where, so the next one has to be built like it.
     let item = |i: usize| &sentence[items[i].clone()];
     let first_kept = kept[0];
+    // Unless a colon shows it: "To do: call Mia".
+    let shown = sentence[..items[0].start].trim_end().ends_with(':');
     let mut begins = guess_head(words[0]);
     for &i in gone.iter().filter(|&&i| i == 0 || !named[i - 1]) {
         for &k in &kept {
             // "to plant trees and to mend the fence"
             let repeats = without_repeat(&sentence[..items[0].start], item(k)) != item(k);
-            let sure = |kept: &str| i > 0 || k != first_kept || repeats || built_alike(item(0), kept);
+            let sure = |kept: &str| i > 0 || k != first_kept || shown || repeats || built_alike(item(0), kept);
             let fits = |kept: &&str| of_a_kind(item(i), kept) && sure(kept);
             let like = match k {
                 0 => words[0][1..]
@@ -509,6 +511,11 @@ mod tests {
                  call a plumber at night.",
                 "How to read the gas and water meters was cut from the leaflet.",
                 "The leaflet explains how to bleed a radiator without soaking the carpet and how to call a plumber at night.",
+            ),
+            (
+                "Left to do in the hut: Mia to order new slats for both bunk beds, sweeping the chimney, and a second key for the neighbor.",
+                "Cross out \"Mia to order new slats for both bunk beds\", it's done.",
+                "Left to do in the hut: sweeping the chimney and a second key for the neighbor.",
             ),
             (
                 "The menu is soup of the day, trout with almonds and tart with lemon.",
