@@ -74,6 +74,7 @@ dependencies = [
  "candle-nn",
  "pulp",
  "rayon",
+ "serde",
  "serde_json",
  "tokenizers",
  "ureq",

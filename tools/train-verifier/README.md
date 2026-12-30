@@ -80,10 +80,10 @@ way Recall asks: every question with every memory about its person. It is never 
 ## Questions that were asked before
 
 `asked_before.py` makes memories in which every search was asked before, with or without a reply, and `count` says what Recall made of them. Run it for a new verifier or a change in how messages are read
-([results](../../docs/plans/v2.2-asked-before.md)). `answerability/asked-before.txt` holds single exchanges in five languages. Never train on it.
+([results](../../docs/plans/v2.2-asked-before.md)). `answerability/asked-before.txt` holds exchanges in five languages and 145 short talks. Never train on it.
 
 ```sh
-python asked_before.py same answerability/ways-dev.txt > set.json     # or unknown, reply, unmarked; or: messages answerability/asked-before.txt
+python asked_before.py same answerability/ways-dev.txt > set.json     # or unknown, reply, unmarked; or: messages answerability/asked-before.txt first|second|talks
 AGENT_MEMORY_PERSONA_SET=set.json AGENT_MEMORY_VERIFY_ON_READ=1 AGENT_MEMORY_VERIFIER_DIR=<verifier> AGENT_MEMORY_DEEP_VERIFIER_DIR=<verifier-deep-v1> \
   agent-memory-bench persona --backend sqlite --server --vectors on --split audit --personas <number of banks> --out report.json
 python asked_before.py count report.json
