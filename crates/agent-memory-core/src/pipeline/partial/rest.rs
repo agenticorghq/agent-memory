@@ -174,7 +174,9 @@ fn pieces(sentence: &str) -> Vec<Piece> {
     let mut at = 0;
     for token in masked.split_inclusive(char::is_whitespace) {
         let word = token.trim_end();
-        if at > 0 && JOINING.contains(&word) {
+        // French "il y a" has no "and" in it.
+        let french = word == "y" && masked[..at].trim_end().ends_with("il");
+        if at > 0 && JOINING.contains(&word) && !french {
             match separators.last_mut().filter(|(sep, _)| sep.end == at) {
                 Some((sep, joined)) => (sep.end, *joined) = (at + token.len(), true),
                 None => separators.push((masked[..at].trim_end().len()..at + token.len(), true)),
@@ -519,6 +521,11 @@ mod tests {
                 "Le car passe par Nantes, Rezé et Clisson.",
                 "Le car ne passe plus par Clisson.",
                 "Le car passe par Nantes et Rezé.",
+            ),
+            (
+                "Dans le garage il y a un vélo, des skis et une vieille luge.",
+                "J'ai donné la vieille luge du garage.",
+                "Dans le garage il y a un vélo et des skis.",
             ),
         ] {
             assert_eq!(left(news, older), Some(text.into()), "{news}");
