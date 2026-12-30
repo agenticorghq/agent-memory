@@ -724,6 +724,21 @@ fn an_untrusted_answer_is_called_untrusted() {
 }
 
 #[test]
+fn a_newer_memory_that_is_not_trusted_does_not_win_by_its_day() {
+    let bank = Bank::new(true);
+    bank.save("The office in Porto closes at six.", MemoryKind::Fact);
+    let page = bank.save_from("The office in Porto closes at seven, which is disputed.", Trust::External);
+    let out = bank.ask(QUESTION);
+    let said = verdict(&out);
+    assert!(
+        said.starts_with("THESE DISAGREE: ") && said.contains(&format!("{page} (untrusted)")),
+        "{}",
+        out.text
+    );
+    assert!(said.contains(". Say so, or ask.") && !said.contains("newest"), "{}", out.text);
+}
+
+#[test]
 fn a_narrowed_recall_does_not_speak_for_the_whole_memory() {
     let bank = Bank::new(true);
     bank.save("The office in Porto closes at six.", MemoryKind::Fact);

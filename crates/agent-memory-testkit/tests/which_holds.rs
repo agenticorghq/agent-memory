@@ -47,8 +47,8 @@ fn cases(data: &str) -> Vec<Case<'_>> {
             (case.question, case.right) = asked.split_once(" => ").expect("question => what is right");
             out.push(case);
         } else {
-            let [age, kind, _, text] = line.splitn(4, " | ").collect::<Vec<_>>()[..] else {
-                panic!("four parts expected: {line}")
+            let [age, kind, text] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else {
+                panic!("three parts expected: {line}")
             };
             let days = age.strip_suffix('d').and_then(|n| n.parse().ok()).expect("days");
             now.as_mut().expect("a case has a name").told.push((days, kind, text));
@@ -84,7 +84,8 @@ fn the_banks_can_be_read() {
 fn what_a_recall_says() {
     let data = match std::env::var("SPLIT").as_deref() {
         Ok("held") => include_str!("data/which-holds/held.txt"),
-        _ => include_str!("data/which-holds/dev.txt"),
+        Ok("dev") | Err(_) => include_str!("data/which-holds/dev.txt"),
+        Ok(other) => panic!("SPLIT is dev or held, not {other}"),
     };
     let embedder = agent_memory_testkit::load_embedder().unwrap().expect("AGENT_MEMORY_MODEL_DIR");
     let verifier = agent_memory_testkit::load_verifier().unwrap().expect("AGENT_MEMORY_VERIFIER_DIR");
@@ -100,12 +101,10 @@ fn what_a_recall_says() {
             .with_embedder(embedder.clone())
             .with_verifier(verifier.clone());
         call(&engine, "AgentCreate", json!({"agent_id": "bank", "display_name": "bank"}));
-        let mut refs = Vec::new();
         for (days, kind, text) in &case.told {
             clock.advance((left - days) * DAY).unwrap();
             left = *days;
-            let saved = call(&engine, "Remember", json!({"kind": kind, "text": text}));
-            refs.push(saved["written"][0]["ref"].clone());
+            call(&engine, "Remember", json!({"kind": kind, "text": text}));
             agent_memory_core::pipeline::run_pending(&engine, &"bank".to_string(), true).unwrap();
         }
         clock.advance(left * DAY).unwrap();
@@ -120,7 +119,7 @@ fn what_a_recall_says() {
             .collect();
         *lines.entry((case.kind, said.trim().to_string())).or_default() += 1;
         let row = json!({
-            "kind": case.kind, "name": case.name, "question": case.question, "right": case.right, "text": text, "refs": refs,
+            "kind": case.kind, "name": case.name, "question": case.question, "right": case.right, "text": text,
             "told": case.told.iter().map(|t| json!([t.0, t.2])).collect::<Vec<_>>(),
         });
         written += &format!("{row}\n");

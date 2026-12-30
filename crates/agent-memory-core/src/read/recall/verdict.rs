@@ -47,9 +47,11 @@ pub struct Verdict<'a> {
     pub no_room: bool,
 }
 
-/// What to do with two memories on one question. The check can't tell a value that has changed from things that are
+/// What to do with two memories on one question. Recall can't tell a value that has changed from things that are
 /// both true ("allergic to nuts", "allergic to penicillin") or from a dispute, but the reader can.
 const WHICH_HOLDS: &str = "Give both if both can be true or people disagree; else newest.";
+/// The same if one of them carries a warning: a web page that was read later must not win by its day.
+const ONE_IS_DOUBTFUL: &str = "Say so, or ask.";
 
 impl Verdict<'_> {
     /// The verdict when no memory and no message is shown, whether some were `found` or not.
@@ -112,6 +114,8 @@ impl Verdict<'_> {
     /// reminders, which nothing judged.
     pub(super) fn line(&self, refs: &[String], others: bool, above: bool) -> Option<String> {
         let finding = self.finding?;
+        let warned = refs.iter().any(|r| r.ends_with(')'));
+        let which = if warned { ONE_IS_DOUBTFUL } else { WHICH_HOLDS };
         let refs = refs.join(", ");
         if self.no_room {
             let what = match finding {
@@ -123,8 +127,8 @@ impl Verdict<'_> {
         }
         let mut line = match finding {
             Finding::Answered => format!("ANSWERED BY {refs}."),
-            Finding::Disagree => format!("THESE DISAGREE: {refs}. {WHICH_HOLDS}"),
-            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. {WHICH_HOLDS}"),
+            Finding::Disagree => format!("THESE DISAGREE: {refs}. {which}"),
+            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. {which}"),
             Finding::RelatedOnly => format!("RELATED ONLY, none says the answer: {refs}. Ask before you rely on them."),
             Finding::UnclearName => "UNCLEAR: the name fits more than one. Ask who or what is meant.".into(),
             Finding::Matched => {
