@@ -7,6 +7,6 @@ f70f6db1a51893de6818bf152e9520ab563f1e0115e23f087e7b78b1ed17c591  tools/blind-se
 466c17e55934af75ae4aa83d177dc6f3e6f3b58f246006579b49a8150975be2b  crates/agent-memory-testkit/src/persona/report.rs
 6b8f7eea585b631d44aa405325fc21f31662f3f366b4ab710fd1b5238c15f193  crates/agent-memory-testkit/src/persona/types.rs
 1858c8ce940e8badac5c41585c7b1303316c5004b028c646bc78e5ca54aaed2d  docs/plans/persona/v22-blind-8/brief-open.md
-8ddf679bb7e3c8f1f76a175fb9cee427cc07ba7c2974453646a342ef6ee3a9b7  docs/plans/persona/v22-blind-8/groups.json
+9ad7e380b1fa2f5b61ebc55487fa4a59fa23fd67df442bbf2fc6568165be6bca  docs/plans/persona/v22-blind-8/groups.json
 cee1d3a2f459d9c585a908929d6314060a2583953ea595fcf916e313f8e78af6  tools/blind-set/groups.py
-cb881cc56de8e45709e157507d68cddbc593268f5cecc0c38cce4782b7e54456  docs/plans/persona/v22-blind-8/README.md
+d542a1bfd8cc7545ee6a8a2126e58c63de5879e0d4ec06f8e16243d1abac072f  docs/plans/persona/v22-blind-8/README.md
