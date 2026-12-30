@@ -141,9 +141,8 @@ impl BertVerifier {
         let cfg = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         BertConfig::parse(&cfg).map_err(|e| err("config.json", e))?;
         LabelMap::from_config(&cfg)?;
-        for file in ["model.safetensors", "tokenizer.json"] {
-            std::fs::File::open(dir.join(file)).map_err(|e| err(file, e))?;
-        }
+        StFile::open(&dir.join("model.safetensors")).map_err(|e| err("model.safetensors", e))?;
+        std::fs::File::open(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
         Ok(())
     }
 

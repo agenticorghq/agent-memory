@@ -47,7 +47,7 @@ impl DeepVerifier {
         let json = std::fs::read(dir.join("config.json")).map_err(|e| err("config.json", e))?;
         Config::parse(&json).map_err(|e| err("config.json", e))?;
         LabelMap::from_config(&json)?;
-        std::fs::File::open(dir.join(WEIGHTS)).map_err(|e| err(WEIGHTS, e))?;
+        StFile::open(&dir.join(WEIGHTS)).map_err(|e| err(WEIGHTS, e))?;
         Ok(())
     }
 

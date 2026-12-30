@@ -32,11 +32,12 @@ impl ManagedCurator {
     /// When `unload_after` is zero, loads the model eagerly at startup and never auto-unloads.
     /// The threads that work in the background call `yields` first: a server lowers their priority there.
     pub fn open(dir: PathBuf, max_new_tokens: usize, threads: usize, yields: fn(), unload_after: Duration) -> Result<Self, EmbedError> {
-        let _ = find_gguf(&dir)?;
+        let gguf = find_gguf(&dir)?;
+        crate::gguf::Gguf::open(&gguf).map_err(|e| ce("gguf", format!("{}: {e}", gguf.display())))?;
         let tok = dir.join("tokenizer.json");
-        if !tok.is_file() {
-            return Err(ce("tokenizer.json", format!("missing {}", tok.display())));
-        }
+        let tok_file = std::fs::File::open(&tok).map_err(|e| ce("tokenizer.json", format!("{}: {e}", tok.display())))?;
+        let _: serde_json::Value = serde_json::from_reader(std::io::BufReader::new(tok_file))
+            .map_err(|e| ce("tokenizer.json", format!("{}: {e}", tok.display())))?;
         let kept = Kept::default();
         Self::open_with_loader(unload_after, move || {
             let loaded = LocalSlmCurator::load_with(&dir, max_new_tokens, threads, yields, &kept)?;
