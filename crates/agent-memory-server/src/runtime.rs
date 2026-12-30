@@ -352,7 +352,8 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         } else {
             DEFAULT_UNLOAD_AFTER
         };
-        let idle = runtime_models::unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?.unwrap_or(default);
+        let idle = runtime_models::unload_after(&cfg.file, VERIFIER_UNLOAD_MINUTES_ENV, "recall.verifier_unload_after_minutes")?
+            .unwrap_or(default);
         let quant = runtime_models::weight_quant(&cfg.file, "recall.verifier_quant", agent_memory_embed::WeightQuant::VERIFIER);
         let mut verifier = ManagedVerifier::open(dir.clone(), 160, threads, quant, idle)
             .map_err(|e| format!("loading semantic verifier from {}: {e}", dir.display()))?;

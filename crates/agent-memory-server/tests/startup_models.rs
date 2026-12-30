@@ -222,8 +222,8 @@ fn init_inproc_cfg(root: &Path, config_toml: &str) -> agent_memory_server::Serve
 #[test]
 fn starts_without_optional_curator_logs_reports_status_and_recalls() {
     use agent_memory_proto::v1::{
-        AgentCreateInput, AgentCreateRequest, AgentCreateResponse, RecallInput, RecallRequest, RecallResponse,
-        RememberInput, RememberRequest, RememberResponse, Render, RequestMeta, StatusInput, StatusRequest, StatusResponse,
+        AgentCreateInput, AgentCreateRequest, AgentCreateResponse, RecallInput, RecallRequest, RecallResponse, RememberInput,
+        RememberRequest, RememberResponse, Render, RequestMeta, StatusInput, StatusRequest, StatusResponse,
     };
 
     // 1. Subprocess start-up log with `[curator] mode = "local"` and no curator installed.
@@ -325,8 +325,7 @@ fn starts_without_optional_curator_logs_reports_status_and_recalls() {
     assert_eq!(curator_state, Some("missing"));
     let status_text = status_text.unwrap_or_default();
     assert!(
-        status_text.contains("no curator model is installed")
-            && status_text.contains(agent_memory_embed::CURATOR_0_5B_V3_Q8.model),
+        status_text.contains("no curator model is installed") && status_text.contains(agent_memory_embed::CURATOR_0_5B_V3_Q8.model),
         "expected missing curator explanation in status text:\n{status_text}"
     );
 
@@ -460,10 +459,7 @@ fn wrong_path_or_damaged_model_file_fails_startup_with_clear_error() {
     std::fs::write(bad_ver.join("tokenizer.json"), b"{}").unwrap();
     let cfg = init_inproc_cfg(
         &root,
-        &format!(
-            "[recall]\nverify_on_read = false\nverifier_model_dir = \"{}\"\n",
-            bad_ver.display()
-        ),
+        &format!("[recall]\nverify_on_read = false\nverifier_model_dir = \"{}\"\n", bad_ver.display()),
     );
     let err = agent_memory_server::start(cfg).err().expect("damaged verifier must fail");
     assert!(
