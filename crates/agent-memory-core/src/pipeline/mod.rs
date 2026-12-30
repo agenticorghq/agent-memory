@@ -23,9 +23,10 @@ mod partial;
 pub mod rem;
 pub mod replay;
 mod restate;
+mod spaces;
 mod word_order;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 #[cfg(feature = "testkit")]
@@ -36,7 +37,7 @@ use crate::engine::Engine;
 use crate::error::ApiError;
 use crate::ports::{EmbedderState, IdSource};
 use crate::runtime::lanes::Priority;
-use crate::storage::{AgentId, JobKind, JobOutcome, Lease, Millis};
+use crate::storage::{AgentId, JobKind, JobOutcome, Lease, Millis, SpaceId};
 
 /// Jobs claimed per round.
 pub const CLAIM_BATCH: u32 = 32;
@@ -62,11 +63,31 @@ pub struct StageCtx {
 #[derive(Debug, Default)]
 pub struct PipelineState {
     paused: Mutex<(bool, HashSet<AgentId>)>,
+    /// How far [`spaces`] has copied each space of an agent.
+    copied: Mutex<HashMap<AgentId, HashMap<SpaceId, u64>>>,
 }
 
 impl PipelineState {
     pub fn is_paused(&self, agent: &AgentId) -> bool {
         self.paused.lock().map(|p| p.0 || p.1.contains(agent)).unwrap_or(false)
+    }
+
+    fn copied(&self, agent: &AgentId) -> HashMap<SpaceId, u64> {
+        let all = self.copied.lock().unwrap_or_else(|e| e.into_inner());
+        all.get(agent).cloned().unwrap_or_default()
+    }
+
+    /// Notes the last vector copied of a space, or that all is done.
+    fn set_copied(&self, agent: &AgentId, step: Option<(SpaceId, u64)>) {
+        let mut all = self.copied.lock().unwrap_or_else(|e| e.into_inner());
+        match step {
+            Some((space, last)) => {
+                all.entry(agent.clone()).or_default().insert(space, last);
+            }
+            None => {
+                all.remove(agent);
+            }
+        }
     }
 
     pub fn set(&self, agent: Option<&AgentId>, paused: bool) {
@@ -165,6 +186,10 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
     let now = engine.now();
     // Forgetting a person runs one step per round, apart from the stages (P1b B7).
     let forgot = crate::forget_person::run_round(engine, agent)?;
+    let moved = match mode {
+        Round::Inline => 0,
+        Round::Drain | Round::Worker => spaces::run_round(engine, agent, &store)?,
+    };
     let kinds = claimable(engine);
     let leases = if store.read()?.has_claimable_jobs(&kinds, now)? {
         engine
@@ -181,9 +206,9 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError>
         Vec::new()
     };
     if leases.is_empty() {
-        return Ok(forgot + indexed);
+        return Ok(forgot + moved + indexed);
     }
-    let claimed = leases.len() as u64 + forgot + indexed;
+    let claimed = leases.len() as u64 + forgot + moved + indexed;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
     let cons_plans = consolidate::plan(engine, store.as_ref(), &leases)?;
     let ctx = StageCtx {

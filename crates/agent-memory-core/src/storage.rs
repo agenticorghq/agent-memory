@@ -641,9 +641,9 @@ pub trait WriteTxn: ReadTxn {
     fn put_spans(&mut self, s: &[SpanWrite]) -> Result<(), StoreError>;
     /// Idempotent by name: an existing space's id is returned.
     fn put_space(&mut self, s: &EmbeddingSpace) -> Result<SpaceId, StoreError>;
-    // SPEC: storage §5 has `put_vectors(space, &[(MemRid, &[f32])])`; the codes are computed by the
-    // core (one implementation of centring for every backend) and passed with the vectors, and the
-    // new rows' ids are returned for the resident index. Replaces a memory's vector in the space.
+    /// Retires a space and deletes up to `max` of its vectors, then the space itself; true once it is gone.
+    fn drop_space(&mut self, space: SpaceId, max: u32) -> Result<bool, StoreError>;
+    /// Replaces a memory's vector in the space, with the code that the core computed; returns the new row ids.
     fn put_vectors(&mut self, space: SpaceId, rows: &[VectorWrite]) -> Result<Vec<VecRid>, StoreError>;
     fn put_signals(&mut self, s: &[SignalWrite]) -> Result<(), StoreError>;
     fn enqueue(&mut self, jobs: &[NewJob]) -> Result<(), StoreError>;
