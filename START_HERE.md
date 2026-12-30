@@ -52,6 +52,7 @@
   Memora memory holds 85 % of what it should (47 %), and a default recall returns 70 % (41 %). It also returns more outdated facts without the news that ended them: 24 % (10 %).
 - **Tried and not taken: ending old likes by the words of the news** ([results, reasons, what to try next](docs/plans/v2.2-likes-that-change.md)). "I used to love opera, but now I prefer jazz" can be kept beside "I love opera". A rule that looks up what the news
   names gains 3 of 111 outdated memories in our own talks and 1 of 23 unmarked outdated facts on Memora, since the curator's newest adapter already ends most of them. The talks are on `main` as `SPLIT=dev7` and `held7` of `conversation_learning`.
+  Naming the newer of two memories in the text of a Recall was tried by hand, too, and [gave no more right answers](docs/plans/v2.2-likes-that-change.md#tried-next-naming-the-newer-memory-in-recall): about 4 in 10 pairs are wrong in a default recall and more in a large one, and a wrong one does harm.
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
@@ -152,7 +153,7 @@
   A third one, `verifier-deep-v3`, is twice the size and learned from long questions. It did beat `main` there (34 wrong and 29 declined, from 45 and 38), but on the [seventh](docs/plans/persona/v22-blind-7-results.md) it was level with it (95 of 308 wrong for both, 27 and 23 of 628
   declined), so it isn't taken either ([numbers and lessons](docs/plans/v2.2-long-questions.md)). The sixth and seventh set are used up for the second reading. Both verifiers answer more than half of the questions about preferences that memory can't answer: a question about a wish accepts
   [any other wish of the same person](docs/plans/v2.2-long-questions.md#why-preferences-without-an-answer-get-one).
-  So the [eighth](docs/plans/persona/v22-blind-8/README.md) asks mostly about preferences and people: 624 questions that memory can't answer and 344 that it can, enough to see a difference of about 5 points in 8 of 10 runs. It is sealed, nothing has been scored on it, and it waits for the next candidate.
+  So the [eighth](docs/plans/persona/v22-blind-8/README.md) asks mostly about preferences and people: 624 questions that memory can't answer and 344 that it can, enough to see a difference of about 5 points in 8 of 10 runs. It is sealed, nothing has been scored on it, and it waits for the next candidate. Teaching `verifier-deep-v1` with a large model's verdicts [made it stricter, not better](docs/plans/v2.2-long-questions.md#a-small-model-taught-by-the-large-one-not-taken), so that one never got there.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 
