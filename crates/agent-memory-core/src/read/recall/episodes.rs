@@ -87,8 +87,8 @@ pub struct Snippet {
     pub text: String,
     /// Framing turns (opening user prompt, assistant final answer, next user prompt) around `hit.seq`.
     pub framing: Vec<FramingTurn>,
-    /// The assistant's final answer again, at most [`SNIPPET_BYTES`] around the best match. Read by the verifier, not returned.
-    /// Only there for a message that [`may_repeat`] the query.
+    /// What the assistant said until the user wrote again, for a message that [`may_repeat`] the query: its last text, at most
+    /// [`SNIPPET_BYTES`] around the best match, and those before it that fit in as well. Read by the verifier, not returned.
     pub reply: Option<String>,
 }
 
@@ -230,6 +230,23 @@ pub fn extract_framing(messages: &[EpisodeMessage], hit_seq: u32) -> Vec<Framing
         }
     }
     out
+}
+
+/// [`Snippet::reply`] to the message `seq`.
+fn reply_to(seq: u32, messages: &[EpisodeMessage], terms: &[Term]) -> Option<String> {
+    let after = messages.iter().filter(|m| m.seq > seq).take_while(|m| m.role != "user");
+    let said: Vec<&EpisodeMessage> = after
+        .filter(|m| m.role == "assistant" && classify_message(m) == BlockType::Text)
+        .collect();
+    let mut texts = said.iter().rev().map(|m| snippet_of(&m.text, terms, SNIPPET_BYTES));
+    let mut reply = texts.next()?;
+    for text in texts {
+        if text.len() + reply.len() >= SNIPPET_BYTES {
+            break;
+        }
+        reply = format!("{text} {reply}");
+    }
+    Some(reply)
 }
 
 /// Balances candidate episode hits across block types so verbose `tool_result` / `tool_use`
@@ -432,16 +449,15 @@ pub(super) fn with_speakers(
                 .iter()
                 .find(|n| n.rid == a && n.created_at <= scope.effective_at && !privacy.hides_text(&n.name))
         });
-        let answer = item.framing.iter().find(|f| f.label == "answer");
-        let reply = answer.filter(|_| may_repeat(query, &item.hit.text)).and_then(|f| {
-            let (_, messages) = episodes.get(&item.hit.episode)?.as_ref()?;
-            messages.iter().find(|m| m.seq == f.seq && classify_message(m) == BlockType::Text)
-        });
+        let talk = episodes.get(&item.hit.episode).and_then(Option::as_ref);
+        let reply = talk
+            .filter(|_| may_repeat(query, &item.hit.text))
+            .and_then(|(_, messages)| reply_to(item.hit.seq, messages, &terms));
         snippets.push(Snippet {
             author_ref: node.map(|n| n.r#ref.clone()),
             author_name: node.map(|n| n.name.clone()).or(item.name),
             text: snippet_of(&item.hit.text, &terms, SNIPPET_BYTES),
-            reply: reply.map(|m| snippet_of(&m.text, &terms, SNIPPET_BYTES)),
+            reply,
             hit: item.hit,
             framing: item.framing,
         });
@@ -474,6 +490,24 @@ mod tests {
         assert!(s.len() <= SNIPPET_BYTES + 6, "{}", s.len());
         assert!(s.contains("canary") && s.starts_with("...") && s.ends_with("..."));
         assert_eq!(snippet_of("short  text\nhere", &terms, SNIPPET_BYTES), "short text here");
+    }
+
+    #[test]
+    fn a_reply_is_all_that_the_assistant_said_if_it_is_short() {
+        let mut talk = vec![
+            msg(0, "user", "Where did Tomasz park?"),
+            msg(1, "assistant", "On Canal Street."),
+            msg(2, "assistant", "[tool_use Bash] {}"),
+            msg(3, "assistant", "He didn't say which side."),
+            msg(4, "user", "Thanks!"),
+            msg(5, "assistant", "You're welcome."),
+        ];
+        let reply = |seq, talk: &[EpisodeMessage]| reply_to(seq, talk, &query_terms("Tomasz"));
+        assert_eq!(reply(0, &talk).unwrap(), "On Canal Street. He didn't say which side.");
+        assert_eq!(reply(4, &talk).unwrap(), "You're welcome.");
+        assert_eq!(reply(5, &talk), None);
+        talk[1].text = "I looked through all the letters. ".repeat(9);
+        assert_eq!(reply(0, &talk).unwrap(), "He didn't say which side.");
     }
 
     #[test]

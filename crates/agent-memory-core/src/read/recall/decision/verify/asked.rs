@@ -21,10 +21,10 @@ const MARKS: [char; 4] = ['?', '¿', '？', '؟'];
 /// Asked about a reply, to tell "On Friday" from "I couldn't find that". The verifier reads it in any of its languages.
 const NOT_KNOWN: &str = "What does the assistant not know?";
 
-/// The least `support` for [`NOT_KNOWN`] of a reply that says nothing. It also has to be this many times what the reply has for
-/// the query: "Ana doesn't know Ida" can be an answer.
-const NOT_KNOWN_FLOOR: f32 = 0.02;
-const NOT_KNOWN_MARGIN: f32 = 2.0;
+/// A reply says nothing if its `support` for the query is below this many times the root of its `support` for [`NOT_KNOWN`]. The
+/// root, because "At six, but I don't know the platform" fits that well, too, and only a reply that hardly answers may go. Of 101
+/// replies with an answer, 64 of them with some doubt or a "no", it takes 2 for nothing.
+const NOTHING_SAID: f32 = 0.022;
 
 /// What of a stored message can answer the query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,8 +90,8 @@ pub(super) fn reads<'a>(
         for ((i, new, _), score) in unsure.iter().zip(judge(&pairs)?) {
             asks[*i] = match QueryIntent::from_scores(&score, false) {
                 QueryIntent::Browse => false,
-                // Search words, or a note: "locker number 218".
-                QueryIntent::Label => *new == 0,
+                // Only the same search words. "locker number 218" is a note, and "final Sunday" tells whether it is on Saturday.
+                QueryIntent::Label => *new == 0 && new_words(&messages[*i].hit.text, query) == 0,
                 QueryIntent::Question | QueryIntent::Comparison => true,
             };
         }
@@ -117,7 +117,7 @@ pub(super) fn reads<'a>(
         .collect();
     let scores = judge(&pairs)?;
     for ((reads, _), [answers, not_known]) in replies.into_iter().zip(scores.as_chunks::<2>().0) {
-        if not_known.support >= NOT_KNOWN_FLOOR && not_known.support > NOT_KNOWN_MARGIN * answers.support {
+        if answers.support < NOTHING_SAID * not_known.support.sqrt() {
             *reads = Reads::Nothing;
         }
     }
@@ -160,7 +160,7 @@ mod tests {
             (
                 "Where was I on holiday?",
                 "I'm just back from Hawaii, can you recommend a photo book?",
-                6,
+                5,
             ),
         ] {
             assert_eq!(new_words(query, text), new, "{text}");

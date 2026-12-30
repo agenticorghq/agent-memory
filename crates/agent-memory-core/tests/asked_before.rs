@@ -36,7 +36,8 @@ impl Verifier for Words {
                 false if query.starts_with("What does the assistant") => {
                     score.support = if text.contains("don't know") { 0.4 } else { 0.01 };
                 }
-                false => score.support = if text.contains("gym") { 0.9 } else { 0.05 },
+                false if text.contains("gym") => score.support = 0.9,
+                false => score.support = if text.contains("seven") { 0.05 } else { 0.005 },
             }
             score
         };
@@ -138,6 +139,7 @@ fn a_question_without_a_reply_answers_nothing() {
 fn a_reply_answers_unless_it_says_that_nobody_knows() {
     for (query, said) in [(QUESTION, QUESTION), (QUESTION, "when does the gym open"), (KEYWORDS, KEYWORDS)] {
         assert!(answers(query, said, Some("At seven.")), "{said}");
+        assert!(answers(query, said, Some("At seven, but I don't know about Sundays.")), "{said}");
         assert!(!answers(query, said, UNKNOWN), "{said}");
     }
 }
@@ -154,8 +156,22 @@ fn what_tells_something_is_no_question() {
         assert!(answers(QUESTION, said, UNKNOWN), "{said}");
     }
     assert!(answers(KEYWORDS, "gym opening hours 7 to 22", UNKNOWN));
-    let long = format!("{QUESTION} {}", "Look at the plan that I sent you. ".repeat(20));
+    // One of two that the query names, in the words of the query.
+    assert!(answers("Does the gym open at six or seven?", "gym opens seven", UNKNOWN));
+    // Too long to do nothing but ask, though it has no other words.
+    let long = format!("{QUESTION} {}", "gym open ".repeat(30));
     assert!(answers(QUESTION, &long, UNKNOWN));
+}
+
+#[test]
+fn everything_that_the_assistant_said_is_the_reply() {
+    let talk = [
+        ("user", QUESTION),
+        ("assistant", "At seven."),
+        ("assistant", "I don't know about Sundays."),
+    ];
+    let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 1));
 }
 
 #[test]
