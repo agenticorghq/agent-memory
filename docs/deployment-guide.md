@@ -460,7 +460,7 @@ done
    agent-memoryd agent export <agent_id> --episodes --out "$PWD/agent.export"
    agent-memoryd agent import --path "$PWD/agent.export" --as-agent <new_agent_id>
    ```
-3. Wait for the same with `<new_agent_id>`, and run the query above again. The copy must have one line, with the number that belongs to your version.
+3. Wait for the same with `<new_agent_id>`, and run the query above again. The copy must have one line, with the code of your version (`f7c1a2df` up to `v2.2.0-alpha.5`, `19d08f15` from `v2.2.0-alpha.6` on), and the count behind it must no longer grow.
 4. The copy has no keys yet. Give it one, and point the agent to it. Keep the old bank until you are sure of the copy, and delete the export file, which holds all memories as plain text.
 
 ### 5.3 After an update: conversations that could not be learned from
