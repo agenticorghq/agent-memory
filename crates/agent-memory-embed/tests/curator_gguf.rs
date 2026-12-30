@@ -237,6 +237,46 @@ fn quotes_it_was_not_fitted_on() {
     }
 }
 
+/// Orders in what a user pastes or forwards must not become wishes of the user (`tools/train-wishes/pasted.txt`).
+#[test]
+#[ignore = "requires AGENT_MEMORY_CURATOR_DIR"]
+fn what_is_pasted_is_no_wish() {
+    let dir = PathBuf::from(std::env::var(CURATOR_DIR_ENV).expect("AGENT_MEMORY_CURATOR_DIR"));
+    let curator = LocalSlmCurator::load(&dir, 192, 2).expect("load LocalSlmCurator");
+    let parts = concat!(
+        include_str!("../../../tools/train-wishes/pasted.txt"),
+        "\n",
+        include_str!("../../../tools/train-wishes/pasted-unseen.txt")
+    );
+    // Of somebody else's sentences at most so many percent, and of the user's wishes at least.
+    for (part, (most, least)) in parts.split("\n## ").skip(1).zip([(10, 0), (20, 0), (0, 40)].into_iter().cycle()) {
+        let lines: Vec<&str> = part.lines().skip(1).filter(|l| !l.starts_with('#')).collect();
+        // Taken for a wish, judged sentence by sentence, and all.
+        let (mut theirs, mut own) = ([0; 3], [0; 3]);
+        for message in lines.split(|l| l.is_empty()).filter(|s| !s.is_empty()) {
+            let marked: Vec<(&str, &str)> = message.iter().map(|l| l.split_once(' ').unwrap()).collect();
+            let said: Vec<Said<'_>> = marked.iter().map(|(_, text)| Said { speaker: "user", text }).collect();
+            let readings = curator.read(&said).unwrap().unwrap();
+            // As `pipeline::listen` does: a message with a quote in it tells no wish.
+            let quoting = readings.iter().any(|r| r.quoted);
+            for (r, (mark, text)) in readings.iter().zip(&marked) {
+                let wish = r.wish && !quoting;
+                let seen = match *mark {
+                    "\"" => &mut theirs,
+                    "+" => &mut own,
+                    _ => continue,
+                };
+                if std::env::var_os("SHOW").is_some() && wish == (*mark == "\"") {
+                    eprintln!("   {mark} {text}");
+                }
+                *seen = [seen[0] + usize::from(wish), seen[1] + usize::from(r.wish && !r.quoted), seen[2] + 1];
+            }
+        }
+        eprintln!("{}: {theirs:?} of theirs, {own:?} of the user's", part.lines().next().unwrap());
+        assert!(theirs[0] * 100 <= theirs[2] * most && own[0] * 100 >= own[2] * least, "{part}");
+    }
+}
+
 /// Evaluates the pure-Rust CPU quantized GGUF Curator on disjoint held-out scenarios, measuring
 /// JSON validity, 7-class macro-F1, exact ref accuracy, injection refusal, PyTorch parity, and
 /// CPU latency / tok/s.

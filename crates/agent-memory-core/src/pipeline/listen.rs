@@ -8,6 +8,7 @@
 //! Somebody else's text that a speaker passes on (a forwarded mail, a pasted notice) is not something
 //! the speaker stated, so it makes no memory. It stays in the episode it came in.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use crate::ports::{Reading, Said};
@@ -40,6 +41,8 @@ pub struct Quote {
     pub speaker: String,
     pub text: String,
     pub turns: Vec<u32>,
+    /// A user says in it how the agent should work from now on.
+    pub wish: bool,
     /// The last sentence in it.
     last: usize,
 }
@@ -119,6 +122,14 @@ pub fn said(sentences: &[Sentence]) -> Vec<Said<'_>> {
 pub fn quotes(sentences: &[Sentence], readings: &[Reading]) -> Vec<Quote> {
     let mut out: Vec<Quote> = Vec::new();
     let own = |i: &usize| !readings[*i].quoted;
+    // Orders in a pasted text would hold in every later conversation, and seldom is all of it recognized. So a turn with
+    // some of it tells no wish at all.
+    let quoting: BTreeSet<u32> = sentences
+        .iter()
+        .zip(readings)
+        .filter(|(_, r)| r.quoted)
+        .map(|(s, _)| s.turn)
+        .collect();
     for (i, (s, r)) in sentences.iter().zip(readings).enumerate().filter(|(i, (_, r))| r.keep && own(i)) {
         let mut parts = vec![i];
         let mut joined = None;
@@ -142,10 +153,12 @@ pub fn quotes(sentences: &[Sentence], readings: &[Reading]) -> Vec<Quote> {
                 speaker: s.speaker.clone(),
                 text: String::new(),
                 turns: vec![],
+                wish: false,
                 last: i,
             },
         };
         parts.iter().for_each(|&j| quote.add(&sentences[j]));
+        quote.wish |= r.wish && !quoting.contains(&s.turn);
         quote.last = i;
         out.push(quote);
     }
@@ -175,7 +188,7 @@ mod tests {
         sentences(1, "user", "user", text).into_iter().map(|s| s.text).collect()
     }
 
-    /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans, `"` quoted.
+    /// Turns of one speaker, each sentence with its marks: `+` keep, `<` leans, `"` quoted, `!` wish.
     fn quoted(turns: &[&[(&str, &str)]]) -> Vec<(String, Vec<u32>)> {
         let (mut said, mut readings) = (vec![], vec![]);
         for (turn, parts) in turns.iter().enumerate() {
@@ -185,6 +198,7 @@ mod tests {
                     keep: marks.contains('+'),
                     leans: marks.contains('<'),
                     quoted: marks.contains('"'),
+                    wish: marks.contains('!'),
                 });
             }
         }
