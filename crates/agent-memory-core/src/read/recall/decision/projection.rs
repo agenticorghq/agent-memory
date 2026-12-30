@@ -122,24 +122,44 @@ impl Choice {
         matches!(self.decision, Decision::Answerable)
     }
 
-    /// Applies the decision and returns the related memories next to it.
-    #[allow(clippy::type_complexity)]
+    /// Applies the decision: `ranked` and `snippets` keep what it is about, and what is only related comes back.
     pub(in crate::read::recall) fn apply(
         self,
         ranked: &mut Vec<(Memory, f64)>,
         snippets: &mut Vec<Snippet>,
         notes: &mut HashMap<MemRid, String>,
-    ) -> (&'static str, Option<Comparison>, Vec<(Memory, f64)>) {
-        let related: Vec<_> = ranked.iter().filter(|(m, _)| self.related.contains(&m.rid)).cloned().collect();
+    ) -> Applied {
+        let mut memories: Vec<_> = ranked.iter().filter(|(m, _)| self.related.contains(&m.rid)).cloned().collect();
+        let mut messages = match self.check {
+            Check::Read if self.decision.has_related() => snippets.clone(),
+            _ => vec![],
+        };
         let (status, comparison) = self.decision.apply(ranked, snippets, notes);
-        let related = if status == "abstain" { vec![] } else { related };
+        if status == "abstain" {
+            memories.clear();
+            messages.clear();
+        }
+        messages.retain(|s| !snippets.iter().any(|kept| kept.place() == s.place()));
         let status = if status == "answerable" && self.check == Check::Nothing {
             "unchecked"
         } else {
             status
         };
-        (status, comparison, related)
+        Applied {
+            status,
+            comparison,
+            memories,
+            messages,
+        }
     }
+}
+
+/// What a decision made of the candidates, with those that are only related to the answer.
+pub(in crate::read::recall) struct Applied {
+    pub status: &'static str,
+    pub comparison: Option<Comparison>,
+    pub memories: Vec<(Memory, f64)>,
+    pub messages: Vec<Snippet>,
 }
 
 impl Decision {
@@ -157,6 +177,11 @@ impl Decision {
             related,
             check: Check::Read,
         }
+    }
+
+    /// Whether the decision names what answers, so that anything else can only be related.
+    fn has_related(&self) -> bool {
+        !matches!(self, Self::Answerable | Self::Abstain(_) | Self::Ambiguous | Self::Context(_))
     }
 
     pub(in crate::read::recall) fn abstain_reason(&self) -> Option<AbstainReason> {

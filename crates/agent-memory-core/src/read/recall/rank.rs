@@ -157,7 +157,8 @@ pub fn factors_gated(
 }
 
 /// The multiplier `T · C · S · B` of a memory at time `t` (`I` and `R` are applied by
-/// [`factors_gated`]).
+/// [`factors_gated`]). `t` is now, also for a question about the past: what was true then and was replaced since
+/// is no plan.
 pub fn factors(m: &Memory, t: Millis) -> f64 {
     let c = 0.5 + 0.5 * f64::from(m.confidence.clamp(0.0, 1.0));
     // B: a current time-bounded memory (a plan or a freeze): `valid_to` set and still ahead.

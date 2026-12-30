@@ -110,6 +110,10 @@ fn recall(query: &str, talk: &[(&str, &str)], verifier: Option<Words>) -> (Strin
     };
     let raw = call(&engine, &agent, "Recall", input).raw();
     let out = RecallOutput::decode(raw.data.unwrap_or_default().as_slice()).unwrap();
+    let framed = |e: &EvidenceSnippet| e.framing.iter().map(|f| f.seq).collect::<Vec<_>>();
+    let mut places: Vec<_> = out.evidence.iter().flat_map(|e| [vec![e.seq], framed(e)].concat()).collect();
+    places.sort_unstable();
+    assert!(places.windows(2).all(|two| two[0] != two[1]), "a message comes twice: {places:?}");
     let meta = raw.meta.map(|m| [m.degraded, m.warnings].concat()).unwrap_or_default();
     (out.answer_status.unwrap_or_default(), out.evidence.len(), meta)
 }
@@ -186,9 +190,10 @@ fn what_the_user_tells_later_is_not_lost() {
     let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
     assert_eq!((status.as_str(), messages), ("answerable", 1));
     // Also if the reply looked like an answer. It isn't one without what the user said.
+    // The search finds it, too, so it comes with its own excerpt.
     talk[1].1 = "No gym hours are stored.";
     let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
-    assert_eq!((status.as_str(), messages), ("answerable", 1));
+    assert_eq!((status.as_str(), messages), ("answerable", 2));
     let (status, messages, _) = recall(QUESTION, &talk[..2], Some(Words::default()));
     assert_eq!((status.as_str(), messages), ("abstain", 0));
     talk[1].1 = UNKNOWN.unwrap();
@@ -196,6 +201,15 @@ fn what_the_user_tells_later_is_not_lost() {
     let gone_on = [("user", QUESTION), ("assistant", "At seven."), ("user", "Now write me a haiku.")];
     let (status, messages, _) = recall(QUESTION, &gone_on, Some(Words::default()));
     assert_eq!((status.as_str(), messages), ("answerable", 1));
+    // The talk went on about something that the search finds, too.
+    let gone_on = [
+        ("user", QUESTION),
+        ("assistant", "At seven."),
+        ("user", "Now write me a haiku about the gym."),
+        ("assistant", "A haiku: the gym at dawn."),
+    ];
+    let (status, messages, _) = recall(QUESTION, &gone_on, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 3));
     // It was about something else.
     talk[2].1 = "What's on my calendar?";
     let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));

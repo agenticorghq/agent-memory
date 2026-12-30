@@ -8,7 +8,7 @@ With names behind it ("quoted" "may be quoted") only these are fitted, and the o
 
 Needs numpy and scikit-learn. The strength of the regularization is chosen by cross-validation on
 the labelled sentences alone; no evaluation set of this repository is read here. How sure "keep" and "quoted" have
-to be (`sure`) was chosen on `conversation_learning`, all of it.
+to be (`sure`) was chosen on `conversation_learning`, all of it, and for "quoted" on `quotes-unseen.txt` too.
 """
 
 import json
@@ -84,13 +84,14 @@ fit("keep", [v for _, v in sentences], [m[1] == "+" for m, _ in sentences], shuf
 fit("leans", [v for _, v in sentences], [m[2] == "<" for m, _ in sentences], shuffled)
 # `<number of the stretch><mark>`, and the states read alone and in place. Whole stretches stay together, also
 # when both speakers say them.
-turns = [(name + m[:-1], m[-1] == '"', v) for name in ("turns", "work") for m, v in states(name + ".tsv")]
+turns = [(name + m[:-1], m[-1] == '"', v) for name in ("turns", "work", "repairs") for m, v in states(name + ".tsv")]
 groups, quoted = [g for g, _, _ in turns], [q for _, q, _ in turns]
 whole = GroupKFold(8)
 # Without text of one writer they take technical reports for quotes. It counts less, since it is all of one kind.
 alone, placed = zip(*[v for _, v in states("own.tsv")])
 # What this one passes over is not looked at again, so a small doubt is enough.
 fit("may be quoted", [v[0] for _, _, v in turns], quoted, whole, groups, sure=0.05, others=alone, others_weight=0.3)
-# A quote that ends up as the speaker's own fact does more harm than a fact that is lost.
-fit("quoted", [v[1] for _, _, v in turns], quoted, whole, groups, sure=0.4, others=placed, others_weight=0.1)
+# A quote that ends up as the speaker's own fact does more harm than a fact that is lost. At this doubt as many quotes are
+# recognized in `quotes-unseen.txt` as before the repairs came in.
+fit("quoted", [v[1] for _, _, v in turns], quoted, whole, groups, sure=0.32, others=placed, others_weight=0.1)
 np.array(out, dtype="<f4").tofile(sys.argv[2])

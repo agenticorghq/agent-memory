@@ -341,6 +341,9 @@ macro_rules! read_impl {
             fn memories_from_messages(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
                 Ok(crate::forget::memories_from_messages(self.st(), authors, message_rows))
             }
+            fn memories_heard_with(&self, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+                Ok(crate::forget::memories_heard_with(self.st(), authors, message_rows))
+            }
             fn message_rows(&self, episode: EpisodeRid) -> Result<Vec<(u32, u64)>, StoreError> {
                 let messages = self.st().episodes.get(&episode).map_or(&[][..], |e| &e.1);
                 Ok(messages

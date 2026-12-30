@@ -156,6 +156,29 @@ pub fn message_rows(c: &Connection, episode: EpisodeRid) -> Result<Vec<(u32, u64
 }
 
 pub fn memories_from_messages(c: &Connection, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+    let sql = |column: &str| {
+        format!(
+            "WITH messages AS (SELECT episode_rid, seq FROM episode_messages WHERE {column} = ?)
+             SELECT memory_rid FROM memory_evidence JOIN messages USING (episode_rid, seq)
+             UNION
+             SELECT memory_rid FROM episode_message_memories JOIN messages USING (episode_rid, seq)"
+        )
+    };
+    of_messages(c, authors, message_rows, sql)
+}
+
+pub fn memories_heard_with(c: &Connection, authors: &[NodeRid], message_rows: &[u64]) -> Result<Vec<MemRid>, StoreError> {
+    let sql = |column: &str| {
+        format!(
+            "SELECT DISTINCT memory_rid FROM memory_evidence
+             WHERE episode_rid IN (SELECT episode_rid FROM episode_messages WHERE {column} = ?)"
+        )
+    };
+    of_messages(c, authors, message_rows, sql)
+}
+
+/// The memories that a query finds for the messages of these authors and for these messages, by the column to compare.
+fn of_messages(c: &Connection, authors: &[NodeRid], message_rows: &[u64], sql: impl Fn(&str) -> String) -> Result<Vec<MemRid>, StoreError> {
     let mut memories = std::collections::BTreeSet::new();
     for (column, ids) in [
         ("author_rid", authors.iter().map(|r| r.0).collect::<Vec<_>>()),
@@ -164,13 +187,7 @@ pub fn memories_from_messages(c: &Connection, authors: &[NodeRid], message_rows:
         if ids.is_empty() {
             continue;
         }
-        let sql = format!(
-            "WITH messages AS (SELECT episode_rid, seq FROM episode_messages WHERE {column} = ?)
-             SELECT memory_rid FROM memory_evidence JOIN messages USING (episode_rid, seq)
-             UNION
-             SELECT memory_rid FROM episode_message_memories JOIN messages USING (episode_rid, seq)"
-        );
-        let mut st = c.prepare_cached(&sql).map_err(|e| err("memories_from_messages", e))?;
+        let mut st = c.prepare_cached(&sql(column)).map_err(|e| err("memories_from_messages", e))?;
         for id in ids {
             let rows = st
                 .query_map([id as i64], |r| r.get::<_, i64>(0).map(|id| MemRid(id as u64)))

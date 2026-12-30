@@ -7,9 +7,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_memory_core::pipeline::PipelineControl;
-
 use agent_memory_core::ports::*;
 use agent_memory_core::storage::*;
+use agent_memory_core::text::estimate_tokens;
 use agent_memory_core::{Caller, Engine, EngineConfig};
 use agent_memory_testkit::BackendKind;
 use serde_json::{json, Value};
@@ -325,33 +325,33 @@ fn a_persons_words_are_found_through_their_episode_and_packed_as_evidence() {
 }
 
 #[test]
-fn evidence_takes_at_most_a_fifth_of_the_budget_and_nothing_changes_when_it_finds_nothing() {
+fn evidence_takes_at_most_thirty_percent_of_the_budget_and_nothing_changes_when_it_finds_nothing() {
     both(|kind| {
         let f = fx(kind);
         let long = "canary ".repeat(40);
-        f.episode(json!([
-            {"role": "user", "text": format!("{long} first")},
-            {"role": "user", "text": format!("{long} second")},
-            {"role": "user", "text": format!("{long} third")},
-            {"role": "user", "text": format!("{long} fourth")}
-        ]));
+        let message = |i: u32| json!({"role": "user", "text": format!("{long} number {i}")});
+        f.episode(json!((0..12).map(message).collect::<Vec<_>>()));
         for i in 0..8 {
-            f.agent(
-                "Remember",
-                json!({"text": format!("Canary rollout step {i} for the billing service"), "kind": "fact"}),
-            );
+            let text = format!("Canary rollout step {i} for the billing service");
+            f.agent("Remember", json!({"text": text, "kind": "fact"}));
         }
         let tight = f.recall(json!({"query": "canary rollout", "max_tokens": 120}));
         let tokens = tight["meta"]["tokens"].as_u64().unwrap();
         assert!(tokens <= 120, "{kind:?}: {tokens}");
         let ev = tight["data"]["evidence"].as_array().cloned().unwrap_or_default();
-        assert!(ev.len() <= 1, "{kind:?}: a 120-token budget leaves 20 % for evidence: {}", ev.len());
-        let roomy = f.recall(json!({"query": "canary rollout", "max_tokens": 2000}));
-        assert_eq!(
-            roomy["data"]["evidence"].as_array().unwrap().len(),
-            3,
-            "{kind:?}: at most 3 snippets"
-        );
+        assert!(ev.len() <= 1, "{kind:?}: a 120-token budget leaves 30 % for evidence: {}", ev.len());
+        let evidence = |max_tokens: u32| {
+            let r = f.recall(json!({"query": "canary rollout", "max_tokens": max_tokens}));
+            let text = r["data"]["text"].as_str().unwrap();
+            let (_, section) = text.split_once("EVIDENCE\n").unwrap();
+            let lines = section.lines().take_while(|l| l.starts_with("- e-") || l.starts_with("  "));
+            let tokens: u32 = lines.map(estimate_tokens).sum();
+            (r["data"]["evidence"].as_array().unwrap().len(), tokens)
+        };
+        let (some, tokens) = evidence(1000);
+        assert!((2..10).contains(&some), "{kind:?}: {some}");
+        assert!((200..=300).contains(&tokens), "{kind:?}: as many as fit into 30 %: {tokens}");
+        assert_eq!(evidence(8000).0, 10, "{kind:?}: at most the 10 best");
         // A query the episodes do not match: the answer is exactly the one without episodes.
         let a = f.recall(json!({"query": "rollout step billing", "max_tokens": 300, "include": {"episodes": false}}));
         let b = f.recall(json!({"query": "rollout step billing", "max_tokens": 300}));
@@ -560,7 +560,7 @@ fn recall_oneline_exchange_framing_and_zero_llm_sketch_work_end_to_end() {
         assert!(full_text.contains("MEMORY>>>"), "{kind:?}: {full_text}");
         let ev = full["data"]["evidence"].as_array().unwrap();
         assert!(!ev.is_empty(), "{kind:?}: {full}");
-        // Top-scoring ToolResult (`FAILED`) AND prose must both appear in top MAX_SNIPPETS = 3.
+        // Top-scoring ToolResult (`FAILED`) AND prose must both appear in the 3 best.
         assert!(
             ev.iter().any(|e| e["text"].as_str().unwrap().contains("FAILED")),
             "{kind:?}: top ToolResult hit must not be evicted: {ev:?}"

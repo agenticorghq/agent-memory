@@ -1,7 +1,7 @@
 # As `events.txt`, about things that nothing trains on. Invented; none of it comes from an evaluation set of this repository.
 
 @ en
-$3.20, $7.95, $12.40, $21.60 | I spent _ on lunch today. | Lunch was _ today. | I paid _ for lunch this afternoon. | = I usually bring my own lunch. | > No, lunch was _, not ^.
+$3.20, $7.95, $12.40, $21.60 | Lunch set me back _. | Lunch came to _ today. | I had to pay _ for lunch. | = I usually bring my own lunch. | > I misread the receipt, lunch came to _ instead of ^.
 2 miles, 3.5 miles, 6 miles, 9 miles | I walked _ this morning. | I went for a walk before work, _. | Walked _ today with the dog. | = I walk the dog every morning.
 18 euros, 34 euros, 52 euros, 71 euros | I filled up the car for _ today. | The petrol cost me _ this time. | I paid _ at the petrol station this evening. | = My car runs on diesel.
 the dentist, the eye doctor, the physio, the tax adviser | I had an appointment at _ today. | I was at _ this morning. | I went to _ this afternoon. | = My doctor is Dr. Whitlock.
@@ -10,16 +10,16 @@ tomato soup, a mushroom omelette, fish and chips, a lentil curry | I had _ for d
 
 @ en Perpetua
 a wool hat, two novels, a frying pan, a pair of sandals | Perpetua bought _ today. | Perpetua came home with _. | Perpetua ordered _ online this morning. | = Perpetua buys everything second-hand.
-25 euros, 40 euros, 65 euros, 90 euros | Perpetua sent me _ today. | Perpetua paid back _ this morning. | I got _ from Perpetua. | = Perpetua owes me 300 euros. | > My mistake, Perpetua sent me _, not ^.
+25 euros, 40 euros, 65 euros, 90 euros | Perpetua sent me _ today. | Perpetua paid back _ this morning. | I got _ from Perpetua. | = Perpetua and I share a garden. | > My mistake, Perpetua sent me _, not ^.
 Ghent, Lille, Trier, Maastricht | Perpetua was in _ yesterday. | Perpetua took the train to _ on Saturday. | Perpetua made a day trip to _. | = Perpetua lives in Namur.
 
 @ en the image service
-12 minutes, 25 minutes, 40 minutes, 2 hours | The image service was down for _ today. | We had an outage of the image service, _. | The image service did not answer for _ last night. | = The image service runs on two servers. | > I looked it up, the image service was down for _ and not ^.
+12 minutes, 25 minutes, 40 minutes, 2 hours | The image service was down for _ today. | The image service gave no answer for _ at noon. | The image service did not answer for _ last night. | = The image service runs on two servers. | > I looked it up, the image service was down for _ and not ^.
 version 3.1, version 3.2, version 3.4, version 4.0 | We tested the image service with _ this morning. | We ran the load test of the image service against _ today. | = The image service has a nightly backup.
 a full disk, a wrong password, a slow query, an expired certificate | The image service failed because of _. | We had to restart the image service, it was _. | = Ottoline looks after the image service.
 
 @ es
-4,50 euros; 9 euros; 13,20 euros; 28 euros | Hoy he gastado _ en el mercado. | Esta mañana pagué _ en el mercado. | La compra de hoy ha costado _. | = Hago la compra en el mercado. | > No, en el mercado gasté _ y no ^.
+4,50 euros; 9 euros; 13,20 euros; 28 euros | Hoy dejé _ en el mercado. | Esta mañana pagué _ en el mercado. | La compra de hoy ha costado _. | = Hago la compra en el mercado. | > No, en el mercado gasté _ y no ^.
 veinte minutos, media hora, una hora, dos horas | Hoy he nadado _. | Esta tarde estuve _ en la piscina. | = Voy a la piscina del barrio.
 
 @ pt

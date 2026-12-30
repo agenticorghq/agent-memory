@@ -22,6 +22,7 @@ pub mod reminders;
 pub mod review;
 pub mod rules;
 pub(crate) mod said_by;
+pub(crate) mod setting;
 pub mod sketch;
 pub mod status;
 pub mod trace;

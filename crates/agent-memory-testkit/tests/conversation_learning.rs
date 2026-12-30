@@ -1,9 +1,9 @@
 //! What the background curator learns from whole conversations (`data/conversations.txt`
-//! and its three successors), with the real models: each conversation is captured in its own bank and
+//! and its five successors), with the real models: each conversation is captured in its own bank and
 //! distilled as a live daemon would.
 //!
 //! `AGENT_MEMORY_MODEL_DIR=.. AGENT_MEMORY_VERIFIER_DIR=.. AGENT_MEMORY_CURATOR_DIR=..
-//! [SPLIT=dev|held|dev2|held2|dev3|held3|held4] [SHOW=1] cargo test --release -p agent-memory-testkit --test conversation_learning
+//! [SPLIT=dev|held|dev2|held2|dev3|held3|held4|dev5|dev6] [SHOW=1] cargo test --release -p agent-memory-testkit --test conversation_learning
 //! -- --ignored --nocapture`
 #![forbid(unsafe_code)]
 
@@ -24,7 +24,9 @@ const DATA: &str = concat!(
     include_str!("data/conversations.txt"),
     include_str!("data/conversations-2.txt"),
     include_str!("data/conversations-3.txt"),
-    include_str!("data/conversations-4.txt")
+    include_str!("data/conversations-4.txt"),
+    include_str!("data/conversations-5.txt"),
+    include_str!("data/conversations-6.txt")
 );
 const AGENT: &str = "agt_listener";
 const T0: i64 = 1_760_000_000_000;
@@ -160,6 +162,8 @@ fn conversations_teach_what_was_said() {
             let _: RememberOutput = call(&engine, &caller, "Remember", input);
             clock.advance(3_600_000).unwrap();
         }
+        // Next day: "this morning" is another morning in the talk.
+        clock.advance(86_400_000).unwrap();
         agent_memory_core::pipeline::run_pending(&engine, &agent, true).unwrap();
         let messages = c.turns.iter().map(|(role, text)| CapturedMessage {
             role: role.to_string(),
