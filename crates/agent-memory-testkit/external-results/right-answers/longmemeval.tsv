@@ -1,0 +1,151 @@
+question	kind	default H	default S	large H	large S	default dated H	default dated S	large dated H	large dated S	default arranged H	default arranged S	large arranged H	large arranged S	large arranged Haiku reads H	large arranged Haiku reads S
+001be529	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+01493427	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+099778bb	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+09ba9854	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	0	0
+09ba9854_abs	multi-session	1	1	1	1	1	1	1	1	0	0	1	0	0	0
+0db4c65d	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1	1	1
+0ddfec37	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+0ddfec37_abs	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+0e5e2d1a	single-session-assistant	0	0	0	0	0	0	0	0	0	0	1	1	1	1
+0edc2aef	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1	0	0
+118b2229	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+129d1232	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+15745da0_abs	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+18bc8abd	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+195a1a1b	single-session-preference	0	0	1	1	1	1	1	1	1	1	1	1	1	1
+1cea1afa	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+1d4e3b97	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+2698e78f_abs	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+26bdc477	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+27016adc	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+2788b940	multi-session	0	0	1	1	0	0	1	1	0	0	1	1	1	1
+29f2956b	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+2bf43736	single-session-assistant	0	0	0	0	0	0	0	0	0	0	0	1	1	1
+3249768e	single-session-assistant	0	0	0	0	0	0	0	0	1	1	1	1	1	1
+352ab8bd	single-session-assistant	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+36580ce8	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+36b9f61e	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+38146c39	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1	1	0
+3a704032	multi-session	0	0	1	1	0	0	1	1	0	0	1	1	0	0
+3b6f954b	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+3e321797	single-session-assistant	1	1	1	1	0	1	1	1	1	1	1	1	1	1
+4100d0a0	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+42ec0761	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+46a3abf7	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	0	0
+4baee567	single-session-assistant	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+4bc144e2	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+4dfccbf7	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1	1	1
+5025383b	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+51a45a95	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	0	0
+577d4d32	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+5831f84d	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+5a4f22c0	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+5a7937c8	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+5d3d2817	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+6071bd76	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+60bf93ed	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+65240037	single-session-assistant	0	0	0	0	0	0	0	0	1	1	1	1	1	1
+67e0d0f2	multi-session	0	0	1	1	0	0	1	1	0	0	1	1	1	1
+6ae235be	single-session-assistant	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+6c49646a	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+6cb6f249	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+6e984301	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1	1	1
+6f9b354f	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+71017276	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1	1	1
+71017277	temporal-reasoning	0	0	1	1	0	0	1	1	0	0	1	1	0	0
+7161e7e2	single-session-assistant	0	0	0	0	0	0	0	0	1	1	1	1	1	1
+726462e0	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+75f70248	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+778164c6	single-session-assistant	0	0	0	0	0	0	0	0	0	0	0	0	1	1
+7a8d0b71	single-session-assistant	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+8077ef71	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1	1	1
+80ec1f4f	multi-session	0	0	1	1	0	0	1	1	0	0	1	1	1	1
+80ec1f4f_abs	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+830ce83f	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+8464fc84	single-session-assistant	0	0	0	0	0	0	0	0	0	0	1	1	1	1
+853b0a1d	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+85fa3a3f	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+86b68151	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+87f22b4a	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+8e91e7d9	multi-session	0	0	1	1	0	0	1	1	0	0	1	1	1	1
+8ebdbe50	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+8fb83627	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+92a0aa75	multi-session	0	0	1	1	0	0	1	1	0	0	1	1	1	1
+945e3d21	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+94f70d80	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+993da5e2	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+9a707b81	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1	1	1
+9ea5eabc	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+9ee3ecd6	multi-session	1	1	1	1	1	1	1	1	1	1	1	1	0	0
+a1eacc2a	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1	1	1
+a3045048	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+a3332713	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+a346bb18	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+a89d7624	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1		
+aae3761f	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+af8d2e46	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1		
+b01defab	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1		
+b0479f84	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1		
+b320f3f8	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1		
+b46e15ed	temporal-reasoning	0	0	0	0	0	0	1	1	0	0	1	1		
+b5ef892d	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+b6019101	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1		
+b759caee	single-session-assistant	0	0	0	0	0	0	0	0	1	1	1	1		
+b9cfe692	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+ba61f0b9	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1		
+bb7c3b45	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+c4ea545c	knowledge-update	0	0	1	1	0	0	1	1	0	0	1	1		
+c4f10528	single-session-assistant	0	0	1	1	0	0	1	1	0	0	1	1		
+c9f37c46	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+cc5ded98	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1		
+ce6d2d27	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1		
+ceb54acb	single-session-assistant	0	0	0	0	0	0	0	0	0	0	0	0		
+d23cf73b	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+d24813b1	single-session-preference	1	1	1	1	1	1	1	1	1	1	1	1		
+d6233ab6	single-session-preference	0	0	1	1	0	0	1	1	0	0	1	1		
+d682f1a2	multi-session	0	0	1	1	0	0	1	1	0	0	1	1		
+d7c942c3	knowledge-update	1	1	1	1	1	1	1	1	1	1	1	1		
+dad224aa	knowledge-update	0	0	1	1	1	1	1	1	1	1	1	1		
+dc439ea3	single-session-assistant	1	1	1	1	1	1	1	1	1	1	1	1		
+dccbc061	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1		
+dd2973ad	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+e4e14d04	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+e6041065	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+e8a79c70	single-session-assistant	1	0	1	0	1	1	1	1	1	1	1	1		
+eac54add	temporal-reasoning	0	0	1	1	0	0	1	1	0	0	1	1		
+edced276_abs	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+eeda8a6d	multi-session	0	0	1	1	0	0	1	1	0	0	1	1		
+ef9cf60a	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+f0e564bc	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+f35224e0	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+f4f1d8a4_abs	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1		
+f8c5f88b	single-session-user	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_194be4b3	multi-session	0	0	1	1	0	0	1	1	0	0	1	1		
+gpt4_1d4ab0c9	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1		
+gpt4_2312f94c	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_2ba83207	multi-session	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_2f56ae70	temporal-reasoning	0	0	1	1	0	0	1	1	0	0	1	1		
+gpt4_2f584639	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_385a5000	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_468eb064	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_4929293b	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_4cd9eba1	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_59149c78	temporal-reasoning	1	1	0	0	1	1	1	1	1	1	1	1		
+gpt4_68e94288	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_6dc9b45b	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1		
+gpt4_70e84552_abs	temporal-reasoning	1	1	1	0	1	1	1	1	1	1	1	1		
+gpt4_7abb270c	temporal-reasoning	0	0	0	0	0	0	1	1	0	0	1	1		
+gpt4_7ca326fa	temporal-reasoning	1	1	0	0	1	1	1	1	1	1	1	1		
+gpt4_7ddcf75f	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1		
+gpt4_7de946e7	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_7f6b06db	temporal-reasoning	0	0	1	0	0	0	1	1	0	0	1	1		
+gpt4_93159ced_abs	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_98f46fc6	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1		
+gpt4_9a159967	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_b4a80587	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_d31cdae3	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		
+gpt4_e061b84f	temporal-reasoning	0	0	1	1	0	0	1	1	0	0	1	1		
+gpt4_ec93e27f	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1		
+gpt4_fa19884c	temporal-reasoning	0	0	0	0	1	1	1	1	1	1	1	1		
+gpt4_fe651585	temporal-reasoning	1	1	1	1	1	1	1	1	1	1	1	1		

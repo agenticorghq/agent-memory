@@ -89,7 +89,7 @@ pub fn call(engine: &Engine, session: &Value, method: &str, input: Value) -> Res
     let meta = match method {
         "AgentCreate" => json!({}),
         // Long enough for every check, so that answers don't depend on the machine.
-        "Recall" => json!({"agent": AGENT, "session": session, "deadline_ms": 5_000}),
+        "Recall" => json!({"agent": AGENT, "session": session, "deadline_ms": 5_000, "render": "text"}),
         _ => json!({"agent": AGENT, "session": session}),
     };
     let body = json!({"meta": meta, "input": input}).to_string();
