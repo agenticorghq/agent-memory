@@ -162,3 +162,44 @@ impl Verdict<'_> {
         Some(line)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(finding: Finding, refs: [&str; 2]) -> String {
+        let verdict = Verdict {
+            finding: Some(finding),
+            chosen: &[],
+            asked: &HashMap::new(),
+            messages: &[],
+            narrowed: false,
+            no_room: false,
+        };
+        verdict.line(&refs.map(String::from), false, false).unwrap()
+    }
+
+    #[test]
+    fn two_memories_come_with_what_to_do_about_them() {
+        let advice = "Give both if both can be true or people disagree; else newest.";
+        assert_eq!(
+            line(Finding::Disagree, ["m-1", "m-2"]),
+            format!("THESE DISAGREE: m-1, m-2. {advice}")
+        );
+        assert_eq!(
+            line(Finding::Several, ["m-1", "m-2"]),
+            format!("MORE THAN ONE ANSWER: m-1, m-2. {advice}")
+        );
+    }
+
+    #[test]
+    fn a_memory_that_carries_a_warning_does_not_win_by_its_day() {
+        for warning in ["untrusted", "suspect", "stale"] {
+            let doubtful = format!("m-2 ({warning})");
+            for refs in [["m-1", &doubtful], [&doubtful, "m-1"]] {
+                assert!(line(Finding::Disagree, refs).ends_with(". Say so, or ask."));
+                assert!(line(Finding::Several, refs).ends_with(". Say so, or ask."));
+            }
+        }
+    }
+}

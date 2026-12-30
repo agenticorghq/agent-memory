@@ -13,8 +13,6 @@ use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
 
 const AGENT: &str = "agt_verdict";
-/// The reader decides: a changed value, two things that are both true, or two people who disagree.
-const WHICH_HOLDS: &str = ". Give both if both can be true or people disagree; else newest.";
 const QUESTION: &str = "When does the office in Porto close?";
 
 /// A memory answers a question when it says "closes", and is only about it when it says "mused". Two
@@ -289,8 +287,11 @@ fn a_disagreement_names_both_sides() {
     let out = bank.ask(QUESTION);
     assert_eq!(out.answer_status.as_deref(), Some("conflict"));
     let said = verdict(&out);
-    assert!(said.contains(&one) && said.contains(&two), "{}", out.text);
-    assert!(said.starts_with("THESE DISAGREE: ") && said.contains(WHICH_HOLDS), "{said}");
+    assert!(
+        said.starts_with("THESE DISAGREE: ") && said.contains(&one) && said.contains(&two),
+        "{}",
+        out.text
+    );
 }
 
 #[test]
@@ -301,8 +302,11 @@ fn two_answers_for_different_cases_are_both_named() {
     let out = bank.ask(QUESTION);
     assert_eq!(out.answer_status.as_deref(), Some("ambiguous"));
     let said = verdict(&out);
-    assert!(said.contains(&one) && said.contains(&two), "{}", out.text);
-    assert!(said.starts_with("MORE THAN ONE ANSWER: ") && said.contains(WHICH_HOLDS), "{said}");
+    assert!(
+        said.starts_with("MORE THAN ONE ANSWER: ") && said.contains(&one) && said.contains(&two),
+        "{}",
+        out.text
+    );
 }
 
 #[test]
@@ -706,13 +710,6 @@ fn an_untrusted_answer_is_called_untrusted() {
     let bank = Bank::new(true);
     let page = bank.save_from("The office in Porto closes at six.", Trust::External);
     assert_eq!(verdict(&bank.ask(QUESTION)), format!("ANSWERED BY {page} (untrusted).\n"));
-    // Beside another one, the day doesn't settle which of the two holds.
-    bank.save("The office in Porto closes at seven, which is disputed.", MemoryKind::Fact);
-    let said = verdict(&bank.ask(QUESTION));
-    assert!(
-        said.contains(&format!("{page} (untrusted)")) && said.contains(". Say so, or ask."),
-        "{said}"
-    );
 }
 
 #[test]
