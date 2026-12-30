@@ -1,0 +1,244 @@
+=
+- Ainara firmó el alquiler del local de la calle Prim en marzo; el casero pidió tres meses de fianza.
+- La licencia de obra tarda unas diez semanas, según el ayuntamiento.
+- El suelo se queda como está, porque el arquitecto dice que es original de 1920.
+- Ainara quiere abrir la librería antes de la campaña de Navidad.
+? ¿Cuántos meses de fianza le pidió el casero a Ainara por el local de la calle Prim?
+? ¿Por qué decidieron no cambiar el suelo del local donde irá la librería?
+? ¿Cuánto tiempo calcula el ayuntamiento que tardará la licencia de obra?
+? ¿Para cuándo le gustaría a Ainara tener abierta la librería?
+? ¿Cuánto paga Ainara de alquiler al mes por el local de la calle Prim?
+? ¿Qué nombre le va a poner Ainara a la librería que quiere abrir antes de Navidad?
+? ¿Quién va a hacer las obras en el local cuando llegue la licencia del ayuntamiento?
+? ¿Cuándo pidió Ainara la licencia de obra para el local?
+? ¿Qué había antes en el local de la calle Prim que ha alquilado Ainara?
+? ¿Cómo consiguió Ainara el dinero para pagar la fianza del local?
+? How many months of deposit did the owner of the shop in Calle Prim ask for?
+? Has the town hall already granted the building licence for Ainara's bookshop?
+? Who told Ainara that the shop in Calle Prim was available for rent?
+? Quanto tempo a câmara demora a dar a licença para as obras do local?
+? Quantos metros quadrados tem o local que a Ainara alugou para a livraria?
+=
+- El equipo de Gorka cambió de base de datos en otoño y desde entonces los informes salen en segundos.
+- La migración la preparó Noelia durante dos meses, con ensayos cada viernes.
+- Se perdieron los comentarios de los pedidos de 2019, pero nadie los ha reclamado.
+- Gorka guarda el servidor antiguo apagado hasta fin de año, por si acaso.
+? ¿Qué mejoró en los informes desde que el equipo de Gorka cambió de base de datos?
+? ¿Quién preparó la migración a la nueva base de datos y durante cuánto tiempo?
+? ¿Qué datos se perdieron cuando el equipo pasó a la nueva base de datos?
+? ¿Hasta cuándo piensa guardar Gorka el servidor antiguo que tiene apagado?
+? ¿Qué base de datos usaba el equipo de Gorka antes del cambio de otoño?
+? ¿Por qué se perdieron los comentarios de los pedidos de 2019 en la migración?
+? ¿Cuánto costó en total el cambio de base de datos que hizo el equipo de Gorka?
+? ¿Cómo salió el último ensayo de la migración que hizo Noelia un viernes?
+? ¿Qué cliente fue el primero en darse cuenta de que faltaban comentarios?
+? ¿Dónde está ahora el servidor antiguo que Gorka mantiene apagado?
+? How long did Noelia work on preparing the migration to the new database?
+? How long did the reports take before the team changed the database in autumn?
+? Which orders lost their comments when the database was changed?
+? Quem decidiu que era preciso mudar de base de dados no outono?
+? O que aconteceu aos comentários das encomendas de 2019?
+=
+- La abuela Remedios no quiere residencia; acepta que una cuidadora venga por las mañanas.
+- La cuidadora se llama Yolotl y habla con ella de telenovelas mientras la peina.
+- Los tres hermanos pagan a partes iguales, menos en agosto, que paga solo Fermín.
+- Remedios esconde las pastillas en la maceta del balcón cuando no la miran.
+? ¿Qué ayuda acepta la abuela Remedios ahora que no quiere ir a una residencia?
+? ¿Cómo se reparten los hermanos lo que cuesta la cuidadora de la abuela?
+? ¿Qué hace la abuela con las pastillas cuando nadie la está mirando?
+? ¿De qué hablan la abuela y la cuidadora mientras la peina por las mañanas?
+? ¿Cuánto cobra Yolotl por cuidar a la abuela Remedios por las mañanas?
+? ¿Por qué paga Fermín él solo a la cuidadora durante el mes de agosto?
+? ¿Quién se queda con la abuela por las tardes, cuando ya se ha ido la cuidadora?
+? ¿Para qué son las pastillas que la abuela esconde en la maceta?
+? ¿Cómo encontraron los hermanos a la cuidadora que viene por las mañanas?
+? ¿Qué dijo el médico cuando supo que la abuela no se toma las pastillas?
+? ¿Desde cuándo viene Yolotl a casa de la abuela?
+? What does grandmother do with her pills when nobody is looking?
+? How many hours does the carer stay with grandmother every morning?
+? Quem paga à cuidadora da avó no mês de agosto?
+? Em que lar de idosos é que os irmãos tinham pensado para a avó?
+=
+- Las muestras de agua del pozo de Tamarite se recogen los lunes antes de las nueve.
+- El laboratorio de Lleida devuelve los resultados en cuatro días; el de Huesca tarda el doble.
+- En la muestra del 11 de mayo los nitratos salieron a 62, por encima del límite de 50.
+- Desde ese día los vecinos beben agua de garrafa que reparte el ayuntamiento.
+? ¿Cuándo hay que recoger las muestras de agua del pozo de Tamarite?
+? ¿Cuál de los dos laboratorios entrega antes los resultados del agua?
+? ¿Qué problema se encontró en la muestra de agua que se tomó el 11 de mayo?
+? ¿Cómo consiguen los vecinos agua para beber desde que los nitratos salieron altos?
+? ¿De dónde vienen los nitratos que aparecieron en el pozo de Tamarite en mayo?
+? ¿Cuándo podrán volver a beber los vecinos el agua del pozo de Tamarite?
+? ¿Qué resultado dio la muestra de agua que se recogió después del 11 de mayo?
+? ¿Cuánto le cuesta al ayuntamiento repartir el agua en garrafas a los vecinos?
+? ¿Quién recoge las muestras de agua los lunes por la mañana?
+? ¿Cuántos vecinos dependen del agua del pozo de Tamarite?
+? ¿Por qué tarda el laboratorio de Huesca el doble que el de Lleida?
+? How long does the laboratory in Lleida need to send back the results of the water?
+? Has anyone in the village fallen ill because of the nitrates in the well?
+? Qual é o limite de nitratos na água que se bebe?
+? A que profundidade está a água do poço de Tamarite?
+=
+- Mauricio dejó el puesto de jefe de ventas en enero y lo sustituye Araceli de forma provisional.
+- Araceli no quiere quedarse con el puesto: prefiere tratar con clientes que con hojas de cálculo.
+- La empresa ha entrevistado a cuatro personas de fuera y ninguna convenció al director.
+- Mauricio sigue ayudando por teléfono los martes por la tarde.
+? ¿Quién ocupa provisionalmente el puesto de jefe de ventas desde que se fue Mauricio?
+? ¿Por qué no quiere Araceli quedarse definitivamente como jefa de ventas?
+? ¿Cuántas personas de fuera han hecho ya la entrevista para el puesto de Mauricio?
+? ¿Cuándo se puede contar todavía con la ayuda de Mauricio por teléfono?
+? ¿Por qué dejó Mauricio el puesto de jefe de ventas en enero?
+? ¿En qué empresa trabaja Mauricio desde que dejó el puesto en enero?
+? ¿Qué no le gustó al director de las cuatro personas que entrevistaron?
+? ¿Hasta cuándo ha dicho Araceli que está dispuesta a hacer el trabajo?
+? ¿Le pagan más a Araceli mientras hace el trabajo de Mauricio?
+? ¿Quién quedará con los clientes de Araceli mientras ella dirige las ventas?
+? ¿Cuántos años fue Mauricio jefe de ventas antes de marcharse?
+? On which day of the week can the sales team still call Mauricio for help?
+? Who inside the company would like to become head of sales after Mauricio?
+? Porque é que a Araceli prefere não ficar com o cargo?
+? Quando é a próxima entrevista para o cargo de chefe de vendas?
+=
+- A Leonor deixou o tear grande à cooperativa quando fechou a oficina em Mértola.
+- A cooperativa usa o tear para as mantas de lã e tem encomendas até fevereiro.
+- A lã vem de um rebanho em Alcoutim, e o pastor só aceita dinheiro na mão.
+- A Leonor ainda passa por lá às quintas para ensinar as duas aprendizes.
+? O que é que a Leonor fez ao tear grande quando fechou a oficina em Mértola?
+? Até quando é que a cooperativa já tem encomendas de mantas de lã?
+? Como é que o pastor de Alcoutim quer que lhe paguem a lã?
+? Em que dia da semana é que a Leonor ainda ensina as aprendizes?
+? Porque é que a Leonor decidiu fechar a oficina que tinha em Mértola?
+? Quanto custa uma manta de lã feita no tear grande da cooperativa?
+? Quantas mantas é que a cooperativa consegue fazer por mês no tear da Leonor?
+? Como se chamam as duas aprendizes que a Leonor ensina às quintas?
+? Quantas ovelhas tem o rebanho de Alcoutim de onde vem a lã?
+? Quem é que encomendou as mantas que têm de ficar prontas até fevereiro?
+? Há quantos anos é que a Leonor trabalhava com o tear grande?
+? What did Leonor do with the big loom when she closed her workshop?
+? How much did the cooperative pay Leonor for the big loom?
+? How old is the loom that the cooperative uses for the woollen blankets?
+? ¿De dónde viene la lana que usa la cooperativa para las mantas?
+? ¿Cuánto cobra Leonor por enseñar a las dos aprendices los jueves?
+=
+- O Anselmo mudou o horário do agente para as seis, porque às sete os relatórios chegavam tarde à reunião.
+- O agente junta os números de três armazéns; o de Setúbal manda os dele à mão, por mensagem.
+- Quando falta um armazém, o relatório sai na mesma, com uma nota a vermelho.
+- A Eunice pediu que o relatório passe a caber numa só página.
+? Porque é que o Anselmo mudou a hora a que o agente faz os relatórios?
+? O que acontece ao relatório quando um dos três armazéns não manda os números?
+? De que maneira é que o armazém de Setúbal envia os números para o relatório?
+? O que é que a Eunice pediu ao Anselmo para mudar no relatório da manhã?
+? Quando é que o armazém de Setúbal vai deixar de mandar os números à mão?
+? Quem é que manda os números do armazém de Setúbal por mensagem todas as manhãs?
+? Quantas vezes é que já faltaram números de um armazém este mês?
+? O Anselmo já conseguiu que o relatório caiba numa só página, como pediu a Eunice?
+? A que horas começa a reunião em que se fala dos relatórios do agente?
+? Quais são os outros dois armazéns de que o agente junta os números?
+? Quanto tempo demora o agente a juntar os números dos três armazéns?
+? At what time does the agent now write the report for the morning meeting?
+? What did the report look like before Eunice asked for a single page?
+? How do people notice in the report that the numbers of a warehouse are missing?
+? ¿Quién lee el informe que prepara el agente cada mañana?
+? ¿Por qué el almacén de Setúbal no manda los números automáticamente?
+=
+- Dona Iracema vende a chácara só para quem prometer não derrubar a jabuticabeira.
+- O corretor já levou cinco interessados, e dois fizeram proposta abaixo do preço.
+- O poço da chácara foi limpo em agosto e a bomba é do ano passado.
+- A filha mais velha é contra a venda; o filho quer resolver tudo antes do Natal.
+? Que promessa a Dona Iracema exige de quem quiser comprar a chácara dela?
+? Quantas pessoas interessadas na chácara o corretor já levou para visitar?
+? O que os filhos da Dona Iracema acham da ideia de vender a chácara?
+? Quando foi a última vez que limparam o poço da chácara?
+? Qual é o preço que a Dona Iracema está pedindo pela chácara?
+? Quanto ofereceram os dois interessados que fizeram proposta pela chácara?
+? Para onde a Dona Iracema vai se mudar depois que vender a chácara?
+? Por que a filha mais velha não quer que a mãe venda a chácara?
+? Quanto o corretor vai receber de comissão pela venda da chácara?
+? Quantos anos tem a jabuticabeira que ninguém pode derrubar?
+? A Dona Iracema aceitou alguma das propostas que recebeu até agora?
+? By when would the son like to have the sale of the farm settled?
+? How large is the piece of land that Dona Iracema wants to sell?
+? Who planted the tree that the buyer has to promise not to cut down?
+? ¿Cuántas ofertas ha recibido la dueña por la finca hasta ahora?
+? ¿Qué comprador se quedó finalmente con la finca?
+=
+- O Jair conserta o elevador do bloco B toda vez que chove forte, porque entra água no fosso.
+- O síndico pediu três orçamentos para impermeabilizar o fosso; só um chegou.
+- Os moradores do oitavo andar ficaram onze dias sem elevador em janeiro.
+- A assembleia que decide a obra é no dia 23, no salão de festas.
+? Por que o elevador do bloco B quebra toda vez que chove forte?
+? Quantos dos orçamentos que o síndico pediu para o fosso já chegaram?
+? Quanto tempo os moradores do oitavo andar ficaram sem elevador em janeiro?
+? Onde e quando vai ser a assembleia que decide sobre a obra do fosso?
+? Qual é o valor do orçamento que o síndico já recebeu para impermeabilizar o fosso?
+? Quanto o Jair cobra cada vez que vem consertar o elevador do bloco B?
+? Quem é contra a obra no fosso do elevador entre os moradores do prédio?
+? Quanto cada apartamento vai ter que pagar se a obra do fosso for aprovada?
+? O que os moradores do oitavo andar exigiram do síndico depois de janeiro?
+? Quanto tempo vai durar a obra para impermeabilizar o fosso do elevador?
+? O elevador do bloco A também para de funcionar quando chove?
+? How many days did the people on the eighth floor have to use the stairs in January?
+? Which company sent the only offer for the lift shaft so far?
+? What did the meeting on the 23rd decide about the lift shaft?
+? ¿Qué se va a decidir en la asamblea del día 23?
+? ¿Cuándo construyeron el edificio donde trabaja Jair?
+=
+- El vuelo de Ximena a Bogotá se canceló por la huelga y la aerolínea la puso en el del jueves.
+- La aerolínea paga el hotel, pero no los taxis ni la cena.
+- Ximena avisó a su tía, que la iba a recoger el martes en el aeropuerto.
+- La maleta sí voló el martes y está en la oficina de equipajes de Bogotá.
+? ¿Para qué día le dio la aerolínea a Ximena un nuevo vuelo a Bogotá?
+? ¿Qué gastos cubre la aerolínea mientras Ximena espera el nuevo vuelo?
+? ¿Dónde está la maleta de Ximena, si ella todavía no ha volado?
+? ¿Quién iba a recoger a Ximena en el aeropuerto de Bogotá el martes?
+? ¿En qué hotel se queda Ximena hasta que salga el vuelo del jueves?
+? ¿Cuánto dinero le va a devolver la aerolínea por el vuelo cancelado?
+? ¿A qué hora sale el jueves el vuelo de Ximena a Bogotá?
+? ¿Para qué viaja Ximena a Bogotá esta semana?
+? ¿Cuánto tiempo va a durar la huelga que canceló el vuelo de Ximena?
+? ¿Puede recogerla su tía también el jueves en el aeropuerto?
+? Why was Ximena's flight to Bogotá cancelled?
+? How long is Ximena going to stay with her aunt in Bogotá?
+? What did Ximena pay for the taxi from the airport to the hotel?
+? Quem é que foi buscar a mala da Ximena ao aeroporto de Bogotá?
+? O que é que a companhia aérea não paga à Ximena?
+=
+- Cuando un cliente pide un descuento de más del 15 %, el agente tiene que preguntar a Ilse.
+- Ilse rechazó el descuento para la cadena de gimnasios porque todavía deben dos facturas.
+- Los descuentos se apuntan en la ficha del cliente, nunca en el correo.
+- El descuento de primavera termina el 30 de abril y no se prolonga.
+? ¿Qué tiene que hacer el agente si un cliente quiere más de un 15 % de descuento?
+? ¿Por qué no le dio Ilse el descuento a la cadena de gimnasios que lo pidió?
+? ¿Dónde hay que dejar escrito el descuento que se le ha dado a un cliente?
+? ¿Hasta qué día vale el descuento de primavera de este año?
+? ¿De cuánto era el descuento que pedía la cadena de gimnasios?
+? ¿Cuánto dinero debe todavía la cadena de gimnasios por las dos facturas?
+? ¿Cuántos clientes han aprovechado este año el descuento de primavera?
+? ¿Cómo reaccionó la cadena de gimnasios cuando Ilse les dijo que no?
+? ¿Quién decide sobre los descuentos cuando Ilse está de vacaciones?
+? ¿Cuál es el descuento más alto que Ilse ha aprobado hasta ahora?
+? ¿De cuánto es el descuento de primavera que termina en abril?
+? Will the spring discount be extended until the end of May this year?
+? When did the chain of gyms ask Ilse for a discount for the first time?
+? Posso dar 10 % de desconto a um cliente sem perguntar à Ilse?
+? Quando é que a cadeia de ginásios vai pagar as faturas em atraso?
+=
+- O Tomé partiu o pulso no treino de escalada e fica seis semanas com gesso.
+- Foi o Quintino que o levou às urgências; esperaram quatro horas.
+- O Tomé é canhoto e partiu logo o esquerdo, por isso dita as mensagens.
+- A viagem aos Picos de Europa, marcada para junho, passou para setembro.
+? Durante quanto tempo é que o Tomé tem de andar com o gesso no pulso?
+? Quem é que levou o Tomé às urgências depois do acidente no treino?
+? Porque é que o Tomé anda a ditar as mensagens em vez de as escrever?
+? Para quando ficou marcada a viagem aos Picos de Europa depois do acidente?
+? Como é que o Tomé caiu no treino de escalada em que partiu o pulso?
+? Em que hospital é que o Tomé e o Quintino esperaram quatro horas?
+? Quem mais vai com o Tomé na viagem aos Picos de Europa em setembro?
+? Quando é que o Tomé tira o gesso e pode voltar a treinar escalada?
+? O Tomé perdeu o dinheiro da viagem que estava marcada para junho?
+? Há quanto tempo é que o Tomé faz escalada?
+? Which wrist did Tomé break when he was training on the climbing wall?
+? Did the doctors have to operate on Tomé's wrist after the accident?
+? How long did they have to wait at the hospital after Tomé had broken his wrist?
+? ¿Quién estaba asegurando a Tomé cuando se cayó?
+? ¿Por qué se cambió la fecha del viaje a los Picos de Europa?

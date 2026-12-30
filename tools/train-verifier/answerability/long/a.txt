@@ -1,0 +1,307 @@
+=
+- The nightly export to the bookkeeper failed on Tuesday because the disk of kestrel was full; Oddny freed 40 GB by hand.
+- Oddny wants an alert at 80 percent so that nobody has to find out in the morning again.
+- The bookkeeper only takes CSV with semicolons, and rejects files above 20 MB.
+- Until the new disk arrives, the export runs every other night.
+- Kestrel is the only machine that still runs the old billing scripts.
+? Why was there no export on Tuesday?
+? Who made room on kestrel?
+? What file format does the bookkeeper need?
+? How often does the export run at the moment?
+? At what fill level should somebody be warned?
+? When does the new disk arrive?
+? How big is the disk of kestrel?
+? What did Oddny delete to free the space?
+? Who is the bookkeeper?
+? Which machine will take over the billing scripts?
+? How large was the file that got rejected?
+? Has the alert been set up already?
+? Does the export fail often?
+? kestrel disk size
+=
+- Benedikt moved the kickoff with the harbour authority from the 4th to the 11th because their engineer is on leave.
+- The harbour authority asked for the drawings in A1 on paper, two sets.
+- Benedikt has the budget approved up to phase two; phase three needs the board.
+- At the last meeting they mostly argued about who pays for the crane.
+- The harbour authority answers mails slowly, but Mrs. Tvedt picks up the phone before nine.
+? When do we meet the harbour authority for the kickoff?
+? How should the drawings be delivered?
+? Who has to approve phase three?
+? How do I reach someone at the harbour authority quickly?
+? Why was the kickoff moved?
+? Who pays for the crane?
+? What is the total budget?
+? What is the name of the engineer on leave?
+? When does phase two end?
+? What is Mrs. Tvedt's phone number?
+? Where does the kickoff take place?
+? What does Mrs. Tvedt do at the harbour authority?
+? How many people come to the kickoff?
+? crane costs
+=
+- Farida is allergic to penicillin, and it says so on a card in her wallet.
+- Farida takes the blood pressure tablet in the morning because it makes her dizzy at night otherwise.
+- Her next check with the cardiologist is on 9 June; the referral is in the kitchen drawer.
+- The pharmacy on the corner knows her and delivers on request.
+- Farida's sister had the same trouble with her heart at fifty.
+? What medicine must Farida not get?
+? When does she take the tablet for her blood pressure?
+? Where is the paper for the heart doctor?
+? When is Farida seeing the cardiologist?
+? What is the tablet called?
+? How high is Farida's blood pressure?
+? How old is Farida?
+? What did the cardiologist say last time?
+? What is the pharmacy called?
+? Does Farida's sister take tablets as well?
+? What happened when Farida last took penicillin?
+? How much does the delivery cost?
+? At what time is the appointment on 9 June?
+? cardiologist phone number
+=
+- We decided to keep the old search service running next to the new one until the end of the quarter.
+- Ravindra argued for switching it off at once; Lotte wanted a way back.
+- The new service answers in 80 ms, but it misses documents that were uploaded in the last ten minutes.
+- Lotte owns the switch-over plan. Ravindra writes the clean-up script.
+- Customers with their own domain are moved last.
+? Until when does the old search service stay on?
+? Who wanted to turn the old search off immediately?
+? How fast is the new search service?
+? Who is responsible for the plan to switch over?
+? Which customers move at the end?
+? How fast was the old search service?
+? Why are customers with their own domain moved last?
+? How many customers have their own domain?
+? What language is the clean-up script in?
+? When will the missing documents problem be fixed?
+? Who are the first customers to be moved?
+? What does the old service cost per month?
+? Is the clean-up script finished?
+? Does the new search find a document that I uploaded a minute ago?
+=
+- Kwabena is learning Italian for his in-laws and practises on the train to work.
+- His mother-in-law corrects every sentence, his father-in-law just nods.
+- Kwabena gave up on the app after a month and now has a teacher on Thursdays, Signora Peverelli.
+- In August the whole family meets in Bergamo.
+- Kwabena can order food and complain about the weather, but the past tense defeats him.
+? Why does Kwabena want to speak Italian?
+? Where does he find the time to practise?
+? Who teaches him?
+? What does he still find hard?
+? On which day is the lesson?
+? Which app did Kwabena use?
+? How much does Signora Peverelli charge?
+? What is Kwabena's wife called?
+? How long has he had lessons with Signora Peverelli?
+? What does Kwabena do for work?
+? Where do the in-laws live?
+? How long is the train ride?
+? On what date do they meet in Bergamo?
+? Does his wife speak Italian?
+=
+- The greenhouse sensor in bay 4 reports 3 degrees too much, so subtract that until it is replaced.
+- Tomatoes are watered at six and at eighteen hours, ten minutes each.
+- Yevhen switched the lamps from red to white in week 12 because the leaves curled.
+- The fan in bay 2 rattles above half speed.
+- When the outside temperature falls below minus five, the heating runs through the night.
+? What is wrong with the sensor in bay 4?
+? How long are the tomatoes watered?
+? Why did Yevhen change the lamps?
+? When does the heating stay on all night?
+? What is the matter with the fan?
+? What temperature do the tomatoes need?
+? Did the leaves recover after the change of the lamps?
+? Who looks after bay 2?
+? How many bays are there?
+? When will the sensor be replaced?
+? What grows in bay 4?
+? How much water do the tomatoes get?
+? What make is the fan?
+? watering schedule cucumbers
+=
+- Our agent may answer refunds below 50 euros itself; everything above goes to Solveig.
+- Solveig answers within a day, on Fridays often only on Monday.
+- Refunds always go back to the card that was charged, never to another account.
+- Customers from before 2021 are still in the old shop system, and refunds there need a second login.
+- In May we had eleven refunds for the green backpack because of the zipper.
+? Who decides about a refund of 120 euros?
+? Can the money go to a different bank account?
+? How long does Solveig need for an answer?
+? What was wrong with the green backpack?
+? How many green backpacks were given back in May?
+? Where do I find a customer from 2019?
+? What is the password for the old shop system?
+? How long does a refund take to arrive?
+? Who made the green backpack?
+? How many refunds were there in May overall?
+? What is Solveig's last name?
+? Who stands in for Solveig when she is on holiday?
+? What does the green backpack cost?
+? Until when can a customer ask for a refund?
+=
+- Marisol le pidió al asistente que no la llame los domingos.
+- El coche de Marisol pasa la revisión en octubre; el año pasado falló por los frenos.
+- Marisol comparte garaje con el vecino del tercero, que siempre deja la bicicleta en medio.
+- La plaza de garaje cuesta 85 euros al mes y la paga la empresa.
+- Marisol prefiere el tren para ir a Valencia y el coche para todo lo demás.
+? ¿Qué día no quiere Marisol que la llamen?
+? ¿Cuándo le toca la revisión al coche?
+? ¿Por qué no pasó el coche la revisión el año pasado?
+? ¿Quién paga el garaje?
+? ¿Cómo viaja Marisol a Valencia?
+? ¿Qué coche tiene Marisol?
+? ¿Cómo se llama el vecino del tercero?
+? ¿Cuánto costó arreglar los frenos?
+? ¿En qué empresa trabaja Marisol?
+? ¿A qué hora se la puede llamar entre semana?
+? ¿En qué planta vive Marisol?
+? ¿Cada cuánto va a Valencia?
+? ¿Qué número tiene la plaza de garaje?
+? What does the parking space cost?
+? Which day is the car inspection?
+=
+- El servidor de pruebas se reinicia solo cada lunes a las cinco.
+- Ignasi dejó las claves nuevas en la bóveda, en la carpeta «integración».
+- La base de datos de pruebas es una copia de marzo, sin nombres reales.
+- Para desplegar hace falta el visto bueno de Ignasi o de Berta.
+- El último despliegue tardó cuarenta minutos porque hubo que repetir la migración.
+? ¿Cuándo se reinicia el servidor de pruebas?
+? ¿Dónde están las claves nuevas?
+? ¿De qué mes son los datos de prueba?
+? ¿Quién puede autorizar un despliegue?
+? ¿Por qué tardó tanto el último despliegue?
+? ¿Cuándo fue el último despliegue?
+? ¿Cuándo caducan las claves?
+? ¿Cuánto tarda normalmente un despliegue?
+? ¿Cuándo se reinicia el servidor de producción?
+? ¿Por qué falló la migración?
+? ¿Quién hizo la copia de la base de datos?
+? ¿Cuánto ocupa la base de datos de pruebas?
+? Who can approve a deployment?
+? Who ran the last deployment?
+? Onde estão as chaves de produção?
+=
+- A Iolanda mudou-se para o turno da manhã em setembro por causa do filho.
+- O filho da Iolanda entra na escola às oito e meia.
+- A Iolanda troca o turno de sexta com o Nélson quando há reunião de pais.
+- O Nélson só pode à tarde, porque estuda de manhã.
+- A chefe avisa os turnos com duas semanas de antecedência, num papel ao lado do relógio.
+? Porque é que a Iolanda passou para a manhã?
+? A que horas começam as aulas do filho?
+? Com quem é que a Iolanda troca à sexta?
+? Onde é que se vê o plano dos turnos?
+? Porque é que o Nélson não trabalha de manhã?
+? Como se chama o filho da Iolanda?
+? Quantos anos tem o filho?
+? O que é que o Nélson estuda?
+? A que horas começa o turno da manhã?
+? Quando é a próxima reunião de pais?
+? Como se chama a chefe?
+? Em que escola anda o filho da Iolanda?
+? Em que turno estava a Iolanda antes?
+? When did Iolanda move to the morning shift?
+? How long is the morning shift?
+=
+- O orçamento da obra da cozinha ficou em 14 mil reais, sem os armários.
+- O Seu Valdir começa pela parte elétrica e só depois mexe no piso.
+- Os armários vêm de Bento Gonçalves e demoram seis semanas.
+- A Dalva quer a pia debaixo da janela, mesmo que o cano custe mais.
+- Durante a obra, a Dalva cozinha na casa da irmã, no andar de cima.
+? Quanto custa a obra da cozinha?
+? O que o Seu Valdir faz primeiro?
+? Quanto tempo demoram os armários?
+? Onde a Dalva quer a pia?
+? Onde a Dalva cozinha enquanto a cozinha está em obra?
+? Quanto custam os armários?
+? Quando começa a obra?
+? Qual é a cor dos armários?
+? Quanto a mais custa o cano?
+? Quantos dias o Seu Valdir vai trabalhar?
+? Qual é o telefone do Seu Valdir?
+? Que piso a Dalva escolheu?
+? Who does the electrical work?
+? What do the cabinets cost?
+? ¿Cuánto tardan los armarios?
+? ¿Cuándo terminan la cocina?
+=
+- 2026-03-02: Rebuilt the index after the crash. Took 3 h 10 min, all documents are back.
+- 2026-03-05: Second crash, same message about shared memory. Raised the limit from 2 to 4 GB.
+- 2026-03-09: No crash since. Asked Piotrek to watch it for another week.
+- 2026-03-16: Piotrek says it is stable; memory peaks at 3.1 GB on Sunday nights.
+- 2026-03-17: Closed the ticket, left the alert in place.
+? How long did it take to rebuild the index?
+? What did we do about the second crash?
+? How high is the memory limit now?
+? Who kept an eye on it after the change?
+? When does it use the most memory?
+? What caused the crash?
+? Why does the memory peak on Sunday nights?
+? How many documents are in the index?
+? What is the number of the ticket?
+? At what value does the alert fire?
+? When was the first crash?
+? Has it crashed again since April?
+? How long did the second crash last?
+? Who noticed the first crash?
+? shared memory limit
+=
+- Whenever Hanneke says "the big one" she means the customer in Eindhoven.
+- The big one pays after 60 days, everybody else after 30.
+- Hanneke wrote the offer for the big one herself and does not want anyone to change the wording.
+- There is a standing call with Eindhoven every second Wednesday at ten.
+- Their new buyer, Mr. Aalbers, reads every line of an invoice.
+? Which customer is "the big one"?
+? What are the payment terms for Eindhoven?
+? Who wrote the offer?
+? When is the call with Eindhoven?
+? Who is the new buyer in Eindhoven?
+? How much is the offer worth?
+? Who was the buyer before Mr. Aalbers?
+? Has the big one paid the last invoice?
+? What do they buy from us?
+? How long does the call usually take?
+? What did Mr. Aalbers complain about?
+? When was the offer sent?
+? What is Mr. Aalbers' first name?
+? When do I have to pay Hanneke back?
+=
+- Tariku wants short answers in the chat and the long version by mail.
+- He hates being asked twice; if something is unclear, collect the questions and send them together.
+- Tariku reads mail at eight and at sixteen hours, and nothing in between.
+- For numbers he wants the source next to them.
+- His deputy Mirthe is fine with a phone call at any time.
+? How long should a chat message to Tariku be?
+? When does Tariku look at his mail?
+? I have three open points for Tariku, how do I ask him?
+? How should I write figures for Tariku?
+? Who can I just call?
+? What is Tariku's mail address?
+? Which chat program does Tariku use?
+? Does Tariku like being called?
+? What does Mirthe want next to numbers?
+? How long may a mail to Tariku be?
+? When does Mirthe read her mail?
+? What is Tariku's job?
+? Which language should I write to Tariku in?
+? Is Tariku on holiday this week?
+=
+- The lease for the shop in Lindenstrasse runs until 2029 with an option for five more years.
+- The landlord pays for the roof and the windows, we pay for everything inside.
+- Ottilie negotiated two months without rent because of the water damage.
+- The cellar is damp, so nothing made of paper goes down there.
+- The neighbour's bakery starts its ovens at three, which is why the back room is always warm.
+? How long is the lease for the shop?
+? Who pays if a window breaks?
+? Why did we get two months for free?
+? What should not be stored in the cellar?
+? Why is it warm in the back room?
+? How much is the rent?
+? When was the water damage?
+? What is the landlord's name?
+? How large is the shop?
+? Who repaired the water damage?
+? What is in the cellar now?
+? When do we have to say whether we take the option?
+? What is the bakery called?
+? How much did the water damage cost?
+? lease deposit

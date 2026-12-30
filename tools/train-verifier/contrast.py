@@ -184,6 +184,42 @@ def people(cases, langs, rng: random.Random, words: bool = False):
     return out
 
 
+# From here on a label is a chance that the memory answers, in thousandths, and not a class.
+CHANCE = 1000
+
+
+def judged(path: Path, times: int, rng: random.Random):
+    """Notes about one subject with questions, where a larger model said how likely each note answers each question. A question comes with the note
+    that answers it best and with another one that the verifier likes too, now and then with both in one or with a note in front of the question."""
+    out, (around, lists) = [], frames()
+    for case in (json.loads(line) for line in path.read_text().splitlines()):
+        langs = list(case["said"])
+        for _ in range(times):
+            asked, stored = rng.sample(langs, 2) if len(langs) > 1 and rng.random() < 0.4 else [rng.choice([langs[0], *langs])] * 2
+            notes, asks = case["said"][stored]["notes"], case["said"][asked]["asked"]
+            for k, q in enumerate(asks):
+                if max(row[k] for row in case["p"]) < 0.5 and rng.random() < 0.4:  # Most questions have no answer; a third of the pairs should have one.
+                    continue
+                p, likes = [row[k] for row in case["p"]], [row[k] for row in case["likes"]]
+                best = max(range(len(notes)), key=lambda i: (p[i] > 0.5, p[i] + likes[i] * rng.random()))
+                rows = [(notes[best], p[best])]
+                others = [i for i in range(len(notes)) if i != best]
+                if others and rng.random() < 0.6:
+                    i = max(others, key=lambda i: (likes[i] + 0.01) * rng.random())
+                    rows.append((notes[i], p[i]))
+                    if rng.random() < 0.2:
+                        two = rng.sample([best, i], 2)
+                        rows.append((" ".join(notes[j] if notes[j][-1] in ".!?" else notes[j] + "." for j in two), max(p[best], p[i])))
+                if rng.random() < 0.12:
+                    q = framed(q, rng.choice(around[asked]), lists, rng)
+                q = q[: -1 if q[-1] == "?" and rng.random() < 0.1 else None]
+                for text, chance in rows:
+                    out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), CHANCE + round(1000 * chance)))
+                if rng.random() < 0.1 and p[best] < 0.5:  # what the question says itself is no answer to it
+                    out.append((f"{notes[best]} {q}", notes[best], CHANCE + round(1000 * p[best])))
+    return out
+
+
 # Words that begin with a capital letter in one language and are no names.
 DATES = set("Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December".split())
 ACCORDING = {"en": "According to {X}, ", "es": "Según {X}, ", "pt": "Segundo {X}, "}
@@ -564,6 +600,9 @@ def main():
     ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
     ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
+    ap.add_argument("--judged", type=Path, help="notes and questions with the verdicts of a larger model")
+    ap.add_argument("--times", type=int, default=6, help="times each of these is used")
+    ap.add_argument("--share", type=float, default=1, help="how much to take of the memories, statements and people")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--names", type=int, default=0, help="pairs in which only the name decides, made from `answerability/named.txt`, and as many from the other parts")
@@ -625,13 +664,25 @@ def main():
         parts["named"] = named(task.HERE / "named.txt", langs, args.names, rng)
         people_named = named_in(task.HERE / "named.txt")[0]["person"]
         parts["renamed"] = renamed(parts["memories"] + parts.get("people", []), people_named, args.names, rng)
+    for k in ("memories", "statements", "people") if args.share < 1 else ():
+        if k in parts:
+            parts[k] = rng.sample(parts[k], round(len(parts[k]) * args.share))
+    if args.judged:
+        parts["judged"] = judged(args.judged, args.times, rng)
+        likely = sum(r[2] >= CHANCE + 500 for r in parts["judged"])
+        print(f"  judged: {len(parts['judged'])} pairs, {likely} answered")
     for k, part in parts.items():
         print(f"  {k}: {len(part)} pairs, " + ", ".join(f"{sum(r[2] == c for r in part)} {name}" for c, name in ((1, "answered"), (0, "open"), (OWN, "as before"))), flush=True)
     rows = [r for part in parts.values() for r in part]
     encoded = task.encode(tok, rows, 192)
     label = torch.tensor([r[2] for r in rows])
     own = (label == OWN).nonzero()[:, 0].tolist()
-    goal = torch.full((len(rows), len(base.LABELS)), 0.0075).scatter_(1, label.clamp(min=0)[:, None], 0.97)
+    chance = ((label - CHANCE) / 1000).clamp(min=0) * 0.9625
+    goal = torch.full((len(rows), len(base.LABELS)), 0.0075).scatter_(1, label.clamp(0, len(base.LABELS) - 1)[:, None], 0.97)
+    soft = label >= CHANCE
+    goal[soft] = 0.0075
+    goal[soft, ABSENT] += 0.9625 - chance[soft]
+    goal[soft, SUPPORTS] += chance[soft]
     goal[own] = task.predict(model, [encoded[i] for i in own], tok.pad_token_id).softmax(-1)
 
     words(model).requires_grad_(False)

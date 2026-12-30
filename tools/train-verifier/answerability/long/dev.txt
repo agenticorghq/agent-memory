@@ -1,0 +1,254 @@
+=
+- Bronwen stopped using the bus since the timetable changed in December and now shares a car with a colleague from accounting.
+- She leaves the house at ten to seven and is the first one in the office, which suits her because the coffee machine is still hers.
+- Her son Idris starts at the grammar school in September, the one on the hill, with Latin from the first year.
+- Bronwen's mother-in-law looks after the dog during the week.
+? How has Bronwen been getting to work since the bus timetable was changed in December? @0
+? Who has the dog while Bronwen and her husband are at the office during the week? @3
+? What will Idris learn from the first year on at the school he is going to in September? @2
+? Why doesn't Bronwen mind that she has to be in the office so early in the morning? @1
+? At what time does Bronwen usually get back home from the office in the evening?
+? What is the name of the colleague from accounting with whom Bronwen shares a car?
+? Which school does Idris go to until he changes to the grammar school in September?
+? How much does Bronwen pay her colleague for the petrol when they drive to work together?
+? How many children go to the grammar school on the hill that Idris will go to?
+? What does Bronwen's husband do for a living, and where does he work?
+? Who looks after the dog at the weekend when Bronwen's family goes away?
+=
+- We chose the vendor from Tampere over the one from Lyon because their support answers in our time zone.
+- The contract with Tampere is for two years, and after the first one we can leave with three months' notice.
+- Legal struck the clause about exclusivity, and Tampere accepted that without a word.
+- Anneliese had preferred Lyon for the nicer reports.
+? What was the reason for choosing the vendor from Tampere and not the one from Lyon? @0
+? When is the earliest that we could get out of the contract with the vendor from Tampere? @1
+? Did the vendor from Tampere mind that our lawyers took out the clause about exclusivity? @2
+? What did Anneliese like better about the vendor from Lyon than about the one from Tampere? @3
+? How much do we pay the vendor from Tampere per year under the new contract?
+? Who negotiated the contract with the vendor from Tampere on our side?
+? What did the vendor from Lyon say when we told them that we had chosen somebody else?
+? How long does the support in Tampere usually need to solve a problem?
+? What does Anneliese think about the reports from Tampere now that we use them?
+? On what day was the contract with the vendor from Tampere signed by both sides?
+? Which other vendors did we look at before we had only Tampere and Lyon left?
+? Why did our lawyers not want the clause about exclusivity in the contract?
+=
+- Professor Oyelaran is on sabbatical until February and reads mail only on Fridays.
+- Exam papers go to her assistant Cillian in the meantime, thesis drafts stay with her.
+- Cillian grades strictly but gives everyone a second look if they ask within a week.
+- The exam in January has been moved from the big lecture hall to the gym because of the asbestos.
+? To whom do I hand in my exam paper while Professor Oyelaran is on sabbatical? @1
+? Who reads the draft of my thesis while Professor Oyelaran is away until February? @1
+? I wrote to Professor Oyelaran on Monday, when can I count on her seeing it? @0
+? What can I do if I think that Cillian gave me too low a mark in the exam? @2
+? Where do we have to go for the exam in January now that the lecture hall is closed? @3
+? Where is Professor Oyelaran spending her sabbatical until February?
+? How many points do I need to pass the exam in January if Cillian grades it?
+? When will the asbestos have been removed from the big lecture hall?
+? What will Professor Oyelaran teach when she is back from her sabbatical in February?
+? At what time does the exam in January begin, and how long does it take?
+? How long does Cillian need to grade all the papers from the exam in January?
+? What is Professor Oyelaran working on during the sabbatical that she is taking?
+? Who gives Professor Oyelaran's lectures while she is on sabbatical?
+=
+- The heat pump was installed in October, and the first electricity bill since then was 310 euros for two months.
+- The installer set the curve too steep; since Wendel turned it down the living room stays at 21 degrees.
+- The old oil tank is still in the cellar because the firm that takes it away is booked out until spring.
+- On very cold nights the pump is loud enough that the Jankowskis next door have complained once.
+? How much did the electricity cost for the first two months after the heat pump had been installed? @0
+? What did Wendel change so that the living room isn't too warm any more? @1
+? Why hasn't the old oil tank been taken out of the cellar yet? @2
+? What do the neighbours not like about the heat pump that was installed in October? @3
+? How much did the heat pump cost, including the work of the installer?
+? How much money does Wendel save each year with the heat pump instead of the oil heating?
+? What did Wendel say to the Jankowskis when they complained about the noise of the pump?
+? How much oil is still left in the old tank that is standing in the cellar?
+? How high was the electricity bill before the heat pump was installed in October?
+? What will Wendel do with the space in the cellar when the oil tank is gone?
+? How long does the guarantee on the heat pump last, and what does it cover?
+? What temperature does the bedroom have since Wendel turned down the curve?
+=
+- Zubaida is allergic to cats, which is why the reading group no longer meets at Gregor's.
+- The group reads one book in six weeks, and whoever suggested it brings the cake.
+- In March it's the novel about the lighthouse, suggested by Ferelith.
+- Two people left the group in January because they wanted to read more non-fiction.
+? Why did the reading group stop meeting at Gregor's place? @0
+? Who has to bring the cake when the group talks about the novel about the lighthouse? @1,2
+? How much time do the people in the group have to read a book before they meet? @1
+? What was the reason why two people left the reading group in January? @3
+? Where does the reading group meet now that it can't go to Gregor's any more?
+? What did the group think of the novel about the lighthouse when they talked about it?
+? Who wrote the novel about the lighthouse that the group is reading in March?
+? Which book has Zubaida suggested for the reading group to read after March?
+? How many people are still in the reading group since the two left in January?
+? What are the names of the two people who left the group because of the non-fiction?
+? On which evening of the week does the reading group usually meet?
+? How many cats does Gregor have, and what are they called?
+=
+- On 7 May the customer Halvorsen reported that the export contains every order twice; it only happens to customers with two warehouses.
+- Chiamaka found the cause within an hour: a join on the warehouse table that was added in 4.12.
+- The fix is in 4.13.1, and Halvorsen got it a day before everyone else.
+- We added a test with two warehouses so that it doesn't come back.
+? What was wrong with the export that the customer Halvorsen complained about in May? @0
+? Which customers were affected by the problem that every order was exported twice? @0
+? Since which version did the export contain every order twice, and what caused it? @1
+? How do we make sure that orders aren't exported twice again in a later version? @3
+? When did Halvorsen get the version with the fix compared with the other customers? @2
+? How many orders did Halvorsen export twice before anybody noticed the problem?
+? Who reviewed Chiamaka's fix for the export before it went into version 4.13.1?
+? How did Halvorsen react when we told them that the problem with the export was solved?
+? How many of our customers have more than one warehouse and use the export?
+? Did Halvorsen want any money back because every order had been exported twice?
+? What else was changed in version 4.13.1 besides the fix for the export?
+? Why did somebody add a join on the warehouse table in version 4.12?
+? What did Halvorsen report on the 7th of April about the import?
+=
+- Mum wants to be buried next to Dad, without a priest, and with the song from the ferry.
+- Her will is with the notary Quennell, and the key to the safe is taped under the third drawer.
+- She has already paid for the grave until 2051.
+- She doesn't want black clothes at the funeral; "come as you are" is what she wrote.
+? Where would Mum like to be buried when the time comes? @0
+? Do we have to pay anything for the grave in the next few years, or is that settled? @2
+? What should people wear when they come to Mum's funeral one day? @3
+? Where do we find the key if we have to open Mum's safe? @1
+? Who should speak at Mum's funeral if she doesn't want a priest to do it?
+? What is written in the will that Mum left with the notary Quennell?
+? How much did Mum pay for the grave that she has until 2051?
+? When did Mum write down what she wants for her funeral?
+? What did Dad want for his own funeral when he died?
+? What does Mum keep in the safe for which the key is taped under the drawer?
+? Which people have to be invited when Mum is buried one day?
+? In which town does the notary Quennell have the office where Mum's will is?
+=
+- La empresa de Txema fabrica bisagras y desde enero vende también a Polonia, a través de un distribuidor de Poznan.
+- El distribuidor exige etiquetas en polaco, y las primeras cajas volvieron por no tenerlas.
+- Txema aprendió la lección y ahora Kinga revisa cada etiqueta antes del envío.
+- Los polacos pagan antes que los clientes de aquí, a los quince días.
+? ¿Cómo llegan las bisagras de la empresa de Txema a los clientes de Polonia? @0
+? ¿Por qué devolvió el distribuidor polaco las primeras cajas de bisagras? @1
+? ¿Qué se hace ahora para que no vuelvan a devolver cajas desde Polonia? @2
+? ¿Quién paga antes las bisagras, los clientes de Polonia o los de aquí? @3
+? ¿Cuántas cajas de bisagras devolvió el distribuidor de Poznan la primera vez?
+? ¿Cuánto cuesta enviar una caja de bisagras a Polonia desde la fábrica?
+? ¿Cómo encontró Txema al distribuidor de Poznan que vende sus bisagras?
+? ¿Cuántas bisagras vende al mes la empresa de Txema en Polonia desde enero?
+? ¿A qué otros países piensa vender Txema sus bisagras el año que viene?
+? ¿A los cuántos días pagan las bisagras los clientes de aquí?
+? Why were the first boxes sent back to Txema's company from Poland? @1
+? What does Kinga do before a box of hinges is sent to Poland? @2
+? How much did it cost Txema that the first boxes came back from Poland?
+? Em que cidade fica o distribuidor polaco que compra as dobradiças? @0
+? Quem traduz para polaco as etiquetas das caixas?
+=
+- Lola cuida el huerto del colegio con los de quinto; los tomates los plantaron ellos en abril.
+- El director quería asfaltar ese rincón, pero los padres juntaron firmas y lo dejó estar.
+- El riego se estropeó en junio y desde entonces riegan con cubos por turnos.
+- En verano se ocupa del huerto el conserje, a cambio de llevarse los calabacines.
+? ¿Quién riega el huerto del colegio durante las vacaciones de verano y qué recibe por ello? @3
+? ¿Por qué no se asfaltó el rincón del colegio donde está el huerto? @1
+? ¿Cómo riegan los niños el huerto desde que se estropeó el riego en junio? @2
+? ¿Qué plantaron los alumnos de quinto en el huerto del colegio en abril? @0
+? ¿Cuántas firmas juntaron los padres para salvar el huerto del colegio?
+? ¿Cuánto costaría arreglar el riego que se estropeó en junio?
+? ¿Para qué quería el director asfaltar el rincón donde está el huerto?
+? ¿Cuántos kilos de tomates sacaron del huerto los alumnos de quinto?
+? ¿Qué asignatura da Lola a los alumnos de quinto además de cuidar el huerto?
+? ¿Cómo se llama el conserje que se ocupa del huerto en verano?
+? How did the parents stop the head teacher from paving over the school garden? @1
+? When will the watering system in the school garden be repaired?
+? What do they do with the tomatoes that the children grow in the school garden?
+? Quem toma conta da horta da escola nas férias grandes? @3
+? Porque é que a rega da horta se avariou em junho?
+=
+- O Gonçalo vai deixar de fumar a 1 de novembro, aposta feita com a irmã por um jantar no Ramiro.
+- Já tentou duas vezes; da última aguentou onze semanas, até ao casamento do primo.
+- O médico receitou-lhe pensos, que ele diz que lhe tiram o sono.
+- A irmã, a Constança, quer relatórios todas as sextas.
+? O que é que o Gonçalo ganha se conseguir deixar mesmo de fumar em novembro? @0
+? Quanto tempo é que o Gonçalo aguentou sem fumar da última vez que tentou? @1
+? De que é que o Gonçalo se queixa quando fala dos pensos que o médico lhe receitou? @2
+? O que é que a Constança quer receber do irmão todas as sextas-feiras? @3
+? Quantos cigarros é que o Gonçalo fuma por dia neste momento?
+? Com que idade é que o Gonçalo começou a fumar?
+? O que é que o Gonçalo vai fazer se voltar a ter vontade de fumar num casamento?
+? Como correu a primeira tentativa do Gonçalo para deixar de fumar?
+? O Gonçalo conseguiu passar o mês de novembro inteiro sem fumar?
+? Quem é que paga o jantar se o Gonçalo perder a aposta com a irmã?
+? What made Gonçalo start smoking again after eleven weeks the last time? @1
+? What does Gonçalo's doctor say about his lungs after all these years?
+? How much do the patches cost that the doctor gave Gonçalo?
+? ¿Qué día va a dejar de fumar Gonçalo por la apuesta con su hermana? @0
+? ¿Fuma también la hermana de Gonçalo?
+=
+- A Tainá passou o suporte do turno da noite para o robô, e só acorda se ele não resolver em vinte minutos.
+- Em maio ela foi acordada quatro vezes, contra dezenove em março.
+- O robô não pode reiniciar o banco de dados sozinho; isso quem faz é o Dirceu.
+- A diretoria quer cortar o adicional noturno, e a Tainá já disse que assim ela sai.
+? Em que caso a Tainá ainda precisa acordar de noite, agora que o robô faz o suporte? @0
+? Quantas vezes por mês a Tainá era acordada antes e quantas vezes ela é acordada agora? @1
+? O que o robô não tem permissão de fazer sozinho durante o turno da noite? @2
+? O que a Tainá vai fazer se a diretoria cortar o adicional noturno dela? @3
+? Quanto a Tainá recebe de adicional noturno por mês pelo suporte?
+? Quantos chamados o robô resolveu sozinho durante o mês de maio?
+? O que aconteceu nas quatro noites de maio em que a Tainá foi acordada?
+? Quando a diretoria vai decidir se corta ou não o adicional noturno?
+? Quem vai cuidar do suporte da noite se a Tainá sair da empresa?
+? Quem construiu o robô que faz o suporte no turno da noite?
+? Who restarts the database at night when the robot isn't allowed to do it? @2
+? What does the robot do in the first twenty minutes after an alarm?
+? How long has Tainá been working for the company in the night shift?
+? ¿Qué le pasará a Tainá si le quitan el plus de noche? @3
+? ¿Cuántas veces despertaron a Tainá en abril?
+=
+- Uncle Fergus sold his stamps to a dealer in Antwerp, all but the album with the ships.
+- With the money he had the roof done and took Aunt Morag to Madeira.
+- The dealer called again in March because of the ships, and Fergus hung up.
+- The album with the ships is meant for Fergus's godchild Tilly when she turns eighteen.
+? Which part of his collection of stamps did Uncle Fergus keep when he sold the rest? @0
+? What did Uncle Fergus do with the money that he got for his stamps? @1
+? How did Fergus react when the dealer from Antwerp called him about the ships in March? @2
+? Who is going to get the album with the ships one day, and when? @3
+? How much did the dealer in Antwerp pay Uncle Fergus for his collection of stamps?
+? How much did the dealer offer Fergus for the album with the ships in March?
+? How long had Uncle Fergus been collecting stamps before he sold them?
+? How old is Fergus's godchild Tilly at the moment?
+? How long did Fergus and Aunt Morag stay in Madeira when he took her there?
+? How did Aunt Morag like the hotel in Madeira where they stayed?
+? Which ships can be seen on the stamps in the album that Fergus has kept?
+? How did Uncle Fergus find the dealer in Antwerp who bought his stamps?
+? Does Tilly know that she will get the album with the ships from her godfather?
+=
+- Tests on the ice cream line showed listeria on a drain, not in the product, so nothing was called back.
+- Since then the drain is cleaned with steam every night by the late shift.
+- The inspector comes back unannounced within the next six weeks.
+- Quality manager Leopoldina slept in the plant for two nights when it happened.
+? Where exactly on the ice cream line were the listeria found? @0
+? Why did we not have to call back any ice cream after the tests with the listeria? @0
+? What has been done every night since the listeria were found on the drain? @1
+? When can we expect the inspector to come back to the plant? @2
+? How did the listeria get onto the drain of the ice cream line in the first place?
+? How long was the ice cream line standing still because of the listeria?
+? What did the inspector write in the report about the first visit to the plant?
+? How many people work in the late shift that cleans the drain with steam?
+? Did anybody fall ill after eating ice cream from the line with the listeria?
+? What did it cost us that the line could not produce while the drain was cleaned?
+? What did the newest tests on the drain show since it is cleaned with steam?
+? How long has Leopoldina been the quality manager in the ice cream plant?
+? On which day will the inspector come back to the plant?
+=
+- Every Sunday evening Marek writes down three things that went well; he has done so since the burnout in 2022.
+- He is back at 80 percent and wants to leave it at that, whatever the bank says about the mortgage.
+- Work mail is not on his phone any more, only on the laptop in the study.
+- The company doctor sees him every quarter; the next time is in the second week of July.
+? What has Marek been doing on Sunday evenings since he had the burnout? @0
+? Does Marek want to work full time again one day, now that he is back at work? @1
+? Can Marek read a mail from work when he is out with his phone on a Saturday? @2
+? How often does Marek have to see the company doctor since he is back at work? @3
+? What led to the burnout that Marek had in the year 2022?
+? How much does Marek have to pay the bank every month for the mortgage?
+? What did the company doctor say to Marek the last time that he was there?
+? How long was Marek away from work because of the burnout in 2022?
+? What were the three things that Marek wrote down last Sunday evening?
+? What does Marek's wife think of the fact that he works only 80 percent?
+? Who took over Marek's work while he was ill in 2022?
+? What does Marek do on the day on which he doesn't work?
+? At what time is Marek's appointment with the company doctor in July?
