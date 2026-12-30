@@ -1,0 +1,151 @@
+# Labelled stretches in which an agent reports what was wrong and what helped, and says what to do. Without them such sentences
+# were taken for somebody else's. The last seven quote a manual, a colleague or a help page. Invented; none of them comes from an
+# evaluation set of this repository. The marks are those of `turns.txt`. Read as said by an agent only: read as said by a user,
+# too, they made the read-out miss quotes of users.
+
+. The modem was in a loop after the storm.
+. Pull the plug, wait a minute and plug it in again.
+. The lamp for the line is green now.
+
+. The drawer of the till was stuck.
+. Loosen the two screws at the back, slide it out and take the paper from underneath.
+. The smaller screws belong in the front.
+
+. The calendar didn't sync because of a mail with a 30 MB attachment.
+. Emptying the outbox helped.
+. The limit there is 25 MB.
+
+. Their system throws mails without an order number away.
+. So write the number in the subject.
+. Marek at the desk told me that a scan is enough if the original follows within a week.
+. I sent both today.
+
+. The query needed nine seconds.
+. An index on the customer number was missing.
+. It takes four milliseconds with the index.
+. The table has two million rows, so it will grow back to a few seconds without it.
+
+. Error 17 on the dryer means that the water tank is full.
+. The neighbour told me that the tank is behind the lower flap.
+. Empty it, wipe the contact and close the flap until it clicks.
+. The drying programme then runs to the end.
+
+. The company in Graz repairs these pumps, the one in Linz doesn't.
+. They want a photo of the serial number first.
+. A repair costs about 80 euros and takes ten days.
+
+. The animation stuttered since the update.
+. After a downgrade to 3.1 it is smooth again.
+. The bug is known, they plan to fix it in 3.4.
+
+. I couldn't log in to the archive.
+. The day shift has no key for it.
+. Ask for the night manager, her number is 5512.
+. She opens it after ten.
+
+. The build ran out of memory.
+. Eight jobs at once need 24 GB, the runner has 16.
+. Use `make -j4` there.
+. It takes three minutes longer.
+
+. The gate only opened every second time.
+. The sensor was dirty.
+. Clean it with a dry cloth, never with water.
+. Since Monday it has opened every time.
+
+. The payment window stayed white.
+. An ad blocker had stopped it.
+. Turn it off for that page and load it again.
+
+. The upload failed for one folder.
+. Its name had an umlaut.
+. Renamed to "Maerz" it went through.
+. The script should do that by itself, I opened a ticket for it.
+
+. The heating in room 3 was on all night.
+. The contact of the window hangs, so the thermostat thinks that it is closed.
+. Press the contact in twice before you leave.
+. A new one costs twelve euros.
+
+. The licence server can't be reached from the train.
+. The developer sent me a file that works offline.
+. Copy it to the folder "licence" and start the program with `--offline`.
+
+. Two tests failed in the night.
+. The clock of the runner was four minutes late.
+. `chronyc makestep` sets it right at once.
+. Both tests passed at 6:10.
+
+. The rounding was wrong on 40 receipts.
+. It rounded each line instead of the sum.
+. The correction is in the branch fix-rounding.
+. The cashier has to print those receipts again.
+
+. El correo rechazaba los archivos.
+. El límite era de 10 MB por mensaje.
+. Súbelos a la carpeta compartida y manda solo el enlace.
+. Con eso llegaron los doce.
+
+. La lavadora no desaguaba.
+. El filtro estaba lleno de pelusa.
+. Ábrelo con una moneda y límpialo bajo el grifo.
+. Ahora termina el programa en una hora.
+
+. O leitor de cartões não respondia.
+. O cabo estava na porta errada.
+. Ligue na porta azul e espere o sinal.
+. Funcionou com os três cartões.
+
+. O relatório saía sem gráficos.
+. Faltava uma fonte no servidor.
+. Instalei a fonte e gerei tudo de novo.
+
+. Die Rolltür blieb auf halber Höhe stehen.
+. Die Lichtschranke war verstellt.
+. Drehen Sie die kleine Schraube links, bis die Lampe grün leuchtet.
+. Seitdem fährt sie wieder ganz hoch.
+
+. L'imprimante de la caisse n'imprimait plus.
+. Le rouleau était à l'envers.
+. Le côté brillant doit être vers le haut.
+
+. The manual of the dryer says about error 22:
+" The door is not closed.
+" Press it until it clicks.
+" If the error remains, call the service.
+. The door was closed, so I called them.
+. They come on Thursday at nine.
+
+. Oskar answered my question in the chat:
+" Take the paper out from underneath.
+" The screws at the back must be loose for that.
+" I did it twice last year.
+. It worked for me too.
+
+. This is on the sticker of the gate:
+" Do not clean the sensor with water.
+" Keep the rail free of leaves.
+" In an emergency pull the red handle.
+. I cleaned it with a cloth.
+
+. From the release notes of version 3.2:
+" Animations use the graphics card by default.
+" Set `gpu=off` to go back to the old way.
+" Profiles from version 2 are no longer read.
+. We still have two profiles from version 2.
+
+. The help page of the bank writes:
+" Use the reader with the blue button.
+" Enter the amount without cents.
+" The code is valid for five minutes.
+. The code came after seven minutes, so I had to ask for a new one.
+
+. La hoja que estaba en la lavadora dice:
+" No llene el tambor por completo.
+" Limpie el filtro una vez al mes.
+. Lo limpié hoy por primera vez en un año.
+
+. O suporte respondeu por e-mail:
+" Reinicie o leitor com o botão atrás.
+" Se a luz ficar vermelha, troque o cabo.
+. A luz ficou verde, então não troquei nada.
