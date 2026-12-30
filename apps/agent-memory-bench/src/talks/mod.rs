@@ -216,11 +216,15 @@ fn session(talk: usize) -> Value {
 /// Tells the engine every conversation, in order. Returns which episode came from which conversation, and what
 /// could not be read or saved. After each sitting the store is kept aside, and a run that was cut off goes on there.
 fn tell(store: &Path, p: &Person, o: &Options, models: &Models) -> Result<Value, String> {
-    let (kept, part) = (store.with_extension("kept"), store.join("part.json"));
+    let (kept, part) = (beside(store, "kept"), store.join("part.json"));
     let _ = std::fs::remove_dir_all(store);
+    mend(&kept);
     let mut life = if kept.is_dir() {
+        let life = read_json(&kept.join("part.json"))?;
+        // Before the rest is told: it would be for nothing.
+        same_filling(&life, o)?;
         replace(&kept, store)?;
-        read_json(&part)?
+        life
     } else {
         std::fs::create_dir_all(store).map_err(|e| e.to_string())?;
         json!({"next": 0, "episodes": {}, "failed": 0, "seconds": 0.0, "learned": o.learn})
@@ -239,7 +243,32 @@ fn tell(store: &Path, p: &Person, o: &Options, models: &Models) -> Result<Value,
     }
 }
 
-/// Puts a copy of the folder `from` where `to` is. A copy that was cut off never has the name `to`.
+/// A store is filled by learning or, with `--raw`, without: never both.
+fn same_filling(life: &Value, o: &Options) -> Result<(), String> {
+    match life["learned"] == o.learn {
+        true => Ok(()),
+        false => Err("this store was filled the other way, with or without --raw: use another --out".into()),
+    }
+}
+
+/// The folder next to `of` that has `.kind` added to its name.
+fn beside(of: &Path, kind: &str) -> PathBuf {
+    let mut name = of.as_os_str().to_owned();
+    name.push(".");
+    name.push(kind);
+    name.into()
+}
+
+/// Brings back what a [`replace`] had moved away, if it was cut off before the new folder had the name.
+fn mend(to: &Path) {
+    if !to.exists() {
+        // There is nothing to bring back unless it was cut off there.
+        let _ = std::fs::rename(beside(to, "old"), to);
+    }
+}
+
+/// Puts a copy of the folder `from` where `to` is. A copy that was cut off never has the name `to`, and what was
+/// there is moved away before it is removed, so that `to` is never a part of a folder.
 fn replace(from: &Path, to: &Path) -> Result<(), String> {
     fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
         std::fs::create_dir(to)?;
@@ -255,11 +284,17 @@ fn replace(from: &Path, to: &Path) -> Result<(), String> {
         }
         Ok(())
     }
-    let half = to.with_extension("half");
+    let (half, old) = (beside(to, "half"), beside(to, "old"));
     let _ = std::fs::remove_dir_all(&half);
     copy(from, &half).map_err(|e| format!("{}: {e}", from.display()))?;
-    let _ = std::fs::remove_dir_all(to);
-    std::fs::rename(&half, to).map_err(|e| format!("{}: {e}", to.display()))
+    let failed = |e| format!("{}: {e}", to.display());
+    let _ = std::fs::remove_dir_all(&old);
+    if to.exists() {
+        std::fs::rename(to, &old).map_err(failed)?;
+    }
+    std::fs::rename(&half, to).map_err(failed)?;
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
 }
 
 /// Tells the engine these conversations, and after the last one reads what still waits.
@@ -469,12 +504,10 @@ fn ask(p: &Person, o: &Options, models: Models) -> Result<(), String> {
     } else {
         let life = tell(&store, p, o, &models)?;
         write_json(&told, &life)?;
-        let _ = std::fs::remove_dir_all(store.with_extension("kept"));
+        let _ = std::fs::remove_dir_all(beside(&store, "kept"));
         life
     };
-    if life["learned"] != o.learn {
-        return Err("this store was filled the other way, with or without --raw: use another --out".into());
-    }
+    same_filling(&life, o)?;
     let mut asked = vec![Vec::new(); p.questions.len()];
     for (_, way) in ways(o) {
         // The engine and the verifier remember what they have read. Starting anew, no way of asking profits from the one before.
@@ -712,6 +745,11 @@ mod tests {
         replace(&from, &to).unwrap();
         assert_eq!(std::fs::read_to_string(to.join("agents/store.db")).unwrap(), "new");
         assert!(!to.join("left-over").exists() && from.join("agents/store.db").is_file());
+        assert!(!beside(&to, "old").exists() && !beside(&to, "half").exists());
+        // Cut off after the old folder was moved away and before the new one had its name.
+        std::fs::rename(&to, beside(&to, "old")).unwrap();
+        mend(&to);
+        assert_eq!(std::fs::read_to_string(to.join("agents/store.db")).unwrap(), "new");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

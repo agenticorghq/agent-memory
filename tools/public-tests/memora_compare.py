@@ -89,7 +89,7 @@ def models(folders, work):
                 archive = next((f / f"{name}.tar" for f in folders if (f / f"{name}.tar").is_file()), None)
                 if archive is None:
                     sys.exit(f"{name}.tar is in none of {', '.join(map(str, folders))}: set {variable} or --models")
-                part = out.with_suffix(".part")
+                part = out.parent / f"{name}.part"
                 shutil.rmtree(part, ignore_errors=True)
                 with tarfile.open(archive) as tar:
                     tar.extractall(part, filter="data")
@@ -98,13 +98,21 @@ def models(folders, work):
     return env
 
 
-def results(binary, env, work):
+def contents(env):
+    """What is in the models' files: a model trained anew may keep its files' names and sizes."""
+    all = hashlib.sha256()
+    for variable, folder in env.items():
+        root = pathlib.Path(folder)
+        for path in sorted(p for p in root.rglob("*") if p.is_file()):
+            with path.open("rb") as file:
+                content = hashlib.file_digest(file, "sha256").hexdigest()
+            all.update(f"{variable} {path.relative_to(root)} {content}\n".encode())
+    return all.digest()
+
+
+def results(binary, models, work):
     """One folder for each build and set of models, so that nothing old is taken for new."""
-    key = hashlib.sha256(binary.read_bytes())
-    for folder in env.values():
-        for f in sorted(pathlib.Path(folder).iterdir()):
-            key.update(f"{f.name} {f.stat().st_size}\n".encode())
-    return work / "results" / key.hexdigest()[:16]
+    return work / "results" / hashlib.sha256(binary.read_bytes() + models).hexdigest()[:16]
 
 
 def memories(out, people):
@@ -196,7 +204,8 @@ def main():
         "main": build_commit(base, "base", work),
         "branch": build_commit(branch, "branch", work) if branch else build(ROOT, target),
     }
-    outs = {side: results(binary, env, work) for side, binary in builds.items()}
+    used = contents(env)
+    outs = {side: results(binary, used, work) for side, binary in builds.items()}
 
     def bench(binary, out, workers):
         args = [str(binary), "memora", "--data", str(data), "--out", str(out), "--workers", str(workers)]
@@ -213,8 +222,9 @@ def main():
         if any([r.wait() for r in running]):
             sys.exit("the bench failed, see above")
     # Both are counted by the branch, so that a change in counting is not taken for a change in memory.
+    # Nothing is left to learn, so one worker: each one loads the models.
     for out in outs.values():
-        if bench(builds["branch"], out, options.workers).wait():
+        if bench(builds["branch"], out, 1).wait():
             sys.exit("the bench failed, see above")
 
     reports = {side: (out / "report.md").read_text() for side, out in outs.items()}
