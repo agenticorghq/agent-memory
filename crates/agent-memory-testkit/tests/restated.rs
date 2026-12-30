@@ -202,6 +202,38 @@ fn a_fact_told_again_is_kept_once_and_counts_as_told_again() {
     assert!(uses.iter().any(|&(at, _)| at == told), "{uses:?}");
 }
 
+/// Also when only one of the two has the mark, and in the same words.
+#[test]
+fn a_wish_told_again_replaces_the_older_one_and_says_the_same() {
+    const WISH: &str = "Always answer in Spanish.";
+    const MARK: &str = "standing-wish";
+    for again in ["Always reply in Spanish, please.", WISH] {
+        for marks in [[true, false], [false, true], [true, true]] {
+            let bank = Bank::new(0.97);
+            for (text, mark) in [WISH, again].into_iter().zip(marks) {
+                bank.save("preference", text, |txn, rid| {
+                    let tags = mark.then(|| vec![MARK.into()]);
+                    txn.update_memories(&[MemoryChange {
+                        rid,
+                        tags,
+                        ..Default::default()
+                    }])
+                    .unwrap();
+                });
+            }
+            let case = format!("{again} {marks:?}");
+            let rows = bank.rows();
+            let (older, newer) = (&rows[0], &rows[1]);
+            assert_eq!((newer.status, newer.valid_to), (Status::Active, None), "{case}");
+            assert_eq!(newer.tags, [MARK], "{case}");
+            assert_eq!((older.status, older.valid_to), (Status::Active, Some(newer.valid_from)), "{case}");
+            assert_eq!(bank.links(newer.rid, LinkType::Supersedes), [older.rid], "{case}");
+            assert_eq!(bank.links(older.rid, LinkType::SameEvent), [newer.rid], "{case}");
+            assert!(bank.links(newer.rid, LinkType::Supports).is_empty(), "{case}");
+        }
+    }
+}
+
 #[test]
 fn a_verifier_that_is_not_sure_links_them_only() {
     let bank = Bank::new(0.8);

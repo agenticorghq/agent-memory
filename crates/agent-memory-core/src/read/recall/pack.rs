@@ -57,10 +57,15 @@ pub fn section(m: &Memory) -> &'static str {
 
 /// A gist cut at a character boundary within 400 bytes, with the ref to get the rest.
 pub fn cut_gist(text: &str, r#ref: &str) -> String {
-    if text.len() <= GIST_MAX {
+    cut_to(text, r#ref, GIST_MAX)
+}
+
+/// A text cut at a character boundary within `max` bytes, with the ref to get the rest.
+pub fn cut_to(text: &str, r#ref: &str, max: usize) -> String {
+    if text.len() <= max {
         return text.to_string();
     }
-    let mut end = GIST_MAX;
+    let mut end = max;
     while !text.is_char_boundary(end) {
         end -= 1;
     }

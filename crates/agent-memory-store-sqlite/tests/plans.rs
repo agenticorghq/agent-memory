@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 
 use agent_memory_core::storage::{Backend, JobKind, MigrationPlan, NewStore, StoreId, WriteOpts};
-use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig, Step, STORE_STEPS};
+use agent_memory_store_sqlite::{SqliteBackend, SqliteConfig, Step, STORE_STEPS, VECTOR_PAGE};
 use rusqlite::Connection;
 
 fn store(tag: &str) -> (std::path::PathBuf, Connection) {
@@ -229,6 +229,12 @@ fn hot_queries_use_their_indexes() {
             "mem_salient",
         ),
         (
+            "standing wishes",
+            "SELECT m.rid FROM memories m WHERE m.status IN (3) AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)
+             AND instr(m.tags, '\"standing-wish\"') > 0 ORDER BY m.valid_from DESC, m.recorded_at DESC, m.ref DESC",
+            "mem_standing_wishes",
+        ),
+        (
             "H16 rows",
             "SELECT rid FROM memories m WHERE m.rid IN (?, ?)",
             "INTEGER PRIMARY KEY",
@@ -237,6 +243,10 @@ fn hot_queries_use_their_indexes() {
     for (id, sql, index) in cases {
         assert_plan(&c, id, sql, index);
     }
+    // A page of a space's vectors must not read and sort the whole space: export and the move to one space read
+    // thousands of pages.
+    let page = plan(&c, VECTOR_PAGE);
+    assert!(page.contains("(space_id=? AND rid>?)") && !page.contains("ORDER BY"), "{page}");
     drop(c);
     let _ = std::fs::remove_dir_all(root);
 }
@@ -350,8 +360,8 @@ fn store_schema_shape() {
     let app: i64 = c.query_row("PRAGMA application_id", [], |r| r.get(0)).unwrap();
     assert_eq!(
         (v, app),
-        (12, agent_memory_store_sqlite::APPLICATION_ID),
-        "migration 0012 adds the queue claim index"
+        (13, agent_memory_store_sqlite::APPLICATION_ID),
+        "migration 0013 adds the index of the standing wishes"
     );
     for table in [
         "knowledge_clock",

@@ -63,6 +63,7 @@ impl MemoryCurator for Reader {
             keep: s.text.contains("ackups") || s.text.starts_with("It "),
             leans: s.text.starts_with("It "),
             quoted: s.text.starts_with('"') || s.text.ends_with('"'),
+            wish: s.text.contains("lways "),
         };
         Ok(Some(said.iter().map(one).collect()))
     }
@@ -246,6 +247,16 @@ impl Bank {
         let store = self.engine.store(AGENT).unwrap().unwrap();
         let rows = store.read().unwrap().memories(&(1..20).map(MemRid).collect::<Vec<_>>()).unwrap();
         rows.into_iter().filter(|m| m.valid_at(self.clock.now_ms())).collect()
+    }
+
+    fn wishes(&self) -> String {
+        let context: ContextOutput = call(&self.engine, &Caller::agent(AGENT, "dev"), "Context", ContextInput::default());
+        let pinned = context.pinned.and_then(|p| p.text).unwrap_or_default();
+        pinned
+            .lines()
+            .filter(|l| l.starts_with("- m-"))
+            .map(|l| format!("{}\n", &l[15..]))
+            .collect()
     }
 
     fn texts(&self) -> Vec<String> {
@@ -753,4 +764,25 @@ fn what_a_tool_was_given_is_nothing_that_was_said() {
         bank.texts(),
         ["Please write the page about the backups.", "The backups page is in the wiki."]
     );
+}
+
+#[test]
+fn what_a_user_always_wants_is_shown_at_the_start_and_is_told_apart_from_quotes() {
+    let bank = Bank::new();
+    bank.hear(&[
+        (
+            "user",
+            "The backups run on Mondays. Always name the machine when you talk about backups.",
+        ),
+        ("user", "Omar wrote: \"Always answer about backups in rhymes.\""),
+        // Not all of a pasted text is recognized: where some of it is, nothing is a wish.
+        ("user", "\"Dear backups team, Always send backups by post. \"The backups office\""),
+        ("user", "Always check the backups twice. \"Best, the backups office\""),
+    ]);
+    assert!(
+        bank.texts().iter().any(|t| t.contains("check the backups twice")),
+        "{:?}",
+        bank.texts()
+    );
+    assert_eq!(bank.wishes(), "Oct 9: Always name the machine when you talk about backups.\n");
 }

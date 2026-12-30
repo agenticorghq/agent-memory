@@ -55,6 +55,7 @@ use std::sync::{Arc, RwLock};
 
 use agent_memory_core::storage::*;
 
+pub use export::VECTOR_PAGE;
 pub use migrate::{latest as latest_version, Step, REGISTRY as REGISTRY_STEPS, STORE as STORE_STEPS};
 pub use readers::ReaderBudget;
 pub use registry::SqliteRegistry;

@@ -28,6 +28,7 @@ impl MemoryCurator for Reader {
             keep: s.text.contains("prefer") || s.text.starts_with("It "),
             leans: s.text.starts_with("It "),
             quoted: false,
+            wish: false,
         };
         Ok(Some(said.iter().map(one).collect()))
     }

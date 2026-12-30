@@ -12,7 +12,7 @@
 //! The Hamming scan uses the hardware popcount picked at run time ([`popcount`], the core's one
 //! documented `unsafe` module).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, RwLock};
 
 use crate::error::ApiError;
@@ -20,6 +20,8 @@ use crate::model::enums::{Status, Tier};
 use crate::model::vectors::{centred_code, flags_bounded, flags_status, flags_tier};
 use crate::pipeline::encode::Added;
 use crate::storage::*;
+
+mod keys;
 
 #[allow(unsafe_code)]
 pub mod popcount;
@@ -284,7 +286,10 @@ fn rerank_sorted(
     Ok(out)
 }
 
-type Slot = Arc<RwLock<Option<CodeIndex>>>;
+/// A space's index once a search has read it. Until then the last [`KEPT`] codes that were added, since that search may
+/// have a snapshot from before them.
+type Slot = Arc<RwLock<(Option<CodeIndex>, VecDeque<CodeRow>)>>;
+const KEPT: usize = 1_024;
 
 /// A vector search: the space (its name, `EmbeddingSpaceSpec::space_name`), the unit query
 /// vector, how many results, the read's filter, and whether cold entries count (only the novelty of a new memory does without).
@@ -342,15 +347,17 @@ impl Codes {
         map.entry((agent.clone(), space.to_string())).or_default().clone()
     }
 
-    /// Vectors a pipeline commit added: appended when the index is built (else it reads them on
-    /// its build).
+    /// Vectors a pipeline commit added: appended to the index, now or when it is read.
     pub fn added(&self, agent: &AgentId, rows: &[Added]) {
         for r in rows {
             let slot = self.slot(agent, &r.space);
-            let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
-            if let Some(ix) = g.as_mut() {
+            let (index, last) = &mut *slot.write().unwrap_or_else(|e| e.into_inner());
+            if let Some(ix) = index {
                 ix.upsert(&r.row);
+                continue;
             }
+            last.truncate(KEPT - 1);
+            last.push_front(r.row.clone());
         }
     }
 
@@ -422,12 +429,18 @@ impl Codes {
     ) -> Result<Vec<(MemRid, f32)>, ApiError> {
         let slot = self.slot(agent, &space.name);
         {
-            let mut g = slot.write().unwrap_or_else(|e| e.into_inner());
-            match g.as_mut() {
+            let (index, last) = &mut *slot.write().unwrap_or_else(|e| e.into_inner());
+            match index {
                 None => {
                     // Mark loaded before scanning so concurrent writes record flag invalidations.
                     self.mark_loaded(agent);
-                    *g = Some(CodeIndex::load(space, txn)?);
+                    let mut ix = CodeIndex::load(space, txn)?;
+                    for row in last.drain(..) {
+                        if ix.find(row.rid).is_err() {
+                            ix.upsert(&row);
+                        }
+                    }
+                    *index = Some(ix);
                 }
                 Some(ix) if !pending.is_empty() => {
                     for (_, row) in txn.codes_of(space.id, pending)? {
@@ -440,7 +453,7 @@ impl Codes {
         let admit = flag_admission(q.filter, q.deep);
         let nearest = |admit: &dyn Fn(u8) -> bool| -> Vec<VecRid> {
             let g = slot.read().unwrap_or_else(|e| e.into_inner());
-            let ix = g.as_ref().expect("code index initialized before search");
+            let ix = g.0.as_ref().expect("code index initialized before search");
             ix.shortlist(q.vector, q.candidates(), admit)
                 .into_iter()
                 .map(|(_, rid)| rid)
@@ -459,48 +472,6 @@ impl Codes {
             found.truncate(q.k);
         }
         Ok(found)
-    }
-}
-
-/// A memory that [`Codes::search_keys`] found.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct KeyHit {
-    pub memory: MemRid,
-    /// The higher of its two cosines.
-    pub cosine: f32,
-    /// The aside key is closer to the query than the memory's own text.
-    pub by_aside: bool,
-}
-
-impl Codes {
-    /// [`Codes::search`] over a space and its aside space (`<space>#aside`, recall §3.1): a memory
-    /// scores the higher of its two cosines; the `k` best memories. `Ok(None)` when neither space
-    /// exists.
-    pub fn search_keys(&self, agent: &AgentId, txn: &dyn ReadTxn, q: &VectorQuery<'_>) -> Result<Option<Vec<KeyHit>>, ApiError> {
-        let name = format!("{}{}", q.space, crate::model::vectors::ASIDE_SUFFIX);
-        let spaces = txn.spaces()?;
-        let main = spaces.iter().find(|s| s.name == q.space);
-        let aside = spaces.iter().find(|s| s.name == name);
-        if main.is_none() && aside.is_none() {
-            return Ok(None);
-        }
-        // Both indexes take the same changed memories: a status change reaches the aside codes too.
-        let pending = self.drain(agent, txn)?;
-        let mut best: HashMap<MemRid, KeyHit> = HashMap::new();
-        for (space, by_aside) in [(main, false), (aside, true)] {
-            let Some(space) = space else { continue };
-            for (memory, cosine) in self.search_with(agent, txn, space, q, &pending)? {
-                let hit = KeyHit { memory, cosine, by_aside };
-                let e = best.entry(memory).or_insert(hit);
-                if cosine > e.cosine {
-                    *e = hit;
-                }
-            }
-        }
-        let mut out: Vec<KeyHit> = best.into_values().collect();
-        out.sort_by(|a, b| b.cosine.total_cmp(&a.cosine).then(a.memory.cmp(&b.memory)));
-        out.truncate(q.k);
-        Ok(Some(out))
     }
 }
 

@@ -25,3 +25,7 @@ agent-memory-server = { workspace = true, features = ["embed"] }
 # for the embedding cache and its opaque tags. Both are already in the core's closure; no new crate.
 prost.workspace = true
 blake3.workspace = true
+
+[dev-dependencies]
+# A fault in a store file (tests/one_space.rs); already in the closure of the SQLite store.
+rusqlite.workspace = true

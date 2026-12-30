@@ -297,6 +297,24 @@ fn snapshot_serves_the_table_exactly() {
     s.secure_cleanup().unwrap();
     assert!(!file.exists(), "secure cleanup removes the snapshot");
     check(&s, id, "after secure cleanup");
+
+    // The first step of a space that goes takes its file, and what the store noted about it: so the next ones log
+    // nothing. A close before the last step writes no new file.
+    s.close().unwrap();
+    add(&s, &ids, &sp, id, n + 70, 3);
+    assert!(file.exists());
+    let c = rusqlite::Connection::open(&db).unwrap();
+    for (max, gone) in [(10, false), (1_000_000, true)] {
+        let mut w = s.write(WriteOpts::default()).unwrap();
+        assert_eq!(w.drop_space(id, max).unwrap(), gone);
+        w.commit().unwrap();
+        s.close().unwrap();
+        let noted = "SELECT (SELECT count(*) FROM memory_codes_log)
+                          + (SELECT count(*) FROM store_meta WHERE key LIKE 'codes_snapshot:%')";
+        assert_eq!(c.query_row(noted, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        assert!(!file.exists());
+    }
+    assert!(s.read().unwrap().spaces().unwrap().is_empty() && s.read().unwrap().codes(id).unwrap().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

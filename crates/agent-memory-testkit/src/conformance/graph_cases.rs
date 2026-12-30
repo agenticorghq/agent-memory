@@ -362,6 +362,35 @@ pub(super) fn vectors_and_codes(kind: BackendKind) -> Result<(), String> {
         s(r.codes(id))?.len() == 2 && s(r.vectors(id, &vr[..1]))?.is_empty() && vr2[0] != vr[0],
         "a new vector replaces the old"
     );
+    drop(r);
+    // A space goes in steps: out of use at once, then its vectors, then its row. The memories and other spaces stay.
+    let mut w = s(f.store.write(WriteOpts::default()))?;
+    let name = "other".to_string();
+    let other = s(w.put_space(&EmbeddingSpace { name, ..sp.clone() }))?;
+    s(w.put_vectors(other, &writes))?;
+    let undo = s(w.savepoint())?;
+    ensure!(s(w.drop_space(id, 9))? && s(w.spaces())?.len() == 1, "gone in one step");
+    s(w.rollback_to(undo))?;
+    ensure!(
+        s(w.spaces())?.iter().all(|x| x.state == SpaceState::Active) && s(w.codes(id))?.len() == 2,
+        "a rollback brings the space back"
+    );
+    let mut left = vec![];
+    for max in [0, 1] {
+        ensure!(!s(w.drop_space(id, max))?, "vectors are left");
+        let state = s(w.spaces())?.into_iter().find(|x| x.id == id).map(|x| x.state);
+        left.push((state, s(w.codes(id))?.len()));
+    }
+    let retiring = Some(SpaceState::Retiring);
+    ensure!(left == [(retiring, 2), (retiring, 1)], "steps {left:?}");
+    ensure!(s(w.drop_space(id, 1))? && s(w.codes(id))?.is_empty(), "the last step");
+    s(w.commit())?;
+    let r = s(f.store.read())?;
+    let spaces: Vec<SpaceId> = s(r.spaces())?.iter().map(|x| x.id).collect();
+    ensure!(
+        spaces == [other] && s(r.codes(other))?.len() == 2 && s(r.memories(&rids))?.len() == 2,
+        "what stays: {spaces:?}"
+    );
     Ok(())
 }
 

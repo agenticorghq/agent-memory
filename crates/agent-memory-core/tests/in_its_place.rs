@@ -54,6 +54,7 @@ impl MemoryCurator for Keeper {
             keep: !s.text.starts_with("Thank"),
             leans: false,
             quoted: false,
+            wish: false,
         };
         Ok(Some(said.iter().map(one).collect()))
     }

@@ -9,6 +9,11 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use crate::read::Reads;
 use crate::rows::{err, ints, marks};
 
+/// The next vectors of a space, by row id. The primary key of their codes finds them: every vector has a code, and
+/// `memory_vectors` has no index by space and row id, so a page of it alone reads and sorts the whole space.
+pub const VECTOR_PAGE: &str = "SELECT v.rid, v.memory_rid, v.vec FROM memory_codes c CROSS JOIN memory_vectors v ON v.rid = c.rid
+     WHERE c.space_id = ? AND c.rid > ? ORDER BY c.rid LIMIT ?";
+
 /// `signals.channel` numbers back to words (the inverse of `rows::channel`).
 fn channel_word(i: i64) -> Option<&'static str> {
     [
@@ -162,10 +167,7 @@ impl Reads<'_> {
     }
 
     pub fn vector_rows(&self, space: SpaceId, after: VecRid, limit: u32) -> Result<Vec<VectorRow>, StoreError> {
-        let mut st = self
-            .0
-            .prepare_cached("SELECT rid, memory_rid, vec FROM memory_vectors WHERE space_id = ? AND rid > ? ORDER BY rid LIMIT ?")
-            .map_err(|e| err("vector_rows", e))?;
+        let mut st = self.0.prepare_cached(VECTOR_PAGE).map_err(|e| err("vector_rows", e))?;
         let rows = st
             .query_map(params![space, after.0 as i64, i64::from(limit)], |r| {
                 Ok(VectorRow {

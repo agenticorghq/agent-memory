@@ -3,6 +3,7 @@
 //! order and paging. Tags and the exact-term text match run in the core's functions on the rows
 //! SQL selects, so both backends answer alike.
 
+use agent_memory_core::model::memory::WISH_TAG;
 use agent_memory_core::model::query::{group_counts, text_matches, Standing};
 use agent_memory_core::storage::*;
 use rusqlite::types::Value;
@@ -148,6 +149,10 @@ fn where_sql(q: &MemoryQuery) -> (String, Vec<Value>) {
     if let Some(id) = &q.session {
         sql.push_str(" AND m.session_rid = (SELECT rid FROM sessions WHERE id = ?)");
         args.push(Value::Text(id.clone()));
+    }
+    if q.tags.iter().any(|t| t == WISH_TAG) {
+        // In the words of the index `mem_standing_wishes`, or SQLite does not use it.
+        sql.push_str(&format!(" AND instr(m.tags, '\"{WISH_TAG}\"') > 0"));
     }
     if let Some(s) = q.source {
         sql.push_str(" AND m.source_rid = ?");
