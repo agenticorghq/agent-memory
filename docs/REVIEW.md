@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 84 (2026-12-30): what the user wants in every conversation
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-175 | **`context` lists the standing wishes of the user, newest first, within 300 tokens, and the primer tells the agent to follow them.** ("Always answer in Spanish".) They are ordinary memories with the tag `standing-wish`, which learning sets with a read-out on the reading that it does anyway, and which an agent can give itself. **This relaxes the rule that nothing in the fenced text is followed:** this one section is, but never against the admin's rules, and nothing of trust `external` gets into it. The newest holds, since learning often misses that one wish ends another, and so a wish that is told again gets the new day instead of being merged into the old memory. After a year of other facts real agents follow 90 of 92 wishes instead of 67, for a third fewer tokens; in a small memory nothing changes. On conversations that were scored once 57 of 60 wishes are listed, and 8 of 90 other sentences by mistake ([numbers](plans/v2.2-standing-wishes.md)) |
+
+Rejected: a new kind of memory, since AMP v1 is frozen and every filter by kind would have to know it. A search for wishes at the start, since it needs a model and brings what is merely close. And the wishes at the end of each recall, which would be paid for again and again.
+
 ## Round 83 (2026-12-30): what wasn't used for months is still known
 
 | Id | Decision |

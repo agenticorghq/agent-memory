@@ -290,7 +290,7 @@ fn one_person_is_not_served_by_the_wishes_of_another() {
                 bound_user: user.map(|u| format!("person:{u}")),
                 ..Default::default()
             };
-            let caller = Caller::agent(AGENT, &format!("dev_{}", user.unwrap_or("nobody")));
+            let caller = Caller::agent(AGENT, format!("dev_{}", user.unwrap_or("nobody")));
             bank.call::<_, ContextOutput>(&caller, "Context", input)
                 .pinned
                 .unwrap()
