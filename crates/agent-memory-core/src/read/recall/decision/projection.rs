@@ -118,6 +118,14 @@ impl Choice {
         }
     }
 
+    /// Whether the verifier read the candidates and none is an answer.
+    pub(super) fn none_answers(&self) -> bool {
+        matches!(
+            self.decision,
+            Decision::Abstain(AbstainReason::VerifierAbstain) | Decision::Context(_)
+        )
+    }
+
     /// Whether this choice leaves the full ranked candidate list unfiltered (`Decision::Answerable`).
     pub(in crate::read::recall) fn is_unfiltered(&self) -> bool {
         matches!(self.decision, Decision::Answerable)

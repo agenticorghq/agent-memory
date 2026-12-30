@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 89 (2026-12-30): a memory is judged alone first
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-181 | **The answer check reads each memory alone. If nothing answers, it reads those of the assistant's words once more with the request and the sentence before them, but only where the question is closer to both together than to the memory alone.** (Changes AM-ADR-161, which always read them along.) A long request hid the answer of 3 of 43 notes, and an unrelated one made the check less strict: 240 instead of 139 of 555 questions that memory can't answer got an answer. Now it is 173, with 397 instead of 401 of 462 known answers, and 39 instead of 38 of 48 of an agent's own fixes are found. Three limits set before the measurements are missed, and the version was chosen after seeing them ([all numbers](plans/v2.2-questions-about-the-past.md#when-the-surroundings-hide-the-answer)) |
+
+Rejected: always alone (21 of 48 fixes), and a second reading of all memories with what was before them (246 of the 555). One reading only, of whichever text is closer, finds 2 of the 43 long notes less and is not better elsewhere.
+
 ## Round 88 (2026-12-30): what is left of a list, and what is told again
 
 | Id | Decision |

@@ -161,10 +161,10 @@ pub(crate) fn gather(
                 max_candidates: fetch_k.saturating_mul(CODE_CANDIDATES),
             };
             if let Some(hits) = engine.codes.search_keys(agent, txn.as_ref(), &vq)? {
-                for (rank, (rid, cosine)) in hits.into_iter().enumerate() {
-                    if cosine >= MIN_VECTOR_COSINE {
-                        let rrf = WEIGHT_VECTOR / (RRF_K + rank as f64 + 1.0) + 0.05 * f64::from(cosine);
-                        *scores.entry(rid).or_insert(0.0) += rrf;
+                for (rank, hit) in hits.into_iter().enumerate() {
+                    if hit.cosine >= MIN_VECTOR_COSINE {
+                        let rrf = WEIGHT_VECTOR / (RRF_K + rank as f64 + 1.0) + 0.05 * f64::from(hit.cosine);
+                        *scores.entry(hit.memory).or_insert(0.0) += rrf;
                     }
                 }
             }

@@ -12,6 +12,7 @@ use super::{AbstainReason, Proof};
 
 mod again;
 mod asked;
+mod events;
 mod fallback;
 mod partial;
 mod places;
@@ -32,6 +33,7 @@ use crate::read::{
 use crate::storage::*;
 use crate::text::fts;
 use asked::Reads;
+use events::compare;
 use fallback::{label_match, offline_fallback, semantic_label};
 pub(super) use places::candidates;
 pub(in crate::read::recall) use wording::Clock;
@@ -197,23 +199,46 @@ pub(super) fn run(
         return Choice::unchecked(fallback(operator));
     };
 
-    match neural_verify(
-        plan,
-        clock,
-        scoped,
-        snippets,
-        &reads,
-        speakers,
-        v,
-        second_stage,
-        v_hits,
-        verifier_top,
-        second_stage_budget_ms,
-        deadline,
-        degraded,
-        operator,
-        proof,
-    ) {
+    let mut judge = |in_place: bool| {
+        neural_verify(
+            plan,
+            clock,
+            scoped,
+            in_place,
+            snippets,
+            &reads,
+            speakers,
+            v,
+            second_stage,
+            v_hits,
+            verifier_top,
+            second_stage_budget_ms,
+            deadline,
+            degraded,
+            operator,
+            proof,
+        )
+    };
+    match judge(false) {
+        // What was said before a memory can make it an answer, but it can also hide one, and makes the verifier less strict if it
+        // has nothing to do with it. So that is read only when nothing answers alone.
+        Ok(alone) if alone.none_answers() => {
+            let choice = match judge(true) {
+                Ok(placed) if placed.decision.abstain_reason().is_none() => placed,
+                Ok(_) => {
+                    if matches!(alone.decision, Decision::Context(_)) {
+                        proof.review.result = ReviewResult::Context;
+                    }
+                    alone
+                }
+                Err(why) => {
+                    degraded.push(why.replace("verifier", "second_stage"));
+                    alone
+                }
+            };
+            degraded.dedup();
+            choice
+        }
         Ok(choice) => choice,
         Err(why) => {
             degraded.push(why.to_string());
@@ -235,48 +260,13 @@ fn grounds(score: &VerifierScores) -> bool {
     score.support >= SUPPORT_FLOOR && score.support >= score.context_only
 }
 
-/// The two dated events that together answer a comparison such as "How many days passed between A
-/// and B?", the earlier one first. Each pair of events goes to the verifier as one text.
-fn compare<'m>(
-    query: &str,
-    clock: Clock,
-    scoped: &Scoped<'_>,
-    candidates: &[&'m Memory],
-    verifier: &dyn Verifier,
-    max_wait: Duration,
-) -> Result<Option<(&'m Memory, &'m Memory)>, &'static str> {
-    let events: Vec<&Memory> = candidates.iter().copied().filter(|m| m.kind() == Kind::Event).take(4).collect();
-    let mut both: Vec<(&Memory, &Memory)> = Vec::new();
-    for (i, &a) in events.iter().enumerate() {
-        both.extend(
-            events[i + 1..]
-                .iter()
-                .map(|&b| if a.valid_from <= b.valid_from { (a, b) } else { (b, a) }),
-        );
-    }
-    both.truncate(4);
-    if both.is_empty() {
-        return Ok(None);
-    }
-    let texts: Vec<String> = both
-        .iter()
-        .map(|(a, b)| format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)))
-        .collect();
-    let pairs: Vec<(&str, &str)> = texts.iter().map(|text| (query, text.as_str())).collect();
-    let scores = ask(verifier, &pairs, max_wait)?;
-    Ok(both
-        .into_iter()
-        .zip(&scores)
-        .filter(|(_, sc)| grounds(sc))
-        .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
-        .map(|(pair, _)| pair))
-}
-
+/// Judges the memories, each alone, and the messages. Or, `in_place`, those of `scoped.in_place` with what was said before them.
 #[allow(clippy::too_many_arguments)]
 fn neural_verify(
     plan: Plan<'_>,
     clock: Clock,
     scoped: &Scoped<'_>,
+    in_place: bool,
     snippets: &[Snippet],
     reads: &[Reads],
     speakers: &Speakers,
@@ -293,19 +283,23 @@ fn neural_verify(
     let wait = max_wait(deadline);
     let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
-    let mem_cands = candidates(&scoped.eligible, v_hits, verifier_top);
+    let mut mem_cands = candidates(&scoped.eligible, v_hits, verifier_top);
+    mem_cands.retain(|m| !in_place || scoped.in_place.contains(&m.rid));
     let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
         .zip(reads)
         .enumerate()
         .map(|(i, (s, reads))| (i, s, *reads))
-        .filter(|&(i, _, reads)| reads != Reads::NOTHING && speakers.reviewable.get(i).copied().unwrap_or(true))
+        .filter(|&(i, _, reads)| !in_place && reads != Reads::NOTHING && speakers.reviewable.get(i).copied().unwrap_or(true))
         .take(4)
         .collect();
     let snip_cands: Vec<(usize, &Snippet)> = messages.iter().map(|&(i, s, _)| (i, s)).collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
         return found(Decision::Abstain(AbstainReason::NoCandidates));
+    }
+    if in_place && !has_budget(second_stage_budget_ms, deadline) {
+        return Err("verifier_late");
     }
 
     // Multi-hop bridge pairs sharing a graph bridge node (direct + bridged concatenated into one
@@ -328,7 +322,7 @@ fn neural_verify(
 
     let mut formatted: Vec<String> = Vec::with_capacity(mem_cands.len() + snip_cands.len() + hop_pairs.len());
     for m in &mem_cands {
-        formatted.push(format_memory(m, clock, scoped));
+        formatted.push(format_memory(m, clock, scoped, in_place));
     }
     for &(_, s, reads) in &messages {
         let text = match reads {
@@ -338,11 +332,15 @@ fn neural_verify(
         formatted.push(Clock { at: s.hit.at, ..clock }.held(text));
     }
     for &(a, b) in &hop_pairs {
-        formatted.push(format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)));
+        formatted.push(format!(
+            "{} {}",
+            format_memory(a, clock, scoped, in_place),
+            format_memory(b, clock, scoped, in_place)
+        ));
     }
 
     let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (asked.as_str(), text.as_str())).collect();
-    proof.review.considered = pairs.len();
+    proof.review.considered += pairs.len();
     // The batch rarely fills every thread, so what a marked query asks for is read along with it.
     let settles = plan.open && verifier.reads_intent();
     if settles {
@@ -353,7 +351,7 @@ fn neural_verify(
         Some(s) => QueryIntent::from_scores(&s, true),
         None => plan.intent,
     };
-    proof.review.scored = scores.len();
+    proof.review.scored += scores.len();
     if settles && intent == Intent::Label {
         if let Some(choice) = label_match(plan.query, scoped, snippets, reads, operator) {
             return Ok(choice);
@@ -361,7 +359,7 @@ fn neural_verify(
     }
     let best_cmp = match intent {
         // Too late for the pairs: what each event says on its own still counts.
-        Intent::Comparison => compare(&asked, clock, scoped, &mem_cands, verifier, wait).unwrap_or(None),
+        Intent::Comparison => compare(&asked, clock, scoped, in_place, &mem_cands, verifier, wait).unwrap_or(None),
         _ => None,
     };
     // Who turned on the second-stage adapter below gets that one instead.

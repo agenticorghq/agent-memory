@@ -1,5 +1,6 @@
 //! Query embedding and exact rescoring for the vector branch.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -226,8 +227,8 @@ pub(super) fn embedded(b: &VectorBranch, until: Instant) -> Embedded {
     }
 }
 
-/// A vector hit: the memory and its cosine.
-type VectorHit = (MemRid, f64);
+/// The memories that the vectors found, each with its cosine, and those of them whose aside key was the closer one.
+type VectorHits = (Vec<(MemRid, f64)>, HashSet<MemRid>);
 
 /// The vector generator over the query vector: up to `sizes.1` memory rids by exact cosine, from
 /// the code candidates of a `sizes.0`-deep search (the generator size; round 47).
@@ -238,7 +239,7 @@ pub(super) fn vector_search(
     space: &str,
     v: &[f32],
     sizes: (usize, usize),
-) -> Result<Result<Vec<VectorHit>, &'static str>, ApiError> {
+) -> Result<Result<VectorHits, &'static str>, ApiError> {
     let agent = ctx.agent()?.clone();
     let q = VectorQuery {
         space,
@@ -251,7 +252,10 @@ pub(super) fn vector_search(
         max_candidates: sizes.0.saturating_mul(crate::runtime::codes::CODE_CANDIDATES),
     };
     Ok(match ctx.engine.codes.search_keys(&agent, txn, &q)? {
-        Some(hits) => Ok(hits.into_iter().map(|h| (h.0, f64::from(h.1))).collect()),
+        Some(hits) => Ok((
+            hits.iter().map(|h| (h.memory, f64::from(h.cosine))).collect(),
+            hits.iter().filter(|h| h.by_aside).map(|h| h.memory).collect(),
+        )),
         None => Err("vector_unavailable"),
     })
 }

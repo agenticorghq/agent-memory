@@ -26,6 +26,8 @@ pub(super) struct Scoped<'a> {
     pub said_by: SaidBy,
     /// What stood before the assistant's own words, for the memories that the verifier reads.
     pub settings: HashMap<MemRid, Setting>,
+    /// Those that the query is closer to together with what was said before them than alone.
+    pub in_place: HashSet<MemRid>,
 }
 
 fn query_names_subject(query: &str, subject: &str) -> bool {
@@ -239,5 +241,6 @@ pub(super) fn resolve<'a>(
         partial_updates,
         said_by: SaidBy::of(txn, &mentions)?,
         settings: HashMap::new(),
+        in_place: HashSet::new(),
     }))
 }

@@ -43,9 +43,11 @@ impl Clock {
     }
 }
 
-pub(super) fn format_memory(m: &Memory, clock: Clock, scoped: &Scoped<'_>) -> String {
+/// A memory with who said it and, for an event, when it was. `in_place` puts what stood before it in front.
+pub(super) fn format_memory(m: &Memory, clock: Clock, scoped: &Scoped<'_>, in_place: bool) -> String {
     let mut text = spoken(scoped.said_by.name(m.rid), &m.text);
-    if let Some(around) = scoped.settings.get(&m.rid).and_then(|s| s.around(&text)) {
+    let setting = scoped.settings.get(&m.rid).filter(|_| in_place);
+    if let Some(around) = setting.and_then(|s| s.around(&text)) {
         text = around;
     }
     if m.kind() != Kind::Event {
