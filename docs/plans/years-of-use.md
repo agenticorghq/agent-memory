@@ -69,6 +69,9 @@ The tables under [Result](#result) and [All numbers](#all-numbers) are older: an
 - **Answers from many facts cost most.** To name everybody with the same city or day off takes 4.5 recalls and 12,300 tokens after one year, and 5.7 and 14,500 after three. To name all that something has been, in order, takes 9.7 and 20,900,
   and after three years **20.4 and 35,600**.
 
+**Did an agent answer from what it had read for an earlier question?** All questions are about one memory, and in [another test](../../crates/agent-memory-testkit/external-results/right-answers/README.md#where-real-agents-lose-points-on-beam) that made changes look better than they were. Here it didn't: each question had its own recall, and for each right answer the right value stood in what the recalls of that very question
+returned (305 and 385 with the agent, 286 and 345 with the small model, after one year and three, with what the assistant had said counted in).
+
 ### The old and the right value together
 
 After three years both came back for 127 of the 400 known questions. "Both named" is the case where the answer names the old and the right value and leaves open which one holds.

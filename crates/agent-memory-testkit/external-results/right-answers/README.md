@@ -9,7 +9,8 @@ after a language model has read what memory returned. This page measures that fo
   (the two numbers are two graders). On ten of the 20 chats the same reader also got the whole chat: 73 and 72, against 71 and 69 with memory. On Memora 59 and 57 (the best measured there: 50, with an older reader).
 - **What an agent gets that asks for nothing in particular is not:** 77 and 77 % on LongMemEval, 58 and 56 on BEAM, 46 and 46 on Memora. A large recall gives 11 to 14 points more on each of the three tests. The answers are in memory, but not in the 1,000 tokens that come back.
 - **[Since then](#since-then-the-day-in-the-text-and-a-second-recall) an agent is told when to ask once more, and gets most of that:** 88 and 89 % on LongMemEval, 75 and 73 on the chats 1 to 10 of BEAM (a large recall: 73 and 73 there), 58 and 61 on Memora, for less text than a large recall. The default is as long and as fast as before.
-- **[With the real tool](#with-the-real-tool-does-an-agent-ask-again-on-its-own) agents ask again by themselves, and the new description of it halves what they pay:** 4,600 instead of 9,700 tokens for a question on half of BEAM and 16,300 instead of 37,500 on half of Memora, with as many right answers (78 and 77, from 78 and 78, and 80 and 80, from 78 and 79).
+- **[With the real tool](#with-the-real-tool-does-an-agent-ask-again-on-its-own) agents ask again by themselves, and with the new description they pay 30 to 40 % less** for as many right answers: on questions that weren't used to choose the words 4,500 instead of 6,300 tokens on BEAM and 13,100 instead of 21,400 on Memora. This page said "less than half" at first, from the questions with which the words were chosen.
+- **[Where BEAM loses its points](#where-real-agents-lose-points-on-beam):** real agents get 73 of 100. At most about 8 of the 27 that are missing are memory's. About half are errors or arbitrary choices of the test, and three ideas for the rest gave no gain that can be told from chance.
 - **Corrected on 30 December:** this page said that a memory doesn't say when it was told, and gave 71 and 70 % for the default on LongMemEval. That holds for facts, preferences and lessons. But the messages of LongMemEval are saved as events, and the text of a recall always had the day of an event in front. Our script had left it out. Now every memory has it.
 - **On BEAM four makers publish more than we get** (73 to 92), with other readers and graders. Nobody has measured all of us in one setup, so an order of the best can't be given.
 - What comes next is [ranked below](#what-is-left-in-the-order-in-which-a-long-lived-agent-would-notice-it).
@@ -75,7 +76,7 @@ with 12 or 13 questions each: half of the questions of the table above, 100 of B
 | Start small. If that is not enough, or to count or list, 60 and 3,000 | 78.1, 75.8 | 4,884 | 74.0, 74.9 | 14,809 |
 | **Final: start small. If that is not enough, or to list, 60 and 3,000. Only to count or add up 100 and 6,000** | **77.9, 77.2** | **4,612** | **80.3, 80.0** | **16,250** |
 
-- **The final words give as many right answers as before for less than half of the tokens.** The differences to `main` are 0.1 and -1.2 points on BEAM (-5.6 to 4.2) and 2.1 and 1.0 on Memora (-5.8 to 8.7), so a loss of about 6 points can't be excluded on either. The tokens are the mean, and a few questions with many calls weigh much. The median goes from 5,288 to 3,627 on BEAM and from 29,303 to 10,947 on Memora.
+- **The final words give as many right answers as before for fewer tokens.** Less than half in this table, but these are the questions with which the words were chosen: [on others it is 30 to 40 % less](#the-same-on-new-questions-one-for-each-agent-and-chat). The differences to `main` are 0.1 and -1.2 points on BEAM (-5.6 to 4.2) and 2.1 and 1.0 on Memora (-5.8 to 8.7), so a loss of about 6 points can't be excluded on either. The tokens are the mean, and a few questions with many calls weigh much. The median goes from 5,288 to 3,627 on BEAM and from 29,303 to 10,947 on Memora.
 - **A small second recall for everything is the cheapest, but seems to lose sums.** On the 25 Memora questions that need one it gets 81 of 100 points, and the other three wordings 93 to 96. That is three or four questions and may be chance, but it is the reason why counting keeps its 6,000 tokens.
 - **Nearly every question of these tests pays for a second recall.** With the final words agents asked for more than 50 memories for 98 of 100 questions on BEAM and all 75 on Memora, for 36 and 51 of them at once, without the small recall that says whether memory answers (`main`: 93 and 75, at once 85 and 75). So a real agent doesn't judge as well as our readers when it needs more. An agent that mostly needs single
   facts should pay less, but we didn't measure that.
@@ -90,7 +91,23 @@ own, so differences of a few points say nothing. The grades are in [`real-tool-u
 
 All grades, calls and tokens are in [`real-tool.tsv`](real-tool.tsv). The columns are `main`, `first` (the first words of this change), `small`, `3000` and `final`. `live.py` next to the script starts the servers, passes the calls on and counts them, and [these are the instructions](../../../../tools/public-tests/answers/reader-live.md) of the agents.
 
-The rest of this page is as measured before, at `3342611`.
+### The same on new questions, one for each agent and chat
+
+In the table above up to two questions of the same chat or person went to one agent, on both sides alike. Later we saw that an agent then uses what it read for the first one, and that this can make a change look 6 to 10 points better than it is ([below](#where-real-agents-lose-points-on-beam)). So we asked the 175 questions of chats 1 to 10 and of Memora that this comparison hadn't used,
+with at most one question of a store for each agent. `main` before the change is `627e9dd`, and now is `b8ab6430`:
+
+| | BEAM, right | Tokens (median) | Recalls | Memora, right | Tokens (median) | Recalls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| before | 76.6, 75.1 | 6,341 (4,840) | 2.1 | 72.2, 67.2 | 21,374 (14,014) | 7.2 |
+| now | 77.0, 74.4 | 4,489 (3,258) | 2.0 | 71.1, 69.4 | 13,067 (8,770) | 5.0 |
+| now, of before | | **71 %** (63 to 79) | | | **61 %** (45 to 84) | |
+
+- **As many right answers:** +0.4 and -0.7 on BEAM (from 4.4 lower to 4.5 higher), -1.1 and +2.3 on Memora (from 7.0 lower to 8.1 higher).
+- **It costs 30 to 40 % less, not less than half.** The reuse didn't make the difference: with only the first question of each store the table above still gives 45 and 39 %. The words had been chosen with those questions, and the few very long ones among them weigh much. Over both halves together it is 57 % on BEAM (49 to 66) and 50 % on Memora (41 to 61).
+
+`tasks` now deals at most one question of a chat or person to one reader. The grades and calls are in [`one-question.tsv`](one-question.tsv).
+
+The rest of this page is as measured before, at `3342611`, but for [where BEAM loses its points](#where-real-agents-lose-points-on-beam).
 
 ## Results
 
@@ -276,11 +293,44 @@ GPT-4.1, Claude Haiku 4.5 and Gemini 2.5 Flash as the grader. The mean is ours:
 
 The numbers of memories of the others are the defaults in the test's published code. Ours are the means of both graders.
 
+**What the best BEAM numbers rest on** (read on 30 December): at past.dev (92) the same model reads and grades, and its prompts have guidance drawn from the notes of the test itself. Mastra's 83 is with Claude Opus 5.5 as the reader. supermemory gives 75.3 on 391 questions: it left out nine that it found to be [faulty](https://supermemory.ai/blog/beam-benchmark-bugs.md), and counts the order of events by what is
+named. [One study](https://arxiv.org/abs/2610.24671) gets only 78 to 80 with perfect search and a small reader.
+
+## Where real agents lose points on BEAM
+
+Agents (Claude Sonnet 5.6) with the real tools of `19ca23d`, 240 questions of the chats 1 to 12, two graders: **73.3 of 100** (74.9 and 71.7; 69 to 78). One reader for each chat (Claude Opus) looked up every lost point in the chat, the store and the calls, and a second one agreed on 63 of 79.
+
+| Why the points are missing | of 100 |
+| --- | ---: |
+| The test: the expected answer is wrong by its own chat (6.8), or one of several that are as good (5.7). Our grader was wrong: 0.4 | **12.9** |
+| The agent had it and left it out (4.3) or misread it (1.7) | **6.0** |
+| Memory had it, and it didn't come: as a memory (4.7), or only in the stored conversation (2.9) | **7.6** |
+| Ended by mistake | 0.2 |
+| Never learned or stored | 0 |
+
+- **By kind:** preferences 94, contradictions, instructions and questions that can't be answered 81 to 82, times 78, single facts 75, changed values 73, several sessions 64, the order of events 52, summaries 51. The last two lose most to the test (which five of twenty events?) and to what an agent leaves out.
+- Without the seven questions of our 240 that match published errors of the test it is 75.5.
+- Claude Opus as the agent gets 4.5 more (80 questions). So the reader matters as much as anything that is left in memory.
+- **Much of it is luck:** 39 questions lost points for a memory that didn't come in one run, and 54 in the next, without a change.
+
+**Three ideas, tried in front of the server without a build. None is taken:**
+
+| 100 questions, one for each agent and chat | with it | without |
+| --- | ---: | ---: |
+| Better fitting excerpts, and a tool that opens the message | 73.9 | 78.1 |
+| A timeline of the conversations as a tool | 74.7 | 78.1 |
+| 24 questions about instructions, three runs each: the user's standing wishes at the end of a recall | 84.0 | 79.5 (from 3.0 lower to 12.8 higher) |
+
+- **The first two had looked 6 to 10 points better.** Agents then had several questions about the same chat, and answered from what they had opened for an earlier one, 8 of 100 without any call. A plain second run also showed how far runs differ (73.3 to 78.1). So: one question of a store for each agent, and the plain version twice.
+- **What the third one showed is not about BEAM:** `memory_context`, which an agent reads at the start, held none of the wishes "always ... when I ask about ...". They are saved as notes and only come when they are searched for.
+
+The causes and grades by question, without any text, are in [`beam-causes.tsv`](beam-causes.tsv).
+
 ## How our setup differs
 
 | | Theirs | Ours |
 | --- | --- | --- |
-| Reader | a model called through its interface, one question at a time | a sub-agent of a coding tool, 7 to 25 questions one after another (20 for the whole chat), told to treat each alone. On BEAM and Memora a few of them are about the same chat or person. **For the large recalls on BEAM chats 1 to 14, each reader had 14 questions of one kind.** The others were mixed. The gain over the default is about the same in both parts: 13.5 and 13.3 points there, 14.5 and 14.0 on chats 15 to 20. But the losses with the day on questions that can't be answered are larger there (12.5 and 8.9 points, 4 and 8 on the others). Over all questions it is the other way round: the day brings 1.6 and 2.6 points there, and costs 2.8 and 3.4 on the others. None of it can be told from chance |
+| Reader | a model called through its interface, one question at a time | a sub-agent of a coding tool, 7 to 25 questions one after another (20 for the whole chat), told to treat each alone. On BEAM and Memora a few of them are about the same chat or person, so a reader could use what it read for another one. With the real tools a new run with one question of a chat for each agent gave the same score (78 of 100, from 76). **For the large recalls on BEAM chats 1 to 14, each reader had 14 questions of one kind.** The others were mixed. The gain over the default is about the same in both parts: 13.5 and 13.3 points there, 14.5 and 14.0 on chats 15 to 20. But the losses with the day on questions that can't be answered are larger there (12.5 and 8.9 points, 4 and 8 on the others). Over all questions it is the other way round: the day brings 1.6 and 2.6 points there, and costs 2.8 and 3.4 on the others. None of it can be told from chance |
 | Prompt of the reader | each test's own | the same, but for the whole chat (see BEAM) |
 | Grader | mostly GPT-4o, GPT-4o-mini or Gemini Flash, one question or criterion per call | two Claude models with the test's own rules, 6 to 19 answers per batch, mixed and without saying where an answer is from |
 | Sample | LongMemEval 500; BEAM 100K to 10M; Memora also a month and a quarter | LongMemEval 150; BEAM only the shortest length; Memora only the week |
@@ -313,14 +363,14 @@ The reader and the graders are of one family. That could favour the answers. The
 
 ## What is left, in the order in which a long-lived agent would notice it
 
-1. **A default recall is small.** It cost 11 to 14 points on each of the three tests. The answers are in memory: with 100 memories and 7,000 tokens 98 % of the LongMemEval questions have all their evidence, with 1,000 tokens 80 %. **[Mostly closed](#since-then-the-day-in-the-text-and-a-second-recall):** an agent is told when to ask once more. What is left is the price: one more call and 2,700 to 4,700 tokens for the questions that our readers asked again, and with the real tool 4,600 tokens for each question on BEAM and 16,300 on Memora, in 2 and 6.5 recalls.
+1. **A default recall is small.** It cost 11 to 14 points on each of the three tests. The answers are in memory: with 100 memories and 7,000 tokens 98 % of the LongMemEval questions have all their evidence, with 1,000 tokens 80 %. **[Mostly closed](#since-then-the-day-in-the-text-and-a-second-recall):** an agent is told when to ask once more. What is left is the price: one more call and 2,700 to 4,700 tokens for the questions that our readers asked again, and with the real tool 4,500 tokens for each question on BEAM and 13,000 to 16,000 on Memora, in 2 and 5 to 6.5 recalls.
 2. **A memory didn't say when it was told.** [Closed](#since-then-the-day-in-the-text-and-a-second-recall), at no cost. It mattered less than this page said at first.
 3. **Finished tasks and replaced values are still told as if they held, but less often than this page said at first.** After a second recall it is about 1 in 10 (21 to 30 of 256), and 1 in 6 for likes. Memora's count has 42 to 49 % of what should be left out in the answers to "remembering" questions, and 57 to 61 % over all questions, but that also has [what an answer names as done or removed](#what-the-answers-say-about-outdated-facts). Over years this grows: [after a simulated year](../../../../docs/plans/v2.2-facts-that-change-again.md) 47 of 114 changed facts keep an old value.
 4. **Nothing comes back though memory knows it.** For 20 of the 360 BEAM questions with an answer the answer check returns nothing, and 15 of them are over several sessions or summaries. A reader gets 0 points there, and about 60 with a large recall. An agent takes it for "I was never told". **[Mostly closed](#since-then-the-day-in-the-text-and-a-second-recall) by the second recall:** 13 of these questions are in the chats 1 to 10. The agents asked again for all 13, and scored 63 and 61, as with a large recall. For 6 questions there that memory can't answer nothing came back either. They were asked again too, and 5 stayed right.
 5. **What the assistant itself said** is found for 5 or 6 of 17 questions when only the user's messages are saved. An agent whose conversations are captured has the replies in memory. How often they come back wasn't measured here.
 6. **One of ten small items is never learned,** so sums are wrong. An agent that keeps accounts notices it, one that keeps facts hardly.
 
-Summaries (54) and the order of events (52) are low on BEAM as well, but the same reader has only 44 and 64 with the whole chat, so memory is only part of the cause.
+Summaries (54) and the order of events (52) are low on BEAM as well, but the same reader has only 44 and 64 with the whole chat, so memory is only [part of the cause](#where-real-agents-lose-points-on-beam).
 
 ## How to repeat it
 
@@ -342,12 +392,12 @@ instructions next to it, for those who [answer](../../../../tools/public-tests/a
    The first line has the embedder run with the weights with which the stored vectors of the test were made. `text` is the text of the recall, as an agent reads it. `plain` gives only the words of the messages, `dated` puts the day before each, and without any of these the test program arranges them as described above.
 3. `dated RUN NEW STORES NAME` is the trial with the day before each memory, for BEAM and Memora.
    That is for text from before this day was in every memory. `again RUN LARGE` prepares the second recall. `LARGE` is a run made by `prompts` from a recall of `--recalls 100:6000` on BEAM and Memora, or of `--k 100 --max-tokens 6000` with `text` on LongMemEval: the readers of `RUN` get [other instructions](../../../../tools/public-tests/answers/reader-again.md), and what `LARGE` returned when they ask for it. `asked/RUN` has a file for each question that was asked again.
-4. `tasks RUN 20` says which reader gets which prompts, in a mixed order. Each reader is a fresh agent. For the whole chats `whole` writes them, and one agent reads one chat.
+4. `tasks RUN 20` says which reader gets which prompts, in a mixed order: up to 20 for each, and never two of the same chat or person. Each reader is a fresh agent. For the whole chats `whole` writes them, and one agent reads one chat.
 5. `rules TEST > rules.md` gives the test's own rules for the graders. `judge TAG SEED 12 RUN...` mixes the answers, without saying where they are from. Put the runs that are to be compared into one call.
 6. `score TAG GRADER`. It names the items that a grader left out. One of ours skipped 68 without a word.
 7. With the real tool: `live.py setup RUN BASE SERVER STORES NAME [PORT]` takes the questions of the run `BASE` and one server for each store, `up RUN` starts them, `right_answers.py tasks RUN 13` shares the questions out, and the agents get [their own instructions](../../../../tools/public-tests/answers/reader-live.md). `calls RUN` counts recalls and tokens, `down RUN` stops the servers, and `judge` and `score` work as above.
 
-All points that the two graders gave are in [`beam.tsv`](beam.tsv), [`memora.tsv`](memora.tsv), [`longmemeval.tsv`](longmemeval.tsv), [`asked-again.tsv`](asked-again.tsv) and [`real-tool.tsv`](real-tool.tsv), one line for each question (H is Haiku, S is Sonnet), without any text of the tests. The number of a question is that of the script: chat or person, then its place.
+All points that the two graders gave are in [`beam.tsv`](beam.tsv), [`memora.tsv`](memora.tsv), [`longmemeval.tsv`](longmemeval.tsv), [`asked-again.tsv`](asked-again.tsv), [`real-tool.tsv`](real-tool.tsv) and [`one-question.tsv`](one-question.tsv), one line for each question (H is Haiku, S is Sonnet), without any text of the tests. The number of a question is that of the script: chat or person, then its place.
 [`outdated-told.tsv`](outdated-told.tsv) has one line for each outdated fact that a grader marked: after one recall or "one or two", the question, the place of the check in Memora's list, who marked it, and what the two readers found. `both` means that the answer says both, and `-` that this reader didn't read it.
 
 Graders repeat well: the same 280 BEAM answers graded a second time, by new graders, gave means that differ by 0.1 and 0.4 points, and the same 300 of LongMemEval counts that differ by 1 or 2 of 150. On Memora it is less even: the same three sets of 150 answers gave means that differ by 0.9 to 1.2 points with Haiku and 1.4 to 3.3 with Sonnet. Two runs of readers were not compared here. In [round 52](../longmemeval/round52/README.md) they differed by 1 or 2 of 118.

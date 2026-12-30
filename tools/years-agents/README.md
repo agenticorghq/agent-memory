@@ -43,4 +43,5 @@ $LIVE down y365
 - **What the day in front of each memory does:** ask them with `RA_STRIP='(?<=^- [me]-.{10}) (#\d+ )?[A-Z][a-z]{2} \d{1,2}(, \d{4})?'`.
 - **Other words in the text of a recall:** put a script that changes the output of `$LIVE` in its place, so no build is needed. Ask with the old words in the same hour, and have both runs judged
   in one mixture (`$YA judge t 1 one two`).
+- **All questions are about one store,** so an agent can use what it read for an earlier one. To compare two versions or wordings, give each agent one question (`$YA tasks y365 1`), at least for a part of them.
 - Agents and graders sometimes report DONE with work missing: count the files in `out/RUN`. `score` lists what has no label.
