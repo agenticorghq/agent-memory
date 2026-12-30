@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 85 (2026-12-30): the closest memory is always named
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-176 | **The answer to `remember` always names the most alike memory (at least 0.80), even if the comparison finds no relation.** (Relaxes AM-ADR-172, [numbers](plans/v2.2-ask-when-saving.md#the-closest-memory-is-always-named).) News told in passing looks unrelated to the verifier, so a small model never saw the old memory in half of the cases, and it ends nearly every outdated one that it sees and seldom one that still holds. On 100 sealed messages Haiku ends 71 instead of 59 of 80 outdated memories, and Sonnet 40 instead of 37 of 40, with about as many true ones ended. **As it first ran, Haiku ended 65, which misses the limit of 10 more:** one agent had stopped before it had saved anything, and its 17 messages were run again. That was decided after seeing the number. An ordinary save costs about 90 to 130 tokens more, and no more time. Another limit was missed as written: 2 instead of at most 1 more `replaces` or `forget` after ordinary messages, both right |
+
+Rejected: a sentence in the primer that asks for full sentences about what no longer holds. It helped on talks that we had read, and not on new messages. Naming two or three memories each time finds the old one after 1 more of 71 saves, and after up to 3 more of 53 in a memory of three years, for about twice as many named memories
+
 ## Round 84 (2026-12-30): a fact ends only if both models can believe it
 
 | Id | Decision |
