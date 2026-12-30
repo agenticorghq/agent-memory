@@ -323,7 +323,7 @@ fn without_items(sentence: &str, news: &[Word]) -> Option<Rest> {
     // it begins at the first word that fits. If it goes, the news alone says where, so the next one has to be built like it.
     let item = |i: usize| &sentence[items[i].clone()];
     let first_kept = kept[0];
-    // Unless a colon shows it: "To do: call Mia".
+    // Unless a colon shows it: "Left to do: call Mia".
     let shown = sentence[..items[0].start].trim_end().ends_with(':');
     let mut begins = guess_head(words[0]);
     for &i in gone.iter().filter(|&&i| i == 0 || !named[i - 1]) {
