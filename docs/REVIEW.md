@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 68](#round-68-2026-12-29-two-people-with-the-same-kind-of-fact) (two people with the same kind of fact are no
-longer a conflict), comes first. After rounds 67 to 56 below comes
+[round 70](#round-70-2026-12-30-the-verifiers-word-list) (the verifier's word list takes a twentieth of the memory),
+comes first. After rounds 69 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
