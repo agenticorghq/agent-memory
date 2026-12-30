@@ -5,8 +5,8 @@ remembering (`crates/agent-memory-embed/src/readout.rs`). The model itself does 
 12 of 24 layers.
 
 - `sentences.txt`: invented, labelled sentences in English, Spanish and Portuguese, a few in German and French. None comes from
-  an evaluation set of this repository. Its header explains the marks. The second half is about to-dos, likes and what
-  looks like them ([why](../../docs/plans/v2.2-to-dos-and-likes.md)), and only "keep" was fitted with it: run `fit.py` with `keep` behind the file name, or
+  an evaluation set of this repository. Its header explains the marks. The second half has to-dos and likes, what
+  looks like them, general knowledge, findings of agents, news, quotes and orders to agents ([why](../../docs/plans/v2.2-to-dos-and-likes.md)), and only "keep" was fitted with it: run `fit.py` with `keep` behind the file name, or
   check the `<` and `.` marks of that half first.
 - `sentences-unseen.txt` and `sentences-after.txt`: more of them that are never fitted on, for the test `sentences_it_was_not_fitted_on`. We looked at the
   first one while the last fit was chosen, and wrote the second one afterwards. Write new ones for the next fit.
