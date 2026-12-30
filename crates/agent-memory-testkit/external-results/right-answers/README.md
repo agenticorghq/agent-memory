@@ -5,7 +5,7 @@ after a language model has read what memory returned. This page measures that fo
 
 **In short**
 
-- **With a large recall we are level with the best published results on LongMemEval:** 97 % right when our test program arranges it as the test does, with dates and with the assistant's replies (published: 90 to 97). 93 % come from what memory held, and the rest from replies that the program adds. On BEAM it is 72 and 70 of 100
+- **With a large recall we are level with the best published results on LongMemEval:** 97 % right when our test program arranges it as the test does, with dates and with the assistant's replies (best published: 90 to 97). 93 % come from what memory held, and the rest from replies that the program adds. On BEAM it is 72 and 70 of 100
   (the two numbers are two graders). On ten of the 20 chats the same reader also got the whole chat: 73 and 72, against 71 and 69 with memory. On Memora 59 and 57 (the best measured there: 50, with an older reader).
 - **What an agent gets that asks for nothing in particular is not:** 71 and 70 %, 58 and 56, 46 and 46. A large recall gives 10 to 14 points more on each of the three tests. The answers are in memory, but not in the 1,000 tokens that come back.
 - **A memory doesn't say when it was told, and on LongMemEval that costs 9 to 13 points.** With only the texts of the memories, even a large recall gives 82 and 80 % instead of 97. With the day before each memory it is 93: of 40 questions about times all 40 are right, instead of 24 or 22.
@@ -92,7 +92,7 @@ All 20 chats of the shortest length (called 100K, in fact 101,000 to 226,000 tok
   The reader of the whole chat had [other instructions](../../../../tools/public-tests/answers/reader-whole.md): the test's rules in our words, 20 questions at once, and the hint that the user of the chat may have said how answers should look. It was also graded in a call of its own.
 - **A large recall gives 14 points more than the default** (10 to 17). By [our count of passages](../beam-and-memora/README.md), over the 354 questions for which it can be counted, memory holds 97 % of what the answers need, a large recall brings 91 %, one with 100 memories and 7,000 tokens 86 %, with 50 and 4,000 74 %, with 20 and 2,000 66 %, and the default 59 %.
 - For 20 of the 360 questions that memory can answer, the answer check returns nothing: 8 over several sessions, 7 summaries, 5 others. They score 0 by default and 65 or 58 with a large recall, which has no check.
-- **With the day before each memory** a large recall scores 0.3 or 0.8 higher (from 1.9 lower to 3.0 higher), so over all questions nothing is gained that can be told from chance. Those about times gain 8 (64 to 72), those that can't be answered lose 8 to 10. Excerpts of conversations, which carry a date already, are part of what comes back here.
+- **With the day before each memory** a large recall scores 0.3 or 0.8 higher (from 1.9 lower to 3.0 higher), so over all questions nothing is gained that can be told from chance. Those about times gain 8 (64 to 72), those that can't be answered lose 9 or 10. Excerpts of conversations, which carry a date already, are part of what comes back here.
 
 ### Memora
 
@@ -121,7 +121,7 @@ Read on 30 December 2026. **Nearly every number is the maker's own run**, with a
 - Mastra had the same 400 BEAM answers graded twice: 82.4 % by Gemini 3 Flash, 71.5 % by Claude Sonnet 5 ([Mastra](https://mastra.ai/research/observational-memory-beam)).
 - With one reader, one grader and 10 memories for each question, [a study by other authors](https://arxiv.org/abs/2611.20144) gives Mem0 71.0 % on LongMemEval. Mem0 itself publishes 94.4 %.
 
-**LongMemEval-S**, all 500 questions, a selection. The pages linked here list more, up to 95.6:
+**LongMemEval-S**, all 500 questions, a selection of the highest. The pages linked here list more, from 38 to 95.6. The ones with the least text are [below](#where-we-lead-where-we-are-behind-what-cant-be-said):
 
 | System | Right | Tokens per question | Reader | Grader | Source |
 | --- | ---: | ---: | --- | --- | --- |
@@ -183,11 +183,11 @@ GPT-4.1, Claude Haiku 4.5 and Gemini 2.5 Flash as the grader. The mean is ours:
 | System | Memories | Remembering | Recommending | Reasoning | Mean |
 | --- | --- | ---: | ---: | ---: | ---: |
 | ours, large, Sonnet 5.6 reads | up to 200 | 70 | 52 | 52 | 58 |
-| **ours, 50 memories, Sonnet 5.6 reads** | up to 50, 2,000 tokens | 59 | 57 | 52 | **55** |
+| **ours, 50 memories, Sonnet 5.6 reads** | up to 50, 2,000 tokens | 59 | 56 | 51 | **55** |
 | ours, large, Haiku 5.5 reads | up to 200 | 59 | 54 | 39 | 50 |
 | LangMem | up to 50 | 71 | 49 | 30 | 50 |
 | Nemori | up to 50 | 65 | 53 | 19 | 46 |
-| **ours, default, Sonnet 5.6 reads** | up to 20, 800 tokens | 42 | 52 | 43 | **46** |
+| **ours, default, Sonnet 5.6 reads** | up to 20, 800 tokens | 42 | 52 | 44 | **46** |
 | MemoryOS | up to 25 | 52 | 63 | 21 | 45 |
 | MemoBase | a profile of 2,000 tokens | 44 | 69 | 18 | 44 |
 | A-Mem | up to 50 | 72 | 35 | 2 | 36 |
@@ -200,7 +200,7 @@ The numbers of memories of the others are the defaults in the test's published c
 
 | | Theirs | Ours |
 | --- | --- | --- |
-| Reader | a model called through its interface, one question at a time | a sub-agent of a coding tool, 7 to 25 questions one after another (20 for the whole chat), told to treat each alone. On BEAM and Memora a few of them are about the same chat or person. **For the large recalls on BEAM chats 1 to 14, each reader had 14 questions of one kind.** The others were mixed. The gain over the default is about the same in both parts: 13.5 and 13.3 points there, 14.5 and 14.0 on chats 15 to 20. But the losses with the day on questions that can't be answered are larger there (12.5 and 8.9 points, 4 and 8 on the others) |
+| Reader | a model called through its interface, one question at a time | a sub-agent of a coding tool, 7 to 25 questions one after another (20 for the whole chat), told to treat each alone. On BEAM and Memora a few of them are about the same chat or person. **For the large recalls on BEAM chats 1 to 14, each reader had 14 questions of one kind.** The others were mixed. The gain over the default is about the same in both parts: 13.5 and 13.3 points there, 14.5 and 14.0 on chats 15 to 20. But the losses with the day on questions that can't be answered are larger there (12.5 and 8.9 points, 4 and 8 on the others). Over all questions it is the other way round: the day brings 1.6 and 2.6 points there, and costs 2.8 and 3.4 on the others. None of it can be told from chance |
 | Prompt of the reader | each test's own | the same, but for the whole chat (see BEAM) |
 | Grader | mostly GPT-4o, GPT-4o-mini or Gemini Flash, one question or criterion per call | two Claude models with the test's own rules, 6 to 19 answers per batch, mixed and without saying where an answer is from |
 | Sample | LongMemEval 500; BEAM 100K to 10M; Memora also a month and a quarter | LongMemEval 150; BEAM only the shortest length; Memora only the week |
@@ -217,7 +217,7 @@ The reader and the graders are of one family. That could favour the answers. The
 
 **Level with the best:**
 
-- **LongMemEval with a large recall that a program arranges:** 97 % is where the best published results are (94 to 97; all of them: 90 to 97), with 12,000 tokens. The sample is a third of the questions. What memory itself held gives 93 % with the day added. The rest are replies of the assistant, which this run didn't save and the program took from the test.
+- **LongMemEval with a large recall that a program arranges:** 97 % is where the best published results are (94 to 97; all in the table above: 90 to 97), with 12,000 tokens. The sample is a third of the questions. What memory itself held gives 93 % with the day added. The rest are replies of the assistant, which this run didn't save and the program took from the test.
 
 **Close to the whole chat:**
 
@@ -225,7 +225,7 @@ The reader and the graders are of one family. That could favour the answers. The
 
 **Behind:**
 
-- **What an agent gets that asks for nothing in particular.** 70 instead of 81 % on LongMemEval, 57 instead of 71 on BEAM, 46 instead of 58 on Memora, where that is less than LangMem's 50. It is also little text: 700 to 800 tokens. The others use 1,400 on BEAM and 1,800 on LongMemEval at least, and mostly 4,000 to 40,000.
+- **What an agent gets that asks for nothing in particular.** 70 instead of 81 % on LongMemEval, 57 instead of 71 on BEAM, 46 instead of 58 on Memora, where that is less than LangMem's 50. It is also little text: 700 to 800 tokens. The others in the tables above use 1,400 on BEAM and 1,800 on LongMemEval at least, and mostly 4,000 to 40,000. With as little as 500 to 1,600 tokens each, [this list](https://evermind.ai/blogs/top-ai-memory-systems-benchmarked-in-2026) has 38 to 78 % on LongMemEval for four systems, without naming the reader, so there our 70 is in the upper half.
 - **What an agent reads of a memory.** 80 to 82 % with the texts alone, although 97 % is possible with the same recall. Our own test program hid that so far, since it put the dates back.
 - **BEAM, against the makers' own numbers:** 70 to 72 is below the 73 to 92 that four makers publish, with other readers and other graders. How much of that is the memory can't be told from here.
 - **Outdated facts:** the best on "remembering" in Memora have 71 and 72. We need up to 200 memories for 70 and have 59 with 50, and it is the penalty for outdated facts that costs us most.
@@ -235,10 +235,10 @@ The reader and the graders are of one family. That could favour the answers. The
 ## What is left, in the order in which a long-lived agent would notice it
 
 1. **A default recall is too small, and doesn't say that there is more.** It costs 10 to 14 points on each of the three tests. The answers are in memory: with 100 memories and 7,000 tokens 98 % of the LongMemEval questions have all their evidence, with 1,000 tokens
-   80 %. On BEAM summaries (24 against 52), instructions to follow (46 against 83) and questions over several sessions (45 against 61) suffer most. On Memora 50 memories and 2,000 tokens bring most of the gain. What to try: a larger default, or a last line such as "40 more memories are related, ask with k = 100". A larger default costs each caller tokens on each question.
-2. **A memory doesn't say when it was told.** This is the cheapest of all to change: about 3 tokens for each memory. With the day in front 40 of 40 questions about times are right on LongMemEval with a large recall, instead of 24 or 22, and 33 instead of 21 with the default. The gain is 9 to 13 points there, 2 to 4 on Memora with a large recall, and nothing measurable on BEAM, where excerpts with a date
-   come back too. It may not be free: on BEAM the questions that memory can't answer lose 8 to 10 points. With 40 of them that may partly be chance, so watch for wrong answers in the blind sets.
-3. **Finished tasks and replaced values are still told as if they held.** On Memora 42 to 49 % of what an answer should leave out is in it. The newer fact mostly comes back too, but nothing connects the two. Over years this grows: [after a simulated year](../../../../docs/plans/v2.2-facts-that-change-again.md) 47 of 114 changed facts keep an old value.
+   80 %. On BEAM summaries (23 against 52), instructions to follow (47 against 83) and questions over several sessions (45 against 61) suffer most. On Memora 50 memories and 2,000 tokens bring most of the gain. What to try: a larger default, or a last line such as "40 more memories are related, ask with k = 100". A larger default costs each caller tokens on each question.
+2. **A memory doesn't say when it was told.** This is the cheapest of all to change: about 3 tokens for each memory. With the day in front 40 of 40 questions about times are right on LongMemEval with a large recall, instead of 24 or 22, and 33 instead of 21 with the default. The gain is 9 to 13 points there, 2 to 4 on Memora with a large recall, and nothing measurable on BEAM (on the chats whose readers had mixed questions it was rather a loss of 3 points), where excerpts with a date
+   come back too. It may not be free: on BEAM the questions that memory can't answer lose 9 or 10 points. With 40 of them that may partly be chance, so watch for wrong answers in the blind sets.
+3. **Finished tasks and replaced values are still told as if they held.** In the answers to "remembering" questions on Memora 42 to 49 % of what should be left out is there, and 57 to 61 % over all questions. The newer fact mostly comes back too, but nothing connects the two. Over years this grows: [after a simulated year](../../../../docs/plans/v2.2-facts-that-change-again.md) 47 of 114 changed facts keep an old value.
 4. **Nothing comes back though memory knows it.** For 20 of the 360 BEAM questions with an answer the answer check returns nothing, and 15 of them are over several sessions or summaries. A reader gets 0 points there, and about 60 with a large recall. An agent takes it for "I was never told".
 5. **What the assistant itself said** is found for 5 or 6 of 17 questions when only the user's messages are saved. An agent whose conversations are captured has the replies in memory. How often they come back wasn't measured here.
 6. **One of ten small items is never learned,** so sums are wrong. An agent that keeps accounts notices it, one that keeps facts hardly.
