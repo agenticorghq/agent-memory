@@ -6,18 +6,21 @@ For this one task each of its matrices gets the product of two thin ones added (
 over its last inner states give the answer. One more vector is added to each word that both texts have, so that the
 verifier sees where they differ: it takes one ordinary name for another otherwise. That is 846 KB per verifier, in the binary.
 
-- `slots.txt`: 613 subjects with invented statements in English, Spanish and Portuguese, grouped by the question they
+- `slots.txt`: 625 subjects with invented statements in English, Spanish and Portuguese, grouped by the question they
   answer. None comes from an evaluation set of this repository. Its header explains the format. Statements of
   different lines answer different questions, so many subjects are about things that are easily confused: the same on
   another day, place or group, when something opens and when it closes, a price and a fee, or the same number twice.
-  The last 36 are rules that begin alike and hold beside each other ("Label the jam jars with the date", "Label the
-  jam jars on the lid"). The 64 before them are tasks and offices that go to another person, beside what several
+  The last 12 are rules with a condition inside that a general rule does away with. The 36 before them are rules that
+  begin alike and hold beside each other ("Label the jam jars with the date", "Label the
+  jam jars on the lid"). The 64 before those are tasks and offices that go to another person, beside what several
   people share (who edits the parish letter, who acts in the parish play), and rules, some of them long. The 18 before
   those are people who speak of themselves, values that stand before a noun ("the Kiel branch"), instructions, and
   servers in small letters. The 104 before those are small sets of notes such as an agent keeps about servers, people
   and tasks, reports of two sources that contradict each other, and the same sentence with another value.
 - `conditions.txt`: 72 pairs of rules that hold for one case each, most with the usual rule beside them ("On ferries, keep
   the bikes in the rack", "On buses, fold the bikes", "Lock the bikes at the gate").
+- `replaced.txt`: 42 rules, each with the new one, how the new one names what it replaces ("This replaces answering the
+  press ourselves"), and a note about the same work that stays.
 - [`events.txt`](../train-keeper/events.txt), beside the curator's examples because its training can use them too:
   what happens again and again. "I ran 3 km this morning" looks like a change of the run of the day before, but both
   stay true, so they are unrelated. Only a correction replaces an event. The habits in the file ("My usual run is 5
@@ -44,7 +47,8 @@ verifier sees where they differ: it takes one ordinary name for another otherwis
   others there can be several (`MANY`: languages, collections), and only "no longer" ends one, and two people can have
   the same. What is said twice is the same again, word for word or with another beginning (`repeated`), but the same
   words in another order can say something else (`SWAPPED`: "Ada is taller than Boris"). A rule for one case ends no
-  rule for another case, and an exception doesn't end the usual rule (`conditional`, from `conditions.txt`).
+  rule for another case, and an exception doesn't end the usual rule (`conditional`, from `conditions.txt`). A new
+  rule that names the old one ends that one only (`named`).
   For each kind of pair there are others that look the same and have another answer. Keep it so, or the
   verifier learns the look.
   How to run it is at the top. About 40 minutes for both verifiers at once on 4 cores.
