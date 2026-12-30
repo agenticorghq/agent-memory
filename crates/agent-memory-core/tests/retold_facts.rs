@@ -26,10 +26,14 @@ enum Models {
     None,
     Verifier,
     Both,
+    /// The verifier takes the later code for the new one, and the curator is sure that nothing is over.
+    Objects,
 }
 
-/// Takes two different codes for a conflict, the same code for the same, and everything else for unrelated.
-struct Reader;
+/// Takes two different codes for a conflict or a replacement, the same code for the same, and everything else for unrelated.
+struct Reader {
+    replaces: bool,
+}
 
 impl Verifier for Reader {
     fn ready(&self) -> bool {
@@ -44,6 +48,10 @@ impl Verifier for Reader {
         let code = |text: &str| text.starts_with("The gate code");
         let value = |text: &str| text.chars().filter(char::is_ascii_digit).collect::<String>();
         let read = |(a, b): &(&str, &str)| match (code(a) && code(b), value(a) == value(b)) {
+            (true, false) if self.replaces => Relation {
+                replaces: 0.97,
+                ..Default::default()
+            },
             (true, false) => Relation {
                 conflicts: 0.97,
                 ..Default::default()
@@ -58,8 +66,8 @@ impl Verifier for Reader {
     }
 }
 
-/// Finds every older code over.
-struct Listener;
+/// Finds every older code over by this much.
+struct Listener(f32);
 
 impl MemoryCurator for Listener {
     fn reconcile(&self, _: &str, _: &[ExistingMemoryView]) -> std::result::Result<Vec<CuratorAction>, String> {
@@ -71,7 +79,7 @@ impl MemoryCurator for Listener {
     }
 
     fn outdated(&self, _: &str, older: &[&str]) -> std::result::Result<Option<Vec<f32>>, String> {
-        Ok(Some(older.iter().map(|_| 0.8).collect()))
+        Ok(Some(older.iter().map(|_| self.0).collect()))
     }
 }
 
@@ -84,16 +92,23 @@ impl Bank {
     fn new(models: Models) -> Self {
         let clock = Arc::new(VirtualClock::new(T0));
         let mut engine = Engine::open(
-            EngineConfig::default(),
+            EngineConfig {
+                check_saved_facts: models == Models::Objects,
+                ..Default::default()
+            },
             Arc::new(MemoryBackend::new()),
             clock.clone(),
             Arc::new(SeqIds::new(3)),
         );
         if models != Models::None {
-            engine = engine.with_verifier(Arc::new(Reader));
+            engine = engine.with_verifier(Arc::new(Reader {
+                replaces: models == Models::Objects,
+            }));
         }
-        if models == Models::Both {
-            engine = engine.with_curator(Arc::new(Listener));
+        match models {
+            Models::Both => engine = engine.with_curator(Arc::new(Listener(0.8))),
+            Models::Objects => engine = engine.with_curator(Arc::new(Listener(0.0))),
+            Models::None | Models::Verifier => (),
         }
         let bank = Self { engine, clock };
         let create = AgentCreateInput {
@@ -194,6 +209,13 @@ fn what_was_disputed_in_between_is_told_again_with_its_new_day() {
     let rows = bank.rows();
     let row = rows.iter().find(|m| m.r#ref == again).unwrap();
     assert!(row.valid_at(bank.now()) && row.valid_from > before, "{row:?}");
+}
+
+#[test]
+fn what_is_told_again_although_the_curator_objected_to_the_change_has_its_new_day() {
+    let bank = Bank::new(Models::Objects);
+    [OLD, NEW, OLD].iter().for_each(|text| _ = bank.save(text));
+    assert_eq!(bank.current(bank.now()), [OLD, NEW, OLD]);
 }
 
 #[test]
