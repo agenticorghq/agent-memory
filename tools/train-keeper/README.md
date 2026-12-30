@@ -43,7 +43,8 @@ alone.
   which remarks alone taught the curator to keep too long. Then 56 short remarks from small talk and 72 long
   ones, which end nothing. The long ones matter: "I just love ... being surrounded by all that nature" shares a mood with "I need some quiet time", and the curator took that for news. Short remarks without anything in common
   taught it nothing about this. To find more of the kind, write remarks, put each next to all older statements and read the pairs that the shipped adapter ends.
-  At the end stand 42 memories with what somebody else gave up, bought or likes now, which leaves the user's own as it is, and the other way round ("He gave up the accordion", "I play the accordion"). Unlike the rest, nothing in this file is also trained with speakers in front.
+  At the end stand 92 memories with what somebody else gave up, bought or likes now, which leaves the user's own as it is, and the other way round ("He gave up the accordion", "I play the accordion"). 62 of them are in Spanish and Portuguese, where
+  often only the ending of the verb says who it is about ("Ya no vivo", "Ya no vive"). Unlike the rest, nothing in this file is also trained with speakers in front.
 - `pairs.py`: makes the pairs from these four and from `../train-slots/slots.txt`. The same news about somebody else is an
   example that ends nothing. One pair in ten also comes with two speakers in front ("Marta: ...", "Henrik: ..."), as the
   engine gives what two people said: what they say about themselves ends nothing.
@@ -53,13 +54,14 @@ alone.
   The one in the binary was trained from nothing on `around.txt` and `slots.txt`, then went on with `again.txt` and `events.txt` added (4 rounds), and once more with the
   plain pairs described above (2 rounds, with `MORE_EPOCHS = 2`).
   `todos.txt` came last, in 2 more rounds from the file before, with all the others.
+  Then 50 memories in Spanish and Portuguese were added to its end and six lines replaced, and the adapter went on for 2 more rounds ([why](../../docs/plans/v2.2-end-what-the-news-is-about.md#the-users-relatives-in-spanish-and-portuguese)). A version with 116 sentences about the same person that leave a fact true ("Joachim got a new frame") was tried and not taken: on our lists it was a little more careful, but on Memora it ended whole lists twice as often.
   From nothing it was only tried for one round, with an earlier draft, and knew little by then: expect to need two steps for a new curator too.
   How to run it is at the top. Leave the machine alone meanwhile: next to other work it takes many times as long.
-- `unseen.txt`, `again-unseen.txt`, `events-unseen.txt`, `todos-unseen.txt`: 43 more facts, 9 more subjects, 16 more kinds of events, and 29 more tasks, 40 tastes, 92 remarks and 12 memories next to somebody else's news that are never trained on.
+- `unseen.txt`, `again-unseen.txt`, `events-unseen.txt`, `todos-unseen.txt`: 43 more facts, 9 more subjects, 16 more kinds of events, and 29 more tasks, 40 tastes, 92 remarks, 42 memories next to somebody else's news and 32 next to news that only sounds like their end that are never trained on.
   `outdated.py` reports how it does on them, and on plain pairs made from the second.
 
 It does not depend on the verifier: a new verifier needs nothing from here, a new curator needs all of it.
 
 Check the results with `crates/agent-memory-testkit/tests/conversation_learning.rs`, never by adding its sentences here. The first drafts of `again.txt` and `events.txt` had
 subjects of our tests in them, and sentences that also stand in the [test over years](../../docs/plans/years-of-use.md) or in Memora ("I walked 4,200 steps today"). Plain sentences are
-alike, so compare every statement that `pairs.py` makes, with numbers counted as equal, with the tests before training. For `todos.txt` that wasn't enough: remarks had been reworded without noticing. Compare runs of five words and rare words too, in all languages, and short sentences without their subject ("I drive an old Saab", "Stellan drives an old Saab").
+alike, so compare every statement that `pairs.py` makes, with numbers counted as equal, with the tests before training. For `todos.txt` that wasn't enough: remarks had been reworded without noticing. Compare runs of five words and rare words too, in all languages, and short sentences without their subject ("I drive an old Saab", "Stellan drives an old Saab"). No comparison of words sees a translation: read the subjects of the tests in the other languages too (knitting, a stolen scooter and at least nine more came in that way, [which](../../docs/plans/v2.2-end-what-the-news-is-about.md#the-users-relatives-in-spanish-and-portuguese)).
