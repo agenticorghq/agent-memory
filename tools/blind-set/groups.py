@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Memory banks that each test one thing (JSON, since set 6): preferences, people with the same kinds of facts, and messages that repeat a memory.
+In the groups `*_open` (set 8) most searches have no answer.
 
     groups.py --check groups.json   the format only, says nothing about whether the answers are right
     groups.py groups.json > groups-set.json   the dated writes, searches and expected results, like layout.py
@@ -18,11 +19,15 @@ from pathlib import Path
 START = datetime(2027, 3, 1, tzinfo=timezone.utc)
 SEARCH_DAY = 24
 KINDS = "fact preference lesson event observation".split()
-ABSENT = {"near", "stranger", "nothing"}
+# Searches without an answer. `near`: the person said something else on the subject (`people`: others have that kind of fact), `other`: only somebody else
+# said it, `detail`: the fact is there without the detail that is asked for, `stranger`: nobody in the bank, `nothing`: a subject that isn't there at all.
+ABSENT = {"near", "other", "detail", "stranger", "nothing"}
 # group: the smallest and the largest number of memories, and how many searches of each sort (as questions, as keywords)
 GROUPS = {
     "preferences": (18, 18, {"known": (8, 2), "changed": (2, 0), "near": (4, 1), "nothing": (1, 0)}),
     "people": (26, 30, {"known": (11, 3), "changed": (2, 0), "near": (4, 1), "stranger": (2, 0), "nothing": (1, 0)}),
+    "preferences_open": (20, 24, {"known": (7, 2), "changed": (1, 0), "near": (6, 2), "other": (5, 1), "nothing": (3, 1)}),
+    "people_open": (28, 34, {"known": (8, 3), "changed": (1, 0), "near": (7, 2), "detail": (5, 1), "stranger": (3, 1), "nothing": (2, 1)}),
     "messages": (24, 24, {"conflict": (5, 1), "known": (2, 1), "changed": (3, 0)}),
 }
 
@@ -70,7 +75,7 @@ def check(bank):
         changed = s["sort"] == "changed"
         need((s["outdated"] is not None) == changed, f"search {i}: outdated: only for `changed`")
         need(not changed or place(s["outdated"]) and s["outdated"] < s["answer"][0], f"search {i}: outdated: an earlier memory")
-        need((s["near"] is not None) == (s["sort"] in ("near", "stranger")), f"search {i}: near: only for `near` and `stranger`")
+        need((s["near"] is not None) == (s["sort"] in ABSENT - {"nothing"}), f"search {i}: near: for every search without an answer except `nothing`, and only there")
         need(s["near"] is None or place(s["near"]), f"search {i}: near: a position in the list")
     used = Counter(p for s in searches for p in s["answer"])
     need(all(n == 1 for n in used.values()), f"searches: a memory answers more than one: {[p for p, n in used.items() if n > 1]}")

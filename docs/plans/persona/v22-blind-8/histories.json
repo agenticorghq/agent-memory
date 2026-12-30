@@ -1,0 +1,384 @@
+[
+ {
+  "name": "Mavluda Kholboeva",
+  "bridge": "Baltasar Quintela",
+  "sessions": [
+   "bench-notes",
+   "clinic-follow-ups",
+   "supplies-and-kit",
+   "end-of-week-catchup"
+  ],
+  "towns": [
+   "Amarante",
+   "Tavira"
+  ],
+  "address": [
+   "Mavluda Kholboeva lives in Amarante, a short walk from the river.",
+   "Home for Mavluda Kholboeva is now Tavira: the move happened on {date}."
+  ],
+  "ask_address": "Which town is Mavluda Kholboeva living in?",
+  "choices": [
+   "For the iris, Mavluda Kholboeva prefers to build up every fibre from thin coloured glass rods at the flame.",
+   "Mavluda Kholboeva has dropped the rod-by-rod iris; she now paints it onto the button in vitreous enamels and seals it under clear crystal.",
+   "Colour matching, for Mavluda Kholboeva, is done with the patient beside a north-facing window and never under electric light."
+  ],
+  "ask_choice": "How does Mavluda make the coloured part of an eye?",
+  "ask_compatible": "What sort of light does Mavluda insist on when matching colours?",
+  "routine": "The hair-thin red glass threads that Mavluda Kholboeva uses for veining are kept in an old tobacco tin.",
+  "ask_routine": "Where would I find the threads Mavluda uses for the little veins?",
+  "hop": [
+   "When the graphite paddles that Mavluda Kholboeva shapes the hot glass with get scored, Baltasar Quintela turns them smooth again.",
+   "Baltasar Quintela only puts graphite on his lathe on Thursdays, because the black dust gets into everything else."
+  ],
+  "ask_hop": "On which day of the week can Mavluda Kholboeva have a scratched shaping paddle resurfaced?",
+  "timeline_days": [
+   7,
+   11
+  ],
+  "timeline": [
+   "{date}: first sitting with Leonor Brandão, where Mavluda Kholboeva studied the remaining eye and made colour sketches.",
+   "Mavluda Kholboeva blew Leonor Brandão's new glass eye and fitted it on {date}."
+  ],
+  "ask_timeline": [
+   "Did Mavluda fit Leonor's eye before or after the sitting where she did the sketches?",
+   "How many days went by between Leonor's colour study and the fitting?",
+   "What did Mavluda do for Leonor yesterday?"
+  ],
+  "ambiguity": [
+   "Mavluda Kholboeva is remaking Sherzod Abduvaliev's right eye because the surface of the old one has turned cloudy.",
+   "A second remake on Mavluda Kholboeva's bench is for Graciete Vilaça, whose socket has changed shape since the spring."
+  ],
+  "ask_ambiguity": "Why is Mavluda having to make that replacement eye again?",
+  "conflict": [
+   "The card pinned over the kiln says Mavluda Kholboeva leaves new eyes to anneal for six hours.",
+   "According to the kiln's maintenance sheet, new eyes of Mavluda Kholboeva's are annealed for ten hours."
+  ],
+  "ask_conflict": "How long do Mavluda's eyes stay in the annealing kiln?",
+  "missing": [
+   {
+    "text": "Mavluda Kholboeva orders her cryolite glass tubing from a small glassworks that fires only twice a year.",
+    "about": [
+     "Mavluda Kholboeva",
+     "glass tubing supplier"
+    ],
+    "query": "What's the glassworks called that Mavluda buys her tubing from?"
+   },
+   {
+    "text": "Ermelinda Sobral asked when Mavluda Kholboeva's new bench burner will be delivered and is still waiting to hear.",
+    "about": [
+     "Mavluda Kholboeva",
+     "new bench burner"
+    ],
+    "query": "When is the new bench burner going to be delivered?"
+   },
+   {
+    "text": "Mavluda Kholboeva is looking after little Tomé Rebelo's conformer, which has to be swapped for a bigger one as he grows.",
+    "about": [
+     "Mavluda Kholboeva",
+     "Tomé Rebelo's conformer"
+    ],
+    "query": "What size conformer is Tomé wearing at the moment?"
+   },
+   {
+    "text": "Mavluda Kholboeva gets dried tear deposits off an eye with a polishing paste that she mixes herself.",
+    "about": [
+     "Mavluda Kholboeva",
+     "polishing paste"
+    ],
+    "query": "What goes into the paste Mavluda uses against those deposits?"
+   },
+   {
+    "text": "Rosalina Pimentel wanted to know if she may swim in the sea with her glass eye in, and Mavluda Kholboeva has not yet given her an answer.",
+    "about": [
+     "Mavluda Kholboeva",
+     "Rosalina Pimentel's swimming question"
+    ],
+    "query": "Is it all right for Rosalina to go swimming in the sea with her eye in?"
+   },
+   {
+    "text": "After cleaning them, Mavluda Kholboeva returned the set of antique glass eyes to the museum.",
+    "about": [
+     "Mavluda Kholboeva",
+     "museum's antique eyes"
+    ],
+    "query": "How many eyes were there in the museum set?"
+   },
+   {
+    "text": "Mavluda Kholboeva refused to repair the chipped glass eye that a travelling theatre had sent her.",
+    "about": [
+     "Mavluda Kholboeva",
+     "theatre's chipped eye"
+    ],
+    "query": "Why wouldn't Mavluda repair the eye the theatre sent?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Who did Mavluda learn the craft from?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What temperature does Mavluda hold the annealing kiln at?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What colour are Leonor's eyes?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Before any eye is handed over, Mavluda Kholboeva goes across the whole surface with a ten-power loupe looking for scratches.",
+    "ask": {
+     "en": "How strong is the magnifier Mavluda uses to hunt for scratches?",
+     "es": "¿De cuántos aumentos es la lupa con la que Mavluda busca arañazos?",
+     "pt": "Com que ampliação é que a Mavluda procura riscos numa prótese acabada?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": false,
+    "text": "A patient who has been living abroad for years has written to Mavluda Kholboeva that the lower lid keeps snagging on the edge of the prosthesis.",
+    "ask": {
+     "en": "Which patient is it whose eyelid keeps catching on the edge?",
+     "es": "¿Qué paciente se queja de que el párpado se le engancha en el borde de la prótesis?",
+     "pt": "Quem é o doente que diz que a pálpebra lhe prende no bordo da prótese?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Los moldes de yeso de cada paciente, Mavluda Kholboeva los conserva durante doce años.",
+    "ask": {
+     "en": "For how many years does Mavluda hang on to the plaster moulds?",
+     "es": "¿Cuánto tiempo guarda Mavluda los moldes de yeso?",
+     "pt": "Durante quantos anos é que a Mavluda conserva os moldes de gesso?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "Mavluda Kholboeva entrega cada ojo terminado en una cajita forrada de gamuza verde.",
+    "ask": {
+     "en": "What are the little boxes for Mavluda's finished eyes lined with?",
+     "es": "¿Con qué van forradas las cajitas en las que Mavluda entrega los ojos?",
+     "pt": "De que é o forro das caixinhas em que a Mavluda entrega os olhos?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Ao maçarico, a Mavluda Kholboeva passou a usar óculos de didímio, porque o clarão amarelo do sódio não a deixava ver o vidro.",
+    "ask": {
+     "en": "What eyewear does Mavluda put on when she works at the torch?",
+     "es": "¿Qué gafas se pone Mavluda para trabajar con el soplete?",
+     "pt": "Que óculos usa a Mavluda quando está ao maçarico?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "A Mavluda Kholboeva anda a preparar um mostruário de íris para levar a um congresso de ocularistas.",
+    "ask": {
+     "en": "Which city is hosting the ocularists' congress Mavluda is taking her iris samples to?",
+     "es": "¿En qué ciudad se celebra el congreso de ocularistas al que Mavluda llevará su muestrario?",
+     "pt": "Em que cidade se realiza o congresso para o qual a Mavluda está a preparar o mostruário?"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Karmenu Xerri",
+  "bridge": "Delfina Arancibia",
+  "sessions": [
+   "site-diary",
+   "phone-calls-after-work",
+   "yard-and-tools",
+   "jobs-coming-up"
+  ],
+  "towns": [
+   "Għarb",
+   "Nadur"
+  ],
+  "address": [
+   "Karmenu Xerri's place is in Għarb, just down from the old wash-house, if anyone needs to drop something off.",
+   "So it's done: Karmenu Xerri loaded the last of his things and moved over to Nadur on {date}."
+  ],
+  "ask_address": "Where's Karmenu Xerri living, if I want to drop round?",
+  "choices": [
+   "Karmenu Xerri likes to run his string lines off timber batter frames that he knocks together on site.",
+   "Karmenu Xerri is finished with the wooden batter frames and works only with the adjustable steel ones he welded up.",
+   "Whoever is paying and however much they push, Karmenu Xerri will not put mortar in a field wall."
+  ],
+  "ask_choice": "What kind of frames does Karmenu put up to get the slope of a wall right?",
+  "ask_compatible": "Could we get Karmenu to cement a field wall?",
+  "routine": "Karmenu Xerri shaped the handle of his walling hammer himself, out of olive wood.",
+  "ask_routine": "What's the handle on Karmenu's hammer made from?",
+  "hop": [
+   "When a coping stone is broken or gone, Karmenu Xerri gets the replacement from Delfina Arancibia.",
+   "Delfina Arancibia has a little quarry, and she shuts it for the whole of August every year."
+  ],
+  "ask_hop": "Which month is it no good Karmenu Xerri trying to get new copings from his usual quarry?",
+  "timeline_days": [
+   8,
+   12
+  ],
+  "timeline": [
+   "Karmenu Xerri spent {date} stripping the slumped stretch of the Mifsuds' lower terrace right down to bedrock.",
+   "The first foundation stones at the Mifsuds' lower terrace were bedded by Karmenu Xerri on {date}."
+  ],
+  "ask_timeline": [
+   "At the Mifsuds', was the slumped bit taken down before the foundations went in, or after?",
+   "What was the gap between Karmenu clearing the Mifsud terrace and bedding the first stones there?",
+   "What did Karmenu get done at the Mifsuds' yesterday?"
+  ],
+  "ambiguity": [
+   "Karmenu Xerri has taken on the rebuilding of a boundary wall along the chapel lane for Ġorġina Camilleri.",
+   "There's also the retaining wall along the school lane that Karmenu Xerri is putting back up for Rubén Mamani after the storm brought it down."
+  ],
+  "ask_ambiguity": "Who is it Karmenu's rebuilding that wall along the lane for?",
+  "conflict": [
+   "Going by the sketch pinned up in the van, the step stile that Karmenu Xerri is building for the Busuttils gets four stone treads.",
+   "The order slip for the Busuttils' step stile has Karmenu Xerri putting in six stone treads."
+  ],
+  "ask_conflict": "How many treads will there be on the stile Karmenu's making for the Busuttils?",
+  "missing": [
+   {
+    "text": "Wilfredo Condori rang to ask when Karmenu Xerri's permit for the Xlendi road job will come through, and nobody could tell him yet.",
+    "about": [
+     "Karmenu Xerri",
+     "Xlendi road permit"
+    ],
+    "query": "When's the permit for the Xlendi road job going to come through?"
+   },
+   {
+    "text": "The Grech family asked Karmenu Xerri whether capers can be planted in the joints of their new steps; he still owes them a reply.",
+    "about": [
+     "Karmenu Xerri",
+     "capers in the Grech steps"
+    ],
+    "query": "Is it safe for the Grechs to plant capers in the joints of those steps?"
+   },
+   {
+    "text": "Karmenu Xerri has put one of his pry bars aside because a crack is opening near the tip.",
+    "about": [
+     "Karmenu Xerri",
+     "cracked pry bar"
+    ],
+    "query": "Which shop did Karmenu get the cracked bar from?"
+   },
+   {
+    "text": "Karmenu Xerri is mending an old garden wall that has niches built into it for beehives.",
+    "about": [
+     "Karmenu Xerri",
+     "beehive niches"
+    ],
+    "query": "How many hives is there room for in the niches of that garden wall?"
+   },
+   {
+    "text": "While digging a trench at the edge of a field, Karmenu Xerri came across a stone with a year carved into it.",
+    "about": [
+     "Karmenu Xerri",
+     "carved stone from the trench"
+    ],
+    "query": "What year is carved on the stone Karmenu found?"
+   },
+   {
+    "text": "Goats have been scrambling over a section that Karmenu Xerri only just finished, knocking the copes off.",
+    "about": [
+     "Karmenu Xerri",
+     "goats on the new work"
+    ],
+    "query": "Whose goats are they that keep climbing on Karmenu's work?"
+   },
+   {
+    "text": "Karmenu Xerri said no to restoring the terraces above Marsalforn bay.",
+    "about": [
+     "Karmenu Xerri",
+     "Marsalforn terraces"
+    ],
+    "query": "Why did Karmenu turn the Marsalforn terraces down?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "Who gives Karmenu a hand shifting the really big stones?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "How long does it usually take Karmenu to build one metre of double-faced wall?"
+   },
+   {
+    "text": null,
+    "about": null,
+    "query": "What does Karmenu do with all the soil he digs out from behind a terrace?"
+   }
+  ],
+  "languages": [
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Before he lays a single stone, Karmenu Xerri sorts the delivery into three heaps: face stones, hearting and copes.",
+    "ask": {
+     "en": "How many piles does Karmenu split the stone into before starting?",
+     "es": "¿En cuántos montones separa Karmenu la piedra antes de empezar?",
+     "pt": "Em quantos montes o Karmenu divide as pedras antes de começar?"
+    }
+   },
+   {
+    "language": "en",
+    "answerable": true,
+    "text": "Karmenu Xerri lays his row of through stones at knee height, tail end pointing slightly down so the rain runs off them.",
+    "ask": {
+     "en": "How far up the wall do Karmenu's through stones go?",
+     "es": "¿A qué altura coloca Karmenu las piedras que atraviesan el muro de lado a lado?",
+     "pt": "Em que altura do muro o Karmenu põe as pedras que vão de uma face à outra?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": true,
+    "text": "En los muros de contención, Karmenu Xerri deja un hueco de desagüe cada metro y medio, a ras del suelo.",
+    "ask": {
+     "en": "How far apart does Karmenu space the weep holes in a retaining wall?",
+     "es": "¿Cada cuánto deja Karmenu un desagüe en un muro de contención?",
+     "pt": "De quanto em quanto espaço o Karmenu deixa um dreno num muro de arrimo?"
+    }
+   },
+   {
+    "language": "es",
+    "answerable": false,
+    "text": "Karmenu Xerri le prestó su nivel de manguera a un albañil de Victoria y todavía está esperando que se lo devuelva.",
+    "ask": {
+     "en": "What's the name of the builder who borrowed Karmenu's water level?",
+     "es": "¿Cómo se llama el albañil que tiene el nivel de manguera de Karmenu?",
+     "pt": "Qual é o nome do pedreiro que está com o nível de mangueira do Karmenu?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": true,
+    "text": "Na hora de assentar as fiadas de baixo, o Karmenu Xerri se ajoelha num pedaço de pneu velho.",
+    "ask": {
+     "en": "What does Karmenu kneel on while he sets the lowest courses?",
+     "es": "¿Sobre qué se arrodilla Karmenu cuando coloca las hiladas de abajo?",
+     "pt": "Em cima do que o Karmenu se ajoelha para assentar as pedras mais baixas?"
+    }
+   },
+   {
+    "language": "pt",
+    "answerable": false,
+    "text": "O Karmenu Xerri está juntando pedra calcária de uma demolição para usar mais para a frente.",
+    "ask": {
+     "en": "Which demolished building is the limestone Karmenu is collecting from?",
+     "es": "¿De qué edificio derribado sale la piedra caliza que está juntando Karmenu?",
+     "pt": "De que construção demolida vêm as pedras que o Karmenu está juntando?"
+    }
+   }
+  ]
+ }
+]
