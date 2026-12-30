@@ -306,7 +306,7 @@ deadline_ms = 500  # 250 by default
 
 This is for the command line and programs that send no `deadline_ms`. A call's own value wins, and MCP sends 10,000 and the Rust SDK 2,000.
 
-On a million memories and 4 cores, 4 clients that never pause get nearly all answers checked, and 8 such clients about 71 of 95, 91 with `deadline_ms = 350`, or all with a long deadline. For all with the default, plan about one core for each client that never pauses
+On a million memories and 4 cores, 4 clients that never pause get nearly all answers checked, and 8 such clients about 71 of 95, 91 with `deadline_ms = 350`, or all with a long deadline. Checking all of them with the default probably takes about one core for each client that never pauses
 ([numbers](plans/v2.2-running-cost.md)). Up to `v2.2.0-alpha.5` the default was 80, and most of these answers went out unchecked.
 
 ---
