@@ -414,7 +414,9 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 
 ### 5.2 Going back (rollback)
 
-`v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, so going back is a switch of the program. **One exception:** `v2.2.0-alpha.5` and older can't search by meaning in the memory of an agent whose *first* memory was saved on `v2.2.0-alpha.6` or newer. Agents that already had memories before the update are fine in both directions. If any agent got its first memory since the update, or was imported without `--vectors` since then, read [the part below](#agents-that-were-created-on-the-newer-version) before you go back.
+`v2.1.0-alpha.8` to `v2.2.0-alpha.6` share the same on-disk SQLite schema (12), so going back is a switch of the program. **Today's `main`, not released, raises it to 13**, and older programs refuse a store that it has opened: every call fails with `the store's schema is newer than this build`. So back up before you try it (Section 4), and restore the backup to go back.
+
+**Within the same schema there is one exception:** `v2.2.0-alpha.5` and older can't search by meaning in the memory of an agent whose *first* memory was saved on `v2.2.0-alpha.6` or newer. Agents that already had memories before the update are fine in both directions. If any agent got its first memory since the update, or was imported without `--vectors` since then, read [the part below](#agents-that-were-created-on-the-newer-version) before you go back.
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.
@@ -434,7 +436,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 **What happens when you update again:**
 
 - To `v2.2.0-alpha.6`: what the newer version had saved is searched by meaning again. What was saved in between on the older version is not: it is found by its words only, and there is no warning.
-- To a version after `v2.2.0-alpha.6`: the server repairs such a bank by itself, in the background, from the first call of its agent on. It copies the vectors of one side to the other, without encoding anything again. 10,000 memories take about 10 seconds and 125,000 took 2.3 minutes, and recalls and saves stay as fast meanwhile. **Afterwards the bank is searched by meaning on every version, so you can go back once more.** The disk needs about 2 KB of free space for each memory. `memory.db` stays that much larger, and new memories fill the space.
+- To a version after `v2.2.0-alpha.6`: the server repairs such a bank by itself, in the background, from the first call of its agent on. It copies the vectors of one side to the other, without encoding anything again. 10,000 memories take about 10 seconds and 125,000 took 2.3 minutes, and recalls and saves stay as fast meanwhile. **Afterwards the bank has the one space that every version searches by meaning.** To go back to `v2.2.0-alpha.6` or older, the schema must still be 12 (see above). The disk needs about 2 KB of free space for each memory. `memory.db` stays that much larger, and new memories fill the space.
 
 **Which banks are affected** (this only reads, and needs `sqlite3` 3.37 or newer):
 
