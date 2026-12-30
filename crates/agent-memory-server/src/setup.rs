@@ -384,7 +384,7 @@ pub fn cli(mut p: lexopt::Parser) -> i32 {
         skip_version_check: false,
     };
     let usage = |m: &str| {
-        eprintln!("agentmemoryd setup: {m}\ntry: agentmemoryd setup --help");
+        eprintln!("agent-memoryd setup: {m}\ntry: agent-memoryd setup --help");
         2
     };
     loop {

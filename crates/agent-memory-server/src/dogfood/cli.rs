@@ -30,7 +30,7 @@ Nothing calls a model service or the network.
 ";
 
 fn usage(m: &str) -> i32 {
-    eprintln!("agentmemoryd dogfood: {m}\ntry: agentmemoryd dogfood --help");
+    eprintln!("agent-memoryd dogfood: {m}\ntry: agent-memoryd dogfood --help");
     2
 }
 
@@ -139,7 +139,7 @@ fn report_cmd(mut p: lexopt::Parser) -> i32 {
         Ok(t) => t,
         Err(e) => {
             eprintln!(
-                "agentmemoryd dogfood: {}: {e}\nhint: turn the log on with `[dogfood] log = true` in the server's config.toml and restart it",
+                "agent-memoryd dogfood: {}: {e}\nhint: turn the log on with `[dogfood] log = true` in the server's config.toml and restart it",
                 file.display()
             );
             return 1;
@@ -231,7 +231,7 @@ fn replay_cmd(mut p: lexopt::Parser) -> i32 {
             0
         }
         Err(e) => {
-            eprintln!("agentmemoryd dogfood replay: {e}");
+            eprintln!("agent-memoryd dogfood replay: {e}");
             1
         }
     }

@@ -1,4 +1,4 @@
-//! The `agentmemoryd` command line: `init`, `serve`, `schema` (apps/agent-memoryd is a 20-line
+//! The `agent-memoryd` command line: `init`, `serve`, `schema` (apps/agent-memoryd is a 20-line
 //! `main`). Exit codes as the light CLI's: 0 ok, 1 failed or refused, 2 unusable command line.
 
 use std::ffi::OsString;
@@ -50,7 +50,7 @@ serve:
 ";
 
 fn usage(msg: &str) -> i32 {
-    eprintln!("agentmemoryd: {msg}\ntry: agentmemoryd --help");
+    eprintln!("agent-memoryd: {msg}\ntry: agent-memoryd --help");
     2
 }
 
@@ -87,7 +87,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
     }
 }
 
-/// `agentmemoryd <op> ...`: not one of the daemon's own commands, so an operation for the running
+/// `agent-memoryd <op> ...`: not one of the daemon's own commands, so an operation for the running
 /// server (server and CLI §2, §6.2), sent over the Unix socket as the owner admin key `init`
 /// created, and printed as the light CLI prints it. Nothing is started and nothing is spooled.
 fn forward_cmd(args: Vec<OsString>) -> i32 {
@@ -158,11 +158,11 @@ fn init_cmd(mut p: lexopt::Parser) -> i32 {
             for n in &r.notes {
                 println!("note    {n}");
             }
-            println!("next    agentmemoryd serve");
+            println!("next    agent-memoryd serve");
             0
         }
         Err(e) => {
-            eprintln!("agentmemoryd: init: {e}");
+            eprintln!("agent-memoryd: init: {e}");
             1
         }
     }
@@ -372,13 +372,13 @@ fn serve_cmd(mut p: lexopt::Parser) -> i32 {
     #[cfg(not(feature = "embed"))]
     let embed_unload_min = 0u64;
     if let Err(e) = agent_memory_platform::install_termination_handlers() {
-        eprintln!("agentmemoryd: cannot install signal handlers: {e}");
+        eprintln!("agent-memoryd: cannot install signal handlers: {e}");
         return 1;
     }
     let running = match runtime::start(cfg) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("agentmemoryd: {e}");
+            eprintln!("agent-memoryd: {e}");
             return 1;
         }
     };
@@ -426,7 +426,7 @@ fn schema_cmd(mut p: lexopt::Parser) -> i32 {
     } else if let Some(spec) = agent_memory_proto::catalogue::by_cli(&op).or_else(|| agent_memory_proto::catalogue::by_method(&op)) {
         agent_memory_proto::json::schema::operation(spec)
     } else {
-        eprintln!("agentmemoryd: no operation {op:?}; try: agentmemoryd schema all");
+        eprintln!("agent-memoryd: no operation {op:?}; try: agent-memoryd schema all");
         return 1;
     };
     println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
@@ -440,7 +440,7 @@ fn count_flag(p: &mut lexopt::Parser) -> Result<usize, String> {
         .map_err(|_| "a connection cap is a whole number".to_string())
 }
 
-/// `agentmemoryd admin key add --kind owner|service`: the one-shot recovery and the way to add a
+/// `agent-memoryd admin key add --kind owner|service`: the one-shot recovery and the way to add a
 /// key with no admin key at hand (access §6.5, AC-17). It opens `registry.db` directly, so the
 /// server must be stopped.
 fn admin_cmd(mut p: lexopt::Parser) -> i32 {
@@ -510,7 +510,7 @@ fn admin_cmd(mut p: lexopt::Parser) -> i32 {
             0
         }
         Err(e) => {
-            eprintln!("agentmemoryd: admin key add: {e}");
+            eprintln!("agent-memoryd: admin key add: {e}");
             1
         }
     }

@@ -164,7 +164,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let layout = cfg.layout.clone();
     if !ServerIdentity::exists(&layout) {
         return Err(format!(
-            "{} is not initialized; run: agentmemoryd init --data-root {}",
+            "{} is not initialized; run: agent-memoryd init --data-root {}",
             layout.root.display(),
             layout.root.display()
         ));

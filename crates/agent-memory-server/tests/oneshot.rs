@@ -1,4 +1,4 @@
-//! One-shot `agentmemoryd <op>` (SC-5, server and CLI §6.2): an operation forwarded to the running
+//! One-shot `agent-memoryd <op>` (SC-5, server and CLI §6.2): an operation forwarded to the running
 //! server as the owner admin key, a clear error and a non-zero exit when no server runs, and a usage
 //! error for a word that is no operation.
 #![forbid(unsafe_code)]
@@ -132,7 +132,7 @@ fn with_no_server_running_the_binary_says_so_and_exits_non_zero() {
     for args in [&["agent", "list"][..], &["remember", "--agent", "backend", "x"], &["status"]] {
         let (code, out, err) = run(args);
         assert_eq!(code, 1, "{args:?}: {out}{err}");
-        assert!(err.contains("offline") && err.contains("agentmemoryd serve"), "{args:?}: {err}");
+        assert!(err.contains("offline") && err.contains("agent-memoryd serve"), "{args:?}: {err}");
     }
     assert!(
         !root.join("state/agent-memory/spool").exists()

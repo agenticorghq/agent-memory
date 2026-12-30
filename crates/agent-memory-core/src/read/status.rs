@@ -43,7 +43,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             ));
             if depth.dead_jobs > 0 {
                 text.push_str(&format!(
-                    "warning: {} jobs failed and are not tried again. After an update or a repair: agentmemoryd maintain requeue --agent-id {}\n",
+                    "warning: {} jobs failed and are not tried again. After an update or a repair: agent-memoryd maintain requeue --agent-id {}\n",
                     depth.dead_jobs, rec.agent
                 ));
             }

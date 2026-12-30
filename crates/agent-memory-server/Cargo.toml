@@ -25,7 +25,7 @@ agent-memory-embed = { workspace = true, optional = true }
 agent-memory-platform.workspace = true
 # P2 C1: the built-in extraction worker with the `command` extractor (no HTTP client).
 agent-memory-extract.workspace = true
-# The one-shot `agentmemoryd <op>` forwards with the light CLI's request building and rendering.
+# The one-shot `agent-memoryd <op>` forwards with the light CLI's request building and rendering.
 agent-memory-cli.workspace = true
 prost.workspace = true
 blake3.workspace = true

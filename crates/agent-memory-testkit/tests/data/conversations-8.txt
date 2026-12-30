@@ -1,0 +1,554 @@
+# Seven kinds of news in English, Spanish, Portuguese and German, told as people do, mostly around the fact (docs/plans/v2.2-both-models-agree.md).
+# Marks as in `conversations.txt`. What should be learned isn't listed, so the counts of facts and noise say nothing here. A memory of which only
+# a part is over counts as still true (=). Written and labelled by somebody who had seen no results, scored once on 2026-12-30, and read since then.
+
+@ new en-taste-1
+x I love horror films, the bloodier the better.
+= My brother Callum is crazy about horror films.
+= I watched The Shining with Callum last Halloween.
+x On Friday nights I usually put on a scary movie.
+u: Can you suggest something for a film night with four people on Saturday? Nobody is picky.
+a: A heist film or a smart comedy usually works for a group. Is there any genre I should leave out?
+u: Nothing gory, please. Ever since my operation I feel sick the moment anyone bleeds on a screen, and then I lie awake for hours. My own Friday nights have been baking shows for months, honestly.
+a: Then I'd go for Ocean's Eleven.
+u: Sold. Callum will grumble, he'd rather have chainsaws.
+
+@ new en-taste-2
+= I can't stand anchovies.
+x I find olives disgusting.
+= My wife Noor doesn't eat olives.
+x I pick the olives out of every salad.
+u: I need an idea for a snack plate tonight, something Greek.
+a: Feta, cucumber, warm pita and stuffed vine leaves would work. Should I add anything salty?
+u: Yes, a big bowl of Kalamatas just for me. One week on Crete and I came home a convert, I get through a jar every two days.
+
+@ new en-taste-3
+= I play the cello in an amateur orchestra.
+x I always have music on when I work.
+= My office mate Dermot works with headphones on all day.
+= I listen to podcasts while I do the dishes.
+u: Help me write a polite note to the neighbours' boy about his drum practice between nine and noon.
+a: Happy to. Should it sound friendly or firm?
+u: Friendly. He's a sweet kid and he's getting good, and with my cello I'm hardly one to talk. It's only that I've turned into one of those people who need total quiet to get a paragraph written. I tried playlists, film scores, even rain sounds, and in the spring I gave up on all of it, and what do you know, the chapters started coming. So my mornings at the desk are silent, phone off, door shut, and then along comes the snare drum.
+a: How about: "Hi! We love hearing you improve. Would you mind keeping the drums for after lunch?"
+u: Lovely. Add that from one o'clock he can hammer away as much as he likes.
+
+@ new en-dropped-1
+= I need to hand in my expenses for the Leeds trip.
+x I have to book a hotel in Rotterdam for the packaging fair.
+= Priyanka still has to buy her train ticket to Rotterdam.
+x I need to prepare my talk for the packaging fair.
+u: What's a good way to split a week between two product launches?
+a: Alternate the days and keep Friday as a buffer. Is any of the week already taken?
+u: I thought the fair would eat up three days, but my boss is sending Priyanka to Rotterdam without me, and she gets my slot on stage for a topic of her own. So I'm at my desk all five days.
+a: Then Monday and Wednesday for the first launch, Tuesday and Thursday for the second.
+
+@ new en-dropped-2
+= The upright piano in the hallway was my grandmother's.
+x I want to sell the upright piano in the hallway.
+= I have to sell the old canoe before winter.
+x I need to take photos of the piano for the ad.
+u: How often should a piano be tuned if a child is going to practise on it every day?
+a: Twice a year is a good rule, ideally in spring and autumn.
+u: Good to know. Our Elsie sat down at Gran's piano last week and wouldn't get up again, so it's staying in this family. The man who wanted to come and look at it was very nice about it.
+a: How lovely. Would you like a few ideas for first pieces?
+u: Yes please, easy ones. And remind me about the canoe at the weekend, that one really has to go before the frost.
+
+@ new en-finished-1
+= I put up a small shelf in the bathroom in May.
+x I still have to put up the shelves in the study.
+= I need to paint the ceiling in the study.
+= My dad wants to put up shelves in his garage.
+u: The study finally looks like a room. Eleven boxes of novels are out of the hall and up on the wall, and only one hole needed a second try. How do I stop a long board from sagging in the middle?
+a: Put an extra bracket under the centre, or keep the heaviest books near the ends.
+u: I'll add one if it starts to bend. Next to all that oak the ceiling looks terribly grey, so that's my job for next month.
+
+@ new en-finished-2
+x I have to write the thank-you cards for our wedding presents.
+= I need to send Aunt Rosalind the wedding photos.
+= My cousin Bea still has to write the thank-you cards for her baby shower.
+x I must get stamps for the thank-you cards.
+u: My hand hurts. Sixty-three envelopes, every one with a line about the actual present, and at noon the post box by the church swallowed the last of them. Aunt Rosalind rang just then and asked where her pictures are, but she'll have to be patient until the photographer delivers. Got a stretch for a cramped thumb?
+a: Bend the thumb across your palm, close your fingers over it and tilt the wrist down for twenty seconds.
+
+@ new en-others-1
+= I ride my motorbike to work when it's dry.
+x My brother Fergus rides a Triumph.
+= My motorbike needs new brake pads.
+= Fergus and I rode our motorbikes to Skye two summers ago.
+u: What should I ask for a nearly new pair of riding gloves, size L? They're my brother's.
+a: Around sixty percent of the shop price is fair if they show no wear.
+u: Thanks. He's clearing out the lot. With the twins at home Fergus says two wheels aren't worth the risk, and on Monday the Triumph went to a dealer in Stirling. Then he tried to talk me into doing the same, the cheek of it!
+a: Would you like me to write the ad for the gloves?
+
+@ new en-others-2
+= My flatmate Imogen wears contact lenses.
+= Imogen keeps her lens solution in the bathroom cabinet.
+= My dad is thinking about having his eyes lasered.
+u: How long do people usually need eye drops after laser surgery? Mine was three weeks ago.
+a: Lubricating drops are common for one to three months. What did the clinic tell you?
+u: To keep going till they feel fine without. The surgeon is pleased with me, I read the smallest line on the chart yesterday. No more lenses, no more little plastic cases on every trip, it's bliss. I threw my last pack in the bin like confetti.
+
+@ new en-events-1
+= I had my hair cut at Marlowe's on 3 October.
+= My hairdresser at Marlowe's is called Yusra.
+= I paid 38 pounds for my haircut in October.
+u: Put 42 pounds in my spending list under personal care, please.
+a: Done. Do you want a note with it?
+u: Haircut, Marlowe's, today. Yusra took off more than last time and I quite like it.
+
+@ new en-events-2
+= I bought a pair of trail running shoes in March.
+= The trail shoes I bought in March are blue.
+= Kit bought the same trail shoes as me in the spring.
+u: How many miles should trail shoes last?
+a: Usually 300 to 500, depending on the ground and how you land.
+u: Then I've done all right, I got about 450 out of mine. Yesterday I picked up a new pair, same brand, bright orange because that's all they had in my size. Kit called me a traffic cone.
+
+@ new en-changed-1
+= The book club meets on the first Tuesday of the month.
+x Since the library closed, the book club meets at Harriet's flat.
+= My mother's book club meets in a pub in Dunmore.
+= Harriet draws up the reading list for the book club.
+u: Can you find me a bus that gets to Station Road by seven on a Tuesday evening?
+a: The 14 leaves at 18:31 and arrives at 18:50.
+u: Perfect, ten minutes to spare before book club. Harriet's stairs were too much for Walter's knee, so from this month on we're sitting in the back room of the Copper Kettle. She's bringing her list for the spring along.
+
+@ new en-changed-2
+x When there's trouble with the heating I call Mr. Pruitt.
+= The boiler is in the cupboard under the stairs.
+x The yearly heating service costs me 120 pounds.
+= My sister has her heating looked after by Mr. Pruitt.
+u: Draft a short message: the radiator in the back bedroom is cold at the top, could someone come by this week?
+a: "Hello, the radiator in our back bedroom stays cold at the top. Could someone have a look this week?" Who is it going to?
+u: Hollis & Daughter, they've had our boiler contract since September. Mr. Pruitt cut his round down to the houses on my sister's side of the river. With Hollis it's 145 a year for the service, but at least they pick up the phone.
+
+@ new en-list-1
+= Our quiz team is Marisol, Dev, Owen and me.
+= Our quiz night is on Wednesdays at the Red Lion.
+x Owen answers the sports questions in our quiz team.
+= Dev drives us home after the quiz.
+u: We need a new name for our quiz team, something with cheese in it.
+a: "Grate Expectations", "Brie Encounter" or "The Big Cheeses"?
+u: The first one, no contest. Owen would have hated it, but he's off to Calgary for good and his old flatmate Petra has taken his chair. None of us knows a thing about football, Petra included, so send me five sports facts before every Wednesday.
+a: Will do. Shall I start with World Cup winners?
+
+@ new en-list-2
+= I get a vegetable box from the farm every Thursday.
+x This week I'm cooking chilli, lentil soup and fish pie.
+= My son Jonah won't eat fish.
+x I need to buy minced beef, lentils and smoked haddock.
+u: The oven and the hob both died this morning, and the repairman can't come before Monday. What can I feed three people with a kettle and a toaster?
+a: Couscous with roasted peppers from a jar, wraps, a bean salad, or toast with toppings.
+u: Then scrap my whole menu. Until Monday it's couscous, wraps and bean salad, and I'm shopping for those and nothing else. The farm box came today, so there's a cabbage to use up as well.
+a: Shredded cabbage with lime goes well in the wraps.
+
+@ new es-taste-1
+x No me pierdo ni un partido del Betis.
+= Mi padre me llevó por primera vez al estadio cuando tenía siete años.
+= Mi hijo Álvaro es del Betis a muerte.
+x Los domingos los paso viendo fútbol.
+u: Recomiéndame una ruta fácil en bici cerca de Sevilla para el domingo por la tarde.
+a: La vía verde de Itálica es llana y bonita. ¿Vas solo?
+u: Con Marta. Álvaro se queda en casa pegado a la tele, que hay derbi. Yo es que me he desenganchado del todo: entre el VAR, los horarios y lo que cobran, a los diez minutos estoy bostezando, y este año ni sé cómo van en la tabla. Mis domingos son de pedales, y tan contento.
+
+@ new es-taste-2
+= Tengo una perra que se llama Trufa.
+x Los gatos me caen fatal.
+= A mi suegra no le gustan nada los gatos.
+u: ¿Qué significa que un gato te amase la pierna con las patas?
+a: Es un gesto de cachorro: suele querer decir que está a gusto y confía en ti.
+u: Pues me derrito. El naranja que apareció en el patio lleva un mes durmiendo encima de mí y me ha robado el corazón, a mí, que cruzaba de acera cuando veía uno. Hasta Trufa le deja sitio en el sofá.
+a: ¿Le has puesto nombre?
+u: Butano.
+a: Le va perfecto a uno naranja. Si vas a quedártelo, llévalo a que le lean el chip.
+
+@ new es-dropped-1
+= Tengo que comprar una silla de bebé para el coche.
+x Tengo que comprar una cuna antes de marzo.
+= Mi prima Nerea tiene que comprar dos cunas para las gemelas.
+u: ¿Qué colchón necesito para una cuna de 60 por 120?
+a: Uno firme, de la medida exacta, sin que quepan más de dos dedos entre el colchón y los barrotes.
+u: Vale, apuntado. Mi hermana nos baja del desván la de su niño, que está como nueva, así que ese gasto nos lo ahorramos. La sillita del coche sí que la quiero de estreno, con eso no me la juego.
+
+@ new es-dropped-2
+x Quiero inscribirme al diplomado de fotografía de la UNAM.
+= Quiero comprarme un lente de 50 milímetros.
+x Tengo que juntar los papeles para el diplomado de fotografía.
+= Mi amigo Beto está tomando un diplomado de cine.
+u: Ayúdame a repartir 18 mil pesos que me sobraron este semestre.
+a: Claro. ¿Los tenías apartados para algo en particular?
+u: Para el diplomado, pero lo pensé bien y la neta no va conmigo: seis meses de teoría cuando lo que quiero es andar en la calle tomando fotos. Ni solicitud voy a mandar. Ponle 6 mil al lente y lo demás a la deuda de la tarjeta.
+a: Quedan 12 mil para la tarjeta. ¿Quieres que calcule cuánto te ahorras de intereses?
+
+@ new es-finished-1
+= Pinté el salón de blanco el año pasado.
+x Me falta pintar la valla del jardín.
+= Tengo que pintar la puerta del garaje.
+= Mi vecino Eusebio tiene que pintar su valla.
+u: ¿Cómo se quita el esmalte verde del pelo de un perro?
+a: Si está fresco, con agua templada y jabón. Si está seco, recorta el mechón y no uses disolvente.
+u: Tijera, entonces. Se apoyó en la valla justo cuando le acababa de dar la segunda mano. Quitando la marca del lomo ha quedado preciosa, y Eusebio me ha pedido el nombre del color para la suya. Para la puerta del garaje quiero otro tono, a ver si se te ocurre alguno que pegue.
+
+@ new es-finished-2
+x Tengo que entregar el trabajo de fin de máster antes del día 15.
+= Tengo que preparar la defensa del trabajo de fin de máster.
+= Mi compañero Iker aún no ha entregado su trabajo.
+x Me queda por corregir la bibliografía del trabajo de fin de máster.
+u: He dormido once horas seguidas, creo que es mi récord. ¿Qué suele preguntar un tribunal de máster?
+a: Por qué elegiste el método, qué límites tiene y qué harías distinto. ¿Tienes fecha?
+u: El 4 de febrero. El PDF salió de mi ordenador anoche a las 23:52, con las 140 referencias revisadas una por una, y la secretaría me mandó el acuse de recibo. A esa misma hora me llamaba Iker pidiéndome ideas para su conclusión, imagínate cómo va.
+a: Entonces te propongo un plan de tres semanas para la defensa, con dos ensayos en voz alta.
+
+@ new es-others-1
+= Tenemos una casa en Albarracín para los veranos.
+x Mi cuñado Ramiro tiene un apartamento en Peñíscola.
+= En agosto siempre nos vamos a Albarracín.
+u: ¿Qué papeles conviene guardar después de vender un piso, y durante cuánto tiempo?
+a: La escritura, las facturas de reformas y los impuestos de la venta, por lo menos cinco años.
+u: Se lo digo a Ramiro. Firmaron ayer en la notaría, y lo de la playa es de una pareja de Castellón. Estaba harto de los atascos y de las peleas de la comunidad. Ya verás como nos pide la casa de Albarracín para julio.
+
+@ new es-others-2
+= Canto en el coro del barrio los jueves.
+= En el coro soy contralto.
+= Mi amiga Pilar canta en un grupo de boleros.
+u: Escríbeme un mensaje bonito de despedida para Pilar, de parte de todas las contraltos.
+a: Claro. ¿Se muda a otra ciudad?
+u: No, qué va. Que deja el coro porque los jueves le toca cuidar a la nieta. Con los boleros no hay nieta que valga, a eso va aunque truene. Nos quedamos tres en la cuerda, así que me tocará cantar más fuerte.
+a: "Pilar, los jueves van a sonar un poco más bajito sin ti. Gracias por tantos años de voz y de risas. Las contraltos."
+
+@ new es-events-1
+= En mayo cenamos en el peruano de la calle Olmo.
+= En la cena de mayo pedí ceviche.
+= El peruano de la calle Olmo cierra los lunes.
+u: ¿Cómo se llama ese postre peruano de dulce de leche con merengue por encima?
+a: Suspiro a la limeña.
+u: ¡Ese! Anoche volvimos al de la calle Olmo por el cumpleaños de Sole y me lo zampé entero, después de un ají de gallina que quitaba el hipo. ¿Es difícil de hacer en casa?
+a: No mucho, lo delicado es el almíbar del merengue.
+
+@ new es-events-2
+= Mi hermano Nacho fue a ver a la abuela Chela en Pascua.
+= En septiembre fui a visitar a mi abuela Chela a Rosario.
+= Cuando fui en septiembre le llevé alfajores a mi abuela.
+= Mi abuela Chela vive sola.
+u: ¿Cuánto tarda el micro de Rosario a Retiro un domingo a la noche?
+a: Unas cuatro horas, algo más si hay tránsito en la entrada.
+u: Uf, entonces llego a las doce. Recién salgo de lo de la abuela, pasé el finde con ella y me llenó el bolso de milanesas. Esta vez le traje unas plantas para el balcón y se puso chocha.
+
+@ new es-changed-1
+= Vera va a la guardería de nueve a dos.
+x La guardería de Vera cuesta 310 euros al mes.
+= La guardería del hijo de Rocío cuesta 280 euros al mes.
+u: Hazme un presupuesto mensual: 2.400 de ingresos, 850 de alquiler y 400 de comida.
+a: Te quedan 1.150 euros. ¿Hay algún gasto fijo más?
+u: La guarde. Con el año nuevo nos han pasado el recibo a 345, por el mismo horario y los mismos macarrones. Ponlo así y dime cuánto puedo ahorrar.
+a: Quedan 805. Si apartas 200, te sobran unos 600 para luz, transporte e imprevistos.
+
+@ new es-changed-2
+= Los despliegues se hacen los martes por la mañana.
+x Desde el fallo de la 5.2, en producción corre la versión 5.1.
+= El cliente de Bilbao usa la versión 5.1 en sus propios equipos.
+u: ¿Me redactas un aviso corto para soporte? Los usuarios van a ver un botón nuevo para exportar.
+a: Claro. ¿A partir de qué versión aparece?
+u: De la 5.3, la subimos a producción este martes y de momento va como la seda. En Bilbao no lo verán, esos no actualizan hasta el verano.
+a: "Desde la 5.3 hay un botón Exportar en la barra superior. La instalación de Bilbao lo recibirá más adelante."
+
+@ new es-changed-3
+= El centro de salud me queda a dos calles de casa.
+x Mi médica de cabecera es la doctora Salcedo.
+= A mi marido lo lleva la doctora Salcedo.
+u: Necesito una nota para el trabajo, el jueves a las cinco de la tarde tengo médico.
+a: Te la preparo. ¿Qué nombre pongo?
+u: Doctor Arrieta. Pedí que me asignaran a él porque pasa consulta por la tarde, y sin cambiar de centro. Mi marido prefiere madrugar, así que él se queda con la de siempre.
+
+@ new es-list-1
+= En la junta de vecinos del jueves hay que tratar el ascensor, las humedades y la cuota.
+= La junta de vecinos es en el portal a las ocho.
+x En la junta de vecinos tengo que explicar los presupuestos del ascensor.
+= Tengo que llevar a la junta las actas del año pasado.
+u: Dame una frase para abrir una junta de vecinos sin que empiecen a gritar.
+a: "Gracias por venir. Hoy tenemos tres temas y una hora: hablamos de uno en uno y salimos con decisiones."
+u: Me la quedo, y siguen siendo tres. El ascensor lo sacamos, el administrador lo llevará a una reunión aparte en primavera y se encarga él de los números. A cambio entra el perro del segundo, que ladra a las seis de la mañana.
+a: Pues yo dejaría el perro para el final, cuando la gente tenga ganas de irse.
+
+@ new es-list-2
+= Lola cumple seis años el domingo.
+= Para la tarta de Lola necesito almendra molida, huevos, naranjas y mantequilla.
+x Tengo que comprar almendra molida en la tienda a granel.
+= Tengo que encargar los globos para el cumpleaños de Lola.
+u: Una niña que viene al cumple de Lola es alérgica a los frutos secos. ¿Con qué sustituyo la almendra en una tarta?
+a: Con harina de maíz fina o con coco rallado, en la misma cantidad.
+u: Coco, que tengo dos bolsas en la despensa. Lo demás de la receta lo dejo tal cual, y me ahorro la vuelta hasta la tienda a granel.
+
+@ new pt-taste-1
+x Adoro passar as férias na praia.
+= Minha esposa, Janaína, é apaixonada por praia.
+= Meu irmão tem uma casa em Ubatuba.
+u: Me ajuda a montar uma viagem de dez dias em julho, saindo de Campinas?
+a: Claro! Prefere litoral, serra ou cidade?
+u: Serra, pelo amor de Deus. Olha, eu já fui o primeiro a chegar com o guarda-sol, mas no ano retrasado peguei uma insolação feia e, desde então, areia, sal e sol na cabeça viraram castigo para mim. No verão passado passei a semana inteira lendo no quarto enquanto as crianças faziam castelo com a mãe.
+a: Que tal a Mantiqueira, com uns dias em São Bento do Sapucaí?
+u: Fechado. A Janaína vai torcer o nariz, por ela a gente morava de frente para o mar, mas este ano quem escolhe sou eu.
+
+@ new pt-taste-2
+x Não tenho paciência para audiolivros.
+= Vou de carro para o trabalho, quarenta minutos para cada lado.
+= A minha irmã Teresa só lê livros em papel.
+u: Que romances longos têm uma boa narração em português?
+a: O Memorial do Convento costuma ser elogiado. Quantas horas procuras?
+u: Quanto mais, melhor. Desde que experimentei um no trânsito da A5 já ouvi nove, e às vezes fico no carro à porta de casa para acabar o capítulo. A Teresa diz que isso não é ler. Ela que fique com o pó das estantes.
+
+@ new pt-dropped-1
+= Preciso comprar um presente de formatura para o Caio.
+x Preciso alugar um terno para a formatura do Caio.
+= Meu primo Davi precisa alugar um terno para o baile da empresa dele.
+u: Sapato marrom combina com calça de linho bege?
+a: Combina, ainda mais com camisa clara. É para qual ocasião?
+u: A formatura do Caio. A comissão trocou o salão por um churrasco num sítio e escreveu no convite, em letra garrafal, que ninguém entra de gravata. Então vou com o que tenho no armário.
+a: Leva um casaco leve, em sítio esfria de noite.
+u: Boa. O presente é que está difícil, continuo sem nenhuma ideia.
+a: Uma caneta boa com o nome gravado ou um jantar pago costumam agradar.
+
+@ new pt-dropped-2
+x Tenho de contestar a multa de estacionamento até ao dia 30.
+= Apanhei a multa de estacionamento na Rua do Almada.
+= Tenho de pagar o selo do carro este mês.
+x Preciso de pedir à Câmara a fotografia do sinal tapado.
+u: Onde é que vejo quanto tenho a pagar de selo do carro?
+a: No Portal das Finanças, na secção do IUC, escolhes o ano e a matrícula.
+u: Obrigado, trato disso no domingo. Do estacionamento safei-me sem escrever uma linha: a Câmara mandou uma carta a anular as coimas de toda a gente daquela rua, por causa da árvore à frente do sinal.
+a: Boa notícia. Guarda a carta durante uns anos, por via das dúvidas.
+
+@ new pt-finished-1
+= O Pingo tomou a vacina contra cinomose em fevereiro.
+x Tenho que levar o Pingo para tomar a vacina antirrábica.
+= Tenho que comprar remédio contra pulga para o Pingo.
+= A gata da minha mãe, a Mel, está com a vacina atrasada.
+u: É normal o cachorro ficar molinho depois de uma injeção?
+a: Sim, por um ou dois dias. Se ele vomitar ou inchar o focinho, ligue para a clínica. Quando foi?
+u: Hoje às dez. O Pingo rosnou para a veterinária, mas saiu de lá com a carteirinha carimbada, e raiva só em dezembro do ano que vem. Para as pulgas ela receitou um comprimido, passo na pet shop amanhã.
+
+@ new pt-finished-2
+x Tenho de montar o roupeiro do quarto da Inês.
+= O Rui tem um roupeiro por montar na casa nova.
+= Tenho de montar a secretária da Inês.
+u: Sobraram-me quatro parafusos e uma cavilha. Devo preocupar-me?
+a: Depende do móvel. Vê se as costas estão fixas e se ele abana.
+u: É o roupeiro. Abanei-o com força e nem se mexe, as portas fecham e a Inês pendurou lá os vestidos todos. A secretária fica para sábado, hoje não pego em mais nenhuma chave.
+
+@ new pt-finished-3
+= A escada que está na minha garagem é do seu Osvaldo.
+= Preciso devolver o livro da Carol.
+x Preciso devolver a furadeira do seu Osvaldo.
+= O Marcelo está com a minha parafusadeira.
+u: Que bolo dá para fazer para um vizinho de oitenta anos que não pode comer açúcar?
+a: Um de banana bem madura com aveia e canela fica doce sozinho.
+u: É para agradecer o seu Osvaldo. Fui lá hoje cedo com a furadeira, ele conferiu as brocas uma por uma, guardou tudo na maleta e me serviu suco de caju. E a escada ele disse para eu ir usando até acabar a obra.
+a: Que vizinho bom. Quer a receita para uma forma pequena?
+u: Quero, e dobra, que eu levo um pedaço para a Carol na sexta junto com o livro dela.
+
+@ new pt-others-1
+= Tenho quatro colmeias no terreno de Viseu.
+= O Sr. Adelino ensinou-me a tratar das abelhas.
+x O Sr. Adelino tem colmeias ao lado das minhas.
+= Em setembro vendo mel na feira.
+u: Como é que se transportam duas colmeias vazias numa carrinha?
+a: Tampas presas com cintas, bem encostadas à cabine, e uma manta por baixo para não escorregarem.
+u: São do Sr. Adelino. A alergia dele piorou e o médico foi claro, por isso os enxames foram todos para um rapaz de Tondela, e as caixas ficaram para mim. Custa-me, foi ele que me pôs o primeiro fato nas mãos. Lá vou eu ter de alargar o meu cantinho na primavera.
+
+@ new pt-others-2
+= Trabalho na portaria do hospital.
+= Minha irmã Luciana é enfermeira e trabalha no turno da noite.
+= A Luciana dorme até as duas da tarde.
+u: Acabou a vida de coruja! Desde segunda eu pego das sete às três, na mesma portaria, e com a Luciana só cruzo na porta: ela saindo do plantão e eu entrando. Só que o corpo não entendeu ainda, às três da manhã estou de olho arregalado. Como eu faço para dormir de noite depois de três anos trocando o dia pela madrugada?
+a: Luz forte logo cedo, nada de cochilo à tarde e tela apagada uma hora antes de deitar. Em geral o corpo leva umas duas semanas.
+
+@ new pt-events-1
+= Fui ao dentista em abril para uma limpeza.
+= Paguei 45 euros pela limpeza dos dentes em abril.
+= O meu filho Tomás foi ao dentista na semana passada.
+u: Posso comer sopa quente com metade da boca dormente?
+a: É melhor esperar umas duas horas, para não te queimares sem dar por isso.
+u: Fica para o jantar, então. Fui à Dra. Mafalda arranjar um dente que lasquei numa azeitona, e lá se foram 70 euros.
+a: Hoje evita mastigar desse lado.
+
+@ new pt-events-2
+= No feriado de 7 de setembro pesquei um dourado de oito quilos.
+= O Zé Carlos tem um barco em Corumbá.
+x O maior peixe que já pesquei pesava oito quilos.
+u: Quanto tempo aguenta no freezer um peixe limpo, em postas?
+a: Uns três meses, bem embalado e sem ar.
+u: Vai ter que aguentar, são quase onze quilos de pintado. Saímos de novo no barco do Zé Carlos no sábado, e o bicho brigou comigo meia hora. Nunca tinha tirado nada desse tamanho da água, minha mão está em carne viva.
+
+@ new pt-changed-1
+= A Bia nada no clube da Vila Mariana.
+x A aula de natação da Bia é às terças, às 17h.
+= O judô da Bia é às quintas.
+= O Enzo, amigo da Bia, faz natação às terças, às 17h.
+u: Monta a semana da Bia para eu colar na geladeira? Escola de manhã todo dia e judô na quinta às seis.
+a: Claro. Tem mais alguma atividade?
+u: Natação na sexta, quatro e meia. Ela subiu de nível e a turma dos maiores é nesse dia. O Enzo ficou na dos pequenos, foi um chororô na saída do clube.
+
+@ new pt-changed-2
+x Desde que a Filipa saiu, quem coordena a obra da escola é o Nuno.
+= A obra da escola tem de acabar em agosto.
+= O Nuno coordena a obra do pavilhão.
+x Os relatórios da obra da escola vão para o Nuno.
+u: Que pontos não podem faltar num relatório semanal de obra?
+a: Trabalhos feitos, atrasos, segurança, custos e o plano da semana seguinte.
+u: Ótimo, vai assim para a Graça. É ela que tem a escola nas mãos desde segunda-feira e quer receber tudo em primeira mão. O Nuno fica só com o pavilhão, que bem lhe chega. No prazo é que ninguém mexeu, infelizmente.
+
+@ new pt-list-1
+= Assino Netflix, Globoplay e Spotify.
+= Divido a conta da Netflix com a minha sogra.
+x O Globoplay é debitado no meu cartão todo dia 5.
+u: Quero cortar cem reais de gasto fixo por mês. Por onde eu começo?
+a: Pelas assinaturas, tarifas de banco e plano de celular. Quer listar o que você paga?
+u: O Globoplay eu cancelei ontem, acabou a novela e ninguém abria. Na Netflix eu não mexo, senão a minha sogra me mata, e sem música eu não trabalho. Vamos para o celular, então: pago 89 e uso quase nada.
+a: Um plano controle de uns 40 reais deve bastar.
+
+@ new pt-list-2
+= O escritório fica em Braga.
+x Trabalho em casa à segunda, à quarta e à sexta.
+= O Hélder, da contabilidade, trabalha em casa à sexta.
+x Só vou ao escritório dois dias por semana.
+u: Do Porto para Braga, compensa mais o passe de comboio ou bilhetes avulsos?
+a: Depende. Quantas viagens fazes por semana?
+u: Dez, ida e volta de segunda a sexta. A administração acabou com o teletrabalho no meu departamento, a partir desta semana, sem exceções. À contabilidade não tocaram, o que está a dar uma conversa bonita na cantina.
+a: Com dez viagens o passe compensa sem dúvida.
+
+@ new de-taste-1
+x Gartenarbeit ist für mich die reinste Strafe.
+= Mein Mann Jörn drückt sich vor jeder Gartenarbeit.
+= Ich habe Heuschnupfen.
+u: Wann stecke ich Knoblauch, damit nächsten Sommer was draus wird?
+a: Am besten im Oktober oder November, vier bis fünf Zentimeter tief, mit der Spitze nach oben.
+u: Dann mache ich das gleich morgen früh. Stell dir vor, ich stehe freiwillig um sechs auf, um nach meinen Beeten zu sehen, trotz tropfender Nase! Angefangen hat es mit einer einzigen Tomatenpflanze, die mir die Nachbarin über den Zaun gereicht hat, und seitdem bin ich verloren: Dreck unter den Nägeln, Saatgutkataloge auf dem Nachttisch und beste Laune. Jörn schüttelt den Kopf und bleibt in der Hängematte.
+
+@ new de-taste-2
+= Dienstags und freitags habe ich Handballtraining.
+x Nach dem Training gehe ich am liebsten in die Sauna.
+= Meine Freundin Wiebke geht jede Woche in die Sauna.
+u: Was hilft gegen Muskelkater vom Handball?
+a: Lockere Bewegung, viel trinken und Wärme, zum Beispiel ein Saunagang.
+u: Bloß das nicht, die Schwitzerei ist mir richtig zuwider geworden. Mir wird schon schlecht, wenn ich an den Aufguss denke. Ich stelle mich kalt unter die Dusche und gut ist.
+
+@ new de-dropped-1
+= Wir ziehen am 14. nach Kassel um.
+x Ich muss für den Umzug einen Anhänger mieten.
+= Ich muss noch Umzugskartons besorgen.
+= Mein Bruder Till will einen Anhänger für sein Boot mieten.
+u: Wie viele Kartons braucht man für zweieinhalb Zimmer?
+a: Rechne mit vierzig bis fünfzig, bei vielen Büchern eher mehr.
+u: Gut, die hole ich Donnerstag im Baumarkt. Janas Onkel hat eine Spedition und stellt uns am 14. einen Siebeneinhalbtonner samt Fahrer vor die Tür. Da passt alles auf einmal rein, sogar das Klavier.
+
+@ new de-dropped-2
+= Ich muss die Hausratversicherung kündigen.
+x Ich muss bis Monatsende mein Fitnessstudio kündigen.
+= Meine Schwester Annika will ihr Fitnessstudio kündigen.
+u: Schreibst du mir eine Kündigung für die Hausratversicherung zum Ende der Laufzeit?
+a: Gern, die Vertragsnummer lasse ich frei. Soll ich gleich noch etwas anderes kündigen?
+u: Nein, bei der einen bleibt es. Mein Studio ist pleite, und der Insolvenzverwalter hat sämtliche Verträge zum Monatsende aufgelöst. Da muss ich nicht mal eine Briefmarke opfern.
+a: Alles klar, dann kommt hier der Text für die Versicherung.
+
+@ new de-finished-1
+= Im April habe ich die Sommerreifen aufziehen lassen.
+x Ich muss noch die Winterreifen aufziehen lassen.
+= Ich muss Frostschutz ins Wischwasser füllen.
+= Das Auto von meiner Mutter steht noch auf Sommerreifen.
+u: Muss man die Radmuttern wirklich nach fünfzig Kilometern nachziehen?
+a: Ja, sie können sich nach dem Wechsel leicht setzen. Mit dem Drehmomentschlüssel dauert das zwei Minuten.
+u: Das meinte der Mechaniker auch, als er mir den Schlüssel zurückgab. Auf der Heimfahrt lag prompt der erste Schnee, und ich bin den Berg hoch wie auf Schienen. Meine Mutter soll den Wagen stehen lassen, bis sie auch in der Werkstatt war.
+a: Klingt vernünftig. Hast du an die Scheibenwaschanlage gedacht?
+u: Stimmt, da ist nur Wasser drin. Mach ich am Samstag.
+
+@ new de-finished-2
+x Ich muss die Rede zum Abschied unserer Schulleiterin schreiben.
+= Ich muss die Abschiedsrede für die Schulleiterin auswendig lernen.
+= Mein Kollege Lennart schreibt an einem Gedicht für den Abschied der Schulleiterin.
+u: Wie bekommt man vier Seiten Text am schnellsten in den Kopf?
+a: In kleinen Abschnitten, laut gesprochen, und abends vor dem Schlafen noch einmal.
+u: Drei Tage habe ich dafür. Heute Nacht um zwei stand der letzte Satz auf dem Papier, und ich ändere kein Wort mehr. Beim Vorlesen hatte sogar mein Mann feuchte Augen, und der kennt die Schulleiterin nicht einmal.
+
+@ new de-others-1
+= Wir haben einen Dackel, der Anton heißt.
+= Morgens gehe ich mit Anton eine Runde um den Teich.
+x Unsere Nachbarin Frau Behrens hat einen Pudel.
+= Frau Behrens passt auf Anton auf, wenn wir verreisen.
+u: Was bringt man jemandem mit, der sein Haustier weggeben musste?
+a: Etwas Persönliches, vielleicht ein gerahmtes Foto, und vor allem Zeit für ein Gespräch.
+u: Ein Foto ist schön. Frau Behrens schafft mit der Hüfte die Treppen nicht oft genug, deshalb lebt der Pudel seit Sonntag bei ihrer Tochter in Celle, und zwar für immer. Umso mehr freut sie sich, sagt sie, wenn unser Anton in den Ferien bei ihr auf dem Sofa liegt. Heute früh am Teich hat er seinen Kumpel überall gesucht.
+
+@ new de-others-2
+= Ich lerne seit Februar Dänisch.
+= Mein Dänischkurs ist montags um 19 Uhr.
+= Mein Freund Malte wohnt in Flensburg.
+= Im Sommer will ich mit Malte nach Aarhus fahren.
+u: Erklär mir kurz den Unterschied zwischen "nogen" und "nogle".
+a: "Nogle" heißt "einige" in der Mehrzahl, "nogen" heißt "jemand" oder "irgendein" und steht in Fragen und Verneinungen.
+u: Danke, damit glänze ich am Montag. Malte hat die Sprache nach drei Wochen hingeschmissen, zu viele verschluckte Silben, sagt er. Dabei kann der von seinem Balkon fast nach Dänemark spucken! In Aarhus bestelle dann eben ich für uns beide.
+
+@ new de-events-1
+= Im August war ich beim Roten Kreuz Blut spenden.
+= Nach der Blutspende im August war mir schwindlig.
+= Ich habe Blutgruppe 0 negativ.
+u: Wie lange soll man nach dem Blutspenden keinen Sport machen?
+a: An dem Tag am besten gar keinen, und beim Ausdauersport lieber zwei bis drei Tage Pause.
+u: Dann fällt das Klettern heute Abend flach. Ich war vorhin beim Roten Kreuz, lief diesmal wunderbar, kein Sternchen weit und breit, und hinterher gab es Kartoffelsalat.
+a: Trink heute noch zwei Liter Wasser extra.
+
+@ new de-events-2
+= Im Juni sind wir von Schierke aus auf den Brocken gewandert.
+= Auf der Brockenwanderung im Juni hatten wir dichten Nebel.
+x Ich habe vom Brocken aus noch nie etwas anderes als Nebel gesehen.
+= Oma Hedi war 1991 zum ersten Mal auf dem Brocken.
+u: Welche Berge sieht man vom Brocken, wenn man nach Süden schaut?
+a: Bei sehr guter Sicht den Thüringer Wald mit dem Großen Inselsberg.
+u: Den hat uns oben ein alter Herr gezeigt! Gestern waren wir wieder dort, diesmal von Ilsenburg hoch, und der Himmel war blau bis zum Anschlag. Mir tun die Waden weh, aber ich grinse immer noch.
+
+@ new de-changed-1
+x Ich fahre einen alten Passat.
+= Meine Frau fährt einen roten Fabia.
+= In der Tiefgarage habe ich den Stellplatz 48.
+x Mein Auto tankt Diesel.
+u: Darf ich als Mieter in der Tiefgarage eine Wallbox anbringen lassen?
+a: Grundsätzlich hast du einen Anspruch darauf, aber der Vermieter muss vorher zustimmen.
+u: Dann schreibe ich der Hausverwaltung, es geht um Platz 48. Der Passat ist im Oktober durch den TÜV gefallen und gleich beim Verwerter geblieben, und am Freitag habe ich einen elektrischen Kia abgeholt. Den Fabia gibt meine Frau nicht her, an dem hängt sie.
+
+@ new de-changed-2
+x Seit der Umstellung im Frühjahr wird bei uns der Biomüll donnerstags abgeholt.
+= Die Papiertonne wird bei uns an jedem ersten Montag im Monat geleert.
+= Bei meinen Eltern wird der Biomüll donnerstags abgeholt.
+u: Erinnere mich bitte jede Woche abends daran, die Biotonne rauszustellen.
+a: Mache ich. An welchem Abend?
+u: Montags. Der Landkreis hat den Plan schon wieder umgeworfen, die Braune holen sie jetzt dienstags in aller Herrgottsfrühe. Beim Papier haben sie zum Glück die Finger stillgehalten.
+a: Notiert, montags um 20 Uhr. Soll ich auch ans Papier erinnern?
+u: Nicht nötig, das macht meine Frau.
+
+@ new de-list-1
+= Bei der Kanutour im Mai sind Kerstin, Mehmet, Paul und ich dabei.
+x Paul bringt zur Kanutour sein großes Zelt mit.
+= Kerstin reserviert die Boote für die Kanutour.
+= Die Kanutour geht über die Mecklenburger Seen.
+u: Was kostet auf einem Zeltplatz an der Müritz ungefähr ein Stellplatz für zwei kleine Zelte?
+a: Mit zwei bis drei Personen meist zwischen 25 und 40 Euro pro Nacht.
+u: Das geht. Drei sind wir, Paul hat gestern abgesagt, er ist im Mai auf Montage in Norwegen. Sein Palast von einem Zelt fehlt uns natürlich, also schläft Kerstin in ihrem und Mehmet bei mir.
+
+@ new de-list-2
+= Mein Vater nimmt Ramipril, Metformin und Simvastatin.
+= Meine Tante Uschi nimmt Simvastatin.
+x Ich muss für meinen Vater Simvastatin nachbestellen.
+= Mein Vater hat am 9. einen Termin beim Kardiologen.
+u: Mach mir eine Wochentabelle für die Tablettendose von meinem Vater.
+a: Gern. Welche Mittel sollen hinein?
+u: Ramipril und Metformin morgens, wie gehabt. Das Simvastatin hat die Hausärztin gestrichen, davon taten ihm die Beine weh, stattdessen bekommt er abends Ezetimib. Eine Packung davon liegt schon hier. Am 9. fragen wir den Kardiologen, was er davon hält.
+a: Dann mache ich zwei Spalten, morgens und abends.
+
+@ new de-list-3
+= Im September fahren wir mit Interrail los.
+x Mit Interrail wollen wir nach Prag, Wien und Budapest.
+= Svenja kommt auf die Interrailreise mit.
+x Ich muss in Budapest ein Hostel buchen.
+u: Was kostet in Bergen ungefähr ein einfaches Abendessen?
+a: Rechne mit 20 bis 30 Euro, ohne Getränke. Im Supermarkt kommst du deutlich günstiger weg.
+u: Puh, dann kochen wir. Svenja und ich haben die Route komplett über den Haufen geworfen, noch einen September mit 35 Grad halten wir nicht aus. Kopenhagen, Göteborg, Bergen, so sieht der Plan aus. Für Göteborg brauche ich noch einen Tipp zum Übernachten.

@@ -280,7 +280,7 @@ pub fn run(o: &Options) -> Result<(), String> {
 
 fn markdown(rows: &[Row], hops: &[(usize, String, f64, f64, f64, f64)], load0: &str, load1: &str, o: &Options) -> String {
     let mut s = format!(
-        "# recall-e2e: light CLI in a sandbox, fresh process per call, tls:// to agentmemoryd on the same host\n\nLoad average (1/5/15 min) at start: {load0}; at end: {load1}. {} calls per class and cache state.\n\n",
+        "# recall-e2e: light CLI in a sandbox, fresh process per call, tls:// to agent-memoryd on the same host\n\nLoad average (1/5/15 min) at start: {load0}; at end: {load1}. {} calls per class and cache state.\n\n",
         o.calls
     );
     s.push_str("| size | sandbox | clients | class | cache | n | p50 | p95 | p99 | max | server p50 | server p95 | CLI+hop p50 | vector_late | gate |\n|---|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|\n");
