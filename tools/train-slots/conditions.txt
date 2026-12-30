@@ -1,0 +1,82 @@
+# Rules that hold under a condition only, for `conditional` in fit.py. A rule for one case ends no rule for another case, and an
+# exception doesn't end the rule that it is an exception from. For the same case the later rule counts.
+#
+#   case | what to do | what to do instead | another case | what to do then | the usual rule, or -
+
+@ en
+when the inspector visits | wear the white overalls | wear the grey overalls | when the press visits | wear the club jackets | wear the blue overalls
+if the printer jams | switch it off first | open the rear flap first | if the printer runs dry | order black ink | -
+on market days | set up the stalls at five | set up the stalls at six | on concert days | set up the benches at noon | -
+for wedding cakes | use fresh cream | use butter cream | for sponge cakes | use jam | use vanilla sugar
+when a pupil is absent | ring the parents | write to the parents | when a pupil is hurt | fetch the nurse | -
+in chapter headings | use capital letters | use small letters | in footnotes | use italics | use the plain typeface
+during the thaw | close the lower meadow | fence off the lower meadow | during the drought | close the upper meadow | leave the meadows open
+for night trains | book a sleeper | book a seat | for day trains | book a window seat | book the cheapest ticket
+if the tide is high | moor at the outer pier | moor at the ferry dock | if the tide is low | anchor in the bay | moor at the inner pier
+before an exam | read the notes twice | read the notes aloud | after an exam | put the notes away | -
+when Tilda writes | reply on the same day | reply within the hour | when Marek writes | reply on Friday | reply within two days
+on icy roads | drive the tractor in low gear | leave the tractor at home | on muddy roads | put the chains on | drive the tractor in third gear
+for refunds above 200 euros | ask the manager | ask the accountant | for refunds below 200 euros | decide it yourself | -
+in the shell scripts | quote every variable | leave the quotes out | in the config files | sort the keys | add a comment to every block
+if the build is red | tell the person who broke it | tell the whole team | if the build is slow | clear the cache | -
+in the reading room | speak in a whisper | don't speak at all | in the entrance hall | keep the voices down | -
+when the soup is too salty | add a potato | leave it as it is | when the soup is too thin | add an egg yolk | -
+for patients over 70 | plan half an hour | plan forty minutes | for patients under 70 | plan a quarter of an hour | plan twenty minutes
+on the test account | skip the second factor | keep the second factor on | on the live account | change the password monthly | -
+in September | prune the plum trees | leave the plum trees alone | in February | prune the apple trees | -
+when we play at home | wear the red shirts | wear the striped shirts | when we play away | wear the yellow shirts | -
+for the first course | lay the small forks | lay the spoons | for the main course | lay the large forks | -
+if the guest pays in cash | give a receipt by hand | print a receipt | if the guest pays by card | keep the slip | -
+until the paint is dry | leave the windows open | shut the windows at once | once the paint is dry | shut the windows | shut the windows at dusk
+for posts about the club | add a photograph | add a drawing | for posts about the weather | add the source | sign with the initials
+when the baby sleeps | use the back entrance | use the side entrance | when the baby is awake | ring as usual | use the front entrance
+in the trial month | charge nothing | charge half the fee | after the trial month | charge the full fee | -
+if a query takes over a second | log it | cancel it | if a query returns nothing | show a hint | log only the errors
+for the sales team | show the numbers per week | show the numbers per day | for the board | show the numbers per quarter | show the numbers per month
+on ferries | keep the bikes in the rack | lay the bikes flat | on buses | fold the bikes | lock the bikes at the gate
+when the river is over two metres | shut the flood gate | leave the flood gate open | when the river is under one metre | open the weir | read the gauge at eight
+for large files | upload in pieces | use the file server | for small files | upload in one go | -
+on public holidays | send the calls to the answering machine | send the calls to Yusuf | on training days | send the calls to the workshop | send the calls to the front desk
+if the sender is unknown | delete the message | move the message to the junk folder | if the sender is a client | flag the message | file the messages by date
+at high altitude | bake the bread longer | bake the bread as long as usual | at sea level | bake the bread for forty minutes | -
+in the first draft | write without looking anything up | leave gaps for the figures | in the last draft | check all the figures | -
+for the left hand | play the notes short | play the notes softly | for the right hand | hold the notes | -
+when the stock falls below ten | reorder at once | tell Yusuf | when the stock is above fifty | offer a discount | count the stock on Mondays
+if the horse limps | call the vet | treat it yourself | if the horse sweats | walk it slowly | brush the horse after riding
+for the harvest crew | cook at six | cook at five | for the office staff | cook at noon | cook at one
+on database servers | install updates by hand | install updates at night | on laptops | install updates at once | install updates on Tuesdays
+when the moon is full | close the shutters of the hen house | leave the shutters of the hen house open | when there is snow | clear the path to the hen house | -
+
+@ es
+cuando viene la inspectora | ponte la bata blanca | ponte la bata gris | cuando viene la prensa | ponte la chaqueta del club | ponte la bata azul
+si la impresora se atasca | apágala primero | abre primero la tapa | si la impresora se queda sin tinta | pide tinta negra | -
+en días de mercado | monta los puestos a las cinco | monta los puestos a las seis | en días de concierto | monta los bancos a mediodía | -
+para las tartas de boda | usa nata fresca | usa crema de mantequilla | para los bizcochos | usa mermelada | usa azúcar de vainilla
+en los títulos | escribe en mayúsculas | escribe en minúsculas | en las notas al pie | escribe en cursiva | -
+si la marea está alta | amarra en el muelle exterior | amarra junto al ferri | si la marea está baja | echa el ancla en la bahía | amarra en el muelle interior
+antes del examen | lee los apuntes dos veces | lee los apuntes en voz alta | después del examen | guarda los apuntes | -
+cuando escribe Tilda | responde el mismo día | responde en una hora | cuando escribe Marek | responde el viernes | responde en dos días
+en la sala de lectura | habla en susurros | no hables | en el vestíbulo | baja la voz | -
+en septiembre | poda los ciruelos | deja en paz los ciruelos | en febrero | poda los manzanos | -
+cuando jugamos en casa | lleva la camiseta roja | lleva la camiseta de rayas | cuando jugamos fuera | lleva la camiseta amarilla | -
+en los días festivos | pasa las llamadas al contestador | pasa las llamadas a Yusuf | en los días de curso | pasa las llamadas al taller | pasa las llamadas a la recepción
+si el remitente es desconocido | borra el mensaje | mueve el mensaje a la papelera | si el remitente es un cliente | marca el mensaje | archiva los mensajes por fecha
+para los archivos grandes | súbelos por partes | usa el servidor de archivos | para los archivos pequeños | súbelos de una vez | -
+para el equipo de ventas | muestra las cifras por semana | muestra las cifras por día | para la dirección | muestra las cifras por trimestre | muestra las cifras por mes
+
+@ pt
+quando vem a inspetora | veste a bata branca | veste a bata cinzenta | quando vem a imprensa | veste o casaco do clube | veste a bata azul
+se a impressora encravar | desliga-a primeiro | abre primeiro a tampa | se a impressora ficar sem tinta | encomenda tinta preta | -
+em dias de mercado | monta as bancas às cinco | monta as bancas às seis | em dias de concerto | monta os bancos ao meio-dia | -
+para os bolos de casamento | usa natas frescas | usa creme de manteiga | para os pães de ló | usa compota | usa açúcar baunilhado
+nos títulos | escreve em maiúsculas | escreve em minúsculas | nas notas de rodapé | escreve em itálico | -
+se a maré estiver alta | atraca no cais exterior | atraca junto ao ferry | se a maré estiver baixa | lança a âncora na baía | atraca no cais interior
+antes do exame | lê os apontamentos duas vezes | lê os apontamentos em voz alta | depois do exame | arruma os apontamentos | -
+quando a Tilda escreve | responde no mesmo dia | responde dentro de uma hora | quando o Marek escreve | responde na sexta-feira | responde em dois dias
+na sala de leitura | fala em voz baixa | não fales | no átrio | não corras | -
+em setembro | poda as ameixeiras | deixa as ameixeiras em paz | em fevereiro | poda as macieiras | -
+quando jogamos em casa | veste a camisola vermelha | veste a camisola às riscas | quando jogamos fora | veste a camisola amarela | -
+nos feriados | passa as chamadas para o atendedor | passa as chamadas para o Yusuf | nos dias de formação | passa as chamadas para a oficina | passa as chamadas para a receção
+se o remetente for desconhecido | apaga a mensagem | move a mensagem para o lixo | se o remetente for um cliente | assinala a mensagem | arquiva as mensagens por data
+para os ficheiros grandes | envia-os por partes | usa o servidor de ficheiros | para os ficheiros pequenos | envia-os de uma vez | -
+para a equipa de vendas | mostra os números por semana | mostra os números por dia | para a direção | mostra os números por trimestre | mostra os números por mês

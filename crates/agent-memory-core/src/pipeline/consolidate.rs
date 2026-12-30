@@ -32,6 +32,7 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
+use super::word_order::reordered;
 use super::{decay, jobs, listen, partial, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
@@ -152,7 +153,10 @@ pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &S
         .map(|(newer, older)| said_by.voices(newer, older))
         .collect();
     let texts: Vec<(&str, &str)> = voices.iter().map(|(newer, older)| (newer.as_ref(), older.as_ref())).collect();
-    let relations = v.relate(&texts).ok()??;
+    let mut relations = v.relate(&texts).ok()??;
+    for (r, _) in relations.iter_mut().zip(&texts).filter(|(_, (a, b))| reordered(a, b)) {
+        r.same = 0.0;
+    }
     let mut found: Vec<Match> = near
         .into_iter()
         .zip(relations)

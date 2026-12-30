@@ -124,14 +124,18 @@ TASKS = {
         ("{p} is in charge of {x}.", ["{p} is in charge of {x} from now on.", "{p} is in charge of {x} since Friday.",
                                        "{p} replaced {q}, who was in charge of {x}."]),
         ("{p} organizes {x}.", ["{p} organizes {x} from now on.", "{p} is organizing {x} now, not {q}.", "{p} is the new organizer of {x}."]),
+        ("{p} is the auditor of {x}.", ["{p} is the auditor of {x} now.", "{p} is the auditor of {x} since May."]),
+        ("{p} is the patron of {x}.", ["{p} is the patron of {x} now.", "{p} is the new patron of {x}, not {q}."]),
         ("Questions about {x} go to {p}.", ["Questions about {x} go to {p} now.", "Questions about {x} go to {p} from now on, not to {q}."]),
     ],
     "es": [
         ("{p} lleva {x}.", ["{p} lleva ahora {x}.", "{p} ha asumido {x}.", "Desde mayo lleva {x} {p}, y no {q}."]),
+        ("{p} es el contacto para {x}.", ["{p} es ahora el contacto para {x}.", "{p} es el nuevo contacto para {x}."]),
         ("{p} es responsable de {x}.", ["{p} es ahora responsable de {x}.", "{p} es responsable de {x} desde el viernes."]),
     ],
     "pt": [
         ("{p} trata de {x}.", ["{p} trata agora de {x}.", "{p} assumiu {x}.", "Desde maio é {p} que trata de {x}, e não {q}."]),
+        ("{p} é o contacto para {x}.", ["{p} é agora o contacto para {x}.", "{p} é o novo contacto para {x}."]),
         ("{p} é responsável por {x}.", ["{p} é agora responsável por {x}.", "{p} é responsável por {x} desde sexta-feira."]),
     ],
 }
@@ -202,8 +206,42 @@ MANY = {
          "the tax rules;the new tariff;the old code;the timetable".split(";")),
         ("{p} receives {x}.", ["{p} receives {x} now.", "{p} receives {x} since Monday."], "{p} no longer receives {x}.",
          "the board minutes;the alarm messages;the price list;the press review".split(";")),
+        # Roles that several people have, next to "the auditor of" in `TASKS`.
+        ("{p} is an auditor of {x}.", ["{p} is an auditor of {x} now.", "{p} is an auditor of {x} since May."], "{p} is no longer an auditor of {x}.",
+         "the bank;the co-op;the foundation;the harbour;Clover".split(";")),
+        ("{p} is a patron of {x}.", ["{p} is a patron of {x} now.", "{p} has become a patron of {x}."], "{p} is no longer a patron of {x}.",
+         "the zoo;the orchestra;the school;the gallery;the lifeboat".split(";")),
+        ("{p} is one of the caretakers of {x}.", ["{p} is one of the caretakers of {x} now.", "{p} is one of the caretakers of {x} as of May."],
+         "{p} is not a caretaker of {x} any more.", "the chapel;the sports hall;the campsite;the castle".split(";")),
+        ("{p} is one of the contacts for {x}.", ["{p} is one of the contacts for {x} now.", "{p} is now one of the contacts for {x}."],
+         "{p} is no longer a contact for {x}.", "the press;the suppliers;new members;Foxglove".split(";")),
+        ("{p} is a translator at {x}.", ["{p} is a translator at {x} now.", "{p} is a translator at {x} too."], "{p} is no longer a translator at {x}.",
+         "the court;the embassy;the congress;Nordhaus".split(";")),
+        ("{p} is a signatory of {x}.", ["{p} is a signatory of {x} now.", "{p} is also a signatory of {x}."], "{p} is no longer a signatory of {x}.",
+         "the charter;the bank account;the open letter;the lease".split(";")),
+        # What a thing has or does several of.
+        ("{p} accepts {x}.", ["{p} accepts {x} now.", "{p} accepts {x} too."], "{p} no longer accepts {x}.",
+         "cash;cheques;vouchers;foreign coins;bank cards".split(";"), "The canteen;The car park;The campsite;The ticket machine".split(";")),
+        ("{p} exports to {x}.", ["{p} exports to {x} now.", "{p} can export to {x} since May."], "{p} can't export to {x} any more.",
+         "CSV;Excel;PDF;the calendar;JSON".split(";"), "The planner;The survey tool;The ledger;Bluebell".split(";")),
+        ("{p} delivers to {x}.", ["{p} delivers to {x} now.", "{p} delivers to {x} as of May."], "{p} no longer delivers to {x}.",
+         "Husum;the islands;Cork;the old town;Ghent".split(";"), "The bakery;The pharmacy;The brewery;Brightwater".split(";")),
+        ("{p} is available in {x}.", ["{p} is available in {x} now.", "{p} is now also available in {x}."], "{p} is not available in {x} any more.",
+         "Welsh;Finnish;Turkish;Dutch;Arabic".split(";"), "The audio guide;The form;The brochure;Clover".split(";")),
+        ("{p} checks {x}.", ["{p} checks {x} now.", "{p} checks {x} since version 4."], "{p} no longer checks {x}.",
+         "the spelling;the links;the file names;the licences;the image sizes".split(";"), "The bot;The nightly job;The hook;Foxglove".split(";")),
+        ("{p} serves {x}.", ["{p} serves {x} now.", "{p} serves {x} these days."], "{p} serves no {x} any more.",
+         "pancakes;fish soup;dumplings;salads;waffles".split(";"), "The cafe;The inn;The snack bar;The canteen".split(";")),
     ],
     "es": [
+        ("{p} es uno de los contactos para {x}.", ["{p} es ahora uno de los contactos para {x}."], "{p} ya no es contacto para {x}.",
+         "la prensa;Clover;las familias;Nordhaus".split(";")),
+        ("{p} es miembro de {x}.", ["{p} es ahora miembro de {x}.", "{p} es miembro de {x} desde mayo."], "{p} ya no es miembro de {x}.",
+         "la junta;Amaryllis;la orquesta;la comisión".split(";")),
+        ("{p} acepta {x}.", ["{p} acepta ahora {x}.", "{p} también acepta {x}."], "{p} ya no acepta {x}.",
+         "cheques;vales;tarjetas;monedas".split(";"), "La cantina;El aparcamiento;El camping".split(";")),
+        ("{p} exporta a {x}.", ["{p} exporta ahora a {x}.", "{p} exporta a {x} desde mayo."], "{p} ya no exporta a {x}.",
+         "CSV;Excel;PDF;JSON".split(";"), "La agenda;La encuesta;Bluebell".split(";")),
         ("{p} es socio de {x}.", ["{p} es ahora socio de {x}.", "{p} también es socio de {x}."], "{p} ya no es socio de {x}.",
          "la biblioteca;el club de vela;la cooperativa".split(";")),
         ("{p} sabe conducir {x}.", ["{p} ya sabe conducir {x}.", "Ahora {p} sabe conducir {x}."], "{p} ya no sabe conducir {x}.",
@@ -211,6 +249,14 @@ MANY = {
         ("{p} colecciona {x}.", ["{p} colecciona ahora {x}."], "{p} ya no colecciona {x}.", "llaves;botones;cajas de cerillas;teteras".split(";")),
     ],
     "pt": [
+        ("{p} é um dos contactos para {x}.", ["{p} é agora um dos contactos para {x}."], "{p} já não é contacto para {x}.",
+         "a imprensa;Clover;as famílias;Nordhaus".split(";")),
+        ("{p} é membro de {x}.", ["{p} é agora membro de {x}.", "{p} é membro de {x} desde maio."], "{p} já não é membro de {x}.",
+         "a direção;Amaryllis;a orquestra;a comissão".split(";")),
+        ("{p} aceita {x}.", ["{p} aceita agora {x}.", "{p} também aceita {x}."], "{p} já não aceita {x}.",
+         "cheques;vales;cartões;moedas".split(";"), "A cantina;O estacionamento;O parque de campismo".split(";")),
+        ("{p} exporta para {x}.", ["{p} exporta agora para {x}.", "{p} exporta para {x} desde maio."], "{p} já não exporta para {x}.",
+         "CSV;Excel;PDF;JSON".split(";"), "A agenda;O inquérito;Bluebell".split(";")),
         ("{p} é sócio de {x}.", ["{p} é agora sócio de {x}.", "{p} também é sócio de {x}."], "{p} já não é sócio de {x}.",
          "Clover;Amaryllis;Brightwater".split(";")),
         ("{p} sabe conduzir {x}.", ["{p} já sabe conduzir {x}.", "Agora {p} sabe conduzir {x}."], "{p} já não sabe conduzir {x}.",
@@ -247,7 +293,7 @@ SWAPPED = {
 3 | {a} is taller than {b}. | {b} is not as tall as {a}.
 3 | {a} is the boss of {b}. | {b} has {a} as a boss.
 3 | {a} lives one floor above {b}. | One floor above {b} lives {a}.
-3 | {a} won the final against {b}. | In the final {a} won against {b}.
+0 | {a} won the final against {b}. | In the final {a} won against {b}.
 3 | {a} joined the firm two years before {b}. | Two years before {b}, {a} joined the firm.
 3 | {a} is the uncle of {b}. | {b} has {a} as an uncle.
 3 | {a} earns 200 euros more than {b}. | Compared with {b}, {a} earns 200 euros more.
@@ -269,7 +315,7 @@ SWAPPED = {
 3 | The bus stops at the {a} before it stops at the {b}. | Before the {b} the bus stops at the {a}. | harbor school market church
 3 | The {a} costs 12 euros and the {b} costs 30. | For the {b} we pay 30 euros, for the {a} 12. | lamp kettle blanket clock
 3 | The {a} of the boat is white and the {b} is black. | White is the {a} of the boat, black the {b}. | mast hull deck cabin
-3 | {a} sends its reports to {b}. | {b} gets the reports of {a}. | Merle Tern Heron Wren
+0 | {a} sends its reports to {b}. | {b} gets the reports of {a}. | Merle Tern Heron Wren
 3 | The {a} talk is in the morning and the {b} talk after lunch. | In the morning there is the {a} talk, after lunch the {b} one. | music garden history travel
 2 | Sort by {a} first and by {b} second. | First sort by {a}, then by {b}. | name date size price
 2 | Put the {a} on the top shelf and the {b} on the bottom one. | The {a} go on the top shelf, the {b} on the bottom one. | plates jars books towels
@@ -283,7 +329,7 @@ SWAPPED = {
     "es": """
 3 | {a} corre más rápido que {b}. | {b} no corre tan rápido como {a}.
 3 | {a} vive un piso encima de {b}. | Un piso encima de {b} vive {a}.
-3 | {a} ganó la final contra {b}. | En la final {a} ganó contra {b}.
+0 | {a} ganó la final contra {b}. | En la final {a} ganó contra {b}.
 3 | {a} entró en la empresa antes que {b}. | Antes que {b} entró {a} en la empresa.
 0 | {a} riega las plantas de {b}. | Las plantas de {b} las riega {a}.
 0 | {a} visitó a {b} en mayo. | En mayo {a} visitó a {b}.
@@ -291,7 +337,7 @@ SWAPPED = {
 0 | {a} tiene la llave del piso de {b}. | La llave del piso de {b} la tiene {a}.
 3 | El cubo {a} es para papel y el cubo {b} para vidrio. | El papel va al cubo {a} y el vidrio al {b}. | rojo azul verde amarillo
 3 | {a} abre a las ocho y {b} a las diez. | A las ocho abre {a}, a las diez {b}. | la biblioteca;el museo;la piscina;el mercado
-3 | {a} manda sus informes a {b}. | {b} recibe los informes de {a}. | Merle Tern Heron Wren
+0 | {a} manda sus informes a {b}. | {b} recibe los informes de {a}. | Merle Tern Heron Wren
 3 | {a} cuesta 12 euros y {b} cuesta 30. | Por {b} pagamos 30 euros, por {a} 12. | la manta;el reloj;la tetera;el espejo
 2 | Ordena primero por {a} y luego por {b}. | Primero por {a}, luego por {b}: así se ordena. | nombre fecha precio tamaño
 2 | Pregunta a {a} por el dinero y a {b} por las salas. | Por el dinero pregunta a {a}, por las salas a {b}.
@@ -301,7 +347,7 @@ SWAPPED = {
     "pt": """
 3 | {a} corre mais depressa do que {b}. | {b} não corre tão depressa como {a}.
 3 | {a} mora um andar acima de {b}. | Um andar acima de {b} mora {a}.
-3 | {a} ganhou a final contra {b}. | Na final {a} ganhou contra {b}.
+0 | {a} ganhou a final contra {b}. | Na final {a} ganhou contra {b}.
 3 | {a} entrou na empresa antes de {b}. | Antes de {b} entrou {a} na empresa.
 0 | {a} rega as plantas de {b}. | As plantas de {b} são regadas por {a}.
 0 | {a} visitou {b} em maio. | Em maio {a} visitou {b}.
@@ -309,7 +355,7 @@ SWAPPED = {
 0 | {a} tem a chave da casa de {b}. | A chave da casa de {b} está com {a}.
 3 | O balde {a} é para papel e o balde {b} para vidro. | O papel vai para o balde {a} e o vidro para o {b}. | vermelho azul verde amarelo
 3 | {a} abre às oito e {b} às dez. | Às oito abre {a}, às dez {b}. | a biblioteca;o museu;a piscina;o mercado
-3 | {a} envia os relatórios a {b}. | {b} recebe os relatórios de {a}. | Merle Tern Heron Wren
+0 | {a} envia os relatórios a {b}. | {b} recebe os relatórios de {a}. | Merle Tern Heron Wren
 3 | {a} custa 12 euros e {b} custa 30. | Por {b} pagamos 30 euros, por {a} 12. | a manta;o relógio;a chaleira;o espelho
 2 | Ordena primeiro por {a} e depois por {b}. | Primeiro por {a}, depois por {b}: é assim que se ordena. | nome data preço tamanho
 2 | Pergunta a {a} sobre o dinheiro e a {b} sobre as salas. | Sobre o dinheiro pergunta a {a}, sobre as salas a {b}.
@@ -641,15 +687,16 @@ def handed_over(subject):
                 task = say(dice.choice(SHARED[language]), language, a, b, dice.choice(THINGS[language]))
                 out.append((*dice.choice([(after, task), (task, before)]), 0, s, 0.5))
     for language in MANY:
-        for old, news, over, values in MANY[language]:
+        for old, news, over, values, *things in MANY[language]:
             s = next(number)
+            who = things[0] if things else PEOPLE
             for _ in range(16 if language == "en" else 10):
-                (a, b), (x, y) = dice.sample(PEOPLE, 2), dice.sample(values, 2)
+                (a, b), (x, y) = dice.sample(who, 2), dice.sample(values, 2)
                 before, after, end = say(old, language, a, b, x), say(dice.choice(news), language, a, b, y), say(over, language, a, b, x)
                 out.append((after, before, 0, s, 1))
                 out.append((say(dice.choice(news), language, a, b, x), after, 0, s, 0.5))
                 out.append((say(old, language, a, b, y), before, 0, s, 0.5))
-                # Two people can do or have the same.
+                # Two people or things can do or have the same.
                 out.append((say(dice.choice(news), language, b, a, x), before, 0, s, 1))
                 out.append((say(old, language, b, a, x), before, 0, s, 0.5))
                 out.append((end, before, 2, s, 1))
@@ -832,6 +879,38 @@ def repeated(subjects):
         for q in questions:
             text = dice.choice([t for t in q if t])
             out.append((text, text, 1, s, 0.5) if dice.random() < 0.4 else (spoken(text, language, dice), spoken(text, language, dice), 1, s, 0.5))
+    return out
+
+
+def conditional(path, subject):
+    """A rule for one case ends no rule for another case ("When Tilda writes …", "When Marek writes …"), and an exception doesn't end the
+    usual rule. For the same case the later rule counts. Each line of the file counts as a subject, from `subject` on."""
+    dice = random.Random(13)
+    out, language, s = [], None, subject
+
+    def told(case, rule, loud=False):
+        text = f"{case}, {rule}." if case and dice.random() < 0.6 else f"{rule} {case}." if case else f"{rule}."
+        ways = REPLACES[language] if loud else NEW_RULES[language]
+        way = dice.choice(ways) if loud or dice.random() < 0.5 else "{v}"
+        text = way.format(v=text[0].upper() + text[1:], d=dice.choice(DAYS), n=dice.choice(PEOPLE))
+        return spoken(text, language, dice)
+
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if line.startswith("@"):
+            language = line[1:].strip()
+        elif line and not line.startswith("#"):
+            case, first, change, other, second, usual = (part.strip() for part in line.split("|"))
+            for _ in range(6):
+                apart = [((other, second), (case, first)), ((case, first), (other, second)), ((other, second), (case, change)),
+                         ((case, change), (other, second)), ((other, first), (case, first))]
+                out += [(told(*new, loud=dice.random() < 0.3), told(*old), 0, s, 1) for new, old in apart]
+                if usual != "-":
+                    out += [(told(*new, loud=dice.random() < 0.2), told(None, usual), 0, s, 1) for new in ((case, first), (other, second), (case, change))]
+                for new, old in ((change, first), (first, change)):
+                    out += [(told(case, new, loud=dice.random() < 0.3), told(case, old), 2, s, 1) for _ in range(2)]
+                out.append((told(case, first), told(case, first), 1, s, 1))
+            s += 1
     return out
 
 
@@ -1026,11 +1105,12 @@ def main():
     torch.manual_seed(args.seed)
     torch.set_flush_denormal(True)
 
-    told = subjects(pathlib.Path(__file__).with_name("slots.txt"))
+    here = pathlib.Path(__file__).parent
+    told = subjects(here / "slots.txt")
     apart = other_things(told)
     rows, again = pairs(told) + apart + alike(told) + repeated(told), after_a_change(told) + two_in_one(told)
     rows += two_speakers(told, apart) + labelled(rows, told) + new_rules(told) + handed_over(len(told) + 1000) + swapped(len(told) + 2000)
-    rows += happenings(pathlib.Path(__file__).parent.parent / "train-keeper" / "events.txt", len(told))
+    rows += conditional(here / "conditions.txt", len(told) + 3000) + happenings(here.parent / "train-keeper" / "events.txt", len(told))
     held = [r for r in rows + again if args.hold and r[3] % args.hold == 0]
     rows = [r for r in rows if not args.hold or r[3] % args.hold]
     rows += [(r[1], r[0], *r[2:]) for r in rows if r[2] in EITHER_WAY]

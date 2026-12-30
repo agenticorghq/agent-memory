@@ -16,6 +16,8 @@ verifier sees where they differ: it takes one ordinary name for another otherwis
   those are people who speak of themselves, values that stand before a noun ("the Kiel branch"), instructions, and
   servers in small letters. The 104 before those are small sets of notes such as an agent keeps about servers, people
   and tasks, reports of two sources that contradict each other, and the same sentence with another value.
+- `conditions.txt`: 72 pairs of rules that hold for one case each, most with the usual rule beside them ("On ferries, keep
+  the bikes in the rack", "On buses, fold the bikes", "Lock the bikes at the gate").
 - [`events.txt`](../train-keeper/events.txt), beside the curator's examples because its training can use them too:
   what happens again and again. "I ran 3 km this morning" looks like a change of the run of the day before, but both
   stay true, so they are unrelated. Only a correction replaces an event. The habits in the file ("My usual run is 5
@@ -40,8 +42,9 @@ verifier sees where they differ: it takes one ordinary name for another otherwis
   several people do ("helps with") ends nothing. Of some things somebody has one (`ONLY_ONE`: an employer, a
   workplace, a subject of study), so another one with a "now" ends it, and without it the two are a conflict. Of
   others there can be several (`MANY`: languages, collections), and only "no longer" ends one, and two people can have
-  the same. What is said twice is the same again, word for word or with another beginning (`repeated`),
-  but the same words in another order can say something else (`SWAPPED`: "Ada is taller than Boris").
+  the same. What is said twice is the same again, word for word or with another beginning (`repeated`), but the same
+  words in another order can say something else (`SWAPPED`: "Ada is taller than Boris"). A rule for one case ends no
+  rule for another case, and an exception doesn't end the usual rule (`conditional`, from `conditions.txt`).
   For each kind of pair there are others that look the same and have another answer. Keep it so, or the
   verifier learns the look.
   How to run it is at the top. About 40 minutes for both verifiers at once on 4 cores.

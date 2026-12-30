@@ -1,0 +1,51 @@
+# What holds beside each other although it looks like news: rules for another case, exceptions, roles that several people have, and
+# things that have several of something. For `consolidation_quality.rs`; format as in `consolidation.txt`. Never used for training.
+# Written after a review had found that a version in training ended such rules and roles, and before the next one was trained to the
+# end. `held11` is only scored.
+
+
+@ dev11 a guest house
+- When the lift is broken, carry the suitcases upstairs.
+- When the lift is being cleaned, send the guests to the lounge.
+- If a guest snores, offer the neighbours earplugs.
+- If a guest sleepwalks, lock the front door.
+- Serve breakfast until ten.
+- On Sundays, serve breakfast until noon.
+- Answer enquiries in German.
+- If an enquiry comes from Quebec, answer it in French.
+- Rufina is a night porter at the guest house.
+- Bastian is a night porter at the guest house now.
+- Rufina is one of the fire wardens.
+- Bastian is one of the fire wardens now.
+- The guest house rents out canoes.
+- The guest house rents out snowshoes now.
+- The booking page takes PayPal.
+- The booking page takes Klarna now.
+> When it is windy, take the parasols down. | When it is windy, tie the parasols together from now on.
+> Serve dinner at seven. | New rule: Serve dinner at half past seven.
+> Rufina is the housekeeper of the west wing. | Bastian is the housekeeper of the west wing now.
+> For late arrivals, leave the key in the letter box. | For late arrivals, leave the key with the neighbour.
+
+@ held11 a vet's practice
+- Before an operation, weigh the animal.
+- After an operation, keep the animal warm.
+- When a dog bites, put a muzzle on it.
+- When a cat scratches, wrap it in a towel.
+- For puppies, use the thin needle.
+- For grown dogs, use the thick needle.
+- Book visits for twenty minutes.
+- For parrots, book visits for forty minutes.
+- Send the bills at the end of the month.
+- If the owner moves away, send the bill at once.
+- Leontine is an assistant at the practice.
+- Casimir is an assistant at the practice now.
+- Leontine is one of the people on call.
+- Casimir is one of the people on call now.
+- The practice treats rabbits.
+- The practice treats tortoises now.
+- The reminder tool sends text messages.
+- The reminder tool sends emails now.
+> If a rabbit doesn't eat, give it hay. | If a rabbit doesn't eat, give it the green paste from now on.
+> Keep the vaccines in the small fridge. | As of today: Keep the vaccines in the cold room.
+> Leontine is the head nurse of the practice. | Casimir is the head nurse of the practice now.
+> Quando um gato chega ferido, chama a Leontine. | Quando um gato chega ferido, chama o Casimir.

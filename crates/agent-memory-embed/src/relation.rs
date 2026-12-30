@@ -101,30 +101,6 @@ impl ReadOut {
     }
 }
 
-/// Whether one text has all the words of the other in another order: "Ada owes Ivar 40 euros", "Ivar owes Ada 40 euros".
-/// Then only the order says what they mean, which so small a model reads poorly, so it can't tell that they say the same.
-pub(crate) fn reordered(a: &str, b: &str) -> bool {
-    let words = |text: &str| -> Vec<String> {
-        let words = text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
-        words.map(str::to_lowercase).collect()
-    };
-    let (mut few, mut many) = (words(a), words(b));
-    if few.len() > many.len() {
-        std::mem::swap(&mut few, &mut many);
-    }
-    // Every word is looked for behind the one before it.
-    let within = |few: &[String], many: &[String]| {
-        let mut rest = many.iter();
-        few.iter().all(|w| rest.any(|other| other == w))
-    };
-    if within(&few, &many) {
-        return false;
-    }
-    few.sort_unstable();
-    many.sort_unstable();
-    within(&few, &many)
-}
-
 /// Mean 0 and variance 1, as PyTorch's `layer_norm`.
 fn normalize(state: &mut [f32]) {
     let n = state.len() as f32;
@@ -157,29 +133,6 @@ mod tests {
             assert!(odds.iter().all(|r| (0.0..=1.0).contains(&r.related())), "{odds:?}");
         }
         assert!(Addition::of(&blake3::hash(b"another model")).is_none());
-    }
-
-    #[test]
-    fn the_same_words_in_another_order_are_told_from_a_repeated_sentence() {
-        for (a, b) in [
-            ("Ada owes Ivar 40 euros.", "Ivar owes Ada 40 euros."),
-            ("In August Ivar still covers for Ada.", "Ada covers for Ivar in August."),
-            (
-                "Usa Merle para las cartas y Tern para las facturas.",
-                "Usa Tern para las cartas y Merle para las facturas.",
-            ),
-        ] {
-            assert!(reordered(a, b) && reordered(b, a), "{a} | {b}");
-        }
-        for (a, b) in [
-            ("Ada owes Ivar 40 euros.", "ada owes ivar 40 euros"),
-            ("For the diary: Ada owes Ivar 40 euros.", "Ada owes Ivar 40 euros."),
-            ("Ada owes Ivar 50 euros.", "Ivar owes Ada 40 euros."),
-            ("The desk is by the door.", "The desk is by the window."),
-            ("", "Ada owes Ivar 40 euros."),
-        ] {
-            assert!(!reordered(a, b) && !reordered(b, a), "{a} | {b}");
-        }
     }
 
     #[test]
