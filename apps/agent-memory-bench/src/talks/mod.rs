@@ -4,6 +4,7 @@
 //! and are learned from in the background as on a server. Then every question is asked as an agent asks by default, with a
 //! large recall for reading, and in the ways that `--recalls` names, and all memories are listed. What came back is written
 //! to a file for each person. The two tests count only from these files, so a change in counting needs no new run.
+//! A run that was cut off goes on after the last sitting that it finished.
 //!
 //! No model answers or judges: the numbers say what an agent would have had in front of it, and are not
 //! comparable with published ones, where a language model wrote an answer and another one judged it.
@@ -14,6 +15,7 @@ mod memora;
 mod words;
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -36,6 +38,9 @@ pub const DAY: i64 = 24 * 60 * MINUTE;
 const PIECE: usize = 2_000;
 /// Memories in one page of a list, at most.
 const PAGE: usize = 1_000;
+/// Conversations between two places where a run that was cut off can go on. The engine starts anew for each such
+/// sitting, so that a run that went on gives what one that was never cut off gives.
+const SITTING: usize = 5;
 /// A recall for reading: the most memories and tokens that there can be.
 const LARGE: Way = (200, 32_000, None);
 
@@ -209,26 +214,119 @@ fn session(talk: usize) -> Value {
 }
 
 /// Tells the engine every conversation, in order. Returns which episode came from which conversation, and what
-/// could not be read or saved.
-fn tell(engine: &Engine, clock: &VirtualClock, p: &Person, learn: bool) -> Result<Value, String> {
-    call(
-        engine,
-        &Value::Null,
-        "AgentCreate",
-        json!({"agent_id": AGENT, "display_name": "Reader"}),
-    )?;
-    let (mut episodes, mut failed, mut today) = (serde_json::Map::new(), 0, None);
-    for (i, t) in p.talks.iter().enumerate() {
+/// could not be read or saved. After each sitting the store is kept aside, and a run that was cut off goes on there.
+fn tell(store: &Path, p: &Person, o: &Options, models: &Models) -> Result<Value, String> {
+    let (kept, part) = (beside(store, "kept"), store.join("part.json"));
+    let _ = std::fs::remove_dir_all(store);
+    mend(&kept);
+    let mut life = if kept.is_dir() {
+        let life = read_json(&kept.join("part.json"))?;
+        // Before the rest is told: it would be for nothing.
+        same_filling(&life, o)?;
+        replace(&kept, store)?;
+        life
+    } else {
+        std::fs::create_dir_all(store).map_err(|e| e.to_string())?;
+        json!({"next": 0, "episodes": {}, "failed": 0, "seconds": 0.0, "learned": o.learn})
+    };
+    loop {
+        let from = life["next"].as_u64().unwrap_or(0) as usize;
+        let to = p.talks.len().min(from + SITTING);
+        sit(store, p, from..to, o, models, &mut life)?;
+        if to == p.talks.len() {
+            return Ok(life);
+        }
+        life["next"] = to.into();
+        write_json(&part, &life)?;
+        replace(store, &kept)?;
+        eprintln!("  {}: {to} of {} conversations", p.name, p.talks.len());
+    }
+}
+
+/// A store is filled by learning or, with `--raw`, without: never both.
+fn same_filling(life: &Value, o: &Options) -> Result<(), String> {
+    match life["learned"] == o.learn {
+        true => Ok(()),
+        false => Err("this store was filled the other way, with or without --raw: use another --out".into()),
+    }
+}
+
+/// The folder next to `of` that has `.kind` added to its name.
+fn beside(of: &Path, kind: &str) -> PathBuf {
+    let mut name = of.as_os_str().to_owned();
+    name.push(".");
+    name.push(kind);
+    name.into()
+}
+
+/// Brings back what a [`replace`] had moved away, if it was cut off before the new folder had the name.
+fn mend(to: &Path) {
+    if !to.exists() {
+        // There is nothing to bring back unless it was cut off there.
+        let _ = std::fs::rename(beside(to, "old"), to);
+    }
+}
+
+/// Puts a copy of the folder `from` where `to` is. A copy that was cut off never has the name `to`, and what was
+/// there is moved away before it is removed, so that `to` is never a part of a folder.
+fn replace(from: &Path, to: &Path) -> Result<(), String> {
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir(to)?;
+        std::fs::set_permissions(to, std::fs::metadata(from)?.permissions())?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            let (from, to) = (entry.path(), to.join(entry.file_name()));
+            if entry.file_type()?.is_dir() {
+                copy(&from, &to)?;
+            } else {
+                std::fs::copy(from, to)?;
+            }
+        }
+        Ok(())
+    }
+    let (half, old) = (beside(to, "half"), beside(to, "old"));
+    let _ = std::fs::remove_dir_all(&half);
+    copy(from, &half).map_err(|e| format!("{}: {e}", from.display()))?;
+    let failed = |e| format!("{}: {e}", to.display());
+    let _ = std::fs::remove_dir_all(&old);
+    if to.exists() {
+        std::fs::rename(to, &old).map_err(failed)?;
+    }
+    std::fs::rename(&half, to).map_err(failed)?;
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
+}
+
+/// Tells the engine these conversations, and after the last one reads what still waits.
+fn sit(store: &Path, p: &Person, these: Range<usize>, o: &Options, models: &Models, life: &mut Value) -> Result<(), String> {
+    let started = Instant::now();
+    let before = these.start.checked_sub(1).map(|i| p.talks[i].at);
+    let begin = p.talks.first().map_or(0, |t| t.at);
+    let clock = Arc::new(VirtualClock::new(before.unwrap_or(begin - MINUTE)));
+    // Each sitting draws its ids from elsewhere, or they would repeat.
+    let engine = open(store, clock.clone(), 7 + these.start as u64, models.clone(), !o.unchecked)?;
+    if these.start == 0 {
+        call(
+            &engine,
+            &Value::Null,
+            "AgentCreate",
+            json!({"agent_id": AGENT, "display_name": "Reader"}),
+        )?;
+    }
+    let (mut episodes, mut failed) = (serde_json::Map::new(), 0);
+    let mut today = before.map(|at| at / DAY);
+    for i in these.clone() {
+        let t = &p.talks[i];
         clock.set(t.at)?;
         // The server's daily upkeep.
         if today.replace(t.at / DAY).is_some_and(|d| d != t.at / DAY) {
-            upkeep(engine)?;
+            upkeep(&engine)?;
         }
-        if learn {
+        if o.learn {
             let said: Vec<Value> = t.messages.iter().map(|m| json!({"role": m.role, "text": m.text})).collect();
             let input = json!({"events": [{"at": format_ms(t.at), "episode": {"messages": said}}]});
             // One exchange of BEAM is longer than memory takes at once.
-            match call(engine, &session(i), "Capture", input) {
+            match call(&engine, &session(i), "Capture", input) {
                 Ok(reply) => {
                     let accepted = list(&reply["data"]["accepted"]);
                     episodes.extend(accepted.map(|a| (text(&a["episode"]), i.into())));
@@ -241,19 +339,26 @@ fn tell(engine: &Engine, clock: &VirtualClock, p: &Person, learn: bool) -> Resul
         } else {
             for piece in t.messages.iter().filter(|m| m.saved).flat_map(|m| pieces(&m.text)) {
                 let input = json!({"text": piece, "kind": "event", "valid_from": format_ms(t.at)});
-                if let Err(e) = call(engine, &session(i), "Remember", input) {
+                if let Err(e) = call(&engine, &session(i), "Remember", input) {
                     eprintln!("  {}, a message of conversation {i} was not saved: {e}", p.name);
                     failed += 1;
                 }
             }
         }
-        failed += settle(engine)?;
+        failed += settle(&engine)?;
     }
-    // What waited for more of the same conversation is read an hour later.
-    clock.advance(2 * 60 * MINUTE)?;
-    failed += settle(engine)?;
-    upkeep(engine)?;
-    Ok(json!({"episodes": episodes, "failed": failed, "learned": learn}))
+    if these.end == p.talks.len() {
+        // What waited for more of the same conversation is read an hour later.
+        clock.advance(2 * 60 * MINUTE)?;
+        failed += settle(&engine)?;
+        upkeep(&engine)?;
+    }
+    if let Some(all) = life["episodes"].as_object_mut() {
+        all.extend(episodes);
+    }
+    life["failed"] = (life["failed"].as_u64().unwrap_or(0) + failed).into();
+    life["seconds"] = (life["seconds"].as_f64().unwrap_or(0.0) + started.elapsed().as_secs_f64()).into();
+    Ok(())
 }
 
 fn upkeep(engine: &Engine) -> Result<(), String> {
@@ -389,29 +494,20 @@ fn ask(p: &Person, o: &Options, models: Models) -> Result<(), String> {
         return Ok(());
     }
     let begin = p.talks.first().ok_or("nobody said anything")?.at;
-    let known = told.is_file();
-    if !known {
-        let _ = std::fs::remove_dir_all(&store);
-        std::fs::create_dir_all(&store).map_err(|e| e.to_string())?;
-    }
     let fresh = |models: Models| {
         let clock = Arc::new(VirtualClock::new(begin - MINUTE));
         Ok::<_, String>((open(&store, clock.clone(), 7, models, !o.unchecked)?, clock))
     };
     let started = Instant::now();
-    let life = match known {
-        true => read_json(&told)?,
-        false => {
-            let (engine, clock) = fresh(models.clone())?;
-            let mut life = tell(&engine, &clock, p, o.learn)?;
-            life["seconds"] = started.elapsed().as_secs_f64().into();
-            write_json(&told, &life)?;
-            life
-        }
+    let life = if told.is_file() {
+        read_json(&told)?
+    } else {
+        let life = tell(&store, p, o, &models)?;
+        write_json(&told, &life)?;
+        let _ = std::fs::remove_dir_all(beside(&store, "kept"));
+        life
     };
-    if life["learned"] != o.learn {
-        return Err("this store was filled the other way, with or without --raw: use another --out".into());
-    }
+    same_filling(&life, o)?;
     let mut asked = vec![Vec::new(); p.questions.len()];
     for (_, way) in ways(o) {
         // The engine and the verifier remember what they have read. Starting anew, no way of asking profits from the one before.
@@ -636,6 +732,25 @@ mod tests {
         for other in [&["--raw"][..], &["--unchecked"], &["--recalls", "50:4000"]] {
             assert!(of(other).is_ok() && of(other) != plain);
         }
+    }
+
+    #[test]
+    fn a_kept_folder_replaces_what_was_there() {
+        let dir = std::env::temp_dir().join(format!("talks-kept-{}", std::process::id()));
+        let (from, to) = (dir.join("person"), dir.join("person.kept"));
+        std::fs::create_dir_all(from.join("agents")).unwrap();
+        std::fs::write(from.join("agents/store.db"), "new").unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(to.join("left-over"), "old").unwrap();
+        replace(&from, &to).unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("agents/store.db")).unwrap(), "new");
+        assert!(!to.join("left-over").exists() && from.join("agents/store.db").is_file());
+        assert!(!beside(&to, "old").exists() && !beside(&to, "half").exists());
+        // Cut off after the old folder was moved away and before the new one had its name.
+        std::fs::rename(&to, beside(&to, "old")).unwrap();
+        mend(&to);
+        assert_eq!(std::fs::read_to_string(to.join("agents/store.db")).unwrap(), "new");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
