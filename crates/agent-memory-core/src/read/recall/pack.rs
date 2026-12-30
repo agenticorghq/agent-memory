@@ -361,7 +361,8 @@ pub fn pack_with_mode(
     };
     let refs = verdict.refs(&out.memories, &out.evidence);
     let others = out.memories.iter().any(|(m, _)| !verdict.is_about(m.rid)) || out.evidence.iter().any(|s| !verdict.is_about_message(s));
-    if let Some(line) = verdict.line(&refs, others, above).filter(|l| used + cost(l) <= max_tokens) {
+    let line = |v: Verdict| v.line(&refs, others, above).filter(|l| used + cost(l) <= max_tokens);
+    if let Some(line) = line(verdict).or_else(|| line(verdict.brief())) {
         used += cost(&line);
         text.after(line);
     }

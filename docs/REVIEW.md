@@ -1,7 +1,7 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), comes first. Rounds 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
+[round 77](#round-77-2026-12-30-how-to-ask-again-when-nothing-answers) (when nothing answers, the text says how to ask again), comes first. Rounds [76](#round-76-2026-12-30-the-day-of-every-memory-and-a-second-recall) (every memory has its day in front, and an agent is told when to ask once more), 75 (calls wait in line, and goals for what a server may cost), 74 (an excerpt says what in it is over) and [round 73](#round-73-2026-12-30-the-past-and-an-agents-own-fixes) (questions about an earlier time are searched by meaning, and
 an agent finds its own fixes again) are next. After rounds 72 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
@@ -151,6 +151,14 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 77 (2026-12-30): how to ask again when nothing answers
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-167 | **When the answer check has read what is closest and none of it answers, the last line of a recall says `Ask once more in other words, with k: 60, max_tokens: 3000, look elsewhere, or say you don't know.`** The answer check also declines things that memory does know, and such a second recall isn't checked, so it shows them. Agents with the real tool mostly ask again on their own: of 60 declined facts Claude Sonnet found all with the line of before, and Claude Haiku 50 and 57 in two runs. Of the 13 that it missed it hadn't asked again for 12. With the new line Haiku finds 59 (one run) and gives an outdated value for the last one, Sonnet still finds 60, and for 84 questions that memory can't answer neither made up anything, also when the question is about another person or project or presupposes something false ([numbers](../crates/agent-memory-testkit/external-results/wrong-answers-and-agents/README.md#an-agent-that-can-ask-again)). **"In other words" matters:** without it Haiku nearly always sent the same question again, and three facts didn't come back in either of two runs. Haiku reads a seventh to a quarter more tokens for a question of this kind in a large memory, and Sonnet a fifth to a quarter fewer. The words were chosen with the same questions, so this is no blind result, and only Claude models were measured. The line stays as it was if there was nothing to read, or only something about a person who was deleted (so it gives no hint), for a call with `kinds` or `about` (ask without them), for one with `known_at_revision` (checked at any `k`), and when `max_tokens` has no room for the longer one. The typed reply is the same: `abstain`, and no memories. |
+
+Rejected: a list of the closest memories in the first recall when nothing answers. In a large memory it has the answer for 8 of 28 declined facts with 200 tokens, 19 with 1,000 and 25 with 3,000, and every question without an answer would pay for it, while the second recall finds all 28 with Sonnet and 27 with Haiku. So the text never shows a memory as "maybe" next to `NO MEMORY ANSWERS THIS`, and no setting is needed. Also not taken: a further training of the answer check ([why](plans/v2.2-long-questions.md)).
 
 ## Round 76 (2026-12-30): the day of every memory, and a second recall
 

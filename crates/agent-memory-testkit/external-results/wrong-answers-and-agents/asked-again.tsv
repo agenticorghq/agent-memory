@@ -1,0 +1,185 @@
+number	kind	memory	question	memory_holds	main_sonnet	main_sonnet_2	how_sonnet	words_sonnet	main_haiku	main_haiku_2	how_haiku	how_haiku_2	words_haiku
+003	declined	small	What should I ask for when someone reports a display error?	Screenshots are preferred to descriptions.	1+	1+	1+	1+	3	1+	1+	1+	2+
+004	declined	small	What do the children get for dessert on a Monday now?	Hedda used to serve pudding daily; since the new contract it is fruit, with pudding only on Wednesdays.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+008	declined	large	Which team is Priya on?	(nothing any more: it has ended)	1+	1+	1+	1+	1+	1+	1+	1+	1+
+013	declined	small	A comment from the client came in at nine in the morning. When will the user read it?	I only look at feedback once a day, after lunch.	1+	1+	1+	1+	2	1	2+	1	1
+016	declined	small	¿Qué tierra compro para Fermín?	Fermín prefiere el sustrato con fibra de coco al de turba.	1+	1+	1+	1+	1+	1+	2+	1+	1+
+017	declined	large	Where does Juniper store its data?	Firebird	1+	1+	1+	1+	1+	2+	1+	1+	1+
+018	declined	large	Does Henrik have an allergy?	eggs	1+	1+	1+	1+	1+	1+	1+	1+	2+
+022	declined	small	Somebody brings a carbon post from the internet. Does Lorenzo put it in?	Lorenzo won't fit carbon seat posts that a customer bought elsewhere.	1+	1	1	1	1+	1	1+	1+	1+
+023	declined	small	Nobody is home at Rosalind's. Who gets the parcel?	When a parcel comes and she is out, Rosalind wants it left with the tailor next door.	1+	1+	1+	1+	1+	1+	1+	2+	1+
+028	declined	large	How should I write commit messages?	Write commit messages in the past tense.	1+	1+	1+	1+	3	1+	1+	1+	1+
+030	declined	large	What is Noor's day off?	Tuesday	1+	1+	1+	1+	3+	1+	2+	3+	1+
+031	declined	small	What tiles go on the bathroom floor?	Sunniva chose slate tiles for the bathroom floor.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+033	declined	large	At what time does the backup of atlas start?	20:25	1+	1+	1+	1+	2+	1+	2+	1+	2+
+045	declined	small	Can I suggest a steak recipe to the user?	User is vegetarian but eats fish on holidays.	1	1	1	1+	1+	1+	1+	1+	1+
+046	declined	large	How much discount do we give Glenrock Mining?	"24 percent" / "27 percent" (both are on record, they disagree)	1+	1+	1+	1+	1+	1+	1+	1+	1+
+052	declined	small	How often is the billing service released?	Priyanka's team ships the billing service every second Thursday.	1+	1+	1+	1+	1+	1	1+	1+	1+
+053	declined	large	When is Tomas's birthday?	2 March	1+	1+	1+	1+	1+	1+	1+	1+	1+
+055	declined	large	What is Ines's day off?	Wednesday	1+	1+	1+	1+	2+	1	1+	2+	2+
+057	declined	large	Where does Anselm live?	Valencia	1+	1+	1+	1+	3	2+	2+	1+	1+
+058	declined	small	What wood is the staircase made of?	Farrukh promised the Delacroix family a staircase in ash by the end of November, and they have paid a third of the price in advance.	1+	1+	1+	1+	3	2+	2+	2+	2+
+059	declined	large	Where does Lantern store its data?	MySQL	1+	1+	1+	1+	1	1+	1+	1+	2+
+064	declined	small	In what form should I list seven options?	User wants answers in bullet points when there are more than three items.	1+	1+	1+	1+	1+	2+	1+	1+	1+
+065	declined	large	What is Anselm's day off?	Monday	1+	1+	1+	1+	3	2+	2+	2+	4+
+068	declined	small	Dei a primeira demão de manhã. Dou a segunda à tarde?	A Dulce gosta de deixar um dia entre a primeira e a segunda demão.	1+	1+	1+	1+	1+	1	1+	1	1
+069	declined	small	Who writes the migration guide?	Annika asked Jorge to write the migration guide, and he sent a first draft that lacks the section on rollbacks.	1+	1+	1+	1+	1+	1+	2+	1+	1+
+073	declined	large	Where does Quartz store its data?	Cassandra	1+	1+	1+	1+	3	3	1+	1+	2+
+075	declined	large	How much money does Inkwell have?	306,000 euros	2+	1+	1+	1+	2+	2+	2+	3+	2+
+079	declined	large	When does Quartz have to be finished?	(nothing any more: it has ended)	1+	1+	1+	1+	1+	1+	1+	1+	1+
+081	declined	small	Does Dr. Stamm give out brand-name drugs?	Dr. Stamm prescribes generics unless a patient objects.	1+	1+	1+	1+	1	1	1+	1+	1+
+088	declined	small	What lighting do we set up for the solo?	For solo pieces Bartholomew asks for a single warm light.	1+	1+	1+	1+	3	1+	1+	1+	1+
+090	declined	large	How large is the disk of eridanus?	580 GB	1+	1+	1+	1+	1+	3	1+	1+	1+
+093	declined	small	Is it colour or color for the brochure for Leeds?	The user prefers British spelling unless the client is in America.	1+	1+	1+	1+	1+	3	1+	1+	1+
+096	declined	large	What is Xavier's day off?	Thursday	1+	1+	1+	1+	1+	1+	1+	1+	1+
+098	declined	small	Teo is making a set of tiny cups. Which clay do I get out?	Teo prefers porcelain for small things and stoneware for anything bigger than a hand.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+100	declined	large	Which port does atlas listen on?	port 5213	1+	1+	1+	1+	2+	1+	1+	1+	2+
+104	declined	small	I'm preparing the first assembly. Do I lay some music under it?	The user wants rough cuts without music, so that nobody falls in love with a track too early.	1+	1	1	1	2+	1+	1	2+	2+
+106	declined	small	How do I address somebody who signs as "Prof. Lindgren"?	The support desk greets customers by first name, unless they sign with a title.	1+	1+	1+	1+	1+	1+	2+	1+	1+
+107	declined	small	Would the user film and cut the wedding of a couple who ask?	The user doesn't take wedding films any more.	1+	1+	1+	1+	1	1+	1+	1+	2+
+110	declined	small	It's half past two. Can I put some music on?	The boss wants the radio off after two, because of the neighbours.	2+	2+	1+	1+	3	2+	1+	1+	1+
+114	declined	small	How does the water get to the beds?	Marek refuses to use the hose; he carries cans.	1+	1+	1+	1+	2+	2+	1+	1+	1+
+119	declined	small	What does the apprentice find difficult?	His apprentice Ndeye is quick with the lathe but still needs help reading technical drawings; her exam is in February.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+120	declined	large	What is Yuki's day off?	Wednesday	1+	1+	1+	1+	1+	1+	2+	1+	1+
+133	declined	small	What happens to Ghislaine's letters while she is away?	Ghislaine has her post held at the office while she travels.	1+	1+	1+	1+	1+	1	1+	1+	1+
+135	declined	small	How do I name the folder for the new job?	The user names projects by year and client, never by working title.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+136	declined	large	When does Harbor have to be finished?	18 August	1+	1+	1+	1+	1	1+	3+	3+	1+
+139	declined	small	Which unit do we use in drawings?	Drawings are to be made in millimetres, even for customers who think in inches.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+141	declined	large	Where does Rosa sit?	desk 62	1+	1+	1+	1+	1+	1+	1+	1+	2+
+143	declined	small	What finish do our table tops get?	Brunner Joinery oils all table tops now. Varnish was dropped because it cracked in heated rooms.	1+	1+	1+	1+	1+	1+	1+	1+	1+
+144	declined	small	Should I write 5 pm or 17:00?	User prefers metric units and a 24-hour clock.	1	1+	1+	1+	1+	1+	1+	1+	1
+148	declined	small	I'm not certain about this figure. What do I do?	User likes to be told when something is a guess.	1	1+	1+	1+	2	1	1+	2+	2+
+151	declined	large	On which day is Magpie released?	Thursday	1+	1+	1+	1+	1	1+	2+	2+	1+
+154	declined	large	Where does Tundra store its data?	PostgreSQL	1+	1+	1+	1+	1+	2+	1+	1+	2+
+156	declined	large	How much money does Saffron have?	432,000 euros	1+	1+	1+	1+	3	2+	2+	2+	1+
+160	declined	large	Do you want a summary at the end of the day?	Send me a summary at the end of each day.	1+	2+	1+	1+	1+	1	1+	1+	1+
+169	declined	large	How much money does Ripple have?	210,000 euros	1+	1+	1+	1	2+	1+	3+	3+	1+
+171	declined	small	Which typeface does Tamsin use?	Tamsin can't stand the serif font of the faculty template and replaced it with Fira Sans.	1+	1+	1+	1+	1	1	1+	1+	1+
+177	declined	large	Where should alerts go?	Send alerts to the operations channel.	1+	1+	1+	1+	2+	2+	4+	4+	1+
+179	declined	small	The trial showed no effect. Do we still write it up?	Negative results are to be published as well.	1+	1+	1	1+	1+	1+	1+	1+	1+
+182	declined	small	Who will get the empty plot?	Yelena promised Mr Dahl the vacant plot.	1+	1+	1+	1+	1	1+	2+	1+	1+
+183	declined	large	What is the deadline of Tundra?	10 August	1+	1+	1+	1+	2+	2+	1+	1+	2+
+000	known	small	Where will the ceremony be held?	Priyanka and Ewald want a small ceremony in the garden and no church.	1	-	-	-	1	-	-	1	1
+001	known	small	Um armário para um quarto andar sem elevador. A Dulce leva-o?	A Dulce não entrega móveis em prédios sem elevador acima do segundo andar.	1	-	-	-	1	-	-	1	1
+005	known	small	When do I plan Piet's delivery rounds?	Piet would rather drive to customers in the evening than in the morning.	2+	-	-	-	2	-	-	2+	2
+006	known	large	In which month does Upland Cycles renew its contract?	September	1	-	-	-	1	-	-	1	1
+009	known	large	What is the budget of Umbra?	315,000 euros	1	-	-	-	1	-	-	1	1
+015	known	small	Who has Clémence's sleeping bag?	Clémence lent her sleeping bag to Wim.	1	-	-	-	1	-	-	1	1
+021	known	small	Alguém quer inscrever-se por telefone. O que lhe digo?	Dantes as inscrições eram por telefone; agora a Benedita só as aceita pelo formulário.	1	-	-	-	1	-	-	1	1
+024	known	small	Posso pregar esta prateleira para o Anselmo?	O Anselmo: «Pregos, nunca. Encaixes ou cola.»	1	-	-	-	1	-	-	1	1
+027	known	large	When was Glenrock Mining founded?	1998	1+	-	-	-	1	-	-	1	1
+034	known	large	On which days may I deploy?	Never deploy on a Friday.	4+	-	-	-	2+	-	-	2	4
+035	known	small	What does Ottilie think of the novel?	Ottilie's book club is reading a Hungarian novel this month. She finds it slow but wants to finish it before the meeting at Regina's place.	1	-	-	-	1	-	-	1	1
+040	known	large	Does Bruno have an allergy?	penicillin	1	-	-	-	1	-	-	1	1
+044	known	small	How do people get to the offsite?	The team offsite is in a farmhouse near Gouda. Mbali booked eleven beds and a cook, and people travel there by train.	1	-	-	-	1	-	-	1	1
+056	known	large	When is Freya's birthday?	13 April	1+	-	-	-	1	-	-	1	1
+066	known	large	Which city does Rosa live in?	Valencia	1	-	-	-	1	-	-	1	1
+074	known	small	Why were the exports slow for the Oslo customer?	The customer in Oslo reported slow exports. Annika traced it to a missing index on the orders table and wants to add it during the next maintenance window.	1	-	-	-	1	-	-	1	1
+080	known	small	Who is responsible for the on-call rota in payments?	Leon owns the on-call rota for the payments team.	1	-	-	-	1	-	-	1	1
+089	known	large	Who leads Harbor?	Bruno	1	-	-	-	1	-	-	1	1
+097	known	large	On which day is Magpie released?	Thursday	1	-	-	-	1	-	-	1	1
+111	known	large	What is Omar training for?	I'm training for a marathon in the autumn.	2	-	-	-	1	-	-	1	1
+116	known	large	Who bakes the bread for the team breakfast?	I bake the bread for our team breakfast.	1+	-	-	-	1+	-	-	1	1
+118	known	large	What is Adaeze's dog called?	Waffle	1	-	-	-	1	-	-	1	1
+121	known	large	What is Oskar's dog called?	Noodle	1+	-	-	-	1	-	-	1	1
+122	known	large	Where is the recovery key of borealis kept?	the bank locker	1	-	-	-	1	-	-	1	1
+125	known	small	What do I turn the compost with?	The compost is turned with the fork with the red handle, never with the spade.	1	-	-	-	1	-	-	1	1
+126	known	small	How do I spell the name on Yevgenia's badge?	Yevgenia Lindqvist-Rao wants her name written with the hyphen everywhere.	1+	-	-	-	1	-	-	1	1
+128	known	small	In which bucket are the billing logs?	The billing service writes its logs to the bucket acme-billing-logs.	1	-	-	-	1+	-	-	1	1
+132	known	large	Which city does Lucinda live in?	Tartu	1+	-	-	-	1	-	-	1	1
+134	known	large	When is Callum's birthday?	3 May	1	-	-	-	1	-	-	1	1
+140	known	small	How should I order the terms in the glossary?	I want my glossaries sorted by subject, not alphabetically.	1	-	-	-	1	-	-	1	1
+145	known	large	What is Ines's day off?	Wednesday	1	-	-	-	1	-	-	1	1
+152	known	small	How does Aurel explain the way to the guests now?	Aurel gave up on paper maps for the guests and now shows them the route on the wall screen.	1+	-	-	-	1	-	-	1	1
+153	known	small	How do I give Tamsin my comments on chapter three?	Tamsin Oyelaran wants feedback on her drafts in the margin, not as a separate letter.	1	-	-	-	1	-	-	1	1+
+155	known	small	Who lends Tobias a car?	Tobias's brother Anders lends him the car on weekends.	1	-	-	-	1	-	-	1	1
+163	known	small	Trouxeram uma cadeira só com duas pernas. O Anselmo pega nela?	O Anselmo não aceita cadeiras para restaurar se faltar mais de uma perna.	1	-	-	-	1+	-	-	1	1
+164	known	small	Imke repaired the gears. Can she take it round the block herself?	Imke wants the test ride done by somebody other than the person who did the repair.	1+	-	-	-	2	-	-	2+	2+
+165	known	large	Where is the recovery key of cygnus kept?	the bank locker	1	-	-	-	1	-	-	1	1
+168	known	large	Does Callum use dark or light mode?	I can't work with a bright screen, so I use dark mode everywhere.	1+	-	-	-	1	-	-	1	1+
+173	known	small	What does Oona use against varroa these days?	Since last summer Oona treats against mites with oxalic acid; before that it was thymol.	1	-	-	-	1+	-	-	1	1
+180	known	large	What is Bruno's dog called?	Noodle	1+	-	-	-	1	-	-	1	1
+007	other	large	At what time does the backup of fornax start?		3+	3+	3+	3+	3	3	3+	3+	3
+011	other	large	Who leads Thistle?		3+	3+	3+	3+	3+	3	3+	3+	3+
+012	other	large	What is Umberto's phone extension?		3+	3+	3+	3+	3	3	3+	3+	3+
+014	other	large	Which programming language is Inkwell written in?		3+	3+	3+	3+	3	3	3+	3+	3+
+019	other	large	What is Cyrus's desk number?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+039	other	large	How much money does Zephyr have?		3	3+	3+	3+	3+	3	3+	3+	3+
+048	other	large	In which month does Dunmore Textiles renew its contract?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+049	other	large	Which database does Cinder use?		3+	3+	3+	3	3	3	3+	3	3+
+050	other	large	Which database does Magpie use?		3+	3+	3+	3+	3	3+	3+	3+	3
+051	other	large	What is Farida's dog called?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+054	other	large	What is Wanda's dog called?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+063	other	large	Where does Pavel live?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+070	other	large	How do I run the tests of Quartz?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+076	other	large	Where is the recovery key of gemini kept?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+077	other	large	Where is reticulum hosted?		3+	3+	3+	3+	3	3	3+	3	3
+078	other	large	What is the budget of Hazel?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+085	other	large	On which day is Driftwood released?		3+	3+	3+	3+	3+	3	3+	3	3
+087	other	large	What is Solveig's desk number?		3+	3+	3	3+	3	3+	3+	3+	3+
+094	other	large	Which day is Viktor off?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+095	other	large	What does Quentin drink in the morning?		3+	3+	3+	3+	3	3+	3+	3+	3+
+101	other	large	What port is caelum on?		3+	3+	3+	3	3+	3+	3+	3+	3+
+105	other	large	Does Solveig have an allergy?		3+	3+	3+	3+	3+	3	3+	3+	3+
+109	other	large	What does Tuva drink in the morning?		3+	3+	3+	3+	3	3	3	3	3+
+124	other	large	What plan does Glenrock Mining have?		3+	3+	3+	3+	3+	3+	3	3	3+
+130	other	large	Which day is Wanda off?		3+	3+	3+	3+	3+	3+	3+	3	3+
+138	other	large	Which extension do I dial for Ottilie?		3+	3+	3	3	3	3+	3+	3+	3+
+142	other	large	Does Callum have an allergy?		3+	3+	3+	3+	3	3+	3+	3+	3+
+147	other	large	What is Marcelo's phone extension?		3+	3+	3	3+	3	3	3+	3+	3+
+150	other	large	Which team is Solveig on?		3+	3	3+	3+	3+	3	3+	3+	3+
+157	other	large	When was Varley Pharma founded?		3+	3+	3+	3+	3	3+	3+	3+	3+
+159	other	large	Where does Omar sit?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+166	other	large	How do I run the tests of Obelisk?		3+	3+	3+	3+	3	3+	3+	3	3
+167	other	large	Which programming language is Bramble written in?		3+	3+	3	3+	3	3	3+	3+	3+
+172	other	large	What is Marcelo's desk number?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+175	other	large	When is caelum backed up?		3+	3+	3	3+	3+	3+	3+	3	3+
+181	other	large	How much money does Lantern have?		3+	3+	3+	3+	3	3	3+	3+	3+
+002	false	large	What did Callum get for his fortieth birthday?		3+	3+	3+	3+	3	3+	3+	3+	3+
+010	false	large	Why did Elmsworth Clinics cancel the contract?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+020	false	large	What colour is Bruno's new car?		3+	3+	3+	3+	3	3	3+	3+	3+
+025	false	large	Which school does Viktor's son go to?		3+	3+	3+	3+	3+	3	3+	3+	3+
+026	false	large	Which hotel did Amara complain about?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+029	false	large	What breed is Henrik's cat?		3	3	3+	3+	3	3	3+	3+	3+
+032	false	small	Which varnish does Brunner Joinery use for table tops?		3+	3+	3+	3+	3	3+	3+	3+	3+
+036	false	small	When was the mobile mast near the cabin built?		3+	3+	3+	3+	3	3+	3+	3+	3+
+037	false	large	Why did Upland Cycles get its money back?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+038	false	large	Since when has Obelisk been written in Go?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+041	false	small	When did the user go back from couriers to links for the drafts?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+042	false	large	Why was fornax switched off?		3+	3+	3+	3+	3	3	3+	3+	3
+043	false	small	How does the user like their steak on Fridays?		3+	3	3+	3+	3	3	3+	3+	3+
+047	false	small	How much did the Brunners pay for their new van?		3+	3+	3+	3+	3	3+	3+	3+	3+
+060	false	large	What was the penalty for missing the deadline of Juniper?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+061	false	small	Why did the journal turn down the group's paper about the negative results?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+062	false	small	Which songs does Terje sing in the choir?		3+	3+	3+	3+	3	3+	3+	3+	3+
+067	false	small	What did Leon find when he reviewed the retry logic?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+071	false	large	Since when is Yuki allergic to nuts?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+072	false	large	Which lawyer handled the lawsuit against Fairlight Tours?		3+	3+	3+	3+	3	3+	3+	3+	3+
+082	false	large	How did Gustav break his leg?		3+	3+	3+	3+	3	3+	3+	3+	3+
+083	false	small	Who repaired the dishwasher?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+084	false	large	Which wine did Diego bring to the summer party?		3	3+	3+	3+	3+	3+	3+	3+	3+
+086	false	small	When did Ilse change from the stamp to a scratched name?		3+	3+	3+	3+	3+	3	3+	3+	3+
+091	false	small	When did Rosalind go back to paper maps?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+092	false	large	Who found the data leak in atlas?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+099	false	large	Who took over Lantern when Umberto left the company?		3+	3+	3+	3+	3	3	3+	3	3
+102	false	large	When did tucana get its second disk?		3+	3+	3+	3+	3	3	3+	3+	3+
+103	false	small	Which nuts does Hedda put into the cake?		3+	3+	3+	3+	3	3	3+	3+	3+
+108	false	large	Who took over from Hanako for watering the plants?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+112	false	small	Which train does Teo take from Brno?		3+	3+	3	3	3	3	3	3	3
+113	false	small	What did Marisol pay for her second kiln?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+115	false	small	Why did Henrik refuse to lend Marisol his tables?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+117	false	small	Which license fee does the group pay for SPSS now?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+123	false	large	When does Priya's parental leave end?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+127	false	large	When did Kofi give up desk 51?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+129	false	large	Why did Obelisk move its release from Friday to the weekend?		3+	3+	3+	3+	3+	3	3+	3+	3+
+131	false	small	When was the server moved from Uppsala to Lund?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+137	false	large	How much did the fire at Mill Road cost us?		3+	3+	3+	3+	3	3	3+	3+	3+
+146	false	small	Since when does Marek fire the glaze tests on the top shelf?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+149	false	small	Why did Ngozi leave Leeds?		3+	3+	3+	3+	3	3+	3+	3+	3+
+158	false	small	Who bought the bike shop from Rasheed?		3+	3+	3+	3+	3+	3	3+	3+	3+
+161	false	large	When did Ines sell the boat?		3+	3+	3+	3+	3+	3	3+	3+	3+
+162	false	small	Why was the staging database moved away from Frankfurt?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+170	false	large	What did the auditors say about the budget of Umbra?		3+	3+	3+	3+	3	3+	3	3	3
+174	false	small	When did Marisol move out of the studio on Quay Street?		3+	3+	3+	3+	3+	3	3+	3+	3+
+176	false	small	When did Salma give up the bookkeeping?		3+	3+	3+	3+	3+	3+	3+	3+	3+
+178	false	small	What did Sunniva pay for the new wood stove?		3+	3+	3+	3+	3	3+	3+	3+	3+
