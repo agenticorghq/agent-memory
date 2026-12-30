@@ -24,6 +24,9 @@ pub enum Finding {
     /// Nothing judged them.
     Unchecked,
     NoMatch,
+    /// Something is close, and none of it says the answer.
+    NoneAnswers,
+    /// Nothing is even close.
     Nothing,
 }
 
@@ -50,7 +53,7 @@ impl Verdict<'_> {
         match self.finding {
             None | Some(Finding::UnclearName) => self,
             Some(_) if found => Self { no_room: true, ..self },
-            Some(Finding::NoMatch) => self,
+            Some(Finding::NoMatch | Finding::NoneAnswers) => self,
             Some(_) if self.no_room => self,
             Some(_) => Self {
                 finding: Some(Finding::Nothing),
@@ -114,13 +117,13 @@ impl Verdict<'_> {
             }
             Finding::Unchecked => "NOT CHECKED: these are the closest memories, maybe none answers.".into(),
             Finding::NoMatch => "NO MEMORY MATCHES THESE WORDS".into(),
-            Finding::Nothing => "NO MEMORY ANSWERS THIS".into(),
+            Finding::NoneAnswers | Finding::Nothing => "NO MEMORY ANSWERS THIS".into(),
         };
         match finding {
             Finding::Answered | Finding::Disagree | Finding::Several if others => {
                 line.push_str(" The others are related and may add to it.");
             }
-            Finding::NoMatch | Finding::Nothing => {
+            Finding::NoMatch | Finding::NoneAnswers | Finding::Nothing => {
                 line.push_str(if self.narrowed { " among those you asked for." } else { "." });
                 if above {
                     line.push_str(" What stands above still counts.");
@@ -128,6 +131,10 @@ impl Verdict<'_> {
                 line.push_str(match (self.narrowed, finding) {
                     (true, _) => " Ask without kinds and about, look elsewhere, or say you don't know.",
                     (_, Finding::NoMatch) => " Ask a whole question, with a question mark, or use other words.",
+                    // The check may be wrong, and a recall of more than 50 is not checked.
+                    (_, Finding::NoneAnswers) => {
+                        " Ask once more in other words, with `k: 60, max_tokens: 3000`, look elsewhere, or say you don't know."
+                    }
                     _ => " Ask in other words, look elsewhere, or say you don't know.",
                 });
             }
