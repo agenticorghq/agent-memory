@@ -86,13 +86,16 @@ fn serve(mut s: TcpStream, dir: &Path, pause: Duration) -> std::io::Result<()> {
 
 // ---- a server and calls to it -------------------------------------------------------------------
 
+fn temp_base() -> PathBuf {
+    std::env::var_os("TMPDIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 fn start(tag: &str, models: ModelsConfig) -> (Running, PathBuf) {
     static N: AtomicU64 = AtomicU64::new(0);
-    let root = PathBuf::from(format!(
-        "/tmp/amm-{}-{}-{tag}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::SeqCst)
-    ));
+    let root = temp_base().join(format!("amm-{}-{}-{tag}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let layout = Layout::new(root.join("data"));

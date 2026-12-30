@@ -78,13 +78,16 @@ pub struct World {
 
 static N: AtomicU64 = AtomicU64::new(0);
 
+fn temp_base() -> PathBuf {
+    std::env::var_os("TMPDIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 pub fn temp_root(tag: &str) -> PathBuf {
     // A short path: a Unix socket path is limited to about 100 bytes.
-    let p = PathBuf::from(format!(
-        "/tmp/amt-{}-{}-{tag}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::SeqCst)
-    ));
+    let p = temp_base().join(format!("amt-{}-{}-{tag}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     // Private, as a real socket directory is: the CLI refuses any other (audit finding 1).

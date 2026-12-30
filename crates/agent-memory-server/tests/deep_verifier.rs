@@ -25,9 +25,16 @@ fn dir(env: &str) -> PathBuf {
     PathBuf::from(std::env::var(env).unwrap_or_else(|_| panic!("{env} is not set")))
 }
 
+fn temp_base() -> PathBuf {
+    std::env::var_os("TMPDIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 /// A server whose `[recall]` names both verifiers and has `more`. `embedder`: what is in the model cache of the embedder.
 fn start(tag: &str, more: &str, embedder: impl Fn(&Path)) -> (Result<Running, String>, PathBuf) {
-    let root = PathBuf::from(format!("/tmp/amd-{}-{tag}", std::process::id()));
+    let root = temp_base().join(format!("amd-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let layout = Layout::new(root.join("data"));
     let socket = root.join("run/s.sock");
