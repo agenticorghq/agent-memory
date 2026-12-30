@@ -151,7 +151,7 @@ export const rivals = <T extends { valid_to?: string | null }>(of: T[], at = Dat
 /** What a memory is worth today, in a word. */
 export function standing(m: Memory, now = Date.now()): { tone: Tone; word: string } {
   if (m.status !== 'active') return { tone: 'past', word: m.status };
-  if (m.superseded_by.length) return { tone: 'warn', word: 'replaced' };
+  if (m.superseded_by.some((n) => !n.partial)) return { tone: 'warn', word: 'replaced' };
   if (m.valid_to && Date.parse(m.valid_to) <= now) return { tone: 'past', word: 'ended' };
   if (rivals(m.contradicts, now).length) return { tone: 'warn', word: 'contested' };
   if (m.kind === 'rule' && m.polarity === 'forbid') return { tone: 'bad', word: 'forbids' };

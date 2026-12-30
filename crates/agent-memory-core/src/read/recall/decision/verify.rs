@@ -13,6 +13,7 @@ use super::{AbstainReason, Proof};
 mod again;
 mod asked;
 mod fallback;
+mod partial;
 mod wording;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
@@ -660,13 +661,13 @@ fn neural_verify(
         }
     }
 
-    // Keep only candidates within the top support margin before conflict/ambiguity checks so a
-    // weak rank-#4/#5 distractor never overrides a high-confidence rank-#1 direct answer.
+    // Keep only candidates within the top support margin before conflict/ambiguity checks.
     let top_sup = supported_mems.first().map(|(_, s)| s.support).unwrap_or(0.0);
-    let top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
+    let mut top_mems: Vec<(&Memory, VerifierScores)> = supported_mems
         .into_iter()
         .filter(|(_, s)| s.support >= (top_sup - TOP_MARGIN).max(SUPPORT_FLOOR))
         .collect();
+    partial::drop_partially_superseded(&mut top_mems, &scoped.partial_updates);
 
     // Fast O(1) check for pre-computed write-time / async-background `Contradicts` edges ONLY
     // between top-margin candidates that actually support this query (and involving the top
