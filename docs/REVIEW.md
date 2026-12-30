@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 64](#round-64-2026-12-29-the-curator-loads-for-a-third-of-the-price) (the model that learns from
-conversations loads only what it uses), comes first. After rounds 63 to 56 below comes
+[round 68](#round-68-2026-12-29-two-people-with-the-same-kind-of-fact) (two people with the same kind of fact are no
+longer a conflict), comes first. After rounds 67 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -152,13 +152,21 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 68 (2026-12-29): to-dos and likes
+## Round 69 (2026-12-29): to-dos and likes
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-155 | **What learning keeps is changed by examples, not by rules.** To-dos and likes that people mention in passing were mostly lost, because next to none of the labelled sentences was one. 685 new sentences in five languages teach the read-out "keep" to tell "I need to renew my passport" from "I need to go now", and a finding of an agent from general knowledge. Nothing else changed: no word lists, no new step, and the same cost for each sentence that is read. What is learned beyond that costs a comparison with older memories, about 0.2 s each. It says yes from 42 % on, where the test conversations give as much small talk as before ([numbers](plans/v2.2-to-dos-and-likes.md)). A to-do is an ordinary fact, and ends when somebody says that it is done, like any fact that is no longer true. A kind of its own, with a state, would need a change of the frozen protocol. |
+| AM-ADR-156 | **What learning keeps is changed by examples, not by rules.** To-dos and likes that people mention in passing were mostly lost, because next to none of the labelled sentences was one. 685 new sentences in five languages teach the read-out "keep" to tell "I need to renew my passport" from "I need to go now", and a finding of an agent from general knowledge. Nothing else changed: no word lists, no new step, and the same cost for each sentence that is read. What is learned beyond that costs a comparison with older memories, about 0.2 s each. It says yes from 42 % on, where the test conversations give as much small talk as before ([numbers](plans/v2.2-to-dos-and-likes.md)). A to-do is an ordinary fact, and ends when somebody says that it is done, like any fact that is no longer true. A kind of its own, with a state, would need a change of the frozen protocol. |
 
 Rejected: a second read-out only for to-dos and likes. One is enough when it has examples, and two would have to agree about sentences that are both.
+
+## Round 68 (2026-12-29): two people with the same kind of fact
+
+The background called "Adaeze sits at desk 27" and "Ines sits at desk 21" a conflict, and did not close a value that had changed once when it changed again.
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-155 | **The comparison is told which words both memories have.** One trained vector is added to the word vector of each token that is in both, in the background comparison alone. Together with new training pairs it keeps the same sentence about two people or things apart, without a rule about names ([numbers](plans/v2.2-wrong-links.md#the-same-facts-about-two-people)). The file of an addition starts with this vector, so older `relation_*.bin` files don't fit. What happens again and again is told apart from what changes. What each of two people says about themselves or wants done is meant not to count against the other. The price: a task that goes from one person to another is seen as a change less often (21 of 112 closed, from 25, and 39 from 51 with the English verifier). |
 
 ## Round 67 (2026-12-29): a conversation is read once
 

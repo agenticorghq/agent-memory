@@ -136,14 +136,16 @@ def cases(model, tok):
     return out
 
 
-def people(cases, langs, rng: random.Random):
+def people(cases, langs, rng: random.Random, words: bool = False):
     """Questions about people and teams with a few notes each. A question without an answer comes with one of the
     notes that the model before this training likes best, and with its answer added to that note. An answered one comes with the note
-    that answers and mostly also with another one."""
+    that answers and mostly also with another one. With `words`, search words also come with notes about something else altogether."""
     apart = [(a, b) for a in langs for b in langs if a != b]
     first = sorted({name.split()[0] for name in task.NAMES})
     named = re.compile(r"\b(" + "|".join(first) + r")\b(?: [A-ZÀ-Ý][\w'’]+)?")
     alone = {l: [n for c in cases if len(c["p"]) == 1 for n in c[l]["notes"] if len(set(named.findall(n))) == 1] for l in langs}
+    notes_of = {l: [n for c in cases for n in c[l]["notes"]] for l in langs}
+    stems = lambda text: {w[:5] for w in re.findall(r"\w{4,}", text.lower())}
     out, (around, lists) = [], frames()
     end = lambda text: text + ("" if text[-1] in ".!?" else ".")
     for case in (case for case in cases for _ in range(case["times"])):
@@ -152,6 +154,8 @@ def people(cases, langs, rng: random.Random):
         ask, notes, no = case[asked]["yes"] + [q for q, _ in case[asked]["no"]], case[stored]["notes"], case[stored]["no"]
         rows = []
         for k in rng.sample(range(len(ask)), min(len(ask), 9 if count > 1 else 6)):
+            if words and ask[k][-1] not in ".?!":
+                rows += [(ask[k], n, ABSENT) for n in rng.sample(notes_of[stored], 2) if not stems(n) & stems(ask[k])]
             # A larger model judged some of the cases: only its clear verdicts count.
             has = [i for i in range(count) if p[i][k] >= (0.5 if k < n else 0.9)]
             lacks = [i for i in range(count) if p[i][k] < (0.02 if k < n else 0.1)]
@@ -173,10 +177,91 @@ def people(cases, langs, rng: random.Random):
                 if other != notes[0]:
                     rows.append((named.sub(lambda _: who[1] if rng.random() < 0.7 else who[0], ask[k]), other, ABSENT))
         for q, text, label in rows:
-            if rng.random() < 0.2:
+            if (q[-1] == "?" or not words) and rng.random() < 0.2:
                 q = framed(q, rng.choice(around[asked]), lists, rng)
             q = q[: -1 if q[-1] == "?" and rng.random() < 0.12 else None]
             out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
+    return out
+
+
+# Words that begin with a capital letter in one language and are no names.
+DATES = set("Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December".split())
+ACCORDING = {"en": "According to {X}, ", "es": "Según {X}, ", "pt": "Segundo {X}, "}
+
+
+def named_in(path: Path):
+    """The names of each kind, and the blocks: `(kind, values by language, {lang: (statements, questions)})`."""
+    names, blocks = {}, []
+    for block in path.read_text().split("\n\n"):
+        lines = [line for line in block.splitlines() if not line.startswith("#")]
+        if " | " in lines[0]:
+            names = {kind: of.split("; ") for kind, of in (line.split(" | ") for line in lines)}
+            continue
+        said = {lang: rest for lang, *rest in (line.split(" | ") for line in lines[1:])}
+        values = [dict(zip(("en", "es", "pt"), v.split(" = "), strict=True)) for v in said.pop("V")[0].split("; ")]
+        blocks.append((lines[0], values, {lang: [part.split("; ") for part in parts] for lang, parts in said.items()}))
+    return names, blocks
+
+
+def another(name: str, names, rng: random.Random):
+    """Another name, now and then one that looks alike or that nobody has."""
+    r = rng.random()
+    if r < 0.15:
+        made = "".join(rng.choice("b br c d dr f g gr h k l m n p r s st t tr v z".split()) + rng.choice("a e i o u ai ei ou".split()) for _ in range(rng.choice((2, 2, 3)))) + rng.choice(["", "n", "r", "s", "l"])
+        return made if name[0].islower() else made.capitalize()
+    alike = [n for n in names if n != name and n[:2] == name[:2]] if r < 0.4 else []
+    return rng.choice(alike or [n for n in names if n != name])
+
+
+def named(path: Path, langs, count: int, rng: random.Random):
+    """What is said about one person, project, server or customer answers no question about another one, whatever they are called."""
+    names, blocks = named_in(path)
+    of_kind = {kind: [b for b in blocks if b[0] == kind] for kind in names}
+    out = []
+    while len(out) < count:
+        kind, values, said = block = rng.choice(blocks)
+        asked = rng.choice(langs)
+        stored = asked if rng.random() < 0.65 else rng.choice(langs)
+        x = rng.choice(names[kind])
+        x, y = (another(x, names[kind], rng), x) if rng.random() < 0.1 else (x, another(x, names[kind], rng))
+
+        def say(name, value, block=block):
+            text = rng.choice(block[2][stored][0]).replace("{V}", value[stored])
+            for apart, joined in JOINED if stored != "en" else ():
+                text = apart.sub(lambda g: (joined[0].upper() if g[1][0].isupper() else joined[0]) + joined[1:] + " ", text)
+            text = text.replace("{X}", name)
+            return text if text.startswith(name) else text[0].upper() + text[1:]
+
+        v, w = rng.sample(values, 2)
+        q = rng.choice(said[asked][1]).replace("{X}", x)[: -1 if rng.random() < 0.12 else None]
+        right, other = say(x, v), say(y, w)
+        out += [(q, right, SUPPORTS), (q, other, ABSENT)]
+        about = rng.choice([b for b in of_kind[kind] if b is not block] or [block])
+        r = rng.random()
+        if r < 0.3:
+            out.append((q, ACCORDING[stored].replace("{X}", x) + (other if other.startswith(y) else other[0].lower() + other[1:]), ABSENT))
+        elif about is not block and r < 0.7:
+            more = say(x, rng.choice(about[1]), about)
+            out.append((q, more if r < 0.5 else " ".join(rng.sample([other, more], 2)), ABSENT))
+        elif r > 0.85:
+            out.append((q, " ".join(rng.sample([right, other], 2)), SUPPORTS))
+    return [(q, as_stored(text, rng), label) for q, text, label in out]
+
+
+def renamed(rows, names, count: int, rng: random.Random):
+    """Answered questions with a name in them that the memory has too: with another name in the memory it answers no more, with the same
+    other name in both it still does."""
+    out = []
+    for q, text, label in rng.sample(rows, len(rows)):
+        if len(out) >= count:
+            break
+        shared = [w for w in re.findall(r"(?<=\w )[A-ZÀ-Ý][\w’-]+", q) if w not in DATES and re.search(rf"\b{w}\b", text)]
+        if label != SUPPORTS or not shared:
+            continue
+        old = rng.choice(shared)
+        name = re.compile(rf"\b{re.escape(old)}\b(?: [A-ZÀ-Ý][\w’]+)?")
+        new, other = (another(old, names, rng) for _ in range(2))
+        out += [(q, name.sub(new, text), ABSENT), (name.sub(other, q), name.sub(other, text), SUPPORTS)]
     return out
 
 
@@ -478,8 +563,10 @@ def main():
     ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
     ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
+    ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
+    ap.add_argument("--names", type=int, default=0, help="pairs in which only the name decides, made from `answerability/named.txt`, and as many from the other parts")
     ap.add_argument("--batch-size", type=int, default=48)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--checkpoint", type=Path, help="where to keep the state of the run; it goes on from there if the file exists")
@@ -499,6 +586,7 @@ def main():
     checks = {l: task.handwritten([i for i in dev if i[0] == l], task.DEV_NAMES, 1, random.Random(1)) for l in langs}
     checks["phrases"] = phrases(langs, dev, 900, random.Random(4), "phrases-dev.txt")
     checks["mentions"] = mentions(task.HERE / "mentions-dev.txt", langs, 2, random.Random(5))
+    checks["named"] = named(task.HERE / "named-dev.txt", langs, 900, random.Random(6))
     checks["reworded"] = reworded(task.HERE / "reworded-dev.txt", langs, 2, random.Random(5))
     pool = base.generate_disjoint_supersedes_eval(random.Random(1041)) + (base.generate_disjoint_multilingual_eval(random.Random(2041)) if multi else [])
 
@@ -521,8 +609,10 @@ def main():
         "of a kind": task.siblings(langs, task.NAMES, {l: [q for i in items if i[0] == l for q in i[3]] for l in langs}, 4, rng),
         "kept": kept(langs, items, list(public.values()), args.kept, rng),
     }
+    if args.phrases:
+        parts["phrases"] = phrases(langs, items, args.phrases, rng)
     if args.people:
-        parts["people"] = people(cases(model, tok), langs, rng)
+        parts["people"] = people(cases(model, tok), langs, rng, words=args.phrases > 0)
     if multi:
         other = [(a, b) for a in langs for b in langs if a != b]
         for asked, stored in other:
@@ -531,6 +621,10 @@ def main():
             parts["questions"] += passages(rows, n, rng) + sentences(rows, n, rng)
         parts["statements"] += [r for group in task.translated(items).values() for r in task.handwritten(group, task.NAMES, 1, rng)]
         parts["of a kind"] += task.siblings_across(task.NAMES, 4, rng)
+    if args.names:
+        parts["named"] = named(task.HERE / "named.txt", langs, args.names, rng)
+        people_named = named_in(task.HERE / "named.txt")[0]["person"]
+        parts["renamed"] = renamed(parts["memories"] + parts.get("people", []), people_named, args.names, rng)
     for k, part in parts.items():
         print(f"  {k}: {len(part)} pairs, " + ", ".join(f"{sum(r[2] == c for r in part)} {name}" for c, name in ((1, "answered"), (0, "open"), (OWN, "as before"))), flush=True)
     rows = [r for part in parts.values() for r in part]
