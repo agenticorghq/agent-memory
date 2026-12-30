@@ -18,6 +18,8 @@ use prost::Message;
 
 #[path = "forget_said/people.rs"]
 mod people;
+#[path = "forget_said/stays.rs"]
+mod stays;
 
 const A: &str = "agt_school";
 const KINDS: [BackendKind; 2] = [BackendKind::Memory, BackendKind::Sqlite];

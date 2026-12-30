@@ -162,7 +162,7 @@ version and is documented here first):
 | `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
 | `answer_unchecked` | Recall found memories, but nothing judged whether they answer the question, and `answer_status` is left out ([§8.2](#82-recall)) |
 | `reworded_deleted` | `forget` with `purge`: sentences went that say the same in other words. The text quotes them, since one can be another fact by mistake. Without `render: text` there is one such warning for each, as `reworded_deleted: <who, when, episode>: <sentence>` ([§8.6](#86-forget)) |
-| `said_elsewhere` | `forget` with `purge`: other memories or messages say the same as the deleted ones, or may, and stay, such as what another person said about themselves. The text names, quotes or counts them, and without `render: text` there is one warning for each: `said_elsewhere: <refs>`, `said_elsewhere: <name, ref>: <sentence>` ([§8.6](#86-forget)) |
+| `said_elsewhere` | `forget` with `purge`: other memories or messages say the same as the deleted ones, or may, and stay, such as what another person said about themselves or a sentence that only comes close. The text names, quotes or counts them, and without `render: text` there is one warning for each: `said_elsewhere: <refs>`, `said_elsewhere: <name, ref>: <sentence>`, after a delete `said_elsewhere: <who, when, episode>` for a sentence that comes close, and `said_elsewhere: <n> more sentences that come close` beyond 10 ([§8.6](#86-forget)) |
 | `deleted_said_again: <n> messages` | `capture`: these messages said what was deleted for good within the last hour, and were stored without it ([ingestion §14.2](agent-memory-ingestion.md#142-what-was-said-about-a-deleted-memory)) |
 | `reworded_unchecked` | `forget` with `purge`: no model read some of the stored conversations, so the fact may still be there in other words |
 | `event_span_unverified` | Since protocol 1.3, Recall packed two relevant observations but cannot verify the requested comparison. Do not infer the order or duration from these timestamps. |
@@ -735,7 +735,8 @@ admin can fan out.
   the counts it would change.
 - `purged` also counts the memories of background learning that said the same. The rendered text, also of a dry run, says
   how many messages and memories lost a sentence, quotes every sentence that went in other words, and names the memories
-  that stay although they say the same, or may. A dry run also shows every memory that would be deleted. Over MCP a purge
+  that stay although they say the same, or may. It says where up to 10 sentences in stored conversations are that come
+  close and stay, and how many more there are. A dry run quotes those, and shows every memory that would be deleted. Over MCP a purge
   takes two calls, and the first one is always a dry run ([guide](deployment-guide.md#deleting-for-good)):
 
   ```text
@@ -746,6 +747,8 @@ admin can fan out.
   - user, 2026-03-01, e-5b0c9d1e2f: Livia will be going to Montessori, so I need to leave earlier in the mornings.
   MEMORY>>>
   these memories stay. Delete them too if they still say it: m-bbd2e68ea7
+  1 sentence in stored conversations comes close and stays: user, 2026-03-02, e-77aa0c4d1e
+  a dry run before the delete shows their words. Now a recall about the fact may find them
   ```
 - Purges write tombstones (id, kind, time, reason), so imports cannot resurrect forgotten memories.
 - **As built in P1b** (B7, round 21, AM-ADR-87): only the resolved node is forgotten (merges are
