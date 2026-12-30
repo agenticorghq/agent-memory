@@ -81,8 +81,9 @@
   (with the default of 1,000 it is 82 % of 150 other questions, see the next point). A recall with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
   ([round 52](crates/agent-memory-testkit/external-results/longmemeval/round52/README.md)).
 - **Right answers, next to what others publish** ([numbers, differences in the setups, ranked gaps](crates/agent-memory-testkit/external-results/right-answers/README.md), measured at `3342611` with Claude Sonnet as the reader, no paid runs): with a large recall
-  (`k` = 200) 97 % on LongMemEval (published: 94 to 97), 70 to 72 on BEAM (72 to 73 with the whole chat instead of memory; four makers publish 73 to 92 with other readers and graders) and 58 on Memora (best published: 50). **With the default recall
-  82 %, 57 and 47: that is the largest gap left.** Then come finished tasks and replaced values that are still told as if they held, known things for which the answer check returns nothing, and memories that don't say when they were told. `tools/public-tests/answers` repeats it after a change.
+  (`k` = 200) 97 % on LongMemEval if a program arranges it with dates and replies (published: 90 to 97), 70 to 72 on BEAM (four makers publish 73 to 92 with other readers and graders. On the same 200 questions 69 to 71, and the whole chat gives 72 to 73) and 57 to 59 on Memora (best published: 50, and we get 55 to 56 with as many memories).
+  **What an agent gets is less. The default recall gives 70, 57 and 46, 10 to 14 points below the large one. And the text of a memory doesn't say when it was told, so on LongMemEval even a large recall gives 80 to 82 % instead of 93 with the day in front.** Then come finished tasks and replaced values that are still told as if they held, and known
+  things for which the answer check returns nothing. `tools/public-tests/answers` repeats it after a change.
 - **The [third blind set](docs/plans/persona/v22-blind-3-results.md)** asks 80 ordinary questions without an answer (24 before) and 96 in another language
   than the memory. The older English verifiers answered 31 to 34 of the 80 and the older multilingual ones 38 to 58. `verifier-v5-multilingual` answers 28. Across
   English, Spanish and Portuguese it finds 45 of 64 known facts, against 29 of 32 in the same language.

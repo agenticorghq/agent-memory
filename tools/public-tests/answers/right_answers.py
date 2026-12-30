@@ -3,19 +3,24 @@
 No model is called here. Agents of a coding tool read and grade with `show`, `save` and `label` (reader.md, grader.md).
 How it was used and what came out: crates/agent-memory-testkit/external-results/right-answers/README.md.
 
-  prompts lme <run> <rankings_hybrid_turn.jsonl> <ids file> [<packing>]   packing: see lme_i1_pack.py, D3c:12000 by default
+  prompts lme <run> <rankings_hybrid_turn.jsonl> <ids file> [<packing>]   packing: see lme_i1_pack.py, D3c:12000 by default,
+                                        or `plain`: the messages as a recall returns them, without dates and replies,
+                                        or `dated`: the same with the day of each message before it
   prompts beam <run> <folder of 100K-<n>.json> <way of asking, from 0> <first-last chat>
   prompts memora <run> <folder with the answers> <way of asking>
+  dated <run> <new run> <folder of stores> <name of a store>   a trial: the same prompts with the day before each memory. `100K-{}` or `*{}*`
   whole                                 the BEAM chats and their questions, for a reader without a memory
+  rules lme|beam|memora                 the test's own rules for its grader, for the file RULES of grader.md
   tasks <run> <per reader>              which prompts go to which reader, no two of the same chat or person together if possible
   show <run> <task> <page> | show whole <chat> <page or q>
   save <run> <task> < answer | save whole <chat> < answers
   judge <tag> <seed> <per batch> <run>...
   label <tag> <grader> < lines
-  score <tag> <grader> [<file with one task per line, to count only those>]
+  score <tag> <grader> [<file with one task per line, to count only those>]   saves the points of all, never of only some
 
 Folders come from the environment: RA_WORK (prompts, answers, grades), LME (a copy of spikes/lme-baseline with its data),
-BEAM_DATA (chats/100K of the repository of BEAM), BEAM_CODE (its src/prompts.py), MEMORA (the repository of Memora).
+BEAM_DATA (chats/100K of the repository of BEAM), BEAM_CODE (its folder src, for prompts.py), MEMORA (the repository of Memora).
+Needs scipy for BEAM's order of events. <ids file>: one id per line or with commas between; more columns after a tab are ignored.
 BEAM is CC BY-SA: its texts and prompts are read from there and never copied into this repository.
 """
 
@@ -66,13 +71,19 @@ def prompts_lme(run, ranking, ids, spec="D3c:12000"):
     all_questions = {q["question_id"]: q for q in C.load_json(C.RAW / C.FILES["s"][0])}
     ranked = {r["question_id"]: r["ranked"] for r in map(json.loads, open(ranking))}
     about, contexts = {}, []
-    for i, name in enumerate(sorted(pathlib.Path(ids).read_text().strip().split(","))):
+    for i, name in enumerate(sorted(re.findall(r"(?:^|(?<=,))[\w-]+", pathlib.Path(ids).read_text(), re.M))):
         q = all_questions[name]
-        items, info = P.pack(C, MB, T, q, ranked[name], P.parse(spec))
+        if spec in ("plain", "dated"):
+            said = {c: (day[:10].replace("/", "-") + ": " if spec == "dated" else "") + x[n - 1]["content"]
+                    for s, x, day in zip(q["haystack_session_ids"], q["haystack_sessions"], q["haystack_dates"]) for n, c in C.official_turn_ids(s, x)}
+            info = {"included": ranked[name]}
+            text = "\n".join(f"- {said[c]}" for c in ranked[name])
+        else:
+            items, info = P.pack(C, MB, T, q, ranked[name], P.parse(spec))
+            text = MB.history(items)
         gold = {c for s, x in zip(q["haystack_session_ids"], q["haystack_sessions"]) for _, c in C.official_turn_ids(s, x) if "answer" in c}
         about[f"{i:03d}"] = {"test": "lme", "id": name, "kind": q["question_type"], "absent": C.is_abs(name),
                              "complete": gold <= set(info["included"]) if gold and not C.is_abs(name) else None}
-        text = MB.history(items)
         contexts.append(text)
         write(run, f"{i:03d}", T.reader_prompt(text, q["question_date"], q["question"]), about)
     finish(run, about, contexts)
@@ -92,7 +103,7 @@ def prompts_beam(run, folder, way, chats):
     for chat in range(first, last + 1):
         answers = {a["question"]: a["found"][int(way)] for a in load(pathlib.Path(folder) / f"100K-{chat}.json")["answers"]}
         for i, (kind, q) in enumerate(beam_questions(chat)):
-            text = answers[q["question"]].get("text") or ""
+            text = answers[q["question"]]["text"]  # a KeyError here: the answers are from a bench before 30 December 2026
             about[f"{chat:02d}{i:02d}"] = {"test": "beam", "kind": kind, "whose": chat}
             contexts.append(text)
             write(run, f"{chat:02d}{i:02d}", template.replace("<context>", text).replace("<question>", q["question"]), about)
@@ -136,11 +147,36 @@ def prompts_memora(run, folder, way):
     for task, person, kind, q in memora_questions():
         if person not in answers:
             answers[person] = {a["question"]: a["found"][int(way)] for a in load(next(pathlib.Path(folder).glob(f"*{person}*.json")))["answers"]}
-        text = answers[person][q["question"]].get("text") or ""
+        text = answers[person][q["question"]]["text"]
         about[task] = {"test": "memora", "kind": kind, "whose": person}
         contexts.append(text)
         write(run, task, template.replace("{question}", q["question"]).replace("{memory_text}", text), about)
     finish(run, about, contexts)
+
+
+def dated(run, new, stores, store):
+    """What if the text said when each memory was told? The day is read from the stores."""
+    import datetime
+    import sqlite3
+    about, days, contexts, lines, unknown = load(WORK / "in" / run / "about.json"), {}, [], 0, 0
+    for task, a in about.items():
+        if a["whose"] not in days:
+            days[a["whose"]] = found = {}
+            for path in pathlib.Path(stores).glob(store.format(a["whose"]) + "/agents/**/*.db"):
+                try:
+                    for ref, at in sqlite3.connect(f"file:{path}?mode=ro", uri=True).execute("select ref, valid_from from memories"):
+                        found[ref] = datetime.datetime.fromtimestamp(at / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
+                except sqlite3.OperationalError:
+                    pass  # not a store of memories
+
+        def day(m, known=days[a["whose"]]):
+            nonlocal lines, unknown
+            lines, unknown = lines + 1, unknown + (m[1] not in known)
+            return f"- {m[1]} {known[m[1]]}: " if m[1] in known else m[0]
+        contexts.append(re.sub(r"^- (m-\w+) (?=\S)", day, (WORK / "in" / run / f"{task}.txt").read_text(), flags=re.M))
+        write(new, task, contexts[-1], about)
+    finish(new, about, contexts)
+    print(lines, "memories,", unknown, "without a known day")
 
 
 # --- For the agents that read and grade ----------------------------------------------------------------------------
@@ -225,6 +261,17 @@ def judge(tag, seed, per, *runs):
     print(len(items), "items in batches 0 to", batch)
 
 
+def rules(test):
+    if test == "lme":
+        print("Each item is one complete prompt of the test with its own rule, and asks whether the model response is correct. Answer yes or no for each item, by the rule in that item alone.")
+    elif test == "beam":
+        print(between((env("BEAM_CODE") / "prompts.py").read_text(), 'unified_llm_judge_base_prompt = """', "## OUTPUT FORMAT").strip())
+    else:
+        said = between((env("MEMORA") / "evals/agent_eval/memory_to_answer.py").read_text(), 'system_prompt = """You are an expert evaluator')
+        print("You are an expert evaluator" + re.sub(r"You must provide your answer in the following JSON format:\n\{.*?\n\}\n\n", "", said, flags=re.S))
+        print("\nEach check is one EVALUATION QUESTION about the AI RESPONSE TO EVALUATE. Answer yes or no.")
+
+
 def label(tag, grader):
     key, saved = load(WORK / "g" / tag / "key.json"), 0
     (WORK / "labels").mkdir(exist_ok=True)
@@ -285,6 +332,7 @@ def score(tag, grader, only=None):
         (values if what == "values" else order)[n] = v
     missing = [n for n, k in key.items() if n not in values or "at" in k and n not in order]
     only = set(pathlib.Path(only).read_text().split()) if only else None
+    half = collections.Counter()  # BEAM: mean grade of at least 0.5, as HEAMS counts
     result, kinds = collections.defaultdict(dict), collections.defaultdict(lambda: collections.defaultdict(list))
     for n, k in key.items():
         if n in missing or only and k["task"] not in only:
@@ -295,19 +343,23 @@ def score(tag, grader, only=None):
         elif k["test"] == "lme":
             points = float(v[0] == "yes")
         else:
-            points = order_score(k, order[n]) if "at" in k else sum(map(float, v)) / len(v)
+            points = sum(map(float, v)) / len(v)
+            half[k["run"]] += points >= 0.5
+            points = order_score(k, order[n]) if "at" in k else points
         result[k["run"]][k["task"]] = points
         kinds[k["run"]][k["kind"]].append(points)
     print(tag, grader, "missing", missing)
     for run in sorted(result):
         per_kind = {k: 100 * sum(v) / len(v) for k, v in sorted(kinds[run].items())}
         each = list(result[run].values())
-        print(f"{run}: {len(each)} questions, mean of the kinds {sum(per_kind.values()) / len(per_kind):.1f}, mean of the questions {100 * sum(each) / len(each):.1f}")
+        print(f"{run}: {len(each)} questions, mean of the kinds {sum(per_kind.values()) / len(per_kind):.1f}, mean of the questions {100 * sum(each) / len(each):.1f}"
+              + (f", graded 0.5 or more {100 * half[run] / len(each):.1f} %" if run in half else ""))
         print("  ", {k: round(v) for k, v in per_kind.items()})
-    (WORK / f"score_{tag}_{grader}.json").write_text(json.dumps(result))
+    if not only:
+        (WORK / f"score_{tag}_{grader}.json").write_text(json.dumps(result))
 
 
-COMMANDS = {"prompts lme": prompts_lme, "prompts beam": prompts_beam, "prompts memora": prompts_memora, "whole": whole, "tasks": tasks,
+COMMANDS = {"prompts lme": prompts_lme, "prompts beam": prompts_beam, "prompts memora": prompts_memora, "dated": dated, "whole": whole, "rules": rules, "tasks": tasks,
             "show": show, "save": save, "judge": judge, "label": label, "score": score}
 
 if __name__ == "__main__":
