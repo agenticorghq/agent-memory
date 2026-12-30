@@ -11,6 +11,7 @@ use super::scope::Scoped;
 use super::{AbstainReason, Proof};
 
 mod again;
+mod asked;
 mod earlier;
 mod fallback;
 mod wording;
@@ -29,9 +30,10 @@ use crate::read::{
 };
 use crate::storage::*;
 use crate::text::fts;
+use asked::Reads;
 use fallback::{label_match, offline_fallback, semantic_label};
 pub(in crate::read::recall) use wording::Clock;
-use wording::{format_memory, format_snippet};
+use wording::{format_exchange, format_memory, format_snippet};
 
 /// Minimum calibrated `support` probability for a candidate to ground an answer.
 const SUPPORT_FLOOR: f32 = 0.25;
@@ -138,11 +140,18 @@ pub(super) fn run(
     // verified `Contradicts` conflicts in O(1) across any language. A longer phrase that shares no
     // words with memory goes on to the verifier like a question.
     let label = plan.intent == Intent::Label;
+    let has_time = has_budget(verifier_budget_ms, deadline);
+    let reader = verifier.filter(|v| v.ready() && has_time && plan.unread.is_none());
+    let read = |reader| asked::reads(plan.query, label, snippets, speakers, reader, max_wait(deadline));
+    let (reads, failed) = match read(reader) {
+        Ok(reads) => (reads, None),
+        Err(why) => (read(None).unwrap_or_default(), Some(why)),
+    };
     if label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, &reads, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             return match verifier {
-                Some(v) if v.ready() => choice,
+                Some(v) if v.ready() && failed.is_none() => choice,
                 _ => choice.not_checked(),
             };
         }
@@ -152,6 +161,10 @@ pub(super) fn run(
     let ready_verifier = match verifier {
         _ if plan.unread.is_some() => {
             degraded.extend(plan.unread.map(String::from));
+            None
+        }
+        _ if failed.is_some() => {
+            degraded.extend(failed.map(String::from));
             None
         }
         Some(v) if v.ready() => {
@@ -186,6 +199,7 @@ pub(super) fn run(
         clock,
         scoped,
         snippets,
+        &reads,
         speakers,
         v,
         second_stage,
@@ -265,6 +279,7 @@ fn neural_verify(
     clock: Clock,
     scoped: &Scoped<'_>,
     snippets: &[Snippet],
+    reads: &[Reads],
     speakers: &Speakers,
     verifier: &dyn Verifier,
     second_stage: Option<&dyn SecondStageChecker>,
@@ -279,12 +294,15 @@ fn neural_verify(
     let asked = clock.held(plan.query.to_string());
     let found = |decision: Decision| Ok(decision.with_related(&scoped.eligible));
     let mem_cands = candidates(&scoped.eligible, verifier_top);
-    let snip_cands: Vec<(usize, &Snippet)> = snippets
+    let messages: Vec<(usize, &Snippet, Reads)> = snippets
         .iter()
+        .zip(reads)
         .enumerate()
-        .filter(|&(i, _)| speakers.reviewable.get(i).copied().unwrap_or(true))
+        .map(|(i, (s, reads))| (i, s, *reads))
+        .filter(|&(i, _, reads)| reads != Reads::NOTHING && speakers.reviewable.get(i).copied().unwrap_or(true))
         .take(4)
         .collect();
+    let snip_cands: Vec<(usize, &Snippet)> = messages.iter().map(|&(i, s, _)| (i, s)).collect();
 
     if mem_cands.is_empty() && snip_cands.is_empty() {
         return found(Decision::Abstain(AbstainReason::NoCandidates));
@@ -312,8 +330,11 @@ fn neural_verify(
     for m in &mem_cands {
         formatted.push(format_memory(m, clock, scoped));
     }
-    for &(_, s) in &snip_cands {
-        formatted.push(format_snippet(s, clock));
+    for &(_, s, reads) in &messages {
+        formatted.push(clock.held(match reads {
+            Reads::With(said) => format_exchange(s, said),
+            _ => format_snippet(s),
+        }));
     }
     for &(a, b) in &hop_pairs {
         formatted.push(format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)));
@@ -333,7 +354,7 @@ fn neural_verify(
     };
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, reads, operator) {
             return Ok(choice);
         }
     }

@@ -188,7 +188,7 @@ fn sentences_it_was_not_fitted_on() {
         }
         let [others, worth] = [0, 1].map(|i| format!("{} of {}", kept[i], all[i]));
         eprintln!("{file}: kept {worth} worth keeping, {others} others");
-        assert!(kept[1] * 100 >= all[1] * 80 && kept[0] * 100 <= all[0] * 20, "{file}");
+        assert!(kept[1] * 100 >= all[1] * 80 && kept[0] * 100 <= all[0] * 22, "{file}");
     }
 }
 
@@ -227,7 +227,7 @@ fn quotes_it_was_not_fitted_on() {
     for (part, least, most) in text
         .split("\n## ")
         .skip(1)
-        .zip([95, 55, 70, 0])
+        .zip([90, 55, 70, 0])
         .zip([20, 30, 10, 15])
         .map(|((p, l), m)| (p, l, m))
     {

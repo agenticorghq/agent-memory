@@ -111,6 +111,9 @@
   ([all of them](docs/agent-memory-interfaces.md#9-rendering-and-token-budgets), [why](docs/REVIEW.md)). The typed reply had `answer_status` all along and keeps its fields.
   A question without its mark that the busy answer check had no time to read is now `NOT CHECKED`. It used to count as keywords, and then either "answered" or "no memory matches" was a guess (AM-ADR-144).
   Keywords that meet a known conflict show it only when it is about them, and the other memories stay in the list (AM-ADR-150).
+- **A question that was asked before is no longer its own answer** (on `main`, not released; [rule, numbers, limits](docs/plans/v2.2-asked-before.md)): conversations are captured, and the verifier took last week's question for the answer to the same one. Now Recall reads the assistant's reply to it, unless that
+  only says that it isn't known, and what the user wrote next. Of 123 questions that memory can't answer, asked again after an "I don't know", 34 get an answer, and 62 if the user had talked on about something else (120 before, 17 when asked for the first time). A known fact that is declined at first is now declined the second time, too,
+  unless the reply had it, and a fact told with a question mark ("The heating is on, yes?") can be missed. The older tests, in which nobody asks twice, give the same results.
 - **Release `v2.2.0-alpha.5`:** `Reconcile` and `auto_curate_writes` no longer save what the small curator made up (#73), and `maintain relearn` takes back what it wrote on servers that learned with `v2.1.0-alpha.8` or
   older (#74). A name in a question no longer hides the memories without it, which mattered for "I" and "user" ([why](docs/plans/v2.2-small-banks.md#a-name-in-the-question), #75). Same models as `v2.2.0-alpha.4`, and no migration of data.
 - **Release `v2.2.0-alpha.4`:** saved facts are put to the curator only with `[curator] check_saved_facts = true` (#70: 12 saves take 1.9 s of processor time instead of 9.8), and `verifier-deep-v1` reads the
@@ -124,7 +127,7 @@
   [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
 - **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
   that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
-  The sixth is used up for the second reading. Still open on `main`: a question that was asked before is taken for its own answer.
+  The sixth is used up for the second reading.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

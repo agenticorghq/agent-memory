@@ -65,7 +65,7 @@ pub fn query_terms(query: &str) -> Vec<Term> {
     collect_terms(query, MAX_TERMS)
 }
 
-fn collect_terms(query: &str, limit: usize) -> Vec<Term> {
+pub(crate) fn collect_terms(query: &str, limit: usize) -> Vec<Term> {
     let mut out: Vec<Term> = Vec::new();
     for t in fts::unicode61(query) {
         if t.text.is_empty() {

@@ -65,8 +65,13 @@ pub(super) fn format_memory(m: &Memory, clock: Clock, scoped: &Scoped<'_>) -> St
     )
 }
 
-pub(super) fn format_snippet(s: &Snippet, clock: Clock) -> String {
-    clock.held(spoken(s.author_name.as_deref(), &s.text))
+pub(super) fn format_snippet(s: &Snippet) -> String {
+    spoken(s.author_name.as_deref(), &s.text)
+}
+
+/// A question of a stored conversation together with what was said then.
+pub(super) fn format_exchange(s: &Snippet, said: [Option<&str>; 2]) -> String {
+    said.into_iter().flatten().fold(format_snippet(s), |text, said| text + " " + said)
 }
 
 /// Words with who said them, as the verifier reads both memories and messages.
