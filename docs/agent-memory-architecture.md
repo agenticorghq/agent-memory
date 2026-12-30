@@ -333,7 +333,7 @@ computes; the query is embedded from its first 32 tokens. At the cut-off (the de
 default or `RequestMeta.deadline_ms`, less a 4 ms fusion reserve: A13 measured fuse + pack at p99.9 2.2 ms, max 3.4 ms; it was 15 ms) it fuses what is done and leaves
 out a late vector branch (`vector_late`, at most 5 % of recalls at 10k and 100k). The rows "with the
 vector branch in time" are the 32-token embedding's p95 budget (55 ms) plus the vector generator
-(storage H17) and fusion. End to end, the light CLI (≤ 6 ms p95) and the sandbox's network hop
+(storage H32, with H17's budget) and fusion. End to end, the light CLI (≤ 6 ms p95) and the sandbox's network hop
 (≤ 3 ms) leave a 10 ms margin under 99 ms. A repeated query hits the per-store query-embedding cache
 ([storage §11](agent-memory-storage.md#11-server-side-caches)) and skips the embedding; a late
 embedding still fills it. Saving a memory never waits for an embedding. A remote link adds 3 round
@@ -344,7 +344,7 @@ match a median of 21k rows, which FTS5 scores without pruning: H16 ≤ 70 ms p95
 (spike S-6 re-timed 65.7 ms mixed and 68.8 ms rare-only with 300 questions,
 [storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)),
 so `recall` lexical + graph is ≤ 80 ms (from 50). The other rows follow from the branches, which run
-in parallel: the lexical generator; the query embedding then the vector generator (H17 22.7 ms p95
+in parallel: the lexical generator; the query embedding then the vector generator (22.7 ms p95
 at 1M); the graph generator, which starts from the top of both lists; then fusion and packing,
 about 10-15 ms (the gap between the lexical + graph and full rows at 10k and 100k). Full `recall`
 without the embedding is lexical + graph plus fusion: about 95 ms, **≤ 100 ms (from 80; 80 no

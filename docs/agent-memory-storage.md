@@ -1505,10 +1505,9 @@ Notes:
 - `memory_fts` covers every non-retired memory including superseded ones (they stay `active` with a
   past `valid_to`), so lexical as-of queries work. Current-time filtering happens in the join with
   `memories` before `LIMIT`.
-- The vector index holds the current memories of the active space, cold ones too (AM-ADR-172). Memories leave it on
-  supersede, retire and delete; time-bounded memories
-  whose `valid_to` passes are removed by the hourly purge and, until then, filtered after KNN with
-  oversampling.
+- The code index holds every memory of the active space until it is deleted, with its tier, its status and whether it
+  has a `valid_to`. A search for what holds now passes over the statuses that it doesn't read and what is cold and has an end
+  (AM-ADR-172). It filters the rest after KNN, with oversampling. A search for an earlier time reads the ended ones, too (AM-ADR-160).
 - `mentions.current`, `mentions.salience` and `mentions.class` are maintained in the same
   transaction as the memory change (status, supersession, re-appraisal), by the
   `memory_mentions_au` trigger in SQLite. `current` is an index filter, never the answer: a
@@ -1833,7 +1832,7 @@ admin only) with no latency budget.
 | H14 | Time range or timeline by class | `mem_class_time (class, valid_from)` partial | btree partial | page |
 | H15 | As-of by entity | H5/H6 with `valid_from <= t AND (valid_to IS NULL OR valid_to > t)` on index columns | same | ≤ 32 per node |
 | H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by FTS5's BM25, computed from the postings, then read and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive. Frequent terms: left out of the `MATCH` and scored in the core (§10.3) | GIN on `tsvector`, same oversampling | Queries with non-frequent terms (mixed or rare-only): their posting lists (median 21k rows for real questions at 1M); frequent-only: ≤ 2,000; stores below the 500-row floor: every match (plain BM25) |
-| H17 | Vector KNN | Core-resident centred binary codes (built from `memory_codes`; popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
+| H17 | Vector KNN without cold memories: only for the novelty of a new memory since AM-ADR-172 | Core-resident centred binary codes (built from `memory_codes`; popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
 | H18 | Rules | `mem_rules (rule_scope, status)` partial (and the rules cache) | btree partial | all rules |
 | H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
 | H20 | Memories from a source (or one chunk) | `mem_source (source_rid, source_anchor)` partial | btree partial | page |
@@ -1866,8 +1865,8 @@ embedding. Budgets are targets the bench measures at phase exits.
 | H11-H13 recent, session, salient | O(log n + limit) | ≤ 0.5 ms | ≤ 0.5 ms | ≤ 1 ms |
 | H16 lexical, frequent-only queries | the newest-matches window without `bm25()`, then core scoring of the 2,000 candidates: a fixed cost, whatever the store's size | **≤ 10 ms** (round 15: E1 5.5-10 ms) | **≤ 10 ms** (S-6 5.9 ms) | ≤ 25 ms |
 | H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (a length is read only for a row that can still enter the answer), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 70 ms** (owner re-budget, round 11: S-6 65.7 ms p95 mixed, 68.8 ms rare-only with 300 real questions) |
-| H17 vector KNN (hot) | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
-| H32 all tiers (binary codes) | the same scan including cold entries + rerank 32k | ≤ 10 ms | ≤ 40 ms | ≤ 150 ms |
+| H17 vector KNN without cold memories | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
+| H32 all tiers (binary codes) | the same scan including cold entries + rerank 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms (measured since AM-ADR-172: about 9 ms p50 and p95 with 77 % of the memories cold; before it was 150 ms, for `--deep`) |
 | Code index build after open, cold page cache (the `vector_index_loading` window) | sequential range read of the active space in `memory_codes` (about 60 B per memory) | ≤ 20 ms | ≤ 100 ms | ≤ 1 s |
 | H20 memories from a source | O(log n + page) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
 | `about` cold (§10.2) | ~10 indexed round trips | ≤ 8 ms | ≤ 12 ms | ≤ 20 ms |

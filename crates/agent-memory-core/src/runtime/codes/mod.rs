@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use crate::error::ApiError;
 use crate::model::enums::{Status, Tier};
-use crate::model::vectors::{centred_code, flags_status, flags_tier};
+use crate::model::vectors::{centred_code, flags_bounded, flags_status, flags_tier};
 use crate::pipeline::encode::Added;
 use crate::storage::*;
 
@@ -232,8 +232,10 @@ impl CodeIndex {
 /// Whether a flag byte may hold a result of the filter (a pre-filter: the rerank is exact).
 fn admits_flags(f: &MemoryFilter, deep: bool, flags: u8) -> bool {
     let status_ok = flags_status(flags).is_some_and(|s| f.statuses.contains(&s) || (s == Status::Staged && f.own_trajectory.is_some()));
-    let tier_ok = deep || flags_tier(flags) != Some(Tier::Cold);
-    status_ok && tier_ok
+    // What is cold and has an end is over: what still holds until a day doesn't go cold (`pipeline::decay`), unless it is
+    // suspect or stale. Left out here, all that ever changed can't fill the shortlist of what holds now (AM-ADR-172).
+    let over = flags_bounded(flags) && matches!(f.at, TimeSel::Current(_));
+    status_ok && (flags_tier(flags) != Some(Tier::Cold) || (deep && !over))
 }
 
 fn flag_admission(f: &MemoryFilter, deep: bool) -> impl Fn(u8) -> bool {
@@ -287,7 +289,7 @@ fn rerank_sorted(
 type Slot = Arc<RwLock<Option<CodeIndex>>>;
 
 /// A vector search: the space (its name, `EmbeddingSpaceSpec::space_name`), the unit query
-/// vector, how many results, the read's filter, and whether cold entries count (Recall and learning want them).
+/// vector, how many results, the read's filter, and whether cold entries count (only the novelty of a new memory does without).
 pub struct VectorQuery<'a> {
     pub space: &'a str,
     pub vector: &'a [f32],
@@ -668,6 +670,13 @@ mod tests {
             vec![VecRid(1)],
             "deep includes cold"
         );
+        let over = code_flags(Tier::Cold, Status::Active, true);
+        assert!(!admits_flags(&f, true, over), "and what is over only for an earlier time");
+        let then = MemoryFilter {
+            at: TimeSel::AsOf(0),
+            ..f.clone()
+        };
+        assert!(admits_flags(&then, true, over));
         ix.upsert(&row(3, 0xff));
         ix.remove(VecRid(2));
         assert_eq!(ix.candidates(&q, 5, adm), vec![VecRid(3)]);

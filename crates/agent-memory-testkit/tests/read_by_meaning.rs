@@ -129,5 +129,6 @@ fn the_best_six_are_read_when_they_hold_the_closest() {
     let r = call(&engine, &Caller::agent(AGENT, "dev"), "Recall", json!({"query": QUESTION}));
     let read = reader.0.lock().unwrap().clone();
     assert_eq!(r["memories"][0]["text"], "Anselm does live in Valencia.", "{r}");
-    assert_eq!(read.len(), 6, "{read:?}");
+    let has = |word: &str| read.iter().filter(|t| t.contains(word)).count();
+    assert_eq!((has("Valencia"), has("Spain"), has("demo")), (1, 1, 4), "{read:?}");
 }

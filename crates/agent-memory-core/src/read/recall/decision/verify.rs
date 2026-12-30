@@ -14,6 +14,7 @@ mod again;
 mod asked;
 mod fallback;
 mod partial;
+mod places;
 mod wording;
 use crate::model::{
     enums::{Kind, Sensitivity, Status, Trust},
@@ -32,6 +33,7 @@ use crate::storage::*;
 use crate::text::fts;
 use asked::Reads;
 use fallback::{label_match, offline_fallback, semantic_label};
+pub(super) use places::candidates;
 pub(in crate::read::recall) use wording::Clock;
 use wording::{format_exchange, format_memory, format_snippet};
 
@@ -268,16 +270,6 @@ fn compare<'m>(
         .filter(|(_, sc)| grounds(sc))
         .max_by(|a, b| a.1.support.total_cmp(&b.1.support))
         .map(|(pair, _)| pair))
-}
-
-/// The memories that the verifier reads: the best ones, and always those closest to the question by meaning, up to a third$
-/// (AM-ADR-173). Shared words and recent use count in the ranking, too, and can put the one that answers just behind.
-pub(super) fn candidates<'m>(ranked: &[&'m Memory], v_hits: &[(MemRid, f64)], top: usize) -> Vec<&'m Memory> {
-    let top = top.clamp(2, 16);
-    let places = v_hits.iter().filter_map(|(rid, _)| ranked.iter().position(|m| m.rid == *rid));
-    let behind: Vec<usize> = places.take(top / 3).filter(|&at| at >= top).collect();
-    let best = ranked.iter().take(top - behind.len());
-    best.chain(behind.iter().map(|&at| &ranked[at])).copied().collect()
 }
 
 #[allow(clippy::too_many_arguments)]

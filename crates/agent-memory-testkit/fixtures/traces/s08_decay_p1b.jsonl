@@ -145,6 +145,6 @@
 {"t":"advance","by":"11d"}
 {"t":"expect_tier","id":"t6_375","agent":"agt_s8_decay","labels":{"strong_once":"cold","plain_shown":"cold","plain_once":"cold","plain_monthly":"warm"},"note":"109 % of 343 days."}
 {"t":"advance","by":"1d"}
-{"t":"recall","id":"cold_cue","agent":"agt_s8_decay","input":{"query":"quartz pipeline nightly staging cluster","k":5},"expect":{"active":{"plain_once":3},"min_recall":1.0},"note":"Cold memories stay in lexical and graph search; only the hot vector index leaves them out."}
+{"t":"recall","id":"cold_cue","agent":"agt_s8_decay","input":{"query":"quartz pipeline nightly staging cluster","k":5},"expect":{"active":{"plain_once":3},"min_recall":1.0},"note":"Cold memories are found by all searches."}
 {"t":"op","op":"feedback","id":"revive","agent":"agt_s8_decay","input":{"refs":[{"$ref":"plain_once"}],"verdict":"helpful"},"expect":{"data":{"applied":1}}}
 {"t":"expect_tier","id":"t7_revived","agent":"agt_s8_decay","labels":{"plain_once":"hot"},"note":"Used, it is hot again."}

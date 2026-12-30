@@ -831,7 +831,7 @@ yields the lane between batches.
 | `reflect` | When the threshold is crossed (§8) | Reflection job for the worker (built in C5) |
 | `identity` | Each sleep cycle | Form, evolve and demote facets through their gates, end probations, record lineage, defer changes beyond the weekly drift budget ([model §8.2](agent-memory-model.md#82-formation-and-evolution-identity-emerges-from-memories)) |
 | `consolidate_entities` | Daily | Entity merges (§11) |
-| `purge` | Hourly | Time-expired memories out of the hot index and their `mentions.current` cleared; staged items of stale trajectories aborted; exposures (30 d), idempotency keys and stored responses (24 h), `ops_log` (90 d), events (30 d), dead jobs (30 d) expired |
+| `purge` | Hourly | Time-expired memories: their `mentions.current` cleared; staged items of stale trajectories aborted; exposures (30 d), idempotency keys and stored responses (24 h), `ops_log` (90 d), events (30 d), dead jobs (30 d) expired |
 | `retention` | Daily, only when the admin set `episode_retention_days` (off by default) | Episode text past retention purged (evidence excerpts copied first) |
 | `forget_person` | On request, resumable | Pseudonymisation of one person in this store (§14.1) |
 | `reembed` | After a model change | Fill the building space, then switch atomically ([server and CLI §9.4](agent-memory-server-and-cli.md#94-model-upgrades-and-re-embedding)) |
