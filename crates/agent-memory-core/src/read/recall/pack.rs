@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use agent_memory_proto::time::format_day;
 use agent_memory_proto::v1 as wire;
 
-use super::episodes::{preview_chars, Snippet, BUDGET_SHARE, MAX_SNIPPETS, MAX_SNIPPETS_ONELINE, ONELINE_PREVIEW_CHARS};
+use super::episodes::{preview_chars, Snippet, BUDGET_SHARE, GENERATOR, MAX_SNIPPETS_ONELINE, ONELINE_PREVIEW_CHARS};
 use super::verdict::Verdict;
 use crate::model::enums::{Kind, Status, Trust};
 use crate::read::walk::{self, Delivery};
@@ -254,61 +254,76 @@ pub fn pack_with_mode(
             text.line("RELATIONSHIP", l.clone());
         }
     }
-    // EVIDENCE (recall §10 step 4): in full mode at most 3 snippets within 20 % of remaining
-    // budget, with deduplicated exchange framing attached when space remains; in `--oneline` mode
-    // up to 8 compact one-line hits within 50 % of remaining budget for cheap scanning.
-    let ev_cap = if oneline { MAX_SNIPPETS_ONELINE } else { MAX_SNIPPETS };
+    // EVIDENCE (recall §10 step 4): in full mode as many snippets as fit into 30 % of the remaining
+    // budget (one that answers may take more), with deduplicated exchange framing attached when
+    // space remains; in `--oneline` mode up to 8 compact one-line hits within 50 % of remaining
+    // budget for cheap scanning.
+    let ev_cap = if oneline { MAX_SNIPPETS_ONELINE } else { GENERATOR as usize };
     let ev_share = if oneline { 0.5 } else { BUDGET_SHARE };
-    let share = (f64::from(max_tokens.saturating_sub(used)) * ev_share) as u32;
+    let written = |m: &Memory| {
+        let mut line = if oneline {
+            oneline_of(m)
+        } else {
+            line_of(m, now, marks.get(&m.rid).map(String::as_str))
+        };
+        // F1: a memory demoted by a feedback mark says so (model::feedback::note).
+        if let Some(n) = notes.get(&m.rid) {
+            line.push(' ');
+            line.push_str(n);
+        }
+        line
+    };
+    // What answers comes first, and only it may take more than the share, with what was said around it.
+    let answers: u32 = ranked
+        .iter()
+        .take(k)
+        .filter(|(m, _)| verdict.is_about(m.rid))
+        .map(|(m, _)| cost(section(m)) + cost(&written(m)))
+        .sum();
+    let room = max_tokens.saturating_sub(used + answers);
+    let share = (f64::from(room) * ev_share) as u32;
+    let above = !(rules.is_empty() && conflicts.is_empty() && reminders.is_empty());
+    let named = verdict.line(&verdict.refs(&ranked, evidence), true, above).map_or(0, |l| cost(&l));
+    let about = |s: &&Snippet| verdict.is_about_message(s);
+    let mut found: Vec<&Snippet> = evidence.iter().collect();
+    found.sort_by_key(|s| !about(s));
+    found.truncate(ev_cap);
     let mut spent = 0;
-    let mut ev_lines: Vec<(Snippet, String)> = Vec::new();
-    for s in evidence.iter().take(ev_cap) {
+    // Framing never repeats a message that is in the same reply.
+    let mut emitted: HashSet<(EpisodeRid, u32)> = HashSet::new();
+    let mut lines: Vec<(Snippet, String)> = Vec::new();
+    for s in found {
         let line = if oneline { s.oneline() } else { s.line() };
         let mut c = cost(&line);
-        if ev_lines.is_empty() {
+        if spent == 0 {
             c += cost("EVIDENCE") + fence;
         }
-        if spent + c > share {
+        if spent + c > if about(&s) { room } else { share } {
             continue;
         }
         spent += c;
-        if ev_lines.is_empty() {
-            fence = 0;
-        }
-        ev_lines.push((s.clone(), line));
+        fence = 0;
+        emitted.insert(s.place());
+        lines.push((s.clone(), line));
     }
-    // Pre-register every packed snippet's own (episode, seq) so framing never duplicates another
-    // hit in the same reply, then attach deduplicated framing lines in lockstep across `text` and
-    // `out.evidence` while within `share`.
-    let mut emitted_framing: HashSet<(EpisodeRid, u32)> = ev_lines.iter().map(|(s, _)| (s.hit.episode, s.hit.seq)).collect();
-    for (mut s, line) in ev_lines {
+    for (mut s, line) in lines {
         text.line("EVIDENCE", line);
-        if oneline {
-            s.framing.clear();
-        } else {
-            let mut kept_framing = Vec::with_capacity(s.framing.len());
-            for f in std::mem::take(&mut s.framing) {
-                let key = (s.hit.episode, f.seq);
-                if emitted_framing.contains(&key) {
-                    continue;
-                }
-                let fline = s.format_framing_line(&f);
-                let fc = cost(&fline);
-                if spent + fc <= share {
-                    spent += fc;
-                    emitted_framing.insert(key);
-                    text.line("EVIDENCE", fline);
-                    kept_framing.push(f);
-                }
+        let limit = if about(&&s) { share.max(room.saturating_sub(named)) } else { share };
+        for f in std::mem::take(&mut s.framing) {
+            let fline = s.format_framing_line(&f);
+            let fc = cost(&fline);
+            if oneline || spent + fc > limit || !emitted.insert((s.hit.episode, f.seq)) {
+                continue;
             }
-            s.framing = kept_framing;
+            spent += fc;
+            text.line("EVIDENCE", fline);
+            s.framing.push(f);
         }
         out.evidence.push(s);
     }
     used += spent;
     // The verdict's line takes the room of memories that are only related, or that nothing judged.
     let found = !ranked.is_empty() || !evidence.is_empty();
-    let above = !(rules.is_empty() && conflicts.is_empty() && reminders.is_empty());
     let reserved = verdict
         .line(&verdict.refs(&ranked, &out.evidence), true, above)
         .map_or(0, |l| cost(&l))
@@ -319,16 +334,7 @@ pub fn pack_with_mode(
             break;
         }
         let sec = section(&m);
-        let mut line = if oneline {
-            oneline_of(&m)
-        } else {
-            line_of(&m, now, marks.get(&m.rid).map(String::as_str))
-        };
-        // F1: a memory demoted by a feedback mark says so (model::feedback::note).
-        if let Some(n) = notes.get(&m.rid) {
-            line.push(' ');
-            line.push_str(n);
-        }
+        let mut line = written(&m);
         let mut head = 0;
         if !opened.contains(&sec) {
             head += cost(sec);
@@ -337,7 +343,7 @@ pub fn pack_with_mode(
             }
         }
         // The best memory stays, unless a message has the answer.
-        let first = out.memories.is_empty() && !(verdict.judged() && !out.evidence.is_empty());
+        let first = out.memories.is_empty() && !out.evidence.iter().any(|s| verdict.is_about_message(s));
         let room = if first || verdict.is_about(m.rid) {
             max_tokens
         } else {
@@ -370,7 +376,7 @@ pub fn pack_with_mode(
         verdict
     };
     let refs = verdict.refs(&out.memories, &out.evidence);
-    let others = out.memories.iter().any(|(m, _)| !verdict.is_about(m.rid));
+    let others = out.memories.iter().any(|(m, _)| !verdict.is_about(m.rid)) || out.evidence.iter().any(|s| !verdict.is_about_message(s));
     if let Some(line) = verdict.line(&refs, others, above).filter(|l| used + cost(l) <= max_tokens) {
         used += cost(&line);
         text.after(line);

@@ -71,6 +71,94 @@ person who isn't done. Times are only right with `--workers 1` and nothing else 
 - **BEAM.** The test names the messages that hold the answer. An exchange, which is a message with its reply, is there if something from it is returned. A question
   about the newest state needs only the update, not what held before; a question about two events or statements needs both.
 
+## What others publish
+
+Read on 30 December 2026. **None of these numbers can be put next to ours, and most not next to each other.** They say how good a *written answer* was: a memory gives its
+passages to a language model, which writes the answer, and another model grades it. Ours say how much of what an answer needs came back. A strong model fills gaps with a good guess, and gets
+lost in passages that hold everything, so neither kind of number follows from the other.
+
+**BEAM**, average grade in percent. All but the last two rows come from the makers themselves:
+
+| System | 100K | 500K | 1M | 10M | Setup, as far as it is told | Source |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| past.dev | 92.1 | 89.6 | 90.7 | 85.0 | one model (`gpt-5.6-luna`) writes and grades; own run | [past.dev](https://past.dev/benchmarks/beam) |
+| Mastra | 83.3 | – | 80.6 | 66.4 | Claude Opus 5.5 writes, Gemini 3 Flash grades, Gemini 3.8 Flash learns; own runs, mean of two. With Gemini 3.8 Flash as the writer: 78.4, 72.8 and 57.8 | [Mastra](https://mastra.ai/research/observational-memory-beam) |
+| Hindsight | 73.4 | 71.1 | 73.9 | 64.1 | writer, grader and size of the context not told on the page; own run of April 2026 | [Hindsight](https://hindsight.ai/oss/blog/2026/04/02/beam-sota) |
+| Exabase M-1 | 76.9 | – | 75.0 | 68.0 | Gemini 3 Flash writes; own run | [Exabase](https://exabase.io/blog/exabase-m1-achieves-state-of-the-art-on-beam-benchmark) |
+| Honcho | 63.0 | 64.9 | 63.1 | 40.6 | Claude Haiku 4.5 searches in several steps and writes, a Gemini model learns; own run. Haiku 4.5 with the whole chat and no memory: 53 | [Plastic Labs](https://plasticlabs.ai/blog/research/Benchmarking-Honcho) |
+| Mem0 | – | – | 64.1 | 48.6 | about 6,700 and 6,900 tokens for each question; writer and grader not told on the page; own run | [Mem0](https://mem0.ai/blog/ai-memory-benchmarks-in-2026) |
+| LIGHT, the memory in the paper, with its best model | 35.8 | 35.9 | 33.6 | 26.6 | from the authors of the test | [arXiv:2510.27246](https://arxiv.org/pdf/2510.27246) |
+| The five best passages, no memory system, same model | 32.3 | 33.0 | 30.7 | 24.9 | from the authors of the test | the same |
+
+**Memora, weekly**, FAMA of the graded answers. The authors of the test ran all of them, with GPT-4o-mini as the writer and the majority of three models as the grader
+([arXiv:2604.20006](https://arxiv.org/html/2604.20006v1), table 3):
+
+| System | Remembering | Recommending | Reasoning |
+| --- | ---: | ---: | ---: |
+| A-Mem | 72 | 35 | 2 |
+| LangMem | 71 | 49 | 30 |
+| Nemori | 65 | 53 | 19 |
+| MemoryOS | 52 | 63 | 21 |
+| MemoBase | 44 | 69 | 18 |
+| Mem0 | 40 | 53 | 16 |
+| GPT-5.2 without a memory system | 26 | 53 | 5 |
+
+How our runs differ from all of them:
+
+- **No model writes and none grades.** We count returned passages with the rules above. FAMA is the same formula, but on what came back and not on what was answered.
+- **A small context.** Our default recall is about 900 tokens. The only budget told above is Mem0's, 7 times as many. Our rows with 4,000 and 32,000 tokens are nearer to it.
+- **Learning runs on the processor of the server** with a model of 0.5 billion parameters. Where others tell what learns, it is a hosted model.
+- **Part of BEAM:** 12 of the 20 chats of the shortest size, and none of the longer ones.
+
+A comparable number needs a writer and a grader. We run no paid models, so that is left out.
+
+## Excerpts of conversations next to the answer
+
+A default recall looks at 50 candidates for each way of searching, and one of up to 100 memories at 100. The tables below suggest that this is what a default recall
+lacks. It isn't: with 100 candidates, and all else the same, the share of what the answers of BEAM need grows by 1 to 2 points. Most of what was missing had been found and then **thrown away**. When
+the answer check found the memories that answer, related memories stayed next to them, but every excerpt of a conversation that didn't answer alone was dropped. And never more than 3 excerpts were returned, in a fifth of the
+tokens. Now those that are related follow the answer, as many of the 10 best as fit into 30 % of the tokens that the answer leaves
+([AM-ADR-159](../../../../docs/REVIEW.md)). The check reads what it read before, so a recall costs the same time.
+
+**BEAM**, the same 12 chats and 215 questions, with the answer check. The memories are those of 29 December, since only the asking changed. Before is `aff8272`. After is the merged version, which also has AM-ADR-158. The times were taken in one hour on the otherwise idle machine, shortly before the merge with that change:
+
+| How memory was asked | Share of what the answer needs | All of it | Only the old value (22 questions) | Tokens | Time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Default recall: 20 memories, 1,000 tokens** | **45 → 51 %** | **35 → 40 %** | 27 → 23 % | 903 → 951 | 107 → 94 ms |
+| 20 memories, 2,000 tokens | 47 → 58 % | 36 → 47 % | 27 → 9 % | 910 → 1,391 | 105 → 96 ms |
+| 50 memories, 4,000 tokens | 51 → 64 % | 39 → 53 % | 23 → 5 % | 1,399 → 2,417 | 104 → 94 ms |
+| 100 memories, 4,000 tokens, never checked | 75 → 79 % | 56 → 63 % | 5 → 0 % | 3,816 → 3,839 | 29 → 27 ms |
+| 200 memories, 32,000 tokens, never checked | 84 → 89 % | 67 → 74 % | 5 → 0 % | 7,158 → 8,074 | 34 → 35 ms |
+
+Without the answer check (before: `803c6e8`, the tables below) a recall also returns more excerpts now, and has 48 → 51 % of what the answers need by default, 55 → 60 % with 2,000 tokens and 59 → 68 % with 50 memories and 4,000 tokens.
+
+Known questions are declined as often as before (15 %), and unknown ones too (38 %): what answers is decided first, and excerpts only follow. For the same reason not one result changed on
+the used-up blind sets 4 and 5 and on the 14 older persona sets, with and without the check. Those hold hardly any conversations, so they show that nothing got worse, not that something got better.
+
+**Memora, weekly**, FAMA and its parts. The first rows are the 10 people as learned on 29 December, the others two people as `aff8272` learns, which keeps to-dos and likes:
+
+| People | How memory was asked | What should be there is there | Outdated facts stay away | … or come with their end | FAMA |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 10, learned on 29 December | **default recall** | **46 → 51 %** | **70 → 64 %** | 84 → 85 % | **44 → 48** |
+| | 20 memories, 2,000 tokens | 47 → 58 % | 67 → 53 % | 85 → 85 % | 45 → 55 |
+| | 50 memories, 4,000 tokens | 49 → 60 % | 64 → 49 % | 83 → 82 % | 47 → 56 |
+| | 200 memories, 32,000 tokens | 59 → 66 % | 47 → 35 % | 88 → 84 % | 56 → 62 |
+| 2, learned with `aff8272` | **default recall** | **66 → 68 %** | **58 → 56 %** | 75 → 73 % | **61 → 62** |
+| | 20 memories, 2,000 tokens | 66 → 68 % | 58 → 48 % | 75 → 73 % | 61 → 63 |
+| | 50 memories, 4,000 tokens | 75 → 78 % | 46 → 36 % | 70 → 67 % | 67 → 70 |
+| | 200 memories, 32,000 tokens | 88 → 89 % | 31 → 21 % | 92 → 87 % | 86 → 86 |
+
+**More outdated facts come back as well.** For the 10 people most of them come with the news that ended them. For the two people the share that comes alone grows by 2 to 5 points. FAMA rises or stays the same, so more is won than lost, and most is won where learning had left something out: with today's learning a default recall gains 2 points. But an excerpt of something that no longer holds stands next to the new answer with only its date to tell.
+
+What we tried and left out, on BEAM or Memora: 100 candidates; a larger share of the vector search; at most 3 or 6 excerpts; 40 % of the tokens, which gives 2 more points at 2,000 tokens and none at the other two; more than 20 memories
+in 1,000 tokens, which changes nothing, because the cut at a quarter of the best score comes first; a gentler decay for several hits of one conversation, which gives 2 to 3 points on BEAM and which earlier runs of LongMemEval spoke
+against; leaving out sentences that repeat a memory or that a closed memory came from, which removes no outdated facts for the 10 people of Memora and some for the two, but costs more than it wins (FAMA 1 to 2 lower).
+The 100 candidates, the vector search and the decay were tried without the answer check and with the old limits for excerpts.
+
+**Questions that are declined although memory knows** (32 of 215) stay as they are. Half of those that need several conversations are among them, probably because no single memory answers. Reading the best two memories
+as one text looked good here: of the declined questions, 15 of 32 with an answer would get one, and 1 of 9 without. On the used-up blind sets 4 and 5 it fails: 71 instead of 45 of 256 questions that memory can't answer get an answer, for 17 instead of
+42 of 416 known ones declined. A stricter form (three memories, a surer check) fails on set 4 as well: 43 instead of 33 of 128, and 20 instead of 25 of 208. For such questions ask with `k` above 50.
+
 ## Results of 29 December 2026
 
 Measured with `main` at `803c6e8` and the models `granite-embedding-97m-multilingual-r2`, `verifier-v5-multilingual`, `verifier-deep-v1` and
@@ -152,7 +240,7 @@ The same with the answer check off (`verify_on_read = false`):
 **Here learning keeps enough, and the default recall doesn't return it.** Memory holds 79 % of what the answers need and a large recall returns 84 %, with the excerpts. A default one returns 45 %. What cuts it, in the order in
 which it matters:
 
-1. **How many memories it looks at and returns.** Up to 50 memories, each way of searching brings at most 50 candidates. Above 50, a recall is for reading and brings more. At the same 4,000 tokens and without the check, 100 memories
+1. **How many memories it looks at and returns.** (Corrected on 30 December: it is how many it *returns*, and the excerpts it threw away, [see above](#excerpts-of-conversations-next-to-the-answer).) Up to 50 memories, each way of searching brings at most 50 candidates. Above 50, a recall is for reading and brings more. At the same 4,000 tokens and without the check, 100 memories
    have 75 % and 50 have 61 % (with those below a quarter of the best score), for 1,400 tokens and 6 ms more.
 2. **The answer check.** It costs 3 to 8 points of the share, about 80 to 100 ms with texts as long as these, and declines 32 of the 215 questions that have an answer: half of those that need several sessions (12 of 24) and nearly half of the requests for a summary
    (11 of 24), probably because no single memory answers them. In return it declines 9 of the 24 questions without an answer. Without it none is declined.

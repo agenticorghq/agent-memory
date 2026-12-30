@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::episodes::Snippet;
 use super::pack::section;
-use crate::storage::{MemRid, Memory};
+use crate::storage::{EpisodeRid, MemRid, Memory};
 
 /// What Recall found out about its memories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub struct Verdict<'a> {
     pub chosen: &'a [MemRid],
     /// What those of them that reply to a request were about.
     pub asked: &'a HashMap<MemRid, String>,
+    /// The messages that it is about.
+    pub messages: &'a [(EpisodeRid, u32)],
     /// The call looked only at some kinds, or only at memories about something.
     pub narrowed: bool,
     /// Something was found, and the budget has no room for it.
@@ -67,8 +69,12 @@ impl Verdict<'_> {
         self.judged() && self.chosen.contains(&rid)
     }
 
+    /// Whether the finding is about this message.
+    pub(super) fn is_about_message(&self, s: &Snippet) -> bool {
+        self.judged() && self.messages.contains(&s.place())
+    }
+
     /// The refs of what the finding is about, each once, with the warning that its section carries.
-    /// A message is only here if it was chosen too.
     pub(super) fn refs(&self, memories: &[(Memory, f64)], evidence: &[Snippet]) -> Vec<String> {
         let mut refs: Vec<String> = memories
             .iter()
@@ -78,11 +84,9 @@ impl Verdict<'_> {
                 _ => m.r#ref.clone(),
             })
             .collect();
-        for s in evidence {
-            if !refs.contains(&s.hit.episode_ref) {
-                refs.push(s.hit.episode_ref.clone());
-            }
-        }
+        // Other messages of the same conversation may stand next to it.
+        let messages = evidence.iter().filter(|s| self.is_about_message(s));
+        refs.extend(messages.map(|s| format!("{} #{}", s.hit.episode_ref, s.hit.seq)));
         refs
     }
 

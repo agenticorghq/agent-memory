@@ -1,7 +1,7 @@
 //! The episode generator `E` (recall §3.1, §10): the query's terms against the messages of
 //! captured episodes, messages authored by a seed person or agent boosted ×1.5, the 10 best, kept
-//! apart from the fusion: the packer gives them their own share of the budget (at most 20 % of
-//! what the never-dropped parts leave, at most 3 snippets of at most 300 bytes) as EVIDENCE.
+//! apart from the fusion: the packer gives them their own share of the budget (at most 30 % of what
+//! the never-dropped parts and the answer leave, in snippets of at most 300 bytes) as EVIDENCE.
 //!
 //! Candidate pooling balances across block types (`Text`, `ToolUse`, `ToolResult`) so verbose
 //! compiler or test logs in `tool_result` cannot drown out user/assistant prose.
@@ -19,17 +19,18 @@ use crate::write::authors::told_name;
 
 /// Hits the generator keeps.
 pub const GENERATOR: u32 = 10;
-/// Snippets packed, and the bytes of one.
-pub const MAX_SNIPPETS: usize = 3;
+/// Among this many of the best hits is one of a person's or the agent's own words, if there is any.
+const BEST: usize = 3;
 /// Compact `--oneline` snippets packed so agents can scan 8+ hits cheaply.
 pub const MAX_SNIPPETS_ONELINE: usize = 8;
+/// The bytes of one snippet.
 pub const SNIPPET_BYTES: usize = 300;
 /// A message with this many bytes more than the query says more than a question that asks for the same.
 const SAME_QUESTION_BYTES: usize = 200;
 /// Opening preview length (in chars) for `--oneline` and framing turns.
 pub const ONELINE_PREVIEW_CHARS: usize = 120;
-/// The share of the remaining budget EVIDENCE may take.
-pub const BUDGET_SHARE: f64 = 0.2;
+/// The share of the remaining budget EVIDENCE may take. A message that answers may take more.
+pub const BUDGET_SHARE: f64 = 0.3;
 
 /// First-pass candidate caps per block type within [`GENERATOR`] = 10.
 const CAP_TEXT: usize = 6;
@@ -110,6 +111,11 @@ pub fn preview_chars(text: &str, max_chars: usize) -> String {
 }
 
 impl Snippet {
+    /// The message it comes from.
+    pub fn place(&self) -> (EpisodeRid, u32) {
+        (self.hit.episode, self.hit.seq)
+    }
+
     /// `- e-1c2d3e4f5a 2026-11-21 Alice_Martin: "never deploy billing on Fridays" (get e-1c2d3e4f5a --around 2)`.
     pub fn line(&self) -> String {
         let who = self
@@ -251,9 +257,9 @@ fn reply_to(seq: u32, messages: &[EpisodeMessage], terms: &[Term]) -> Option<Str
 
 /// Balances candidate episode hits across block types so verbose `tool_result` / `tool_use`
 /// blocks cannot drown out `Text` prose while preserving BM25 relevance order within per-type
-/// caps. A top-scoring `ToolResult` is never unconditionally evicted from `MAX_SNIPPETS = 3`, and
+/// caps. A top-scoring `ToolResult` is never unconditionally evicted from the 3 best, and
 /// whenever any `Text` candidate matched, at least one `Text` hit is guaranteed in the top
-/// `MAX_SNIPPETS`.
+/// `BEST`.
 fn balance_candidates<T>(items: Vec<(BlockType, T)>, limit: usize) -> Vec<T> {
     if items.len() <= 1 || limit == 0 {
         return items.into_iter().take(limit).map(|(_, x)| x).collect();
@@ -288,9 +294,9 @@ fn balance_candidates<T>(items: Vec<(BlockType, T)>, limit: usize) -> Vec<T> {
         }
     }
 
-    // Guarantee at least one `Text` hit appears in the top `MAX_SNIPPETS` when any `Text` matched,
+    // Guarantee at least one `Text` hit appears in the top `BEST` when any `Text` matched,
     // without displacing the #1/#2 highest-scoring non-text hits ahead of it.
-    let top_window = MAX_SNIPPETS.min(limit).min(capped.len());
+    let top_window = BEST.min(limit).min(capped.len());
     if top_window >= 2 && !capped[..top_window].iter().any(|(k, _)| *k == BlockType::Text) {
         if let Some(pos) = capped.iter().position(|(k, _)| *k == BlockType::Text) {
             let best_text = capped.remove(pos);
@@ -538,10 +544,10 @@ mod tests {
         items.push((BlockType::Text, "prose1"));
         let out = balance_candidates(items, 10);
         assert_eq!(out.len(), 10);
-        // Prose must appear within MAX_SNIPPETS = 3 even when 12 tool_result logs outscored it,
+        // Prose must appear within BEST = 3 even when 12 tool_result logs outscored it,
         // while keeping the #1 tool_result hit in top 3.
-        assert!(out[..MAX_SNIPPETS].contains(&"prose0"), "{out:?}");
-        assert!(out[..MAX_SNIPPETS].contains(&"tr0"), "{out:?}");
+        assert!(out[..BEST].contains(&"prose0"), "{out:?}");
+        assert!(out[..BEST].contains(&"tr0"), "{out:?}");
         assert!(out[..5].contains(&"tu0"), "{out:?}");
         assert!(out[..5].contains(&"prose1"), "{out:?}");
     }
@@ -555,7 +561,7 @@ mod tests {
             (BlockType::ToolUse, "tu0"),
         ];
         let out = balance_candidates(items, 10);
-        assert_eq!(&out[..MAX_SNIPPETS], &["tr_top", "prose0", "prose1"]);
+        assert_eq!(&out[..BEST], &["tr_top", "prose0", "prose1"]);
     }
 
     #[test]

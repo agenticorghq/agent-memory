@@ -559,18 +559,39 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     let abstained = choice.decision.abstain_reason();
     let unfiltered = choice.is_unfiltered();
     let finding = choice.finding();
-    let (decision, mut comparison, mut related) = choice.apply(&mut ranked, &mut snippets, &mut notes);
+    let decision::Applied {
+        status: decision,
+        mut comparison,
+        memories: mut related,
+        messages,
+    } = choice.apply(&mut ranked, &mut snippets, &mut notes);
     if ambiguous {
         ranked.clear();
         snippets.clear();
         related.clear();
+    }
+    let mut answering: Vec<_> = snippets.iter().map(episodes::Snippet::place).collect();
+    // The search for messages knows neither kinds nor what a call is about.
+    let narrowed = !kinds.is_empty() || !input.about.is_empty();
+    if !narrowed && !ambiguous {
+        let tells = |m: &episodes::Snippet| proof.asks.get(&m.place()).is_none_or(|told| !told.is_empty());
+        snippets.extend(messages.into_iter().filter(tells));
+    }
+    if comparison.is_none() {
+        // The answer to a question that was asked before is what was said right after it.
+        let told: Vec<_> = answering.iter().filter_map(|m| proof.asks.get(m)).flatten().copied().collect();
+        for place in told {
+            if !answering.contains(&place) && snippets.iter().any(|s| s.place() == place) {
+                answering.push(place);
+            }
+        }
     }
     let min_ratio = input.min_score_ratio.map(f64::from).unwrap_or(rc.min_score_ratio);
     if min_ratio > 0.0 && !query.trim().is_empty() && (!reading || input.min_score_ratio.is_some()) {
         rank::prune_tail(&mut ranked, &mut related, unfiltered, min_ratio);
     }
     if let Some(started) = verifying {
-        tr.evidence.selected = ranked.len() + snippets.len();
+        tr.evidence.selected = ranked.len() + answering.len();
         tr.evidence.verification_us = trace::us(started.elapsed());
     }
     // RELATIONSHIP lines (recall §10 step 3): the relationship core memory of each spotted person or
@@ -595,7 +616,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     }
     let answers: Vec<MemRid> = ranked.iter().map(|(m, _)| m.rid).collect();
     // Without its answer, what is merely related isn't worth showing.
-    let required = comparison.as_ref().map(|c| c.required()).or((!related.is_empty()).then_some(1));
+    let has_related = !related.is_empty() || snippets.len() > answering.len();
+    let required = comparison.as_ref().map(|c| c.required()).or(has_related.then_some(1));
     ranked.extend(related);
     let asked = crate::read::setting::asked(&answers, &proof.settings);
     let verdict = verdict::Verdict {
@@ -603,7 +625,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         finding: (!query.trim().is_empty() || ambiguous).then_some(finding),
         chosen: &answers,
         asked: &asked,
-        narrowed: !kinds.is_empty() || !input.about.is_empty(),
+        messages: &answering,
+        narrowed,
         no_room: false,
     };
     if input.oneline {
@@ -629,7 +652,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         indexing,
     );
     let mut withheld_reports = false;
-    let shown = packed.memories.iter().filter(|(m, _)| answers.contains(&m.rid)).count() + packed.evidence.len();
+    let shown = packed.memories.iter().filter(|(m, _)| answers.contains(&m.rid)).count()
+        + packed.evidence.iter().filter(|s| answering.contains(&s.place())).count();
     if let Some(required) = required.filter(|&n| if comparison.is_some() { n != shown } else { shown < n }) {
         // Never show only one side of a comparison or selected disagreement.
         // Repack before recording exposure and keep mandatory content.

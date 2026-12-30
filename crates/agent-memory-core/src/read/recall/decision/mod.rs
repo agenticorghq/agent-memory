@@ -24,8 +24,8 @@ mod scope;
 mod verify;
 
 pub(super) use plan::Plan;
-pub(super) use projection::Choice;
 use projection::Decision;
+pub(super) use projection::{Applied, Choice};
 pub(super) use verify::Clock;
 
 /// Auxiliary trace and detail data carried from decision into packing.
@@ -34,6 +34,8 @@ pub(super) struct Proof {
     pub details: HashMap<MemRid, String>,
     pub review: ReviewTrace,
     pub settings: HashMap<MemRid, Setting>,
+    /// Stored messages that only ask what the query asks, with those that told the answer then, if any.
+    pub asks: HashMap<(EpisodeRid, u32), Vec<(EpisodeRid, u32)>>,
 }
 
 /// What the query asks for. Without a question mark it costs one short pair to find out.
