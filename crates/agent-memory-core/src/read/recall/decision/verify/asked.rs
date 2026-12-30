@@ -1,7 +1,7 @@
 //! Stored messages that only ask. When a question comes again, the message that asked it before is the closest text there
 //! is, and the verifier takes it for the answer. What can answer is the assistant's reply to it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use super::wording::format_exchange;
@@ -9,6 +9,7 @@ use super::{ask, Snippet};
 use crate::ports::{QueryIntent, Verifier};
 use crate::read::recall::episodes::{may_repeat, Speakers};
 use crate::read::{lexical::collect_terms, missing};
+use crate::storage::EpisodeRid;
 use crate::text::fts;
 
 /// The most new words of a question that asks for the same ("Can you *look up* the opening hours for me?").
@@ -45,6 +46,19 @@ pub(super) enum Reads<'a> {
 impl Reads<'_> {
     /// It only asks, and what was said then doesn't answer it either.
     pub(super) const NOTHING: Self = Reads::With([None, None]);
+}
+
+/// For each message that only asks, those with the answer: the reply, or else what the user said next.
+pub(super) fn told(messages: &[Snippet], reads: &[Reads]) -> HashMap<(EpisodeRid, u32), Vec<(EpisodeRid, u32)>> {
+    let mut out = HashMap::new();
+    for (m, reads) in messages.iter().zip(reads) {
+        if let Reads::With([reply, next]) = reads {
+            let counts = |label| (label == "answer" && reply.is_some()) || (label == "next" && reply.is_none() && next.is_some());
+            let said = m.framing.iter().filter(|f| counts(f.label));
+            out.insert(m.place(), said.map(|f| (m.hit.episode, f.seq)).collect());
+        }
+    }
+    out
 }
 
 /// The words that a message has and the query doesn't, without grammar words. They may be the answer.

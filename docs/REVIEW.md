@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 70](#round-70-2026-12-30-the-verifiers-word-list) (the verifier's word list takes a twentieth of the memory),
-comes first. After rounds 69 to 56 below comes
+[round 72](#round-72-2026-12-30-excerpts-of-conversations-next-to-the-answer) (excerpts of conversations stay next to the answer),
+comes first. After rounds 71 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,14 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 72 (2026-12-30): excerpts of conversations next to the answer
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-159 | **What was said in conversations stays next to the answer, as related memories do.** When the answer check named the memories that answer, every excerpt of a conversation that didn't answer alone was thrown away, while related memories stayed (AM-ADR-134). For questions that need several conversations, those excerpts often hold the rest. They now follow under EVIDENCE when memory answers, and never when nothing does, so no question is answered that was declined before. The last line names only what answers, an excerpt with the number of its message. Excerpts get as many of the 10 best as fit into 30 % of the tokens that the answer leaves (3, and 20 %, before), also in recalls that nothing checked. They come before related memories, so they take some of the room of these. An excerpt that answers may take more than the share, and without it no related one is shown. What was said around it stands below it, if it has no excerpt of its own. If it is a question that was asked before (AM-ADR-158), the answer is the reply, or what the user said next: the last line names that too if the search found it, and otherwise it is only shown. A repeated question that got no answer is never returned as related. A checked recall for some kinds, or about something, gets only those that answer, since the search for messages doesn't know either ([numbers](../crates/agent-memory-testkit/external-results/beam-and-memora/README.md#excerpts-of-conversations-next-to-the-answer)). The check reads nothing more, so a recall costs the same time. Not solved: an excerpt of something that no longer holds can stand next to the new answer, with only its date to tell, and what the agent has just said or asked itself can fill the excerpts. |
+
+Rejected: looking at 100 instead of 50 candidates for each way of searching, which brings 1 to 2 points and no more of the words that the answers need. A larger `k` by default, which changes nothing at 1,000 tokens, since the cut at a quarter of the best score comes first. Leaving sentences out of excerpts that repeat a memory or that a closed memory came from: fewer outdated facts at best for some, and more lost than won. Reading the best two or three memories as one text when none of them answers alone: in BEAM that looked good (15 of 32 declined known questions answered, and 1 of 9 unknown ones), but on the used-up blind sets 4 and 5 it answers 71 instead of 45 of 256 questions that memory can't answer, for 17 instead of 42 of 416 known ones declined. A stricter form fails on set 4 too (43 instead of 33 of 128, and 20 instead of 25 of 208).
 
 ## Round 71 (2026-12-30): a question is no answer to itself
 
