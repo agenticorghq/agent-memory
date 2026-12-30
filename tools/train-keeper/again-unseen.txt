@@ -1,0 +1,42 @@
+# As `again.txt`, about facts that nothing trains on. Invented; none of it comes from an evaluation set of this repository.
+
+@ en Tobias
+the orchestra, the fire brigade, the lifeboat crew, the film club | Tobias volunteers for _. | Tobias volunteers for _ now. | Tobias has gone over to _. | . Tobias is free on Sunday.
+size 41, size 42, size 43, size 44 | Tobias wears shoes in _. | Tobias wears shoes in _ now. | Tobias has grown again, his shoes are _. | . Tobias left his shoes in the hall.
++ a drill, a ladder, a tent, a sledge | Tobias has borrowed _ from me. | Tobias has now borrowed _ from me as well.
+
+@ en the lighthouse
+red and white, plain white, black and yellow, grey | The lighthouse is _. | The lighthouse is _ now. | They repainted the lighthouse, it is _. | . The lighthouse can be seen from far away. | . As long as the scaffolding stands, the lighthouse is grey.
+Mr. Penrose, the coast guard, a foundation, two sisters | The lighthouse is run by _. | The lighthouse is run by _ now. | The lighthouse was handed over to _. | . We climbed the lighthouse on Sunday.
+every 5 seconds, every 8 seconds, every 12 seconds, every 20 seconds | The lighthouse flashes _. | The lighthouse flashes _ now. | The signal was changed, the lighthouse flashes _. | . The lighthouse was dark for a night. | . The lighthouse flashes every 20 seconds till the new lamp arrives.
+
+@ en the import job
+at 01:00, at 02:30, at 04:15, at 05:45 | The import job starts _. | The import job starts _ now. | The import job was rescheduled, it starts _. | . The import job failed on Sunday. | . Up to and including Thursday the import job starts at 05:45.
+CSV files, JSON files, Parquet files, XML files | The import job reads _. | The import job reads _ now. | We changed the import job over to _. | . The import job writes a log.
+Python, Go, Kotlin, Rust | The import job is written in _. | The import job is written in _ now. | We rewrote the import job in _. | . The import job has few comments.
++ a lock file, a progress bar, a summary mail, a time limit | The import job has _. | The import job has _ now. | We gave the import job _.
+
+@ en Wilhelmina
+in Dover, in Bergen, in Antwerp, in Gdansk | Wilhelmina keeps her boat _. | Wilhelmina keeps her boat _ now. | Wilhelmina's boat has a new berth, it is _. | . Wilhelmina went sailing. | . Wilhelmina keeps her boat in Gdansk for a fortnight.
+twice a week, every day, on weekends, once a month | Wilhelmina visits her father _. | Wilhelmina visits her father _ now. | Wilhelmina has changed her routine and visits her father _. | . Wilhelmina's father told a joke.
+
+@ en
+behind the shed, in the cellar, under the stairs, on the balcony | My bike is _. | My bike is _ now. | I moved my bike, it is _. | . My bike needs oil. | . My bike is in the cellar till I am back from holiday.
+5 kilometres, 8 kilometres, 12 kilometres, 15 kilometres | I run _ a week. | I run _ a week now. | I have changed my plan and run _ a week. | . I went for a run in the rain.
+
+@ es Rigoberto
+el violín, la guitarra, el tambor, la flauta | Rigoberto toca _ en la banda. | Rigoberto toca ahora _ en la banda. | Rigoberto se ha cambiado a _. | . Rigoberto ensayó hasta tarde.
+Tesla, Renault, Seat, Toyota | El coche de Rigoberto es un _. | El coche de Rigoberto es ahora un _. | Rigoberto cambió de coche, tiene un _. | . Rigoberto lavó el coche.
+
+@ es la biblioteca
+en la plaza, en la calle Olmo, junto al río, en el antiguo cine | La biblioteca está _. | La biblioteca está ahora _. | Trasladaron la biblioteca, está _. | . En la biblioteca hacía frío. | . Hasta que acabe la reforma, la biblioteca está junto al río.
+dos semanas, tres semanas, un mes, diez días | La biblioteca presta los libros por _. | La biblioteca presta ahora los libros por _. | Cambiaron las normas, la biblioteca presta los libros por _. | . Devolví un libro a la biblioteca.
++ películas, mapas, juegos de mesa, discos | La biblioteca presta _. | La biblioteca ahora también presta _. | La biblioteca ha empezado a prestar _.
+
+@ pt o Evaristo
+violino, guitarra, tambor, flauta | O Evaristo toca _ na banda. | O Evaristo toca agora _ na banda. | O Evaristo trocou de instrumento, toca _ na banda. | . O Evaristo ensaiou até tarde.
+no terceiro andar, no rés do chão, no sótão, no quinto andar | O Evaristo mora _. | O Evaristo mora agora _. | O Evaristo mudou de apartamento, mora _. | . O Evaristo subiu as escadas a correr.
+
+@ pt a biblioteca
+na praça, na rua do Olmo, junto ao rio, no antigo cinema | A biblioteca fica _. | A biblioteca fica agora _. | Mudaram a biblioteca, fica _. | . Na biblioteca estava frio.
+duas semanas, três semanas, um mês, dez dias | A biblioteca empresta os livros por _. | A biblioteca empresta agora os livros por _. | Mudaram as regras, a biblioteca empresta os livros por _. | . Devolvi um livro à biblioteca.

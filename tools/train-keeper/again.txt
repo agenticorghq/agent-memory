@@ -1,0 +1,293 @@
+# Facts that change more than once. Invented; none of it comes from an evaluation set of this repository.
+# `@ <language> <thing>` starts a subject. Every line under it is one question about it, in fields:
+#   values | how it was first said | how a change is told | another way to tell it ... | . what has to do with it and changes nothing ...
+# `_` stands for any of the values, separated by commas, and `^` for the one before. Whoever tells a change ends every other value, also one that was a
+# change itself. A line that begins with `+` is about something of which there can be several, so none ends another.
+
+@ en Hedda
+the harbour, the sawmill, the swimming pool, the town hall | Hedda has a job at _. | Hedda has a job at _ now. | Hedda has started at _. | Hedda left her old job, she is at _ these days. | Hedda gave up her job at ^ and works at _. | . Hedda's cousin has worked at three places this year. | . Hedda is helping out at the bakery this week, just this once.
+a yellow scooter, a green van, a silver Skoda, an electric bike | Hedda gets around on _. | Hedda gets around on _ now. | Hedda has switched to _. | Hedda sold ^ and bought _. | . Hedda had to walk today. | . Hedda borrowed a car for the weekend.
++ tennis, chess, pottery, choir | Hedda does _ in her free time. | Hedda does _ in her free time now. | Hedda has taken up _ as well.
+
+@ en Benno
+Hull, Leeds, Derby, Truro | Benno has his flat in _. | Benno's flat is in _ now. | Benno has moved house, he is in _. | Benno has settled in _ since the spring. | Benno left ^ for _. | . Benno has friends in half the country. | . Benno is staying with his parents in Ely until Sunday.
+Clara, Ines, Maud, Petra | Benno is going out with _. | Benno is going out with _ now. | Benno is with _ these days. | It is over between Benno and ^, he is with _. | . Benno met an old schoolfriend for coffee.
++ Clara, Ines, Maud, Petra | Benno got a postcard from _. | Benno has now had a call from _ too.
+
+@ en the archive
+Oracle, MariaDB, Redis, CockroachDB | The archive is stored in _. | The archive is stored in _ now. | We moved the archive to _. | The archive was carried over to _. | The archive was taken out of ^ and put into _. | . We looked at three other databases for the archive.
+Noor, Felix, Odile, Hamid | _ looks after the archive. | _ looks after the archive now. | _ has taken the archive on. | The archive went to _. | _ looks after the archive in place of ^. | . Somebody asked who looks after the archive. | . Greta looks after the archive tomorrow, only for the day.
+20 GB, 35 GB, 60 GB, 110 GB | The archive takes up _. | The archive takes up _ now. | The archive has grown to _. | The archive grew from ^ to _. | . The archive will need more room next year.
+
+@ en the climbing hall
+seven, eight, half past eight, nine | The climbing hall lets people in from _. | The climbing hall now lets people in from _. | They changed the hours, the climbing hall lets people in from _. | The climbing hall no longer lets people in from ^ but from _. | . The climbing hall was crowded this morning. | . The climbing hall lets nobody in before noon tomorrow because of a training, only this once.
+Mr. Amsel, Ms. Boateng, Mr. Ruiz, Ms. Holm | _ runs the climbing hall. | _ runs the climbing hall now. | The climbing hall has a new head, _. | _ followed ^ as head of the climbing hall. | . The head of the climbing hall is on holiday.
++ a masseur, a physiotherapist, a cook, a trainer for children | The climbing hall has _. | The climbing hall now has _ too. | The climbing hall has hired _.
+
+@ en Rosamund
+vegetarian, vegan, pescatarian, a meat-eater | Rosamund is _. | Rosamund is _ now. | Since last week Rosamund is _. | . Rosamund cooked for twelve people on Sunday.
+Mondays, Wednesdays, Fridays, Saturdays | Rosamund has her singing lesson on _. | Rosamund has her singing lesson on _ now. | Rosamund's singing lesson was moved to _. | Rosamund swapped her singing lesson on ^ for one on _. | . Rosamund missed her singing lesson this week. | . Rosamund's singing lesson is on Tuesday this week, as an exception.
+short and red, long and brown, black with a fringe, grey and curly | Rosamund's hair is _. | Rosamund's hair is _ now. | Rosamund went to the hairdresser, her hair is _ now. | . Rosamund lost her hairbrush.
+
+@ en the podcast
+once a week, twice a month, once a month, every quarter | The podcast comes out _. | The podcast comes out _ now. | We changed the podcast, it comes out _ from now on. | . The last podcast had bad sound. | . There was an extra podcast yesterday because of the storm.
+400, 900, 1500, 3200 | The podcast has _ listeners. | The podcast has _ listeners now. | The podcast is up to _ listeners. | The podcast grew from ^ to _ listeners. | . We want more listeners for the podcast.
+Tilde, Marius, Yusuf, Coralie | _ presents the podcast. | _ presents the podcast now. | The podcast was handed to _. | ^ handed the podcast to _. | . Everybody can send ideas for the podcast.
+
+@ en the test phone
+in the drawer by the door, in the lab, on Kofi's desk, in the safe | The test phone is _. | The test phone is _ now. | We put the test phone _. | The test phone has a new place, it is _. | . Please charge the test phone when it is empty. | . I took the test phone home for the night, it will be back tomorrow.
+1234, 7781, 4410, 9026 | The code of the test phone is _. | The code of the test phone is _ now. | The code of the test phone was changed to _. | The code of the test phone is not ^ any more, it is _. | . Do not write the code of the test phone on the back.
++ a banking app, a chess game, a weather app, a translator | There is _ on the test phone. | There is _ on the test phone now. | We have installed _ on the test phone.
+
+@ en Thaddeus
+nurse, baker, bus driver, notary | Thaddeus is a _. | Thaddeus is a _ now. | Thaddeus has retrained, he is a _ these days. | Thaddeus works as a _ since the summer. | Thaddeus used to be a ^ and is a _ these days. | . Thaddeus likes to talk about work.
+two, three, four, five | Thaddeus has _ grandchildren. | Thaddeus has _ grandchildren now. | With the new baby Thaddeus has _ grandchildren. | . Thaddeus bought toys for the grandchildren.
++ Finnish, Greek, Welsh, Korean | Thaddeus speaks _. | Thaddeus speaks _ now. | Thaddeus has learned _.
+
+@ en the build
+Jenkins, Buildkite, CircleCI, TeamCity | The build runs on _. | The build runs on _ now. | We switched the build to _. | The build was ported to _. | The build was on ^ and is on _ these days. | . The build failed twice last night. | . What if we moved the build to something else?
+3 minutes, 7 minutes, 11 minutes, 18 minutes | The build needs _. | The build needs _ now. | The build is at _ since the last change. | The build used to need ^, it is down to _. | . Nobody likes to wait for the build.
+Rust 1.80, Rust 1.85, Rust 1.90, Rust 1.95 | The build uses _. | The build uses _ now. | We updated the build to _. | Use _ for the build, not ^ any more. | . The build uses one compiler for everything.
+
+@ en the garden club
+in the school hall, in the church, at the pub, in Wilma's barn | The garden club meets _. | The garden club meets _ now. | The garden club has found a new place, it meets _. | . The garden club ate cake after the meeting. | . The garden club meets at the lake this Sunday, just for the picnic.
+Wilma, Horace, Priya, Anselm | The chair of the garden club is _. | The chair of the garden club is now _. | _ was elected chair of the garden club. | _ took the chair of the garden club over. | The garden club voted ^ out and _ in as chair. | . The garden club votes in January.
+10 euros, 15 euros, 24 euros, 30 euros | The garden club costs _ a year. | The garden club costs _ a year now. | The garden club changed its fee to _ a year. | The garden club changed its fee from ^ to _ a year. | . The garden club needs money for a new mower.
+
+@ en Kwame
+Maths, Biology, French, Sport | Kwame teaches _. | Kwame teaches _ now. | Kwame has changed over to _. | Kwame dropped ^ and teaches _. | . Kwame's pupils like him. | . Kwame is covering a Chemistry class today for a sick colleague.
+Jonas, Lotte, Birgit, Emeka | Kwame's boss is _. | Kwame's boss is _ now. | Kwame has a new boss, _. | Kwame reports to _ since the reorganisation. | . Kwame had lunch with his boss.
++ a dog, a parrot, a tortoise, a rabbit | Kwame has _. | Kwame has _ now as well. | Kwame got himself _.
+
+@ en the shop
+cash only, cards only, cash and cards, phone payments only | The shop takes _. | The shop takes _ now. | The shop has gone over to _. | . The shop had a queue at the till. | . The card reader in the shop was broken for an hour.
+Mr. Lindqvist, Ms. Otieno, the Baumann family, a cooperative | The shop belongs to _. | The shop belongs to _ now. | The shop was sold to _. | ^ sold the shop to _. | . The shop has belonged to different people.
++ stamps, firewood, fresh bread, bus tickets | The shop sells _. | The shop sells _ now. | The shop has started to sell _ too.
+
+@ en Marguerite
+a crime novel, a history of Rome, a book about whales, a cookbook | Marguerite is reading _ at the moment. | Marguerite is reading _ now. | Marguerite has started on _. | . Marguerite reads every evening.
+ten, eleven, midnight, one | Marguerite goes to bed at _. | Marguerite goes to bed at _ now. | Marguerite has got used to going to bed at _. | Marguerite goes to bed at _ instead of ^. | . Marguerite slept badly last night. | . Marguerite stayed up until three last night because of the film.
+her sister, two students, her mother, an old friend | Marguerite shares her house with _. | Marguerite shares her house with _ now. | Marguerite has a new housemate situation, she lives with _. | . Marguerite cleaned the whole house.
+
+@ en the invoice service
+version 3, version 4, version 5, version 6 | The invoice service is on _. | The invoice service is on _ now. | We upgraded the invoice service to _. | The invoice service was rolled out as _. | The invoice service is no longer on ^, it is on _. | . The invoice service has a changelog.
+port 8080, port 9000, port 9443, port 7001 | The port of the invoice service is _. | The port of the invoice service is _ now. | The invoice service listens on _ since the update. | . A firewall sits in front of the invoice service. | . Somebody suggested another port for the invoice service, but nothing is decided.
+two, four, six, ten | The invoice service has _ workers. | The invoice service has _ workers now. | We scaled the invoice service to _ workers. | The invoice service was scaled from ^ to _ workers. | . The invoice service was slow at noon.
++ a health check, a dry-run mode, a retry queue, an audit log | The invoice service has _. | The invoice service has _ now. | We added _ to the invoice service.
+
+@ en Imke
+the press team, the legal team, the warehouse team, the night team | Imke belongs to _. | Imke belongs to _ now. | Imke has moved over to _. | Imke joined _ after the summer. | Imke swapped ^ for _. | . Imke knows people on every team.
+half days, four days a week, full time, only mornings | Imke works _. | Imke works _ now. | Imke changed her hours and works _. | Imke doesn't work ^ any more, she works _. | . Imke was ill for a week. | . Imke worked on Saturday once because of the move.
+the window, the stairs, the coffee machine, the back wall | Imke sits by _. | Imke sits by _ now. | Imke took a new seat by _. | . Imke's chair squeaks. | . Imke sat in the meeting room today to have some quiet.
+
+@ en the water taxi
+the fish market, the old quay, pier 4, the marina | The water taxi leaves from _. | The water taxi leaves from _ now. | The water taxi has a new pier, it leaves from _. | The water taxi leaves from _ instead of ^. | . The water taxi was late because of fog. | . Today the water taxi left from the east quay because of the wind.
+12 dollars, 14 dollars, 19 dollars, 23 dollars | A ticket for the water taxi is _. | A ticket for the water taxi is _ now. | The water taxi has put its ticket at _. | A ticket for the water taxi no longer costs ^ but _. | . You can buy a ticket for the water taxi on board.
+every half hour, every two hours, three times a day, twice a day | The water taxi runs _. | The water taxi runs _ now. | With the new timetable the water taxi runs _. | . The water taxi has a small café. | . There is no water taxi on Sunday because of the regatta.
+
+@ en Desmond
+sheep, goats, geese, cattle | Desmond's farm is all about _. | Desmond's farm is all about _ now. | Desmond has changed his farm over to _. | Desmond sold his ^ and keeps _. | . Desmond gets up early.
+a stick, a frame, a wheelchair, crutches | Desmond gets about with _. | Desmond gets about with _ now. | Desmond has had to change to _. | . Desmond saw his doctor about his leg.
++ his knee, his back, his left eye, his shoulder | Desmond has trouble with _. | Desmond has trouble with _ now as well. | It has started to hurt Desmond in _.
+
+@ en our flat
+800 euros, 870 euros, 940 euros, 1020 euros | The rent for our flat is _. | The rent for our flat is _ now. | They put the rent for our flat at _. | Our flat has been costing _ since the new contract. | The rent for our flat is not ^ any more but _. | . We paid the rent for our flat on time.
+white, pale blue, olive green, terracotta | The kitchen in our flat is _. | The kitchen in our flat is _ now. | We painted the kitchen in our flat _. | . The kitchen in our flat smells of onions. | . We might paint the kitchen in our flat one day.
+Mrs. Quill, a housing company, Mr. Abara, the city | Our flat belongs to _. | Our flat belongs to _ now. | Our flat has a new owner, _. | . The owner of our flat never calls.
+
+@ en the summer party
+12 June, 19 June, 3 July, 10 July | The summer party is on _. | The summer party is on _ now. | The summer party was moved to _. | We had to shift the summer party to _. | The summer party is not on ^ any more, it is on _. | . Everybody looks forward to the summer party.
+at the lake, in the courtyard, on the roof, in the canteen | The summer party takes place _. | The summer party takes place _ now. | The summer party has been relocated, it is _. | . Last year's summer party was in a tent. | . Somebody would like to have the summer party on a boat.
++ Aunt Vera, the neighbours, the whole team, Rashid | _ will come to the summer party. | _ will come to the summer party now too. | We have invited _ to the summer party.
+
+@ en Soren
+a pacemaker, tablets, injections, a special diet | Soren's heart is treated with _. | Soren's heart is treated with _ now. | The doctors changed Soren's treatment to _. | . Soren feels well.
+Tromso, Aarhus, Malmo, Turku | Soren's studio is in _. | Soren's studio is in _ now. | Soren has relocated his studio to _. | Soren closed his studio in ^ and opened one in _. | . Soren showed us photos of his studio.
+the cello, the banjo, the flute, the organ | Soren's main instrument is _. | Soren's main instrument is _ now. | Soren gave up the old one, his main instrument is _. | . Soren plays every day. | . Soren tried out a friend's harp yesterday.
+
+@ en the signing stick
+in the safe, in a locked drawer, on a hook by the door, at the bank | The signing stick is kept _. | The signing stick is kept _ now. | We moved the signing stick, it is kept _. | . Never leave the signing stick in a computer. | . Dmitri had the signing stick in a pocket for five minutes.
+every 30 days, every 60 days, every 90 days, once a year | The signing stick is renewed _. | The signing stick is renewed _ now. | The new rule is that the signing stick is renewed _. | The signing stick is no longer renewed ^ but _. | . The signing stick was renewed yesterday.
+Ottilie, Dmitri, Wanda, Joaquin | Ask _ for the signing stick. | Ask _ for the signing stick now. | _ hands out the signing stick from now on. | . Two people asked for the signing stick today. | . Ingrid is standing in for a day, she can give you the signing stick this afternoon.
+
+@ en Philippa
+Mr. Crane, Ms. Adeyemi, Mr. Volkov, Ms. Sato | Philippa's lawyer is _. | Philippa's lawyer is _ now. | Philippa has changed lawyers and is with _. | . Philippa is waiting for a letter from the court.
+a blue rucksack, a leather bag, a wheeled case, a canvas tote | Philippa carries her things in _. | Philippa carries her things in _ now. | Philippa replaced her old one with _. | . Philippa forgot her keys.
++ Peru, Iceland, Vietnam, Malta | Philippa has been to _. | Philippa has now been to _ too. | Philippa is back from _.
+
+@ en the night bus
+line 5, line 12, line N3, line N8 | The night bus is _. | The night bus is _ now. | They renamed the night bus to _. | The night bus used to be ^ and is _ since May. | . The night bus was empty.
+the castle, the stadium, the hospital, the fairground | The last stop of the night bus is _. | The last stop of the night bus is _ now. | The night bus was extended and ends at _. | The route changed, the night bus ends at _. | . I fell asleep on the night bus. | . The night bus only went as far as the bridge last night because of the ice.
+
+@ en Caspian
+in the first year, in the second year, in the third year, in the final year | Caspian is _ of school. | Caspian is _ of school now. | Caspian has moved up and is _ of school. | . Caspian does not like homework.
+a dinosaur, a wizard, a racing car, a penguin | Caspian's favourite toy is _. | Caspian's favourite toy is _ now. | Caspian has a new favourite toy, _. | . Caspian tidied his room.
+1.10 m, 1.16 m, 1.21 m, 1.27 m | Caspian is _ tall. | Caspian is _ tall now. | We measured Caspian again, he is _ tall. | . Caspian needs new shoes.
+
+@ en the on-call rota
+Fiona, Amadou, Kirsten, Leandro | _ is on call. | _ is on call now. | The on-call rota has passed to _. | _ took over the on-call phone. | ^ passed the on-call phone to _. | . Nobody called at night. | . Tomorrow evening Piotr is on call for two hours, as a swap.
+one week, two weeks, three days, a month | A turn in the on-call rota lasts _. | A turn in the on-call rota lasts _ now. | We changed the on-call rota, a turn lasts _. | A turn in the on-call rota no longer lasts ^ but _. | . The on-call rota hangs in the kitchen.
+
+@ en the logo
+a fox, a lighthouse, a green circle, a paper boat | The logo shows _. | The logo shows _ now. | The logo was redesigned and shows _. | We replaced the logo with _. | . The logo looks odd on small screens.
+Agneta, a studio in Porto, Ferran, an agency | _ designs the logo. | _ designs the logo now. | We gave the logo to _. | . We paid a lot for the logo.
+
+@ en Odalys
+in love with Remy, in love with Jasper, in love with Colm, single and happy about it | Odalys is _. | Odalys is _ now. | Odalys has moved on, she is _. | . Odalys sang all morning.
+dollars, pesos, euros, francs | Odalys is paid in _. | Odalys is paid in _ now. | Odalys got a new contract and is paid in _. | . Odalys got her money on Friday.
++ a tattoo of a swan, a scar on her chin, a pierced ear, a gold tooth | Odalys has _. | Odalys has _ now. | Odalys got _.
+
+@ en the phone system
+in Dublin, in Oslo, in our cellar, in Singapore | The phone system stands _. | The phone system stands _ now. | The phone system was moved, it is _. | . The phone system is loud.
+4 GB, 8 GB, 16 GB, 32 GB | The phone system has _ of memory. | The phone system has _ of memory now. | We gave the phone system _ of memory. | The memory of the phone system grew from ^ to _. | . The phone system needs a restart.
+openSUSE, Fedora, FreeBSD, Alpine | The phone system runs _. | The phone system runs _ now. | We reinstalled the phone system with _. | We took ^ off the phone system, it runs _. | . The phone system is updated at night. | . We talked about another system for the phone system and decided to wait.
++ voicemail, call recording, video calls, a waiting loop | The phone system does _. | The phone system does _ now. | We switched on _ for the phone system.
+
+@ en
+table tennis, handball, water polo, curling | Our kids play _. | Our kids play _ now. | Our kids have changed to _. | Our kids gave up ^ for _. | . Our kids are always hungry after sport.
+Mrs. Fenwick, Mr. Tran, Miss Okoro, Mr. Bell | Our kids are taught by _. | Our kids are taught by _ now. | Our kids have got a new teacher, _. | . Our kids like their teacher.
+by bike, by bus, on foot, by tram | Our kids go to school _. | Our kids go to school _ now. | Since the holidays our kids go to school _. | . Our kids were late for school today. | . I drove our kids to school today because of the rain.
+
+@ en
+my left hand, two fingers, a pencil, a dictation program | I type with _. | I type with _ now. | I have changed how I type, I use _. | . I typed the whole day.
+in Ghent, in Basel, in Utrecht, in Cork | I live _. | I live _ now. | I have moved, my flat is _. | I don't live ^ any more, I live _. | . I like to visit other cities. | . I'm staying at a hotel in Milan until Thursday.
+oat milk, no milk, soy milk, a splash of cream | I take my coffee with _. | I take my coffee with _ now. | I've changed my coffee, it's with _ these days. | . I had two coffees today. | . They were out of everything, so I had tea today.
++ penicillin, nuts, cats, pollen | I'm allergic to _. | I'm allergic to _ now. | They found out that I'm allergic to _ too.
+
+@ en
+in English, in German, in French, in Italian | Write my reports _. | Write my reports _ from now on. | I've changed my mind, write my reports _. | Write my reports _, no longer ^. | . Thanks for the report. | . Write today's report in Dutch, just this one.
+one page, two pages, five lines, half a page | Keep my reports to _. | Keep my reports to _ from now on. | New rule for my reports: _. | . I read your report on the train.
+every morning, every Friday, once a month, only when I ask | Send me the report _. | Send me the report _ from now on. | I'd like the report _ instead. | Send me the report _ and not ^ any more. | . The report was useful.
+
+@ es Hernán
+en el aserradero, en la piscina, en el ayuntamiento, en una imprenta | Hernán tiene trabajo _. | Hernán ahora tiene trabajo _. | Hernán ha empezado _. | Hernán cambió de trabajo y está _. | . Hernán trabaja mucho. | . Hernán ayuda esta semana en la panadería, solo por unos días.
+Murcia, Lugo, Cádiz, Teruel | Hernán vive en _. | Hernán vive ahora en _. | Hernán se ha mudado a _. | Hernán dejó ^ y se fue a _. | . Hernán viaja a menudo. | . Hernán está en casa de sus padres en Soria hasta el domingo.
++ el ajedrez, la cerámica, el coro, la pesca | A Hernán le gusta _. | A Hernán ahora también le gusta _. | Hernán se ha aficionado a _.
+
+@ es Casilda
+Bastián, Ulises, Ramiro, Joel | Casilda sale con _. | Casilda sale ahora con _. | Casilda tiene nuevo novio, _. | Casilda dejó a ^ y sale con _. | . Casilda fue al cine.
+soltera, casada, divorciada, comprometida | Casilda está _. | Casilda ahora está _. | Desde el mes pasado Casilda está _. | . Casilda cocinó para todos.
+el lunes, el miércoles, el viernes, el sábado | Casilda tiene clase de canto _. | Casilda ahora tiene clase de canto _. | Pasaron la clase de canto de Casilda a otro día, es _. | . Casilda faltó a la clase de canto.
+
+@ es el archivo
+Oracle, MariaDB, Redis, MongoDB | El archivo está en _. | El archivo está ahora en _. | Migramos el archivo a _. | El archivo se ha pasado a _. | El archivo pasó de ^ a _. | . Probamos otras bases de datos para el archivo.
+Noelia, Félix, Hamid, Berta | _ se encarga del archivo. | _ se encarga ahora del archivo. | El archivo ha pasado a manos de _. | . Alguien preguntó por el archivo. | . Mañana se encarga Greta del archivo, solo por un día.
+20 GB, 35 GB, 60 GB, 110 GB | El archivo ocupa _. | El archivo ocupa ahora _. | El archivo ha crecido hasta _. | . El archivo va a necesitar más espacio.
+
+@ es el rocódromo
+a las siete, a las ocho, a las nueve, a las diez | El rocódromo abre _. | El rocódromo abre ahora _. | Cambiaron el horario, el rocódromo abre _. | El rocódromo ya no abre ^ sino _. | . El rocódromo estaba lleno. | . Mañana el rocódromo abre a mediodía por un curso, solo esta vez.
+la señora Vidal, el señor Paz, la señora Ibarra, el señor Soler | _ dirige el rocódromo. | _ dirige ahora el rocódromo. | El rocódromo tiene nueva dirección, _. | . La directora del rocódromo está de viaje.
++ una masajista, un cocinero, un fisioterapeuta, una entrenadora | En el rocódromo hay _. | En el rocódromo ahora también hay _. | El rocódromo ha contratado a _.
+
+@ es Leocadia
+enfermera, panadera, notaria, conductora | Leocadia es _. | Leocadia ahora es _. | Leocadia cambió de oficio y es _. | . Leocadia habla mucho de su trabajo.
+una moto roja, una furgoneta, un coche eléctrico, una bicicleta | Leocadia se mueve en _. | Leocadia se mueve ahora en _. | Leocadia se ha comprado otra cosa, va en _. | . Hoy Leocadia fue a pie. | . A Leocadia le prestaron un camión para el fin de semana.
+un nieto, dos nietos, tres nietos, cuatro nietos | Leocadia tiene _. | Leocadia tiene ya _. | Con el bebé, Leocadia tiene _. | . Leocadia compró juguetes.
++ griego, coreano, gallego, finés | Leocadia habla _. | Leocadia ahora también habla _. | Leocadia ha aprendido _.
+
+@ es el pódcast
+cada semana, cada quince días, una vez al mes, cada trimestre | El pódcast sale _. | El pódcast sale ahora _. | Cambiamos el pódcast, a partir de ahora sale _. | . El último pódcast sonaba mal.
+400, 900, 1500, 3200 | El pódcast tiene _ oyentes. | El pódcast tiene ahora _ oyentes. | El pódcast ya va por _ oyentes. | El pódcast pasó de ^ a _ oyentes. | . Queremos más oyentes para el pódcast.
+Marcelo, Yusuf, Coral, Tilda | _ presenta el pódcast. | _ presenta ahora el pódcast. | Le pasamos el pódcast a _. | _ presenta el pódcast en lugar de ^. | . Cualquiera puede mandar ideas para el pódcast.
+
+@ es la centralita
+en Dublín, en Oslo, en el sótano, en Singapur | La centralita está _. | La centralita está ahora _. | Trasladamos la centralita, está _. | . La centralita hace ruido.
+openSUSE, Fedora, FreeBSD, Alpine | La centralita usa _. | La centralita usa ahora _. | Reinstalamos la centralita con _. | La centralita pasó de ^ a _. | . La centralita necesita un reinicio.
++ un buzón de voz, una cola de espera, videollamadas, un menú de voz | La centralita tiene _. | La centralita ahora tiene _. | Añadimos _ a la centralita.
+
+@ es el club de jardinería
+en la iglesia, en el colegio, en el bar, en casa de Wilma | El club de jardinería se reúne _. | El club de jardinería se reúne ahora _. | El club de jardinería cambió de sitio, se reúne _. | . En el club de jardinería hubo pastel. | . Este domingo el club de jardinería se reúne en el lago, por el pícnic.
+Wilma, Horacio, Priya, Anselmo | _ preside el club de jardinería. | _ preside ahora el club de jardinería. | Eligieron a _ para presidir el club de jardinería. | . El club de jardinería vota en enero.
+10 euros, 15 euros, 24 euros, 30 euros | El club de jardinería cuesta _ al año. | El club de jardinería cuesta ahora _ al año. | La cuota del club de jardinería ha pasado a _ al año. | El club de jardinería subió de ^ a _ al año. | . El club de jardinería necesita dinero.
+
+@ es la fiesta de verano
+el 12 de junio, el 19 de junio, el 3 de julio, el 10 de julio | La fiesta de verano es _. | La fiesta de verano es ahora _. | Han cambiado la fecha, la fiesta de verano es _. | . Todos esperan la fiesta de verano.
+en el lago, en el patio, en la azotea, en el comedor | La fiesta de verano se hace _. | La fiesta de verano se hace ahora _. | La fiesta de verano se traslada, será _. | . La fiesta de verano del año pasado fue bonita.
++ la tía Vera, los vecinos, todo el equipo, Rashid | A la fiesta de verano viene _. | A la fiesta de verano ahora también viene _. | Hemos invitado a la fiesta de verano a _.
+
+@ es nuestro piso
+800 euros, 870 euros, 940 euros, 1020 euros | El alquiler de nuestro piso es de _. | El alquiler de nuestro piso es ahora de _. | Nos han puesto el alquiler de nuestro piso en _. | El alquiler de nuestro piso pasó de ^ a _. | . Pagamos a tiempo el alquiler de nuestro piso.
+blanca, azul claro, verde oliva, amarilla | La cocina de nuestro piso es _. | La cocina de nuestro piso es ahora _. | Pintamos la cocina de nuestro piso, ahora es _. | . La cocina de nuestro piso huele a cebolla.
+de la señora Quiroga, de una empresa, del señor Abad, del ayuntamiento | Nuestro piso es _. | Nuestro piso es ahora _. | Vendieron nuestro piso, ahora es _. | . El dueño de nuestro piso nunca llama.
+
+@ es el servicio de facturas
+la versión 3, la versión 4, la versión 5, la versión 6 | El servicio de facturas va por _. | El servicio de facturas va ahora por _. | Actualizamos el servicio de facturas a _. | . El servicio de facturas tiene un registro de cambios.
+el puerto 8080, el puerto 9000, el puerto 9443, el puerto 7001 | El servicio de facturas escucha en _. | El servicio de facturas escucha ahora en _. | Movimos el servicio de facturas a _. | . El servicio de facturas fue lento a mediodía.
++ un modo de prueba, una cola de reintentos, un registro de auditoría, un panel | El servicio de facturas tiene _. | El servicio de facturas ahora tiene _. | Añadimos _ al servicio de facturas.
+
+@ es Eladio
+matemáticas, biología, francés, gimnasia | Eladio da clase de _. | Eladio da ahora clase de _. | Eladio se ha pasado a _. | Eladio dejó ^ y da clase de _. | . Los alumnos de Eladio lo quieren mucho. | . Hoy Eladio sustituye a la profesora de química.
+Jonás, Carlota, Brígida, Emeka | El jefe de Eladio es _. | El jefe de Eladio es ahora _. | Eladio tiene nuevo jefe, _. | . Eladio comió con su jefe.
++ un perro, un loro, una tortuga, un conejo | Eladio tiene _. | Eladio ahora también tiene _. | Eladio se ha comprado _.
+
+@ es
+en Vigo, en Gijón, en Almería, en Huesca | Yo vivo _. | Ahora vivo _. | Me he mudado, vivo _. | . Me gusta visitar otras ciudades.
+con miel, solo, con canela, con mucha azúcar | Tomo el café _. | Ahora tomo el café _. | He cambiado, el café lo tomo _. | . Hoy tomé dos cafés. | . No quedaba café, así que hoy tomé té.
++ a la penicilina, a las nueces, a los gatos, al polen | Soy alérgico _. | Ahora también soy alérgico _. | Me han dicho que soy alérgico _.
+
+@ es
+en inglés, en alemán, en español, en italiano | Escribe mis informes _. | A partir de ahora escribe mis informes _. | He cambiado de idea, escribe mis informes _. | Escribe mis informes _ y ya no ^. | . Gracias por el informe. | . El informe de hoy escríbelo en holandés, solo este.
+cada mañana, cada viernes, una vez al mes, solo cuando lo pida | Mándame el informe _. | A partir de ahora mándame el informe _. | Prefiero que me mandes el informe _. | . El informe fue útil.
+
+@ pt a Hermínia
+na serração, na piscina, na câmara, numa gráfica | A Hermínia trabalha _. | A Hermínia trabalha agora _. | A Hermínia começou _. | A Hermínia mudou de emprego e está _. | . A Hermínia trabalha muito. | . A Hermínia ajuda esta semana na padaria, só por uns dias.
+Braga, Évora, Faro, Viseu | A Hermínia vive em _. | A Hermínia vive agora em _. | A Hermínia mudou-se para _. | A Hermínia trocou ^ por _. | . A Hermínia viaja muito. | . A Hermínia está em casa dos pais em Lamego até domingo.
++ xadrez, cerâmica, coro, pesca | A Hermínia faz _ nos tempos livres. | A Hermínia agora também faz _. | A Hermínia começou a fazer _.
+
+@ pt o Germano
+a Clara, a Inês, a Matilde, a Petra | O Germano namora com _. | O Germano namora agora com _. | O Germano tem nova namorada, _. | . O Germano foi ao cinema.
+solteiro, casado, divorciado, noivo | O Germano está _. | O Germano agora está _. | Desde o mês passado o Germano está _. | . O Germano cozinhou para todos.
+uma mota, uma carrinha, um carro elétrico, uma bicicleta | O Germano desloca-se com _. | O Germano desloca-se agora com _. | O Germano trocou de transporte, anda com _. | O Germano trocou ^ por _. | . Hoje o Germano foi a pé. | . Emprestaram um camião ao Germano para o fim de semana.
+
+@ pt o arquivo
+Oracle, MariaDB, Redis, MongoDB | O arquivo está em _. | O arquivo está agora em _. | Migrámos o arquivo para _. | O arquivo passou para _. | O arquivo passou de ^ para _. | . Experimentámos outras bases de dados para o arquivo.
+a Noémia, o Félix, a Odete, o Hamid | _ trata do arquivo. | _ trata agora do arquivo. | O arquivo foi entregue a outra pessoa, é _ que trata dele. | . Alguém perguntou pelo arquivo. | . Amanhã é a Greta que trata do arquivo, só por um dia.
+20 GB, 35 GB, 60 GB, 110 GB | O arquivo ocupa _. | O arquivo ocupa agora _. | O arquivo cresceu para _. | . O arquivo vai precisar de mais espaço.
+
+@ pt a sala de escalada
+às sete, às oito, às nove, às dez | A sala de escalada abre _. | A sala de escalada abre agora _. | Mudaram o horário, a sala de escalada abre _. | A sala de escalada já não abre ^, abre _. | . A sala de escalada estava cheia. | . Amanhã a sala de escalada abre ao meio-dia por causa de uma formação, só desta vez.
+a senhora Vidal, o senhor Paz, a senhora Ruas, o senhor Seabra | _ dirige a sala de escalada. | _ dirige agora a sala de escalada. | A sala de escalada tem nova direção, _. | . A sala de escalada fecha em agosto.
++ uma massagista, um cozinheiro, um fisioterapeuta, uma treinadora | A sala de escalada tem _. | A sala de escalada agora também tem _. | A sala de escalada contratou _.
+
+@ pt a Telma
+enfermeira, padeira, notária, motorista | A Telma é _. | A Telma agora é _. | A Telma mudou de profissão e é _. | . A Telma fala muito do trabalho.
+um neto, dois netos, três netos, quatro netos | A Telma tem _. | A Telma já tem _. | Com o bebé, a Telma tem _. | . A Telma comprou brinquedos.
++ grego, coreano, galego, finlandês | A Telma fala _. | A Telma agora também fala _. | A Telma aprendeu _.
+
+@ pt o podcast
+todas as semanas, de quinze em quinze dias, uma vez por mês, de três em três meses | O podcast sai _. | O podcast sai agora _. | Mudámos o podcast, a partir de agora sai _. | . O último podcast tinha mau som.
+400, 900, 1500, 3200 | O podcast tem _ ouvintes. | O podcast tem agora _ ouvintes. | O podcast já vai em _ ouvintes. | O podcast passou de ^ para _ ouvintes. | . Queremos mais ouvintes para o podcast.
+o Marcelo, o Yusuf, a Coral, a Tilda | _ apresenta o podcast. | _ apresenta agora o podcast. | O podcast mudou de mãos, é _ que o apresenta. | _ apresenta o podcast e já não ^. | . Todos podem mandar ideias para o podcast.
+
+@ pt a central telefónica
+em Dublin, em Oslo, na cave, em Singapura | A central telefónica está _. | A central telefónica está agora _. | Mudámos a central telefónica, está _. | . A central telefónica faz barulho.
+openSUSE, Fedora, FreeBSD, Alpine | A central telefónica usa _. | A central telefónica usa agora _. | Reinstalámos a central telefónica com _. | A central telefónica passou de ^ para _. | . A central telefónica precisa de reiniciar.
++ uma caixa de voz, uma fila de espera, videochamadas, um menu de voz | A central telefónica tem _. | A central telefónica agora tem _. | Juntámos _ à central telefónica.
+
+@ pt o clube de jardinagem
+na igreja, na escola, no café, em casa da Wilma | O clube de jardinagem reúne-se _. | O clube de jardinagem reúne-se agora _. | O clube de jardinagem mudou de sítio, reúne-se _. | . No clube de jardinagem houve bolo. | . Este domingo o clube de jardinagem reúne-se no lago, por causa do piquenique.
+a Wilma, o Horácio, a Priya, o Anselmo | _ preside ao clube de jardinagem. | _ preside agora ao clube de jardinagem. | O clube de jardinagem elegeu nova presidência, _. | . O clube de jardinagem vota em janeiro.
+10 euros, 15 euros, 24 euros, 30 euros | O clube de jardinagem custa _ por ano. | O clube de jardinagem custa agora _ por ano. | A quota do clube de jardinagem passou para _ por ano. | O clube de jardinagem subiu de ^ para _ por ano. | . O clube de jardinagem precisa de dinheiro.
+
+@ pt a festa de verão
+a 12 de junho, a 19 de junho, a 3 de julho, a 10 de julho | A festa de verão é _. | A festa de verão é agora _. | Mudaram a data, a festa de verão é _. | . Todos esperam a festa de verão.
+no lago, no pátio, no terraço, na cantina | A festa de verão é feita _. | A festa de verão é feita agora _. | A festa de verão mudou de sítio, vai ser _. | . A festa de verão do ano passado foi bonita.
++ a tia Vera, os vizinhos, a equipa toda, o Rashid | À festa de verão vem _. | À festa de verão agora também vem _. | Convidámos mais gente para a festa de verão, vem _.
+
+@ pt a nossa casa
+800 euros, 870 euros, 940 euros, 1020 euros | A renda da nossa casa é de _. | A renda da nossa casa é agora de _. | Puseram a renda da nossa casa em _. | A renda da nossa casa passou de ^ para _. | . Pagámos a renda da nossa casa a horas.
+branca, azul-clara, verde, amarela | A cozinha da nossa casa é _. | A cozinha da nossa casa é agora _. | Pintámos a cozinha da nossa casa, agora é _. | . A cozinha da nossa casa cheira a cebola.
+
+@ pt o serviço de faturas
+na versão 3, na versão 4, na versão 5, na versão 6 | O serviço de faturas está _. | O serviço de faturas está agora _. | Atualizámos o serviço de faturas, está _. | . O serviço de faturas esteve lento ao meio-dia.
+na porta 8080, na porta 9000, na porta 9443, na porta 7001 | O serviço de faturas escuta _. | O serviço de faturas escuta agora _. | Mudámos o serviço de faturas, escuta _. | . O serviço de faturas tem um registo de alterações.
++ um modo de teste, uma fila de novas tentativas, um registo de auditoria, um painel | O serviço de faturas tem _. | O serviço de faturas agora tem _. | Acrescentámos _ ao serviço de faturas.
+
+@ pt
+em Aveiro, em Tomar, em Beja, em Guimarães | Eu vivo _. | Agora vivo _. | Mudei de casa, vivo _. | . Gosto de visitar outras cidades.
+com mel, simples, com canela, com muito açúcar | Bebo o café _. | Agora bebo o café _. | Mudei de hábitos, bebo o café _. | . Hoje bebi dois cafés. | . Não havia café, por isso hoje bebi chá.
++ à penicilina, às nozes, aos gatos, ao pólen | Sou alérgico _. | Agora também sou alérgico _. | Disseram-me que sou alérgico _.
+
+@ pt
+em inglês, em alemão, em português, em italiano | Escreve os meus relatórios _. | A partir de agora escreve os meus relatórios _. | Mudei de ideias, escreve os meus relatórios _. | Escreve os meus relatórios _ e já não ^. | . Obrigado pelo relatório. | . O relatório de hoje escreve-o em holandês, só este.
+todas as manhãs, à sexta-feira, uma vez por mês, só quando eu pedir | Manda-me o relatório _. | A partir de agora manda-me o relatório _. | Prefiro que me mandes o relatório _. | . O relatório foi útil.
