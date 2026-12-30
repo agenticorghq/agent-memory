@@ -36,7 +36,10 @@ const ARTICLES: &[&str] = &[
 /// Words that an item can't be taken from alone: "a jar of onions", "Maria da Silva", "such as onions".
 const OPEN: &[&str] = &["of", "de", "del", "da", "do", "dos", "du", "di", "von", "van", "such"];
 /// With these a statement begins, and no item: "I've sold the boat".
-const I: &[&str] = &["i", "yo", "eu", "ich", "je", "j"];
+#[rustfmt::skip]
+const SUBJECTS: &[&str] = &[
+    "i", "we", "he", "she", "they", "yo", "nosotros", "eu", "nós", "ich", "wir", "je", "j", "nous",
+];
 const QUOTES: &[char] = &['"', '“', '«', '\'', '‘', '„'];
 /// How much of an item the news must have to name it.
 const NAMED: f32 = 0.6;
@@ -341,7 +344,7 @@ fn without_items(sentence: &str, news: &[Word]) -> Option<Rest> {
     }
     // "while" and "but" begin no item, but "to" may where the first item has it too. "When" and "on" begin no list.
     let key_in = |w: &Word, list: &[&str]| list.contains(&w.key.split(['\'', '’']).next().unwrap_or(&w.key));
-    let opens = |w: &Word| key_in(w, NON_STANDALONE_OPENERS) || key_in(w, I);
+    let opens = |w: &Word| key_in(w, NON_STANDALONE_OPENERS) || key_in(w, SUBJECTS);
     let repeated = |w: &Word| words[0].iter().any(|other| other.key == w.key);
     if key_in(&words[0][0], NON_STANDALONE_OPENERS) || words[1..].iter().any(|item| opens(&item[0]) && !repeated(&item[0])) {
         return None;
@@ -434,8 +437,14 @@ pub(super) fn rest(news: &str, older: &str, part: &str, others: bool) -> Option<
 /// Whether one of two statements can go without the other, since both are built alike: "I water the ferns. I feed the orchid." After
 /// "I love opera; the costumes are a delight" nobody knows what the second is about without the first.
 fn stands_apart(part: &str, other: &str) -> bool {
-    let other = without_label(other);
-    !states_something(other) || built_alike(without_label(part), other)
+    let label = |text: &str| text.contains(": ");
+    let bare = |text: &str| -> Vec<Word> { words(without_label(text)).into_iter().filter(|w| !w.article).collect() };
+    let (a, b) = (bare(part), bare(other));
+    let same_first = a.first().zip(b.first()).is_some_and(|(a, b)| a.key == b.key);
+    !states_something(without_label(other))
+        || (label(part) && label(other))
+        || same_first
+        || a.iter().map(|w| w.small).eq(b.iter().map(|w| w.small))
 }
 
 fn without_label(text: &str) -> &str {
@@ -566,14 +575,11 @@ mod tests {
         assert_eq!(left("Jonas runs the Tuesday standup now.", duties), Some(text.into()));
         // "It" would be another one without the first sentence.
         assert_eq!(
-            left(
-                "Sold the red kayak.",
-                "The red kayak is in the shed. The tent is upstairs. It leaks."
-            ),
-            Some("The tent is upstairs. It leaks.".into())
+            left("Sold the kayak.", "The kayak is in the shed. The tent is in the loft. It leaks."),
+            Some("The tent is in the loft. It leaks.".into())
         );
         assert_eq!(
-            left("The tent is sold.", "The kayak is in the shed. The tent is upstairs. It leaks."),
+            left("The tent is sold.", "The kayak is in the shed. The tent is in the loft. It leaks."),
             None
         );
     }
@@ -637,9 +643,11 @@ mod tests {
     }
 
     #[test]
-    fn labelled_parts_go_one_by_one() {
+    fn what_is_built_alike_goes_one_by_one() {
         let doors = "Yard: open; Gate: shut; Shed: locked";
         assert_eq!(left("The gate is gone.", doors), Some("Yard: open; Shed: locked".into()));
+        let days = "Ana covers Mondays. Ben covers Fridays.";
+        assert_eq!(left("Ben left the shop.", days), Some("Ana covers Mondays.".into()));
     }
 
     #[test]
@@ -673,6 +681,18 @@ mod tests {
             (
                 "Talking of trips, I've thought about trains, and I've decided to skip Norway.",
                 "I decided to see Norway after all, and thought about trains.",
+            ),
+            (
+                "The opera house is my favourite; the balconies are such a sight.",
+                "I can't stand the opera house any more.",
+            ),
+            (
+                "The staging server is in Oslo. The database runs on port 5440.",
+                "We shut down the staging server.",
+            ),
+            (
+                "Talking of trips, we looked at trains, and we decided to skip Norway.",
+                "We decided to see Norway after all.",
             ),
             // Statements of their own are no items.
             (
