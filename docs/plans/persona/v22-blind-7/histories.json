@@ -1,0 +1,1530 @@
+[
+  {
+    "name": "Mireille Chavanne",
+    "bridge": "Bartosz Majewski",
+    "sessions": [
+      "nave-lancet-survey",
+      "came-milling-notes",
+      "kiln-grisaille-log",
+      "clerestory-scaffolding"
+    ],
+    "towns": [
+      "Chartres",
+      "Poitiers"
+    ],
+    "address": [
+      "Mireille Chavanne maintains her residence in Chartres near the southern cloister.",
+      "On {date}, Mireille Chavanne relocated her household to Poitiers to be closer to the diocesan conservation depot."
+    ],
+    "ask_address": "Which town is Mireille Chavanne based in?",
+    "choices": [
+      "At the start of the north aisle commission, Mireille Chavanne always sealed lead came joints with traditional linseed-oil putty mixed with whiting.",
+      "Mireille Chavanne stopped using linseed-oil putty altogether after curing delays and now seals every came joint with a microcrystalline wax and resin compound instead.",
+      "For cleaning painted grisaille fragments, Mireille Chavanne relies on deionised water swabs rather than dry bristle brushing."
+    ],
+    "ask_choice": "What sealant does Mireille Chavanne use for the lead came joints?",
+    "ask_compatible": "How does Mireille Chavanne clean painted grisaille glass fragments?",
+    "routine": "Every Thursday evening, Mireille Chavanne oils the brass wheels of her hand-cranked lead mill with light mineral oil.",
+    "ask_routine": "What maintenance does Mireille Chavanne carry out on her lead mill on Thursday evenings?",
+    "hop": [
+      "The custom mouth-blown pot-metal ruby glass for Mireille Chavanne's choir lancets is supplied exclusively by Bartosz Majewski.",
+      "Bartosz Majewski operates a wood-fired glasshouse just outside Wrocław that still anneals cylinders in brick lehrs."
+    ],
+    "ask_hop": "Where is the glasshouse that supplies the pot-metal ruby glass for Mireille Chavanne's choir lancets?",
+    "timeline_days": [
+      7,
+      11
+    ],
+    "timeline": [
+      "On {date}, Mireille Chavanne removed the lower rose-window tracery panel from the west facade and crated it for the bench.",
+      "Mireille Chavanne completed the cold-edge bonding of the fractured blue quarry pieces on {date}."
+    ],
+    "ask_timeline": [
+      "Did Mireille Chavanne crate the west facade tracery panel before or after bonding the fractured blue quarry pieces?",
+      "How many days passed between Mireille Chavanne crating the tracery panel and finishing the cold-edge bonding?",
+      "Which conservation step did Mireille Chavanne complete yesterday?"
+    ],
+    "ambiguity": [
+      "Mireille Chavanne keeps a 14th-century copper-foil rubbing of the Saint Denis lancet rolled inside a tin tube in the north workshop drawer.",
+      "Mireille Chavanne also stores a modern translucent Mylar rubbing of the Saint Denis lancet flat in the oak map chest."
+    ],
+    "ask_ambiguity": "Where does Mireille Chavanne store the rubbing of the Saint Denis lancet?",
+    "conflict": [
+      "The cathedral architect's inspection ledger records that Mireille Chavanne replaced 18 corroded iron saddle bars across the south transept bays.",
+      "According to the blacksmith's forge tally, Mireille Chavanne replaced 24 iron saddle bars across the south transept bays."
+    ],
+    "ask_conflict": "How many iron saddle bars did Mireille Chavanne replace in the south transept bays?",
+    "missing": [
+      {
+        "text": "Mireille Chavanne emailed the foundry on Tuesday asking what gauge of heart-lead profile they will extrude for the clerestory border, and she is still awaiting a reply.",
+        "about": [
+          "Mireille Chavanne",
+          "clerestory border lead gauge"
+        ],
+        "query": "What gauge of heart-lead profile will the foundry extrude for Mireille Chavanne's clerestory border?"
+      },
+      {
+        "text": "Mireille Chavanne has finished re-tinning the perimeter border of the south baptistery panel, though the mason has not yet confirmed the reinstallation slot.",
+        "about": [
+          "Mireille Chavanne",
+          "south baptistery panel"
+        ],
+        "query": "When is Mireille Chavanne scheduled to reinstall the south baptistery panel?"
+      },
+      {
+        "text": "Mireille Chavanne sorted the salvaged medieval crown-glass rondels into padded trays after the nave scaffold came down.",
+        "about": [
+          "Mireille Chavanne",
+          "salvaged crown-glass rondels"
+        ],
+        "query": "How many salvaged medieval crown-glass rondels did Mireille Chavanne place in padded trays?"
+      },
+      {
+        "text": "Mireille Chavanne loaded a test batch of silver-stain replacement quarries into the electric muffle kiln before lunch.",
+        "about": [
+          "Mireille Chavanne",
+          "silver-stain test batch"
+        ],
+        "query": "At what firing temperature did Mireille Chavanne set the muffle kiln for the silver-stain quarries?"
+      },
+      {
+        "text": "A visiting heritage chemist asked Mireille Chavanne earlier this week which flux residue had caused the white bloom along the solder beads of bay four, a question that remains unanswered.",
+        "about": [
+          "Mireille Chavanne",
+          "bay four solder bloom"
+        ],
+        "query": "Which flux residue caused the white bloom on the solder beads of bay four in Mireille Chavanne's workshop?"
+      },
+      {
+        "text": "Mireille Chavanne ordered fresh sheets of acid-free tissue and archival cotton tape to interleave the cartoon drawings.",
+        "about": [
+          "Mireille Chavanne",
+          "archival interleaving supplies"
+        ],
+        "query": "Which conservation supplier provided Mireille Chavanne's acid-free tissue and cotton tape?"
+      },
+      {
+        "text": "Mireille Chavanne prefers a tungsten-carbide wheel cutter with a brass handle whenever she scores thick flashed ruby glass.",
+        "about": [
+          "Mireille Chavanne",
+          "tungsten-carbide glass cutter"
+        ],
+        "query": "What brand is the tungsten-carbide wheel cutter Mireille Chavanne uses on flashed ruby glass?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Who authored the 1920s restoration report that Mireille Chavanne consults for the choir windows?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What tin-to-lead ratio does Mireille Chavanne specify for her soldering wire?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How long does Mireille Chavanne leave a freshly cemented lancet panel to cure flat on the bench before hoisting it?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "For documenting hairline cracks under raking light, Mireille Chavanne mounts a 60 mm macro lens on her studio tripod.",
+        "ask": {
+          "en": "Which lens does Mireille Chavanne use to photograph hairline cracks under raking light?",
+          "es": "¿Qué objetivo monta Mireille Chavanne para fotografiar las grietas capilares con luz rasante?",
+          "pt": "Que objetiva usa Mireille Chavanne para fotografar fissuras capilares sob luz rasante?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Mireille Chavanne sent a sample of corroded fifteenth-century potash glass to the regional analytical lab for surface crust testing.",
+        "ask": {
+          "en": "What percentage of gypsum did the regional lab find on Mireille Chavanne's fifteenth-century potash glass sample?",
+          "es": "¿Qué porcentaje de yeso halló el laboratorio regional en la muestra de vidrio potásico del siglo XV de Mireille Chavanne?",
+          "pt": "Que percentagem de gesso encontrou o laboratório regional na amostra de vidro potássico do século XV de Mireille Chavanne?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para proteger los vitrales desmontados durante el traslado en furgoneta, Mireille Chavanne forra las cajas de abeto con espuma de polietileno de celda cerrada.",
+        "ask": {
+          "en": "What lining material does Mireille Chavanne put inside the fir crates when transporting removed stained-glass panels?",
+          "es": "¿Con qué material forra Mireille Chavanne las cajas de abeto para trasladar los vitrales desmontados?",
+          "pt": "Com que material forra Mireille Chavanne as caixas de abeto para transportar os vitrais desmontados?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Mireille Chavanne presentó ante la comisión de patrimonio el informe preliminar sobre la deformación térmica de la lanceta oriental.",
+        "ask": {
+          "en": "Did the heritage committee approve Mireille Chavanne's proposal to add an exterior protective glazing frame to the east lancet?",
+          "es": "¿Aprobó la comisión de patrimonio la propuesta de Mireille Chavanne de colocar un acristalamiento protector exterior en la lanceta oriental?",
+          "pt": "A comissão do património aprovou a proposta de Mireille Chavanne de instalar um envidraçamento protetor exterior na lanceta oriental?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Antes de dessoldar um painel antigo, Mireille Chavanne desenha sempre o traçado exato dos chumbos a carvão sobre papel vegetal de alta gramagem.",
+        "ask": {
+          "en": "What medium and paper does Mireille Chavanne use to trace the lead pattern of an old panel before unsoldering it?",
+          "es": "¿Con qué y sobre qué papel traza Mireille Chavanne el dibujo de los plomos antes de desoldar un panel antiguo?",
+          "pt": "Com que material e sobre que papel desenha Mireille Chavanne o traçado dos chumbos antes de dessoldar um painel antigo?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Mireille Chavanne guarda as tenazes de grozing de aço forjado num rolo de lona encerada pendurado ao lado da bancada de corte.",
+        "ask": {
+          "en": "Where does Mireille Chavanne keep her forged-steel grozing pliers?",
+          "es": "¿Dónde guarda Mireille Chavanne sus tenazas de roer vidrio de acero forjado?",
+          "pt": "Onde guarda Mireille Chavanne as suas tenazes de grozing de aço forjado?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Haruto Nishimura",
+    "bridge": "Sigridur Jonsdottir",
+    "sessions": [
+      "borehole-clamp-check",
+      "telemetry-dish-drift",
+      "fumarole-corrosion-log",
+      "caldera-array-round"
+    ],
+    "towns": [
+      "Hilo",
+      "Waimea"
+    ],
+    "address": [
+      "Field dispatch records list Haruto Nishimura as living in Hilo.",
+      "Haruto Nishimura moved his home to Waimea on {date} after taking over the northern ridge stations."
+    ],
+    "ask_address": "Where is Haruto Nishimura living?",
+    "choices": [
+      "Previously, Haruto Nishimura anchored every shallow borehole sonde with washed quartz sand poured down the casing.",
+      "Haruto Nishimura abandoned quartz sand packing in favor of an electromechanical wall-lock clamp for all borehole sondes.",
+      "When waterproofing junction boxes near sulfur vents, Haruto Nishimura coats the terminal lugs with dielectric silicone grease."
+    ],
+    "ask_choice": "How does Haruto Nishimura anchor shallow borehole sondes inside the casing?",
+    "ask_compatible": "What does Haruto Nishimura apply to terminal lugs in junction boxes near sulfur vents?",
+    "routine": "Before flying out to the caldera rim, Haruto Nishimura verifies the GPS disciplining lock on his spare digitizer unit.",
+    "ask_routine": "What check does Haruto Nishimura run on his spare digitizer unit before flying to the caldera rim?",
+    "hop": [
+      "Haruto Nishimura forwards the raw three-component waveform dumps from Station V-04 directly to Sigridur Jonsdottir.",
+      "Sigridur Jonsdottir runs the harmonic tremor spectral analysis desk at the Reykjanes Observatory."
+    ],
+    "ask_hop": "Which observatory receives the raw three-component waveform dumps that Haruto Nishimura collects at Station V-04?",
+    "timeline_days": [
+      6,
+      10
+    ],
+    "timeline": [
+      "Haruto Nishimura swapped out the corroded solar charge controller at Station K-09 on {date}.",
+      "On {date}, Haruto Nishimura recalibrated the north-south broadband sensor at Station K-09 using a step-pulse test."
+    ],
+    "ask_timeline": [
+      "Which task at Station K-09 did Haruto Nishimura perform first: replacing the solar charge controller or running the step-pulse recalibration?",
+      "What was the gap in days between Haruto Nishimura's solar charge controller swap and the broadband recalibration at Station K-09?",
+      "What field work did Haruto Nishimura finish at Station K-09 yesterday?"
+    ],
+    "ambiguity": [
+      "Haruto Nishimura carries a 12-volt lithium iron phosphate battery pack strapped to the rack for the east-flank repeater.",
+      "Haruto Nishimura also keeps a sealed lead-acid battery bank inside the concrete vault for the east-flank repeater."
+    ],
+    "ask_ambiguity": "What type of battery does Haruto Nishimura use for the east-flank repeater?",
+    "conflict": [
+      "The drilling contractor's completion sheet states that Haruto Nishimura lowered the triaxial geophone to a depth of 85 meters in Borehole B-12.",
+      "The observatory telemetry log says Haruto Nishimura seated the triaxial geophone at 102 meters in Borehole B-12."
+    ],
+    "ask_conflict": "At what depth did Haruto Nishimura seat the triaxial geophone in Borehole B-12?",
+    "missing": [
+      {
+        "text": "Haruto Nishimura noticed intermittent dropouts on the wind-turbine trickle charger at the summit mast.",
+        "about": [
+          "Haruto Nishimura",
+          "summit mast trickle charger"
+        ],
+        "query": "What output voltage did Haruto Nishimura measure on the summit mast trickle charger?"
+      },
+      {
+        "text": "Haruto Nishimura messaged the sensor manufacturer last Wednesday to ask what the exact corner frequency is on the replacement short-period vertical geophones, and he has not heard back yet.",
+        "about": [
+          "Haruto Nishimura",
+          "short-period vertical geophones"
+        ],
+        "query": "What is the corner frequency of the replacement short-period vertical geophones Haruto Nishimura ordered?"
+      },
+      {
+        "text": "Haruto Nishimura inspected the stainless-steel wellhead flange on the new southwest borehole before lowering the winch cable.",
+        "about": [
+          "Haruto Nishimura",
+          "southwest borehole casing"
+        ],
+        "query": "What is the internal diameter of the southwest borehole casing Haruto Nishimura inspected?"
+      },
+      {
+        "text": "Haruto Nishimura packed a freshly calibrated tiltmeter into a pelican case for the coastal crater site.",
+        "about": [
+          "Haruto Nishimura",
+          "coastal crater tiltmeter"
+        ],
+        "query": "What is the serial number of the tiltmeter Haruto Nishimura packed for the coastal crater site?"
+      },
+      {
+        "text": "Haruto Nishimura switched Station M-02 to low-power burst transmission while dense volcanic ash clouds blocked sunlight.",
+        "about": [
+          "Haruto Nishimura",
+          "Station M-02 burst transmission"
+        ],
+        "query": "How many days of autonomous power does Station M-02 have under Haruto Nishimura's low-power burst mode?"
+      },
+      {
+        "text": "The island ranger asked Haruto Nishimura on Monday which VHF repeater channel his crew will monitor during the fumarole ridge maintenance, and that question is still pending an answer.",
+        "about": [
+          "Haruto Nishimura",
+          "VHF repeater channel"
+        ],
+        "query": "Which VHF repeater channel will Haruto Nishimura's crew monitor during the fumarole ridge maintenance?"
+      },
+      {
+        "text": "Haruto Nishimura reviewed the core log from Borehole B-07 to check why ambient microseism noise spiked after heavy rain.",
+        "about": [
+          "Haruto Nishimura",
+          "Borehole B-07 core log"
+        ],
+        "query": "Which volcanic rock stratum did the Borehole B-07 core log show at the depth Haruto Nishimura reviewed?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which helicopter pilot usually flies Haruto Nishimura's heavy winch gear up to the summit stations?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "When was the last time Haruto Nishimura's team replaced the armored Kevlar downhole cable at Station V-01?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How far from the active lava tube is the farthest borehole station that Haruto Nishimura services?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "To prevent acid condensation from eating through the telemetry mast bolts, Haruto Nishimura uses marine-grade titanium fasteners on every summit tower.",
+        "ask": {
+          "en": "What material are the fasteners Haruto Nishimura installs on the summit telemetry masts?",
+          "es": "¿De qué material son los tornillos que coloca Haruto Nishimura en las torres de telemetría de la cumbre?",
+          "pt": "De que material são os parafusos que Haruto Nishimura instala nas torres de telemetria do cume?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Haruto Nishimura filed an incident note after a sudden thermal spike tripped the shutdown relay inside Borehole B-03.",
+        "ask": {
+          "en": "What peak borehole temperature triggered the shutdown relay in Borehole B-03 during Haruto Nishimura's shift?",
+          "es": "¿Qué temperatura máxima en el pozo activó el relé de apagado en el pozo B-03 durante el turno de Haruto Nishimura?",
+          "pt": "Qual foi a temperatura máxima que acionou o relé de desligamento no furo B-03 durante o turno de Haruto Nishimura?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Cuando Haruto Nishimura alinea las antenas direccionales hacia el repetidor de la costa, usa un inclinómetro digital sujetado al mástil con abrazaderas de neopreno.",
+        "ask": {
+          "en": "What instrument does Haruto Nishimura clamp to the mast when aligning directional antennas toward the coastal repeater?",
+          "es": "¿Qué instrumento sujeta Haruto Nishimura al mástil para alinear las antenas direccionales hacia el repetidor de la costa?",
+          "pt": "Qual instrumento Haruto Nishimura prende ao mastro ao alinhar as antenas direcionais para o repetidor da costa?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para que las cuadrillas orienten bien los sensores triaxiales en cada revisión, Haruto Nishimura empotra una placa de latón grabada con el acimut magnético en el brocal de hormigón de cada pozo.",
+        "ask": {
+          "en": "What does Haruto Nishimura embed in each borehole's concrete collar so crews can orient the triaxial sensors during servicing?",
+          "es": "¿Qué empotra Haruto Nishimura en el brocal de hormigón de cada pozo para que las cuadrillas orienten los sensores triaxiales?",
+          "pt": "O que Haruto Nishimura embute na borda de concreto de cada poço para que as equipes orientem os sensores triaxiais durante a manutenção?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Para testar o aterramento contra raios nas estações de encosta, Haruto Nishimura utiliza um terrômetro portátil de três estacas.",
+        "ask": {
+          "en": "What tool does Haruto Nishimura use to test the lightning grounding at slope stations?",
+          "es": "¿Qué equipo utiliza Haruto Nishimura para probar la puesta a tierra contra rayos en las estaciones de ladera?",
+          "pt": "Que aparelho Haruto Nishimura usa para testar o aterramento contra raios nas estações de encosta?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Haruto Nishimura solicitou à equipe de logística o envio de novos anéis de vedação de fluoroelastômero para os conectores submarinos da estação costeira.",
+        "ask": {
+          "en": "How many fluoroelastomer O-rings did the logistics team ship to Haruto Nishimura for the coastal station connectors?",
+          "es": "¿Cuántos anillos selladores de fluoroelastómero envió el equipo de logística a Haruto Nishimura para los conectores de la estación costera?",
+          "pt": "Quantos anéis de vedação de fluoroelastômero a equipe de logística enviou para Haruto Nishimura para os conectores da estação costeira?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Zuzana Horvath",
+    "bridge": "Giacomo Santoro",
+    "sessions": [
+      "reed-waxing-bench",
+      "bellows-gusset-repair",
+      "musette-tuning-log",
+      "bass-machine-setup"
+    ],
+    "towns": [
+      "Zvolen",
+      "Trnava"
+    ],
+    "address": [
+      "Zuzana Horvath has her home and cellar workshop in Zvolen.",
+      "As of {date}, Zuzana Horvath moved to Trnava to share a timber-drying barn with two luthiers."
+    ],
+    "ask_address": "In which town does Zuzana Horvath live?",
+    "choices": [
+      "In her early rebuilds, Zuzana Horvath always glued leather reed valves with hide glue brushed on warm.",
+      "Zuzana Horvath phased out hide glue for reed valves completely and now bonds every leather valve with a flexible shellac-based contact cement.",
+      "When raising the pitch of a flat steel reed tongue, Zuzana Horvath strokes the tip with a fine diamond-coated needle file instead of a rotary burr."
+    ],
+    "ask_choice": "What adhesive does Zuzana Horvath use to attach leather reed valves?",
+    "ask_compatible": "What tool does Zuzana Horvath use when raising the pitch of a flat steel reed tongue?",
+    "routine": "At the close of each workday, Zuzana Horvath unplugs her beeswax melting spoon and covers the wax pot with a cedar lid.",
+    "ask_routine": "What does Zuzana Horvath do with her beeswax melting pot at the end of each workday?",
+    "hop": [
+      "Zuzana Horvath sources all of her hand-finished tipo a mano blue-steel reed sets from Giacomo Santoro.",
+      "Giacomo Santoro tempers his reed plates in a family foundry on the outskirts of Castelfidardo."
+    ],
+    "ask_hop": "In what town are the tipo a mano blue-steel reed sets that Zuzana Horvath buys tempered?",
+    "timeline_days": [
+      8,
+      13
+    ],
+    "timeline": [
+      "On {date}, Zuzana Horvath stripped the cracked black celluloid off a 1954 chromatic button accordion treble casing.",
+      "Zuzana Horvath re-taped all fourteen folds of the restored bellows with crimson linen calico on {date}."
+    ],
+    "ask_timeline": [
+      "Did Zuzana Horvath strip the cracked celluloid before or after re-taping the bellows folds?",
+      "How many days separated Zuzana Horvath stripping the celluloid and re-taping the bellows?",
+      "What restoration step did Zuzana Horvath complete yesterday?"
+    ],
+    "ambiguity": [
+      "Zuzana Horvath keeps a 120-bass Italian piano accordion on the showroom wall shelf for customers to test.",
+      "Zuzana Horvath also keeps a 120-bass Italian piano accordion on the tuning table awaiting a bassoon-bank rewax."
+    ],
+    "ask_ambiguity": "Where is Zuzana Horvath's 120-bass Italian piano accordion?",
+    "conflict": [
+      "The folk ensemble's commission sheet specifies that Zuzana Horvath tuned the wet musette tremolo of their diatonic box to 14 cents sharp.",
+      "Zuzana Horvath's bench strobe log records that she tuned the wet musette tremolo of the folk ensemble's diatonic box to 22 cents sharp."
+    ],
+    "ask_conflict": "How many cents sharp did Zuzana Horvath tune the wet musette tremolo on the folk ensemble's diatonic box?",
+    "missing": [
+      {
+        "text": "Zuzana Horvath is rebuilding the stepped Stradella bass mechanism on an antique German concert instrument.",
+        "about": [
+          "Zuzana Horvath",
+          "antique German bass mechanism"
+        ],
+        "query": "How many bass buttons does the antique German concert instrument Zuzana Horvath is rebuilding have?"
+      },
+      {
+        "text": "Zuzana Horvath calibrated her optical strobe tuner before starting on the chamber quartet's free-bass accordion.",
+        "about": [
+          "Zuzana Horvath",
+          "chamber quartet accordion tuning"
+        ],
+        "query": "To what reference pitch in hertz did Zuzana Horvath tune the chamber quartet's free-bass accordion?"
+      },
+      {
+        "text": "A client from Bratislava wrote to Zuzana Horvath on Thursday asking which tonewood she recommends for the soundboard of a custom bayán, and Zuzana Horvath has not sent her answer yet.",
+        "about": [
+          "Zuzana Horvath",
+          "custom bayán soundboard"
+        ],
+        "query": "Which tonewood does Zuzana Horvath recommend for the soundboard of the Bratislava client's custom bayán?"
+      },
+      {
+        "text": "Zuzana Horvath blends raw beeswax with pine rosin and a drop of linseed oil in a double boiler before waxing reed blocks.",
+        "about": [
+          "Zuzana Horvath",
+          "reed wax blend"
+        ],
+        "query": "What proportion of pine rosin to beeswax does Zuzana Horvath use in her reed-waxing blend?"
+      },
+      {
+        "text": "Zuzana Horvath trimmed the maple grille frame to lighten the treble side of a touring busker's accordion.",
+        "about": [
+          "Zuzana Horvath",
+          "touring busker's accordion"
+        ],
+        "query": "How much does the touring busker's accordion weigh after Zuzana Horvath trimmed the grille frame?"
+      },
+      {
+        "text": "Zuzana Horvath cut fresh foam-rubber gaskets to stop air leaks along the bellows frame of a student instrument.",
+        "about": [
+          "Zuzana Horvath",
+          "bellows frame gaskets"
+        ],
+        "query": "How thick are the foam-rubber gaskets Zuzana Horvath cut for the student instrument?"
+      },
+      {
+        "text": "Zuzana Horvath asked the cardboard bellows-form supplier last week whether they still manufacture 20-fold narrow profiles, and she is still waiting to hear back.",
+        "about": [
+          "Zuzana Horvath",
+          "20-fold bellows profiles"
+        ],
+        "query": "Does Zuzana Horvath's cardboard form supplier still manufacture 20-fold narrow bellows profiles?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Who taught Zuzana Horvath how to rivet individual steel reed tongues onto aluminum plates?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What shade of celluloid did Zuzana Horvath choose for the custom C-system chromatic accordion she is building for herself?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "In what month does Zuzana Horvath close her workshop for the annual Alpine folk-music fair?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "To flatten warped aluminum reed plates without marring the slot edges, Zuzana Horvath laps them gently on a cast-iron surface plate.",
+        "ask": {
+          "en": "What does Zuzana Horvath lap warped aluminum reed plates on to flatten them?",
+          "es": "¿Sobre qué superficie asienta Zuzana Horvath las placas de aluminio torcidas para enderezarlas?",
+          "pt": "Sobre qual superfície Zuzana Horvath alinha as placas de alumínio empenadas para desempená-las?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Zuzana Horvath stores her spare brass bellows corners sorted by radius inside an old apothecary cabinet behind the tuning bellows.",
+        "ask": {
+          "en": "Where does Zuzana Horvath keep her spare brass bellows corners?",
+          "es": "¿Dónde guarda Zuzana Horvath los esquineros de bronce de repuesto para fuelles?",
+          "pt": "Onde Zuzana Horvath guarda as cantoneiras de latão sobressalentes para os foles?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para limpiar el óxido superficial de las lengüetas sin sacarles demasiado metal, Zuzana Horvath pasa una goma abrasiva blanda de grano fino.",
+        "ask": {
+          "en": "What does Zuzana Horvath use to remove light rust from reed tongues without taking off too much metal?",
+          "es": "¿Con qué saca Zuzana Horvath el óxido superficial de las lengüetas sin gastar demasiado metal?",
+          "pt": "O que Zuzana Horvath usa para tirar a ferrugem superficial das palhetas sem desgastar metal demais?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Zuzana Horvath desarmó la caja de registros de un acordeón de concierto para revisar por qué se trababa la corredera del clarinete.",
+        "ask": {
+          "en": "What caused the clarinet register slide to jam on the concert accordion Zuzana Horvath took apart?",
+          "es": "¿Qué provocaba que se trabara la corredera del registro de clarinete en el acordeón de concierto que desarmó Zuzana Horvath?",
+          "pt": "O que fazia a corrediça do registro de clarinete travar no acordeão de concerto que Zuzana Horvath desmontou?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Quando precisa testar a vedação de um fole recém-colado, Zuzana Horvath mede o tempo de descida por gravidade com um peso de chumbo de dois quilos sobre a tampa.",
+        "ask": {
+          "en": "How heavy is the lead weight Zuzana Horvath sets on the cover to gravity-test the air seal of a newly glued bellows?",
+          "es": "¿Cuánto pesa el bloque de plomo que apoya Zuzana Horvath sobre la tapa para probar la hermeticidad de un fuelle recién pegado?",
+          "pt": "Quantos quilos pesa o bloco de chumbo que Zuzana Horvath coloca sobre a tampa para testar a vedação de um fole recém-colado?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Zuzana Horvath recebeu um pedido de restauração de um bandoneón antigo trazido por um colecionador de Montevidéu.",
+        "ask": {
+          "en": "In what year was the antique bandoneon brought to Zuzana Horvath by the Montevideo collector built?",
+          "es": "¿En qué año fue fabricado el bandoneón antiguo que le llevó el coleccionista de Montevideo a Zuzana Horvath?",
+          "pt": "Em que ano foi fabricado o bandoneón antigo levado pelo colecionador de Montevidéu para Zuzana Horvath?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Tariq Al-Mansoor",
+    "bridge": "Niamh Gallagher",
+    "sessions": [
+      "dawn-inversion-brief",
+      "burner-coil-service",
+      "chase-crew-debrief",
+      "envelope-porosity-test"
+    ],
+    "towns": [
+      "Albuquerque",
+      "Taos"
+    ],
+    "address": [
+      "Tariq Al-Mansoor's flight log lists his permanent address in Albuquerque.",
+      "Tariq Al-Mansoor relocated to Taos on {date} to operate the upper gorge morning charters."
+    ],
+    "ask_address": "What town does Tariq Al-Mansoor live in?",
+    "choices": [
+      "For his first three seasons, Tariq Al-Mansoor inflated the cold envelope using a single gasoline-powered 8-horsepower fan.",
+      "Tariq Al-Mansoor retired the gasoline inflator fan for good and switched to a twin-battery electric blower for every cold inflation.",
+      "Before releasing a pibal weather balloon at pre-dawn setup, Tariq Al-Mansoor ties a small green LED glow-stick to the neck so he can track wind shear."
+    ],
+    "ask_choice": "What kind of fan does Tariq Al-Mansoor use for cold inflation of the balloon envelope?",
+    "ask_compatible": "What does Tariq Al-Mansoor attach to his pre-dawn pibal weather balloon to track wind shear?",
+    "routine": "After every landing, Tariq Al-Mansoor bleeds the propane manifolds dry and caps the Rego fittings with brass dust plugs.",
+    "ask_routine": "What procedure does Tariq Al-Mansoor follow on the propane manifolds after landing?",
+    "hop": [
+      "Tariq Al-Mansoor sends his ripstop nylon envelopes to Niamh Gallagher for annual fabric porosity and grab-strength certification.",
+      "Niamh Gallagher runs an FAA-certified repair loft out of a converted hangar in Durango."
+    ],
+    "ask_hop": "In which town is the certified repair loft that tests Tariq Al-Mansoor's balloon envelopes?",
+    "timeline_days": [
+      7,
+      12
+    ],
+    "timeline": [
+      "On {date}, Tariq Al-Mansoor replaced a frayed Nomex scoop panel near the mouth of his 180,000-cubic-foot envelope.",
+      "Tariq Al-Mansoor flew a tethered night-glow demonstration over the river meadow on {date}."
+    ],
+    "ask_timeline": [
+      "Was Tariq Al-Mansoor's Nomex scoop repair before or after the tethered night-glow demonstration?",
+      "How many days elapsed between Tariq Al-Mansoor replacing the Nomex scoop panel and flying the night-glow demonstration?",
+      "What event did Tariq Al-Mansoor fly yesterday?"
+    ],
+    "ambiguity": [
+      "Tariq Al-Mansoor keeps a spare suede-wrapped wicker gondola strapped on the flat-bed trailer behind the barn.",
+      "Tariq Al-Mansoor also keeps a partitioned passenger wicker gondola inside the steel hangar bay."
+    ],
+    "ask_ambiguity": "Where is Tariq Al-Mansoor's wicker gondola stored?",
+    "conflict": [
+      "The chase-truck logbook states that Tariq Al-Mansoor touched down 11 kilometers south of the launch meadow on the Tuesday charter.",
+      "The passenger GPS track summary shows Tariq Al-Mansoor landed 16 kilometers south of the launch meadow on the Tuesday charter."
+    ],
+    "ask_conflict": "How many kilometers south of the launch meadow did Tariq Al-Mansoor land on the Tuesday charter?",
+    "missing": [
+      {
+        "text": "Tariq Al-Mansoor emailed the valley glider club on Friday to ask which CTAF frequency they will switch to during the autumn ridge-soaring meet, and he is still waiting for a reply.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "glider club CTAF frequency"
+        ],
+        "query": "Which CTAF frequency will the valley glider club use during the autumn meet that Tariq Al-Mansoor asked about?"
+      },
+      {
+        "text": "Tariq Al-Mansoor noticed the whisper-burner flame stuttering slightly when the dawn air temperature dropped below freezing.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "whisper-burner propane pressure"
+        ],
+        "query": "What tank pressure in PSI did Tariq Al-Mansoor read on the propane gauge when the whisper-burner stuttered?"
+      },
+      {
+        "text": "Tariq Al-Mansoor climbed above the low fog deck to catch a steady northeast drift back toward the highway.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "northeast drift altitude"
+        ],
+        "query": "At what altitude did Tariq Al-Mansoor find the northeast drift above the fog deck?"
+      },
+      {
+        "text": "The chase crew chief asked Tariq Al-Mansoor earlier today whether the alfalfa farmer along the west bend has cleared the irrigation pipes from the recovery field, a question that remains unanswered.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "west bend recovery field"
+        ],
+        "query": "Has the alfalfa farmer along the west bend cleared the irrigation pipes from Tariq Al-Mansoor's recovery field?"
+      },
+      {
+        "text": "Tariq Al-Mansoor updated the airworthiness binder for his smaller seven-passenger charter balloon.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "seven-passenger balloon registration"
+        ],
+        "query": "What is the registration number of Tariq Al-Mansoor's seven-passenger charter balloon?"
+      },
+      {
+        "text": "Tariq Al-Mansoor strapped upright stainless-steel Worthington cylinders into the basket corners before dawn briefing.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "Worthington propane cylinders"
+        ],
+        "query": "How many Worthington propane cylinders did Tariq Al-Mansoor load into the basket?"
+      },
+      {
+        "text": "Tariq Al-Mansoor scrubbed Sunday's second launch window after surface gusts picked up across the mesa.",
+        "about": [
+          "Tariq Al-Mansoor",
+          "Sunday surface gusts"
+        ],
+        "query": "How strong were the surface gusts in knots when Tariq Al-Mansoor scrubbed Sunday's launch?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Who serves as Tariq Al-Mansoor's lead chase-vehicle driver on weekend charters?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How many total flight hours has Tariq Al-Mansoor logged on his dual-burner frame?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What color scheme is sewn onto the crown panels of Tariq Al-Mansoor's primary charter envelope?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "During steep valley descents, Tariq Al-Mansoor monitors his vertical sink rate on an acoustic variometer clipped to the burner upright.",
+        "ask": {
+          "en": "What instrument does Tariq Al-Mansoor clip to the burner upright to monitor vertical sink rate?",
+          "es": "¿Qué instrumento sujeta Tariq Al-Mansoor al poste del quemador para vigilar la tasa de descenso vertical?",
+          "pt": "Que instrumento prende Tariq Al-Mansoor ao suporte do queimador para acompanhar a razão de descida vertical?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Tariq Al-Mansoor inspected the parachute-valve shroud lines after an abrupt thermal bump twisted the crown ring.",
+        "ask": {
+          "en": "How many parachute-valve shroud lines did Tariq Al-Mansoor have to re-tie after the thermal bump?",
+          "es": "¿Cuántas líneas de la válvula de paracaídas tuvo que volver a anudar Tariq Al-Mansoor tras la sacudida térmica?",
+          "pt": "Quantas linhas da válvula de paraquedas teve Tariq Al-Mansoor de voltar a atar depois da turbulência térmica?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para calentar los cilindros de propano en las madrugadas heladas, Tariq Al-Mansoor envuelve cada tanque con mantas térmicas eléctricas antes de salir al campo.",
+        "ask": {
+          "en": "How does Tariq Al-Mansoor warm the propane cylinders on freezing mornings before heading to the launch field?",
+          "es": "¿Cómo calienta Tariq Al-Mansoor los cilindros de propano en las madrugadas heladas antes de salir al campo?",
+          "pt": "Como aquece Tariq Al-Mansoor as botijas de propano nas madrugadas geladas antes de ir para o campo de descolagem?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Tariq Al-Mansoor envió el altímetro barométrico de la barquilla al taller de aviónica para su calibración bienal.",
+        "ask": {
+          "en": "When will the avionics shop return Tariq Al-Mansoor's barometric altimeter after its biennial calibration?",
+          "es": "¿Cuándo devolverá el taller de aviónica el altímetro barométrico de Tariq Al-Mansoor tras su calibración bienal?",
+          "pt": "Quando devolverá a oficina de aviónica o altímetro barométrico de Tariq Al-Mansoor após a calibração bienal?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Tariq Al-Mansoor usa luvas de cabedal de veado sem forro sempre que manuseia os cabos de amarração durante o enchimento a quente.",
+        "ask": {
+          "en": "What kind of gloves does Tariq Al-Mansoor wear when handling tether lines during hot inflation?",
+          "es": "¿Qué tipo de guantes usa Tariq Al-Mansoor cuando manipula las cuerdas de amarre durante el inflado en caliente?",
+          "pt": "Que tipo de luvas usa Tariq Al-Mansoor quando manuseia os cabos de amarração durante o enchimento a quente?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Antes de dobrar o envelope no saco de transporte, Tariq Al-Mansoor estende uma lona de polipropileno sobre o terreno pedregoso para evitar rasgões no tecido.",
+        "ask": {
+          "en": "What does Tariq Al-Mansoor lay down on stony ground before folding the balloon envelope into its storage bag?",
+          "es": "¿Qué extiende Tariq Al-Mansoor sobre el terreno pedregoso antes de doblar la vela del globo en su bolsa de transporte?",
+          "pt": "O que estende Tariq Al-Mansoor sobre o terreno pedregoso antes de dobrar o envelope do balão no saco de transporte?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Halina Krawczyk",
+    "bridge": "Gaël Perrot",
+    "sessions": [
+      "warp-tension-check",
+      "verdure-border-repair",
+      "madder-dye-lot",
+      "gallery-crating"
+    ],
+    "towns": [
+      "Aubusson",
+      "Ghent"
+    ],
+    "address": [
+      "Halina Krawczyk lives in a loft above a former textile mill in Aubusson.",
+      "On {date}, Halina Krawczyk relocated her household to Ghent to be closer to the municipal conservation annex."
+    ],
+    "ask_address": "Where does Halina Krawczyk live?",
+    "choices": [
+      "When re-warping sixteenth-century fragments, Halina Krawczyk originally insisted on hand-spun Flanders linen for every replacement warp thread.",
+      "Halina Krawczyk stopped using Flanders linen for replacement warps and switched permanently to unbleached Belgian flax spun at a tighter twist.",
+      "For holding down loose weft tails during slit sewing, Halina Krawczyk always reaches for bone bobbins rather than turned boxwood ones."
+    ],
+    "ask_choice": "What fiber does Halina Krawczyk use for replacement warp threads?",
+    "ask_compatible": "What kind of bobbins does Halina Krawczyk prefer when securing weft tails?",
+    "routine": "Every Friday afternoon, Halina Krawczyk scrubs the brass teeth of her heavy beating comb with chalk powder so lanolin from wool weft does not build up.",
+    "ask_routine": "How does Halina Krawczyk clean her beating comb each week?",
+    "hop": [
+      "Halina Krawczyk sends her faded silk samples for colorimetric matching to the independent dye chemist Gaël Perrot.",
+      "Gaël Perrot runs his spectrographic dye lab out of a converted boat shed beside the Scheldt canal."
+    ],
+    "ask_hop": "Where is the lab of the dye chemist Halina Krawczyk uses for silk matching located?",
+    "timeline_days": [
+      7,
+      11
+    ],
+    "timeline": [
+      "On {date}, Halina Krawczyk unrolled the seventeenth-century hunting tapestry onto the vacuum suction table to flatten its buckled selvedge.",
+      "On {date}, Halina Krawczyk mounted that same hunting tapestry onto the upright high-warp loom so the missing sky passages could be rewoven."
+    ],
+    "ask_timeline": [
+      "Did Halina Krawczyk flatten the hunting tapestry on the suction table before or after mounting it on the high-warp loom?",
+      "How many days passed between Halina Krawczyk flattening the hunting tapestry and mounting it on the loom?",
+      "What did Halina Krawczyk do with the hunting tapestry yesterday?"
+    ],
+    "ambiguity": [
+      "Halina Krawczyk finished consolidating the tear along the lower hem of the botanical verdure panel commissioned by St. Bavo Abbey.",
+      "Halina Krawczyk is still reweaving the torn border of the maritime heraldry panel lent by the Antwerp Guildhall."
+    ],
+    "ask_ambiguity": "Has Halina Krawczyk finished repairing the torn panel?",
+    "conflict": [
+      "According to the registrar's intake ledger, Halina Krawczyk logged 142 hours on the floral frieze restoration before the autumn audit.",
+      "In the studio's quarterly insurance filing, Halina Krawczyk is credited with 118 hours on the floral frieze restoration before the autumn audit."
+    ],
+    "ask_conflict": "How many hours did Halina Krawczyk spend on the floral frieze restoration before the autumn audit?",
+    "missing": [
+      {
+        "text": "During Tuesday's climate check, Halina Krawczyk asked the building engineer what relative humidity percentage the new oak roller beam can tolerate before swelling, and she is still waiting for his reply.",
+        "about": [
+          "Halina Krawczyk",
+          "oak roller beam humidity limit"
+        ],
+        "query": "What relative humidity percentage can Halina Krawczyk's new oak roller beam tolerate before swelling?"
+      },
+      {
+        "text": "Halina Krawczyk emailed the Bruges museum curator last week to ask whether the missing falcon wing should be left as a toned neutral linen ground or reconstructed in wool, but no decision has come back yet.",
+        "about": [
+          "Halina Krawczyk",
+          "missing falcon wing treatment"
+        ],
+        "query": "Should Halina Krawczyk leave the missing falcon wing as neutral linen or reconstruct it in wool?"
+      },
+      {
+        "text": "Halina Krawczyk placed an order for weld-dyed worsted wool skeins from a small mill in Yorkshire to match the golden foliage.",
+        "about": [
+          "Halina Krawczyk",
+          "Yorkshire wool order"
+        ],
+        "query": "When will Halina Krawczyk's weld-dyed wool skeins from Yorkshire arrive?"
+      },
+      {
+        "text": "Halina Krawczyk wet-cleaned the soot-darkened choir hanging in a deionized bath using a mild non-ionic surfactant.",
+        "about": [
+          "Halina Krawczyk",
+          "choir hanging wash"
+        ],
+        "query": "Which brand of non-ionic surfactant did Halina Krawczyk use for the choir hanging bath?"
+      },
+      {
+        "text": "Halina Krawczyk spent the morning counting warp ends across the central medallion of the pastoral hanging under a linen tester.",
+        "about": [
+          "Halina Krawczyk",
+          "pastoral hanging warp density"
+        ],
+        "query": "How many warp ends per centimeter did Halina Krawczyk count in the pastoral hanging?"
+      },
+      {
+        "text": "Halina Krawczyk works primarily on an oak high-warp loom that was custom-built for her studio nine years ago.",
+        "about": [
+          "Halina Krawczyk",
+          "oak high-warp loom"
+        ],
+        "query": "Who built Halina Krawczyk's oak high-warp loom?"
+      },
+      {
+        "text": "Halina Krawczyk asked the art handlers to prepare a climate-buffered wooden crate for shipping the restored tournament tapestry back to Liège.",
+        "about": [
+          "Halina Krawczyk",
+          "tournament tapestry crate"
+        ],
+        "query": "What are the interior dimensions of the crate prepared for Halina Krawczyk's tournament tapestry?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Why did Halina Krawczyk stop accepting private commissions from auction houses?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Where does Halina Krawczyk store her archival box of nineteenth-century metallic gilt threads?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What gauge of curved surgical needle does Halina Krawczyk use for couching loose silver weft?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Halina Krawczyk keeps a cedarwood tray of natural madder and indigo dye swatches bolted beside the north window so she can judge wool tones in daylight.",
+        "ask": {
+          "en": "Why does Halina Krawczyk keep her dye swatch tray near the north window?",
+          "es": "¿Por qué guarda Halina Krawczyk la bandeja de muestras de tintes junto a la ventana norte?",
+          "pt": "Porque é que Halina Krawczyk mantém o tabuleiro de amostras de corantes junto à janela norte?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Halina Krawczyk replaced the frayed hemp heddle cords on the upper lease rod before starting the autumn restoration.",
+        "ask": {
+          "en": "How long did it take Halina Krawczyk to replace the hemp heddle cords?",
+          "es": "¿Cuánto tardó Halina Krawczyk en cambiar los cordones de cáñamo de los lizos?",
+          "pt": "Quanto tempo demorou Halina Krawczyk a substituir os cordões de cânhamo dos liços?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Cuando Halina Krawczyk cose el forro protector en el reverso de un tapiz flamenco, utiliza siempre sarga de algodón sin blanquear para que el tejido transpire.",
+        "ask": {
+          "en": "What fabric does Halina Krawczyk sew onto the back of Flemish tapestries as a protective lining?",
+          "es": "¿Qué tela cose Halina Krawczyk en el reverso de los tapices flamencos como forro protector?",
+          "pt": "Que tecido costura Halina Krawczyk no reverso das tapeçarias flamengas como forro protetor?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Halina Krawczyk fotografía cada sección restaurada bajo luz rasante antes de retirar el paño del telar vertical.",
+        "ask": {
+          "en": "What lighting does Halina Krawczyk use to photograph restored sections before taking them off the loom?",
+          "es": "¿Con qué iluminación fotografía Halina Krawczyk las zonas restauradas antes de desmontar el paño del telar?",
+          "pt": "Que iluminação usa Halina Krawczyk para fotografar as zonas restauradas antes de retirar o pano do tear?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Para assentar as costuras de fenda sem aquecer a lã antiga, Halina Krawczyk coloca pesos de chumbo revestidos a camurça durante a noite.",
+        "ask": {
+          "en": "What does Halina Krawczyk place overnight to flatten slit seams without using heat?",
+          "es": "¿Qué coloca Halina Krawczyk durante la noche para asentar las costuras sin aplicar calor?",
+          "pt": "O que coloca Halina Krawczyk durante a noite para assentar as costuras sem usar calor?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Halina Krawczyk recebeu um convite do Museu Nacional de Arte Antiga para examinar uma série de tapeçarias quinhentistas no próximo trimestre.",
+        "ask": {
+          "en": "How many sixteenth-century tapestries was Halina Krawczyk invited to examine at the Museu Nacional de Arte Antiga?",
+          "es": "¿Cuántos tapices del siglo XVI han invitado a examinar a Halina Krawczyk en el Museu Nacional de Arte Antiga?",
+          "pt": "Quantas tapeçarias quinhentistas foi Halina Krawczyk convidada a examinar no Museu Nacional de Arte Antiga?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Sotiris Makris",
+    "bridge": "Dimitra Tsakiri",
+    "sessions": [
+      "brine-density-log",
+      "sluice-gate-dredge",
+      "fleur-skimming",
+      "autumn-bund-repair"
+    ],
+    "towns": [
+      "Messolonghi",
+      "Kalloni"
+    ],
+    "address": [
+      "Sotiris Makris keeps his home near the lagoon embankments in Messolonghi.",
+      "On {date}, Sotiris Makris moved up to Kalloni to take over a family block of shallow crystallizers."
+    ],
+    "ask_address": "Which town is Sotiris Makris living in?",
+    "choices": [
+      "For scraping the hard bottom crust out of the crystallizer beds, Sotiris Makris used to favor heavy galvanized steel rakes.",
+      "Sotiris Makris retired his steel rakes for good and now works exclusively with wide chestnut-wood push boards so he does not gouge the clay floor.",
+      "Whenever he checks brine salinity in the feeder channels, Sotiris Makris relies on a weighted glass Baumé hydrometer rather than a digital refractometer."
+    ],
+    "ask_choice": "What tool does Sotiris Makris use to scrape salt from the crystallizer beds?",
+    "ask_compatible": "How does Sotiris Makris measure brine salinity in the feeder channels?",
+    "routine": "At dusk, Sotiris Makris rinses his wicker draining baskets in fresh rainwater from the cistern so salt crystals do not snap the woven reeds.",
+    "ask_routine": "What does Sotiris Makris do to his wicker draining baskets at dusk?",
+    "hop": [
+      "Sotiris Makris buys his hand-cut cedar sluice paddles from the boatbuilder Dimitra Tsakiri.",
+      "Dimitra Tsakiri's workshop sits at the far end of the old drydock next to the municipal weighbridge."
+    ],
+    "ask_hop": "Where is the workshop of the boatbuilder who makes Sotiris Makris's cedar sluice paddles?",
+    "timeline_days": [
+      6,
+      12
+    ],
+    "timeline": [
+      "On {date}, Sotiris Makris opened the tidal intake gate to flood the outer concentrating ponds with seawater.",
+      "On {date}, Sotiris Makris drew the concentrated brine from those ponds into the inner crystallizer pans once it reached 25 degrees Baumé."
+    ],
+    "ask_timeline": [
+      "Which came first: Sotiris Makris flooding the outer concentrating ponds or drawing brine into the inner crystallizer pans?",
+      "How many days elapsed between Sotiris Makris flooding the outer ponds and drawing brine into the inner pans?",
+      "What happened at Sotiris Makris's ponds yesterday?"
+    ],
+    "ambiguity": [
+      "Sotiris Makris finished patching the leaking clay bund on the eastern evaporation basin before high tide.",
+      "Sotiris Makris postponed repairing the crumbling clay bund on the western evaporation basin until the wind dies down."
+    ],
+    "ask_ambiguity": "Did Sotiris Makris finish repairing the clay bund on the evaporation basin?",
+    "conflict": [
+      "The cooperative's harvest ledger shows Sotiris Makris stacked 38 metric tons of coarse sea salt in the northern pyramid this season.",
+      "The harbor weighmaster's dispatch slip records 44 metric tons of coarse sea salt stacked by Sotiris Makris in the northern pyramid this season."
+    ],
+    "ask_conflict": "How many metric tons of coarse sea salt did Sotiris Makris stack in the northern pyramid this season?",
+    "missing": [
+      {
+        "text": "Sotiris Makris asked the lagoon inspector on Monday what minimum brine depth is required in the nursery pans during a heatwave, and the inspector has not sent back a figure yet.",
+        "about": [
+          "Sotiris Makris",
+          "nursery pan brine depth"
+        ],
+        "query": "What minimum brine depth is required in Sotiris Makris's nursery pans during a heatwave?"
+      },
+      {
+        "text": "Sotiris Makris called the coastal authority twice to ask whether his dredging permit for the silted feeder canal has been signed off, with no answer so far.",
+        "about": [
+          "Sotiris Makris",
+          "feeder canal dredging permit"
+        ],
+        "query": "Has the coastal authority signed off on Sotiris Makris's dredging permit for the feeder canal?"
+      },
+      {
+        "text": "Sotiris Makris smeared a waterproofing compound along the oak planks of the main sluice box to stop seepage.",
+        "about": [
+          "Sotiris Makris",
+          "sluice box waterproofing"
+        ],
+        "query": "What waterproofing compound did Sotiris Makris apply to the oak sluice box?"
+      },
+      {
+        "text": "Sotiris Makris skims the fragile fleur de sel crust from the surface pans with a fine mesh scoop only when the wind drops.",
+        "about": [
+          "Sotiris Makris",
+          "fleur de sel skimming"
+        ],
+        "query": "At what hour of the day does Sotiris Makris usually skim the fleur de sel?"
+      },
+      {
+        "text": "Sotiris Makris leases a continuous strip of shallow clay pans running parallel to the shingle spit.",
+        "about": [
+          "Sotiris Makris",
+          "leased clay pans"
+        ],
+        "query": "How many individual clay pans does Sotiris Makris lease along the shingle spit?"
+      },
+      {
+        "text": "Sotiris Makris packed forty burlap sacks of unrefined grey salt for a specialty smokehouse shipment.",
+        "about": [
+          "Sotiris Makris",
+          "smokehouse salt shipment"
+        ],
+        "query": "Which smokehouse ordered the forty burlap sacks of grey salt from Sotiris Makris?"
+      },
+      {
+        "text": "Sotiris Makris piled the freshly harvested crystal mounds along the gravel causeway to drain under canvas tarps.",
+        "about": [
+          "Sotiris Makris",
+          "crystal mound draining"
+        ],
+        "query": "How many weeks does Sotiris Makris leave the salt mounds under canvas tarps to drain?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which species of brine shrimp turned Sotiris Makris's middle evaporation pond pink last summer?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Which wind direction ruins the surface crust on Sotiris Makris's crystallizer pans?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How does Sotiris Makris haul filled salt sacks from the outer embankments to the curing shed?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Sotiris Makris rolls the damp clay floor of his empty crystallizers with a stone cylinder every spring so the surface seals tight before the first brine enters.",
+        "ask": {
+          "en": "What does Sotiris Makris use to compact the clay floor of his crystallizers each spring?",
+          "es": "¿Con qué compacta Sotiris Makris el piso de arcilla de sus cristalizadores cada primavera?",
+          "pt": "O que Sotiris Makris usa para compactar o fundo de argila dos cristalizadores toda primavera?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "To keep migrating flamingos from trampling the soft dikes, Sotiris Makris strings strips of reflective silver tape along the perimeter stakes.",
+        "ask": {
+          "en": "How does Sotiris Makris keep flamingos away from the soft dikes?",
+          "es": "¿Cómo ahuyenta Sotiris Makris a los flamencos de los diques blandos?",
+          "pt": "Como Sotiris Makris mantém os flamingos longe dos diques macios?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Cuando cae un chubasco inesperado en verano, Sotiris Makris abre las compuertas de desagüe superior para sacar el agua dulce antes de que se mezcle con la salmuera densa.",
+        "ask": {
+          "en": "What does Sotiris Makris do during a sudden summer rainstorm to protect the dense brine?",
+          "es": "¿Qué hace Sotiris Makris cuando cae un aguacero repentino en verano para proteger la salmuera densa?",
+          "pt": "O que Sotiris Makris faz quando cai uma chuva repentina no verão para proteger a salmoura densa?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Sotiris Makris mandó analizar una muestra de sal de la poza sur en un laboratorio de química marina para certificar su contenido de magnesio.",
+        "ask": {
+          "en": "What magnesium percentage did the marine chemistry lab measure in Sotiris Makris's south pond salt?",
+          "es": "¿Qué porcentaje de magnesio midió el laboratorio de química marina en la sal de la poza sur de Sotiris Makris?",
+          "pt": "Qual foi o percentual de magnésio que o laboratório de química marinha encontrou no sal do tanque sul de Sotiris Makris?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Depois de limpar os canais de alimentação, Sotiris Makris espalha algas secas nos taludes para evitar que o sol rache o barro.",
+        "ask": {
+          "en": "Why does Sotiris Makris spread dried seaweed along the embankments after cleaning the feeder channels?",
+          "es": "¿Por qué esparce Sotiris Makris algas secas sobre los taludes después de limpiar los canales?",
+          "pt": "Por que Sotiris Makris espalha algas secas nos taludes depois de limpar os canais de alimentação?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Sotiris Makris substituiu a bomba de maré movida a vento por um modelo novo de pás de alumínio no início do outono.",
+        "ask": {
+          "en": "How many liters per minute can Sotiris Makris's new aluminum-blade wind pump move?",
+          "es": "¿Cuántos litros por minuto puede mover la nueva bomba eólica de aspas de aluminio de Sotiris Makris?",
+          "pt": "Quantos litros por minuto a nova bomba eólica de pás de alumínio de Sotiris Makris consegue bombear?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Daichi Fujimoto",
+    "bridge": "Orlaith Byrne",
+    "sessions": [
+      "rapier-tempering",
+      "buckler-rivets",
+      "rehearsal-nicks",
+      "tour-armoury-crate"
+    ],
+    "towns": [
+      "Stratford-upon-Avon",
+      "Bristol"
+    ],
+    "address": [
+      "Daichi Fujimoto rents a terraced cottage on the edge of Stratford-upon-Avon.",
+      "On {date}, Daichi Fujimoto moved his residence to Bristol to work closer to the touring repertory company."
+    ],
+    "ask_address": "In which city does Daichi Fujimoto reside?",
+    "choices": [
+      "In his early productions, Daichi Fujimoto forged every stage broadsword blade from 1075 high-carbon steel.",
+      "Daichi Fujimoto abandoned 1075 high-carbon steel for stage broadswords and switched entirely to 6150 chrome-vanadium spring steel because it flexes without snapping under repeated parries.",
+      "For wrapping sword hilts so actors keep a steady grip under hot stage lights, Daichi Fujimoto always uses twisted brass wire over cord-bound beechwood."
+    ],
+    "ask_choice": "What steel alloy does Daichi Fujimoto use for stage broadsword blades?",
+    "ask_compatible": "How does Daichi Fujimoto wrap his sword hilts for grip?",
+    "routine": "After every matinee performance, Daichi Fujimoto runs a fine-tooth mill file along the edges of the stage rapiers to dress down burrs before the evening curtain.",
+    "ask_routine": "What maintenance does Daichi Fujimoto perform on the stage rapiers after a matinee?",
+    "hop": [
+      "Daichi Fujimoto orders his cast-bronze swept hilts from the small-batch founder Orlaith Byrne.",
+      "Orlaith Byrne pours her lost-wax bronze fittings on Thursdays at a shared foundry inside an old brick brewery."
+    ],
+    "ask_hop": "Where does the founder who casts Daichi Fujimoto's bronze swept hilts do her pouring?",
+    "timeline_days": [
+      8,
+      13
+    ],
+    "timeline": [
+      "On {date}, Daichi Fujimoto quenched the twelve freshly ground Tudor buckler bosses in warm canola oil.",
+      "On {date}, Daichi Fujimoto riveted those same twelve buckler bosses onto laminated poplar shield blanks for dress rehearsal."
+    ],
+    "ask_timeline": [
+      "Did Daichi Fujimoto rivet the Tudor buckler bosses onto the shield blanks before or after quenching them?",
+      "How many days separated Daichi Fujimoto's quenching of the buckler bosses and riveting them onto the shield blanks?",
+      "What work did Daichi Fujimoto complete on the Tudor buckler bosses yesterday?"
+    ],
+    "ambiguity": [
+      "Daichi Fujimoto passed the steel-hilted dueling dagger for the third-act ambush scene through safety inspection on Tuesday.",
+      "Daichi Fujimoto held back the brass-hilted court dagger for the banquet scene because its pommel peen still had a slight rattle."
+    ],
+    "ask_ambiguity": "Did the dagger Daichi Fujimoto prepared pass safety inspection?",
+    "conflict": [
+      "The stage manager's prop inventory lists 16 blunted halberds delivered by Daichi Fujimoto for the siege chorus.",
+      "The armoury workshop's dispatch sheet states that Daichi Fujimoto delivered 14 blunted halberds for the siege chorus."
+    ],
+    "ask_conflict": "How many blunted halberds did Daichi Fujimoto deliver for the siege chorus?",
+    "missing": [
+      {
+        "text": "Daichi Fujimoto messaged the fight director on Wednesday to ask what maximum blade weight the lead actor can comfortably wield in the five-minute duel, and he has not received a reply yet.",
+        "about": [
+          "Daichi Fujimoto",
+          "duel blade weight limit"
+        ],
+        "query": "What is the maximum blade weight the lead actor can comfortably wield in Daichi Fujimoto's five-minute duel?"
+      },
+      {
+        "text": "Daichi Fujimoto asked the costume designer whether the heraldic kite shields should be finished with a matte linseed-oil sheen or distressed with scorch marks, and she still hasn't decided.",
+        "about": [
+          "Daichi Fujimoto",
+          "kite shield finish"
+        ],
+        "query": "Should Daichi Fujimoto give the heraldic kite shields a matte linseed-oil sheen or distressed scorch marks?"
+      },
+      {
+        "text": "Daichi Fujimoto tempered the batch of stage sabres in a salt-pot kiln to take the brittleness out of the tangs.",
+        "about": [
+          "Daichi Fujimoto",
+          "stage sabre tempering"
+        ],
+        "query": "At what temperature did Daichi Fujimoto temper the stage sabres in the salt-pot kiln?"
+      },
+      {
+        "text": "Daichi Fujimoto ground the striking edges of the Scottish claymores flat and rounded the tips into spatulate buttons.",
+        "about": [
+          "Daichi Fujimoto",
+          "claymore edge thickness"
+        ],
+        "query": "How thick in millimeters did Daichi Fujimoto leave the blunted edges of the Scottish claymores?"
+      },
+      {
+        "text": "Daichi Fujimoto is fabricating a pair of articulated pauldrons out of fluted aluminum sheet for the autumn tour.",
+        "about": [
+          "Daichi Fujimoto",
+          "articulated pauldrons"
+        ],
+        "query": "By what date must Daichi Fujimoto deliver the articulated aluminum pauldrons?"
+      },
+      {
+        "text": "Daichi Fujimoto bought twenty hides of vegetable-tanned bullneck leather to line the interiors of the heater shields.",
+        "about": [
+          "Daichi Fujimoto",
+          "bullneck leather hides"
+        ],
+        "query": "Which tannery supplied Daichi Fujimoto with the vegetable-tanned bullneck leather?"
+      },
+      {
+        "text": "Daichi Fujimoto fitted a custom left-handed basket hilt after one of the ensemble swordfighters sprained a wrist.",
+        "about": [
+          "Daichi Fujimoto",
+          "left-handed basket hilt"
+        ],
+        "query": "Which ensemble swordfighter did Daichi Fujimoto fit with the left-handed basket hilt?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How does Daichi Fujimoto dampen the metallic ring of aluminum breastplates near stage microphones?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What rust preventative does Daichi Fujimoto wipe onto steel blades before locking them in the touring trunk?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What caused the crack in the welded knucklebow of Daichi Fujimoto's rehearsal cutlass?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Before any stage sword leaves the bench, Daichi Fujimoto flexes the blade against a bathroom scale to confirm it bends under twelve pounds of tip pressure.",
+        "ask": {
+          "en": "How does Daichi Fujimoto test the flexibility of a stage sword before it leaves his bench?",
+          "es": "¿Cómo prueba Daichi Fujimoto la flexibilidad de una espada escénica antes de sacarla del banco?",
+          "pt": "Como testa Daichi Fujimoto a flexibilidade de uma espada cénica antes de sair da bancada?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Daichi Fujimoto stamped a discreet serial number onto the ricasso of every touring foil for the repertory company's log.",
+        "ask": {
+          "en": "What prefix code did Daichi Fujimoto use in the serial numbers stamped on the touring foils?",
+          "es": "¿Qué código de prefijo usó Daichi Fujimoto en los números de serie grabados en los floretes de gira?",
+          "pt": "Que código de prefixo usou Daichi Fujimoto nos números de série gravados nos floretes de digressão?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para que las cotas de malla no agoten a los actores en escenas largas, Daichi Fujimoto teje los anillos con aluminio anodizado en vez de acero remachado.",
+        "ask": {
+          "en": "Why does Daichi Fujimoto make his stage chainmail out of anodized aluminum instead of riveted steel?",
+          "es": "¿Por qué arma Daichi Fujimoto las cotas de malla con aluminio anodizado en lugar de acero remachado?",
+          "pt": "Porque fabrica Daichi Fujimoto as cotas de malha em alumínio anodizado em vez de aço rebitado?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": false,
+        "text": "Daichi Fujimoto armó un armero portátil con ruedas para trasladar las lanzas de utilería entre el taller y el escenario principal.",
+        "ask": {
+          "en": "How many prop spears can Daichi Fujimoto's wheeled rack hold at once?",
+          "es": "¿Cuántas lanzas de utilería entran a la vez en el armero con ruedas de Daichi Fujimoto?",
+          "pt": "Quantas lanças de cena cabem ao mesmo tempo no suporte com rodas de Daichi Fujimoto?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Quando precisa de escurecer um elmo de aço polido para cenas noturnas, Daichi Fujimoto aquece a peça e passa cera de abelha até obter um acabamento azulado fosco.",
+        "ask": {
+          "en": "How does Daichi Fujimoto darken a polished steel helmet for night scenes?",
+          "es": "¿Cómo oscurece Daichi Fujimoto un yelmo de acero pulido para las escenas nocturnas?",
+          "pt": "Como escurece Daichi Fujimoto um elmo de aço polido para as cenas noturnas?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Daichi Fujimoto guarda as empunhaduras sobresselentes numeradas em gavetas forradas a feltro verde para evitar riscos durante a temporada.",
+        "ask": {
+          "en": "How does Daichi Fujimoto store spare sword hilts during the theatre season?",
+          "es": "¿Cómo guarda Daichi Fujimoto las empuñaduras de repuesto durante la temporada teatral?",
+          "pt": "Como guarda Daichi Fujimoto os punhos sobresselentes durante a temporada teatral?"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Signe Halvorsen",
+    "bridge": "Kaspar Moser",
+    "sessions": [
+      "core-extraction",
+      "oak-master-curve",
+      "sapwood-count",
+      "barn-tiebeam-report"
+    ],
+    "towns": [
+      "Trondheim",
+      "Bergen"
+    ],
+    "address": [
+      "Signe Halvorsen's home is a timber townhouse on the hillside above Trondheim.",
+      "On {date}, Signe Halvorsen moved to Bergen to join the coastal heritage timber survey."
+    ],
+    "ask_address": "Where does Signe Halvorsen live?",
+    "choices": [
+      "When extracting core samples from dry medieval oak tie-beams, Signe Halvorsen initially used a hand-cranked Pressler increment borer.",
+      "Signe Halvorsen gave up the hand-cranked Pressler borer on seasoned oak and now relies exclusively on a hollow carbide-tipped drill driven by a slow-torque electric motor.",
+      "Before placing a sanded timber core under the binocular microscope, Signe Halvorsen always rubs white tailor's chalk across the pores to make the earlywood vessels stand out."
+    ],
+    "ask_choice": "What tool does Signe Halvorsen use to extract core samples from seasoned medieval oak beams?",
+    "ask_compatible": "What does Signe Halvorsen rub onto a sanded core to highlight the earlywood vessels?",
+    "routine": "At the end of every fieldwork day, Signe Halvorsen seals each wooden core inside a numbered cardboard drinking straw so it dries without warping.",
+    "ask_routine": "How does Signe Halvorsen store wooden cores at the end of a fieldwork day?",
+    "hop": [
+      "Signe Halvorsen cross-checks her anomalous fourteenth-century pine sequences against the regional reference chronologies maintained by Kaspar Moser.",
+      "Kaspar Moser keeps his archival ring-width ledgers in the basement vault of the Basel forestry institute."
+    ],
+    "ask_hop": "Where are the reference chronologies stored that Signe Halvorsen uses to check anomalous pine sequences?",
+    "timeline_days": [
+      7,
+      10
+    ],
+    "timeline": [
+      "On {date}, Signe Halvorsen bored eight core samples from the king-post truss of the Voss tithe barn.",
+      "On {date}, Signe Halvorsen glued those eight cores from the Voss tithe barn onto grooved poplar mounts and surfaced them with a razor blade."
+    ],
+    "ask_timeline": [
+      "Did Signe Halvorsen mount and surface the Voss tithe barn cores before or after boring them from the king-post truss?",
+      "How many days passed between Signe Halvorsen boring the Voss tithe barn cores and mounting them?",
+      "What did Signe Halvorsen do with the Voss tithe barn cores yesterday?"
+    ],
+    "ambiguity": [
+      "Signe Halvorsen secured a precise felling date of winter 1384 for the cruck blade in the north gable of the farmstead barn.",
+      "Signe Halvorsen could only establish a terminus post quem after 1340 for the re-used wall plate in the south aisle of the farmstead barn because its sapwood had been adzed off."
+    ],
+    "ask_ambiguity": "Was Signe Halvorsen able to determine an exact felling year for the timber from the farmstead barn?",
+    "conflict": [
+      "The county antiquary's summary sheet reports that Signe Halvorsen counted 164 annual growth rings in the main ridge purlin of the Old Mill barn.",
+      "In the university lab's database entry, Signe Halvorsen's ring count for the main ridge purlin of the Old Mill barn is listed as 179 annual growth rings."
+    ],
+    "ask_conflict": "How many annual growth rings did Signe Halvorsen count in the main ridge purlin of the Old Mill barn?",
+    "missing": [
+      {
+        "text": "Signe Halvorsen wrote to the parish council last Thursday to ask whether she is permitted to sample the carved portal lintel of the medieval granary, and she is still awaiting their answer.",
+        "about": [
+          "Signe Halvorsen",
+          "granary portal lintel permission"
+        ],
+        "query": "Is Signe Halvorsen permitted to sample the carved portal lintel of the medieval granary?"
+      },
+      {
+        "text": "Signe Halvorsen asked the maritime historian which fjord valley supplied the floating pine logs used in the 1410 monastery barn, but he has not gotten back to her yet.",
+        "about": [
+          "Signe Halvorsen",
+          "monastery barn pine origin"
+        ],
+        "query": "Which fjord valley supplied the pine logs used in the 1410 monastery barn that Signe Halvorsen is studying?"
+      },
+      {
+        "text": "Signe Halvorsen ran a statistical cross-dating correlation between the abbey roof rafter sequence and the western Norway oak master curve.",
+        "about": [
+          "Signe Halvorsen",
+          "abbey rafter cross-dating"
+        ],
+        "query": "What t-value did Signe Halvorsen obtain when cross-dating the abbey roof rafter against the western Norway oak master curve?"
+      },
+      {
+        "text": "Signe Halvorsen packed a set of hollow coring bits in her aluminium field case before driving out to the upland barns.",
+        "about": [
+          "Signe Halvorsen",
+          "hollow coring bits"
+        ],
+        "query": "What inner diameter do Signe Halvorsen's hollow coring bits cut?"
+      },
+      {
+        "text": "Signe Halvorsen exports her microscope stage measurements directly into a ring-width plotting program on her lab workstation.",
+        "about": [
+          "Signe Halvorsen",
+          "ring-width plotting program"
+        ],
+        "query": "Which software program does Signe Halvorsen use to plot her ring-width measurements?"
+      },
+      {
+        "text": "Signe Halvorsen took a wedge cut from a discarded threshold plank pulled out of the medieval cowhouse during renovations.",
+        "about": [
+          "Signe Halvorsen",
+          "cowhouse threshold plank"
+        ],
+        "query": "What species of tree was the medieval cowhouse threshold plank that Signe Halvorsen sampled?"
+      },
+      {
+        "text": "Signe Halvorsen finished drafting a monograph chapter summarizing thirty dated timber barns across Hordaland.",
+        "about": [
+          "Signe Halvorsen",
+          "Hordaland barns monograph"
+        ],
+        "query": "When will Signe Halvorsen's monograph chapter on the Hordaland timber barns be published?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "How often does Signe Halvorsen calibrate the linear encoder on her Lintab measuring stage?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "What weather event caused the frost-ring scar Signe Halvorsen spotted in the 1453 growth band?"
+      },
+      {
+        "text": null,
+        "about": null,
+        "query": "Who accompanied Signe Halvorsen on the scaffolding when she sampled the bell-frame timbers?"
+      }
+    ],
+    "languages": [
+      {
+        "language": "en",
+        "answerable": true,
+        "text": "Whenever Signe Halvorsen drills a core from a listed barn beam, she plugs the bore hole afterward with a tapered oak dowel stained with raw umber so the timber looks undisturbed.",
+        "ask": {
+          "en": "How does Signe Halvorsen close the bore hole after coring a listed barn beam?",
+          "es": "¿Cómo tapa Signe Halvorsen el orificio después de extraer un testigo de una viga protegida?",
+          "pt": "Como Signe Halvorsen fecha o furo depois de extrair um testemunho de uma viga tombada?"
+        }
+      },
+      {
+        "language": "en",
+        "answerable": false,
+        "text": "Signe Halvorsen photographed the carpenter's assembly marks carved along the underside of the medieval barn's collar beams.",
+        "ask": {
+          "en": "What numeral system was used in the carpenter's assembly marks that Signe Halvorsen photographed?",
+          "es": "¿Qué sistema de numeración tenían las marcas de ensamblaje de carpintero que fotografió Signe Halvorsen?",
+          "pt": "Qual sistema de numeração estava nas marcas de montagem de carpinteiro que Signe Halvorsen fotografou?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Signe Halvorsen evita muestrear vigas con menos de cincuenta anillos de crecimiento porque las series muy cortas producen falsos empates estadísticos.",
+        "ask": {
+          "en": "Why does Signe Halvorsen avoid sampling beams with fewer than fifty growth rings?",
+          "es": "¿Por qué evita Signe Halvorsen muestrear vigas con menos de cincuenta anillos de crecimiento?",
+          "pt": "Por que Signe Halvorsen evita amostrar vigas com menos de cinquenta anéis de crescimento?"
+        }
+      },
+      {
+        "language": "es",
+        "answerable": true,
+        "text": "Para conservar la corteza intacta en los extremos de una muestra de albura, Signe Halvorsen envuelve el cilindro de madera en cinta de papel antes de iniciar el corte.",
+        "ask": {
+          "en": "What does Signe Halvorsen wrap around a timber sample before cutting to keep the bark edge intact?",
+          "es": "¿Con qué envuelve Signe Halvorsen la madera antes de cortar para proteger la corteza del borde?",
+          "pt": "O que Signe Halvorsen enrola na amostra de madeira antes do corte para preservar a casca na borda?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": true,
+        "text": "Quando encontra vigas carbonizadas por um incêndio antigo, Signe Halvorsen consolida os fragmentos com polietilenoglicol antes de medir os anéis no microscópio.",
+        "ask": {
+          "en": "How does Signe Halvorsen stabilize charred beam fragments before measuring their rings?",
+          "es": "¿Con qué estabiliza Signe Halvorsen los fragmentos de vigas carbonizadas antes de medir los anillos?",
+          "pt": "Como Signe Halvorsen estabiliza fragmentos de vigas carbonizadas antes de medir os anéis?"
+        }
+      },
+      {
+        "language": "pt",
+        "answerable": false,
+        "text": "Signe Halvorsen recebeu uma caixa com discos de pinheiro recolhidos de um celeiro desmontado perto de Stavanger.",
+        "ask": {
+          "en": "How many pine cross-section discs were in the box sent to Signe Halvorsen from near Stavanger?",
+          "es": "¿Cuántos discos de pino venían en la caja que le enviaron a Signe Halvorsen desde cerca de Stavanger?",
+          "pt": "Quantos discos de pinheiro havia na caixa enviada para Signe Halvorsen de perto de Stavanger?"
+        }
+      }
+    ]
+  }
+]
