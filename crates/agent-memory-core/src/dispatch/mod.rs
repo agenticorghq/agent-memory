@@ -333,7 +333,7 @@ fn run(
     let input = raw.input.unwrap_or_default();
     rate_limit(&ctx, &input)?;
     // route (idempotency is applied inside the agent's lane by the write helper)
-    let out = route::route(&mut ctx, &input)?;
+    let mut out = route::route(&mut ctx, &input)?;
     if let Some(store) = ctx.store.as_ref().map(|(_, s)| s.clone()) {
         // The write is committed: a busy or failing read for `pending` and `revision` must not
         // turn it into an error, so it becomes a warning.
@@ -345,6 +345,12 @@ fn run(
             meta_out.pending = depth.pending_memories.min(u64::from(u32::MAX)) as u32;
             if crate::runtime::backpressure::backlog(&depth, &engine.cfg.backpressure) {
                 meta_out.warnings.push("pipeline_backlog".into());
+            }
+            // `recall` and `about` add the line themselves: their data carries the text too.
+            if ctx.spec.name == "Remember" {
+                if let Some(text) = out.text.as_mut() {
+                    text.push_str(indexing_line(&ctx)?);
+                }
             }
             if out.revision.is_none() {
                 meta_out.revision = store.read()?.revision()?.0;
@@ -360,6 +366,22 @@ fn run(
         }
     }
     Ok(out)
+}
+
+/// The line that ends the text answer of a save, and of the reads that would otherwise look as if they
+/// had missed it, while the newest memories are not fully indexed. Empty otherwise, and for other renders.
+pub(crate) fn indexing_line(ctx: &Ctx) -> Result<&'static str, ApiError> {
+    if !ctx.render_text() {
+        return Ok("");
+    }
+    let Some((_, store)) = &ctx.store else { return Ok("") };
+    // Every job not dead, leased or waiting for a retry included.
+    let indexing = store.pending_memories()? > 0 && store.read()?.has_claimable_jobs(&crate::pipeline::INDEX_KINDS, i64::MAX)?;
+    Ok(if indexing {
+        "indexing: the newest memories are found by their words, not yet fully by meaning or subject\n"
+    } else {
+        ""
+    })
 }
 
 /// The operations that spend the agent's write budget (ingestion §3.5: agent writes, per session,

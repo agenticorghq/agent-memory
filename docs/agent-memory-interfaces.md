@@ -435,7 +435,10 @@ CLI: `agent-memory remember "<text>" [--kind ...] [--about X]... [--outcome ...]
 ```
 
 The memory is durable and lexically searchable when acknowledged; encoding, appraisal and linking
-follow in the background ([ingestion §3](agent-memory-ingestion.md#3-live-write-path)). In P1
+follow in the background ([ingestion §3](agent-memory-ingestion.md#3-live-write-path)); while a memory
+has one of those stages left, consolidation takes one memory a round. Meanwhile the text answer of `remember`,
+`recall` and `about` ends with a line starting `indexing:`, which `recall` and `about` leave out when it does
+not fit in `max_tokens`. In P1
 lessons and preferences go straight to `active`; from P2, a lesson or preference written under a
 trajectory is `staged` until `trajectory resolve`. Duplicates are merged at the link stage (support
 count), never at intake ([ingestion §3.7](agent-memory-ingestion.md#37-idempotency)). A new current
