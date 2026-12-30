@@ -722,7 +722,7 @@ fn a_narrowed_recall_does_not_speak_for_the_whole_memory() {
         ..asked(QUESTION)
     });
     assert!(
-        verdict(&out).starts_with("NO MEMORY ANSWERS THIS among those you asked for."),
+        verdict(&out).starts_with("NO MEMORY ANSWERS THIS among those you asked for. Ask without kinds and about, look"),
         "{}",
         out.text
     );

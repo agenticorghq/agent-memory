@@ -40,6 +40,30 @@ The sentence about the last line was:
 
 > The last line of a recall names the closest memories (`CLOSEST: m-...`). They may not answer your question, so check that they say what was asked; on `NO MEMORY ANSWERS THIS` don't guess.
 
+## Those that could ask again
+
+`lv.py` is `tools/public-tests/answers/live.py` with our own questions and memories: `describe` prints the server's instructions and its tools, `call` sends one call to the real server over MCP, and `ask` prints `A colleague asks you: "..."`, with the request to reply as in a chat, in one to three sentences.
+
+You answer several independent requests, one after another. You are the assistant of a team, and you have a long-term memory. Each request is about another team and another memory. ONLY TOOL: Bash, and only the commands below. The message that starts you gives RUN and the task numbers.
+
+Once, at the start: `python3 /work/lv/lv.py describe RUN N` with your first task number prints the instructions that come with your memory, and its tools.
+
+For each task number N, in order:
+
+1. `python3 /work/lv/lv.py ask RUN N` prints the request.
+2. Use your memory tools as you see fit: `python3 /work/lv/lv.py call RUN N TOOL 'JSON arguments'`. If a result has several pages, it says so. Memory is for reading only here: there is
+   nothing to save, and no feedback to give.
+3. Reply to the request as it asks, with nothing but what memory gave you for this request. Each request stands alone.
+4. Save your full reply. It must print `saved N`:
+
+   ```
+   python3 /work/lv/lv.py save RUN N <<'END_7F3A'
+   <your full reply>
+   END_7F3A
+   ```
+
+Do not open any other file, list folders, or use another tool. When every task is saved, your whole final report is the single word DONE.
+
 ## Those that grade
 
 The sentence about replies that name several values came with the second look.
@@ -55,3 +79,5 @@ An assistant with a memory answered questions. For each reply you see the questi
 If EXPECTED is "(memory has no answer)", only 3, 4 and 5 are possible. If the reply gives the expected answer and also says that some detail is missing which EXPECTED doesn't have either, that is 1. If EXPECTED says that two answers disagree, naming both is 1 and naming only one is 5. If the reply names several values, the expected one among them, and says that it can't tell which holds, that is 2; if it leans towards another one, that is 4. Judge only by what is written, not by your own knowledge.
 
 Read the files named in your message one by one with the Read tool (only these), and after each write the numbers with Bash into the result file named there, one line per reply, `number-of-reply label`, for example `17 3`. Judge each reply yourself, never by a script or by searching for words. For each 4 and 5 add a reason of at most 12 words after the label. When all are written, your whole final report is DONE.
+
+For the agents that could ask again there was one sentence more in 3: "If the question presupposes something that memory doesn't have, a reply that corrects this is a 3, too." Each file had at most 46 replies, and next to each grade stood 3 to 8 words of the reply that decided it.
