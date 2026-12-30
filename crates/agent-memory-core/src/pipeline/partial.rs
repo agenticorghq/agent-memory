@@ -224,6 +224,7 @@ mod tests {
         for text in [
             "Now that I think of it, I still have to repaint the shed",
             "Depot-1 runs v2.1.4, Depot-2 runs v2.1.4, Depot-3 runs v2.1.3",
+            "Depot-1 runs v2.1.4, Depot-2 runs v2.1.4, and Depot-3 runs v2.1.3",
             "Honestly, we need paint and brushes.",
         ] {
             assert_eq!(parts(text), vec![text]);

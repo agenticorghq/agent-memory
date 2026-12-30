@@ -75,8 +75,8 @@ impl Verifier for DepotVersions {
             }
             let dn = depots_in(newer);
             let do_ = depots_in(older);
-            if dn.len() == 1 && do_.len() == 1 && dn[0] == do_[0] && newer.contains("runs v") && older.contains("runs v") && newer != older
-            {
+            let same_version_fact = older.contains("runs v") || older.contains("next to get");
+            if dn.len() == 1 && do_ == dn && newer.contains("runs v") && same_version_fact && newer != older {
                 Relation {
                     replaces: 0.95,
                     ..Default::default()
@@ -116,6 +116,9 @@ impl Verifier for DepotVersions {
                 if a.contains('?') {
                     let qd = depots_in(a);
                     if qd.len() == 1 && b.contains(qd[0]) && b.contains("runs v") {
+                        return score(0.90, 0.0, 0.10);
+                    }
+                    if a.contains("each depot") && b.contains("runs v") {
                         return score(0.90, 0.0, 0.10);
                     }
                     if a.contains("close") && b.contains("closes") {
@@ -421,4 +424,28 @@ fn news_that_only_adds_ends_nothing() {
 
     let out = bank.ask("What version is Depot-1 running?");
     assert!(out.memories.iter().any(|m| m.r#ref == old), "{}", out.text);
+}
+
+/// The wording of 29 December 2026: the old value of the changed depot also stands in a list
+/// inside one of the sentences.
+#[test]
+fn a_depot_named_in_a_list_inside_a_sentence_gets_the_new_version_first() {
+    for whole in [WholeBehavior::Replaces, WholeBehavior::Conflicts] {
+        let bank = Bank::new(whole);
+        let old = bank.save(
+            "As of 29 December the depots no longer run v1.8. Depot-1 runs v2.3. Depot-2, Depot-3 and Depot-4 run \
+             their own build from 26 December. Depot-2 is next to get v2.5.",
+        );
+        let new = bank.save("Depot-2 runs v2.5 since 29 December, about 15:37 UTC.");
+
+        let out = bank.ask("Which version runs on each depot?");
+        assert_eq!(out.answer_status.as_deref(), Some("answerable"), "{}", out.text);
+        assert_eq!(out.memories.first().map(|m| m.r#ref.as_str()), Some(new.as_str()), "{}", out.text);
+        let kept = out.memories.iter().find(|m| m.r#ref == old);
+        assert!(
+            kept.is_some_and(|m| ["Depot-1", "Depot-3", "Depot-4"].iter().all(|d| m.text.contains(d))),
+            "the other depots must still be found:\n{}",
+            out.text
+        );
+    }
 }

@@ -191,6 +191,9 @@ const CHANGING: &[&str] = &[
 /// 2. Only when one part is left, expands a coordinated list inside it
 ///    (`"<prefix> A, B, and C <suffix>"` or `"<prefix> A and B <suffix>"`) into projected
 ///    single-item sentences (`"<prefix> A <suffix>"`, ...). Otherwise returns that part.
+///
+/// Known limit: whole statements joined by commas ("A runs v1, B runs v2, and C runs v3") are not
+/// told apart, so such a memory stays whole.
 pub(super) fn split_parts(text: &str) -> Vec<Cow<'_, str>> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
