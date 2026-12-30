@@ -417,6 +417,7 @@ the verifier finds to answer the question first. The settings `recall.rerank*` a
 With `recall.verify_on_read`, the verifier reads the first six memories of the fused order (`recall.verifier_top`) and up to four excerpts. **A third of these places, two of the six, are for the
 memories closest to the question by meaning (AM-ADR-174).** The others are for the best of the rest, so no more is read. The order also counts shared words and recent use, and can put the one that
 answers just behind. The closest are looked for among the memories that the check may choose from: the first 24 of the order, or the first `k` if that is more, and the first 64 for keywords. If the search by meaning was late or isn't there, the best six are read.
+**Each memory is read alone. Only if nothing answers, those of the assistant's words that the question is closer to together with what was said before them (their aside key, §3.1) are read once more with that (AM-ADR-177).** Unrelated text in front hides answers and makes the check less strict.
 Keywords are settled by their words: only four or more of which no memory has two are checked. Text that asks nothing, such as a file name, isn't checked, and neither is a recall with `k` above 50.
 
 ## 4. Worked example: what did Alice say about the deploy
