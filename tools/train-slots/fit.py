@@ -240,6 +240,85 @@ CONTRACTIONS = {
 }
 
 
+# What says something else as soon as two names in it change places, in two wordings each. Swapped, the two can't both be true (3), both can (0),
+# or the later one replaces the earlier one, since it is what somebody wants done (2). The names are people, or the words after the second bar.
+SWAPPED = {
+    "en": """
+3 | {a} is taller than {b}. | {b} is not as tall as {a}.
+3 | {a} is the boss of {b}. | {b} has {a} as a boss.
+3 | {a} lives one floor above {b}. | One floor above {b} lives {a}.
+3 | {a} won the final against {b}. | In the final {a} won against {b}.
+3 | {a} joined the firm two years before {b}. | Two years before {b}, {a} joined the firm.
+3 | {a} is the uncle of {b}. | {b} has {a} as an uncle.
+3 | {a} earns 200 euros more than {b}. | Compared with {b}, {a} earns 200 euros more.
+3 | {a} took the job over from {b} in spring. | In spring {a} took the job over from {b}.
+3 | {a} sits to the left of {b} in the choir. | In the choir {a} sits to the left of {b}.
+0 | {a} waters the plants of {b}. | The plants of {b} are watered by {a}.
+0 | {a} visited {b} in May. | In May {a} paid {b} a visit.
+0 | {a} has a key to the flat of {b}. | To the flat of {b}, {a} has a key.
+0 | {a} recommended a dentist to {b}. | It was {a} who recommended a dentist to {b}.
+0 | {a} told {b} about the concert. | About the concert, {a} told {b}.
+0 | {a} reads the drafts of {b}. | The drafts of {b} are read by {a}.
+0 | {a} drives {b} to the station on Fridays. | On Fridays {a} drives {b} to the station.
+0 | {a} gave {b} a scarf for the birthday. | For the birthday {a} gave {b} a scarf.
+0 | {a} asks {b} when the printer jams. | When the printer jams, {a} asks {b}.
+0 | {a} trusts {b}. | {b} is trusted by {a}.
+3 | The {a} bin is for paper and the {b} bin for glass. | Paper goes into the {a} bin and glass into the {b} one. | red blue green yellow
+3 | The {a} opens at eight and the {b} at ten. | At eight the {a} opens, at ten the {b}. | library pool museum bakery
+3 | {a} is the test server and {b} the live one. | The live server is {b}, and {a} is the test one. | Merle Tern Heron Wren
+3 | The bus stops at the {a} before it stops at the {b}. | Before the {b} the bus stops at the {a}. | harbor school market church
+3 | The {a} costs 12 euros and the {b} costs 30. | For the {b} we pay 30 euros, for the {a} 12. | lamp kettle blanket clock
+3 | The {a} of the boat is white and the {b} is black. | White is the {a} of the boat, black the {b}. | mast hull deck cabin
+3 | {a} sends its reports to {b}. | {b} gets the reports of {a}. | Merle Tern Heron Wren
+3 | The {a} talk is in the morning and the {b} talk after lunch. | In the morning there is the {a} talk, after lunch the {b} one. | music garden history travel
+2 | Sort by {a} first and by {b} second. | First sort by {a}, then by {b}. | name date size price
+2 | Put the {a} on the top shelf and the {b} on the bottom one. | The {a} go on the top shelf, the {b} on the bottom one. | plates jars books towels
+2 | Write titles in {a} and names in {b}. | Titles are written in {a}, names in {b}. | bold italics capitals gray
+2 | Call the {a} before you call the {b}. | Before you call the {b}, call the {a}. | office workshop clinic school
+2 | Use {a} for invoices and {b} for letters. | For invoices use {a}, for letters {b}. | Merle Tern Heron Wren
+2 | Move the old photos from {a} to {b}. | From {a} the old photos move to {b}. | Merle Tern Heron Wren
+2 | Ask {a} about money and {b} about rooms. | About money ask {a}, about rooms {b}.
+2 | Seat {a} at the window and {b} at the door. | At the window sits {a}, at the door {b}.
+""",
+    "es": """
+3 | {a} corre más rápido que {b}. | {b} no corre tan rápido como {a}.
+3 | {a} vive un piso encima de {b}. | Un piso encima de {b} vive {a}.
+3 | {a} ganó la final contra {b}. | En la final {a} ganó contra {b}.
+3 | {a} entró en la empresa antes que {b}. | Antes que {b} entró {a} en la empresa.
+0 | {a} riega las plantas de {b}. | Las plantas de {b} las riega {a}.
+0 | {a} visitó a {b} en mayo. | En mayo {a} visitó a {b}.
+0 | {a} lleva a {b} a la estación. | A la estación {a} lleva a {b}.
+0 | {a} tiene la llave del piso de {b}. | La llave del piso de {b} la tiene {a}.
+3 | El cubo {a} es para papel y el cubo {b} para vidrio. | El papel va al cubo {a} y el vidrio al {b}. | rojo azul verde amarillo
+3 | {a} abre a las ocho y {b} a las diez. | A las ocho abre {a}, a las diez {b}. | la biblioteca;el museo;la piscina;el mercado
+3 | {a} manda sus informes a {b}. | {b} recibe los informes de {a}. | Merle Tern Heron Wren
+3 | {a} cuesta 12 euros y {b} cuesta 30. | Por {b} pagamos 30 euros, por {a} 12. | la manta;el reloj;la tetera;el espejo
+2 | Ordena primero por {a} y luego por {b}. | Primero por {a}, luego por {b}: así se ordena. | nombre fecha precio tamaño
+2 | Pregunta a {a} por el dinero y a {b} por las salas. | Por el dinero pregunta a {a}, por las salas a {b}.
+2 | Usa {a} para las facturas y {b} para las cartas. | Para las facturas usa {a}, para las cartas {b}. | Merle Tern Heron Wren
+2 | Llama antes a {a} que a {b}. | Antes que a {b}, llama a {a}. | la oficina;la clínica;la escuela;la cocina
+""",
+    "pt": """
+3 | {a} corre mais depressa do que {b}. | {b} não corre tão depressa como {a}.
+3 | {a} mora um andar acima de {b}. | Um andar acima de {b} mora {a}.
+3 | {a} ganhou a final contra {b}. | Na final {a} ganhou contra {b}.
+3 | {a} entrou na empresa antes de {b}. | Antes de {b} entrou {a} na empresa.
+0 | {a} rega as plantas de {b}. | As plantas de {b} são regadas por {a}.
+0 | {a} visitou {b} em maio. | Em maio {a} visitou {b}.
+0 | {a} leva {b} à estação. | À estação {a} leva {b}.
+0 | {a} tem a chave da casa de {b}. | A chave da casa de {b} está com {a}.
+3 | O balde {a} é para papel e o balde {b} para vidro. | O papel vai para o balde {a} e o vidro para o {b}. | vermelho azul verde amarelo
+3 | {a} abre às oito e {b} às dez. | Às oito abre {a}, às dez {b}. | a biblioteca;o museu;a piscina;o mercado
+3 | {a} envia os relatórios a {b}. | {b} recebe os relatórios de {a}. | Merle Tern Heron Wren
+3 | {a} custa 12 euros e {b} custa 30. | Por {b} pagamos 30 euros, por {a} 12. | a manta;o relógio;a chaleira;o espelho
+2 | Ordena primeiro por {a} e depois por {b}. | Primeiro por {a}, depois por {b}: é assim que se ordena. | nome data preço tamanho
+2 | Pergunta a {a} sobre o dinheiro e a {b} sobre as salas. | Sobre o dinheiro pergunta a {a}, sobre as salas a {b}.
+2 | Usa {a} para as faturas e {b} para as cartas. | Para as faturas usa {a}, para as cartas {b}. | Merle Tern Heron Wren
+2 | Põe {a} à esquerda e {b} à direita. | À esquerda põe {a}, à direita {b}. | a mesa;o sofá;a estante;o candeeiro
+""",
+}
+
+
 # How people begin a sentence when they talk.
 OPENINGS = {
     "en": ["Yes,", "No,", "By the way,", "Oh, and", "So", "Well,", "OK,", "Just so you know,"],
@@ -750,8 +829,36 @@ def repeated(subjects):
     dice = random.Random(11)
     out = []
     for s, (language, _, questions) in enumerate(subjects):
-        for text in filter(None, (t for q in questions for t in q)):
+        for q in questions:
+            text = dice.choice([t for t in q if t])
             out.append((text, text, 1, s, 0.5) if dice.random() < 0.4 else (spoken(text, language, dice), spoken(text, language, dice), 1, s, 0.5))
+    return out
+
+
+def swapped(subject):
+    """The same words can say something else: "Ada is taller than Boris", "Boris is taller than Ada". Without these pairs the ones of `repeated`
+    teach that the same words are the same statement, whatever their order. Each line counts as a subject, from `subject` on."""
+    dice = random.Random(12)
+    out = []
+    for language, lines in SWAPPED.items():
+        for s, line in enumerate(lines.strip().split("\n"), subject):
+            kind, *forms = (part.strip() for part in line.split("|"))
+            kind, forms, names = int(kind), forms[:2], forms[2:]
+            names = re.split("; *" if ";" in names[0] else " ", names[0]) if names else PEOPLE
+
+            def say(form, a, b):
+                text = form.format(a=a, b=b)
+                for apart, joined in CONTRACTIONS[language] + [("a el", "al")] * (language == "es"):
+                    text = text.replace(f" {apart} ", f" {joined} ")
+                return spoken(text[0].upper() + text[1:], language, dice)
+
+            for _ in range(16 if language == "en" else 12):
+                a, b = dice.sample(names, 2)
+                one, other = dice.sample(forms, 2)
+                out.append((say(one, a, b), say(other, a, b), 1, s, 1))
+                out.append((say(one, b, a), say(one, a, b), kind, s, 1))
+                out.append((say(one, b, a), say(other, a, b), kind, s, 1))
+        subject = s + 1
     return out
 
 
@@ -922,7 +1029,7 @@ def main():
     told = subjects(pathlib.Path(__file__).with_name("slots.txt"))
     apart = other_things(told)
     rows, again = pairs(told) + apart + alike(told) + repeated(told), after_a_change(told) + two_in_one(told)
-    rows += two_speakers(told, apart) + labelled(rows, told) + new_rules(told) + handed_over(len(told) + 1000)
+    rows += two_speakers(told, apart) + labelled(rows, told) + new_rules(told) + handed_over(len(told) + 1000) + swapped(len(told) + 2000)
     rows += happenings(pathlib.Path(__file__).parent.parent / "train-keeper" / "events.txt", len(told))
     held = [r for r in rows + again if args.hold and r[3] % args.hold == 0]
     rows = [r for r in rows if not args.hold or r[3] % args.hold]

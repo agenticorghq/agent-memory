@@ -24,7 +24,7 @@ use crate::crew::Crew;
 use crate::gate::Gate;
 use crate::pieces::PairTokenizer;
 use crate::quant::WeightQuant;
-use crate::relation::{Addition, ReadOut};
+use crate::relation::{reordered, Addition, ReadOut};
 use crate::stfile::StFile;
 use crate::word_emb::err;
 use crate::{hash_file, manifest::VERIFIER_V5_MULTILINGUAL, manifest::WEIGHTS};
@@ -282,7 +282,10 @@ impl Verifier for BertVerifier {
             self.model
                 .states(&pairs_read, (comparison.shared.clone(), shared), &comparison.layers, &self.crew)
         };
-        let relations = comparison.read_out.read(states);
+        let mut relations = comparison.read_out.read(states);
+        for (r, _) in relations.iter_mut().zip(pairs).filter(|(_, (a, b))| reordered(a, b)) {
+            r.same = 0.0;
+        }
         // A question that both memories answer compares them too, and then it need not wait.
         let related = pairs.iter().zip(&relations).filter(|(_, r)| r.related() > 0.5);
         let both: Vec<_> = related.flat_map(|(&(a, b), _)| [(a, b), (b, a)]).collect();
