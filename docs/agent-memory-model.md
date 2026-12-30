@@ -494,7 +494,7 @@ use event yet ranks with `R = 1` ([recall §3.2](agent-memory-recall.md#32-fusio
 | --- | --- | --- |
 | `hot` | Not yet consolidated, or created or used within the last 72 h | Recency weight |
 | `warm` | `B ≥ −2.3` | Normal ranking |
-| `cold` | `B < −2.3`, not pinned | Found by all searches, by meaning too (AM-ADR-172), with a low activation factor |
+| `cold` | `B < −2.3`, not pinned | Found by all searches, by meaning too (AM-ADR-173), with a low activation factor |
 
 Pinned (never cold): rules, core memories, current time-bounded memories, memories referenced by an open
 watchpoint. Time until a memory used once becomes cold:
@@ -511,7 +511,7 @@ Each use extends this; a memory used monthly stays warm.
 
 Tiers move in the decay sweep and on a use (P1b, round 21): each sleep cycle runs the sweep after
 the D6 backfill, in batches of 200 at maintenance priority, over the rows whose `tier_check_at` has
-come; a move writes `tier_changed` and updates the resident code index's flags. Until AM-ADR-172 a cold memory was
+come; a move writes `tier_changed` and updates the resident code index's flags. Until AM-ADR-173 a cold memory was
 left out of the search by meaning.
 
 ## 7. Retrieval

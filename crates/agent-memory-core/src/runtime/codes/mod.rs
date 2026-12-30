@@ -449,7 +449,7 @@ impl Codes {
         let candidates = nearest(&admit);
         let mut found = rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?;
         // What has ended keeps its code. If the old values of something fill the shortlist of a search for what holds now,
-        // the memories without an end get a list of their own (AM-ADR-172).
+        // the memories without an end get a list of their own (AM-ADR-173).
         if found.len() < q.k && candidates.len() >= q.candidates() && matches!(q.filter.at, TimeSel::Current(_)) {
             let open = nearest(&|flags| admit(flags) && !flags_bounded(flags));
             let more = rerank_sorted(txn, space.id, q.vector, &open, q.k, q.filter)?;

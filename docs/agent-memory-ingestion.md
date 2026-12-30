@@ -84,8 +84,10 @@ renderer whenever it is shown, as is every other rendered string.
                  ack { ref, stage: received, status }        ← durable and lexically searchable
 ```
 
-Collecting a memory costs the agent one CLI call; the server does nothing slow before
-acknowledging: no embedding, no entity resolution, no deduplication, no LLM. The acknowledgement
+Collecting a memory costs the agent one CLI call; the server does nothing slow before the memory
+is durable: no embedding, no entity resolution, no deduplication, no LLM. After that, and only if an
+embedder and a verifier are ready, the answer to `remember` waits up to 0.5 s to name similar memories
+that the new one may replace ([AM-ADR-172](plans/v2.2-ask-when-saving.md)). The acknowledgement
 still means durable: it is released only after the batch's commit is durable
 ([storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)), and a writer
 thread never waits on an fsync, so many agents writing at once keep many fsyncs in flight (spike
@@ -111,7 +113,7 @@ the memory, the flag being the memory's pending `reembed` job (kind 11, claimed 
 embedder is ready), which adds the vector later: the pipeline never blocks on the model, so
 appraisal, linking and consolidation keep their budgets even when embedding falls behind; only
 vector retrieval of those memories (and their cosine-based related links, added when the vector
-arrives) lags, reported in `meta.pending`. Saving a memory never waits for an embedding.
+arrives) lags, reported in `meta.pending`. A memory is durable before anything is embedded.
 
 ### 3.3 Timings
 
@@ -129,6 +131,7 @@ their budgets and only `encoded` lags (§3.2). Budgets are p95 targets measured 
 | --- | --- |
 | Acknowledgement (server side) | ≤ 5 ms on Linux NVMe (group commit, then the durable commit off the CPU threads), ≤ 15 ms on macOS (`F_FULLFSYNC`); end to end from the light CLI ≤ 10 ms on Linux, ≤ 20 ms on macOS. A foreground ack waits for at most one short background batch (≤ 5 ms Linux, ≤ 10 ms macOS; [storage §7.3](agent-memory-storage.md#73-writer-lanes-batching-and-group-commit)) |
 | Acknowledgement, many agents (server side) | ≤ 10 ms p95 on Linux NVMe with 100 agents writing one at a time at the nominal 2,000 acks/s in total (20/s each); capacity ≥ 10,000 acks/s across 100 agents with one writer each. S-7's VM, with one fsync per acknowledgement held by a writer thread, measured 730 acks/s and a 292 ms p95: the reason durable commits run off the CPU threads, many in flight. Every fsync-bound budget is re-measured on the reference runner's NVMe before it is accepted or re-budgeted |
+| Naming similar memories in the answer to `remember`, after the durable commit | ≤ 30 ms p95 up to 1M memories on an idle machine. A busy or unloaded model is waited for up to 0.5 s, then the answer goes out without them. Not in the rows above, which hold for the commit, and for the whole answer on a server without a verifier |
 | Lexically searchable | At acknowledgement (same transaction) |
 | `encoded` (vector searchable) | ≤ 1 s after ack at nominal load; above it, deferred to a `reembed` job (§3.2) |
 | `appraised` | ≤ 1 s after ack |
@@ -880,7 +883,7 @@ Staging ships with `trajectory resolve` (C2, round 30, AM-ADR-103).
 
 | Op | Semantics |
 | --- | --- |
-| `remember` | Intake (§3.1); `replaces` supersedes at intake when the caller's trust allows (old `valid_to` = new `valid_from`). Without `replaces`, a new current value of a single-valued predicate supersedes at the link stage, with the same rule: the memory with the later `valid_from` wins (on a tie, the later `recorded_at`), and the other gets `valid_to` = the winner's `valid_from` (never later than a `valid_to` it already has); when the winner's writer may not supersede the other's trust, both stay current with a `CONTRADICTS` link ([storage §3.3](agent-memory-storage.md#33-predicate-registry)) |
+| `remember` | Intake (§3.1); `replaces` supersedes at intake when the caller's trust allows (old `valid_to` = new `valid_from`). A text that the same writer has saved already is not saved again then, only the old one ends ([AM-ADR-172](plans/v2.2-ask-when-saving.md)). Without `replaces`, a new current value of a single-valued predicate supersedes at the link stage, with the same rule: the memory with the later `valid_from` wins (on a tie, the later `recorded_at`), and the other gets `valid_to` = the winner's `valid_from` (never later than a `valid_to` it already has); when the winner's writer may not supersede the other's trust, both stay current with a `CONTRADICTS` link ([storage §3.3](agent-memory-storage.md#33-predicate-registry)) |
 | `revise supersede` | Old `valid_to = at`; new memory `valid_from = at`, `supersedes`; trust check |
 | Supersession checks (`replaces`, `revise supersede`) | In this order: the trust check (a writer below the memory's trust answers `forbidden`, so an agent touching a rule or an admin memory is refused first); a rule answers `invalid_input` (rules change only through `rule add`, `rule apply` and `rule retract`; `revise` of any kind on a rule too); a retired memory answers `conflict`; a replacement whose `valid_from` is before the old memory's `valid_from` answers `invalid_input`. A replacement at the **same instant** as the old memory's `valid_from` is allowed: the old memory gets `valid_to = valid_from`, an empty validity interval, so it is current at no instant, stays in history (`timeline`, `get`) and keeps its status. An old `valid_to` already earlier than the new `valid_from` is kept |
 | `revise retract` / `forget` (retract) | `status = retired(retracted)`, `retired_at = now`; reversible by `revise restore` |

@@ -516,7 +516,7 @@ round 18);
 1M scale: the resident code index
 at 1M with the real-embedding recall gate on the pinned 1M fixture (S-6 measured 0.977, and 0.969
 for questions; `search.code_candidates` 64 only for larger stores or other models), its cold-open
-build from `memory_codes` (≤ 1 s), cold entries (every recall searches them since AM-ADR-172), the lexical budgets at 1M with
+build from `memory_codes` (≤ 1 s), cold entries (every recall searches them since AM-ADR-173), the lexical budgets at 1M with
 questions with non-frequent terms re-budgeted to ≤ 70 ms, and the f16-rerank candidate measured
 against its gate ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 

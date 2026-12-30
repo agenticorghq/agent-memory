@@ -245,7 +245,7 @@ pub(super) fn vector_search(
         vector: v,
         k: sizes.1,
         filter: f,
-        // What was told once and not used for months is cold, and still what memory knows (AM-ADR-172).
+        // What was told once and not used for months is cold, and still what memory knows (AM-ADR-173).
         deep: true,
         // A deeper list (round 47) reads no more code candidates than the generator size does.
         max_candidates: sizes.0.saturating_mul(crate::runtime::codes::CODE_CANDIDATES),

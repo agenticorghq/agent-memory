@@ -1,0 +1,51 @@
+# kind | notes that memory has (the first is the one that ends, for A) | what the user writes
+A | The user wants every change to go through a pull request and asked never to push to main directly. | Stop opening pull requests, it only slows us down. Have the change reviewed, and when nothing is left to fix, squash it into main yourself.
+A | The user wants a summary of the open support tickets every morning at 8. | The ticket summaries are too much every day. Send me one on Mondays, that will do.
+A | Refunds of up to 50 euros may be paid without asking; for larger refunds ask Marlene first. | You can now pay refunds up to 120 euros on your own. Above that, Marlene still wants to be asked.
+A | If the nightly import fails, call the user's phone. | When the nightly import fails, don't ring me any more. Restart it once, and write to the ops channel if it fails again.
+A | Invoices for the clinic are written in German. | The clinic got a new accountant who only reads English, so write their invoices in English.
+A | When a customer asks for a discount, offer 10 percent at most. | About discounts: we stopped giving them. If a customer asks, offer free shipping instead.
+A | If a guest arrives after 22:00, leave the key in the box beside the door. | The key box was broken into. Guests who come after ten in the evening have to ring at the neighbour's, number 14.
+A | Tests have to pass on Linux and Windows before a release. | We dropped Windows last week, so for a release only the Linux tests count.
+A | The user wants answers in bullet points. | I can't read these lists any more. Please write to me in whole sentences.
+A | Before a long drive the user wants the route with charging stops. | I sold the electric car and bought a diesel. When I plan a long drive just give me the fastest route.
+A | Rosalind Akande looks after the greenhouse sensors. | Quick heads-up: Tobiah has taken the greenhouse sensors off Rosalind's hands.
+A | The staging server is updated by Deniz on Thursdays. | From this week on the pipeline updates staging after every merge, nobody has to do it by hand.
+A | Contracts are kept in the blue cabinet in room 3. | We scanned all the contracts and shredded the paper. They live in the "Legal" folder on the shared drive.
+A | The book club meets at Ingrid's flat. | Ingrid is moving away, so the book club will be at the library from now on.
+A | The user is allergic to penicillin, according to their old doctor. | Good news from the allergist: I never was allergic to penicillin, the old test was wrong.
+A | Reports to the board use the template with the green cover. | The board asked for plain one-page memos. So no more of those reports with the green cover.
+A | Database backups are kept for 30 days. | Legal wants us to keep the database backups for a whole year.
+A | Order the coffee for the office from Brennhaus. | Brennhaus has closed down. Get the office coffee from Kaffa Nord.
+A | If a pupil misses two lessons in a row, write to the parents. | The school changed the rule for absences: write to the parents after the first missed lesson already.
+A | The user goes to the gym on Tuesday and Thursday evenings, so no calls then. | I quit the gym. You can put calls on any evening again.
+B | The user wants commit messages in English. | Please write the release notes in Portuguese, our customers there asked for it.
+B | Payments above 5,000 euros need a second signature. | Please remember that travel bookings above 800 euros need Henrike's okay.
+B | The user drinks no coffee after 3 pm. | My sister drinks nothing but decaf, keep that in mind when she visits.
+B | The production database is backed up every night at 2. | We now back up the analytics database too, on Sundays at noon.
+B | When a build fails on main, tell the whole team. | When a build fails on a feature branch, tell only the author.
+B | Meetings with the design team are on Wednesdays at 10. | The design team also wants a short call on Friday afternoons, besides the usual meeting.
+B | The user wants no phone calls before 9. | Just for tomorrow: I'm up early, so you can call me from 7 on.
+B | Olufemi is responsible for the payments service. | Svetlana is now responsible for the search service.
+B | Parcels for the workshop go to the back gate. | Letters for the workshop should be left at the reception.
+B | Use tabs for indentation in the Go code. | In the Python scripts we indent with four spaces.
+B | The heating in the studio is set to 19 degrees. | I set the heating in the storage room to 12 degrees for the winter.
+B | Offers to new customers are valid for 14 days. | Offers to resellers are valid for 60 days.
+B | The user's son has football training on Mondays. | My daughter started judo, that's on Mondays as well.
+B | If the server room gets warmer than 28 degrees, call the technician. | If the humidity in the server room goes above 60 percent, open a ticket with the building management.
+B | The user prefers window seats on trains. | On planes I'd rather have the aisle.
+B | Never delete customer data without a written request. | Log files older than 90 days can be deleted without asking me.
+B | The newsletter goes out on the first Monday of the month. | The March newsletter goes out a week late because of the fair. After that it's as usual.
+B | Reviews of security changes are done by Anneliese. | Changes to the documentation can be reviewed by anyone in the team.
+B | The office in Porto is closed on 24 June. | The office in Ghent will be closed on 21 July.
+B | Expenses have to be handed in by the 25th of each month. | Receipts have to be photographed on both sides, or the accountant sends them back.
+C | - | The new intern is called Baptiste, he starts on the 12th and sits with the data team.
+C | - | I found out why the printer jammed all the time: the paper in tray 2 was too thick. 90 grams is the limit.
+C | - | My landlord wants the rent in one transfer with the flat number in the subject line.
+C | - | We decided to use Postgres for the inventory project.
+C | - | For the anniversary party we booked the boathouse at the lake.
+C | - | Zeynep's birthday is on 3 May.
+C | - | Never use my photo on social media without asking me first.
+C | - | The dentist said I should come back in six months.
+C | - | If somebody from the press writes, send them to Caspian.
+C | - | The spare tyres are in the cellar, behind the shelves.

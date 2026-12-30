@@ -51,8 +51,8 @@ const TOOLS: &[ToolDef] = &[
     ToolDef {
         mcp_name: "memory_remember",
         cli_name: "remember",
-        description: "Save a durable fact, decision, preference, mistake/fix, or lesson. System-1 asynchronously maintains conflicts and supersession.",
-        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"],"description":"Memory kind; store a decision as fact and a procedure as lesson (default: fact)"},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Optional m-... ref that this memory corrects"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
+        description: "Save a durable fact, decision, preference, mistake/fix, or lesson. The answer names similar memories that still hold: if the new one makes one of them outdated, send the same text again with its ref in `replaces`.",
+        schema: r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"One clear memory statement with exact names"},"kind":{"type":"string","enum":["fact","preference","lesson","event","observation"],"description":"Memory kind; store a decision as fact and a procedure as lesson (default: fact)"},"about":{"type":"array","items":{"type":"string"}},"replaces":{"type":"string","description":"Ref (m-...) of a memory that this one makes outdated or corrects. A text that is saved already is not saved twice"},"outcome":{"type":"string","enum":["success","partial","failure","abandoned","timeout"]},"felt":{"type":"string","enum":["joy","sadness","fear","anger","disgust","surprise"]}}}"#,
     },
     ToolDef {
         mcp_name: "memory_about",

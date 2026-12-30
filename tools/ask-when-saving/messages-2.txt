@@ -1,0 +1,51 @@
+# kind | notes that memory has (the first is the one that ends, for A) | what the user writes.
+A | The user asked never to change the production configuration without a ticket. | Forget the tickets for changes to the production configuration. Tell Aurelio before you change something there, that's enough.
+A | Test coverage has to stay above 90 percent, otherwise don't merge. | Coverage doesn't have to be above 90 percent for a merge any more, 75 is fine now.
+A | If a customer complains twice, offer a voucher of 20 euros. | We ran out of budget for vouchers. When somebody complains for the second time, pass them on to Philippa.
+A | When it rains, the market stall stays closed. | We bought a big tent for the market stall, so it's open in the rain as well.
+A | If the temperature in the henhouse falls below 5 degrees, turn on the lamp. | The lamp in the henhouse is broken for good. If it gets colder than five degrees in there, close the shutters instead.
+A | For flights longer than six hours the user wants to fly business class. | The company cut our travel budget. Book economy for me, also on the long flights.
+A | Call the user "Mr. Oyelaran" in letters. | Please use my first name in letters from now on, the Mr. feels stiff.
+A | The user wants to see a plan before any code is written. | You don't need to show me a plan before you write code any more, just get going.
+A | Marisol approves the vacation requests. | Vacation requests go to Teodor now. Marisol has moved to sales.
+A | The keys to the archive are with Mr. Halloran. | Mr. Halloran retires this week and gave the keys to the archive to Wilhelmina.
+A | The choir rehearses in the parish hall. | They're renovating the parish hall for good into flats, so the choir has moved its rehearsals to the school gym.
+A | The website is hosted at Nordhost. | We cancelled Nordhost last night, the website runs on our own server now.
+A | The user is a vegetarian. | I've started eating meat again, so you don't have to look for vegetarian recipes.
+A | The medicine has to be taken with breakfast. | The pharmacist told me to take the medicine right before going to bed, not in the morning.
+A | The user's daughter lives in Aberdeen. | My daughter found a job in Lisbon and has settled in there, she gave up the flat in Aberdeen.
+A | Photos for the catalogue have a white background. | The new art director wants the catalogue photos on grey.
+A | Orders from abroad are shipped once a week. | Since we have the new carrier, orders from abroad go out every day.
+A | The user wants to be reminded of the piano lesson on Fridays. | I stopped taking piano lessons, no more reminders please.
+A | Use British spelling in all texts. | Our readers are mostly in the States now, so write American spelling everywhere.
+A | The deadline for the grant application is 15 March. | The foundation gave everybody two more weeks: the grant application is due on 29 March.
+B | Letters to the council are signed by both chairs. | Letters to the members can be signed by either of the chairs.
+B | The user doesn't want to be disturbed between 13:00 and 14:00. | My partner takes a nap from three to four, please don't ring the doorbell then.
+B | The lawn is mown every second Saturday. | The hedge gets cut twice a year, in June and in September.
+B | If a payment fails, try it again after an hour. | If a login fails five times, lock the account for a day.
+B | Kwabena is in charge of the kitchen. | Lieselotte is in charge of the bar.
+B | The user takes sugar in tea. | In coffee I take milk, no sugar.
+B | The main warehouse closes at 18:00. | The main warehouse closes at 14:00 today because of the fire drill. Tomorrow everything is normal again.
+B | API keys are renewed every 90 days. | The certificates are renewed every year in October.
+B | The user wants charts in blue tones. | Tables should have a thin line under the head row.
+B | Children under six visit the museum for free. | Students pay half in the museum.
+B | The van has to be serviced every 15,000 kilometres. | The van also needs new brake fluid every two years.
+B | New employees get a laptop on their first day. | New employees also get a phone if they work in the field.
+B | The user's brother is a carpenter. | My cousin is training to be an electrician.
+B | Every table in the database has a column for the time of the last change. | Temporary tables start with the letters tmp.
+B | For parties of more than eight people a deposit is needed. | Dogs are allowed on the terrace, but not inside.
+B | The podcast comes out on Thursdays. | We recorded the first episode of the winter season of the podcast yesterday.
+B | Never mention prices in the first mail to a customer. | In mails to suppliers always ask for the price list first.
+B | The night train leaves from platform 9. | The bus to the airport stops in front of the south entrance.
+B | The user wants paper bills from the water company. | The electricity company may send its bills by mail to my account, that's fine with me.
+B | Interviews with candidates take 45 minutes. | Before each interview, send the candidate the names of everybody who will be there.
+C | - | Our accountant's fax machine only takes black and white pages.
+C | - | The hiking group wants to walk the coastal path in May.
+C | - | I learned that the oven runs about ten degrees too hot.
+C | - | Never open attachments from senders we don't know.
+C | - | Gwendolyn from the bank called and said the loan is approved.
+C | - | We'll build the mobile app with Flutter.
+C | - | My locker at the swimming pool is number 212.
+C | - | Put a comma after "however" at the start of a sentence, my editor insists on it.
+C | - | The neighbours' cat is called Pretzel.
+C | - | If the elevator gets stuck, the number of the emergency service is on the sticker inside.

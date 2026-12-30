@@ -3,7 +3,7 @@
 use crate::storage::*;
 
 /// The memories that the verifier reads, in the order of the ranking. A third of its `top` places are for those closest
-/// to the question by meaning, the others for the best of the rest (AM-ADR-173): shared words and recent use count in the
+/// to the question by meaning, the others for the best of the rest (AM-ADR-174): shared words and recent use count in the
 /// ranking, too, and can put the one that answers just behind. Without `v_hits` these are the best `top`.
 pub(in crate::read::recall::decision) fn candidates<'m>(ranked: &[&'m Memory], v_hits: &[(MemRid, f64)], top: usize) -> Vec<&'m Memory> {
     let closest = v_hits.iter().filter_map(|(rid, _)| ranked.iter().position(|m| m.rid == *rid));
