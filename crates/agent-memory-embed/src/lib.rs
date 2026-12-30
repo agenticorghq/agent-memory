@@ -29,6 +29,7 @@ pub mod managed_curator;
 pub mod managed_verifier;
 pub mod manifest;
 mod outdated;
+mod pieces;
 pub mod quant;
 pub mod qwen_gguf;
 mod readout;
@@ -179,10 +180,12 @@ pub struct GraniteEmbedder {
     background_crew: Crew,
 }
 
+/// The library's tokenizer with a vocabulary of the kind `M`.
+pub(crate) type With<M> = TokenizerImpl<M, NormalizerWrapper, PreTokenizerWrapper, PostProcessorWrapper, DecoderWrapper>;
+
 /// Reads `tokenizer.json`. Told which kind of vocabulary to expect, the library reads it in one go. When it has to
 /// find out by itself it takes the whole file apart twice more, which is half the time.
 pub(crate) fn read_tokenizer(dir: &Path) -> Result<Tokenizer, EmbedError> {
-    type With<M> = TokenizerImpl<M, NormalizerWrapper, PreTokenizerWrapper, PostProcessorWrapper, DecoderWrapper>;
     let text = std::fs::read_to_string(dir.join("tokenizer.json")).map_err(|x| e("tokenizer.json", x))?;
     // The kind comes before the vocabulary, so a wrong guess costs nothing.
     let pieces = || text.parse::<With<Unigram>>().map(Tokenizer::from);

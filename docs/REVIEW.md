@@ -1,8 +1,8 @@
 # agent-memory: review and decision ledger
 
 This file is the single decision ledger. The newest entry,
-[round 68](#round-68-2026-12-29-two-people-with-the-same-kind-of-fact) (two people with the same kind of fact are no
-longer a conflict), comes first. After rounds 67 to 56 below comes
+[round 70](#round-70-2026-12-30-the-verifiers-word-list) (the verifier's word list takes a twentieth of the memory),
+comes first. After rounds 69 to 56 below comes
 [round 55](#round-55-2026-12-23-recall-in-a-small-memory) (in a memory of 5 to 30 entries tags and age decided what
 came first; now the question does, and `answerable` is only said when a verifier checked), then
 [round 54](#round-54-2026-12-23-no-cross-encoder-any-more) (Recall has no cross-encoder any more), then
@@ -151,6 +151,14 @@ newest marks and the advice weight for answer quality), then
    amended in round 3 carry a "Round 3" note; round-4 amendments are listed in the decision index.
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
+
+## Round 70 (2026-12-30): the verifier's word list
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-157 | **We cut words with our own Unigram model where the library's is too large.** `tokenizers` kept the 250,000 pieces of the multilingual verifier in about 230 MiB. `embed/src/pieces.rs` implements the library's `Model` for them in about 13 MiB ([numbers](plans/v2.2-running-cost.md#a-server-with-the-answer-check-takes-less-memory)), so everything around it stays the library's. It takes only plain Unigram vocabularies, and any other goes to the library. Two tests compare every token with the library's own model. `serde`, which was in the lock already, is now a direct dependency of `agent-memory-embed`: no new crate. |
+
+Rejected: a shorter word list, since that changes tokens and scores. Closing quiet agents after 2 minutes instead of 10: it saves at most 1.5 MiB each, and large memories would read their word counts again.
 
 ## Round 69 (2026-12-29): to-dos and likes
 

@@ -46,6 +46,8 @@ prost-types = { version = "=0.14.6", default-features = false, features = ["std"
 prost-build = { version = "=0.14.6", default-features = false, features = ["format"] }
 protox = "=0.10.0"
 prost-reflect = { version = "=0.16.5", default-features = false }
+# In the lock through tokenizers: agent-memory-embed reads the verifier's vocabulary with it.
+serde = { version = "=1.0.229", default-features = false, features = ["std"] }
 # AMP-JSON (agent-memory-proto feature `json`), the testkit and the bench only.
 serde_json = { version = "=1.0.157", default-features = false, features = ["std"] }
 blake3 = { version = "=1.8.9", default-features = false, features = ["std"] }
