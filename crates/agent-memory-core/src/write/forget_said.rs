@@ -614,13 +614,8 @@ impl Plan {
             }
         }
         // Their vectors were made with what stood around them.
-        let heard: Vec<NewJob> = txn
-            .memories(&heard.into_iter().collect::<Vec<_>>())?
-            .iter()
-            .filter(|m| !purged.contains(&m.rid))
-            .map(|m| jobs::new_job_for(JobKind::Reembed, m, now))
-            .collect();
-        txn.enqueue(&heard)?;
+        let heard: Vec<MemRid> = heard.into_iter().filter(|m| !purged.contains(m)).collect();
+        jobs::embed_anew(txn, &heard, now)?;
         Ok(gone)
     }
 }

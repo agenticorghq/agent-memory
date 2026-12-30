@@ -545,7 +545,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &speakers,
         &lex,
         link_scope,
-        (scope, &filter, &scoped_privacy),
+        (scope, &scoped_privacy),
         checker,
         ctx.engine.second_stage.as_deref(),
         &rc,
@@ -597,17 +597,17 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     // Without its answer, what is merely related isn't worth showing.
     let required = comparison.as_ref().map(|c| c.required()).or((!related.is_empty()).then_some(1));
     ranked.extend(related);
+    let asked = crate::read::setting::asked(&answers, &proof.settings);
     let verdict = verdict::Verdict {
         // Without a question there is nothing to answer.
         finding: (!query.trim().is_empty() || ambiguous).then_some(finding),
         chosen: &answers,
+        asked: &asked,
         narrowed: !kinds.is_empty() || !input.about.is_empty(),
         no_room: false,
     };
     if input.oneline {
         notes.clear(); // a line to scan has room for who said it only
-    } else {
-        crate::read::setting::note(&answers, &proof.settings, proof.replaced, &mut notes);
     }
     if !historical {
         sources::speakers(txn, &ranked, k as usize, &mut notes)?;

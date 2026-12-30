@@ -125,7 +125,12 @@ pub fn plan(engine: &Engine, store: &dyn Store, leases: &[Lease]) -> Result<Hash
             knowledge_revision: snap.knowledge_revision()?,
             include_untrusted: false,
         };
-        let settings = settings(snap.as_ref(), &rows.iter().collect::<Vec<_>>(), scope, &Privacy::default())?;
+        let settings = settings(
+            snap.as_ref(),
+            &rows.iter().collect::<Vec<_>>(),
+            scope,
+            &Privacy::load(snap.as_ref())?,
+        )?;
         (rows, SaidBy::load(snap.as_ref(), &rids)?, settings)
     };
     let by_rid: HashMap<MemRid, &Memory> = rows.iter().map(|m| (m.rid, m)).collect();

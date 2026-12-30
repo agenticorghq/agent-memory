@@ -24,7 +24,6 @@ pub(super) struct Scoped<'a> {
     pub said_by: SaidBy,
     /// What stood before the assistant's own words, for the memories that the verifier reads.
     pub settings: HashMap<MemRid, Setting>,
-    pub replaced: HashMap<MemRid, String>,
 }
 
 fn query_names_subject(query: &str, subject: &str) -> bool {
@@ -219,6 +218,5 @@ pub(super) fn resolve<'a>(
         explicit_conflicts,
         said_by: SaidBy::of(txn, &mentions)?,
         settings: HashMap::new(),
-        replaced: HashMap::new(),
     }))
 }

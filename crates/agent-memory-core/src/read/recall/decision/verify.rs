@@ -12,7 +12,6 @@ use super::{AbstainReason, Proof};
 
 mod again;
 mod asked;
-mod earlier;
 mod fallback;
 mod wording;
 use crate::model::{
@@ -331,10 +330,11 @@ fn neural_verify(
         formatted.push(format_memory(m, clock, scoped));
     }
     for &(_, s, reads) in &messages {
-        formatted.push(clock.held(match reads {
+        let text = match reads {
             Reads::With(said) => format_exchange(s, said),
             _ => format_snippet(s),
-        }));
+        };
+        formatted.push(Clock { at: s.hit.at, ..clock }.held(text));
     }
     for &(a, b) in &hop_pairs {
         formatted.push(format!("{} {}", format_memory(a, clock, scoped), format_memory(b, clock, scoped)));
@@ -601,13 +601,6 @@ fn neural_verify(
     // Nothing directly supported: surface qualified context only if strongly conversational,
     // otherwise cleanly abstain (preserving 0 unsupported returns).
     if supported_mems.is_empty() && supported_snips.is_empty() {
-        let changed = earlier::answers(&asked, clock, scoped, &mem_cands, verifier, second_stage_budget_ms, deadline);
-        if let Some(m) = changed {
-            *operator = Operator::Time;
-            proof.review.result = ReviewResult::Assertion;
-            proof.replaced = scoped.replaced.get(&m.rid).map(|text| (m.rid, text.clone()));
-            return found(Decision::selected(vec![m.rid], vec![]));
-        }
         if !context_mems.is_empty() {
             context_mems.sort_by(|a, b| b.1.total_cmp(&a.1));
             *operator = Operator::Context;
@@ -708,8 +701,7 @@ fn neural_verify(
         let distinct_day_events = a.kind() == Kind::Event && b.kind() == Kind::Event && a.valid_from != b.valid_from;
         let same_triple_slot = a.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate))
             == b.triple.as_ref().map(|t| crate::model::predicates::canonical(&t.predicate));
-        let one_exchange = one_exchange(&scoped.settings, a.rid, b.rid);
-        if a.rid != b.rid && !distinct_day_events && same_triple_slot && !one_exchange {
+        if a.rid != b.rid && !distinct_day_events && same_triple_slot {
             let pair_scores = verifier
                 .verify_within(&[(&a.text, &b.text), (&b.text, &a.text)], wait)
                 .ok()
@@ -732,6 +724,7 @@ fn neural_verify(
                 && sb.support >= AMBIGUOUS_FLOOR
                 && (sa.support - sb.support).abs() <= AMBIGUOUS_MAX_GAP
                 && a.kind() == b.kind()
+                && !one_exchange(&scoped.settings, a.rid, b.rid)
             {
                 *operator = Operator::Observation;
                 proof.review.result = ReviewResult::Competing;

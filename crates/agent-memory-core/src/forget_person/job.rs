@@ -222,21 +222,12 @@ fn unvoice(
     said.sort_unstable();
     said.truncate(limit);
     let holds = |text: &str| redact_forms(text, forms, "x").is_some();
-    let same: Vec<TextRewrite> = txn
+    let same = txn
         .memories(&said)?
         .into_iter()
-        .filter(|m| !holds(&m.text) && !holds(&m.search_extra))
-        .map(|m| TextRewrite {
-            kind: TextKind::Gist,
-            rid: m.rid.0,
-            key: String::new(),
-            text: m.text,
-            extra: None,
-        })
-        .collect();
-    txn.rewrite_texts(&same)?;
-    reembed(txn, &same.iter().map(|m| m.rid).collect::<Vec<_>>(), now)?;
-    Ok((said.last().map(|m| m.0), same.len() as u32))
+        .filter(|m| !holds(&m.text) && !holds(&m.search_extra));
+    let same: Vec<MemRid> = same.map(|m| m.rid).collect();
+    Ok((said.last().map(|m| m.0), jobs::embed_anew(txn, &same, now)?))
 }
 
 /// Queues the re-embedding of the memories whose text changed.
@@ -282,6 +273,9 @@ fn residual_page(
         if kind == TextKind::Message {
             let rows: Vec<u64> = rewrites.iter().map(|r| r.rid).collect();
             mark_message_memories(txn, ph, &[], &rows, now)?;
+            // What the assistant said was embedded with the request that it replied to.
+            let heard = txn.memories_heard_with(&[], &rows)?;
+            counts.reembedded += jobs::embed_anew(txn, &heard, now)?;
         }
         txn.rewrite_texts(&rewrites)?;
         counts.residual += rewrites.len() as u32;
@@ -443,6 +437,8 @@ fn step(txn: &mut dyn WriteTxn, seq: u64, sc: &StepCtx) -> Result<Stepped, ApiEr
             let mut authors = group.rids.clone();
             authors.push(ph);
             mark_message_memories(txn, ph, &authors, &[], sc.now)?;
+            let heard = txn.memories_heard_with(&authors, &[])?;
+            counts.reembedded += jobs::embed_anew(txn, &heard, sc.now)?;
             for &owner in &group.rids {
                 counts.reembedded += unvoice(txn, owner, &forms, 0, usize::MAX, sc.now)?.1;
                 txn.repoint_node(owner, ph, u32::MAX)?;

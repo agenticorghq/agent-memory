@@ -1,5 +1,5 @@
-//! A memory is judged with what stood around it: the request that a sentence of the assistant answers, what a memory
-//! replaced, and the time that a question is about.
+//! A memory is judged with what stood around it: the request that a sentence of the assistant answers, and the time that a
+//! question is about.
 #![forbid(unsafe_code)]
 
 use std::result::Result;
@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::*;
 use agent_memory_core::proto::v1::*;
+use agent_memory_core::storage::VecRid;
 use agent_memory_core::{Caller, Engine, EngineConfig};
 use agent_memory_store_memory::MemoryBackend;
 use prost::Message;
@@ -73,6 +74,13 @@ impl Verifier for Words {
                 support: match words.is_some_and(|words| words.split_whitespace().all(|w| text.contains(w))) {
                     true => 0.9,
                     false => 0.01,
+                },
+                contradict: if question.contains("in Go") && text.contains("in Rust")
+                    || question.contains("in Rust") && text.contains("in Go")
+                {
+                    0.9
+                } else {
+                    0.0
                 },
                 ..Default::default()
             }
@@ -177,6 +185,20 @@ impl Bank {
         run_pending(&self.engine, &AGENT.to_string(), true).unwrap();
     }
 
+    /// What is embedded from now on until all is done.
+    fn made_again(&self) -> Vec<String> {
+        self.embedded.lock().unwrap().clear();
+        self.settle();
+        self.embedded.lock().unwrap().clone()
+    }
+
+    fn vectors(&self) -> usize {
+        let store = self.engine.store(AGENT).unwrap().unwrap();
+        let txn = store.read().unwrap();
+        let spaces = txn.spaces().unwrap();
+        spaces.iter().map(|s| txn.vector_rows(s.id, VecRid(0), 100).unwrap().len()).sum()
+    }
+
     fn remember(&self, text: &str) {
         let input = RememberInput {
             text: text.into(),
@@ -187,14 +209,16 @@ impl Bank {
     }
 
     fn hear(&self, turns: &[(&str, &str)]) {
-        let messages = turns.iter().map(|(role, text)| CapturedMessage {
+        let message = |(role, text): &(&str, &str)| CapturedMessage {
             role: role.to_string(),
             text: text.to_string(),
             ..Default::default()
-        });
-        let episode = EpisodeEvent {
-            messages: messages.collect(),
         };
+        self.capture(turns.iter().map(message).collect());
+    }
+
+    fn capture(&self, messages: Vec<CapturedMessage>) {
+        let episode = EpisodeEvent { messages };
         let input = CaptureInput {
             events: vec![CaptureEvent {
                 at: None,
@@ -263,6 +287,59 @@ fn a_request_and_the_parts_of_the_reply_are_one_answer() {
 }
 
 #[test]
+fn a_reply_that_contradicts_the_request_is_still_a_conflict() {
+    let bank = Bank::new();
+    bank.hear(&[
+        ("user", "The export is written in Go."),
+        ("assistant", "The export is written in Rust."),
+    ]);
+    let answer = bank.answer("What is the export written in |export written?");
+    assert_eq!(answer.status(), "conflict", "{}", answer.out.text);
+}
+
+#[test]
+fn a_reply_to_something_that_may_not_be_read_has_no_request() {
+    let turn = |role: &str, text: &str| CapturedMessage {
+        role: role.into(),
+        text: text.into(),
+        ..Default::default()
+    };
+    let mail = CapturedMessage {
+        source: Some(Trust::External as i32),
+        ..turn("user", "Please make the export faster.")
+    };
+    let reminder = CapturedMessage {
+        injected: Some(true),
+        ..turn("user", "It is Monday.")
+    };
+    for (between, asked) in [(mail, false), (reminder, true)] {
+        let bank = Bank::new();
+        bank.capture(vec![turn("user", REQUEST), between, turn("assistant", FIX)]);
+        let answer = bank.answer("What was done |index?");
+        assert_eq!(answer.out.memories[0].text, FIX);
+        assert_eq!(answer.out.text.contains("(asked:"), asked, "{}", answer.out.text);
+        assert_eq!(answer.read(&format!("{REQUEST} {FIX}")), asked, "{:?}", answer.read);
+    }
+}
+
+#[test]
+fn an_answer_is_worth_more_than_what_it_was_about() {
+    let bank = Bank::new();
+    bank.hear(&[("user", REQUEST), ("assistant", FIX)]);
+    let within = |max_tokens: u32| {
+        bank.ask(RecallInput {
+            query: Some("What was done |index?".into()),
+            max_tokens: Some(max_tokens),
+            ..Default::default()
+        })
+    };
+    let first = (20..200).map(within).find(|a| !a.out.memories.is_empty()).unwrap();
+    assert_eq!(first.out.memories[0].text, FIX);
+    assert!(!first.out.text.contains("(asked:"), "{}", first.out.text);
+    assert!(within(200).out.text.contains("(asked:"));
+}
+
+#[test]
 fn the_assistants_words_are_also_found_by_what_they_were_about() {
     let bank = Bank::new();
     bank.hear(&[("user", REQUEST), ("assistant", FIX)]);
@@ -283,11 +360,40 @@ fn a_deleted_request_leaves_nothing_in_the_vectors_of_the_reply() {
         ..Default::default()
     };
     let _: ForgetOutput = bank.agent("Forget", input);
+    assert_eq!(
+        bank.vectors(),
+        0,
+        "the old ones go with the words, also while nothing can make new ones"
+    );
+    assert_eq!(bank.made_again(), [FIX]);
+}
+
+#[test]
+fn a_forgotten_person_leaves_nothing_in_the_vectors_of_the_reply() {
+    let bank = Bank::new();
+    let person = EntityLinkInput {
+        name: Some("Ana Ruiz".into()),
+        identity: Some("github:anaruiz".into()),
+        kind: Some("person".into()),
+        ..Default::default()
+    };
+    let admin = Caller::admin("adm");
+    let _: EntityLinkOutput = bank.call(&admin, "EntityLink", person).0;
+    bank.hear(&[("user", "Ana Ruiz waits ten minutes for the export."), ("assistant", FIX)]);
+    let person = ForgetPerson {
+        person: "github:anaruiz".into(),
+        ..Default::default()
+    };
+    let input = ForgetInput {
+        target: Some(forget_input::Target::Person(person)),
+        reason: "asked".into(),
+        ..Default::default()
+    };
     bank.embedded.lock().unwrap().clear();
-    bank.settle();
-    let embedded = bank.embedded.lock().unwrap().clone();
-    assert!(embedded.contains(&format!("[…] {FIX}")), "{embedded:?}");
-    assert!(!embedded.iter().any(|t| t.contains("minutes")), "{embedded:?}");
+    let _: ForgetOutput = bank.call(&admin, "Forget", input).0;
+    let embedded = bank.made_again();
+    assert!(embedded.iter().any(|t| t.contains(FIX)), "{embedded:?}");
+    assert!(!embedded.iter().any(|t| t.contains("Ana") || t.contains("Ruiz")), "{embedded:?}");
 }
 
 const HILL: &str = "The office is on the hill.";
@@ -299,26 +405,6 @@ fn moved() -> Bank {
     bank.clock.advance(60 * DAY).unwrap();
     bank.remember(HARBOUR);
     bank
-}
-
-#[test]
-fn a_question_about_what_came_before_is_answered_from_what_a_memory_replaced() {
-    let bank = moved();
-    let before = format!("(before 2025-12-08: {HILL})");
-    let answer = bank.answer("Where was the office before the harbour |harbour hill?");
-    assert_eq!(answer.status(), "answerable", "{}", answer.out.text);
-    assert!(
-        answer.out.text.contains(&format!("{HARBOUR} ")) && answer.out.text.contains(&before),
-        "{}",
-        answer.out.text
-    );
-    // Who asks about today neither waits for it nor gets it.
-    let answer = bank.answer("Where is the office |harbour?");
-    assert_eq!(answer.status(), "answerable");
-    assert!(!answer.out.text.contains("hill"), "{}", answer.out.text);
-    assert!(!answer.read.iter().any(|(_, text)| text.contains("hill")), "{:?}", answer.read);
-    // Nor does it answer what neither of them says.
-    assert_eq!(bank.answer("Who owns the office |owner?").status(), "abstain");
 }
 
 #[test]

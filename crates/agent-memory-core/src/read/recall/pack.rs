@@ -329,11 +329,11 @@ pub fn pack_with_mode(
             line.push(' ');
             line.push_str(n);
         }
-        let mut c = cost(&line);
+        let mut head = 0;
         if !opened.contains(&sec) {
-            c += cost(sec);
+            head += cost(sec);
             if opened.is_empty() {
-                c += fence;
+                head += fence;
             }
         }
         // The best memory stays, unless a message has the answer.
@@ -343,6 +343,14 @@ pub fn pack_with_mode(
         } else {
             max_tokens.saturating_sub(reserved)
         };
+        // An answer is worth more than what it was about.
+        if let Some(asked) = verdict.asked.get(&m.rid).filter(|_| !oneline) {
+            let longer = format!("{line} {asked}");
+            if used + head + cost(&longer) <= room {
+                line = longer;
+            }
+        }
+        let c = head + cost(&line);
         if used + c > room {
             out.truncated = true;
             out.dropped += 1;

@@ -33,34 +33,42 @@ pub(crate) fn linked_messages_of(st: &State, memories: &[MemRid]) -> Vec<Evidenc
     out
 }
 
-pub(crate) fn memories_from_messages(st: &State, authors: &[NodeRid], message_rows: &[u64]) -> Vec<MemRid> {
-    if authors.is_empty() && message_rows.is_empty() {
-        return vec![];
-    }
+/// `(episode, seq)` of the messages of these authors and of these messages.
+fn messages_of(st: &State, authors: &[NodeRid], message_rows: &[u64]) -> HashSet<(EpisodeRid, u32)> {
     let row_ids: HashSet<u64> = message_rows.iter().copied().collect();
-    let mut messages = HashSet::new();
-    let mut found = BTreeSet::new();
-    for (episode, (_, ep_messages)) in &st.episodes {
-        for m in ep_messages {
-            let authored = !authors.is_empty()
-                && st
-                    .kv
-                    .get(&crate::episode_search::author_key(*episode, m.seq))
-                    .and_then(|v| v.parse().ok())
-                    .is_some_and(|rid| authors.contains(&NodeRid(rid)));
-            if authored || row_ids.contains(&msg_rid(*episode, m.seq)) {
-                messages.insert((*episode, m.seq));
-                found.extend(m.memories.iter().copied());
-            }
-        }
-    }
-    found.extend(
-        st.evidence
-            .iter()
-            .filter(|e| messages.contains(&(e.episode, e.seq)))
-            .map(|e| e.memory),
-    );
-    found.into_iter().collect()
+    let authored = |episode, seq| {
+        let author = st.kv.get(&crate::episode_search::author_key(episode, seq));
+        author
+            .and_then(|v| v.parse().ok())
+            .is_some_and(|rid| authors.contains(&NodeRid(rid)))
+    };
+    let every = st
+        .episodes
+        .iter()
+        .flat_map(|(episode, (_, messages))| messages.iter().map(|m| (*episode, m.seq)));
+    every
+        .filter(|&(episode, seq)| row_ids.contains(&msg_rid(episode, seq)) || authored(episode, seq))
+        .collect()
+}
+
+pub(crate) fn memories_from_messages(st: &State, authors: &[NodeRid], message_rows: &[u64]) -> Vec<MemRid> {
+    let messages = messages_of(st, authors, message_rows);
+    let cited = st
+        .evidence
+        .iter()
+        .filter(|e| messages.contains(&(e.episode, e.seq)))
+        .map(|e| e.memory);
+    let stored = st.episodes.iter().flat_map(|(episode, (_, all))| {
+        let these = all.iter().filter(|m| messages.contains(&(*episode, m.seq)));
+        these.flat_map(|m| m.memories.iter().copied())
+    });
+    cited.chain(stored).collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+pub(crate) fn memories_heard_with(st: &State, authors: &[NodeRid], message_rows: &[u64]) -> Vec<MemRid> {
+    let episodes: HashSet<EpisodeRid> = messages_of(st, authors, message_rows).into_iter().map(|m| m.0).collect();
+    let heard = st.evidence.iter().filter(|e| episodes.contains(&e.episode)).map(|e| e.memory);
+    heard.collect::<BTreeSet<_>>().into_iter().collect()
 }
 
 fn has(text: &str, forms: &[String]) -> bool {

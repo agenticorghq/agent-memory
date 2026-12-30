@@ -14,7 +14,7 @@ use crate::ports::{QueryIntent, SecondStageChecker, Verifier};
 use crate::read::{
     lexical::LexResult,
     privacy::Privacy,
-    setting::{replaced, settings, Setting},
+    setting::{settings, Setting},
 };
 use crate::storage::*;
 
@@ -34,8 +34,6 @@ pub(super) struct Proof {
     pub details: HashMap<MemRid, String>,
     pub review: ReviewTrace,
     pub settings: HashMap<MemRid, Setting>,
-    /// The memory that answers with what it replaced.
-    pub replaced: Option<(MemRid, String)>,
 }
 
 /// What the query asks for. Without a question mark it costs one short pair to find out.
@@ -84,7 +82,7 @@ pub(super) fn decide(
     speakers: &Speakers,
     lex: &LexResult,
     link_scope: Option<&Privacy>,
-    access: (EpisodeEvidenceScope, &MemoryFilter, &Privacy),
+    access: (EpisodeEvidenceScope, &Privacy),
     verifier: Option<&dyn Verifier>,
     second_stage: Option<&dyn SecondStageChecker>,
     rc: &RecallConfig,
@@ -139,8 +137,7 @@ pub(super) fn decide(
     let verifier = verifier.filter(|_| rc.verify_on_read);
     if verifier.is_some_and(|v| v.ready()) && !historical {
         let read = verify::candidates(&scoped.eligible, rc.verifier_top);
-        scoped.settings = settings(txn, &read, access.0, access.2)?;
-        scoped.replaced = replaced(txn, &read, access.1, access.2)?;
+        scoped.settings = settings(txn, &read, access.0, access.1)?;
     }
     let choice = verify::run(
         plan,
