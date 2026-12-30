@@ -240,6 +240,36 @@ fn an_answer_that_is_not_text_does_not_count_the_line() {
 }
 
 #[test]
+fn the_line_stays_within_the_budget_of_a_read() {
+    let (engine, _, agent) = setup(Arc::new(NewFee));
+    for i in 0..8 {
+        remember(&engine, &agent, &format!("The release train number {i} leaves on Fridays"));
+    }
+    let mut said = [false; 2];
+    for max_tokens in 20..200 {
+        let recall = RecallInput {
+            query: Some("release train".into()),
+            max_tokens: Some(max_tokens),
+            ..Default::default()
+        };
+        let about = AboutInput {
+            entity: "self".into(),
+            max_tokens: Some(max_tokens),
+            ..Default::default()
+        };
+        let replies = [call(&engine, &agent, "Recall", recall), call(&engine, &agent, "About", about)];
+        for (reply, said) in replies.iter().zip(&mut said) {
+            if text_of(reply).contains(SAYS_INDEXING) {
+                *said = true;
+                let counted = reply.raw().meta.unwrap_or_default().tokens;
+                assert!(counted <= max_tokens, "{counted} of {max_tokens}: {}", text_of(reply));
+            }
+        }
+    }
+    assert_eq!(said, [true, true]);
+}
+
+#[test]
 fn saves_that_never_stop_still_close_an_outdated_fact() {
     let (engine, clock, agent) = setup(Arc::new(NewFee));
     let old = remember(&engine, &agent, "The yearly parking fee is 315 euros");

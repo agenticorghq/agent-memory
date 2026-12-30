@@ -341,6 +341,7 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
     filter.min_trust = Some(Trust::Agent);
     filter.own_trajectory = ctx.meta.trajectory.clone();
     let store = ctx.store()?.clone();
+    let indexing = crate::dispatch::indexing_line(ctx)?;
     let snapshot = store.read()?;
     let txn = snapshot.as_ref();
     let privacy = Privacy::load(txn)?;
@@ -599,7 +600,10 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         warnings.push("rules_over_budget".to_string());
     }
     let fence = estimate_tokens(crate::sanitize::FENCE_OPEN) + estimate_tokens(crate::sanitize::FENCE_CLOSE) + 2;
-    let remaining = max_tokens.saturating_sub(rules_tokens).saturating_sub(fence);
+    let remaining = max_tokens
+        .saturating_sub(rules_tokens)
+        .saturating_sub(fence)
+        .saturating_sub(estimate_tokens(indexing));
     let mut bud = Budget {
         remaining,
         carry: 0,
@@ -767,7 +771,10 @@ fn read(ctx: &mut Ctx, input: &AboutInput) -> Result<Option<Output>, ApiError> {
         side_effects(ctx, input, &node, &shown)?;
     }
     let mut rendered = text.render();
-    rendered.push_str(crate::dispatch::indexing_line(ctx)?);
+    // The line stays within `max_tokens` too.
+    if estimate_tokens(&format!("{rendered}{indexing}")) <= max_tokens {
+        rendered.push_str(indexing);
+    }
     if ctx.render_text() {
         out.text = rendered.clone();
     }
