@@ -408,6 +408,10 @@ pub trait Verifier: Send + Sync {
     fn relate(&self, _pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
         Ok(None)
     }
+    /// [`Verifier::relate`] for a caller that waits. `None` also when the model is busy or not in memory for `max_wait`.
+    fn relate_within(&self, pairs: &[(&str, &str)], _max_wait: std::time::Duration) -> Result<Option<Vec<Relation>>, EmbedError> {
+        self.relate(pairs)
+    }
     /// Whether the model was trained to tell what a query asks for, from the pair (query,
     /// [`QueryIntent::PAIR`]).
     fn reads_intent(&self) -> bool {

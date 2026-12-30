@@ -310,7 +310,7 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 
 | Operation | 10k | 100k | 1M |
 | --- | --- | --- | --- |
-| `remember` acknowledgement (server), Linux / macOS | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
+| `remember`, until it is durable (server), Linux / macOS; naming similar memories comes on top ([ingestion §3.3](agent-memory-ingestion.md#33-timings)) | ≤ 5 / 15 ms | ≤ 5 / 15 ms | ≤ 6 / 16 ms |
 | `remember` acknowledgement (server, Linux) with 100 agents writing one at a time at 2,000 acks/s in total | ≤ 10 ms | ≤ 10 ms | ≤ 12 ms |
 | `capture` (≤ 10 events) | ≤ 8 ms | ≤ 8 ms | ≤ 10 ms |
 | `context` (cache miss / hit) | ≤ 5 / 1 ms | ≤ 5 / 1 ms | ≤ 8 / 1 ms |
@@ -320,7 +320,6 @@ pipeline timings: [ingestion §3.3](agent-memory-ingestion.md#33-timings).
 | `recall` full with the vector branch in time (query embedded from its first ≤ 32 tokens) | ≤ 65 ms | ≤ 70 ms | (deadline rule) |
 | `recall` full, deadline-driven, any query ≤ 512 tokens (call read to `Result`; `vector_late` when the vector branch misses the cut-off) | ≤ 80 ms | ≤ 80 ms | ≤ 100 ms |
 | **`recall` end to end: light CLI in a sandbox, fresh process, `tls://`, same host (A1a-9)** | **≤ 99 ms** | **≤ 99 ms** | about 110 ms, not gated |
-| `recall --deep` (adds cold memories, binary codes), excluding query embedding | ≤ 40 ms | ≤ 80 ms | ≤ 200 ms |
 | Query embedding (CPU, 2 threads), ≤ 16 / ≤ 32 (the query cap) / ≤ 64 tokens | p50 ≤ 30 / 40 / 60 ms, p95 ≤ 45 / 55 / 80 ms | (independent of store size) | |
 | `about` (cold / cached) | ≤ 8 / 1 ms | ≤ 12 / 1 ms | ≤ 20 / 1 ms |
 | `relations` depth 2 | ≤ 5 ms | ≤ 6 ms | ≤ 10 ms |
@@ -334,7 +333,7 @@ computes; the query is embedded from its first 32 tokens. At the cut-off (the de
 default or `RequestMeta.deadline_ms`, less a 4 ms fusion reserve: A13 measured fuse + pack at p99.9 2.2 ms, max 3.4 ms; it was 15 ms) it fuses what is done and leaves
 out a late vector branch (`vector_late`, at most 5 % of recalls at 10k and 100k). The rows "with the
 vector branch in time" are the 32-token embedding's p95 budget (55 ms) plus the vector generator
-(storage H17) and fusion. End to end, the light CLI (≤ 6 ms p95) and the sandbox's network hop
+(storage H32, with H17's budget) and fusion. End to end, the light CLI (≤ 6 ms p95) and the sandbox's network hop
 (≤ 3 ms) leave a 10 ms margin under 99 ms. A repeated query hits the per-store query-embedding cache
 ([storage §11](agent-memory-storage.md#11-server-side-caches)) and skips the embedding; a late
 embedding still fills it. Saving a memory never waits for an embedding. A remote link adds 3 round
@@ -345,7 +344,7 @@ match a median of 21k rows, which FTS5 scores without pruning: H16 ≤ 70 ms p95
 (spike S-6 re-timed 65.7 ms mixed and 68.8 ms rare-only with 300 questions,
 [storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)),
 so `recall` lexical + graph is ≤ 80 ms (from 50). The other rows follow from the branches, which run
-in parallel: the lexical generator; the query embedding then the vector generator (H17 22.7 ms p95
+in parallel: the lexical generator; the query embedding then the vector generator (22.7 ms p95
 at 1M); the graph generator, which starts from the top of both lists; then fusion and packing,
 about 10-15 ms (the gap between the lexical + graph and full rows at 10k and 100k). Full `recall`
 without the embedding is lexical + graph plus fusion: about 95 ms, **≤ 100 ms (from 80; 80 no
@@ -357,7 +356,7 @@ without the embedding. **Round 18 replaces the 110 and 130 ms rows by the deadli
 waits for the lexical and graph generators (≤ 80 ms) and leaves out a vector branch that is still
 running, so full `recall` at 1M is ≤ 100 ms p95 for any query length, about 110 ms end to end. The
 99 ms end-to-end target holds at 1M only once lexical + graph fit the 76 ms cut-off (an open owner
-item). `--deep` at 1M (≤ 200 ms) is unchanged. The embedding budgets come from spike S-2, measured on a shared
+item). Cold memories are searched within these budgets (AM-ADR-173). The embedding budgets come from spike S-2, measured on a shared
 4-vCPU VM where `candle` ran its AVX2 kernels; they are expected to hold on an AVX2 laptop (an
 estimate) and are unmeasured on Apple Silicon (an implementation-plan check).
 

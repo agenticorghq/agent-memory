@@ -77,23 +77,27 @@ impl<'a> Finder<'a> {
         let Some(vector) = self.txn.vectors(self.space.id, &rows)?.into_iter().next() else {
             return Ok(None);
         };
+        self.around(m, &vector.vec, -1.0).map(Some)
+    }
+
+    /// The same for a memory whose `vector` isn't stored yet, and only what is at least so much `alike`.
+    pub fn around(&self, m: &Memory, vector: &[f32], alike: f32) -> Result<Vec<Memory>, ApiError> {
         let query = VectorQuery {
             space: &self.space.name,
-            vector: &vector.vec,
+            vector,
             k: FETCH + 1,
             filter: &self.filter,
             deep: true,
             max_candidates: 0,
         };
         let hits = self.engine.codes.search(self.agent, self.txn, &query)?.unwrap_or_default();
-        let rids: Vec<MemRid> = hits.iter().map(|h| h.0).filter(|r| *r != m.rid).collect();
+        let rids: Vec<MemRid> = hits.iter().filter(|h| h.1 >= alike && h.0 != m.rid).map(|h| h.0).collect();
         let mut found: HashMap<MemRid, Memory> = self.visible(&rids)?.into_iter().map(|n| (n.rid, n)).collect();
-        Ok(Some(
-            rids.iter()
-                .filter_map(|rid| found.remove(rid))
-                .filter(|n| eligible(n) && comparable(m, n))
-                .take(NEIGHBORS)
-                .collect(),
-        ))
+        Ok(rids
+            .iter()
+            .filter_map(|rid| found.remove(rid))
+            .filter(|n| eligible(n) && comparable(m, n))
+            .take(NEIGHBORS)
+            .collect())
     }
 }

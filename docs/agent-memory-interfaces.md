@@ -157,6 +157,7 @@ version and is documented here first):
 | --- | --- |
 | `check_truncated` | A `check` walk hit its visit cap (§8.7) |
 | `rules_over_budget` | Delivered rules exceed `max_tokens`; they are all delivered |
+| `similar_memories: <refs>` | `remember`: at most three current memories that the new one may replace ([§8.1](#81-remember)). They still hold. To end one, send the same text again with its ref in `replaces` |
 | `rule_contradiction` | Two delivered rules contradict each other |
 | `fuzzy_match` | An entity was resolved by a fuzzy match (P2) |
 | `knowledge_window` | More than 4,096 eligible assertion versions exist at this revision. Historical search considered the newest 4,096 by record ID |
@@ -417,7 +418,7 @@ AMP-JSON with envelope fields other than `input` omitted; `→` request, `←` r
 | `triple?` | `{subject, predicate, object}` | Claim edge; predicate from the registry or custom |
 | `entity_kinds?` | {name: kind} | Kind hints for names in `about` and `triple` (a kind of [storage §3.2](agent-memory-storage.md#32-node-kinds) or `x-<name>`); used when the link stage creates the node, or upgrades a `concept` node. A name not in `about` or `triple`, or an unknown kind, answers `invalid_input` |
 | `outcome?`, `felt?`, `intensity?` | `Outcome`, `Emotion`, 0..1 | Self-report appraisal (calibrated, low weight) |
-| `replaces?` | ref | Supersede that memory at intake (its `valid_to` = this memory's `valid_from`; the same instant is allowed). Refused: below the memory's trust `forbidden`; a rule `invalid_input`; a retired memory `conflict`; a replacement starting before it `invalid_input` ([ingestion §14](agent-memory-ingestion.md#14-direct-write-semantics)) |
+| `replaces?` | ref | Supersede that memory at intake (its `valid_to` = this memory's `valid_from`; the same instant is allowed). If the same writer has saved this very text already, it still holds and is not older than the replaced one, nothing is saved again: `written` names the stored memory, and it replaces the other from its own `valid_from`. A `kind`, `detail`, `triple`, tag, time or `personal` in this call that the stored memory lacks makes it a new one, and so does any `source`. Other fields (`about`, `outcome`, `confidence`, ...) are not added to the stored one. `revise supersede` always saves a new memory. Refused: below the memory's trust `forbidden`; a rule `invalid_input`; a retired memory `conflict`; a replacement starting before it `invalid_input` ([ingestion §14](agent-memory-ingestion.md#14-direct-write-semantics)) |
 | `source?` | `{uri, anchor?, hash?, version?}` | Document projection anchor (§8.13; P2) |
 | `valid_from?`, `valid_to?` | time | Absent `valid_from`: now. `valid_to` makes it time-bounded. A memory whose `valid_from` is in the future is not current until then ([architecture §2.1](agent-memory-architecture.md#21-status-stage-tier-and-time)) |
 | `personal?` | bool | Sensitivity `personal` |
@@ -425,6 +426,10 @@ AMP-JSON with envelope fields other than `input` omitted; `→` request, `←` r
 
 CLI: `agent-memory remember "<text>" [--kind ...] [--about X]... [--outcome ...] [--felt ...]
 [--detail-file F | --detail -] [--replaces m-...]`.
+
+The text of the answer is `ok m-...`. When current memories are similar and may be outdated by the new one, it names up to three
+of them inside the `MEMORY` fence and says how to end one ([why, numbers](plans/v2.2-ask-when-saving.md)). Nothing ends without
+that second call.
 
 ```json
 → { "input": { "text": "Billing tests fail on macOS because the rounding mode differs from Linux",
@@ -457,7 +462,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
 | `kinds?` | [`MemoryKind`] | Filter |
 | `as_of?` | time | Effective time of the assertions: what held then, by words and by meaning. The answer check reads the question and each memory as of that month. With `known_at_revision`, vectors are off. |
 | `known_at_revision?` | uint64 | Knowledge snapshot returned by an earlier Recall on this agent. Defaults to the latest. An unavailable revision is an error. |
-| `deep?` | bool | Include cold memories (binary-coded cold vectors) and archived details; own budget |
+| `deep?` | bool | Changes nothing any more: every Recall searches cold memories, by meaning too (AM-ADR-173) |
 | `include?` | `{conflicts?, episodes?, untrusted?, memories?}` | The flags default to true for memory retrieval and typed output. Tool or external message snippets require explicit `untrusted: true`. Injected summaries never qualify as evidence. The light CLI's text-only answers omit the typed response anyway |
 | `anchors?` | [`{path, hash}`] | Host-computed file hashes for staleness |
 | `min_score_ratio?` | float `0.0..=1.0`, default `0.25` (`0.0` disables) | Relative-to-top score cutoff for dropping low-relevance tail hits; verified answers, reading mode (`k > 50`, unless explicitly set), and empty-query `about` browse are exempt |

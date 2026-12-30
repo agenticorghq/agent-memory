@@ -234,6 +234,23 @@ impl BertVerifier {
         Ok(scores.into_iter().collect())
     }
 
+    /// How the pairs are related. `None`: the model can't tell, or was busy for `max_wait`.
+    fn compare(&self, pairs: &[(&str, &str)], max_wait: Option<Duration>) -> Result<Option<Vec<Relation>>, EmbedError> {
+        let Some(comparison) = self.comparison.get_or_init(|| self.comparison()) else {
+            return Ok(None);
+        };
+        let tokens = pairs.iter().map(|&pair| self.tokens(pair)).collect::<Result<Vec<_>, _>>()?;
+        let (pairs_read, shared): (Vec<_>, Vec<_>) = tokens.iter().map(|t| (encoded(t), in_both(t))).unzip();
+        let Some(guard) = self.gate.enter(max_wait) else {
+            return Ok(None);
+        };
+        let states = self
+            .model
+            .states(&pairs_read, (comparison.shared.clone(), shared), &comparison.layers, &self.crew);
+        drop(guard);
+        Ok(Some(comparison.read_out.read(states)))
+    }
+
     fn remember(&self, scores: impl ExactSizeIterator<Item = (u64, VerifierScores)>) {
         let mut recent = self.recent.lock().unwrap_or_else(|e| e.into_inner());
         if recent.len() + scores.len() > RECENT_PAIRS {
@@ -272,22 +289,18 @@ impl Verifier for BertVerifier {
     }
 
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
-        let Some(comparison) = self.comparison.get_or_init(|| self.comparison()) else {
+        let Some(relations) = self.compare(pairs, None)? else {
             return Ok(None);
         };
-        let tokens = pairs.iter().map(|&pair| self.tokens(pair)).collect::<Result<Vec<_>, _>>()?;
-        let (pairs_read, shared): (Vec<_>, Vec<_>) = tokens.iter().map(|t| (encoded(t), in_both(t))).unzip();
-        let states = {
-            let _guard = self.gate.enter(None);
-            self.model
-                .states(&pairs_read, (comparison.shared.clone(), shared), &comparison.layers, &self.crew)
-        };
-        let relations = comparison.read_out.read(states);
         // A question that both memories answer compares them too, and then it need not wait.
         let related = pairs.iter().zip(&relations).filter(|(_, r)| r.related() > 0.5);
         let both: Vec<_> = related.flat_map(|(&(a, b), _)| [(a, b), (b, a)]).collect();
         self.verify(&both)?;
         Ok(Some(relations))
+    }
+
+    fn relate_within(&self, pairs: &[(&str, &str)], max_wait: Duration) -> Result<Option<Vec<Relation>>, EmbedError> {
+        self.compare(pairs, Some(max_wait))
     }
 
     fn reads_intent(&self) -> bool {

@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use crate::error::ApiError;
 use crate::model::enums::{Status, Tier};
-use crate::model::vectors::{centred_code, flags_status, flags_tier};
+use crate::model::vectors::{centred_code, flags_bounded, flags_status, flags_tier};
 use crate::pipeline::encode::Added;
 use crate::storage::*;
 
@@ -287,7 +287,7 @@ fn rerank_sorted(
 type Slot = Arc<RwLock<Option<CodeIndex>>>;
 
 /// A vector search: the space (its name, `EmbeddingSpaceSpec::space_name`), the unit query
-/// vector, how many results, the read's filter, and whether cold entries count (`--deep`).
+/// vector, how many results, the read's filter, and whether cold entries count (only the novelty of a new memory does without).
 pub struct VectorQuery<'a> {
     pub space: &'a str,
     pub vector: &'a [f32],
@@ -438,7 +438,7 @@ impl Codes {
             }
         }
         let admit = flag_admission(q.filter, q.deep);
-        let candidates: Vec<_> = {
+        let nearest = |admit: &dyn Fn(u8) -> bool| -> Vec<VecRid> {
             let g = slot.read().unwrap_or_else(|e| e.into_inner());
             let ix = g.as_ref().expect("code index initialized before search");
             ix.shortlist(q.vector, q.candidates(), admit)
@@ -446,7 +446,19 @@ impl Codes {
                 .map(|(_, rid)| rid)
                 .collect()
         };
-        Ok(rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?)
+        let candidates = nearest(&admit);
+        let mut found = rerank_sorted(txn, space.id, q.vector, &candidates, q.k, q.filter)?;
+        // What has ended keeps its code. If the old values of something fill the shortlist of a search for what holds now,
+        // the memories without an end get a list of their own (AM-ADR-173).
+        if found.len() < q.k && candidates.len() >= q.candidates() && matches!(q.filter.at, TimeSel::Current(_)) {
+            let open = nearest(&|flags| admit(flags) && !flags_bounded(flags));
+            let more = rerank_sorted(txn, space.id, q.vector, &open, q.k, q.filter)?;
+            let known: HashSet<MemRid> = found.iter().map(|h| h.0).collect();
+            found.extend(more.into_iter().filter(|h| !known.contains(&h.0)));
+            found.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            found.truncate(q.k);
+        }
+        Ok(found)
     }
 }
 

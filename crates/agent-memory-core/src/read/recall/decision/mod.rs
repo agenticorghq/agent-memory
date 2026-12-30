@@ -138,7 +138,7 @@ pub(super) fn decide(
 
     let verifier = verifier.filter(|_| rc.verify_on_read);
     if verifier.is_some_and(|v| v.ready()) && !historical {
-        let read = verify::candidates(&scoped.eligible, rc.verifier_top);
+        let read = verify::candidates(&scoped.eligible, v_hits, rc.verifier_top);
         scoped.settings = settings(txn, &read, access.0, access.1)?;
     }
     let choice = verify::run(

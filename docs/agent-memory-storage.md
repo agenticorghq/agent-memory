@@ -545,7 +545,7 @@ pub struct MemoryFilter {
     pub own_trajectory: Option<TrajectoryId>,
     pub authorities: AuthoritySet,
     pub min_trust: Option<Trust>,
-    pub tiers: TierSet,                 // default hot, warm (+ cold with --deep or strong cues)
+    pub tiers: TierSet,                 // default all; the search by meaning reads the cold ones, too (AM-ADR-173)
     pub include_personal: bool,         // the agent and the admin may; false for derived uses (identity evidence)
     pub source: Option<SourceRid>,      // "which memories came from this source"
 }
@@ -1505,10 +1505,9 @@ Notes:
 - `memory_fts` covers every non-retired memory including superseded ones (they stay `active` with a
   past `valid_to`), so lexical as-of queries work. Current-time filtering happens in the join with
   `memories` before `LIMIT`.
-- The hot vector index holds current, non-cold memories of the active space. Memories leave it on
-  supersede, retire, delete and when the decay sweep moves them to `cold`; time-bounded memories
-  whose `valid_to` passes are removed by the hourly purge and, until then, filtered after KNN with
-  oversampling.
+- The code index holds every memory of the active space until it is deleted, with its tier, its status and whether it
+  has a `valid_to`. A search passes over the statuses that it doesn't read, and filters by time after KNN, with oversampling.
+  If ended ones fill the shortlist of a search for what holds now, those without a `valid_to` get one of their own (AM-ADR-173).
 - `mentions.current`, `mentions.salience` and `mentions.class` are maintained in the same
   transaction as the memory change (status, supersession, re-appraisal), by the
   `memory_mentions_au` trigger in SQLite. `current` is an index filter, never the answer: a
@@ -1833,7 +1832,7 @@ admin only) with no latency budget.
 | H14 | Time range or timeline by class | `mem_class_time (class, valid_from)` partial | btree partial | page |
 | H15 | As-of by entity | H5/H6 with `valid_from <= t AND (valid_to IS NULL OR valid_to > t)` on index columns | same | ≤ 32 per node |
 | H16 | Lexical | `memory_fts`, `detail_fts`, `episode_fts`: top `4 × limit` by FTS5's BM25, computed from the postings, then read and filtered; up to two retries at `16 ×` and `64 ×` when fewer than `limit` survive. Frequent terms: left out of the `MATCH` and scored in the core (§10.3) | GIN on `tsvector`, same oversampling | Queries with non-frequent terms (mixed or rare-only): their posting lists (median 21k rows for real questions at 1M); frequent-only: ≤ 2,000; stores below the 500-row floor: every match (plain BM25) |
-| H17 | Vector KNN | Core-resident centred binary codes (built from `memory_codes`; popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
+| H17 | Vector KNN without cold memories: only for the novelty of a new memory since AM-ADR-173 | Core-resident centred binary codes (built from `memory_codes`; popcount, k' = 32k) + exact rerank by `memory_vectors` primary key `rid` (§10.3) | HNSW per schema / binary scan by `(agent_rid, tier)` | 32k |
 | H18 | Rules | `mem_rules (rule_scope, status)` partial (and the rules cache) | btree partial | all rules |
 | H19 | Applied rule by key | `mem_rule_key (rule_key)` unique partial | unique btree partial | 1 |
 | H20 | Memories from a source (or one chunk) | `mem_source (source_rid, source_anchor)` partial | btree partial | page |
@@ -1848,7 +1847,7 @@ admin only) with no latency budget.
 | H29 | Events since a sequence | `memory_events` PK `seq` | btree PK | page |
 | H30 | Links of memories | `links` PK `(from_rid, type, to_rid)`, `links_in (to_rid, type)` | btree | ≤ 8 per memory |
 | H31 | Idempotent replay | `ops_idem (caller, idempotency_key)` | unique btree | 1 |
-| H32 | `--deep` vector search over cold memories | The same resident code index including cold entries + rerank by `memory_vectors` primary key | binary scan of the agent's cold rows / HNSW without `WHERE hot` | 32k |
+| H32 | Vector search over all tiers: what Recall, the curator's context and the search for neighbours do (AM-ADR-173) | The same resident code index including cold entries + rerank by `memory_vectors` primary key | binary scan of the agent's cold rows / HNSW without `WHERE hot` | 32k |
 
 ### 10.1 Complexity and budgets per agent
 
@@ -1866,8 +1865,8 @@ embedding. Budgets are targets the bench measures at phase exits.
 | H11-H13 recent, session, salient | O(log n + limit) | ≤ 0.5 ms | ≤ 0.5 ms | ≤ 1 ms |
 | H16 lexical, frequent-only queries | the newest-matches window without `bm25()`, then core scoring of the 2,000 candidates: a fixed cost, whatever the store's size | **≤ 10 ms** (round 15: E1 5.5-10 ms) | **≤ 10 ms** (S-6 5.9 ms) | ≤ 25 ms |
 | H16 lexical, queries with non-frequent terms (real questions, mixed or rare-only) | the posting lists of the non-frequent terms (a length is read only for a row that can still enter the answer), then core scoring of any frequent terms on the candidates | ≤ 3 ms | ≤ 8 ms | **≤ 70 ms** (owner re-budget, round 11: S-6 65.7 ms p95 mixed, 68.8 ms rare-only with 300 real questions) |
-| H17 vector KNN (hot) | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
-| H32 `--deep` (cold vectors, binary codes) | the same scan including cold entries + rerank 32k | ≤ 10 ms | ≤ 40 ms | ≤ 150 ms |
+| H17 vector KNN without cold memories | resident popcount scan O(n) in the core + PK rerank of 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms |
+| H32 all tiers (binary codes) | the same scan including cold entries + rerank 32k | ≤ 5 ms | ≤ 15 ms | ≤ 40 ms (measured since AM-ADR-173: about 9 ms p50 and p95 with 77 % of the memories cold; before it was 150 ms, for `--deep`) |
 | Code index build after open, cold page cache (the `vector_index_loading` window) | sequential range read of the active space in `memory_codes` (about 60 B per memory) | ≤ 20 ms | ≤ 100 ms | ≤ 1 s |
 | H20 memories from a source | O(log n + page) | ≤ 0.5 ms | ≤ 1 ms | ≤ 1 ms |
 | `about` cold (§10.2) | ~10 indexed round trips | ≤ 8 ms | ≤ 12 ms | ≤ 20 ms |
@@ -2085,8 +2084,8 @@ and the codes in a table of their own.**
 - **Structure**: per open store and active embedding space, an array of 48-byte codes (384 bits) with
   the `memory_vectors.rid` (8 B) and a tier and status byte per entry: about 57 B per memory with a
   vector, so **about 57 MB for a 1M-memory agent** (48 MB of it codes, plus 1.5 KB for the centre)
-  and about 0.6 MB for a 10k-memory agent. Cold entries stay in the index, flagged: recall skips
-  them, `--deep` (H32) includes them.
+  and about 0.6 MB for a 10k-memory agent. Cold entries stay in the index, flagged. Recall searches
+  them, too (H32, AM-ADR-173).
 - **Built on open, lazily, from its own table**: on the store's first vector query the index is
   read as one sequential range of `memory_codes` (the active space's codes and flags, about 60 B per
   memory: about 60 MB at 1M). The codes used to share rows with the 1.5 KB f32 vectors, so a build
@@ -2405,7 +2404,7 @@ both layouts in a separate CI job, and a Turso backend once it meets the entry c
 | Graph | `edges` direction, predicate filter, per-node limit, as-of; `mentions_of` ordering by time and salience; `links` both directions |
 | Entities | Exact, alias, identity, fuzzy (trigram Jaccard ≥ 0.82), ambiguity returns all candidates; merged nodes canonicalized |
 | Sources | Chunk diff marks the right memories stale; `source` filter returns exactly the projected memories; no document text stored |
-| Lexical and vector | Superseded findable as-of, not current; retired never; KNN current and non-cold only (cold with `--deep`); the frequent-term shape scores the frequent terms on its candidates exactly as FTS5's BM25 would (the core tokenizer's parity test against FTS5), and frequent-only queries return the newest matches and report `lexical_window`; below the frequent-term floor the ranking equals plain BM25; terms absent from the store never empty the list and are reported in `unmatched_terms`; the resident code index equals `memory_codes`, whose codes equal those recomputed from `memory_vectors` (centred on the space's `code_center`) and whose flags equal the memories' tier and status, after crashes and reopen, and the binary path keeps recall@50 ≥ 0.95 of exact on real embeddings (§10.3) |
+| Lexical and vector | Superseded findable as-of, not current; retired never; KNN current, of all tiers with `deep`, and else non-cold only; the frequent-term shape scores the frequent terms on its candidates exactly as FTS5's BM25 would (the core tokenizer's parity test against FTS5), and frequent-only queries return the newest matches and report `lexical_window`; below the frequent-term floor the ranking equals plain BM25; terms absent from the store never empty the list and are reported in `unmatched_terms`; the resident code index equals `memory_codes`, whose codes equal those recomputed from `memory_vectors` (centred on the space's `code_center`) and whose flags equal the memories' tier and status, after crashes and reopen, and the binary path keeps recall@50 ≥ 0.95 of exact on real embeddings (§10.3) |
 | Queue | Claim exclusion, expiry reclaim with a new token, stale finish refused, coalesced duplicates, dead jobs |
 | Writer lanes | 16 concurrent writers (instances and sub-agents) on one agent: every acknowledged write present once, per-op savepoint isolation, order preserved per client |
 | Store manager | LRU eviction never closes a store with queued writes; idle close checkpoints; reopen after eviction sees all writes; file-descriptor budget respected with 2,000 agents |

@@ -345,7 +345,7 @@ def s08():
             "agent": a,
             "input": {"query": "quartz pipeline nightly staging cluster", "k": 5},
             "expect": {"active": {"plain_once": 3}, "min_recall": 1.0},
-            "note": "Cold memories stay in lexical and graph search; only the hot vector index leaves them out.",
+            "note": "Cold memories are found by all searches.",
         }
     )
     out.append(

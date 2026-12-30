@@ -122,7 +122,7 @@ Admin rules outrank everything in every agent's store, wherever they came from.
 | Procedural | Procedural memory, habits | Lessons (heuristics), utility, epochs | Utility and epochs | Recall LESSONS |
 | Core identity | Self-concept, autobiographical memory | Core memories by facet, emerging from the agent's memories; the self-model | Slow change, gated, with lineage | `context` SELF block |
 | Rules | (none: social norms set by others) | The admin's constraints in the agent's store (given directly, applied to many agents by key, or adopted from an authoritative document) | Until the admin retracts | Always delivered; `check` |
-| Archive | (none: perfect storage) | Cold memories, archived detail, superseded history | Until `forget` | `get`, `recall --deep`, `as_of` |
+| Archive | (none: perfect storage) | Cold memories, archived detail, superseded history | Until `forget` | `recall`, `get`, `as_of` |
 
 How they play together:
 
@@ -434,7 +434,7 @@ for 2 minutes, at most every 30 minutes and at least daily, in time-boxed slices
 | Replay | Revisit the top salient recent memories: re-run linking against memories that arrived since, attach late outcomes, raise `CONTRADICTS`/`SUPPORTS` links, queue reflection |
 | Reflect | When the summed salience of unreflected consolidated memories of an agent exceeds 5.0, queue a reflection job for the extraction worker: derive lessons and insights that cite their evidence ([ingestion §8](agent-memory-ingestion.md#8-reflection-synthesis)); results are `procedural` or `semantic` memories with origin `reflection`, labelled as inferences |
 | Entity consolidation | Merge duplicate entities through `merged_into` (never rewriting history) |
-| Decay sweep | Recompute activation and tiers (§6); move cold vectors out of the hot index; archive details by the §4.6 rule |
+| Decay sweep | Recompute activation and tiers (§6); archive details by the §4.6 rule |
 | Identity | Form, evolve and demote facets through their gates, end probations, record lineage (§8) |
 | Re-embed | Build a new embedding space after a model change, in batches, then switch atomically |
 
@@ -492,9 +492,9 @@ use event yet ranks with `R = 1` ([recall §3.2](agent-memory-recall.md#32-fusio
 
 | Tier | Condition | Effect |
 | --- | --- | --- |
-| `hot` | Not yet consolidated, or created or used within the last 72 h | In the hot vector index; recency weight |
-| `warm` | `B ≥ −2.3` | In the hot vector index; normal ranking |
-| `cold` | `B < −2.3`, not pinned | Out of the hot vector index (smaller, faster KNN); still in lexical and graph search with a low activation factor; full vector search with `--deep` |
+| `hot` | Not yet consolidated, or created or used within the last 72 h | Recency weight |
+| `warm` | `B ≥ −2.3` | Normal ranking |
+| `cold` | `B < −2.3`, not pinned | Found by all searches, by meaning too (AM-ADR-173), with a low activation factor |
 
 Pinned (never cold): rules, core memories, current time-bounded memories, memories referenced by an open
 watchpoint. Time until a memory used once becomes cold:
@@ -511,8 +511,8 @@ Each use extends this; a memory used monthly stays warm.
 
 Tiers move in the decay sweep and on a use (P1b, round 21): each sleep cycle runs the sweep after
 the D6 backfill, in batches of 200 at maintenance priority, over the rows whose `tier_check_at` has
-come; a move writes `tier_changed` and updates the resident code index's flags, so a cold memory
-leaves the hot vector index. Before P1b every memory stayed `hot`.
+come; a move writes `tier_changed` and updates the resident code index's flags. Until AM-ADR-173 a cold memory was
+left out of the search by meaning.
 
 ## 7. Retrieval
 
