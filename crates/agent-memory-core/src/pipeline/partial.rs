@@ -38,9 +38,23 @@ fn speaker(text: &str) -> Option<&str> {
         .filter(|name| !name.contains(char::is_whitespace))
 }
 
+/// Whether `news` names one part of `older` and no other. A `Name:` of up to three words that opens
+/// both says who speaks, so the two are also compared without it. That only adds to what is found, as
+/// the same words may be a label ("Yard: closed").
+fn names_one_part(news: &str, older: &str) -> bool {
+    names_one_of(news, older) || after_same_name(news, older).is_some_and(|(news, older)| names_one_of(news, older))
+}
+
+/// What follows the `Name:` that opens both texts.
+fn after_same_name<'a>(news: &'a str, older: &'a str) -> Option<(&'a str, &'a str)> {
+    let (name, said) = news.split_once(": ")?;
+    let older = older.strip_prefix(name)?.strip_prefix(": ")?;
+    (name.split_whitespace().count() <= 3).then_some((said, older))
+}
+
 /// Whether the words that only one part of `older` has, as far as `news` has them too, all belong to
 /// the same part.
-fn names_one_part(news: &str, older: &str) -> bool {
+fn names_one_of(news: &str, older: &str) -> bool {
     let split = split_parts(older);
     let parts: Vec<HashSet<String>> = split.iter().map(|part| names(part)).collect();
     if parts.len() < 2 {
@@ -295,6 +309,39 @@ mod tests {
             (builds, "Marta: Depot-1 is on v2.2.0."),
         ] {
             assert!(names_one_part(news, older), "{news}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_opens_both_is_the_speaker() {
+        let builds = "Marta: Depot-1: v2.1.4; Depot-2: v2.1.4";
+        let duties = "Marta Falk: I run the standup. I own the release notes.";
+        let team = "Ana de Souza: I run the standup. I own the release notes.";
+        let two = "Marta: Depot-1 runs v2.1.4. Jonas: Depot-2 runs v2.1.4.";
+
+        assert!(names_one_part("Marta: Depot-2 is on v2.2.0.", builds));
+        assert!(names_one_part("Marta Falk: I handed the release notes to Ben.", duties));
+        assert!(names_one_part("Ana de Souza: I handed the release notes to Ben.", team));
+        assert!(names_one_part("Marta: Depot-2 now runs v2.2.0.", two));
+        // The same words as a label still name their part.
+        assert!(names_one_part("Yard: closed", "Yard: open. Gate: open."));
+        assert!(names_one_part("North yard: closed", "North yard: open; South yard: open"));
+    }
+
+    /// Known limits, judged whole: another speaker, or news of one speaker about another's part.
+    #[test]
+    fn news_across_speakers_is_judged_whole() {
+        for (older, news) in [
+            (
+                "Marta: I cover Mondays. Jonas: I cover Fridays.",
+                "Marta: Jonas covers Mondays now.",
+            ),
+            (
+                "Depot-1: run by Marta; Depot-2: run by Jonas",
+                "Marta: Jonas left, Priya runs Depot-2.",
+            ),
+        ] {
+            assert!(!names_one_part(news, older), "{news}");
         }
     }
 
