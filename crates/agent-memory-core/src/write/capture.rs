@@ -106,6 +106,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let extract = ctx.engine.cfg.extract_jobs;
     // Prepare every episode outside the lane: redaction and trust are pure.
     let mut prepared = Vec::new();
+    let mut redactions = 0u32;
     for (i, ev) in input.events.iter().enumerate() {
         let at = ev.at.as_ref().map_or(now, timestamp_ms);
         let Some(event) = &ev.event else {
@@ -117,7 +118,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         let e = match event {
             Event::Episode(e) => e,
             other => {
-                prepared.push(Item::Event(Box::new(capture_events::plan(ctx, i, at, other)?)));
+                let planned = capture_events::plan(ctx, i, at, other)?;
+                redactions += planned.prepared.redactions;
+                prepared.push(Item::Event(Box::new(planned)));
                 continue;
             }
         };
@@ -143,7 +146,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
             }
             let source = message_trust(&m.role, m.source, connection).map_err(|x| x.field(format!("{field}.role")))?;
             let elided = elide_base64_data_uris(&m.text);
-            let text = sanitize(&redact(&elided).text);
+            let red = redact(&elided);
+            redactions += red.redactions;
+            let text = sanitize(&red.text);
             stored_bytes = stored_bytes.checked_add(text.len()).ok_or_else(|| episode_size_error(i))?;
             if stored_bytes > MAX_BYTES {
                 return Err(episode_size_error(i));
@@ -317,6 +322,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if said_again > 0 {
         out.warnings.push(format!("deleted_said_again: {said_again} messages"));
     }
+    out.note_redactions(redactions);
     Ok(out)
 }
 

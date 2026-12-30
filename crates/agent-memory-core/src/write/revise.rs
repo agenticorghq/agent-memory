@@ -46,6 +46,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
         _ => None,
     };
+    let redactions = prepared.as_ref().map_or(0, |p| p.redactions);
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
         let old = intake::resolve(txn, &r, "ref")?;
         let id = old.id.hyphenated();
@@ -122,5 +123,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         Some(w) => format!("ok {}\n", w.r#ref),
         None => "ok\n".into(),
     });
+    out.note_redactions(redactions);
     Ok(out)
 }

@@ -169,7 +169,9 @@ fn current_watch(ctx: &Ctx, applied: &Applied, stored: wire::Watchpoint) -> Resu
 pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: WatchAddInput = decode_input(input)?;
     ctx.set_input(&input);
-    let text = sanitize(&crate::redact::redact(input.text.trim()).text);
+    let red = crate::redact::redact(input.text.trim());
+    let redactions = red.redactions;
+    let text = sanitize(&red.text);
     if text.is_empty() || text.len() > MAX_TEXT {
         return Err(ApiError::invalid("text", "a watchpoint text is 1 to 500 bytes"));
     }
@@ -249,6 +251,7 @@ pub fn add(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let w = current_watch(ctx, &applied, stored)?;
     let mut out = applied.output(revision);
     out.text = Some(format!("ok {}\n", w.r#ref));
+    out.note_redactions(redactions);
     out.data = WatchAddOutput { watchpoint: Some(w) }.encode_to_vec();
     Ok(out)
 }
