@@ -1,4 +1,4 @@
-//! One-shot `agentmemoryd <op>` (server and CLI §2, §6.2): an operation word that is not one of
+//! One-shot `agent-memoryd <op>` (server and CLI §2, §6.2): an operation word that is not one of
 //! the daemon's own commands goes to the running server over its Unix socket, signed with the owner
 //! admin key `init` wrote (`0600`, in the user's configuration directory), and prints what the
 //! light CLI prints. The request building, the call and the rendering are the CLI's own; this
@@ -26,7 +26,7 @@ pub fn forward(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
     if agent_memory_cli::commands::operation_of(&args).is_none() {
         let word = args.first().map_or("", String::as_str);
         io.warn(&format!(
-            "agentmemoryd: unknown command {word:?}\ntry: agentmemoryd --help (commands), agentmemoryd schema all (operations)\n"
+            "agent-memoryd: unknown command {word:?}\ntry: agent-memoryd --help (commands), agent-memoryd schema all (operations)\n"
         ));
         return 2;
     }

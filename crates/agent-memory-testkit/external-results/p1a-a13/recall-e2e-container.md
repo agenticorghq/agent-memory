@@ -1,4 +1,4 @@
-# recall-e2e: light CLI in a sandbox, fresh process per call, tls:// to agentmemoryd on the same host
+# recall-e2e: light CLI in a sandbox, fresh process per call, tls:// to agent-memoryd on the same host
 
 Load average (1/5/15 min) at start: 0.66 1.65 2.49; at end: 1.14 1.39 2.03. 500 calls per class and cache state.
 

@@ -34,7 +34,7 @@ flowchart LR
   host -- "host's private socket" --> uds
   host -- "or TLS" --> tls
   ui -- "POST /v1/operation + SSE" --> tls
-  mcp -- "agentmemoryd mcp (stdio)<br/>bridges to the AMP frame" --> uds
+  mcp -- "agent-memoryd mcp (stdio)<br/>bridges to the AMP frame" --> uds
   uds --> disp
   tls --> disp
 ```

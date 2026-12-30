@@ -78,7 +78,7 @@ impl Machine {
         c
     }
 
-    /// Creates (or reuses) the machine at `root` and runs `agentmemoryd init` once.
+    /// Creates (or reuses) the machine at `root` and runs `agent-memoryd init` once.
     pub fn open(root: &Path, daemon: &Path, cli: &Path) -> Result<Machine, String> {
         use std::os::unix::fs::PermissionsExt;
         for d in ["config", "state", "run"] {

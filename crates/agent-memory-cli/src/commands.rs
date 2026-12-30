@@ -156,7 +156,7 @@ pub fn run(env: &Env, args: Vec<String>, io: &mut Io) -> i32 {
 }
 
 /// The operation a command line names, if it names one (not `init`, `login`, `whoami` and the
-/// other commands the CLI answers itself): what `agentmemoryd <op>` can forward.
+/// other commands the CLI answers itself): what `agent-memoryd <op>` can forward.
 pub fn operation_of(args: &[String]) -> Option<&'static Op> {
     match find_command(args) {
         Ok(Command::Op(op, _)) => Some(op),
@@ -164,7 +164,7 @@ pub fn operation_of(args: &[String]) -> Option<&'static Op> {
     }
 }
 
-/// `agentmemoryd <op>` (server and CLI §2): the operation `args` names, sent to the running
+/// `agent-memoryd <op>` (server and CLI §2): the operation `args` names, sent to the running
 /// server as the owner admin key of this machine (every role: an admin may act for an agent with
 /// `--agent`), printed as the CLI prints it. A write is never spooled: with no server running it
 /// fails at once. Not an operation: a usage error (2).
@@ -495,7 +495,7 @@ fn offline_hint(why: &str, writes: bool, explicit_key: bool, key: Option<&str>) 
     if writes && why.contains("the write may already have committed") {
         return retry_write_hint(explicit_key, key);
     }
-    "start it: agentmemoryd serve (or the host's or operator's restart)".into()
+    "start it: agent-memoryd serve (or the host's or operator's restart)".into()
 }
 
 fn retry_write_hint(explicit_key: bool, key: Option<&str>) -> String {

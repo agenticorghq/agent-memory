@@ -58,7 +58,7 @@ fn a_write_made_while_the_server_is_down_is_spooled_and_replayed_exactly_once() 
     let read = w.cli(&["recall", "staging database"]);
     assert_eq!(read.code, 1, "{}", read.all());
     assert!(
-        read.err.contains("unavailable") && read.err.contains("agentmemoryd serve"),
+        read.err.contains("unavailable") && read.err.contains("agent-memoryd serve"),
         "{}",
         read.err
     );

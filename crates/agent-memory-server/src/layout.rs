@@ -68,7 +68,7 @@ pub fn default_socket_path() -> PathBuf {
     agent_memory_platform::dirs::default_socket()
 }
 
-/// What `agentmemoryd init` decided and `serve` reads back.
+/// What `agent-memoryd init` decided and `serve` reads back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     /// The TLS listen address (`host:port`).

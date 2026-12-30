@@ -1,4 +1,4 @@
-//! The two real binaries, end to end: `agentmemoryd init` and `serve` as a process (single
+//! The two real binaries, end to end: `agent-memoryd init` and `serve` as a process (single
 //! instance, graceful shutdown on SIGTERM), `agent-memory` as a process against it, the primer of
 //! the CLI and the engine being one text, and SC-2: one application write per call, on the wire.
 #![forbid(unsafe_code)]
@@ -126,7 +126,7 @@ fn init_serve_remember_recall_and_a_graceful_sigterm() {
     // Serve before init on another root refuses and says what to run.
     let (code, _, err) = m.daemon(&["serve", "--data-root", m.root.join("nothing").to_str().unwrap()]);
     assert_eq!(code, 1);
-    assert!(err.contains("not initialized") && err.contains("agentmemoryd init"), "{err}");
+    assert!(err.contains("not initialized") && err.contains("agent-memoryd init"), "{err}");
 
     let (mut server, banner) = m.serve();
     assert!(banner.contains("unix:") && banner.contains("tls://127.0.0.1:"), "{banner}");
