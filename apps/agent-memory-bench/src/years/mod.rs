@@ -8,7 +8,7 @@
 //! `docs/plans/years-of-use.md` says what the numbers mean and holds those of `main`.
 
 mod judge;
-mod live;
+pub mod live;
 mod probe;
 mod reader;
 mod report;
@@ -140,7 +140,7 @@ fn live(o: &Options, seed: u64, mut at: impl FnMut(Day, Value) -> Result<(), Str
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let read = o.read.clone().unwrap_or_else(|| o.out.join("read.jsonl"));
     let reader = reader::Reader::open(read, cores)?.map(|r| Arc::new(r) as Arc<dyn MemoryCurator>);
-    let engine = Arc::new(live::open(&root, clock.clone(), 7, models(reader)?)?);
+    let engine = Arc::new(live::open(&root, clock.clone(), 7, models(reader)?, true)?);
     agent_memory_core::write::maintain::start_maintenance(&engine);
     let mut life = live::Life::begin(&world, &engine, clock, o.pace)?;
     let started = Instant::now();
