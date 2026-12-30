@@ -424,12 +424,12 @@ fn readers_are_pooled_globally_with_the_most_recently_used_stores() {
 }
 
 #[test]
-fn a_store_has_at_most_four_readers() {
+fn a_store_has_at_most_six_readers() {
     let r = root("two");
     let b = Arc::new(SqliteBackend::open(SqliteConfig::new(&r)).unwrap());
     let id = new_store(b.as_ref(), 0);
     let s = b.open(&id).unwrap();
-    let held: Vec<_> = (0..4).map(|_| s.read().unwrap()).collect();
+    let held: Vec<_> = (0..6).map(|_| s.read().unwrap()).collect();
     let busy = s.read().err().unwrap();
     assert_eq!(busy.kind, StoreErrorKind::Busy);
     assert_eq!(busy.message, "no read connection came free in time; retry");
@@ -479,13 +479,13 @@ fn tune_sets_mmap_on_the_stores_connections() {
 }
 
 #[test]
-fn four_readers_per_store_stay_inside_the_global_pool() {
+fn six_readers_per_store_stay_inside_the_global_pool() {
     // The descriptor formula (storage §7.2) counts `max_open / 2` readers in the whole process,
-    // whatever the per-store cap: 4 per store must never raise the live total above the pool.
-    let r = root("four_global");
+    // whatever the per-store cap: 6 per store must never raise the live total above the pool.
+    let r = root("six_global");
     let mut cfg = SqliteConfig::new(&r);
-    assert_eq!(cfg.readers_per_store, 4);
-    cfg.reader_pool = 6;
+    assert_eq!(cfg.readers_per_store, 6);
+    cfg.reader_pool = 8;
     let b = Arc::new(SqliteBackend::open(cfg).unwrap());
     let stores: Vec<Arc<dyn Store>> = (0..4)
         .map(|n| {
@@ -495,11 +495,11 @@ fn four_readers_per_store_stay_inside_the_global_pool() {
         .collect();
     let budget = b.reader_budget().clone();
     for s in &stores {
-        let held: Vec<_> = (0..4).map(|_| s.read().unwrap()).collect();
-        assert!(budget.live() <= 6, "{}", budget.live());
+        let held: Vec<_> = (0..6).map(|_| s.read().unwrap()).collect();
+        assert!(budget.live() <= 8, "{}", budget.live());
         drop(held);
     }
-    assert!(budget.live() <= 6);
+    assert!(budget.live() <= 8);
     let _ = std::fs::remove_dir_all(r);
 }
 

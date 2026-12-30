@@ -28,9 +28,13 @@ sha256sum -c --ignore-missing SHA256SUMS
 mkdir -p /opt/agent-memory/"${VERSION}"
 tar -xzf "agent-memory-${ARCH}-unknown-linux-gnu.tar.gz" -C /opt/agent-memory/"${VERSION}"
 tar -xzf "agent-memoryd-${ARCH}-unknown-linux-gnu.tar.gz" -C /opt/agent-memory/"${VERSION}"
+
+# Put both binaries on your PATH via symlinks (makes updating and going back a symlink switch)
+ln -sfn "/opt/agent-memory/${VERSION}/agent-memoryd" /usr/local/bin/agent-memoryd
+ln -sfn "/opt/agent-memory/${VERSION}/agent-memory" /usr/local/bin/agent-memory
 ```
 
-Keep versioned folders (or symlinks such as `/usr/local/bin/agent-memoryd -> /opt/agent-memory/v2.2.0-alpha.5/agent-memoryd`) so updating and going back only switch a path. Verify with:
+Keep versioned folders with symlinks (or add `/opt/agent-memory/${VERSION}` to `PATH`) so updating and going back only switch a path. Verify with:
 
 ```sh
 agent-memoryd --version
@@ -62,7 +66,7 @@ agent-memoryd init
 
 `init` writes the owner admin key (`0600`) under `~/.config/agent-memory/keys/<server_id>/` and prints the server ID, TLS certificate pins, Unix socket path, and TLS address (`tls://127.0.0.1:7720`).
 
-> **Custom socket path:** By default the Unix socket lives under `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (or `/tmp/agent-memory-<uid>/agent-memoryd.sock`). If you pass `--socket <path>` to `init` and `serve`, keep the path under ~100 bytes (Linux `SUN_LEN` limit) and pass `--server unix:<path>` (or set `AGENT_MEMORY_SERVER=unix:<path>`) on client commands.
+> **Custom socket path:** By default the Unix socket lives under `$XDG_RUNTIME_DIR/agent-memory/agent-memoryd.sock` (or `/tmp/agent-memory-<uid>/agent-memoryd.sock`). If you pass `--socket <path>` to `init` and `serve`, keep the path under ~100 bytes (Linux `SUN_LEN` limit). `init --socket <path>` records the socket in `<data_root>` so `agent-memoryd` admin commands (`model install`, `agent list`, `maintain backup`) find it automatically; for `agent-memory` client commands, pass `--server unix:<path>` or set `AGENT_MEMORY_SERVER=unix:<path>`.
 
 ### 2.2 Download the model archives
 
@@ -157,14 +161,14 @@ verify_on_read = false
 verifier_unload_after_minutes = 15  # Load on the first background check, unload after 15m idle; 0 = always loaded
 
 [curator]
-mode = "local"
+mode = "local"               # Requires curator-0.5b-v3-q8. Set to "off" if you skipped the optional curator (valid values: "off", "local", "command")
 threads = 1                  # The default. More threads need more processor time for the same work
 auto_curate_writes = false   # true: a `command` or API curator also says what a Remember replaces or contradicts. With `mode = "local"` it does what `check_saved_facts` does
 # check_saved_facts = true   # also ask the curator which older facts a Remember ends: about 1 to 3 s of processor time for each. Off, it is asked only about facts that the verifier is sure disagree with another
 unload_after_minutes = 15    # Load for the first conversation or saved fact it has to read, unload after 15m idle; 0 = always warm
 
 [worker]
-extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU
+extractor = "curator"        # Distills captured episodes & hook transcripts asynchronously on CPU (set "none" if curator.mode = "off")
 ```
 
 What learning from a conversation costs is in [Learning from conversations](plans/v2.2-capture-cost.md): `0.4` to `1.3 s` of processor
@@ -223,13 +227,13 @@ quant = "int8"
 verify_on_read = true        # Default; uses verifier-v5-multilingual (+ verifier-deep-v1 when installed)
 
 [curator]
-mode = "local"
+mode = "local"               # Requires curator-0.5b-v3-q8. Set to "off" if you skipped the optional curator (valid values: "off", "local", "command")
 threads = 1
 auto_curate_writes = false
 unload_after_minutes = 15
 
 [worker]
-extractor = "curator"
+extractor = "curator"        # Set "none" if curator.mode = "off"
 ```
 
 #### A second reading of the best memories
@@ -270,10 +274,31 @@ verify_on_read = false
 mode = "off"
 ```
 
-Start the daemon:
+### Start the server, save your first memory, and recall it
+
+Once `config.toml` is written (for any profile above), start the daemon (pass `--download manual` if you installed the embedder offline from a `.tar`):
+
 ```sh
 agent-memoryd serve
 ```
+
+In a second terminal, open any project folder (does not need to be a git repository), enroll your first agent, save a memory, and recall it:
+
+```sh
+# 1. Enroll an agent (writes .agents/agent-memory/my-agent/agent-memory.json; private key stays outside the repo)
+agent-memory init my-agent
+
+# 2. Save a first memory (auto-detects my-agent from .agents/agent-memory/)
+agent-memory remember "Our staging database is PostgreSQL 16 in Frankfurt."
+
+# 3. Recall it (wait ~1–2 s for background embedding on a fresh bank)
+agent-memory recall "Where is our staging database?"
+
+# 4. Inspect daemon and bank health
+agent-memory status --format json
+```
+
+`recall` prints a fenced `<<<MEMORY ... MEMORY>>>` block followed by a verdict line (`ANSWERED BY m-...` with a verifier installed, or `NOT CHECKED: ...` without one). If `remember` runs while indexing is still catching up, it also shows an `indexing:` status line.
 
 ### On a machine that also runs heavy CPU work
 
@@ -295,7 +320,7 @@ control group, so with `CPUWeight` that thread steps back for Recall, but not fo
 
 ### Many clients on one agent
 
-An agent runs three Recalls at once. Others wait for their turn, up to 1 s or the call's own `deadline_ms`. When many ask at the
+An agent runs five Recalls at once. Others wait for their turn, in the order they came, up to 1 s or the call's own `deadline_ms`. When many ask at the
 same time, the check of an answer starts only if less than about 215 ms have passed. Otherwise, or when the verifier
 stays busy with other calls for a third of the time left (100 ms at most), Recall answers without it, says
 `answer_unchecked` in `meta.warnings` and `verifier_late` in `meta.degraded`, and ends text replies with `NOT CHECKED`. For fewer unchecked answers, which then come later:
@@ -307,7 +332,7 @@ deadline_ms = 500  # 250 by default
 
 This is for the command line and programs that send no `deadline_ms`. A call's own value wins, and MCP sends 10,000 and the Rust SDK 2,000.
 
-On a million memories and 4 cores, 4 clients that never pause get all answers checked, and 8 such clients 55 of 95, or all with a long deadline
+On a million memories and 4 cores, 4 clients that never pause get nearly all answers checked, and 8 such clients about 71 of 95, 91 with `deadline_ms = 350`, or all with a long deadline. Checking all of them with the default probably takes about one core for each client that never pauses
 ([numbers](plans/v2.2-running-cost.md)). Up to `v2.2.0-alpha.5` the default was 80, and most of these answers went out unchecked.
 
 ---
@@ -333,7 +358,10 @@ Each snapshot is written to `<data_root>/backups/<agent_id>-<timestamp_ms>.db` u
 
 **Restore an agent from a SQLite backup:**
 1. Stop `agent-memoryd`.
-2. Find the agent's store folder under `<data_root>/agents/` (named `<name-slug>--<hash>/memory.db`, where `<hash>` is the first 12 hex characters of `blake3(agent_id)`).
+2. Find the agent's exact store folder under `<data_root>/agents/` (named `<name-slug>--<hash>/memory.db`, where `<hash>` is the first 12 hex characters of `blake3(agent_id)`). If multiple banks share a display name (for example after cloning with `agent import --as-agent`), look up the exact `location` in `registry.db`:
+   ```sh
+   sqlite3 ~/.local/share/agent-memory/registry.db "SELECT agent_id, location FROM stores;"
+   ```
 3. Replace `memory.db` with the backup `.db` file and remove any stale `memory.db-wal` and `memory.db-shm` files beside it:
    ```sh
    cp <data_root>/backups/<agent_id>-<timestamp>.db <data_root>/agents/<agent_dir>/memory.db
@@ -386,7 +414,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 
 ### 5.2 Going back (rollback)
 
-Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks also keep their stored embedding code centre across upgrades and downgrades with zero re-encoding; a brand-new bank created on `main`/v1 uses the Wikinews centre and will re-encode if rolled back to `v2.2.0-alpha.5` or earlier):
+Because `v2.1.0-alpha.8` and newer share the same on-disk SQLite schema, rolling back the binary is straightforward (existing banks upgraded from `v2.2.0-alpha.5` keep their stored embedding code centre and roll back with full vector search; a brand-new bank created on v1 uses the Wikinews centre, which `v2.2.0-alpha.5` and earlier do not match—they fall back to lexical-only search with `vector_unavailable` for those memories rather than automatically re-encoding them, so to move a v1-created bank back to `v2.2.0-alpha.5` or earlier with vector search, restore a pre-upgrade backup or export and re-import without `--vectors`):
 
 1. Stop the new `agent-memoryd` cleanly (`SIGTERM` / `systemctl stop`).
 2. Switch the binary path (or symlink) back to the previous version's folder.

@@ -277,6 +277,32 @@ fn passage(kind: &str, m: &Value, episodes: &Value, now: i64) -> Value {
     json!({"kind": kind, "text": m["text"], "from": from, "ended": ended})
 }
 
+/// An excerpt, and apart from it each sentence that it marks as over.
+fn parts(whole: Value) -> Vec<Value> {
+    let (mut rest, mut out) = (text(&whole["text"]), Vec::new());
+    while let Some((at, end)) = rest.find("[over since ").and_then(|at| Some((at, at + closing(&rest[at..])?))) {
+        let mut part = whole.clone();
+        part["text"] = rest[at + 1..end].split_once(": ").map_or("", |(_, said)| said).into();
+        part["ended"] = true.into();
+        part["marked"] = true.into();
+        out.push(part);
+        rest.replace_range(at..=end, "[…]");
+    }
+    let mut whole = whole;
+    whole["text"] = rest.into();
+    out.insert(0, whole);
+    out
+}
+
+/// Where the bracket that a text begins with is closed. A sentence may have brackets of its own.
+fn closing(text: &str) -> Option<usize> {
+    let mut open = 0;
+    text.char_indices().find_map(|(i, c)| {
+        open += i32::from(c == '[') - i32::from(c == ']');
+        (c == ']' && open == 0).then_some(i)
+    })
+}
+
 fn recall(engine: &Engine, episodes: &Value, now: i64, input: Value) -> Result<Value, String> {
     let started = Instant::now();
     let reply = call(engine, &Value::Null, "Recall", input)?;
@@ -284,7 +310,7 @@ fn recall(engine: &Engine, episodes: &Value, now: i64, input: Value) -> Result<V
     let data = &reply["data"];
     let kinds = ["rules", "memories", "evidence"].into_iter();
     let passages: Vec<Value> = kinds
-        .flat_map(|kind| list(&data[kind]).map(move |m| passage(kind, m, episodes, now)))
+        .flat_map(|kind| list(&data[kind]).flat_map(move |m| parts(passage(kind, m, episodes, now))))
         .collect();
     let tokens = &reply["meta"]["tokens"];
     Ok(json!({"passages": passages, "status": data["answer_status"], "ms": ms, "tokens": tokens}))
@@ -571,6 +597,19 @@ mod tests {
         assert_eq!(way("50:4000"), Some((50, 4_000, None)));
         assert_eq!(way("50:4000:0.1"), Some((50, 4_000, Some(0.1))));
         assert!(["", "50", "50:x", "50:1:2:3"].iter().all(|s| way(s).is_none()));
+    }
+
+    #[test]
+    fn a_marked_sentence_is_a_passage_of_its_own() {
+        let said = "Hi! [over since 2024-03-15, see m-1: I live in Graz [AT].] I like tea. [over since 2024-03-16: I own a c]...";
+        let all = parts(json!({"text": said, "ended": false}));
+        let texts: Vec<&str> = all.iter().filter_map(|p| p["text"].as_str()).collect();
+        assert_eq!(texts, ["Hi! […] I like tea. […]...", "I live in Graz [AT].", "I own a c"]);
+        assert_eq!(all.iter().map(|p| p["ended"] == true).collect::<Vec<_>>(), [false, true, true]);
+        assert_eq!(
+            parts(json!({"text": "I like tea [green]."})),
+            [json!({"text": "I like tea [green]."})]
+        );
     }
 
     #[test]

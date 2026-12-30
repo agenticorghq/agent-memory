@@ -136,6 +136,18 @@ impl Default for EngineConfig {
 /// The query-embedding cache: `(agent, space and cut key)` to vector.
 pub(crate) type QueryVectors = Arc<Mutex<crate::runtime::query_pool::QueryCache>>;
 
+/// An optional model that is not installed: the server still runs without it, and `status` says
+/// what is missing and what that means.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingModel {
+    /// Model role (`"curator"`, `"verifier"`).
+    pub role: &'static str,
+    /// Degraded capability token reported in `StatusOutput.degraded`.
+    pub degraded: &'static str,
+    /// Plain-English explanation matching the start-up log warning.
+    pub message: String,
+}
+
 /// The agent-memory engine: synchronous; callers may share it across threads.
 pub struct Engine {
     pub(crate) cfg: EngineConfig,
@@ -164,6 +176,8 @@ pub struct Engine {
     pub(crate) second_stage: Option<Arc<dyn SecondStageChecker>>,
     /// Background self-maintaining memory curator (write/sleep reconciliation).
     pub(crate) curator: Option<Arc<dyn MemoryCurator>>,
+    /// Optional models not installed at start-up (reported in `status`).
+    pub(crate) missing_models: Vec<MissingModel>,
     /// C4c: where `source read` fetches `file:` and `repo:` documents itself.
     pub(crate) workspace: Option<Arc<dyn crate::workspace::Workspace>>,
     pub(crate) codes: Codes,
@@ -224,6 +238,7 @@ impl Engine {
             verifier: None,
             second_stage: None,
             curator: None,
+            missing_models: Vec::new(),
             workspace: None,
             codes: Codes::default(),
             query_vectors: Arc::new(Mutex::new(Default::default())),
@@ -287,6 +302,17 @@ impl Engine {
     pub fn with_curator(mut self, curator: Arc<dyn MemoryCurator>) -> Engine {
         self.curator = Some(curator);
         self
+    }
+
+    /// Records an optional model that was not installed at start-up so `status` reports it.
+    pub fn with_missing_model(mut self, model: MissingModel) -> Engine {
+        self.missing_models.push(model);
+        self
+    }
+
+    /// Optional models not installed at start-up.
+    pub fn missing_models(&self) -> &[MissingModel] {
+        &self.missing_models
     }
 
     /// Frees the verifier and the curator if either sat idle past its limit. True when one did.

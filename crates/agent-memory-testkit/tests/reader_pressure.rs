@@ -129,7 +129,7 @@ impl Fixture {
 
     fn recall_during<T>(&self, held_recalls: usize, action: impl FnOnce(&dyn Store) -> T) -> (RecallOutput, T) {
         let store = self.engine.store(AGENT).unwrap().unwrap();
-        // SQLite's four pooled readers allow three concurrent Recall snapshots.
+        // SQLite's six pooled readers allow five concurrent Recall snapshots.
         let held: Vec<_> = (0..held_recalls).map(|_| store.read_recall().unwrap()).collect();
         let (reply, result) = std::thread::scope(|s| {
             let engine = &self.engine;
@@ -183,7 +183,7 @@ fn recall(engine: &Engine) -> RecallOutput {
 #[test]
 fn a_blocked_cold_query_frees_the_last_recall_slot_and_reads_fresh_evidence() {
     let f = Fixture::new();
-    let (output, revision) = f.recall_during(2, |store| {
+    let (output, revision) = f.recall_during(4, |store| {
         let probe = store.read_recall();
         assert!(
             probe.is_ok(),
@@ -204,7 +204,12 @@ fn a_blocked_cold_query_frees_the_last_recall_slot_and_reads_fresh_evidence() {
 fn an_isolated_cold_query_keeps_its_snapshot_for_concurrent_lexical_search() {
     let f = Fixture::new();
     let (_, capacity) = f.recall_during(0, |store| {
-        let recalls = [store.read_recall()?, store.read_recall()?];
+        let recalls = [
+            store.read_recall()?,
+            store.read_recall()?,
+            store.read_recall()?,
+            store.read_recall()?,
+        ];
         let ordinary = store.read()?;
         let full = store
             .read_recall_with_wait(Duration::ZERO)
@@ -214,26 +219,26 @@ fn an_isolated_cold_query_keeps_its_snapshot_for_concurrent_lexical_search() {
         drop((recalls, ordinary));
         Ok::<(), agent_memory_core::storage::StoreError>(())
     });
-    capacity.expect("two Recall readers and the ordinary reserve remain available");
+    capacity.expect("four Recall readers and the ordinary reserve remain available");
 }
 
 #[test]
 fn a_second_blocked_cold_query_yields_while_one_recall_slot_is_still_free() {
     let f = Fixture::new();
-    let (_, capacity) = f.recall_during(1, |store| {
+    let (_, capacity) = f.recall_during(3, |store| {
         let recalls = [store.read_recall()?, store.read_recall()?];
         let ordinary = store.read()?;
         drop((recalls, ordinary));
         Ok::<(), agent_memory_core::storage::StoreError>(())
     });
-    capacity.expect("one held reader plus two new Recalls and the ordinary reserve during encoding");
+    capacity.expect("three held readers plus two new Recalls and the ordinary reserve during encoding");
 }
 
 #[test]
 fn a_privacy_change_retries_without_reusing_or_caching_the_admitted_vector() {
     let f = Fixture::new();
     f.remember();
-    let (output, ()) = f.recall_during(2, |_| {
+    let (output, ()) = f.recall_during(4, |_| {
         call(
             &f.engine,
             &Caller::admin("admin"),
@@ -260,7 +265,7 @@ fn a_privacy_change_retries_without_reusing_or_caching_the_admitted_vector() {
 fn a_saturated_initial_checkout_obeys_the_call_deadline() {
     let f = Fixture::new();
     let store = f.engine.store(AGENT).unwrap().unwrap();
-    let _held: Vec<_> = (0..3).map(|_| store.read_recall().unwrap()).collect();
+    let _held: Vec<_> = (0..5).map(|_| store.read_recall().unwrap()).collect();
     let request = request(
         RequestMeta {
             deadline_ms: Some(20),
@@ -282,7 +287,7 @@ fn a_recall_waits_for_the_agents_other_recalls_instead_of_failing() {
     f.remember();
     f.release.send(()).unwrap();
     let store = f.engine.store(AGENT).unwrap().unwrap();
-    let held: Vec<_> = (0..3).map(|_| store.read_recall().unwrap()).collect();
+    let held: Vec<_> = (0..5).map(|_| store.read_recall().unwrap()).collect();
     let reply = std::thread::scope(|s| {
         let waiting = s.spawn(|| recall(&f.engine));
         // Longer than any other read would wait.

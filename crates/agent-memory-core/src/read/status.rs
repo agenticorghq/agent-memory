@@ -84,12 +84,20 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         out.open_stores = ctx.engine.open_stores().min(u32::MAX as usize) as u32;
         text.push_str(&format!("{} stores open\n", out.open_stores));
     }
+    let missing = ctx.engine.missing_models();
+    for m in missing {
+        if !out.degraded.iter().any(|d| d == m.degraded) {
+            out.degraded.push(m.degraded.to_string());
+        }
+    }
     let verifier_state = match ctx.engine.verifier() {
         Some(v) => v.state(),
+        None if missing.iter().any(|m| m.role == "verifier") => "missing",
         None => "disabled",
     };
     let curator_state = match ctx.engine.curator() {
         Some(c) => c.state(),
+        None if missing.iter().any(|m| m.role == "curator") => "missing",
         None => "disabled",
     };
     // Strict tenant scoping: agent callers only ever receive their own agent's metrics (never RSS
@@ -106,6 +114,9 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     text.push_str(&format!("embedder {}\n", out.embedder));
     if !out.degraded.is_empty() {
         text.push_str(&format!("degraded: {}\n", out.degraded.join(", ")));
+    }
+    for m in missing {
+        text.push_str(&format!("{}\n", m.message));
     }
     let mut o = Output::new(&out);
     o.text = Some(text);
