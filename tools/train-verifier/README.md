@@ -160,6 +160,8 @@ learned from. Public data are in `open_data.py`.
 | People and teams with a few notes each, and questions about them | `answerability/people.txt`, written for this | this repository's |
 | How people and teams want things, and questions about what to do for them | `answerability/ways.txt`, written for this | this repository's |
 | Names of people, projects, servers and firms, and what is said about them | `answerability/named.txt`, written for this | this repository's |
+| Small groups of notes with long, specific questions | `answerability/long/`, written for this, partly with a second verdict by `ibm-granite/granite-4.1-3b` with the answerability adapter of `ibm-granite/granitelib-rag-r1.0`; Spanish and Portuguese by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
+| Long questions that people wrote about invented documents, with the sentence that answers each | [RepLiQA](https://huggingface.co/datasets/ServiceNow/repliqa) by ServiceNow (`documents.py`); 4,000 of them also in Spanish and Portuguese by models of Helsinki-NLP | CC BY 4.0 |
 | More of these | `answerability/cases.jsonl`, written by `ibm-granite/granite-4.1-3b` and judged by it with the answerability adapter of `ibm-granite/granitelib-rag-r1.0`; Spanish and Portuguese by models of Helsinki-NLP (`people.py`) | Apache 2.0; the translation models Apache 2.0 and CC BY 4.0 |
 | What people put around a question ("for our records") | `answerability/frames.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
@@ -173,7 +175,7 @@ learned from. Public data are in `open_data.py`.
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
 | News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt` and `named-dev.txt` are for choosing between versions and are never
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt`, `named-dev.txt` and `long/dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a

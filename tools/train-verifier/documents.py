@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Long, specific questions that people wrote about invented documents: RepLiQA by ServiceNow, CC BY 4.0. It has no real people and nothing of Wikipedia.
 
-    documents.py [--out <folder>]      (needs pandas and pyarrow, downloads 105 MB)
+    documents.py [--out <folder>]                               (needs pandas and pyarrow, downloads 105 MB)
+    documents.py --models <translation models> [--said 4000]    then some of them also in Spanish and Portuguese, in 15 minutes
 
 Its authors wrote each question from a summary, so a fifth of them have no answer in the document. For the others they copied the paragraph with the answer. From
 it come the one to three sentences that hold most of the words of the answer (`yes`). Without the answer there are
@@ -131,10 +132,37 @@ def cases(rows, rng: random.Random):
         yield case
 
 
+def translated(path: Path, models: Path, count: int, rng: random.Random):
+    """Some of the questions with their sentences in every language: `{lang: case}`. A quarter have a `cut`."""
+    from translate import Translator
+
+    rows = [row for row in map(json.loads, path.read_text().splitlines()) if len(row["q"]) <= 170 and len(row.get("yes", "")) <= 300]
+    cut, rest = ([row for row in rows if ("cut" in row) == want] for want in (True, False))
+    cases = []
+    for row in rng.sample(cut, min(count // 4, len(cut))) + rng.sample(rest, min(count - count // 4, len(rest))):
+        few = {k: rng.sample(row[k], min(1 + (k == "close"), len(row[k]))) for k in ("near", "close", "any") if row.get(k)}
+        cases.append({k: row[k] for k in ("q", "yes", "cut") if k in row} | {"close": [], "any": []} | few)
+    texts = [text for case in cases for value in case.values() for text in (value if isinstance(value, list) else [value])]
+    said = {lang: Translator(models, lang, 4)(texts) for lang in ("es", "pt")}
+    for case in cases:
+        other = {
+            lang: {k: [by[" ".join(t.split())] for t in v] if isinstance(v, list) else by[" ".join(v.split())] for k, v in case.items()}
+            for lang, by in said.items()
+        }
+        yield {"en": case} | other
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=CACHE)
+    ap.add_argument("--models", type=Path, help="translation models, see translate.py")
+    ap.add_argument("--said", type=int, default=4000, help="how many questions to translate")
     args = ap.parse_args()
+    if args.models:
+        with (args.out / "documents-said.jsonl").open("w") as out:
+            for case in translated(args.out / "documents.jsonl", args.models, args.said, random.Random(9)):
+                out.write(json.dumps(case, ensure_ascii=False) + "\n")
+        return
     import pandas
 
     rng, documents, counts = random.Random(5), {}, Counter()
