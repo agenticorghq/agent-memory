@@ -36,6 +36,11 @@ to the same observation. Preserve the subject and qualifiers in any
 follow-up. Even a well-formed match can be wrong under paraphrase, so
 inspect the quoted source before acting.
 
+*Since 30 December 2026 the text of a recall tells the reader what to do with
+two memories that answer: give both if both can be true or if people disagree,
+else the newest, unless one of them is marked untrusted, suspect or stale
+([AM-ADR-168](../../REVIEW.md)). The two points below are the older, stricter advice for hosts that decide without a reader.*
+
 * For `ambiguous`, ask which context applies. A season or a site can
   distinguish two otherwise plausible choices.
 * For `conflict`, show the competing evidence and request a correction

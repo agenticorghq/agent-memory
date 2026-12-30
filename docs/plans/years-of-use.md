@@ -111,7 +111,7 @@ All 109 lost answers of the six runs (1,418 known questions and 156 harder ones)
 
 ### The two changes that would win most
 
-Neither is built.
+The first is [built since](v2.2-the-newest-holds.md), with other words, which also keep what adds up: 107 to 111 of these 130 questions are right with the small model, and the capable one stays at 123. The second isn't.
 
 1. **The last line says that the newest holds, unless two people claim different things.** Tried without a build, by changing the text on its way to the small model: "If it has changed, the newest holds. If two people claim different things, name both", and "If only one can be right,
    the newest holds. Otherwise give them all". On the 130 questions of the third year with both values or a dispute, **109 to 110 of 130 answers are right, from 84 to 87 of 129** (two graders; one agent skipped a question). Where memories disagree it is 34 of 36, from 17 to 19 of 35, and with more than one answer 28 of 28, from 21 of 29.
