@@ -1,5 +1,5 @@
 //! Every reason that Recall can give for an empty answer (`read::recall::abstain`), each from the
-//! situation it names. The reason stays off the wire.
+//! situation it names. The reason stays off the wire, and what a person who was forgotten leaves does, too.
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
@@ -288,6 +288,81 @@ fn only_a_forgotten_person_matches() {
     // The text doesn't hint that there is something.
     let text = bank.text("Who keeps the vault code?", None);
     assert!(text.contains("NO MEMORY ANSWERS THIS. Ask in other words"), "{text}");
+}
+
+/// Whoever asks can't tell a person who was forgotten from one whom nobody ever mentioned.
+#[test]
+fn a_forgotten_person_reads_like_one_never_known() {
+    let known: &[(&str, &[&str])] = &[
+        ("The spare keys are in the blue tin.", &[]),
+        ("Bo drinks black coffee.", &["Bo"]),
+        ("The alarm code of the office changes every May.", &[]),
+    ];
+    let elena: &[(&str, &[&str])] = &[
+        ("Elena Vance keeps the vault code.", &["Elena Vance"]),
+        ("Elena Vance is allergic to walnuts.", &["Elena Vance"]),
+    ];
+    let never = Bank::new(known);
+    let refs = |bank: &Bank| {
+        let query = Some("Elena Vance".into());
+        let out = bank.output(RecallInput {
+            query,
+            k: Some(60),
+            ..Default::default()
+        });
+        let elena = out.memories.into_iter().filter(|m| m.text.contains("Elena"));
+        elena.map(|m| m.r#ref).collect::<Vec<_>>()
+    };
+    let person = |_: &Bank| {
+        forget_input::Target::Person(ForgetPerson {
+            person: "Elena Vance".into(),
+            agents: vec![],
+            all_agents: false,
+        })
+    };
+    let memories = |bank: &Bank| forget_input::Target::Refs(RefList { refs: refs(bank) });
+    let ways: [(&str, &dyn Fn(&Bank) -> forget_input::Target, bool, bool); 5] = [
+        ("a person, just now", &person, false, false),
+        ("a person", &person, false, true),
+        ("a person, for good", &person, true, true),
+        ("memories", &memories, false, true),
+        ("memories, for good", &memories, true, true),
+    ];
+    for (way, target, purge, settled) in ways {
+        let bank = Bank::new(&[known, elena].concat());
+        assert_eq!(refs(&bank).len(), 2);
+        let input = ForgetInput {
+            reason: "privacy request".into(),
+            purge,
+            target: Some(target(&bank)),
+            ..Default::default()
+        };
+        call(&bank.engine, &Caller::admin("adm"), "Forget", input);
+        while settled && agent_memory_core::pipeline::run_pending(&bank.engine, &AGENT.to_string(), true).unwrap() > 0 {}
+        for query in [
+            "Who keeps the vault code?",
+            "What is Elena Vance allergic to?",
+            "Where are the walnuts and the keys?",
+            "What does Bo drink with Elena?",
+            "Elena Vance",
+            "walnuts",
+            "vault code",
+            "person",
+        ] {
+            for k in [None, Some(60)] {
+                let ask = |bank: &Bank| {
+                    let query = Some(query.into());
+                    let out = bank.output(RecallInput {
+                        query,
+                        k,
+                        ..Default::default()
+                    });
+                    (out.unmatched_terms, out.answer_status, out.text)
+                };
+                assert_eq!(ask(&bank), ask(&never), "{way}: {query} {k:?}");
+            }
+        }
+    }
 }
 
 #[test]

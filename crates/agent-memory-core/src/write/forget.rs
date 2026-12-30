@@ -411,7 +411,7 @@ fn resolve_source(txn: &dyn ReadTxn, name: &str, trust: Trust, now: i64) -> Resu
 }
 
 /// Every status, at any time: what `forget` by subject or source reaches.
-pub(super) fn any_status(now: i64) -> MemoryFilter {
+pub(crate) fn any_status(now: i64) -> MemoryFilter {
     let mut filter = MemoryFilter::current(now);
     filter.at = TimeSel::Any;
     filter.statuses = [

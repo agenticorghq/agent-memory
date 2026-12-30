@@ -290,7 +290,10 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         lex.hits
             .retain(|(m, _)| !hidden.contains(&m.rid) && !scoped_privacy.hides_memory_endpoints(m) && !scoped_privacy.hides_text(&m.text));
         withheld |= lex.hits.len() < before;
-        if before > 0 && lex.hits.is_empty() {
+        if !privacy.is_empty() && !historical {
+            let hidden = |rids: &[MemRid]| privacy.hidden_memories(txn, rids);
+            lex.unmatched = lexical::unmatched_in_shown(txn, &query, &lex.hits, ctx.now, hidden)?;
+        } else if before > 0 && lex.hits.is_empty() {
             lex.unmatched = crate::read::missing::words(&query, &lexical::query_terms(&query));
         }
     }

@@ -612,6 +612,37 @@ fn a_memory_written_while_the_job_runs_is_redacted() {
     });
 }
 
+/// Words that only the forgotten person's memories have, in their text or in a detail, are as missing as
+/// words that nobody ever told.
+#[test]
+fn recall_names_the_same_words_as_missing_as_if_the_person_had_never_been_known() {
+    const NEVER: &str = "agt_never";
+    both(|k| {
+        let f = fx(k, &[A, NEVER]);
+        for agent in [A, NEVER] {
+            f.remember(agent, "The vault is painted green.", MemoryKind::Fact, &[], None, None);
+        }
+        let (gist, detail) = ("Ana Ruiz polishes the vault.", Some("With beeswax and a felt cloth."));
+        f.remember(A, gist, MemoryKind::Fact, &["Ana Ruiz"], detail, None);
+        let missing = |agent: &str| {
+            let query = Some("Who polishes the green vault with beeswax, Ana Ruiz?".into());
+            let recall = RecallInput {
+                query,
+                ..Default::default()
+            };
+            data::<RecallOutput>(&f.agent(agent, "Recall", recall)).unmatched_terms
+        };
+        f.settle(A);
+        f.settle(NEVER);
+        assert_eq!(missing(A), Vec::<String>::new());
+        assert_eq!(missing(NEVER), ["polishes", "beeswax", "Ana", "Ruiz"]);
+        assert!(f.forget(A, "Ana Ruiz").ok());
+        assert_eq!(missing(A), missing(NEVER), "queued");
+        f.settle(A);
+        assert_eq!(missing(A), missing(NEVER), "completed");
+    });
+}
+
 /// FP-10: the job stopped after any number of steps and resumed by a new engine ends as an
 /// uninterrupted job does.
 #[test]

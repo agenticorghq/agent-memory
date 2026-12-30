@@ -10,7 +10,7 @@
 //! every query is plain BM25 over all its terms. Details are searched by default (hot details),
 //! and a memory's lexical score is the better of its gist's and its detail's.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::model::lexical::*;
 use crate::read::missing;
@@ -85,6 +85,51 @@ pub(crate) fn collect_terms(query: &str, limit: usize) -> Vec<Term> {
         }
     }
     out
+}
+
+/// Memories read for one word to find one that may be shown.
+const MAYBE_SHOWN: u32 = 200;
+
+/// The words of `query` that none of the memories has that may be shown. A word that only `hidden` ones have
+/// is as missing as one that nobody ever told, or the text would hint at them. `kept` are hits that may be shown.
+pub(crate) fn unmatched_in_shown(
+    txn: &dyn ReadTxn,
+    query: &str,
+    kept: &[(Memory, f64)],
+    now: Millis,
+    hidden: impl Fn(&[MemRid]) -> Result<HashSet<MemRid>, StoreError>,
+) -> Result<Vec<String>, StoreError> {
+    // The index knows neither status nor time, and neither does the count that `search` takes from it.
+    let every = crate::write::forget::any_status(now);
+    let is_shown = |term: &Term| -> Result<bool, StoreError> {
+        let stem = std::slice::from_ref(&term.stem);
+        let has = |m: &Memory| row_frequencies(&[&m.text, &m.search_extra], LexIndex::Memories.weights(), stem).0[0] > 0.0;
+        if kept.iter().any(|(m, _)| has(m)) {
+            return Ok(true);
+        }
+        for index in [LexIndex::Memories, LexIndex::Details] {
+            let q = LexQuery {
+                index,
+                terms: vec![term.token.clone()],
+                shape: LexShape::Newest(MAYBE_SHOWN),
+                exclude_rules: false,
+            };
+            let rids: Vec<MemRid> = txn.lexical(&every, &q, MAYBE_SHOWN)?.into_iter().map(|h| h.rid).collect();
+            if hidden(&rids)?.len() < rids.len() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    let terms = collect_terms(query, super::recall::MAX_QUERY / 2);
+    let worth_naming = missing::words(query, &terms);
+    let mut unmatched = Vec::new();
+    for term in terms.into_iter().filter(|t| worth_naming.contains(&t.written)) {
+        if !is_shown(&term)? {
+            unmatched.push(term.written);
+        }
+    }
+    Ok(unmatched)
 }
 
 /// The generator's answer: candidates best first, the terms no memory has, and whether the
