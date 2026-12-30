@@ -4,6 +4,7 @@
 
 use std::result::Result;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_memory_core::pipeline::{distill, run_pending};
 use agent_memory_core::ports::*;
@@ -57,8 +58,8 @@ impl MemoryCurator for Keeper {
     }
 }
 
-/// Takes a text for an answer if it has all words behind the `|` of a question, and writes down what it read. A text about the
-/// harbour replaces one about the hill.
+/// Takes a text for an answer if it has all words behind the `|` of a question and none that follows a `-`, and writes down
+/// what it read. A text about the harbour replaces one about the hill.
 #[derive(Default)]
 struct Words(Mutex<Vec<(String, String)>>);
 
@@ -70,8 +71,9 @@ impl Verifier for Words {
         let one = |&(question, text): &(&str, &str)| {
             self.0.lock().unwrap().push((question.into(), text.into()));
             let words = question.split_once('|').map(|q| q.1.trim_end_matches('?'));
+            let fits = |w: &str| w.strip_prefix('-').map_or(text.contains(w), |w| !text.contains(w));
             VerifierScores {
-                support: match words.is_some_and(|words| words.split_whitespace().all(|w| text.contains(w))) {
+                support: match words.is_some_and(|words| words.split_whitespace().all(fits)) {
                     true => 0.9,
                     false => 0.01,
                 },
@@ -86,6 +88,15 @@ impl Verifier for Words {
             }
         };
         Ok(pairs.iter().map(one).collect())
+    }
+    /// Too busy for anything that a request stands before, if the question starts with "Busy".
+    fn verify_within(&self, pairs: &[(&str, &str)], _: Duration) -> Result<Option<Vec<VerifierScores>>, EmbedError> {
+        let late =
+            |(question, text): &(&str, &str)| question.starts_with("Busy") && text.strip_prefix(REQUEST).is_some_and(|t| !t.is_empty());
+        if pairs.iter().any(late) {
+            return Ok(None);
+        }
+        self.verify(pairs).map(Some)
     }
     fn relate(&self, pairs: &[(&str, &str)]) -> Result<Option<Vec<Relation>>, EmbedError> {
         let one = |(later, earlier): &(&str, &str)| Relation {
@@ -274,6 +285,45 @@ fn what_the_assistant_did_is_judged_with_the_request_that_it_answers() {
 }
 
 #[test]
+fn what_was_said_around_a_memory_does_not_hide_its_answer() {
+    let bank = Bank::new();
+    bank.hear(&[("user", REQUEST), ("assistant", &format!("{LOOKED} {FIX}"))]);
+    let around = format!("{REQUEST} {LOOKED} {FIX}");
+    // The verifier finds the answer only in few words.
+    let answer = bank.answer("Where is there an index |index date -minutes?");
+    assert_eq!(answer.status(), "answerable", "{}", answer.out.text);
+    assert_eq!(answer.out.memories[0].text, FIX);
+    assert!(
+        !answer.read(&around),
+        "nothing is read twice if something answers: {:?}",
+        answer.read
+    );
+    // What answers in no way is read in both, and no more often.
+    let answer = bank.answer("What does the export cost |euros?");
+    assert_eq!(answer.status(), "abstain", "{}", answer.out.text);
+    for text in [FIX, &around] {
+        assert_eq!(
+            answer.read.iter().filter(|(_, read)| read == text).count(),
+            1,
+            "{text}: {:?}",
+            answer.read
+        );
+    }
+}
+
+#[test]
+fn a_second_reading_without_time_is_reported() {
+    let bank = Bank::new();
+    bank.hear(&[("user", REQUEST), ("assistant", FIX)]);
+    let answer = bank.answer("Busy: What made the export faster |export index?");
+    assert_eq!(answer.status(), "abstain", "{}", answer.out.text);
+    assert_eq!(answer.degraded, ["second_stage_late"]);
+    let answer = bank.answer("Busy: What was done |index?");
+    assert_eq!(answer.status(), "answerable", "{}", answer.out.text);
+    assert!(answer.degraded.is_empty(), "{:?}", answer.degraded);
+}
+
+#[test]
 fn a_request_and_the_parts_of_the_reply_are_one_answer() {
     let bank = Bank::new();
     bank.hear(&[("user", REQUEST), ("assistant", &format!("{LOOKED} {FIX}"))]);
@@ -318,6 +368,8 @@ fn a_reply_to_something_that_may_not_be_read_has_no_request() {
         let answer = bank.answer("What was done |index?");
         assert_eq!(answer.out.memories[0].text, FIX);
         assert_eq!(answer.out.text.contains("(asked:"), asked, "{}", answer.out.text);
+        let answer = bank.answer("What made the export faster |export index?");
+        assert_eq!(answer.status() == "answerable", asked, "{}", answer.out.text);
         assert_eq!(answer.read(&format!("{REQUEST} {FIX}")), asked, "{:?}", answer.read);
     }
 }
