@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 70 (2026-12-30): the verifier's word list
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-157 | **We cut words with our own Unigram model where the library's is too large.** `tokenizers` kept the 250,000 pieces of the multilingual verifier in about 230 MiB. `embed/src/pieces.rs` implements the library's `Model` for them in about 13 MiB ([numbers](plans/v2.2-running-cost.md#a-server-with-the-answer-check-takes-less-than-half-the-memory)), so everything around it stays the library's. It takes only plain Unigram vocabularies, and any other goes to the library. Two tests compare every token with the library's own model. `serde`, which was in the lock already, is now a direct dependency of `agent-memory-embed`: no new crate. |
+
+Rejected: a shorter word list, since that changes tokens and scores. Closing quiet agents after 2 minutes instead of 10: it saves at most 1.5 MiB each, and large memories would read their word counts again.
+
 ## Round 69 (2026-12-29): to-dos and likes
 
 | Id | Decision |
