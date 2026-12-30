@@ -49,11 +49,17 @@ pub fn new_job(kind: JobKind, rid: MemRid, now: Millis) -> NewJob {
     }
 }
 
-/// A job for memory `m`, at the priority its salience and source earn.
+/// A job for memory `m`, at the priority its salience and source earn. `consolidate` jobs all have the base
+/// priority, so they run in the order they were queued: newer, more salient memories would otherwise keep an
+/// older one from ever being compared, and an outdated fact from being closed.
 pub fn new_job_for(kind: JobKind, m: &Memory, now: Millis) -> NewJob {
+    let job = new_job(kind, m.rid, now);
+    if kind == JobKind::Consolidate {
+        return job;
+    }
     NewJob {
         priority: priority(m.appraisal.salience, m.trust),
-        ..new_job(kind, m.rid, now)
+        ..job
     }
 }
 

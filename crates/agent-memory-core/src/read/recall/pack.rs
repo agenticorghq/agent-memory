@@ -182,41 +182,10 @@ pub fn oneline_of(m: &Memory) -> String {
     )
 }
 
-/// Packs the ranked memories within `max_tokens` and `k` after the never-dropped parts.
-#[allow(clippy::too_many_arguments)]
-pub fn pack(
-    rules: &[Delivery],
-    conflicts: &[wire::Conflict],
-    reminders: &[String],
-    ranked: Vec<(Memory, f64)>,
-    unmatched: &[String],
-    k: usize,
-    max_tokens: u32,
-    relationship: &[String],
-    evidence: &[Snippet],
-    now: Millis,
-    notes: &std::collections::HashMap<MemRid, String>,
-    verdict: Verdict<'_>,
-) -> Packed {
-    pack_with_mode(
-        rules,
-        conflicts,
-        reminders,
-        ranked,
-        unmatched,
-        k,
-        max_tokens,
-        relationship,
-        evidence,
-        now,
-        notes,
-        verdict,
-        false,
-    )
-}
-
 /// Packs the ranked memories within `max_tokens` and `k`, supporting compact `--oneline` mode
-/// and deduplicated exchange framing on full episode hits.
+/// and deduplicated exchange framing on full episode hits. `indexing` is the line that says the newest
+/// memories are still being indexed, or empty: like the verdict it takes the room of further memories,
+/// never of the best one, and is left out when it does not fit.
 #[allow(clippy::too_many_arguments)]
 pub fn pack_with_mode(
     rules: &[Delivery],
@@ -232,6 +201,7 @@ pub fn pack_with_mode(
     notes: &std::collections::HashMap<MemRid, String>,
     verdict: Verdict<'_>,
     oneline: bool,
+    indexing: &str,
 ) -> Packed {
     // Marks among what can be packed: a memory is never marked older than one the reader cannot see.
     let marks = claim_marks(&ranked[..ranked.len().min(k)]);
@@ -341,7 +311,8 @@ pub fn pack_with_mode(
     let above = !(rules.is_empty() && conflicts.is_empty() && reminders.is_empty());
     let reserved = verdict
         .line(&verdict.refs(&ranked, &out.evidence), true, above)
-        .map_or(0, |l| cost(&l));
+        .map_or(0, |l| cost(&l))
+        + if indexing.is_empty() { 0 } else { cost(indexing.trim_end()) };
     let mut opened: Vec<&str> = Vec::new();
     for (m, score) in ranked {
         if out.memories.len() >= k {
@@ -393,7 +364,11 @@ pub fn pack_with_mode(
     let refs = verdict.refs(&out.memories, &out.evidence);
     let others = out.memories.iter().any(|(m, _)| !verdict.is_about(m.rid));
     if let Some(line) = verdict.line(&refs, others, above).filter(|l| used + cost(l) <= max_tokens) {
+        used += cost(&line);
         text.after(line);
+    }
+    if !indexing.is_empty() && used + cost(indexing.trim_end()) <= max_tokens {
+        text.after(indexing.trim_end().to_string());
     }
     out.text = text.render();
     out.tokens = estimate_tokens(&out.text);

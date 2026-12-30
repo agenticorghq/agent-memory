@@ -223,9 +223,11 @@ fn asked(query: &str) -> RecallInput {
     }
 }
 
-/// The lines after the fence, or all of them without one.
+/// The lines after the fence, or all of them without one, less the one about indexing: nothing runs
+/// the pipeline here.
 fn verdict(out: &RecallOutput) -> &str {
-    out.text.rsplit("MEMORY>>>\n").next().unwrap()
+    let after = out.text.rsplit("MEMORY>>>\n").next().unwrap();
+    after.split("indexing: ").next().unwrap()
 }
 
 #[test]
