@@ -659,7 +659,7 @@ Packing for `recall` (deterministic for a given snapshot and input):
 3. RELATIONSHIP lines for spotted people and agents: at most 2, from the remaining budget first.
    As built (P1b B11, round 21): the relationship core memory of each explicit, spotted or touched
    person or agent seed, in seed order; text only (no typed field carries them).
-4. EVIDENCE: snippets of ≤ 300 bytes around the best match, each with episode ref, date and author
+4. EVIDENCE: snippets of ≤ 300 bytes around the best match, each with episode ref, message number, day and author
    (typed in `evidence`), as many of the 10 best as fit into 30 % of what the parts above and the
    memories that answer leave. A snippet that answers comes first and may take more than that share,
    with what was said around it; those that are only related follow (AM-ADR-159). When the check finds no answer there are none, and

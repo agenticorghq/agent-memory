@@ -313,8 +313,8 @@ fn a_persons_words_are_found_through_their_episode_and_packed_as_evidence() {
             "{kind:?}: at most 300 bytes around the match"
         );
         let text = r["data"]["text"].as_str().unwrap();
-        assert!(text.contains("EVIDENCE\n- e-"), "{kind:?}: {text}");
-        assert!(text.contains("2026-03-01"), "{kind:?}: the episode's date is on the line: {text}");
+        let line = text.split_once("EVIDENCE\n- e-").map(|(_, l)| l).unwrap_or_default();
+        assert!(line.contains(" Mar 1"), "{kind:?}: the episode's date is on the line: {text}");
         // E is not fused: the memory list holds only memories.
         assert_eq!(r["data"]["memories"].as_array().unwrap().len(), 1, "{kind:?}");
         // include.episodes = false leaves it out.
@@ -548,14 +548,14 @@ fn recall_oneline_exchange_framing_and_zero_llm_sketch_work_end_to_end() {
             assert!(r["error"].is_null(), "{kind:?}: {r}");
         }
 
-        // 1. Full recall attaches copy-pasteable `get` coordinates and exchange framing inside the fence.
+        // 1. Full recall names each message as `get <ref> --around <n>` takes it, with exchange framing inside the fence.
         let full = f.recall(json!({
             "query": "billing rounding half-even FAILED",
             "max_tokens": 2000,
             "include": {"episodes": true, "untrusted": true}
         }));
         let full_text = full["data"]["text"].as_str().unwrap();
-        assert!(full_text.contains(&format!("(get {ep_ref} --around ")), "{kind:?}: {full_text}");
+        assert!(full_text.contains(&format!("- {ep_ref} #")), "{kind:?}: {full_text}");
         assert!(full_text.contains("<<<MEMORY"), "{kind:?}: {full_text}");
         assert!(full_text.contains("MEMORY>>>"), "{kind:?}: {full_text}");
         let ev = full["data"]["evidence"].as_array().unwrap();
