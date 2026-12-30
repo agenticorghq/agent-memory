@@ -128,6 +128,7 @@ tell;The attic key is lost.;Oh no.;attic key;lost
 # The message tells it: `note` like search words, `short` in a short sentence, `wish` as a request, `tag` with "right?", `yes` with a yes-or-no question, `both` after its own question, `long` after a long question.
 # `choice` answers "A or B?". `same words`: a note that has just the words of the search.
 # Another turn tells it: `next` later in the talk, `asked` by the user, after the assistant asked, `doubt` a reply with some doubt or a "no", `several` one of several replies.
+# `next words`: the same as `next`, for search words. `goes on`: then the user talks about something else.
 # Nobody tells it: `absent put off`, the assistant only says that it will look; `absent not known`, says that it doesn't know; `absent next`, the user talks about something else then; `absent asked`, other questions; `absent same words`, search words again.
 note | What's my locker number? | 218 | u: locker number 218 | a: Noted.
 note | What's my locker number? | 218 | u: My locker: 218 | a: Noted.
@@ -463,3 +464,221 @@ absent next | How long is the warranty? |  | u: How long is the warranty? | a: I
 absent next | Who won the raffle? |  | u: Who won the raffle? | a: I don't know, sorry. | u: Please fix the failing test in the parser.
 absent next | What did the plumber charge? |  | u: What did the plumber charge? | a: I don't know, sorry. | u: Alright, remind me to look for the bill.
 absent next | Where do we store the tents? |  | u: Where do we store the tents? | a: I don't know, sorry. | u: I'll ask Henk.
+doubt | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: Priya, if my notes are right.
+doubt | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: 5520, but it may have been changed since.
+doubt | When did we last service the van? | August | u: When did we last service the van? | a: Sometime in August. The exact day isn't written down.
+doubt | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: I can only find a surname: Okafor.
+doubt | How much flour do we have? | bag | u: How much flour do we have? | a: Hard to say, maybe half a bag.
+doubt | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: 45 euros, unless he has raised it.
+doubt | Which platform does the night train use? | 4 | u: Which platform does the night train use? | a: Usually 4. I can't look up today's.
+doubt | Where are the winter tyres? | Garage | u: Where are the winter tyres? | a: At the garage in Mill Lane, I don't have the receipt.
+doubt | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: A Mr Varga. I know nothing else about him.
+doubt | What colour did Yusra pick? | ochre | u: What colour did Yusra pick? | a: She couldn't decide at first and then took ochre.
+doubt | What's the wifi name at the cabin? | Elch | u: What's the wifi name at the cabin? | a: Elch_24. The password isn't in here.
+doubt | How many people signed up? | 31 | u: How many people signed up? | a: 31 so far, two of them without a name.
+doubt | Has anyone fed the cat? | nobody | u: Has anyone fed the cat? | a: No, nobody has.
+doubt | Is there a spare battery? | last one | u: Is there a spare battery? | a: No, we used the last one in May.
+doubt | Did Malin find a flat? | looking | u: Did Malin find a flat? | a: Not so far, she is still looking.
+doubt | Can we pay by card at the market? | cash | u: Can we pay by card at the market? | a: No, they only take cash.
+doubt | Who objected to the plan? | No one | u: Who objected to the plan? | a: No one did.
+doubt | What is Teodor afraid of? | heights | u: What is Teodor afraid of? | a: Heights, he never says so.
+doubt | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: Iker, si no la ha devuelto ya.
+doubt | ¿Hay wifi en la cabaña? | no hay | u: ¿Hay wifi en la cabaña? | a: No, no hay.
+doubt | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: 7781, mas não sei se ainda funciona.
+doubt | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Ich glaube Anneke, sicher bin ich mir nicht.
+doubt | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Vers 14 heures, sans garantie.
+doubt | Chi ha le chiavi del furgone? | Matteo | u: Chi ha le chiavi del furgone? | a: Credo Matteo, ma non ne sono sicuro.
+doubt | Hoe laat begint de repetitie? | acht | u: Hoe laat begint de repetitie? | a: Om acht uur, geloof ik.
+doubt | Kto ma klucz do piwnicy? | Zosia | u: Kto ma klucz do piwnicy? | a: Chyba Zosia, ale nie jestem pewien.
+absent not known | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I'm drawing a blank on that one.
+absent not known | What is the code for the side door? |  | u: What is the code for the side door? | a: I don't store codes, and I haven't seen this one.
+absent not known | When did we last service the van? |  | u: When did we last service the van? | a: There's no entry about the van in my notes.
+absent not known | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: Sorry, I have nothing on a lawyer.
+absent not known | How much flour do we have? |  | u: How much flour do we have? | a: I can't see into your pantry, sorry.
+absent not known | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: He never told us his rate, as far as I know.
+absent not known | Which platform does the night train use? |  | u: Which platform does the night train use? | a: I'm not able to look that up.
+absent not known | Where are the winter tyres? |  | u: Where are the winter tyres? | a: I wish I knew.
+absent not known | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: Malin hasn't mentioned a landlord to me.
+absent not known | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: That was never settled in our chats, so I can't answer.
+absent not known | What's the wifi name at the cabin? |  | u: What's the wifi name at the cabin? | a: I don't have that information.
+absent not known | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list.
+absent not known | Has anyone fed the cat? |  | u: Has anyone fed the cat? | a: I have no way of knowing.
+absent not known | Is there a spare battery? |  | u: Is there a spare battery? | a: No information about batteries, I'm afraid.
+absent not known | Did Malin find a flat? |  | u: Did Malin find a flat? | a: I haven't heard.
+absent not known | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure, better ask them.
+absent not known | Who objected to the plan? |  | u: Who objected to the plan? | a: The minutes don't say.
+absent not known | What is Teodor afraid of? |  | u: What is Teodor afraid of? | a: I couldn't tell you.
+absent not known | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No me consta.
+absent not known | ¿Hay wifi en la cabaña? |  | u: ¿Hay wifi en la cabaña? | a: No lo tengo apuntado.
+absent not known | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não faço ideia.
+absent not known | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Keine Ahnung, tut mir leid.
+absent not known | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je n'ai pas cette information.
+absent not known | Chi ha le chiavi del furgone? |  | u: Chi ha le chiavi del furgone? | a: Non lo so, mi dispiace.
+absent not known | Hoe laat begint de repetitie? |  | u: Hoe laat begint de repetitie? | a: Dat weet ik niet.
+absent not known | Kto ma klucz do piwnicy? |  | u: Kto ma klucz do piwnicy? | a: Nie wiem, przykro mi.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Oh right, it was Priya.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Priya did, I remember now.
+next | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: I have no code saved. | u: 5520.
+next | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: I have no code saved. | u: Found it in my mail: 5520.
+next | When did we last service the van? | ugust | u: When did we last service the van? | a: I couldn't find anything about it. | u: In August, says the invoice.
+next | When did we last service the van? | ugust | u: When did we last service the van? | a: I couldn't find anything about it. | u: August.
+next | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: Okafor & Partners, please keep that.
+next | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: I think it was Mrs Okafor
+next | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: You haven't told me. | u: 45 euros
+next | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: You haven't told me. | u: He wants 45 an hour since January.
+next | Where are the winter tyres? | ane | u: Where are the winter tyres? | a: No idea, sorry. | u: Never mind, they are at the garage in Mill Lane.
+next | Where are the winter tyres? | ane | u: Where are the winter tyres? | a: No idea, sorry. | u: mill lane garage
+next | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: I don't have that. | u: A Mr Varga.
+next | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: I don't have that. | u: Malin just wrote: his name is Varga.
+next | What colour did Yusra pick? | chre | u: What colour did Yusra pick? | a: I can't find that. | u: ochre!
+next | What colour did Yusra pick? | chre | u: What colour did Yusra pick? | a: I can't find that. | u: She went for ochre in the end.
+next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: 31, I counted them.
+next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: It's thirty-one.
+next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: No, cash only, I called them.
+next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: Yes we can.
+next | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: La tiene Iker.
+next | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: Iker, me acaba de escribir.
+next | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: É 7781.
+next | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: 7781, estava no papel.
+next | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Anneke hat ihn.
+next | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Ach ja, der ist bei Anneke.
+next | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: À 14 heures, il vient d'appeler.
+next | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: Vers 14 h.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | u: Priya
+next | Where are the winter tyres? | Lane | u: Where are the winter tyres? | u: In the garage at Mill Lane
+next | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | u: 45, just asked him
+next | When does the choir rehearse? | Tuesday | u: When does the choir rehearse? | u: Tuesdays at 7
+next | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | u: Anneke, glaube ich
+next | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | u: Iker
+next | Is the hall free on Sunday? | booked | u: Is the hall free on Sunday? | u: No, it's booked
+next | What should I bring to the picnic? | salad | u: What should I bring to the picnic? | u: A salad would be great
+next | Where are the winter tyres? | shed | u: Where are the winter tyres? | a: At the garage in Mill Lane. | u: No, they are in the shed now.
+next | How much is the club fee? | 40 | u: How much is the club fee? | a: 35 euros. | u: It went up to 40.
+next | When does the choir rehearse? | Tuesday | u: When does the choir rehearse? | a: I don't know, sorry. | u: Found the flyer: Tuesdays at seven, in the small hall.
+next | What is the vet's number? | 0171 | u: What is the vet's number? | a: I don't have it. | u: 0171 555 0133
+next | Which size are the curtains? | 140 | u: Which size are the curtains? | a: I have no size saved. | u: 140 x 220
+next | What did Yusra order? | soup | u: What did Yusra order? | a: I don't know. | u: the soup
+next | Where is the first aid box? | sink | u: Where is the first aid box? | a: I don't know where it is. | u: Got it! Under the sink.
+next | What's the name of the new trainee? | Dorian | u: What's the name of the new trainee? | a: I don't know the name yet. | u: Dorian. He starts on Monday.
+next | Who is allergic to nuts? | Kofi | u: Who is allergic to nuts? | a: I have no allergies on file. | u: Kofi is, and maybe his sister.
+next | How do I turn off the alarm? | star | u: How do I turn off the alarm? | a: I don't know that model. | u: You hold the star key for three seconds, my neighbor showed me.
+next | Which wine did Malin like? | Riesling | u: Which wine did Malin like? | a: That isn't in my memory. | u: The Riesling!
+next | Why was the train late? | tree | u: Why was the train late? | a: I can't find a reason. | u: A tree on the line, the conductor said.
+next | Do we have insurance for the bikes? | do | u: Do we have insurance for the bikes? | a: I couldn't find a policy. | u: We do, with Helvetia.
+next | Is Malin vegetarian? | isn't | u: Is Malin vegetarian? | a: I don't know. | u: She isn't, I asked.
+next | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: I'm drawing a blank on that one. | u: It was Priya.
+next | When did we last service the van? | August | u: When did we last service the van? | a: There's no entry about the van in my notes. | u: In August, says the invoice.
+next | Where are the winter tyres? | Lane | u: Where are the winter tyres? | a: I wish I knew. | u: At the garage in Mill Lane.
+next | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: Malin hasn't mentioned a landlord to me. | u: A Mr Varga.
+next | How many people signed up? | 31 | u: How many people signed up? | a: I haven't got the list. | u: 31, I counted them.
+next | Is there a spare battery? | drawer | u: Is there a spare battery? | a: No information about batteries, I'm afraid. | u: Yes, in the top drawer.
+next | Can we pay by card at the market? | cash | u: Can we pay by card at the market? | a: I'm not sure, better ask them. | u: No, cash only.
+next | ¿Hay wifi en la cabaña? | hay | u: ¿Hay wifi en la cabaña? | a: No lo tengo apuntado. | u: Sí que hay, se llama Elch.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: No flat number is stored for Dimitra. | u: It's 14B.
+next | What was the verdict on the blue sofa? | too big | u: What was the verdict on the blue sofa? | a: I've gone through our conversations and there is no mention of a blue sofa. | u: It was too big.
+absent next | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Ok. Add ladder to the shopping list.
+absent next | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I don't know that, sorry. | u: Whatever. How is the weather in Oslo?
+absent next | What is the code for the side door? |  | u: What is the code for the side door? | a: I have no code saved. | u: Then I'll take the front door.
+absent next | What is the code for the side door? |  | u: What is the code for the side door? | a: I have no code saved. | u: Remind me to call the bank at three.
+absent next | When did we last service the van? |  | u: When did we last service the van? | a: I couldn't find anything about it. | u: Book a service for next week then.
+absent next | When did we last service the van? |  | u: When did we last service the van? | a: I couldn't find anything about it. | u: Summarize the meeting notes please.
+absent next | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: Hm, too bad.
+absent next | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: That isn't in my notes. | u: Let's go on with the invoice.
+absent next | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: You haven't told me. | u: I'll call him.
+absent next | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: You haven't told me. | u: Write a short poem about autumn.
+absent next | Where are the winter tyres? |  | u: Where are the winter tyres? | a: No idea, sorry. | u: Never mind, I'll look myself.
+absent next | Where are the winter tyres? |  | u: Where are the winter tyres? | a: No idea, sorry. | u: Which files did you change today?
+absent next | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: I don't have that. | u: Ask her when she's here.
+absent next | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: I don't have that. | u: Delete the last paragraph.
+absent next | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: I can't find that. | u: Okay, let me ask Yusra.
+absent next | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: I can't find that. | u: Turn the table into a CSV file.
+absent next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: Send me the list when you have it.
+absent next | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: Good morning! What's new?
+absent next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: I'll bring both.
+absent next | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure. | u: Translate 'receipt' into Spanish.
+absent next | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: Bueno, da igual.
+absent next | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No lo sé. | u: Escribe un correo a la gestoría.
+absent next | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: Tudo bem, obrigado.
+absent next | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não tenho essa informação. | u: Que dia é hoje?
+absent next | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Egal.
+absent next | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Das weiß ich nicht. | u: Fass bitte das Protokoll zusammen.
+absent next | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: Tant pis.
+absent next | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je ne sais pas. | u: Corrige ce texte, s'il te plaît.
+next words | side door code | 5520 | u: side door code? | a: Nothing found. | u: 5520, I found the note.
+next words | winter tyres | garage | u: winter tyres? | a: I have nothing on that. | u: They are at the garage in Mill Lane.
+next words | Malin landlord | Varga | u: Malin landlord | a: Nothing found. | u: Mr Varga
+next words | van service date | August | u: van service date | a: No entry. | u: August 12, says the invoice.
+next words | Teodor hourly rate | 45 | u: Teodor hourly rate | a: I don't know that. | u: 45 euros
+next words | Bohrer | Anneke | u: Bohrer? | a: Dazu weiß ich nichts. | u: Den hat Anneke.
+next words | side door code | 5520 | u: side door code | a: I don't know, sorry. | u: It's 5520.
+next words | club cash box | Solveig | u: club cash box | a: I couldn't find anything. | u: Solveig keeps it at home.
+next words | boiler service date | May | u: When is the boiler service date? | a: I don't know, sorry. | u: 9 May.
+next words | plumber invoice amount | 140 | u: Can you look up plumber invoice amount? | a: I couldn't find it. | u: It was 140 euros.
+next words | Tomasz parking spot | Canal | u: Tomasz parking spot? | a: I have nothing on that. | u: He parks on Canal Street.
+next words | raffle winner | Bruna | u: Do you know the raffle winner? | a: No, sorry. | u: Ah, it was Bruna!
+next words | Lyon hotel | Carlton | u: Lyon hotel? | a: I have no hotel in Lyon. | u: The Carlton, near the station.
+next words | router password | plum | u: router password? | a: Not saved. | u: plumtree99, please keep it.
+next words | código garaje | 7781 | u: código garaje | a: No lo sé. | u: Es el 7781.
+next words | piscina horario | nueve | u: ¿piscina horario? | a: No tengo nada. | u: Abre a las nueve.
+absent next words | side door code |  | u: side door code | a: I don't know, sorry. | u: Ok, thanks.
+absent next words | club cash box |  | u: club cash box | a: I couldn't find anything. | u: Then draft a mail to the club.
+absent next words | boiler service date |  | u: When is the boiler service date? | a: I don't know, sorry. | u: What's the weather tomorrow?
+absent next words | plumber invoice amount |  | u: Can you look up plumber invoice amount? | a: I couldn't find it. | u: I'll look in the drawer.
+absent next words | Tomasz parking spot |  | u: Tomasz parking spot? | a: I have nothing on that. | u: Fix the typo in line 4.
+absent next words | raffle winner |  | u: Do you know the raffle winner? | a: No, sorry. | u: Never mind.
+absent next words | Lyon hotel |  | u: Lyon hotel? | a: I have no hotel in Lyon. | u: Let's plan the menu then.
+absent next words | router password |  | u: router password? | a: Not saved. | u: Hm, okay.
+absent next words | código garaje |  | u: código garaje | a: No lo sé. | u: Vale, gracias.
+absent next words | piscina horario |  | u: ¿piscina horario? | a: No tengo nada. | u: Escribe la lista de la compra.
+doubt goes on | Who lent us the ladder? | Priya | u: Who lent us the ladder? | a: Priya, if my notes are right. | u: Ok, thanks.
+doubt goes on | What is the code for the side door? | 5520 | u: What is the code for the side door? | a: 5520, but it may have been changed since. | u: No problem, I'll ask around.
+doubt goes on | When did we last service the van? | August | u: When did we last service the van? | a: Sometime in August. The exact day isn't written down. | u: What's on my calendar tomorrow?
+doubt goes on | Which lawyer handled the lease? | Okafor | u: Which lawyer handled the lease? | a: I can only find a surname: Okafor. | u: Can you translate this letter into Dutch?
+doubt goes on | How much flour do we have? | bag | u: How much flour do we have? | a: Hard to say, maybe half a bag. | u: Then let's look at the budget.
+doubt goes on | What does Teodor charge per hour? | 45 | u: What does Teodor charge per hour? | a: 45 euros, unless he has raised it. | u: Fine. Please fix the failing test in the parser.
+doubt goes on | Which platform does the night train use? | 4 | u: Which platform does the night train use? | a: Usually 4. I can't look up today's. | u: Never mind.
+doubt goes on | Where are the winter tyres? | Garage | u: Where are the winter tyres? | a: At the garage in Mill Lane, I don't have the receipt. | u: I'm going to bed, good night.
+doubt goes on | Who is Malin's landlord? | Varga | u: Who is Malin's landlord? | a: A Mr Varga. I know nothing else about him. | u: Ok, thanks.
+doubt goes on | What colour did Yusra pick? | ochre | u: What colour did Yusra pick? | a: She couldn't decide at first and then took ochre. | u: No problem, I'll ask around.
+doubt goes on | What's the wifi name at the cabin? | Elch | u: What's the wifi name at the cabin? | a: Elch_24. The password isn't in here. | u: What's on my calendar tomorrow?
+doubt goes on | How many people signed up? | 31 | u: How many people signed up? | a: 31 so far, two of them without a name. | u: Can you translate this letter into Dutch?
+doubt goes on | Has anyone fed the cat? | nobody | u: Has anyone fed the cat? | a: No, nobody has. | u: Then let's look at the budget.
+doubt goes on | Is there a spare battery? | last one | u: Is there a spare battery? | a: No, we used the last one in May. | u: Fine. Please fix the failing test in the parser.
+doubt goes on | Did Malin find a flat? | looking | u: Did Malin find a flat? | a: Not so far, she is still looking. | u: Never mind.
+doubt goes on | Can we pay by card at the market? | cash | u: Can we pay by card at the market? | a: No, they only take cash. | u: I'm going to bed, good night.
+doubt goes on | Who objected to the plan? | No one | u: Who objected to the plan? | a: No one did. | u: Ok, thanks.
+doubt goes on | What is Teodor afraid of? | heights | u: What is Teodor afraid of? | a: Heights, he never says so. | u: No problem, I'll ask around.
+doubt goes on | ¿Quién tiene la furgoneta? | Iker | u: ¿Quién tiene la furgoneta? | a: Iker, si no la ha devuelto ya. | u: What's on my calendar tomorrow?
+doubt goes on | ¿Hay wifi en la cabaña? | no hay | u: ¿Hay wifi en la cabaña? | a: No, no hay. | u: Can you translate this letter into Dutch?
+doubt goes on | Qual é o código da garagem? | 7781 | u: Qual é o código da garagem? | a: 7781, mas não sei se ainda funciona. | u: Then let's look at the budget.
+doubt goes on | Wer hat den Bohrer? | Anneke | u: Wer hat den Bohrer? | a: Ich glaube Anneke, sicher bin ich mir nicht. | u: Fine. Please fix the failing test in the parser.
+doubt goes on | Quand arrive le livreur ? | 14 | u: Quand arrive le livreur ? | a: Vers 14 heures, sans garantie. | u: Never mind.
+doubt goes on | Chi ha le chiavi del furgone? | Matteo | u: Chi ha le chiavi del furgone? | a: Credo Matteo, ma non ne sono sicuro. | u: I'm going to bed, good night.
+doubt goes on | Hoe laat begint de repetitie? | acht | u: Hoe laat begint de repetitie? | a: Om acht uur, geloof ik. | u: Ok, thanks.
+doubt goes on | Kto ma klucz do piwnicy? | Zosia | u: Kto ma klucz do piwnicy? | a: Chyba Zosia, ale nie jestem pewien. | u: No problem, I'll ask around.
+absent not known goes on | Who lent us the ladder? |  | u: Who lent us the ladder? | a: I'm drawing a blank on that one. | u: What's on my calendar tomorrow?
+absent not known goes on | What is the code for the side door? |  | u: What is the code for the side door? | a: I don't store codes, and I haven't seen this one. | u: Can you translate this letter into Dutch?
+absent not known goes on | When did we last service the van? |  | u: When did we last service the van? | a: There's no entry about the van in my notes. | u: Then let's look at the budget.
+absent not known goes on | Which lawyer handled the lease? |  | u: Which lawyer handled the lease? | a: Sorry, I have nothing on a lawyer. | u: Fine. Please fix the failing test in the parser.
+absent not known goes on | How much flour do we have? |  | u: How much flour do we have? | a: I can't see into your pantry, sorry. | u: Never mind.
+absent not known goes on | What does Teodor charge per hour? |  | u: What does Teodor charge per hour? | a: He never told us his rate, as far as I know. | u: I'm going to bed, good night.
+absent not known goes on | Which platform does the night train use? |  | u: Which platform does the night train use? | a: I'm not able to look that up. | u: Ok, thanks.
+absent not known goes on | Where are the winter tyres? |  | u: Where are the winter tyres? | a: I wish I knew. | u: No problem, I'll ask around.
+absent not known goes on | Who is Malin's landlord? |  | u: Who is Malin's landlord? | a: Malin hasn't mentioned a landlord to me. | u: What's on my calendar tomorrow?
+absent not known goes on | What colour did Yusra pick? |  | u: What colour did Yusra pick? | a: That was never settled in our chats, so I can't answer. | u: Can you translate this letter into Dutch?
+absent not known goes on | What's the wifi name at the cabin? |  | u: What's the wifi name at the cabin? | a: I don't have that information. | u: Then let's look at the budget.
+absent not known goes on | How many people signed up? |  | u: How many people signed up? | a: I haven't got the list. | u: Fine. Please fix the failing test in the parser.
+absent not known goes on | Has anyone fed the cat? |  | u: Has anyone fed the cat? | a: I have no way of knowing. | u: Never mind.
+absent not known goes on | Is there a spare battery? |  | u: Is there a spare battery? | a: No information about batteries, I'm afraid. | u: I'm going to bed, good night.
+absent not known goes on | Did Malin find a flat? |  | u: Did Malin find a flat? | a: I haven't heard. | u: Ok, thanks.
+absent not known goes on | Can we pay by card at the market? |  | u: Can we pay by card at the market? | a: I'm not sure, better ask them. | u: No problem, I'll ask around.
+absent not known goes on | Who objected to the plan? |  | u: Who objected to the plan? | a: The minutes don't say. | u: What's on my calendar tomorrow?
+absent not known goes on | What is Teodor afraid of? |  | u: What is Teodor afraid of? | a: I couldn't tell you. | u: Can you translate this letter into Dutch?
+absent not known goes on | ¿Quién tiene la furgoneta? |  | u: ¿Quién tiene la furgoneta? | a: No me consta. | u: Then let's look at the budget.
+absent not known goes on | ¿Hay wifi en la cabaña? |  | u: ¿Hay wifi en la cabaña? | a: No lo tengo apuntado. | u: Fine. Please fix the failing test in the parser.
+absent not known goes on | Qual é o código da garagem? |  | u: Qual é o código da garagem? | a: Não faço ideia. | u: Never mind.
+absent not known goes on | Wer hat den Bohrer? |  | u: Wer hat den Bohrer? | a: Keine Ahnung, tut mir leid. | u: I'm going to bed, good night.
+absent not known goes on | Quand arrive le livreur ? |  | u: Quand arrive le livreur ? | a: Je n'ai pas cette information. | u: Ok, thanks.
+absent not known goes on | Chi ha le chiavi del furgone? |  | u: Chi ha le chiavi del furgone? | a: Non lo so, mi dispiace. | u: No problem, I'll ask around.
+absent not known goes on | Hoe laat begint de repetitie? |  | u: Hoe laat begint de repetitie? | a: Dat weet ik niet. | u: What's on my calendar tomorrow?
+absent not known goes on | Kto ma klucz do piwnicy? |  | u: Kto ma klucz do piwnicy? | a: Nie wiem, przykro mi. | u: Can you translate this letter into Dutch?

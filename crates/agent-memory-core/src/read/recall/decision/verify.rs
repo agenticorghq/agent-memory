@@ -140,7 +140,7 @@ pub(super) fn run(
     let label = plan.intent == Intent::Label;
     let has_time = has_budget(verifier_budget_ms, deadline);
     let reader = verifier.filter(|v| v.ready() && has_time && plan.unread.is_none());
-    let read = |reader| asked::reads(plan.query, snippets, speakers, reader, max_wait(deadline));
+    let read = |reader| asked::reads(plan.query, label, snippets, speakers, reader, max_wait(deadline));
     let (reads, failed) = match read(reader) {
         Ok(reads) => (reads, None),
         Err(why) => (read(None).unwrap_or_default(), Some(why)),
@@ -292,7 +292,7 @@ fn neural_verify(
         .zip(reads)
         .enumerate()
         .map(|(i, (s, reads))| (i, s, *reads))
-        .filter(|&(i, _, reads)| reads != Reads::Nothing && speakers.reviewable.get(i).copied().unwrap_or(true))
+        .filter(|&(i, _, reads)| reads != Reads::NOTHING && speakers.reviewable.get(i).copied().unwrap_or(true))
         .take(4)
         .collect();
     let snip_cands: Vec<(usize, &Snippet)> = messages.iter().map(|&(i, s, _)| (i, s)).collect();

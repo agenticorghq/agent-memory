@@ -36,6 +36,7 @@ impl Verifier for Words {
                 false if query.starts_with("What does the assistant") => {
                     score.support = if text.contains("don't know") { 0.4 } else { 0.01 };
                 }
+                false if text.contains(QUESTION) && text.contains("stored") && !text.contains("seven") => score.support = 0.1,
                 false if text.contains("gym") => score.support = if text.contains("calendar") { 0.7 } else { 0.9 },
                 false => score.support = if text.contains("seven") { 0.05 } else { 0.005 },
             }
@@ -183,10 +184,21 @@ fn what_the_user_tells_later_is_not_lost() {
     ];
     let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
     assert_eq!((status.as_str(), messages), ("answerable", 1));
+    // Also if the reply looked like an answer. It isn't one without what the user said.
+    talk[1].1 = "No gym hours are stored.";
+    let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 1));
+    let (status, messages, _) = recall(QUESTION, &talk[..2], Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("abstain", 0));
+    talk[1].1 = UNKNOWN.unwrap();
     // It was about something else.
     talk[2].1 = "What's on my calendar?";
     let (status, messages, _) = recall(QUESTION, &talk, Some(Words::default()));
     assert_eq!((status.as_str(), messages), ("abstain", 0));
+    // For search words this is not judged.
+    talk[0].1 = KEYWORDS;
+    let (status, messages, _) = recall(KEYWORDS, &talk, Some(Words::default()));
+    assert_eq!((status.as_str(), messages), ("answerable", 1));
     // The assistant asked, and keywords find it.
     talk = vec![("assistant", "What are the gym opening hours?"), ("user", "7 to 22.")];
     let (status, messages, _) = recall(KEYWORDS, &talk, Some(Words::default()));

@@ -36,10 +36,14 @@ const SAID_NEXT: f32 = 0.05;
 pub(super) enum Reads<'a> {
     /// Its own words.
     Message,
-    /// It asks what the query asks, and this is what was said then: the reply, or if that says nothing, what the user wrote next.
-    With(&'a str),
-    /// It asks what the query asks, and nobody said anything then, or only that they don't know.
-    Nothing,
+    /// It asks what the query asks. This is what was said then, as far as it may be the answer: the reply, and what the user wrote
+    /// next.
+    With([Option<&'a str>; 2]),
+}
+
+impl Reads<'_> {
+    /// It only asks, and what was said then doesn't answer it either.
+    pub(super) const NOTHING: Self = Reads::With([None, None]);
 }
 
 /// The words that a message has and the query doesn't, without grammar words. They may be the answer.
@@ -64,9 +68,11 @@ fn unmarked(text: &str) -> String {
 }
 
 /// What to read of each message. The verifier knows a question from a statement, also without its mark, and a reply that says
-/// something. Without a verifier, a message that may tell something is read as it is. An error when it had no time.
+/// something. Without a verifier, a message that may tell something is read as it is. An error when it had no time. `label`: the
+/// query is search words.
 pub(super) fn reads<'a>(
     query: &str,
+    label: bool,
     messages: &'a [Snippet],
     speakers: &Speakers,
     verifier: Option<&dyn Verifier>,
@@ -101,48 +107,36 @@ pub(super) fn reads<'a>(
             };
         }
     }
-    let mut reads: Vec<Reads> = messages
-        .iter()
-        .zip(asks)
-        .map(|(m, asks)| match &m.reply {
-            _ if !asks => Reads::Message,
-            Some(reply) => Reads::With(reply),
-            None => Reads::Nothing,
-        })
-        .collect();
-    let mut replies: Vec<(&mut Reads, &str)> = Vec::new();
-    for reads in &mut reads {
-        if let Reads::With(reply) = *reads {
-            replies.push((reads, reply));
-        }
-    }
-    let pairs: Vec<(&str, &str)> = replies
-        .iter()
-        .flat_map(|(_, reply)| [(query, *reply), (NOT_KNOWN, *reply)])
-        .collect();
-    let scores = judge(&pairs)?;
-    for ((reads, _), [answers, not_known]) in replies.into_iter().zip(scores.as_chunks::<2>().0) {
+    let asks: Vec<usize> = (0..messages.len()).filter(|&i| asks[i]).collect();
+    let next = |m: &'a Snippet| m.framing.iter().find(|f| f.label == "next").map(|f| f.text.as_str());
+    let mut said: Vec<[Option<&str>; 2]> = messages.iter().map(|m| [m.reply.as_deref(), next(m)]).collect();
+
+    let replied: Vec<(usize, &str)> = asks.iter().filter_map(|&i| Some((i, said[i][0]?))).collect();
+    let pairs: Vec<(&str, &str)> = replied.iter().flat_map(|(_, r)| [(query, *r), (NOT_KNOWN, *r)]).collect();
+    for ((i, _), [answers, not_known]) in replied.iter().zip(judge(&pairs)?.as_chunks::<2>().0) {
         if answers.support < NOTHING_SAID * not_known.support.sqrt() {
-            *reads = Reads::Nothing;
+            said[*i][0] = None;
         }
     }
-    // The user may have told the answer then. Recall returns the same start of it with the message.
-    let mut later: Vec<(&mut Reads, [String; 2])> = Vec::new();
-    for (reads, m) in reads.iter_mut().zip(messages) {
-        if let (Reads::Nothing, Some(next)) = (*reads, m.framing.iter().find(|f| f.label == "next")) {
-            *reads = Reads::With(&next.text);
-            later.push((reads, [format_snippet(m), format_exchange(m, &next.text)]));
-        }
-    }
-    let pairs: Vec<(&str, &str)> = later
+    // The user may have told the answer then. Recall returns the same start of it with the message. Search words are not judged.
+    let later: Vec<usize> = asks
         .iter()
-        .flat_map(|(_, texts)| texts.iter().map(|t| (query, t.as_str())))
+        .copied()
+        .filter(|&i| !label && matches!(said[i], [None, Some(_)]))
         .collect();
-    let scores = judge(&pairs)?;
-    for ((reads, _), [alone, with_next]) in later.into_iter().zip(scores.as_chunks::<2>().0) {
+    let texts: Vec<[String; 2]> = later
+        .iter()
+        .map(|&i| [format_snippet(&messages[i]), format_exchange(&messages[i], said[i])])
+        .collect();
+    let pairs: Vec<(&str, &str)> = texts.iter().flatten().map(|t| (query, t.as_str())).collect();
+    for (i, [alone, with_next]) in later.iter().zip(judge(&pairs)?.as_chunks::<2>().0) {
         if with_next.support < alone.support - SAID_NEXT {
-            *reads = Reads::Nothing;
+            said[*i][1] = None;
         }
+    }
+    let mut reads = vec![Reads::Message; messages.len()];
+    for i in asks {
+        reads[i] = Reads::With(said[i]);
     }
     Ok(reads)
 }

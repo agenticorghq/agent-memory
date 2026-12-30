@@ -30,7 +30,7 @@ pub(super) fn label_match(
         .iter()
         .zip(reads)
         .enumerate()
-        .filter(|(_, (s, reads))| **reads != Reads::Nothing && shared(content_terms(&s.text)).is_some())
+        .filter(|(_, (s, reads))| **reads != Reads::NOTHING && shared(content_terms(&s.text)).is_some())
         .map(|(i, _)| i)
         .collect();
     if mems.is_empty() && snips.is_empty() {

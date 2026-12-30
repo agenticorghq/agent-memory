@@ -44,8 +44,8 @@ pub(super) fn format_snippet(s: &Snippet) -> String {
 }
 
 /// A question of a stored conversation together with what was said then.
-pub(super) fn format_exchange(s: &Snippet, said: &str) -> String {
-    format!("{} {said}", format_snippet(s))
+pub(super) fn format_exchange(s: &Snippet, said: [Option<&str>; 2]) -> String {
+    said.into_iter().flatten().fold(format_snippet(s), |text, said| text + " " + said)
 }
 
 /// Words with who said them, as the verifier reads both memories and messages.
