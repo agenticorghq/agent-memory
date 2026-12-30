@@ -724,4 +724,189 @@ fn save_keeps_harmless_settings_and_reports_when_redacted() {
         .as_deref()
         .unwrap_or("")
         .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    // Capture, Reconcile, NoteSet, NoteAppend, WatchAdd, RuleAdd, and IdentityEdit also report
+    // redaction notices when values are replaced.
+    let one_notice = vec!["redacted: 1 value replaced with [REDACTED]".to_string()];
+
+    let cap = f.call(
+        &a,
+        "Capture",
+        text_meta(),
+        CaptureInput {
+            events: vec![CaptureEvent {
+                at: None,
+                event: Some(capture_event::Event::Episode(EpisodeEvent {
+                    messages: vec![CapturedMessage {
+                        role: "user".into(),
+                        text: "Use password: hunter2 on staging".into(),
+                        ..Default::default()
+                    }],
+                })),
+            }],
+            hook: None,
+        },
+    );
+    assert_eq!(warnings(&cap), one_notice);
+    assert!(cap
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    struct TestCurator {
+        writes: bool,
+    }
+    impl agent_memory_core::ports::MemoryCurator for TestCurator {
+        fn writes(&self) -> bool {
+            self.writes
+        }
+        fn reconcile(
+            &self,
+            observation: &str,
+            _existing: &[agent_memory_core::ports::ExistingMemoryView],
+        ) -> std::result::Result<Vec<agent_memory_core::ports::CuratorAction>, String> {
+            Ok(vec![agent_memory_core::ports::CuratorAction::Add {
+                text: observation.to_string(),
+                kind: agent_memory_core::model::enums::Kind::Fact,
+                about: vec![],
+                triple: None,
+                valid_from_ms: None,
+                salience: None,
+            }])
+        }
+    }
+    for writes in [false, true] {
+        let clock = Arc::new(VirtualClock::new(T0));
+        let engine = Engine::open(
+            EngineConfig::default(),
+            Arc::new(MemoryBackend::new()),
+            clock.clone(),
+            Arc::new(SeqIds::new(1)),
+        )
+        .with_curator(Arc::new(TestCurator { writes }));
+        let rf = Fx { engine, clock };
+        let created = rf.call(
+            &admin(),
+            "AgentCreate",
+            meta(""),
+            AgentCreateInput {
+                agent_id: Some("agt_a".into()),
+                display_name: "agt_a".into(),
+                ..Default::default()
+            },
+        );
+        assert!(created.ok(), "{:?}", created.raw().error);
+        let rec = rf.call(
+            &a,
+            "Reconcile",
+            text_meta(),
+            ReconcileInput {
+                text: "Staging uses otp_token: 48291".into(),
+                ..Default::default()
+            },
+        );
+        assert!(rec.ok(), "writes={writes} err={:?}", rec.raw().error);
+        assert_eq!(warnings(&rec), one_notice, "writes={writes}");
+        assert!(
+            rec.rendered
+                .as_deref()
+                .unwrap_or("")
+                .contains("redacted: 1 value replaced with [REDACTED]"),
+            "writes={writes} rendered={:?}",
+            rec.rendered
+        );
+    }
+
+    let nset = f.call(
+        &a,
+        "NoteSet",
+        text_meta(),
+        NoteSetInput {
+            scope: Some(NoteScope::Agent as i32),
+            section: "ops".into(),
+            text: "Rotate db_pwd: 1234 weekly".into(),
+            if_etag: None,
+        },
+    );
+    assert_eq!(warnings(&nset), one_notice);
+    assert!(nset
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    let napp = f.call(
+        &a,
+        "NoteAppend",
+        text_meta(),
+        NoteAppendInput {
+            scope: Some(NoteScope::Agent as i32),
+            section: "ops".into(),
+            text: "Also check card_pin: 5678".into(),
+        },
+    );
+    assert_eq!(warnings(&napp), one_notice);
+    assert!(napp
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    let watch = f.call(
+        &a,
+        "WatchAdd",
+        text_meta(),
+        WatchAddInput {
+            text: "Rotate aws_secret_key: default".into(),
+            on_tool: Some("deploy".into()),
+            ..Default::default()
+        },
+    );
+    assert!(watch.ok(), "{:?}", watch.raw().error);
+    assert_eq!(warnings(&watch), one_notice);
+    assert!(watch
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    let rule = f.call(
+        &admin(),
+        "RuleAdd",
+        text_meta(),
+        RuleAddInput {
+            rule: Some(RuleSpec {
+                polarity: Polarity::Forbid as i32,
+                target: "secrets".into(),
+                text: "Never share vaultPin: 1234".into(),
+                ..Default::default()
+            }),
+        },
+    );
+    assert!(rule.ok(), "{:?}", rule.raw().error);
+    assert_eq!(warnings(&rule), one_notice);
+    assert!(rule
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
+
+    let id_edit = f.call(
+        &admin(),
+        "IdentityEdit",
+        text_meta(),
+        IdentityEditInput {
+            facet: Facet::SelfKnowledge as i32,
+            text: Some("Backup passcode: 9999 is stored in vault".into()),
+            ..Default::default()
+        },
+    );
+    assert!(id_edit.ok(), "{:?}", id_edit.raw().error);
+    assert_eq!(warnings(&id_edit), one_notice);
+    assert!(id_edit
+        .rendered
+        .as_deref()
+        .unwrap_or("")
+        .contains("redacted: 1 value replaced with [REDACTED]"));
 }
