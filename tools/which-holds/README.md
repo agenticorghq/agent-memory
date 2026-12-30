@@ -4,7 +4,7 @@ Tests the words that a recall says about two memories on one question, with agen
 It calls no model: readers and graders are sub-agents of a coding assistant.
 
 ```sh
-export WH=$PWD/wh; mkdir -p $WH; CMD="python3 -I tools/which-holds/which_holds.py"
+WH=/tmp/wh; mkdir -p $WH; CMD="env WH=$WH python3 -I $PWD/tools/which-holds/which_holds.py"   # full paths, since the agents have a shell of their own
 
 # 1. What a recall says today, for each bank. AGENT_MEMORY_MODEL_DIR, _VERIFIER_DIR and _DEEP_VERIFIER_DIR have to be set
 SPLIT=dev OUT=$WH/now-dev.jsonl cargo test --release -p agent-memory-testkit --test which_holds -- --ignored
