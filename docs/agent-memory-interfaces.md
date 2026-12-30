@@ -1297,7 +1297,7 @@ Help: agent-memory help <verb>
 - `agent-memory help <verb>`: purpose, `Use when:`, fields with types and defaults, two copy-paste
   examples; a contract test parses every example against the live grammar.
 - `agent-memory schema <op>`: JSON Schema of input and output.
-- `agent-memory primer`: the "how your memory works" text (1,021 bytes, gate ≤ 1 KiB), which
+- `agent-memory primer`: the "how your memory works" text (1,023 bytes, gate ≤ 1 KiB), which
   `context` also includes on a session's first call. It tells the agent how to find out who it is
   ([access §4](agent-memory-access.md#4-identity-resolution)) and to ask the user rather than guess:
 

@@ -59,6 +59,7 @@ def up(run):
             "AGENT_MEMORY_DATA_ROOT": str(home / "data"), "AGENT_MEMORY_CONFIG": str(home / "c.toml"),
         }
         if not (home / "key").exists():
+            shutil.rmtree(home, ignore_errors=True)  # of a start that failed
             (home / "run").mkdir(parents=True)
             shutil.copytree(s["from"], home / "data")
             subprocess.run(["chmod", "-R", "go-rwx", home], check=True)
@@ -71,11 +72,12 @@ def up(run):
                                   "--download", "manual", "--model-dir", os.environ["AGENT_MEMORY_MODEL_DIR"]], env=env, stdout=log, stderr=log, start_new_session=True)
         (home / "pid").write_text(str(p.pid))
         for _ in range(100):
-            if (home / "run/s.sock").exists():
+            if (home / "run/s.sock").exists() or p.poll() is not None:
                 break
             time.sleep(0.1)
-        else:
-            sys.exit(f"{name} did not start: {home / 'log'}")
+        time.sleep(0.2)  # a server whose port is taken ends just after it has made the socket
+        if p.poll() is not None or not (home / "run/s.sock").exists():
+            sys.exit(f"{name} did not start: {home / 'log'}. `down {run}` stops the others")
         if not (home / "key").exists():
             said = subprocess.run([live["server"], "mcp-key", "create", "agt_years"], env=env, check=True, capture_output=True, text=True).stdout
             (home / "key").write_text(re.search(r"^key\s+(\S+)", said, re.M)[1])
