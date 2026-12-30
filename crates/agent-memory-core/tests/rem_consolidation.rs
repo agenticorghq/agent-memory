@@ -583,3 +583,22 @@ fn a_review_keeps_a_memory_open_that_later_news_ends_or_repeats_in_part() {
         assert!(current.iter().any(|t| t == LIST) && current.len() == 2, "{news}: {current:?}");
     }
 }
+
+#[test]
+fn the_same_words_in_another_order_are_not_the_same_again() {
+    for (first, second, both) in [
+        ("Debt: Ada owes Ivar 40 euros.", "Debt: Ivar owes Ada 40 euros.", true),
+        ("Debt: Ada owes Ivar 40 euros.", "Debt: ada owes ivar 40 euros", false),
+    ] {
+        let bank = Bank::new(None);
+        bank.unrelated();
+        bank.remember(first);
+        bank.remember(second);
+        bank.review();
+
+        let current = bank.current("Debt");
+        assert_eq!(current.len(), 1 + usize::from(both), "{second}: {current:?}");
+        let linked = current.iter().any(|m| !bank.links(m.rid, LinkType::Supports).is_empty());
+        assert!(!both || !linked, "{second}");
+    }
+}

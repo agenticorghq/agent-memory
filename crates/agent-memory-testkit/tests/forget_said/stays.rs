@@ -103,13 +103,20 @@ fn the_answers_bring_nothing_back() {
 
 #[test]
 fn what_stayed_can_be_deleted_too() {
-    for kind in KINDS {
+    for (kind, together) in KINDS.into_iter().flat_map(|kind| [(kind, false), (kind, true)]) {
         let (b, saved) = bank(kind);
         let dry = b.purge_of(refs(&saved), true, "").2;
         b.capture(&[("tool", &dry), ("assistant", STAYS)]);
-        b.purge_of(refs(&saved), false, "");
-        let too = b.remember(STAYS);
-        b.purge_of(refs(&too), false, "");
+        if together {
+            let too = b.remember(STAYS);
+            let both = forget_input::Target::Refs(RefList { refs: vec![saved, too] });
+            // With what background learning had made of the sentence.
+            assert_eq!(b.purge_of(both, false, "").0.purged, 3);
+        } else {
+            b.purge_of(refs(&saved), false, "");
+            let too = b.remember(STAYS);
+            b.purge_of(refs(&too), false, "");
+        }
         assert!(!b.messages().concat().contains("Mondays"), "{:?}", b.messages());
         assert!(!b.memories().concat().contains("Mondays"), "{:?}", b.memories());
     }

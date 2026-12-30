@@ -32,6 +32,7 @@ use crate::storage::*;
 use crate::text::fts;
 
 use super::neighbors::{comparable, eligible, Finder, NEIGHBORS as MAX_NEIGHBORS};
+use super::word_order::reordered;
 use super::{decay, jobs, listen, partial, restate, StageCtx};
 
 /// How sure the verifier must be that a newer memory can stand for an older one before that is closed:
@@ -143,7 +144,7 @@ pub(super) struct Match {
 
 /// Those of `near` that more likely than not answer the same question as `m`, surest first. `None`
 /// when `v` cannot tell. A repeated sentence says the same without asking: the verifier can find that
-/// it conflicts with itself.
+/// it conflicts with itself. The same words in another order never say the same ([`reordered`]).
 pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &SaidBy) -> Option<Vec<Match>> {
     let near: Vec<&Memory> = near.iter().filter(|n| comparable(m, n)).collect();
     if near.is_empty() {
@@ -156,7 +157,10 @@ pub(super) fn matches(v: &dyn Verifier, m: &Memory, near: &[Memory], said_by: &S
         .map(|(newer, older)| said_by.voices(newer, older))
         .collect();
     let texts: Vec<(&str, &str)> = voices.iter().map(|(newer, older)| (newer.as_ref(), older.as_ref())).collect();
-    let relations = if texts.is_empty() { vec![] } else { v.relate(&texts).ok()?? };
+    let mut relations = if texts.is_empty() { vec![] } else { v.relate(&texts).ok()?? };
+    for (r, _) in relations.iter_mut().zip(&texts).filter(|(_, (a, b))| reordered(a, b)) {
+        r.same = 0.0;
+    }
     let same = Relation {
         same: 1.0,
         ..Default::default()

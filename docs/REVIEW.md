@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 81 (2026-12-30): the same words in another order
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-171 | **Two memories don't count as the same in the background if one has all the words of the other in another order** (`reordered` in `pipeline/word_order.rs`). "Ada owes Ivar 40 euros" closed "Ivar owes Ada 40 euros", since a model of this size reads the order poorly. A part that only moved to the other end is still the same ("On Mondays we meet"). On two banks for this 38 of 40 true facts stay current (31 before, both verifiers together), as many repeated facts are recognized (12 of 16), and the 19 other halves of `consolidation_quality` give the same results. In return 3 of 8 rules about an order are ended by the opposite order, 6 before, and lists in another order ("tea and coffee", "coffee and tea") stay as two memories. `forget --purge` doesn't have the rule yet ([numbers](plans/v2.2-new-rules.md#names-that-change-places)). |
+
+Rejected: a comparison trained further so that a new rule ends the old one by itself. It ends 19 of 20 fresh rules (10 before), but after a simulated year 203 of 279 answers are right instead of 214 ([results](plans/v2.2-new-rules.md)).
+
 ## Round 80 (2026-12-30): a permanent delete says what it leaves
 
 | Id | Decision |

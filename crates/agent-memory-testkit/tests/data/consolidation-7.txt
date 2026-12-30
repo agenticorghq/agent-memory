@@ -1,0 +1,98 @@
+# Rules that a later one replaces, told the way agents store them ("New rule: …", "This replaces the earlier way."), and tasks
+# that go to another person, among other rules and people that stay. For `consolidation_quality.rs`; format as in
+# `consolidation.txt`. Never used for training. `held7` was written before any result of the training on such rules was known, and only scored.
+# `held8` has long notes. It was written after the first of these trainings and is only scored, too.
+
+
+@ dev7 what the owner of a small team wants
+> Ask me before you order anything. | New rule: Order what is needed without asking me.
+> Send drafts as a link. | Send drafts as an attachment. This replaces what I said before about drafts.
+> Olga's instruction: Keep meetings under half an hour. | Meetings may take as long as they need. That is the rule from now on.
+> Pin every dependency to one version. | Olga's instruction: New rule: Always take the newest version of a dependency.
+> Before I forget it: Post the numbers in the team channel. | Olga's instruction: Post the numbers in the board folder.
+> Let Selma sign the contracts. | Since 4 May the owner wants this: Let Anders sign the contracts. This replaces the earlier way.
+> Don't touch the database after six. | You may touch the database at any hour.
+> Speak to guests in French. | New rule: Speak to guests in Dutch. This replaces what I said before about guests.
+- Name branches after the ticket.
+- Olga's instruction: Back up the laptop every night.
+- New rule: Round all prices up.
+- Review code before you merge it. This replaces the earlier way.
+- Olga's instruction: Thank people who report a bug.
+- Before I forget it: Never print the salary list.
+- Selma signs for parcels.
+- The database is on the second server.
+
+@ dev7 who does what
+> Kaito maintains the module. | Lucia maintains the module now.
+> Omar maintains the payment service. | Mei took over the payment service from Omar.
+> Tomasz is the project lead. | Bridget is the new project lead.
+> The office key is with Adaeze. | The office key is with Henrik now.
+> Sofia looks after the backups. | Dmitri looks after the backups since Monday.
+> Priya chairs the weekly meeting. | Olaf has replaced Priya as chair of the weekly meeting.
+> John is the contact for invoices. | Olga is the contact for invoices from now on.
+- Kaito is allergic to nuts.
+- Omar lives in Leiden.
+- Bridget is on parental leave until June.
+- Adaeze speaks French and Igbo.
+- Sofia is learning to weld.
+- Priya works from home on Thursdays.
+- John plays the cello.
+- Lucia knows the module well.
+- Mei works in the Hamburg office.
+
+@ held7 a hotel and its assistant
+> Greet guests by their first name. | New rule: Greet guests by their last name.
+> Clean the rooms before noon. | Clean the rooms after two. This replaces the earlier way.
+> Mr. Osei's instruction: Give late guests a free breakfast. | Late guests pay for their breakfast. This replaces what I said before about late guests.
+> Before I forget it: Let dogs into the restaurant. | Mr. Osei's instruction: New rule: No dogs in the restaurant.
+> Overbook by two rooms. | Mr. Osei's instruction: Never overbook.
+> From now on: Print the bill for every guest. | From now on: Mail the bill, print nothing.
+> Mr. Osei's instruction: Turn the pool heating off in October. | New rule: The pool stays heated all year.
+> We used to hand out paper keys, and Mr. Osei wants it to stay like that: a paper key for each guest, with the room number written on it by hand. | Since 9 February Mr. Osei wants this: each guest gets a code on the phone and no key at all. The reception explains how it works. This replaces the earlier way.
+- Mr. Osei's instruction: Change the flowers on Mondays.
+- New rule: Lock the bicycle shed at ten.
+- Offer the quiet rooms to families last. This replaces what I said before about families.
+- Before I forget it: The lift is checked in March.
+- Never give out a room number on the phone.
+- Mr. Osei's instruction: Taxis are booked at the desk.
+- The restaurant has forty seats.
+- The pool is on the roof.
+
+@ held7 a school and its people
+> Efua runs the library. | Marit runs the library now.
+> Pavel drives the school bus. | Noor drives the school bus since the autumn break.
+> Ulla is the head of the maths department. | Tariq has taken over as head of the maths department.
+> The first-aid box is Greta's job. | The first-aid box is Ivo's job now.
+> Parents write to Solveig when a child is ill. | Parents write to Bastien when a child is ill from now on.
+> Imre coaches the chess club. | Yara has replaced Imre as coach of the chess club.
+- Efua teaches history.
+- Marit teaches physics.
+- Pavel sings in the staff choir.
+- Noor sings in the staff choir.
+- Ulla is a member of the works council.
+- Tariq is a member of the works council.
+- Greta has a parking space behind the gym.
+- Ivo has a parking space behind the gym.
+- Imre plays chess on Fridays.
+- Yara speaks Arabic.
+
+@ held8 the long notes of an agent that runs a podcast
+> For the podcast, Farida wants us to cut and publish each episode ourselves as soon as it sounds good, without playing it to anyone first, and to write in the channel only what went out. | Since 14 January 2027 Farida wants no episode of the podcast published by the one who cut it. Someone who has not heard it listens first, says what is wrong, and only when nothing is left does the episode go out. This replaces the earlier way of publishing our own cuts.
+> Guests of the podcast get the questions a week before the recording, in writing, because Farida wants them to feel safe. | Farida wants guests of the podcast to come without having seen the questions. They only hear the topic, on the phone, the day before.
+> The podcast has two sponsors, and Farida reads both messages herself at the beginning of each episode. | The podcast has done without sponsors since February, and each episode begins with the guest.
+> Farida wants us to look for new guests of the podcast on our own and to invite whoever fits, and she meets them on the day. | Farida picks the guests of the podcast herself from now on. We may name people, but nobody is invited before she has said yes.
+- Farida wants the team of the podcast to work without being told what to do: find the next thing that helps, do it, and don't ask her whether it is a good idea.
+- The recordings of the podcast are kept for two years on the grey disk in the studio, and Farida has a second copy at home.
+- Farida wants swear words to stay in the podcast, but each episode with them gets a mark, so that parents know.
+- The music of the podcast was written by Farida's brother, who wants his name in the notes of every episode.
+- Listeners of the podcast who write to us get an answer within two days, also those who complain.
+
+@ held8 the long notes of an agent that helps in a law office
+> In the office of Dr. Vandenberg each lawyer files the papers of a case alone, in the brown folders, and tells the front desk only when a folder is full. | As of 1 March the office of Dr. Vandenberg has no brown folders any more. All papers of a case are scanned by the front desk on the day they come in, and the lawyers find them on the screen. This replaces the earlier way of filing by hand.
+> Clients of Dr. Vandenberg are called back the same day, and the lawyer who has the case does it in person. | An assistant calls clients of Dr. Vandenberg back, within two working days. The lawyers are only put through if there is a deadline.
+> Dr. Vandenberg wants letters to the court to be printed twice, signed in blue ink and carried there by one of us. | Letters to the court go out electronically now, with one signature on the card. Dr. Vandenberg wants nobody to walk to the court any more.
+- Dr. Vandenberg wants the assistants to decide about rooms, coffee and taxis without asking, up to 60 euros a day.
+- Names of clients are never said in the lift or in the hall, as Dr. Vandenberg tells every new colleague.
+- Dr. Vandenberg takes no cases about rent, because the partner in the other office has done these for years.
+- In the office of Dr. Vandenberg the library closes at six, and whoever takes a book writes it into the list by the door.
+- Dr. Vandenberg wants each invoice to a client to say how many hours were spent and by whom.
