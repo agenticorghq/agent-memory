@@ -136,10 +136,10 @@ def cases(model, tok):
     return out
 
 
-def people(cases, langs, rng: random.Random):
+def people(cases, langs, rng: random.Random, words: bool = False):
     """Questions about people and teams with a few notes each. A question without an answer comes with one of the
     notes that the model before this training likes best, and with its answer added to that note. An answered one comes with the note
-    that answers and mostly also with another one. Search words also come with notes about something else altogether."""
+    that answers and mostly also with another one. With `words`, search words also come with notes about something else altogether."""
     apart = [(a, b) for a in langs for b in langs if a != b]
     first = sorted({name.split()[0] for name in task.NAMES})
     named = re.compile(r"\b(" + "|".join(first) + r")\b(?: [A-ZÀ-Ý][\w'’]+)?")
@@ -154,7 +154,7 @@ def people(cases, langs, rng: random.Random):
         ask, notes, no = case[asked]["yes"] + [q for q, _ in case[asked]["no"]], case[stored]["notes"], case[stored]["no"]
         rows = []
         for k in rng.sample(range(len(ask)), min(len(ask), 9 if count > 1 else 6)):
-            if ask[k][-1] not in ".?!":
+            if words and ask[k][-1] not in ".?!":
                 rows += [(ask[k], n, ABSENT) for n in rng.sample(notes_of[stored], 2) if not stems(n) & stems(ask[k])]
             # A larger model judged some of the cases: only its clear verdicts count.
             has = [i for i in range(count) if p[i][k] >= (0.5 if k < n else 0.9)]
@@ -177,7 +177,7 @@ def people(cases, langs, rng: random.Random):
                 if other != notes[0]:
                     rows.append((named.sub(lambda _: who[1] if rng.random() < 0.7 else who[0], ask[k]), other, ABSENT))
         for q, text, label in rows:
-            if q[-1] == "?" and rng.random() < 0.2:
+            if (q[-1] == "?" or not words) and rng.random() < 0.2:
                 q = framed(q, rng.choice(around[asked]), lists, rng)
             q = q[: -1 if q[-1] == "?" and rng.random() < 0.12 else None]
             out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
@@ -563,7 +563,7 @@ def main():
     ap.add_argument("--across", type=float, default=0.5, help="public questions across languages, as a share of those within one")
     ap.add_argument("--kept", type=float, default=0.08, help="how much of the training for the other tasks to repeat")
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
-    ap.add_argument("--phrases", type=int, default=0, help="more pairs of a phrase and what is said about it or something else")
+    ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=8e-5)
     ap.add_argument("--names", type=int, default=0, help="pairs in which only the name decides, made from `answerability/named.txt`, and as many from the other parts")
@@ -612,7 +612,7 @@ def main():
     if args.phrases:
         parts["phrases"] = phrases(langs, items, args.phrases, rng)
     if args.people:
-        parts["people"] = people(cases(model, tok), langs, rng)
+        parts["people"] = people(cases(model, tok), langs, rng, words=args.phrases > 0)
     if multi:
         other = [(a, b) for a in langs for b in langs if a != b]
         for asked, stored in other:

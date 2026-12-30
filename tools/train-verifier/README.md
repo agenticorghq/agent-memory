@@ -95,7 +95,7 @@ python average.py <mean> <thin> <thin 2> <thin 3>
 python deep.py <mean> <out> --embedder <granite-embedding-97m-multilingual-r2>    # what the server installs
 ```
 
-`people.py` has three sources. `answerability/ways.txt` is for a later try, see below. `answerability/people.txt` holds 474 people and teams with a few notes each, written for this: questions that a note answers, mostly in
+`people.py` has two sources. `answerability/people.txt` holds 474 people and teams with a few notes each, written for this: questions that a note answers, mostly in
 other words, and questions that the notes only seem to answer, each with its answer. `answerability/cases.jsonl` holds 1,600 more, written by Granite 4.1 3B from the
 examples in `memories.txt` and from single words. The same model with IBM's answerability adapter judged every question with every note, and
 only its clear verdicts are used.
@@ -109,6 +109,7 @@ That mean is `verifier-deep-v1`. A second version went on from it. **It is not i
 reading rules made for it it answered more without knowing ([why, and results](../../docs/plans/v2.2-preferences.md)):
 
 ```sh
+python people.py --models <translation models> --ways
 python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 42 --out <c>
 python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 43 --out <d>
 python average.py <mean 2> <c> <d>
@@ -122,7 +123,7 @@ same examples, not exactly the same.
 
 Three things are new in it, each for a mistake of the first version:
 
-- **What somebody likes answers what to do for them.** `answerability/ways.txt` has the form of `people.txt`: 149 people and teams with notes on how they want things, and
+- **What somebody likes answers what to do for them.** `answerability/ways.txt` (`people.py --ways`) has the form of `people.txt`: 149 people and teams with notes on how they want things, and
   questions of someone who acts on them ("Which wine do I put in front of Ida?"), next to notes about the same person that don't help with that.
 - **Search words are judged like questions** (`--phrases`). Recall was to have them read when a memory has only some of them, so the examples have short search words with a note that is about all of
   them, with one that lacks the point, and with notes about something else.

@@ -2,11 +2,11 @@
 """People and teams with a few notes about each, for `contrast.py --people`: questions that one of the notes answers, and questions
 that they only seem to answer, each with its answer.
 
-    people.py --models <dir of translate.py> [--threads 4]
+    people.py --models <dir of translate.py> [--ways] [--threads 4]
 
-`answerability/people.txt` was written for this, and `answerability/ways.txt` for what people prefer, how teams work and what they decided, with
+`answerability/people.txt` was written for this. With `--ways` `answerability/ways.txt` comes to it, on what people prefer, how teams work and what they decided, with
 many search words. `answerability/cases.jsonl` was written by a larger model, which also judged, for every
-note and question, whether the note answers (see the README). This puts all three into Spanish and Portuguese and keeps the result with the
+note and question, whether the note answers (see the README). This puts them into Spanish and Portuguese and keeps the result with the
 public data, so that a question in one language can be asked about a note in another.
 """
 
@@ -51,8 +51,9 @@ def main():
     ap.add_argument("--models", type=Path, required=True)
     ap.add_argument("--lang", default="es,pt")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--ways", action="store_true", help="also `ways.txt`")
     args = ap.parse_args()
-    cases = [(case, name) for name in ("people.txt", "ways.txt") for case in written(HERE / name)]
+    cases = [(case, name) for name in ("people.txt", *(["ways.txt"] if args.ways else [])) for case in written(HERE / name)]
     cases += [(json.loads(line), "cases.jsonl") for line in (HERE / "cases.jsonl").read_text().splitlines()]
     said = {lang: Translator(args.models, lang, args.threads)(t for case, _ in cases for t in texts(case)) for lang in args.lang.split(",")}
     with OUT.open("w") as f:

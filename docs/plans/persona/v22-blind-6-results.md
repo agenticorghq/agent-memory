@@ -42,18 +42,18 @@ The numbers in brackets are the checks won and lost and how likely such a gap is
 | Condition | Against `main` with `verifier-deep-v1` | Against `verifier-deep-v1` in the candidate's program |
 | --- | --- | --- |
 | Clearly fewer known preferences declined | **no**: 8 and 11 (+8, −5, 58 %) | **no**: 8 and 7 (+2, −3, 100 %) |
-| No loss on the 60 preferences without an answer | yes: 43 and 41 (+5, −7, 77 %) | yes: 43 and 46 (+6, −3) |
-| No loss on the 128 questions without an answer | **no: 63 and 41 (+2, −24, under 0.01 %)** | yes: 63 and 68 (+11, −6) |
-| No loss on the 352 checks | **no: 257 and 271 (+18, −32, 6 %)** | yes: 257 and 247 (+21, −11) |
-| No loss on the 40 questions about people without an answer | yes: 11 and 17 (+9, −3) | yes: 11 and 20 (+9, −0, 0.4 %) |
+| No loss on the 60 preferences without an answer | yes: 43 and 41 (+5, −7, 77 %) | yes: 43 and 46 (+6, −3, 51 %) |
+| No loss on the 128 questions without an answer | **no: 63 and 41 (+2, −24, under 0.01 %)** | yes: 63 and 68 (+11, −6, 33 %) |
+| No loss on the 352 checks | **no: 257 and 271 (+18, −32, 6 %)** | yes: 257 and 247 (+21, −11, 11 %) |
+| No loss on the 40 questions about people without an answer | yes: 11 and 17 (+9, −3, 15 %) | yes: 11 and 20 (+9, −0, 0.4 %) |
 
 - **It is not better at preferences, and worse altogether.** The aim was fewer declined preferences and fewer wrong answers together. What came out is a trade: fewer than a third of the declined known facts of `main` (6 and 21 of 208, +16, −1), for half as many
   wrong answers again.
-- **The loss comes from the reading rules more than from the model.** In the candidate's program `verifier-deep-v1` is as bad (68), and hardly better than no second reading (64). [Which rule does what](../v2.2-preferences.md#which-part-did-it), on the used-up sets 4 and 5.
+- **The loss comes from the reading rules more than from the model.** In the candidate's program `verifier-deep-v1` is as bad (68), and no better than no second reading (64). [Which rule does what](../v2.2-preferences.md#which-part-did-it), on the used-up sets 4 and 5.
 - **The new model does tell people apart better:** 11 of the 40 questions about people without an answer, from 20 with the older model and the same rules. In return 17 of 80 known ones are declined, from 10 (+3, −10, 9 %).
 - **Every row is weak at preferences without an answer:** 24 to 46 of 60 get one.
 - **No row shows disagreements well:** 5 to 9 of 30.
 - **How blind this was:** the set was sealed before the last training. Training texts that came close to it (0.6 or more in `overlap.py`, which prints counts only) had been taken out before. The candidate was final and reviewed before its run, and nobody who worked on it had read
-  the set. Every row ran once, on the same machine, one after the other. All answers were checked in time.
+  the set. Every row ran once, on the same machine, one after the other. No answer ran out of time. In every row the same 14 searches with keywords were not judged by a verifier, because they match a memory by their words.
 
 The reports without texts are in the project's shared folder, `blind-set-6/main-deep-v1`, `none`, `adapter`, `deep-v1` and `candidate`.
