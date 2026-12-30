@@ -10,7 +10,6 @@
 //! A worker pauses after each step for nine times as long as it took, so that others hardly notice.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::engine::Engine;
@@ -49,13 +48,16 @@ impl Moves {
 }
 
 /// A worker's step, if it is the agent's turn; returns when the next one is (`None`: the bank has one space).
-pub(super) fn turn(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<dyn Store>) -> Result<Option<Instant>, ApiError> {
+pub(super) fn turn(engine: &Engine, agent: &AgentId) -> Result<Option<Instant>, ApiError> {
+    if engine.pipeline.is_paused(agent) {
+        return Ok(None);
+    }
     let start = Instant::now();
     let next = engine.pipeline.moves().turns.get(agent).copied();
     if next.is_some_and(|at| at > start) {
         return Ok(next);
     }
-    let moved = step(engine, agent, id, store)?;
+    let moved = step(engine, agent)?;
     let mut moves = engine.pipeline.moves();
     if moved {
         return Ok(Some(moves.pause(agent, start.elapsed(), Instant::now())));
@@ -65,8 +67,8 @@ pub(super) fn turn(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<d
 }
 
 /// Copies or deletes one batch; `false`: the bank has one space.
-pub(super) fn step(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<dyn Store>) -> Result<bool, ApiError> {
-    let Some(spec) = engine.embedder().map(|e| e.space().clone()) else {
+pub(super) fn step(engine: &Engine, agent: &AgentId) -> Result<bool, ApiError> {
+    let (Some(spec), Some((record, store))) = (engine.embedder().map(|e| e.space().clone()), engine.stores.active(agent)?) else {
         return Ok(false);
     };
     let spaces = store.read()?.spaces()?;
@@ -93,7 +95,7 @@ pub(super) fn step(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<d
         pairs.push((aside, EmbeddingSpace { name, ..to.clone() }));
     }
     pairs.push((from, to));
-    let copied = engine.pipeline.moves().copied.get(id).cloned().unwrap_or_default();
+    let copied = engine.pipeline.moves().copied.get(&record.id).cloned().unwrap_or_default();
     let (last, _) = engine.lanes.submit(agent, store.clone(), Priority::Maintenance, move |txn| {
         for (from, to) in &pairs {
             let mut after = copied.get(&from.id).copied().unwrap_or(VecRid(0));
@@ -118,9 +120,9 @@ pub(super) fn step(engine: &Engine, agent: &AgentId, id: &StoreId, store: &Arc<d
     })?;
     let mut moves = engine.pipeline.moves();
     if let Some((space, last)) = last {
-        moves.copied.entry(id.clone()).or_default().insert(space, last);
+        moves.copied.entry(record.id).or_default().insert(space, last);
     } else {
-        moves.copied.remove(id);
+        moves.copied.remove(&record.id);
         drop(moves);
         engine.codes.forget(agent);
     }

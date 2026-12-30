@@ -431,7 +431,10 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 - Recall finds memories by their words only. Its JSON reply has `"degraded": ["vector_unavailable"]`. `status` doesn't show it.
 - **The first memory that is saved there, or learned from a conversation, ends this warning, but not the problem.** From then on, Recall searches by meaning only what was saved since going back. So don't take a missing warning as a sign that all is well.
 
-**What happens when you update again:** what the newer version had saved is searched by meaning again. What was saved in between on the older version is not: it is found by its words only, and there is no warning.
+**What happens when you update again:**
+
+- To `v2.2.0-alpha.6`: what the newer version had saved is searched by meaning again. What was saved in between on the older version is not: it is found by its words only, and there is no warning.
+- To a version after `v2.2.0-alpha.6`: the server repairs such a bank by itself, in the background, from the first call of its agent on. It copies the vectors of one side to the other, without encoding anything again. 10,000 memories take about 6 seconds, 125,000 took 78, and recalls and saves stay as fast meanwhile. **Afterwards the bank is searched by meaning on every version, so you can go back once more.** The disk needs about 2 KB of free space for each memory. `memory.db` stays that much larger, and new memories fill the space.
 
 **Which banks are affected** (this only reads, and needs `sqlite3` 3.37 or newer):
 
@@ -449,10 +452,10 @@ done
 
 - Only `f7c1a2df`: begun on `v2.2.0-alpha.5` or older. Fine on every version.
 - Only `19d08f15`: begun on `v2.2.0-alpha.6` or newer. Fine there, words only on older versions.
-- Both: memories were saved on both sides. No version searches all of them by meaning.
+- Both: memories were saved on both sides. `v2.2.0-alpha.6` and older don't search all of them by meaning. A newer version is moving them: ask again later, and only `f7c1a2df` is left.
 - No line: nothing has been encoded yet.
 
-**How to repair one:** export it and import it as a new agent, without `--vectors`, on the version that you want to stay on. All its memories are then encoded again, which took about 20 seconds for 2,500 memories on four processor cores.
+**How to repair one on `v2.2.0-alpha.6` or older**, or before you go back to `v2.2.0-alpha.5`: export it and import it as a new agent, without `--vectors`, on the version that you want to stay on. All its memories are then encoded again, which took about 20 seconds for 2,500 memories on four processor cores.
 
 1. Stop the agent, so that nothing is saved after the export. Wait until `agent-memoryd status --agent <agent_id>` shows `0 running` and the number of `ready jobs` no longer falls. One can stay: a background reflection that waits for a worker. Conversations that are still waiting when you export are not learned in the copy.
 2. Export and import:

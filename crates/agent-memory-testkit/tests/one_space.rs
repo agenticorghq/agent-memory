@@ -325,8 +325,19 @@ fn what_is_saved_after_the_bank_was_emptied_is_copied_too() {
 fn a_worker_moves_step_by_step_with_pauses() {
     let f = TwoCentres::new(&notes(0, 600), &notes(600, 602));
     let pool = PipelinePool::start(f.engine.clone(), 2, |a, e| panic!("round of {a} failed: {e}"));
-    let start = Instant::now();
+    let (agent, before) = ("agt".to_string(), f.engine.lanes().written(&"agt".to_string()));
+    f.engine.pause(Some(&agent));
     pool.first_touch("agt");
+    assert!(pool.idle(Duration::from_secs(10)));
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(
+        f.engine.lanes().written(&agent),
+        before + 1,
+        "only the leases: a paused agent waits"
+    );
+    f.engine.resume(Some(&agent));
+    let start = Instant::now();
+    pool.notify("agt");
     while f.spaces().len() > 1 {
         assert!(start.elapsed() < Duration::from_secs(60), "not finished: {:?}", f.spaces());
         std::thread::sleep(Duration::from_millis(5));

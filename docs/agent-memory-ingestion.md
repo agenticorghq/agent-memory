@@ -168,6 +168,8 @@ finds at `received` is exact ([evaluation §2](agent-memory-evaluation.md#2-harn
 Pipeline workers serve agents round-robin, so one busy agent cannot starve the others. An agent's jobs are
 claimed by priority (`100 + 800 · S`, `admin` and `person` sources +100). `consolidate` jobs all have 100 and
 run in the order they were queued, so newer memories never keep an older one from being compared.
+A bank that programs with different code centres wrote to gets one embedding space again in small steps, with a
+pause after each that is nine times as long, one bank at a time ([storage §10.3](agent-memory-storage.md#103-search-at-1m-memories-frequent-terms-and-binary-codes-s-3)).
 
 While a memory still has an encoding, appraisal or linking job, a round takes only one `consolidate` job.
 Measured with a stand-in that costs 100 ms per comparison, not with the real models (SQLite, release build,

@@ -133,7 +133,11 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
 /// The applying lane operation is sliced (storage §7.3): while foreground writes wait, it commits
 /// in 5 ms slices.
 pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
-    Ok(round(engine, agent, if drain { Round::Drain } else { Round::Inline })?.0)
+    if !drain {
+        return round(engine, agent, Round::Inline);
+    }
+    let ran = round(engine, agent, Round::Drain)?;
+    Ok(ran + u64::from(spaces::step(engine, agent)?))
 }
 
 enum Round {
@@ -142,17 +146,17 @@ enum Round {
     Worker,
 }
 
-/// What a round did, and when the agent needs another one even if nobody asks for it.
-pub(crate) type Did = (u64, Option<Instant>);
-
-/// Inline engine calls and explicit drain barriers must never pay for passive I/O.
-pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<Did, ApiError> {
-    round(engine, agent, Round::Worker)
+/// Inline engine calls and explicit drain barriers must never pay for passive I/O. Also returns when the agent needs
+/// another round, whether or not anybody asks for it.
+pub(crate) fn worker_round(engine: &Engine, agent: &AgentId) -> Result<(u64, Option<Instant>), ApiError> {
+    let ran = round(engine, agent, Round::Worker)?;
+    // Last, so that a fault in it holds up no job.
+    Ok((ran, spaces::turn(engine, agent)?))
 }
 
-fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<Did, ApiError> {
-    let Some((rec, store)) = engine.stores.active(agent)? else {
-        return Ok((0, None));
+fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<u64, ApiError> {
+    let Some((_, store)) = engine.stores.active(agent)? else {
+        return Ok(0);
     };
     if matches!(mode, Round::Worker) {
         store.background_checkpoint();
@@ -171,16 +175,11 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<Did, ApiError>
         0
     };
     if !matches!(mode, Round::Drain) && engine.pipeline.is_paused(agent) {
-        return Ok((indexed, None));
+        return Ok(indexed);
     }
     let now = engine.now();
     // Forgetting a person runs one step per round, apart from the stages (P1b B7).
     let forgot = crate::forget_person::run_round(engine, agent)?;
-    let (moved, next) = match mode {
-        Round::Inline => (0, None),
-        Round::Drain => (u64::from(spaces::step(engine, agent, &rec.id, &store)?), None),
-        Round::Worker => (0, spaces::turn(engine, agent, &rec.id, &store)?),
-    };
     let kinds = claimable(engine);
     let leases = if store.read()?.has_claimable_jobs(&kinds, now)? {
         engine
@@ -197,9 +196,9 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<Did, ApiError>
         Vec::new()
     };
     if leases.is_empty() {
-        return Ok((forgot + moved + indexed, next));
+        return Ok(forgot + indexed);
     }
-    let claimed = leases.len() as u64 + forgot + moved + indexed;
+    let claimed = leases.len() as u64 + forgot + indexed;
     let plans = encode::plan(engine, store.as_ref(), &leases)?;
     let cons_plans = consolidate::plan(engine, store.as_ref(), &leases)?;
     let ctx = StageCtx {
@@ -243,7 +242,7 @@ fn round(engine: &Engine, agent: &AgentId, mode: Round) -> Result<Did, ApiError>
     let (conflicts, supersessions) = *curated.lock().unwrap_or_else(|e| e.into_inner());
     engine.telemetry().record_curation(agent.as_str(), conflicts, supersessions);
     applied?;
-    Ok((claimed, next))
+    Ok(claimed)
 }
 
 /// Records a job's outcome: a failure rolls the job's writes back first.
