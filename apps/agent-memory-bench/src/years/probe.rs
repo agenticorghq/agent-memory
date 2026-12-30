@@ -71,17 +71,17 @@ fn group(f: &Fact, day: Day) -> Option<&'static str> {
     })
 }
 
-struct Question<'a> {
-    id: &'a str,
-    group: &'static str,
-    text: &'a str,
+pub struct Question<'a> {
+    pub id: &'a str,
+    pub group: &'static str,
+    pub text: &'a str,
     /// `None`: nobody ever told it.
-    fact: Option<&'a Fact>,
+    pub fact: Option<&'a Fact>,
     /// The day it is about.
-    of: Day,
+    pub of: Day,
 }
 
-fn questions(world: &World, day: Day) -> Vec<Question<'_>> {
+pub fn questions(world: &World, day: Day) -> Vec<Question<'_>> {
     let mut all: Vec<Question> = Vec::new();
     for f in &world.facts {
         let ask = |group, of| Question {

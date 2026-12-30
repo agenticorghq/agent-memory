@@ -7,6 +7,7 @@
 //!
 //! `docs/plans/years-of-use.md` says what the numbers mean and holds those of `main`.
 
+mod asked;
 mod judge;
 pub mod live;
 mod probe;
@@ -23,6 +24,7 @@ use std::time::Instant;
 use agent_memory_core::ports::{MemoryCurator, VirtualClock};
 use serde_json::{json, Value};
 
+pub use asked::list as questions;
 pub use probe::run as probe;
 
 use live::Models;
