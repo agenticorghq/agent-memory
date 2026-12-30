@@ -225,7 +225,12 @@ pub(super) fn run(
         Ok(alone) if alone.none_answers() => {
             let choice = match judge(true) {
                 Ok(placed) if placed.decision.abstain_reason().is_none() => placed,
-                Ok(_) => alone,
+                Ok(_) => {
+                    if matches!(alone.decision, Decision::Context(_)) {
+                        proof.review.result = ReviewResult::Context;
+                    }
+                    alone
+                }
                 Err(why) => {
                     degraded.push(why.replace("verifier", "second_stage"));
                     alone
