@@ -1,0 +1,3 @@
+# Synthetic redaction unit-test fixtures in crates/agent-memory-core/src/redact/tests.rs:35 (commits 358afa4c and e19455b1)
+358afa4c6ba252a008c0cec8249992b72abdfd14c2501a6c835f7c01a17b0a81:crates/agent-memory-core/src/redact/tests.rs:agent-memory-key-file:35
+e19455b1ff6db63db4f205f222ef9dd644242f972b8c74d714e15251f802e366:crates/agent-memory-core/src/redact/tests.rs:agent-memory-key-file:35
