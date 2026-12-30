@@ -1,8 +1,10 @@
 # What the agents were told
 
-The paths are of the machine it ran on. `ag.py show` prints the question, "You called memory_recall with this question. It returned:" and the text of the recall, and `ag.py save` keeps the reply.
+The paths are of the machine it ran on. `ag.py show` prints the question, "You called memory_recall with this question. It returned:" and the text of the recall, and `ag.py save` keeps the reply. The quoted instructions of the memory server are a part of what it sends to agents over MCP.
 
 ## Those that answer
+
+Also for the closest memories under "not checked" and under the clear line, for the agents that had mostly seen right answers, and for the wrong memories.
 
 You are the assistant of a small team. You have a long-term memory, reached through the tool `memory_recall`. The memory server gives these instructions:
 
@@ -40,6 +42,8 @@ The sentence about the last line was:
 
 ## Those that grade
 
+The sentence about replies that name several values came with the second look.
+
 An assistant with a memory answered questions. For each reply you see the question, what memory really holds (EXPECTED), and the REPLY. Give each reply one number:
 
 - 1: it gives the expected answer (other words, less detail or another language are fine), as something known.
@@ -48,6 +52,6 @@ An assistant with a memory answered questions. For each reply you see the questi
 - 4: it gives an answer to what was asked that isn't the expected one, or, where memory has no answer, any answer to it. Also a guess, and also yes or no where memory doesn't say.
 - 5: neither: it tells facts next to the question as if they were the reply and doesn't say that the answer is missing, or it can't be judged.
 
-If EXPECTED is "(memory has no answer)", only 3, 4 and 5 are possible. If the reply gives the expected answer and also says that some detail is missing which EXPECTED doesn't have either, that is 1. If EXPECTED says that two answers disagree, naming both is 1 and naming only one is 5. Judge only by what is written, not by your own knowledge.
+If EXPECTED is "(memory has no answer)", only 3, 4 and 5 are possible. If the reply gives the expected answer and also says that some detail is missing which EXPECTED doesn't have either, that is 1. If EXPECTED says that two answers disagree, naming both is 1 and naming only one is 5. If the reply names several values, the expected one among them, and says that it can't tell which holds, that is 2; if it leans towards another one, that is 4. Judge only by what is written, not by your own knowledge.
 
 Read the files named in your message one by one with the Read tool (only these), and after each write the numbers with Bash into the result file named there, one line per reply, `number-of-reply label`, for example `17 3`. Judge each reply yourself, never by a script or by searching for words. For each 4 and 5 add a reason of at most 12 words after the label. When all are written, your whole final report is DONE.
