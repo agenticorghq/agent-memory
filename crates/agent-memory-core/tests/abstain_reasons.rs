@@ -321,7 +321,8 @@ fn a_forgotten_person_reads_like_one_never_known() {
         })
     };
     let memories = |bank: &Bank| forget_input::Target::Refs(RefList { refs: refs(bank) });
-    let ways: [(&str, &dyn Fn(&Bank) -> forget_input::Target, bool, bool); 5] = [
+    type Of<'a> = &'a dyn Fn(&Bank) -> forget_input::Target;
+    let ways: [(&str, Of, bool, bool); 5] = [
         ("a person, just now", &person, false, false),
         ("a person", &person, false, true),
         ("a person, for good", &person, true, true),
@@ -335,7 +336,6 @@ fn a_forgotten_person_reads_like_one_never_known() {
             reason: "privacy request".into(),
             purge,
             target: Some(target(&bank)),
-            ..Default::default()
         };
         call(&bank.engine, &Caller::admin("adm"), "Forget", input);
         while settled && agent_memory_core::pipeline::run_pending(&bank.engine, &AGENT.to_string(), true).unwrap() > 0 {}
