@@ -19,6 +19,7 @@ pub mod jobs;
 pub mod link;
 pub(crate) mod listen;
 pub(crate) mod neighbors;
+mod partial;
 pub mod rem;
 pub mod replay;
 
