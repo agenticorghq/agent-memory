@@ -266,6 +266,10 @@ def documents(path: Path, count: int, rng: random.Random):
     out, (around, lists) = [], frames()
     cases = [json.loads(line) for line in path.read_text().splitlines()]
     for case in rng.sample(cases, min(count, len(cases))):
+        lang = "en"
+        if "en" in case:  # Translated: the question often in another language than the document.
+            lang = rng.choice(list(case))
+            case = case[rng.choice(list(case))] | {"q": case[lang]["q"]}
         rows = [(case["yes"], SUPPORTS)] if "yes" in case else []
         rows += [(case["cut"], ABSENT)] if "cut" in case else []
         pools = [pool for pool in (case.get("near"), case["close"], case["any"]) if pool]
@@ -279,7 +283,7 @@ def documents(path: Path, count: int, rng: random.Random):
             more = rng.choice(rng.choice(pools))
             if len(case["yes"] + more) < 420:
                 rows[0] = (" ".join(rng.sample([case["yes"], more], 2)), SUPPORTS)
-        q = framed(case["q"], rng.choice(around["en"]), lists, rng) if rng.random() < 0.1 else case["q"]
+        q = framed(case["q"], rng.choice(around[lang]), lists, rng) if rng.random() < 0.1 else case["q"]
         q = q[: -1 if q[-1] == "?" and rng.random() < 0.1 else None]
         for text, label in rows:
             out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
@@ -668,7 +672,7 @@ def main():
     ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
     ap.add_argument("--judged", type=Path, help="notes and questions with the verdicts of a larger model")
     ap.add_argument("--without", type=Path, help="a list of lines (`file:line`) that say the same as a sealed set")
-    ap.add_argument("--documents", type=Path, help="long questions about documents, from `documents.py`")
+    ap.add_argument("--documents", type=Path, nargs="+", default=[], help="long questions about documents, from `documents.py`")
     ap.add_argument("--long", type=int, default=30000, help="how many of these questions to use")
     ap.add_argument("--times", type=int, default=6, help="times each of these is used")
     ap.add_argument("--share", type=float, default=1, help="how much to take of the memories, statements and people")
@@ -706,7 +710,7 @@ def main():
         return out
 
     print("before:")
-    report = {"args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "before": evaluate()}
+    report = {"args": {k: str(v) if isinstance(v, (Path, list)) else v for k, v in vars(args).items()}, "before": evaluate()}
     items = [i for l in langs for i in task.read_items(task.HERE / f"{l}.txt")]
     public = {l: open_data.questions(l) for l in langs}
     share = args.questions // len(langs)
@@ -737,7 +741,7 @@ def main():
         if k in parts:
             parts[k] = rng.sample(parts[k], round(len(parts[k]) * args.share))
     if args.documents:
-        parts["documents"] = documents(args.documents, args.long, rng)
+        parts["documents"] = [r for path in args.documents for r in documents(path, args.long, rng)]
     if args.judged:
         parts["judged"] = judged(args.judged, args.times, rng)
         likely = sum(r[2] >= CHANCE + 500 for r in parts["judged"])
