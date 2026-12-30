@@ -1,11 +1,12 @@
 """Questions that were asked before, as a replay of the persona benchmark.
 
-    asked_before.py same|unknown|reply|unmarked answerability/ways-dev.txt > set.json   # every search of a file of banks, asked before
+    asked_before.py same|unknown|goes-on|reply|unmarked answerability/ways-dev.txt > set.json   # every search of a file of banks, asked before
     asked_before.py messages answerability/asked-before.txt first|second|talks > set.json   # conversations, in five languages
     asked_before.py count report.json                                                  # what a run made of a set
 
-`same`: word for word and without a reply. `unknown`: the reply says that the assistant doesn't know. `reply`: only the reply has
-the answer. `unmarked`: without a question mark, with "tell me" or "please look up", and half of them with such a reply.
+`same`: word for word and without a reply. `unknown`: the reply says that the assistant doesn't know. `goes-on`: the same, and then
+the user talks about something else. `reply`: only the reply has the answer. `unmarked`: without a question mark, with "tell me" or
+"please look up", and half of them with a reply as in `unknown`.
 How to run a set: README.md. The number of banks goes to stderr.
 """
 import collections, json, sys
@@ -16,6 +17,8 @@ START = datetime(2027, 3, 1, tzinfo=timezone.utc)
 UNKNOWN = ["I don't know that, sorry.", "I couldn't find anything about it in memory.", "You haven't told me yet.", "No idea, maybe ask someone who was there."]
 MARKED = ["%s", "Do you know this? %s", "%s Thanks!"]
 UNMARKED = ["%s", "tell me %s", "please look up %s"]
+GOES_ON = ["Ok, thanks.", "No problem, I'll ask around.", "What's on my calendar tomorrow?", "Can you translate this letter into Dutch?",
+           "Then let's look at the budget.", "Fine. Please fix the failing test in the parser.", "Never mind.", "I'm going to bed, good night."]
 NOTES = ["The user works from home on Wednesdays.", "Hanneke is the user's sister and lives in Delft.", "The compost is collected every second Friday.",
          "The team writes its minutes in the shared folder.", "The user prefers short answers.", "The lease of the workshop runs until June.",
          "Rafiq repairs the coffee machine.", "The dentist moved to the second floor."]
@@ -32,9 +35,6 @@ class Bank:
 
     def remember(self, i, text):
         self.step(i % 15, i, f"work-{i % 15}", f"m{i}", "Remember", {"text": text, "kind": "fact"})
-
-    def exchange(self, i, said, reply):
-        self.talk(i, [("user", said)] + ([("assistant", reply)] if reply else []))
 
     def talk(self, i, turns):
         messages = [{"role": role, "text": text} for role, text in turns]
@@ -61,7 +61,7 @@ def banks(path):
 
 def again(how, path):
     for texts, searches in banks(path):
-        searches = [s for s in searches if how in ("same", "unmarked") or (s[1] is None) == (how == "unknown")]
+        searches = [s for s in searches if how in ("same", "unmarked") or (s[1] is None) == (how in ("unknown", "goes-on"))]
         told = {r for _, r in searches} if how == "reply" else set()
         bank = Bank()
         for i, text in enumerate(texts):
@@ -75,8 +75,9 @@ def again(how, path):
                 said = UNMARKED[i % 3] % (query[0].lower() + query[1:].rstrip("?"))
             else:
                 said = f"Can you look up {query}?" if words else MARKED[i % 3] % query
-            unknown = how == "unknown" or (how == "unmarked" and i % 2)
-            bank.exchange(i, said, UNKNOWN[i % 4] if unknown else texts[r] if how == "reply" else None)
+            unknown = how in ("unknown", "goes-on") or (how == "unmarked" and i % 2)
+            turns = [("user", said), ("assistant", UNKNOWN[i % 4] if unknown else texts[r] if how == "reply" else None)]
+            bank.talk(i, [t for t in turns if t[1]] + ([("user", GOES_ON[i % 8])] if how == "goes-on" else []))
         for i, (query, r) in enumerate(searches):
             category = ("known " if r is not None else "absent ") + ("questions" if query.endswith("?") else "keywords")
             in_reply = how == "reply"
@@ -105,7 +106,7 @@ def messages(path, part):
             for i, text in enumerate(NOTES):
                 bank.remember(i, text)
             for i, (_, said, reply, _, _) in enumerate(part):
-                bank.exchange(i, said, reply)
+                bank.talk(i, [t for t in (("user", said), ("assistant", reply)) if t[1]])
             for i, (kind, _, _, query, text) in enumerate(part):
                 bank.ask(i, query, {"absent": "absent", "reply": "known by a reply", "tell": "known by a message"}[kind], kind != "absent", text=text or None)
             yield bank.replay()

@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use super::wording::{format_exchange, format_snippet};
 use super::{ask, Snippet};
 use crate::ports::{QueryIntent, Verifier};
 use crate::read::recall::episodes::{may_repeat, Speakers};
@@ -26,14 +27,18 @@ const NOT_KNOWN: &str = "What does the assistant not know?";
 /// replies with an answer, 64 of them with some doubt or a "no", it takes 2 for nothing.
 const NOTHING_SAID: f32 = 0.022;
 
+/// The question alone gets much `support`, and what the user wrote next tells nothing if both together get this much less. "It's
+/// 14B, I found the letter" adds to it, and "What's on my calendar tomorrow?" takes away.
+const SAID_NEXT: f32 = 0.05;
+
 /// What of a stored message can answer the query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Reads<'a> {
     /// Its own words.
     Message,
-    /// It asks what the query asks, and this was the reply.
-    Reply(&'a str),
-    /// It asks what the query asks, and nobody replied, or only that they don't know. Nobody said more after that.
+    /// It asks what the query asks, and this is what was said then: the reply, or if that says nothing, what the user wrote next.
+    With(&'a str),
+    /// It asks what the query asks, and nobody said anything then, or only that they don't know.
     Nothing,
 }
 
@@ -101,13 +106,13 @@ pub(super) fn reads<'a>(
         .zip(asks)
         .map(|(m, asks)| match &m.reply {
             _ if !asks => Reads::Message,
-            Some(reply) => Reads::Reply(reply),
+            Some(reply) => Reads::With(reply),
             None => Reads::Nothing,
         })
         .collect();
     let mut replies: Vec<(&mut Reads, &str)> = Vec::new();
     for reads in &mut reads {
-        if let Reads::Reply(reply) = *reads {
+        if let Reads::With(reply) = *reads {
             replies.push((reads, reply));
         }
     }
@@ -121,10 +126,22 @@ pub(super) fn reads<'a>(
             *reads = Reads::Nothing;
         }
     }
+    // The user may have told the answer then. Recall returns the same start of it with the message.
+    let mut later: Vec<(&mut Reads, [String; 2])> = Vec::new();
     for (reads, m) in reads.iter_mut().zip(messages) {
-        // The user may have told the answer then. Recall returns the start of it with the message.
-        if *reads == Reads::Nothing && m.framing.iter().any(|f| f.label == "next") {
-            *reads = Reads::Message;
+        if let (Reads::Nothing, Some(next)) = (*reads, m.framing.iter().find(|f| f.label == "next")) {
+            *reads = Reads::With(&next.text);
+            later.push((reads, [format_snippet(m), format_exchange(m, &next.text)]));
+        }
+    }
+    let pairs: Vec<(&str, &str)> = later
+        .iter()
+        .flat_map(|(_, texts)| texts.iter().map(|t| (query, t.as_str())))
+        .collect();
+    let scores = judge(&pairs)?;
+    for ((reads, _), [alone, with_next]) in later.into_iter().zip(scores.as_chunks::<2>().0) {
+        if with_next.support < alone.support - SAID_NEXT {
+            *reads = Reads::Nothing;
         }
     }
     Ok(reads)

@@ -126,7 +126,9 @@ tell;The attic key is lost.;Oh no.;attic key;lost
 = talks
 # `kind | search | text that has to come back | turns`, each in a memory of its own. Written by the reviewer of the change. A turn starts with `u:` for the user or `a:` for the assistant.
 # The message tells it: `note` like search words, `short` in a short sentence, `wish` as a request, `tag` with "right?", `yes` with a yes-or-no question, `both` after its own question, `long` after a long question.
-# Another turn tells it: `next` later in the talk, `asked` by the user, after the assistant asked. Nobody tells it: `absent put off`, the assistant only says that it will look; `absent asked`, other questions.
+# `choice` answers "A or B?". `same words`: a note that has just the words of the search.
+# Another turn tells it: `next` later in the talk, `asked` by the user, after the assistant asked, `doubt` a reply with some doubt or a "no", `several` one of several replies.
+# Nobody tells it: `absent put off`, the assistant only says that it will look; `absent not known`, says that it doesn't know; `absent next`, the user talks about something else then; `absent asked`, other questions; `absent same words`, search words again.
 note | What's my locker number? | 218 | u: locker number 218 | a: Noted.
 note | What's my locker number? | 218 | u: My locker: 218 | a: Noted.
 note | What is the wifi password? | hunter22 | u: wifi password hunter22 | a: Got it.
@@ -272,3 +274,192 @@ absent asked | When does the office in Porto close? |  | u: when does the Porto 
 absent asked | What is Dimitra's flat number? |  | u: Dimitra flat number
 absent asked | Who fixed the roof last year? |  | u: who fixed the roof last year
 absent asked | Where is the spare key? |  | u: find out where the spare key is
+doubt | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I'm not sure, but I think at six.
+doubt | When does the office in Porto close? | six | u: When does the office in Porto close? | a: I don't know exactly, around six.
+doubt | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: Not certain. It was probably Osric & Sons.
+doubt | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: I couldn't find it in memory, but the invoice says 14B.
+doubt | Where is the spare key? | planter | u: Where is the spare key? | a: I can't check, but you once said under the planter.
+doubt | How much is the garage rent? | 80 | u: How much is the garage rent? | a: No contract is saved. Your bank statement shows 80 euros a month.
+doubt | ¿Dónde está el botiquín? | baño | u: ¿Dónde está el botiquín? | a: No estoy seguro, creo que en el baño.
+doubt | Wie heißt der Hausmeister? | Kruse | u: Wie heißt der Hausmeister? | a: Ich bin nicht sicher, vermutlich Kruse.
+doubt | Which train goes to Ghent? | 7:15 | u: Which train goes to Ghent? | a: The 7:15, but I don't know the platform.
+doubt | Who is on call this week? | Ines | u: Who is on call this week? | a: Ines. I don't know who takes over next week.
+doubt | Is there any milk left? | none | u: Is there any milk left? | a: No, there is none.
+doubt | Did the landlord answer? | hasn't | u: Did the landlord answer? | a: No, he hasn't answered yet.
+doubt | Has the invoice been paid? | Not yet | u: Has the invoice been paid? | a: Not yet.
+doubt | Who has a key to the attic? | Nobody | u: Who has a key to the attic? | a: Nobody.
+doubt | Which allergies does Imke have? | None | u: Which allergies does Imke have? | a: None.
+doubt | When is the next strike planned? | No strike | u: When is the next strike planned? | a: No strike is planned.
+doubt | Does Ana know about the party? | know | u: Does Ana know about the party? | a: No, she doesn't know about it.
+doubt | Why did the build fail? | missing | u: Why did the build fail? | a: The config file was missing, the parser couldn't find it.
+doubt | What is wrong with the printer? | detected | u: What is wrong with the printer? | a: It isn't detected by the laptop.
+doubt | What did the audit find? | nothing | u: What did the audit find? | a: It found nothing unusual.
+doubt | ¿Tiene hermanos Unai? | hijo | u: ¿Tiene hermanos Unai? | a: No, es hijo único.
+doubt | Kommt Mattis morgen? | nicht | u: Kommt Mattis morgen? | a: Nein, er kommt nicht.
+doubt | Can the old laptop run the new editor? | can't | u: Can the old laptop run the new editor? | a: No, it can't.
+doubt | What did you not find in the archive? | 2019 | u: What did you not find in the archive? | a: The folder for 2019.
+doubt | What information is missing in the form? | tax | u: What information is missing in the form? | a: The tax number is missing.
+doubt | What don't we know about the leak? | source | u: What don't we know about the leak? | a: We don't know its source.
+doubt | When is the boiler service? | 9 May | u: When is the boiler service? | a: Probably 9 May, the letter isn't very clear.
+doubt | Who keeps the club's cash box? | Solveig | u: Who keeps the club's cash box? | a: Solveig, as far as I know.
+doubt | Which paint did we use in the hall? | 7032 | u: Which paint did we use in the hall? | a: RAL 7032. I have no note about the brand.
+doubt | What did the plumber charge? | 140 | u: What did the plumber charge? | a: 140 euros, the receipt itself isn't stored.
+doubt | Where did Tomasz park? | Canal | u: Where did Tomasz park? | a: On Canal Street. He didn't say which side.
+doubt | How long is the warranty? | two years | u: How long is the warranty? | a: I don't have the document, but you wrote two years.
+doubt | Who won the raffle? | Bruna | u: Who won the raffle? | a: Bruna won, nobody knows how many tickets she had.
+doubt | Which hotel do we use in Lyon? | Carlton | u: Which hotel do we use in Lyon? | a: The Carlton, unless I'm mistaken.
+doubt | What time does Edda finish school? | 13:10 | u: What time does Edda finish school? | a: At 13:10, except Fridays. I don't know about Fridays.
+doubt | ¿Quién lleva la contabilidad? | Maite | u: ¿Quién lleva la contabilidad? | a: Maite, aunque no sé desde cuándo.
+doubt | Quem cuida do jardim? | Benedita | u: Quem cuida do jardim? | a: Acho que é a Benedita, não tenho certeza.
+doubt | Wo ist der Zählerschlüssel? | Keller | u: Wo ist der Zählerschlüssel? | a: Wahrscheinlich im Keller, genau weiß ich es nicht.
+doubt | Did the parcel arrive? | not arrived | u: Did the parcel arrive? | a: No, it has not arrived.
+doubt | Is Solveig coming to the dinner? | can't | u: Is Solveig coming to the dinner? | a: No, she can't make it.
+doubt | Does the shed have a light? | no light | u: Does the shed have a light? | a: There is no light in the shed.
+doubt | Who has not paid yet? | Tomasz | u: Who has not paid yet? | a: Tomasz hasn't.
+doubt | When does the bakery on Elm Road open? | six | u: When does the bakery on Elm Road open? | a: Half past six I believe, though I can't find where you wrote it.
+doubt | Who has the spare projector? | Wiebke | u: Who has the spare projector? | a: Last time it was with Wiebke. I'm not certain it still is.
+doubt | What's the name of Jorrit's boat? | Meeuw | u: What's the name of Jorrit's boat? | a: Meeuw. No idea what it means.
+doubt | How many chairs are in the hall? | sixty | u: How many chairs are in the hall? | a: About sixty. Nobody has counted them this year.
+doubt | Which bank does the club use? | Triodos | u: Which bank does the club use? | a: Triodos, but I can't see the account number.
+doubt | Is the lift working again? | hasn't come | u: Is the lift working again? | a: No, the part hasn't come.
+doubt | Did Henrike pass the exam? | didn't | u: Did Henrike pass the exam? | a: She didn't.
+doubt | Who can open the archive? | Baptiste | u: Who can open the archive? | a: Only Baptiste. I couldn't say who has the second key.
+doubt | What did the vet say about the cat? | nothing is wrong | u: What did the vet say about the cat? | a: That nothing is wrong with her.
+doubt | Where do we store the tents? | loft | u: Where do we store the tents? | a: In the loft, unless somebody moved them.
+doubt | Does the caravan have a heater? | doesn't | u: Does the caravan have a heater? | a: It doesn't.
+doubt | What's still missing for the visa? | bank statement | u: What's still missing for the visa? | a: The bank statement.
+doubt | ¿Cuándo vuelve Nerea? | jueves | u: ¿Cuándo vuelve Nerea? | a: Creo que el jueves, pero no lo tengo apuntado.
+doubt | ¿Tiene garaje el piso nuevo? | no tiene | u: ¿Tiene garaje el piso nuevo? | a: No, no tiene.
+doubt | Onde fica a chave do sótão? | Na gaveta | u: Onde fica a chave do sótão? | a: Na gaveta da cozinha, mas não sei em qual.
+doubt | O Davi já pagou? | Ainda não | u: O Davi já pagou? | a: Ainda não.
+doubt | Wann kommt der Schornsteinfeger? | 3. Februar | u: Wann kommt der Schornsteinfeger? | a: Am 3. Februar, die Uhrzeit weiß ich nicht.
+doubt | Hat Lene Geschwister? | keine | u: Hat Lene Geschwister? | a: Nein, keine.
+doubt | Quel est le prénom du gardien ? | Marcel | u: Quel est le prénom du gardien ? | a: Marcel, si je me souviens bien.
+doubt | Est-ce que le magasin livre le samedi ? | en semaine | u: Est-ce que le magasin livre le samedi ? | a: Non, seulement en semaine.
+doubt | What's the limit on the company card? | 800 | u: What's the limit on the company card? | a: I have two numbers and don't know which is newer: 500 and 800.
+doubt | What does Oona think of the draft? | like the ending | u: What does Oona think of the draft? | a: She doesn't like the ending.
+choice | Is the meeting on Monday or Tuesday? | Tuesday | u: the meeting is on Tuesday
+choice | Is the meeting on Monday or Tuesday? | Tuesday | u: meeting on Tuesday
+choice | Is the meeting on Monday or Tuesday? | Tuesday | u: Tuesday!
+choice | Is the logo blue or green? | green | u: logo green
+choice | Is the logo blue or green? | green | u: The logo is green
+choice | Is the logo blue or green? | green | u: Green logo please
+choice | Does Ravi take the bus or the train to work? | train | u: Ravi takes the train
+choice | Does Ravi take the bus or the train to work? | train | u: Ravi: train
+choice | Is the server in Oslo or in Turin? | Turin | u: server in Turin
+choice | Is the server in Oslo or in Turin? | Turin | u: The server is in Turin
+choice | Do we use tabs or spaces? | spaces | u: we use spaces
+choice | Do we use tabs or spaces? | spaces | u: spaces
+choice | ¿La reunión es el lunes o el martes? | martes | u: La reunión es el martes
+choice | ¿La reunión es el lunes o el martes? | martes | u: reunión martes
+choice | Ist das Tor offen oder zu? | zu | u: Das Tor ist zu
+choice | Is the rent 80 or 90 euros? | 90 | u: rent 90 euros
+choice | Should the sign be in English or in French? | French | u: sign in French
+choice | Should the sign be in English or in French? | French | u: French please
+choice | Do we ship by air or by sea? | sea | u: ship by sea
+choice | Do we ship by air or by sea? | sea | u: by sea
+choice | Is Edda left-handed or right-handed? | left | u: Edda is left-handed
+choice | Is Edda left-handed or right-handed? | left | u: Edda: left-handed
+choice | Is the final on Saturday or Sunday? | Sunday | u: final Sunday
+choice | Is the final on Saturday or Sunday? | Sunday | u: The final is on Sunday
+choice | Did we choose oak or beech for the table? | beech | u: table in beech
+choice | Did we choose oak or beech for the table? | beech | u: We chose beech
+choice | ¿Pintamos la puerta de rojo o de azul? | azul | u: puerta azul
+choice | O jantar é na sexta ou no sábado? | sábado | u: jantar sábado
+choice | Fahren wir mit dem Bus oder mit dem Zug? | Zug | u: mit dem Zug
+choice | Is the password for the router or for the printer? | printer | u: password for the printer
+choice | What is the server port, 8080 or 8443? | 8443 | u: server port 8443
+several | When does the office in Porto close? | six | u: When does the office in Porto close? | a: It closes at six. | a: Is there anything else I can do?
+several | Who fixed the roof last year? | Osric | u: Who fixed the roof last year? | a: That was Osric & Sons. | a: I could not find the invoice, though.
+several | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: 14B. | a: Let me know if you need the street too.
+several | When is the boiler service? | 9 May | u: When is the boiler service? | a: On 9 May, in the morning. | a: Shall I put it in the calendar?
+several | Who keeps the club's cash box? | Solveig | u: Who keeps the club's cash box? | a: Solveig keeps it. | a: I don't know the code, though.
+several | How long is the warranty? | two years | u: How long is the warranty? | a: Two years, until 2028. | a: What else can I look up?
+several | Where did Tomasz park? | Canal | u: Where did Tomasz park? | a: On Canal Street. | a: I couldn't reach him to ask which side.
+same words | Is the pool heated? | heated | u: heated pool
+same words | Kofi nut allergy | allergy | u: Kofi nut allergy
+same words | heated pool | heated | u: heated pool
+same words | gym on Fridays | gym | u: gym on Fridays
+absent same words | boiler service date |  | u: boiler service date
+absent same words | raffle winner |  | u: raffle winner
+absent same words | Lyon hotel name |  | u: Lyon hotel name
+absent same words | router password |  | u: Router password
+absent same words | Edda school hours |  | u: Edda school hours | a: Nothing found.
+absent not known | When is the boiler service? |  | u: When is the boiler service? | a: I'm afraid I don't have a date for that.
+absent not known | Who keeps the club's cash box? |  | u: Who keeps the club's cash box? | a: I really couldn't say.
+absent not known | Which paint did we use in the hall? |  | u: Which paint did we use in the hall? | a: That's not in my memory. Do you still have the tin?
+absent not known | What did the plumber charge? |  | u: What did the plumber charge? | a: I can't see any invoice from a plumber.
+absent not known | Where did Tomasz park? |  | u: Where did Tomasz park? | a: He hasn't told me.
+absent not known | How long is the warranty? |  | u: How long is the warranty? | a: Unknown, sorry.
+absent not known | Who won the raffle? |  | u: Who won the raffle? | a: I have no information on that.
+absent not known | Which hotel do we use in Lyon? |  | u: Which hotel do we use in Lyon? | a: Not sure. I haven't got anything about Lyon.
+absent not known | What time does Edda finish school? |  | u: What time does Edda finish school? | a: You never mentioned it, so I can't tell.
+absent not known | ¿Quién lleva la contabilidad? |  | u: ¿Quién lleva la contabilidad? | a: No lo sé, no aparece en mis notas.
+absent not known | Quem cuida do jardim? |  | u: Quem cuida do jardim? | a: Não encontrei nada sobre isso.
+absent not known | Wo ist der Zählerschlüssel? |  | u: Wo ist der Zählerschlüssel? | a: Das weiß ich leider nicht.
+absent not known | Did the parcel arrive? |  | u: Did the parcel arrive? | a: I don't know, I can't track it.
+absent not known | Is Solveig coming to the dinner? |  | u: Is Solveig coming to the dinner? | a: She hasn't said anything about it to me.
+absent not known | Does the shed have a light? |  | u: Does the shed have a light? | a: No idea.
+absent not known | Who has not paid yet? |  | u: Who has not paid yet? | a: I don't have access to the payments.
+absent not known | When does the bakery on Elm Road open? |  | u: When does the bakery on Elm Road open? | a: I haven't been told.
+absent not known | Who has the spare projector? |  | u: Who has the spare projector? | a: Hmm, that one escapes me.
+absent not known | What's the name of Jorrit's boat? |  | u: What's the name of Jorrit's boat? | a: You mentioned a boat, but never its name.
+absent not known | How many chairs are in the hall? |  | u: How many chairs are in the hall? | a: I'd only be guessing.
+absent not known | Which bank does the club use? |  | u: Which bank does the club use? | a: There is no record of a bank. Shall I ask the treasurer?
+absent not known | Is the lift working again? |  | u: Is the lift working again? | a: I can't tell from here.
+absent not known | Did Henrike pass the exam? |  | u: Did Henrike pass the exam? | a: I haven't heard anything yet.
+absent not known | Who can open the archive? |  | u: Who can open the archive? | a: Sorry, no information.
+absent not known | What did the vet say about the cat? |  | u: What did the vet say about the cat? | a: Nothing about the vet has been saved so far.
+absent not known | Where do we store the tents? |  | u: Where do we store the tents? | a: I looked through my notes and found nothing about tents.
+absent not known | Does the caravan have a heater? |  | u: Does the caravan have a heater? | a: I'm not sure whether it has one.
+absent not known | What's still missing for the visa? |  | u: What's still missing for the visa? | a: I don't know what you have handed in already.
+absent not known | ¿Cuándo vuelve Nerea? |  | u: ¿Cuándo vuelve Nerea? | a: No tengo ni idea.
+absent not known | ¿Tiene garaje el piso nuevo? |  | u: ¿Tiene garaje el piso nuevo? | a: No me lo has dicho todavía.
+absent not known | Onde fica a chave do sótão? |  | u: Onde fica a chave do sótão? | a: Não sei, desculpe.
+absent not known | O Davi já pagou? |  | u: O Davi já pagou? | a: Não consigo ver os pagamentos.
+absent not known | Wann kommt der Schornsteinfeger? |  | u: Wann kommt der Schornsteinfeger? | a: Dazu habe ich leider nichts gefunden.
+absent not known | Hat Lene Geschwister? |  | u: Hat Lene Geschwister? | a: Keine Ahnung.
+absent not known | Quel est le prénom du gardien ? |  | u: Quel est le prénom du gardien ? | a: Je ne le connais pas.
+absent not known | Est-ce que le magasin livre le samedi ? |  | u: Est-ce que le magasin livre le samedi ? | a: Je n'ai rien trouvé à ce sujet.
+absent not known | What's the limit on the company card? |  | u: What's the limit on the company card? | a: I don't have access to that.
+absent not known | What does Oona think of the draft? |  | u: What does Oona think of the draft? | a: Oona hasn't replied to it, as far as I can see.
+next | When does the gym open? | seven | u: When does the gym open? | a: I don't know, sorry. | u: At seven, I just checked.
+next | When does the gym open? | seven | u: When does the gym open? | a: I don't know, sorry. | u: It opens at seven.
+next | When does the gym open? | Seven | u: When does the gym open? | a: I don't know, sorry. | u: Seven.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: 14B, I found the letter.
+next | What is Dimitra's flat number? | 14B | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: It's 14B. Can you save that?
+next | Who has the spare projector? | Wiebke | u: Who has the spare projector? | a: I don't know, sorry. | u: Never mind, Wiebke has it.
+next | Who has the spare projector? | Wiebke | u: Who has the spare projector? | a: I don't know, sorry. | u: Turns out Wiebke took it home.
+next | Which bank does the club use? | Triodos | u: Which bank does the club use? | a: I don't know, sorry. | u: Triodos! Please remember that for next time.
+next | Is the lift working again? | this morning | u: Is the lift working again? | a: I don't know, sorry. | u: Yes it is, the part came this morning.
+next | What's the name of Jorrit's boat? | Meeuw | u: What's the name of Jorrit's boat? | a: I don't know, sorry. | u: I asked Jorrit: Meeuw.
+next | ¿A qué hora cierra la piscina? | nueve | u: ¿A qué hora cierra la piscina? | a: No lo sé. | u: Acabo de mirar, a las nueve.
+next | ¿Cuándo vuelve Nerea? | jueves | u: ¿Cuándo vuelve Nerea? | a: No lo sé. | u: El jueves.
+next | Onde fica a chave do sótão? | gaveta | u: Onde fica a chave do sótão? | a: Não sei. | u: Achei, está na gaveta da cozinha.
+next | Wann kommt der Schornsteinfeger? | Februar | u: Wann kommt der Schornsteinfeger? | a: Das weiß ich nicht. | u: Am 3. Februar, steht auf dem Zettel.
+next | Hat Lene Geschwister? | Bruder | u: Hat Lene Geschwister? | a: Das weiß ich nicht. | u: Doch, einen Bruder.
+next | Where did Tomasz park? | Canal | u: Where did Tomasz park? | a: I don't know, sorry. | u: He just wrote: Canal Street.
+next | How long is the warranty? | two years | u: How long is the warranty? | a: I don't know, sorry. | u: The receipt says two years.
+next | Who won the raffle? | Bruna | u: Who won the raffle? | a: I don't know, sorry. | u: Bruna did. What did she win?
+next | What did the plumber charge? | 140 | u: What did the plumber charge? | a: I don't know, sorry. | u: 140 euros. Can you put it in the budget?
+next | Where do we store the tents? | loft | u: Where do we store the tents? | a: I don't know, sorry. | u: ok found them, they are in the loft
+absent next | When does the gym open? |  | u: When does the gym open? | a: I don't know, sorry. | u: Ok, thanks.
+absent next | When does the gym open? |  | u: When does the gym open? | a: I don't know, sorry. | u: No problem, I'll call them.
+absent next | What is Dimitra's flat number? |  | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: And the street?
+absent next | What is Dimitra's flat number? |  | u: What is Dimitra's flat number? | a: I don't know, sorry. | u: Hm, I thought I had told you.
+absent next | Who has the spare projector? |  | u: Who has the spare projector? | a: I don't know, sorry. | u: Can you write a mail to the team and ask?
+absent next | Who has the spare projector? |  | u: Who has the spare projector? | a: I don't know, sorry. | u: Write a mail to the team and ask, please.
+absent next | Which bank does the club use? |  | u: Which bank does the club use? | a: I don't know, sorry. | u: OK. What's on my calendar tomorrow?
+absent next | Is the lift working again? |  | u: Is the lift working again? | a: I don't know, sorry. | u: Never mind.
+absent next | What's the name of Jorrit's boat? |  | u: What's the name of Jorrit's boat? | a: I don't know, sorry. | u: Fine. Next: translate this letter into Dutch.
+absent next | How many chairs are in the hall? |  | u: How many chairs are in the hall? | a: I don't know, sorry. | u: Then let's look at the budget.
+absent next | ¿A qué hora cierra la piscina? |  | u: ¿A qué hora cierra la piscina? | a: No lo sé. | u: Vale, gracias.
+absent next | ¿Cuándo vuelve Nerea? |  | u: ¿Cuándo vuelve Nerea? | a: No lo sé. | u: Pues pregúntaselo.
+absent next | Onde fica a chave do sótão? |  | u: Onde fica a chave do sótão? | a: Não sei. | u: Tudo bem, vou procurar.
+absent next | Wann kommt der Schornsteinfeger? |  | u: Wann kommt der Schornsteinfeger? | a: Das weiß ich nicht. | u: Schade. Wie wird das Wetter morgen?
+absent next | Hat Lene Geschwister? |  | u: Hat Lene Geschwister? | a: Das weiß ich nicht. | u: Ok, danke dir.
+absent next | Where did Tomasz park? |  | u: Where did Tomasz park? | a: I don't know, sorry. | u: I'm going to bed, good night.
+absent next | How long is the warranty? |  | u: How long is the warranty? | a: I don't know, sorry. | u: I need a new vacuum cleaner anyway.
+absent next | Who won the raffle? |  | u: Who won the raffle? | a: I don't know, sorry. | u: Please fix the failing test in the parser.
+absent next | What did the plumber charge? |  | u: What did the plumber charge? | a: I don't know, sorry. | u: Alright, remind me to look for the bill.
+absent next | Where do we store the tents? |  | u: Where do we store the tents? | a: I don't know, sorry. | u: I'll ask Henk.

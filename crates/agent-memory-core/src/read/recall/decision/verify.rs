@@ -325,7 +325,7 @@ fn neural_verify(
     }
     for &(_, s, reads) in &messages {
         formatted.push(match reads {
-            Reads::Reply(reply) => format_exchange(s, reply),
+            Reads::With(said) => format_exchange(s, said),
             _ => format_snippet(s),
         });
     }

@@ -43,9 +43,9 @@ pub(super) fn format_snippet(s: &Snippet) -> String {
     spoken(s.author_name.as_deref(), &s.text)
 }
 
-/// A question of a stored conversation together with the reply to it.
-pub(super) fn format_exchange(s: &Snippet, reply: &str) -> String {
-    format!("{} {reply}", format_snippet(s))
+/// A question of a stored conversation together with what was said then.
+pub(super) fn format_exchange(s: &Snippet, said: &str) -> String {
+    format!("{} {said}", format_snippet(s))
 }
 
 /// Words with who said them, as the verifier reads both memories and messages.
