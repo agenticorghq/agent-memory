@@ -1,8 +1,16 @@
 use super::*;
 
-/// Matches a label by its words. `None`: a phrase of at least [`PHRASE_TERMS`] content terms shares
-/// too few of them with any candidate, so its meaning has to be judged some other way.
-pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet], operator: &mut Operator) -> Option<Choice> {
+/// Matches a label by its words. `None`: its meaning has to be judged some other way, because a phrase of at least
+/// [`PHRASE_TERMS`] content terms shares too few of them with any candidate, or because only a message has them that asks
+/// for the same, and the reply to it may know. When nothing will judge that (`judged`), such a message counts as a match.
+pub(super) fn label_match(
+    query: &str,
+    scoped: &Scoped<'_>,
+    snippets: &[Snippet],
+    reads: &[Reads],
+    judged: bool,
+    operator: &mut Operator,
+) -> Option<Choice> {
     let q_terms = content_terms(query);
     if q_terms.is_empty() {
         return Some(Choice::by_words(Decision::Answerable));
@@ -20,12 +28,15 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
             Some((m.rid, shared(terms)?))
         })
         .collect();
-    let snips: Vec<usize> = snippets
+    let (snips, asked): (Vec<_>, Vec<_>) = snippets
         .iter()
+        .zip(reads)
         .enumerate()
-        .filter(|(_, s)| shared(content_terms(&s.text)).is_some())
-        .map(|(i, _)| i)
-        .collect();
+        .filter(|(_, (s, reads))| **reads != Reads::Nothing && shared(content_terms(&s.text)).is_some())
+        .partition(|(_, (_, reads))| **reads == Reads::Message || !judged);
+    if mems.is_empty() && snips.is_empty() && !asked.is_empty() {
+        return None;
+    }
     if mems.is_empty() && snips.is_empty() {
         let miss = Decision::Abstain(AbstainReason::LabelLexicalMiss);
         return (q_terms.len() < PHRASE_TERMS).then(|| Choice::by_words(miss));
@@ -53,7 +64,7 @@ pub(super) fn label_match(query: &str, scoped: &Scoped<'_>, snippets: &[Snippet]
     }
     Some(Choice::by_words(Decision::selected(
         mems.into_iter().map(|(r, _)| r).collect(),
-        snips,
+        snips.into_iter().map(|(i, _)| i).collect(),
     )))
 }
 

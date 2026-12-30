@@ -85,6 +85,8 @@ pub struct Snippet {
     pub text: String,
     /// Framing turns (opening user prompt, assistant final answer, next user prompt) around `hit.seq`.
     pub framing: Vec<FramingTurn>,
+    /// The assistant's final answer again, at most [`SNIPPET_BYTES`] around the best match. Read by the verifier, not returned.
+    pub reply: Option<String>,
 }
 
 /// Flattens whitespace and truncates `text` to at most `max_chars` Unicode scalar values.
@@ -422,10 +424,15 @@ pub(super) fn with_speakers(
                 .iter()
                 .find(|n| n.rid == a && n.created_at <= scope.effective_at && !privacy.hides_text(&n.name))
         });
+        let reply = item.framing.iter().find(|f| f.label == "answer").and_then(|f| {
+            let (_, messages) = episodes.get(&item.hit.episode)?.as_ref()?;
+            messages.iter().find(|m| m.seq == f.seq && classify_message(m) == BlockType::Text)
+        });
         snippets.push(Snippet {
             author_ref: node.map(|n| n.r#ref.clone()),
             author_name: node.map(|n| n.name.clone()).or(item.name),
             text: snippet_of(&item.hit.text, &terms, SNIPPET_BYTES),
+            reply: reply.map(|m| snippet_of(&m.text, &terms, SNIPPET_BYTES)),
             hit: item.hit,
             framing: item.framing,
         });
