@@ -7,6 +7,7 @@
 //! compiler or test logs in `tool_result` cannot drown out user/assistant prose.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use agent_memory_proto::time::{format_day, ms_timestamp};
 use agent_memory_proto::v1 as wire;
@@ -91,6 +92,8 @@ pub struct Snippet {
     /// What the assistant said until the user wrote again, for a message that [`may_repeat`] the query: its last text, at most
     /// [`SNIPPET_BYTES`] around the best match, and those before it that fit in as well. Read by the verifier, not returned.
     pub reply: Option<String>,
+    /// The start of the message with what is over in it marked, for a compact line.
+    pub preview: Option<String>,
 }
 
 /// Whether a message is short enough to do nothing but ask what the query asks.
@@ -140,7 +143,10 @@ impl Snippet {
             .as_deref()
             .map(|n| format!(" {}", for_render(n)))
             .unwrap_or_default();
-        let preview = preview_chars(&self.hit.text, ONELINE_PREVIEW_CHARS);
+        let preview = self
+            .preview
+            .clone()
+            .unwrap_or_else(|| preview_chars(&self.hit.text, ONELINE_PREVIEW_CHARS));
         format!(
             "- {} #{} {}{who} [get {} --around {}] \"{}\"",
             self.hit.episode_ref,
@@ -319,8 +325,19 @@ fn balance_candidates<T>(items: Vec<(BlockType, T)>, limit: usize) -> Vec<T> {
 /// boundaries, with `...` where it is cut.
 pub fn snippet_of(text: &str, terms: &[Term], max: usize) -> String {
     let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let Range { start, end } = window(&flat, terms, max);
+    format!(
+        "{}{}{}",
+        if start > 0 { "..." } else { "" },
+        &flat[start..end],
+        if end < flat.len() { "..." } else { "" }
+    )
+}
+
+/// The part of a flattened text that [`snippet_of`] shows.
+pub(super) fn window(flat: &str, terms: &[Term], max: usize) -> Range<usize> {
     if flat.len() <= max {
-        return flat;
+        return 0..flat.len();
     }
     let lower = flat.to_lowercase();
     let at = terms
@@ -337,12 +354,7 @@ pub fn snippet_of(text: &str, terms: &[Term], max: usize) -> String {
     while !flat.is_char_boundary(end) {
         end -= 1;
     }
-    format!(
-        "{}{}{}",
-        if start > 0 { "..." } else { "" },
-        &flat[start..end],
-        if end < flat.len() { "..." } else { "" }
-    )
+    start..end
 }
 
 /// The generator: up to [`GENERATOR`] snippets, best first. `seeds` are the nodes whose messages
@@ -466,6 +478,7 @@ pub(super) fn with_speakers(
             reply,
             hit: item.hit,
             framing: item.framing,
+            preview: None,
         });
     }
     Ok((snippets, exhausted, users))
