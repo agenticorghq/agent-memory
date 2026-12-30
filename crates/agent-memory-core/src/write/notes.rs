@@ -137,7 +137,7 @@ fn stage(
     op: NoteOp,
     text: String,
     if_etag: Option<String>,
-) -> Result<(wire::Note, Output), ApiError> {
+) -> Result<(wire::Note, Output, u32), ApiError> {
     let scope = scope_of(scope)?.unwrap_or(NoteScope::Session);
     section_key(&section)?;
     if text.len() > MAX_DELTA {
@@ -146,7 +146,9 @@ fn stage(
     if op != NoteOp::Clear && text.trim().is_empty() {
         return Err(ApiError::invalid("text", "a note text cannot be empty; use clear"));
     }
-    let text = crate::sanitize::sanitize(&crate::redact::redact(&text).text);
+    let red = crate::redact::redact(&text);
+    let redactions = red.redactions;
+    let text = crate::sanitize::sanitize(&red.text);
     let max = ctx.engine.cfg.notes_max_tokens;
     let sess = session_write(ctx)?;
     let now = ctx.now;
@@ -184,10 +186,10 @@ fn stage(
         .ok()
         .and_then(|o| o.note)
         .unwrap_or_default();
-    Ok((note, out))
+    Ok((note, out, redactions))
 }
 
-fn echo(note: &wire::Note, out: &mut Output, data: Vec<u8>) {
+fn echo(note: &wire::Note, out: &mut Output, data: Vec<u8>, redactions: u32) {
     out.data = data;
     out.text = Some(format!(
         "ok {} {} ({})\n",
@@ -195,29 +197,45 @@ fn echo(note: &wire::Note, out: &mut Output, data: Vec<u8>) {
         if note.staged.is_some() { "staged" } else { "unchanged" },
         note.etag
     ));
+    out.note_redactions(redactions);
 }
 
 pub fn set(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: NoteSetInput = decode_input(input)?;
     ctx.set_input(&input);
-    let (note, mut out) = stage(ctx, input.scope, input.section, NoteOp::Set, input.text, input.if_etag)?;
-    echo(&note, &mut out, NoteSetOutput { note: Some(note.clone()) }.encode_to_vec());
+    let (note, mut out, redactions) = stage(ctx, input.scope, input.section, NoteOp::Set, input.text, input.if_etag)?;
+    echo(
+        &note,
+        &mut out,
+        NoteSetOutput { note: Some(note.clone()) }.encode_to_vec(),
+        redactions,
+    );
     Ok(out)
 }
 
 pub fn append(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: NoteAppendInput = decode_input(input)?;
     ctx.set_input(&input);
-    let (note, mut out) = stage(ctx, input.scope, input.section, NoteOp::Append, input.text, None)?;
-    echo(&note, &mut out, NoteAppendOutput { note: Some(note.clone()) }.encode_to_vec());
+    let (note, mut out, redactions) = stage(ctx, input.scope, input.section, NoteOp::Append, input.text, None)?;
+    echo(
+        &note,
+        &mut out,
+        NoteAppendOutput { note: Some(note.clone()) }.encode_to_vec(),
+        redactions,
+    );
     Ok(out)
 }
 
 pub fn clear(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     let input: NoteClearInput = decode_input(input)?;
     ctx.set_input(&input);
-    let (note, mut out) = stage(ctx, input.scope, input.section, NoteOp::Clear, String::new(), input.if_etag)?;
-    echo(&note, &mut out, NoteClearOutput { note: Some(note.clone()) }.encode_to_vec());
+    let (note, mut out, redactions) = stage(ctx, input.scope, input.section, NoteOp::Clear, String::new(), input.if_etag)?;
+    echo(
+        &note,
+        &mut out,
+        NoteClearOutput { note: Some(note.clone()) }.encode_to_vec(),
+        redactions,
+    );
     Ok(out)
 }
 

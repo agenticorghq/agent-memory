@@ -105,6 +105,32 @@ These examples helped the deep verifier most. The small one (6 layers) learned n
 from both. The people and teams were written in steps, each for what the version before still got wrong: `<a>` learned from 192 of them, `<b>` from 379, `<thin 2>` from
 433 and `<thin 3>` from all. The last two answer less without knowing, but decline more; the mean of the three keeps most of both.
 
+That mean is `verifier-deep-v1`. A second version went on from it. **It is not in use**: by itself it was about level with the first one, and with the
+reading rules made for it it answered more without knowing ([why, and results](../../docs/plans/v2.2-preferences.md)):
+
+```sh
+python people.py --models <translation models> --ways
+python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 42 --out <c>
+python contrast.py --base <mean> --people --phrases 6000 --names 9000 --copies 0.5 --questions 3000 --kept 0.1 --lr 6e-5 --seed 43 --out <d>
+python average.py <mean 2> <c> <d>
+python deep.py <mean 2> <out> --embedder <granite-embedding-97m-multilingual-r2> --supports -0.4
+```
+
+The file that was tested was trained before a small correction in `contrast.py`: where a question and its memory share two names, `renamed` could draw the same name again for the other one. So these commands give nearly the
+same examples, not exactly the same.
+
+`--supports -0.4` makes it a little stricter. Without it, it declined 14 instead of 22 of 124 questions of `ways-dev.txt`, but answered 29 instead of 25 of 220 in `banks-dev.txt` without knowing.
+
+Three things are new in it, each for a mistake of the first version:
+
+- **What somebody likes answers what to do for them.** `answerability/ways.txt` (`people.py --ways`) has the form of `people.txt`: 149 people and teams with notes on how they want things, and
+  questions of someone who acts on them ("Which wine do I put in front of Ida?"), next to notes about the same person that don't help with that.
+- **Search words are judged like questions** (`--phrases`). Recall was to have them read when a memory has only some of them, so the examples have short search words with a note that is about all of
+  them, with one that lacks the point, and with notes about something else.
+- **A name decides** (`--names`). `task.NAMES` has 35 first names, and nothing in training had a name for a server or a project. So the same fact about another one
+  passed for the answer: "Where is reticulum hosted?" with "pavo is hosted in Zurich". `answerability/named.txt` has 400 names of people, projects, servers and firms, and what one says about them. As many
+  pairs come from the other parts: the name in an answering memory is replaced, which makes it no answer, or the name in both.
+
 ## The data
 
 **Only what is in this table may go into a verifier**, also by way of a teacher: the answers of an older verifier carry over what it
@@ -120,6 +146,8 @@ learned from. Public data are in `open_data.py`.
 | Things named in full and then in short ("the photography course", "the course"), with what is said about each | `answerability/mentions.txt`, written for this | this repository's |
 | Memories with questions in other words, and memories about the same without the answer | `answerability/reworded.txt`, written for this; `reworded-auto.txt`, its Spanish and Portuguese by models of Helsinki-NLP | this repository's; the models Apache 2.0 and CC BY 4.0 |
 | People and teams with a few notes each, and questions about them | `answerability/people.txt`, written for this | this repository's |
+| How people and teams want things, and questions about what to do for them | `answerability/ways.txt`, written for this | this repository's |
+| Names of people, projects, servers and firms, and what is said about them | `answerability/named.txt`, written for this | this repository's |
 | More of these | `answerability/cases.jsonl`, written by `ibm-granite/granite-4.1-3b` and judged by it with the answerability adapter of `ibm-granite/granitelib-rag-r1.0`; Spanish and Portuguese by models of Helsinki-NLP (`people.py`) | Apache 2.0; the translation models Apache 2.0 and CC BY 4.0 |
 | What people put around a question ("for our records") | `answerability/frames.txt`, written for this | this repository's |
 | Things of a kind, such as two rooms or two servers, with what is said about each | `answerability/siblings.txt`, `siblings-across.txt`, written for this | this repository's |
@@ -133,7 +161,7 @@ learned from. Public data are in `open_data.py`.
 | Pairs of statements | MultiNLI without the genre `fiction` | OANC: free for any use |
 | News questions and MultiNLI in up to 12 other languages | `translate.py`, with translation models of Helsinki-NLP | Apache 2.0; German and Portuguese CC BY 4.0 |
 
-`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt` and `banks-dev.txt` are for choosing between versions and are never
+`answerability/dev.txt`, `intent-dev.txt`, `phrases-dev.txt`, `mentions-dev.txt`, `reworded-dev.txt`, `banks-dev.txt`, `ways-dev.txt` and `named-dev.txt` are for choosing between versions and are never
 trained on. SQuAD v2 and XQuAD (both CC BY-SA 4.0) are only used to measure.
 
 **Left out on purpose:** MS MARCO and XNLI (non-commercial), SQuAD, SQAC and everything made from Wikipedia (share-alike), also when a

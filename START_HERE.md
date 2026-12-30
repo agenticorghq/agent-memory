@@ -39,8 +39,11 @@
 - **What a server costs while it runs (on `main`, not released; [numbers](docs/plans/v2.2-running-cost.md)):** 300 agents that wait for work take about 0.01 of a core, from 1.5. At 1M memories with 4 clients at once no answer goes
   out unchecked, from 89 of 95: `recall.deadline_ms` is 250 by default (80), a call waits longer for a busy verifier, and a checked recall takes a tenth less processor time. The answers are the same.
   A day of an agent with two conversations takes 5.3 s of processor time, from 9.4, and the server peaks at 709 MiB while it learns, from 1,048: [loading the curator](docs/plans/v2.2-running-cost.md#the-model-that-learns-loads-for-a-third-of-the-price) takes 0.9 s instead of 3.1. Since then most sentences
-  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day, two thirds of the time for a short talk, and 18 instead of 13 memories
+  are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day (4.9 to 5.6 since to-dos and likes are learned), two thirds of the time for a short talk, and 18 instead of 13 memories
   from a long agent turn. In a test of 5 long pasted texts, each read four ways, 104 of 172 sentences are recognized as somebody else's (48 before). **Still open:** 8 clients at once on 1M memories (40 of 95 unchecked), and long reports.
+- **To-dos and likes that people mention in passing are learned** (on `main`, not released; [cause, results, limits](docs/plans/v2.2-to-dos-and-likes.md)): "that reminds me, I need to renew my passport" was lost, since the
+  labelled sentences had next to no to-dos and likes. On a list written after the change all 12 to-dos (3 before) and 12 likes (9) are kept, and 1 of 17 sentences of general knowledge (8). On two people of the public test
+  Memora memory holds 85 % of what it should (47 %), and a default recall returns 70 % (41 %). It also returns more outdated facts without the news that ended them: 24 % (10 %).
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language
@@ -87,6 +90,10 @@
 - **A test over years of use** ([how to run it, numbers](docs/plans/years-of-use.md)): `agent-memory-bench years` follows one invented agent for 3 years, without paid services. What was told in the first month and is
   still true is found as well after 3 years (58 of 60) as after one month, and Recall takes no longer. But of 370 questions about what memory was told, 48 % get a clean answer then, mostly because replaced facts stay current:
   214 of 264 changed facts keep their old value. 24 of 60 questions without an answer get memories, and what was deleted still shows in excerpts of conversations. Run it before and after a change in learning or recall.
+- **Two public tests, Memora and BEAM** ([how to run them, numbers](crates/agent-memory-testkit/external-results/beam-and-memora/README.md)): `agent-memory-bench memora` and `beam`, with local models only. Measured at `803c6e8`. They count what Recall returns, so
+  they are not comparable with published numbers, which a language model judged. Learning is what lacks most in Memora: a default recall has 46 % of what should be there, and 60 % if messages are just saved. It kept 1 of 122 new to-dos and 66 of 159 likes
+  told in passing. In BEAM memory holds 79 % of what the answers need and a default recall returns 45 %: it looks at too few memories, and the answer check declines half of the questions that need several sessions. For summaries, lists and
+  questions over several sessions ask with `k` above 50 (75 % with 100 memories and 4,000 tokens). BEAM is CC BY-SA: measure with it, never copy or train on it.
 - **Learning from conversations takes a fraction of the processor time** ([results](docs/plans/v2.2-capture-cost.md)): 3 to 16 s for a long
   agent turn, from 60 to 129, and 0.4 to 1.1 s for a short talk, on one low-priority thread. "Ok, thanks" doesn't start the model. The curator runs on our own integer kernels, and
   `[curator] threads` works (1 by default). Up to `v2.1.0-alpha.8` most long agent turns could not be saved and were read up to six times in vain:
@@ -112,8 +119,11 @@
   - **Opt-in 2nd-stage answerability checker (`T-A678`):** Granite-R2 LoRA v4 (`--targets all`) + `fused_open_w050` log-odds fusion with SIMD/parallel speedups and pinned `models-v2.2-alpha` verifier-v5 / relation adapter hashes.
   - **AX & recall quality (`T-A1236`):** resolved human-readable `Mention.name` alongside `n-*` refs, `min_score_ratio` recall tail floor to trim low-score noise, `decision` kind alignment, and stdio/HTTP MCP schema parity.
   - **Direct-`Remember` implied supersession (`T-A796`):** curator-backed implied-change detection (`overtake` / `may_replace` with `valid_to`/`has_detail`/`origin` guards) on agent-stored facts, plus neighbor pruning under `auto_curate_writes = true`. Since then off by default, because of its cost (`[curator] check_saved_facts`).
-- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. Both blind sets are used up for it. A later version is scored on the [sixth blind set](docs/plans/persona/v22-blind-6/README.md), which nobody has run yet: the same parts as
-  before, and 120 known preferences, people with the same kinds of facts, and messages that repeat one side of a conflict (score each finished candidate once, and don't read its texts).
+- **Next:** one office runs `v2.2.0-alpha.5` with `verifier-deep-v1` instead of the adapter since 29 December. On its own 95 questions both found the same number. Compare time and memory after a day, keep only one of the two, and then run `maintain relearn` there, `--dry-run` first. Its weak sides are preferences (14 of 48 known ones declined) and keywords without an answer. A new one was tried and failed the
+  [sixth blind set](docs/plans/persona/v22-blind-6-results.md), so only its training texts and the changes of the training program are on `main`.
+- **Tried and not taken: more memories read before Recall answers, with a new `verifier-deep-v2`** ([causes, numbers and lessons](docs/plans/v2.2-preferences.md)). It declined 6 instead of 21 of 208 known facts, but answered 63 instead of 41 of 128 questions
+  that memory can't answer, and was not clearly better at preferences. **Practice sets hid that.** So a candidate for Recall has to beat `main` on the used-up fourth and fifth blind sets, in both kinds of error, before a new blind set is written for it.
+  The sixth is used up for the second reading. Still open on `main`: a question that was asked before is taken for its own answer.
 
 ## Previous version on `main` (`v2.1` — Dedicated Neural Semantic & Async Self-Maintaining Architecture)
 

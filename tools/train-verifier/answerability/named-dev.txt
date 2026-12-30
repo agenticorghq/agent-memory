@@ -1,0 +1,29 @@
+# In the form of named.txt. Only used to measure, never trained on.
+person | Adaora; Bertil; Cirilo; Dagmar; Evander; Filippa; Goyo; Hortensia; Ishaan; Jacinta; Kelechi; Lubomir; Mireia; Nkechi; Ottavio; Philippa; Rasmus; Soledad; Tuomas; Violeta
+project | Applejack; Bulldozer; Catamaran; Doorbell; Eggshell; Flamingo; Gondola; Hammock; Jackpot; Lavender; Mongoose; Pancake; Rhubarb; Saxophone; Trampoline; Wheelbarrow
+host | alpaca; bigfoot; canopus; dingo; fir; gateway-2; gateway-3; hazelnut; io; kraken; mule; nickel; pluto; storage-a; storage-b; uranus
+firm | Alton Bakery; Alton Roofing; Birch Lane Studio; Copperfield Insurance; Dunstan Harps; Ellery Boats; Foxton Printing; Glebe Nurseries; Harrow Skates; Ludlow Kitchens; Moorgate Taxis; Sutton Pianos
+
+person
+V | on the third floor = en el tercer piso = no terceiro andar; in the annex = en el anexo = no anexo; next to the kitchen = junto a la cocina = ao lado da cozinha; at the far end of the hall = al fondo del pasillo = no fim do corredor
+en | {X}'s office is {V}.; {X} works {V}. | Where is {X}'s office?; Where do I find {X}?
+es | La oficina de {X} está {V}.; {X} trabaja {V}. | ¿Dónde está la oficina de {X}?; ¿Dónde encuentro a {X}?
+pt | O escritório de {X} fica {V}.; {X} trabalha {V}. | Onde fica o escritório de {X}?; Onde encontro {X}?
+
+person
+V | the violin = el violín = violino; the drums = la batería = bateria; the harp = el arpa = harpa; the trumpet = la trompeta = trompete
+en | {X} plays {V}.; In the band {X} plays {V}. | Which instrument does {X} play?; What does {X} play in the band?
+es | {X} toca {V}.; En la banda {X} toca {V}. | ¿Qué instrumento toca {X}?; ¿Qué toca {X} en la banda?
+pt | {X} toca {V}.; Na banda {X} toca {V}. | Que instrumento {X} toca?; O que {X} toca na banda?
+
+project
+V | the marketing team = el equipo de marketing = a equipe de marketing; an agency in Bonn = una agencia de Bonn = uma agência de Bonn; two students = dos estudiantes = dois estudantes; the data group = el grupo de datos = o grupo de dados
+en | {X} was started by {V}.; The idea for {X} came from {V}. | Who started {X}?; Whose idea was {X}?
+es | {X} lo empezó {V}.; La idea de {X} fue de {V}. | ¿Quién empezó {X}?; ¿De quién fue la idea de {X}?
+pt | {X} foi começado por {V}.; A ideia de {X} foi de {V}. | Quem começou {X}?; De quem foi a ideia de {X}?
+
+host
+V | 12 euros a month = 12 euros al mes = 12 euros por mês; 85 euros a month = 85 euros al mes = 85 euros por mês; 240 euros a month = 240 euros al mes = 240 euros por mês; 31 euros a month = 31 euros al mes = 31 euros por mês
+en | {X} costs {V}.; We pay {V} for {X}. | What does {X} cost?; How much do we pay for {X}?
+es | {X} cuesta {V}.; Pagamos {V} por {X}. | ¿Cuánto cuesta {X}?; ¿Cuánto pagamos por {X}?
+pt | {X} custa {V}.; Pagamos {V} por {X}. | Quanto custa {X}?; Quanto pagamos por {X}?

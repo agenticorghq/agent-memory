@@ -218,13 +218,20 @@ pub fn edit(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         now: ctx.now,
     };
     let (memory_id, core_id) = (ctx.engine.ids.uuid_v7(who.now), ctx.engine.ids.uuid_v7(who.now));
+    let raw_stmt = if input.remove {
+        input.reason.trim()
+    } else {
+        input.text.as_deref().unwrap_or_default()
+    };
+    let red = redact(raw_stmt);
+    let redactions = red.redactions;
     let e = Edit {
         ref_in: input.r#ref.clone(),
         facet,
         counterpart: input.counterpart.clone(),
-        text: input.text.clone(),
+        text: if input.remove { None } else { Some(red.text.clone()) },
         remove: input.remove,
-        reason: input.reason.clone(),
+        reason: if input.remove { red.text } else { input.reason.clone() },
     };
     let (applied, revision) = idempotency::write(ctx, Priority::Ack, move |txn| apply_edit(txn, &who, e, memory_id, core_id))?;
     let mut out = applied.output(revision);
@@ -234,6 +241,7 @@ pub fn edit(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         o.change.as_ref().map_or(0, |c| c.change),
         o.core.map(|c| c.r#ref).unwrap_or_default()
     ));
+    out.note_redactions(redactions);
     Ok(out)
 }
 

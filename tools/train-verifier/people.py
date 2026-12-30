@@ -2,10 +2,11 @@
 """People and teams with a few notes about each, for `contrast.py --people`: questions that one of the notes answers, and questions
 that they only seem to answer, each with its answer.
 
-    people.py --models <dir of translate.py> [--threads 4]
+    people.py --models <dir of translate.py> [--ways] [--threads 4]
 
-`answerability/people.txt` was written for this. `answerability/cases.jsonl` was written by a larger model, which also judged, for every
-note and question, whether the note answers (see the README). This puts both into Spanish and Portuguese and keeps the result with the
+`answerability/people.txt` was written for this. With `--ways` `answerability/ways.txt` comes to it, on what people prefer, how teams work and what they decided, with
+many search words. `answerability/cases.jsonl` was written by a larger model, which also judged, for every
+note and question, whether the note answers (see the README). This puts them into Spanish and Portuguese and keeps the result with the
 public data, so that a question in one language can be asked about a note in another.
 """
 
@@ -21,7 +22,7 @@ from translate import Translator
 HERE = Path(__file__).parent / "answerability"
 OUT = CACHE / "people.jsonl"
 # How often one training run uses a case: what people wrote is harder and more varied than what the model wrote.
-TIMES = {"people.txt": 4, "cases.jsonl": 1}
+TIMES = {"people.txt": 4, "ways.txt": 8, "cases.jsonl": 1}
 
 
 def written(path: Path):
@@ -50,8 +51,9 @@ def main():
     ap.add_argument("--models", type=Path, required=True)
     ap.add_argument("--lang", default="es,pt")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--ways", action="store_true", help="also `ways.txt`")
     args = ap.parse_args()
-    cases = [(case, "people.txt") for case in written(HERE / "people.txt")]
+    cases = [(case, name) for name in ("people.txt", *(["ways.txt"] if args.ways else [])) for case in written(HERE / name)]
     cases += [(json.loads(line), "cases.jsonl") for line in (HERE / "cases.jsonl").read_text().splitlines()]
     said = {lang: Translator(args.models, lang, args.threads)(t for case, _ in cases for t in texts(case)) for lang in args.lang.split(",")}
     with OUT.open("w") as f:

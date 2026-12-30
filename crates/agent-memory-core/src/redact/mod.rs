@@ -13,8 +13,21 @@
 //! Replacements are `[REDACTED]`, line by line, counted, irreversible; a text more than half
 //! redacted is flagged `mostly_redacted`.
 
+mod classify;
+
+#[cfg(test)]
+mod tests;
+
+use classify::{is_harmless_url_param, is_harmless_value, is_secret_word, sensitive_key, SECRET_PARAMS};
+
 /// The replacement marker.
 pub const MARK: &str = "[REDACTED]";
+
+/// Human- and machine-readable notice attached to a save response when redaction replaced values.
+pub fn notice(redactions: u32) -> String {
+    let noun = if redactions == 1 { "value" } else { "values" };
+    format!("redacted: {redactions} {noun} replaced with {MARK}")
+}
 
 /// The replacement marker for elided inline base64 `data:` URI payloads.
 pub const ELIDED: &str = "[elided]";
@@ -221,8 +234,6 @@ fn line_ranges(line: &str) -> Vec<(usize, usize)> {
     r
 }
 
-const SECRET_PARAMS: &[&str] = &["token", "access_token", "sig", "signature", "key", "api_key", "password", "secret"];
-
 fn urls(line: &str, r: &mut Vec<(usize, usize)>) {
     let b = line.as_bytes();
     let mut from = 0;
@@ -243,7 +254,10 @@ fn urls(line: &str, r: &mut Vec<(usize, usize)>) {
                 if let Some(eq) = line[p..pe].find('=') {
                     let name = line[p..p + eq].to_ascii_lowercase();
                     if SECRET_PARAMS.contains(&name.as_str()) {
-                        r.push((p + eq + 1, pe));
+                        let vs = p + eq + 1;
+                        if pe > vs && !is_harmless_url_param(&name, &line[vs..pe]) {
+                            r.push((vs, pe));
+                        }
                     }
                 }
                 if pe < end && b[pe] == b'#' {
@@ -256,39 +270,40 @@ fn urls(line: &str, r: &mut Vec<(usize, usize)>) {
     }
 }
 
-fn sensitive_key(key: &str) -> bool {
-    let k: String = key
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
-    const EXACT: &[&str] = &[
-        "password",
-        "passwd",
-        "pwd",
-        "passphrase",
-        "secret",
-        "token",
-        "apikey",
-        "accesskey",
-        "secretkey",
-        "privatekey",
-        "clientsecret",
-        "credentials",
-        "credential",
-        "auth",
-        "authorization",
-        "proxyauthorization",
-        "cookie",
-        "setcookie",
-        "sessionid",
-    ];
-    const SUFFIX: &[&str] = &["token", "secret", "apikey", "password", "privatekey", "signature"];
-    !k.is_empty() && (EXACT.contains(&k.as_str()) || SUFFIX.iter().any(|s| k.ends_with(s)))
-}
-
 fn is_key_char(c: u8) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.')
+}
+
+fn bracket_depth(prefix: &[u8]) -> usize {
+    let mut depth = 0usize;
+    for &c in prefix {
+        if c == b'[' {
+            depth += 1;
+        } else if c == b']' {
+            depth = depth.saturating_sub(1);
+        }
+    }
+    depth
+}
+
+fn is_closing_wrapper_boundary(b: &[u8], next: usize) -> bool {
+    next >= b.len()
+        || b[next].is_ascii_whitespace()
+        || matches!(b[next], b',' | b';' | b'.' | b')' | b']' | b'}' | b':' | b'&' | b'"' | b'\'')
+}
+
+fn is_unquoted_delim(b: &[u8], pos: usize, in_backticks: bool, in_brackets: bool) -> bool {
+    let c = b[pos];
+    if c.is_ascii_whitespace() || matches!(c, b',' | b';' | b'&' | b'"' | b'\'' | b'}' | b')') {
+        return true;
+    }
+    if c == b'`' && in_backticks && is_closing_wrapper_boundary(b, pos + 1) {
+        return true;
+    }
+    if c == b']' && in_brackets && is_closing_wrapper_boundary(b, pos + 1) {
+        return true;
+    }
+    false
 }
 
 /// `key: value`, `"key": "value"`, `key='value'`, `KEY=value`; header values to the line's end.
@@ -320,93 +335,37 @@ fn key_values(line: &str, r: &mut Vec<(usize, usize)>) {
             j += 1;
         }
         let header = matches!(key.to_ascii_lowercase().as_str(), "authorization" | "proxy-authorization");
-        let (vs, ve) = if j < b.len() && (b[j] == b'"' || b[j] == b'\'') {
+        let quoted = j < b.len() && (b[j] == b'"' || b[j] == b'\'');
+        let in_backticks = b[..ks].iter().filter(|&&c| c == b'`').count() % 2 == 1;
+        let in_brackets = bracket_depth(&b[..ks]) > 0;
+        if !quoted && !header && line[j..].starts_with(MARK) {
+            let after = j + MARK.len();
+            let at_boundary = after == b.len()
+                || is_unquoted_delim(b, after, in_backticks, in_brackets)
+                || (b[after] == b'.' && (after + 1 == b.len() || is_unquoted_delim(b, after + 1, in_backticks, in_brackets)));
+            if at_boundary {
+                i = after;
+                continue;
+            }
+        }
+        let (vs, ve) = if quoted {
             let q = b[j];
             let end = line[j + 1..].find(q as char).map(|e| e + j + 1).unwrap_or(b.len());
             (j + 1, end)
         } else if header {
             (j, b.len())
         } else {
-            let end = line[j..]
-                .find(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '&' | '"' | '\'' | '}' | ')'))
-                .map(|e| e + j)
-                .unwrap_or(b.len());
+            let mut end = j;
+            while end < b.len() && !is_unquoted_delim(b, end, in_backticks, in_brackets) {
+                end += 1;
+            }
             (j, end)
         };
-        if ve > vs {
+        if ve > vs && (header || !is_harmless_value(key, &line[vs..ve], quoted)) {
             r.push((vs, ve));
         }
         i = ve.max(i);
     }
-}
-
-fn tail_ok(rest: &str, min: usize, pred: fn(char) -> bool) -> bool {
-    rest.chars().count() >= min && rest.chars().all(pred)
-}
-
-fn alnum(c: char) -> bool {
-    c.is_ascii_alphanumeric()
-}
-fn token_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_' || c == '-'
-}
-fn upper_alnum(c: char) -> bool {
-    c.is_ascii_uppercase() || c.is_ascii_digit()
-}
-
-/// A token prefix, the minimum length of its tail and the tail's alphabet.
-type Prefix = (&'static str, usize, fn(char) -> bool);
-
-fn is_secret_word(w: &str) -> bool {
-    const PREFIXES: &[Prefix] = &[
-        ("sk-ant-", 20, token_char),
-        ("sk-proj-", 20, token_char),
-        ("sk-", 20, token_char),
-        ("github_pat_", 20, token_char),
-        ("ghp_", 30, alnum),
-        ("gho_", 30, alnum),
-        ("ghu_", 30, alnum),
-        ("ghs_", 30, alnum),
-        ("ghr_", 30, alnum),
-        ("glpat-", 20, token_char),
-        ("xoxb-", 10, token_char),
-        ("xoxp-", 10, token_char),
-        ("xoxa-", 10, token_char),
-        ("xoxr-", 10, token_char),
-        ("xoxs-", 10, token_char),
-        ("xapp-", 10, token_char),
-        ("hf_", 30, alnum),
-        ("npm_", 30, alnum),
-        ("pypi-", 40, token_char),
-        ("sk_live_", 16, alnum),
-        ("sk_test_", 16, alnum),
-        ("rk_live_", 16, alnum),
-        ("AIza", 30, token_char),
-        ("amt_", 16, token_char),
-    ];
-    for (p, min, pred) in PREFIXES {
-        if let Some(rest) = w.strip_prefix(p) {
-            if tail_ok(rest, *min, *pred) {
-                return true;
-            }
-        }
-    }
-    // Cloud access key ids: a four-letter prefix and a 16-character upper-case tail.
-    for p in ["AKIA", "ASIA", "AGPA", "AIDA", "AROA", "ANPA"] {
-        if let Some(rest) = w.strip_prefix(p) {
-            if rest.len() == 16 && rest.chars().all(upper_alnum) {
-                return true;
-            }
-        }
-    }
-    // JWT shape: three base64url segments, the first starting `eyJ`.
-    if w.starts_with("eyJ") {
-        let parts: Vec<&str> = w.split('.').collect();
-        if parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| token_char(c) || c == '=')) && w.len() >= 20 {
-            return true;
-        }
-    }
-    false
 }
 
 fn words(line: &str, r: &mut Vec<(usize, usize)>) {
@@ -500,129 +459,5 @@ fn phones(line: &str, r: &mut Vec<(usize, usize)>) {
             r.push((s, e));
         }
         i = j.max(i + 1);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn red(s: &str) -> String {
-        redact(s).text
-    }
-
-    #[test]
-    fn adversarial_vectors() {
-        let cases = [
-            ("key ghp_abcdefghijklmnopqrstuvwxyz0123456789 here", "key [REDACTED] here"),
-            ("use sk-ant-api03-abcdefghijklmnopqrstuvwx.", "use [REDACTED]."),
-            ("AKIAIOSFODNN7EXAMPLE is the id", "[REDACTED] is the id"),
-            ("bot xoxb-1234567890-abcdefghij", "bot [REDACTED]"),
-            ("password: hunter2", "password: [REDACTED]"),
-            ("\"api_key\": \"abc123\"", "\"api_key\": \"[REDACTED]\""),
-            ("DB_PASSWORD=s3cr3t ok", "DB_PASSWORD=[REDACTED] ok"),
-            ("client_secret='xyz'", "client_secret='[REDACTED]'"),
-            ("Authorization: Bearer abc.def", "Authorization: [REDACTED]"),
-            (
-                "https://user:pw@example.com/x?token=abc&b=1",
-                "https://[REDACTED]@example.com/x?token=[REDACTED]&b=1",
-            ),
-            ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_part-1 end", "jwt [REDACTED] end"),
-            ("mail ana.ruiz@example.com now", "mail [REDACTED] now"),
-            ("call +351 912 345 678 today", "call [REDACTED] today"),
-            ("call 555-123-4567", "call [REDACTED]"),
-        ];
-        for (input, want) in cases {
-            assert_eq!(red(input), want, "{input}");
-        }
-    }
-
-    #[test]
-    fn pem_blocks_across_lines() {
-        let t = "before\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef\n-----END RSA PRIVATE KEY-----\nafter";
-        let r = redact(t);
-        assert_eq!(r.text, "before\n[REDACTED]\nafter");
-        assert_eq!(r.redactions, 1);
-        assert!(r.mostly_redacted);
-    }
-
-    #[test]
-    fn ordinary_text_survives() {
-        for t in [
-            "Billing_Service runs release 2.3 in production.",
-            "Postmortem of the invoice batch outage on 2026-03-03.",
-            "Use svelte@5 runes; batches of at most 10,000 rows.",
-            "Retry Payment_Provider calls three times with exponential backoff.",
-            "The token rotation happens weekly.",
-            "Run_0302 failed at 06:00 UTC; see Rust_Decimal 0.9.",
-        ] {
-            assert_eq!(red(t), t);
-        }
-    }
-
-    #[test]
-    fn elides_inline_base64_data_uris_and_leaves_non_uri_mentions_intact() {
-        let cases = [
-            (
-                "screenshot: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== done",
-                "screenshot: data:image/png;base64,[elided] done",
-            ),
-            (
-                "![img](data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==) and <img src=\"data:image/svg+xml;charset=utf-8;base64,PHN2Zz4=\">",
-                "![img](data:image/jpeg;base64,[elided]) and <img src=\"data:image/svg+xml;charset=utf-8;base64,[elided]\">",
-            ),
-            (
-                "empty mediatype: data:;base64,SGVsbG8gd29ybGQ=",
-                "empty mediatype: data:;base64,[elided]",
-            ),
-            (
-                "parameter-only mediatype: data:;charset=utf-8;base64,SGVsbG8gd29ybGQ=",
-                "parameter-only mediatype: data:;charset=utf-8;base64,[elided]",
-            ),
-            (
-                "uppercase scheme: DATA:application/octet-stream;BASE64,YWJjMTIz",
-                "uppercase scheme: DATA:application/octet-stream;BASE64,[elided]",
-            ),
-            // Already elided: idempotent.
-            (
-                "already: data:image/png;base64,[elided] ok",
-                "already: data:image/png;base64,[elided] ok",
-            ),
-            // Non-URI mentions of ;base64, must NOT be altered.
-            (
-                "metadata:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
-                "metadata:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
-            ),
-            (
-                "my_data:image/png;base64,SGVsbG8= and x-data:text/plain;base64,SGVsbG8=",
-                "my_data:image/png;base64,SGVsbG8= and x-data:text/plain;base64,SGVsbG8=",
-            ),
-            (
-                "Content-Type: image/png;base64,SGVsbG8=\nMIME header ;base64, note",
-                "Content-Type: image/png;base64,SGVsbG8=\nMIME header ;base64, note",
-            ),
-            (
-                "plain data URI without base64: data:text/plain,hello world",
-                "plain data URI without base64: data:text/plain,hello world",
-            ),
-        ];
-        for (input, want) in cases {
-            assert_eq!(elide_base64_data_uris(input).as_ref(), want, "{input}");
-        }
-
-        // Running elision before redaction avoids false-positive secret redaction on base64 blobs.
-        let blob = "blob: data:application/json;base64,eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_part-1 end";
-        let elided = elide_base64_data_uris(blob);
-        assert_eq!(
-            elided.as_ref(),
-            "blob: data:application/json;base64,[elided].eyJzdWIiOiIxIn0.sig_part-1 end"
-        );
-        // And a pure base64 blob (no dots) elides cleanly with zero redactions.
-        let clean_blob = "img: data:image/png;base64,sk-ant-api03-abcdefghijklmnopqrstuvwx==";
-        let clean_elided = elide_base64_data_uris(clean_blob);
-        assert_eq!(clean_elided.as_ref(), "img: data:image/png;base64,[elided]");
-        let redacted = redact(&clean_elided);
-        assert_eq!(redacted.redactions, 0);
-        assert_eq!(redacted.text, "img: data:image/png;base64,[elided]");
     }
 }

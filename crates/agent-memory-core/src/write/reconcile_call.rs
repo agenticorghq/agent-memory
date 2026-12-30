@@ -35,7 +35,9 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     if !curator.writes() {
         return keep(ctx, text);
     }
-    let redacted = crate::redact::redact(text).text;
+    let red = crate::redact::redact(text);
+    let redactions = red.redactions;
+    let redacted = red.text;
     let text = redacted.as_str();
     let max_existing = inp.max_neighbors.unwrap_or(24).clamp(1, 64) as usize;
     let agent = ctx.agent()?.clone();
@@ -63,9 +65,12 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
                 CuratorAction::UpsertProcedure { .. } => preview.procedures_upserted += 1,
             }
         }
-        preview.text = format_reconcile_text(&preview, true);
+        preview.text = format_reconcile_text(&preview, true, redactions);
         let mut out = Output::new(&preview);
         out.text = Some(preview.text);
+        if redactions > 0 {
+            out.warnings.push(crate::redact::notice(redactions));
+        }
         return Ok(out);
     }
 
@@ -98,7 +103,7 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
             refs: rep.refs.clone(),
             text: String::new(),
         };
-        out.text = format_reconcile_text(&out, false);
+        out.text = format_reconcile_text(&out, false, redactions);
         Ok(Done {
             data: out.encode_to_vec(),
             affected: rep.refs,
@@ -113,6 +118,9 @@ pub fn handle(ctx: &mut Ctx, raw: &[u8]) -> Result<Output, ApiError> {
     if let Ok(decoded) = ReconcileOutput::decode(out.data.as_slice()) {
         out.text = Some(decoded.text);
     }
+    if redactions > 0 {
+        out.warnings.push(crate::redact::notice(redactions));
+    }
     Ok(out)
 }
 
@@ -125,6 +133,7 @@ fn keep(ctx: &mut Ctx, text: &str) -> Result<Output, ApiError> {
         ..Default::default()
     };
     let mut told = intake::prepare(ctx, &input, Origin::Remember, None, "")?;
+    let redactions = told.redactions;
     told.memory.memory.created_by = format!("curator:{}", ctx.caller.credential);
     let (now, dry_run) = (ctx.now, ctx.meta.dry_run);
     let (applied, revision) = idempotency::write(ctx, Priority::Foreground, move |txn| {
@@ -134,7 +143,7 @@ fn keep(ctx: &mut Ctx, text: &str) -> Result<Output, ApiError> {
             refs: vec![written.r#ref],
             ..Default::default()
         };
-        out.text = format_reconcile_text(&out, dry_run);
+        out.text = format_reconcile_text(&out, dry_run, redactions);
         Ok(Done {
             data: out.encode_to_vec(),
             affected: out.refs,
@@ -142,18 +151,26 @@ fn keep(ctx: &mut Ctx, text: &str) -> Result<Output, ApiError> {
     })?;
     let mut out = applied.output(revision);
     out.text = ReconcileOutput::decode(out.data.as_slice()).ok().map(|o| o.text);
+    if redactions > 0 {
+        out.warnings.push(crate::redact::notice(redactions));
+    }
     Ok(out)
 }
 
-fn format_reconcile_text(o: &ReconcileOutput, dry_run: bool) -> String {
+fn format_reconcile_text(o: &ReconcileOutput, dry_run: bool, redactions: u32) -> String {
     let prefix = if dry_run { "dry-run" } else { "ok" };
     let refs = if o.refs.is_empty() {
         String::new()
     } else {
         format!(" refs=[{}]", o.refs.join(", "))
     };
-    format!(
+    let mut text = format!(
         "{prefix} added={} superseded={} conflicts={} procedures={} relationships={} identity={} rejected={}{refs}\n",
         o.added, o.superseded, o.conflicts_flagged, o.procedures_upserted, o.relationships_updated, o.identity_proposed, o.rejected,
-    )
+    );
+    if redactions > 0 {
+        text.push_str(&crate::redact::notice(redactions));
+        text.push('\n');
+    }
+    text
 }

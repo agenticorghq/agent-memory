@@ -1,0 +1,138 @@
+# A fourth set of invented conversations for `conversation_learning.rs`, in the format of the others: to-dos and
+# likes that people mention in passing, to-dos that are finished later or dropped, and general knowledge that nobody
+# has to remember. Written on 2026-12-29, after the first fit of the read-out for them and before it was tried on
+# them. Later fits got more examples of what the first one missed here.
+
+@ held4 passing-to-do
+u: Can you explain how a heat pump works?
+a: It moves heat from outside into the house, like a fridge the other way round. Heat pumps work best with underfloor heating.
+u: Clever. That reminds me, I have to order the oil tank's inspection before Easter.
+a: Good idea.
+u: And are they loud?
+a: Modern ones are about as loud as a fridge.
++ - ; oil tank
+
+@ held4 passing-like
+u: What is a good first instrument for a child?
+a: Many children start with the recorder or the ukulele. A ukulele has only four strings.
+u: Ha, sweet. I love the cello, by the way.
+a: A cello has a very warm sound.
+u: how much is a used ukulele?
+a: Between thirty and eighty euros.
++ - ; cello
+
+@ held4 two-to-dos
+u: ugh, what a morning
+a: What happened?
+u: Nothing bad. I still need to hand the flat keys to Benedikt, and I have to renew the domain by Thursday.
+a: Shall I remind you?
+u: no thanks
++ Benedikt ; keys
++ - ; domain thursday
+
+@ held4 dislikes
+u: Which cheese goes with pears?
+a: Blue cheese is a classic. Pears are in season from August.
+u: I can't stand blue cheese. Something mild?
+a: Then a young Gouda.
+u: perfect
++ - ; blue cheese
+
+@ held4 finished-keys
+x I still need to hand the flat keys to Benedikt.
+= I have to renew the domain by Thursday.
+= Benedikt lives on the ground floor.
+u: morning!
+a: Good morning. What's on today?
+u: Benedikt has the flat keys now, I gave them to him last night.
+a: Great.
++ Benedikt ; keys
+
+@ held4 finished-domain
+x I have to renew the domain by Thursday.
+= I need to pick a new theme for the website.
+= The website runs on a small server in Lyon.
+u: I've renewed the domain, that's one thing less.
+a: Nice, it's good for another year then?
+u: yep
++ - ; domain
+
+@ held4 finished-shelf
+x I need to put up the shelf in the study.
+= I need to buy a lamp for the study.
+u: The shelf in the study is finally up!
+a: Well done.
+u: how high do people usually hang pictures?
+a: The middle of the picture should be at eye level, about 1.50 m.
++ - ; shelf study
+
+@ held4 finished-form
+x I have to send the consent form to Mrs Tamm.
+= Mrs Tamm teaches the second grade.
+u: I sent Mrs Tamm the consent form this morning.
+a: Good.
++ Tamm ; form
+
+@ held4 dropped
+x I want to sign up for the half marathon in Ghent.
+= I run along the canal every Tuesday.
+u: I won't sign up for the half marathon in Ghent after all, my ankle isn't ready.
+a: Sensible. There will be another one.
++ - ; half marathon
+
+@ held4 not-finished
+= I need to write the speech for Vera's farewell.
+= I have to book the hall for the summer party.
+u: I started on the speech for Vera's farewell, but I only have two sentences.
+a: Do you want help with it?
+u: maybe tomorrow
+a: A good speech is short. Three minutes are enough.
+
+@ held4 like-changes
+x I love liquorice.
+= I love dark chocolate.
+u: What sweets keep well in summer?
+a: Boiled sweets and liquorice keep well.
+u: I don't like liquorice any more, I had too much of it.
+a: Then boiled sweets.
++ - ; liquorice
+
+@ held4 only-knowledge
+u: How old do oaks get?
+a: Oaks can live for more than a thousand years. The oldest ones in Europe stand in Bulgaria and Denmark.
+u: wow. And lime trees?
+a: Lime trees reach a similar age. Bees love their flowers.
+u: I love that!
+a: Trees also cool the air in cities.
+
+@ held4 lista
+u: ¿Qué se siembra en marzo?
+a: Tomates en semillero, zanahorias y rábanos. Los rábanos crecen en un mes.
+u: Genial. Por cierto, tengo que recoger las gafas en la óptica el jueves.
+a: Apuntado.
+u: Y me encantan los higos, ¿se dan bien en maceta?
+a: Sí, las higueras crecen bien en maceta.
++ - ; gafas
++ - ; higos
+
+@ held4 feito
+x Tenho de levar a bicicleta à oficina.
+= Tenho de comprar um capacete novo.
+u: Já levei a bicicleta à oficina, fica pronta na sexta.
+a: Boa.
++ - ; bicicleta oficina
+
+@ held4 erledigt
+x Ich muss noch die Heizung entlüften.
+= Ich muss den Keller aufräumen.
+u: Die Heizung ist entlüftet, jetzt wird es überall warm.
+a: Sehr gut.
++ - ; Heizung
+
+@ held4 ticket-done
+x I still have to add the retry to the mail worker.
+= The mail worker sends at most fifty mails a minute.
+u: how far are we?
+a: I added the retry to the mail worker, it tries three times. The tests are green.
+u: great, then the next one please
++ mail ; retry
