@@ -9,27 +9,97 @@
 //! against the whole memory. A memory has parts where it has several sentences or clauses set off by
 //! `;`, or where one sentence lists several things ("A, B and C"). This costs no model call.
 //!
-//! When news ends a part, consolidation keeps `older.valid_to` open and records a
-//! `LinkType::Supersedes(newer -> older)` edge. Recall uses that edge to put `newer` first when both
-//! match a question about the changed part, while unchanged parts stay answered by `older`.
+//! When news ends a part, what is left goes on as a memory of its own ([`super::shorten`]). Where the words don't tell how it
+//! reads without that part, `older.valid_to` stays open and consolidation records a `LinkType::Supersedes(newer -> older)` edge.
+//! Recall uses that edge to put `newer` first when both match a question about the changed part.
 
+mod rest;
 mod split;
 
 use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::model::feedback::STOP;
+use crate::ports::{MemoryCurator, Verifier};
 use crate::read::said_by::SaidBy;
 use crate::storage::Memory;
 
-use super::consolidate::may_replace;
+use super::consolidate::{may_replace, SURE};
+use super::listen;
+pub(super) use rest::Rest;
 pub(super) use split::only_adds;
-use split::{split_parts, FILLER};
+use split::{split_parts, statements, FILLER};
 
 /// Whether `newer` ends one part of `older` and leaves the others. What two different people said is
 /// judged whole.
 pub(super) fn ends_one_part(newer: &Memory, older: &Memory, said_by: &SaidBy) -> bool {
     may_replace(newer, older) && !said_by.differ(newer, older) && names_one_part(&newer.text, &older.text)
+}
+
+/// What news that is against a memory leaves of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Left {
+    Nothing,
+    /// The memory without what the news names ([`rest`]).
+    Rest,
+    /// The news ends a part, but the words don't tell how the memory reads without it. So it stays open as it is, and the news
+    /// goes before it where both match.
+    Whole,
+}
+
+/// What is left of `older` without the item that `newer` names, if that can be a memory: a copy would lose a detail and a claim.
+fn rest_of(newer: &Memory, older: &Memory) -> Option<Rest> {
+    let short = |m: &Memory| m.text.chars().count() <= listen::MAX_QUOTE_CHARS;
+    let plain = !older.has_detail && older.triple.is_none();
+    (plain && short(newer) && short(older)).then(|| rest(&newer.text, &older.text))?
+}
+
+/// What `newer`, which is against `older`, leaves of it, going by the curator where the news names an item ([`over`]). Where that
+/// isn't sure or there is none, the words alone decide.
+pub(super) fn left(newer: &Memory, older: &Memory, said_by: &SaidBy, curator: Option<&dyn MemoryCurator>) -> Left {
+    if !may_replace(newer, older) || said_by.differ(newer, older) {
+        return Left::Nothing;
+    }
+    match curator.and_then(|c| over(c, None, newer, std::iter::once(older)).pop()) {
+        Some((_, left, _)) => left,
+        None if names_one_part(&newer.text, &older.text) => Left::Whole,
+        None => Left::Nothing,
+    }
+}
+
+/// Those of `lists` that the news ends, as a whole ([`Left::Nothing`]) or but for the rest, and how sure the curator is. It is asked
+/// about the item that the news names and about the rest, each by itself, since it seldom finds a whole list over for the sake of
+/// one item. `first` leaves out those whose item has nothing to do with the news.
+pub(super) fn over<'a>(
+    curator: &dyn MemoryCurator,
+    first: Option<&dyn Verifier>,
+    newer: &Memory,
+    lists: impl Iterator<Item = &'a Memory>,
+) -> Vec<(&'a Memory, Left, f32)> {
+    let mut lists: Vec<(&Memory, Rest)> = lists.filter_map(|n| Some((n, rest_of(newer, n)?))).collect();
+    if let Some(v) = first.filter(|_| !lists.is_empty()) {
+        let pairs: Vec<(&str, &str)> = lists.iter().map(|(_, rest)| (newer.text.as_str(), rest.named.as_str())).collect();
+        let Ok(Some(relations)) = v.relate(&pairs) else {
+            return Vec::new();
+        };
+        let mut relations = relations.iter();
+        lists.retain(|_| relations.next().is_some_and(|r| r.related() > 0.5));
+    }
+    let texts = lists.iter().flat_map(|(_, rest)| [rest.named.as_str(), rest.text.as_str()]);
+    let texts: Vec<&str> = texts.collect();
+    if texts.is_empty() {
+        return Vec::new();
+    }
+    let Ok(Some(odds)) = curator.outdated(&newer.text, &texts) else {
+        return Vec::new();
+    };
+    let over = lists.iter().zip(odds.as_chunks::<2>().0);
+    over.filter_map(|(&(n, _), &[item, rest])| match (item, rest) {
+        (_, rest) if rest >= SURE => Some((n, Left::Nothing, rest)),
+        (item, _) if item >= SURE => Some((n, Left::Rest, item)),
+        _ => None,
+    })
+    .collect()
 }
 
 /// The name a text opens with when it is written as somebody's words: `Marta: I prefer tea`.
@@ -42,7 +112,24 @@ fn speaker(text: &str) -> Option<&str> {
 /// Whether `news` names one part of `older` and no other. A `Name:` that opens both may say who
 /// speaks, so the two are then also compared without it.
 fn names_one_part(news: &str, older: &str) -> bool {
-    names_one_of(news, older) || after_same_name(news, older).is_some_and(|(news, older)| names_one_of(news, older))
+    let named = |(news, older)| named_of(news, older, &split_parts(older)).is_some();
+    named((news, older)) || after_same_name(news, older).is_some_and(named)
+}
+
+/// `older` without the item of its list, or the one of its sentences, that `news` names.
+pub(super) fn rest(news: &str, older: &str) -> Option<Rest> {
+    let parts = statements(older);
+    if let [only] = parts[..] {
+        return rest::rest(news, older, only, false);
+    }
+    let part = named_sentence(news, older).or_else(|| after_same_name(news, older).and_then(|(news, said)| named_sentence(news, said)))?;
+    rest::rest(news, older, part, true)
+}
+
+fn named_sentence<'a>(news: &str, older: &'a str) -> Option<&'a str> {
+    let parts = statements(older);
+    let words: Vec<_> = parts.iter().copied().map(Cow::Borrowed).collect();
+    named_of(news, older, &words).map(|i| parts[i])
 }
 
 /// What follows the `Name:`, of one to three words, that opens both texts. Not where it is the
@@ -59,13 +146,11 @@ fn after_same_name<'a>(news: &'a str, older: &'a str) -> Option<(&'a str, &'a st
     (labelled(first) || !later.iter().any(labelled)).then_some((said, rest))
 }
 
-/// Whether the words that only one part of `older` has, as far as `news` has them too, all belong to
-/// the same part.
-fn names_one_of(news: &str, older: &str) -> bool {
-    let split = split_parts(older);
+/// The one part of `older` that has all the words of `news` that only one part has.
+fn named_of(news: &str, older: &str, split: &[Cow<str>]) -> Option<usize> {
     let parts: Vec<HashSet<String>> = split.iter().map(|part| names(part)).collect();
     if parts.len() < 2 {
-        return false;
+        return None;
     }
     let mut said = names(news);
     // `Yard: open. Gate: shut.` labels its parts: nobody is speaking.
@@ -73,7 +158,7 @@ fn names_one_of(news: &str, older: &str) -> bool {
     if let Some(own) = spoken {
         // A name that `older` speaks of is none of another speaker.
         if speaker(news).is_some_and(|new| !names(new).is_subset(&names(older))) {
-            return false;
+            return None;
         }
         // In front of the whole text, the speaker's name tells no part from another.
         for name in names(own) {
@@ -90,7 +175,8 @@ fn names_one_of(news: &str, older: &str) -> bool {
             }
         })
         .collect();
-    named.len() == 1
+    let only = named.len() == 1;
+    named.into_iter().next().filter(|_| only)
 }
 
 /// The words of `text` that can tell one part from another, lower case and without a final "s". A

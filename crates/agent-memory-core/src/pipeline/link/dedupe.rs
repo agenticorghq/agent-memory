@@ -8,11 +8,11 @@ use crate::text::normalize_gist;
 
 use super::reconcile;
 
-/// Keep content twins addressable by their original refs with their own evidence. A typed claim
-/// uses the exact indexed slot and validity, while a generic re-encounter can span sessions.
-pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<bool, ApiError> {
-    if m.is_rule() || m.stale || !m.valid_at(now) || m.supersedes.is_some() {
-        return Ok(false);
+/// The older memories that say the same as `m` in the same words, wishes first. A typed claim uses the exact indexed
+/// slot and validity, while a generic re-encounter can span sessions.
+pub(in crate::pipeline) fn twins(txn: &dyn ReadTxn, m: &Memory, now: Millis) -> Result<Vec<Memory>, ApiError> {
+    if m.is_rule() || m.stale || !m.valid_at(now) {
+        return Ok(Vec::new());
     }
     let typed = m.triple.is_some();
     let rids = if typed {
@@ -28,13 +28,12 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
         .take(reconcile::NEIGHBORS as usize)
         .collect();
     if rids.is_empty() {
-        return Ok(false);
+        return Ok(Vec::new());
     }
     let gist = normalize_gist(&m.text);
     let mut candidates = txn.memories(&rids)?;
-    // Wishes first: once one of them is renewed, `m` stays.
     candidates.sort_by_key(|row| (!marked(row), row.rid));
-    let mut renewed = false;
+    let mut twins = Vec::new();
     for candidate in candidates {
         if !(super::live(candidate.status)
             && candidate.status == m.status
@@ -52,21 +51,14 @@ pub(super) fn run(txn: &mut dyn WriteTxn, m: &Memory, now: Millis) -> Result<boo
             continue;
         }
         let Some(owners) = reconcile::owners(txn, m)? else {
-            return Ok(false);
+            return Ok(Vec::new());
         };
         if reconcile::owners(txn, &candidate)?.as_ref() != Some(&owners) || !same_detail(txn, m, &candidate)? {
             continue;
         }
-        if renew(txn, m, &candidate, now)? {
-            renewed = true;
-        }
-        if renewed {
-            continue;
-        }
-        merge(txn, m, &candidate, now)?;
-        return Ok(true);
+        twins.push(candidate);
     }
-    Ok(false)
+    Ok(twins)
 }
 
 fn same_detail(txn: &dyn ReadTxn, a: &Memory, b: &Memory) -> Result<bool, ApiError> {
@@ -121,6 +113,7 @@ pub(in crate::pipeline) fn same_tags(a: &Memory, b: &Memory) -> bool {
     tags(a) == tags(b)
 }
 
+/// Keep content twins addressable by their original refs with their own evidence.
 pub(in crate::pipeline) fn merge(txn: &mut dyn WriteTxn, m: &Memory, survivor: &Memory, now: Millis) -> Result<(), ApiError> {
     // Older stores counted re-encounters of untyped memories as support. Keep the first use of
     // that counter for compatibility, with SAME_EVENT distinguishing it from corroboration.

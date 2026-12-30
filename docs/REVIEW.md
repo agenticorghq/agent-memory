@@ -152,13 +152,20 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
-## Round 88 (2026-12-30): a memory is judged alone first
+## Round 89 (2026-12-30): a memory is judged alone first
 
 | Id | Decision |
 | --- | --- |
-| AM-ADR-179 | **The answer check reads each memory alone. If nothing answers, it reads those of the assistant's words once more with the request and the sentence before them, but only where the question is closer to both together than to the memory alone.** (Changes AM-ADR-161, which always read them along.) A long request hid the answer of 3 of 43 notes, and an unrelated one made the check less strict: 240 instead of 139 of 555 questions that memory can't answer got an answer. Now it is 173, with 397 instead of 401 of 462 known answers, and 39 instead of 38 of 48 of an agent's own fixes are found. Three limits set before the measurements are missed, and the version was chosen after seeing them ([all numbers](plans/v2.2-questions-about-the-past.md#when-the-surroundings-hide-the-answer)) |
+| AM-ADR-181 | **The answer check reads each memory alone. If nothing answers, it reads those of the assistant's words once more with the request and the sentence before them, but only where the question is closer to both together than to the memory alone.** (Changes AM-ADR-161, which always read them along.) A long request hid the answer of 3 of 43 notes, and an unrelated one made the check less strict: 240 instead of 139 of 555 questions that memory can't answer got an answer. Now it is 173, with 397 instead of 401 of 462 known answers, and 39 instead of 38 of 48 of an agent's own fixes are found. Three limits set before the measurements are missed, and the version was chosen after seeing them ([all numbers](plans/v2.2-questions-about-the-past.md#when-the-surroundings-hide-the-answer)) |
 
 Rejected: always alone (21 of 48 fixes), and a second reading of all memories with what was before them (246 of the 555). One reading only, of whichever text is closer, finds 2 of the 43 long notes less and is not better elsewhere.
+
+## Round 88 (2026-12-30): what is left of a list, and what is told again
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-179 | **News that takes one item from a list ends the list, and what is left of it goes on as a memory of its own, with only words of the old one** (`pipeline/partial/rest.rs`, `pipeline/shorten.rs`). The curator is asked about the item and about the rest, each by itself, since it seldom finds a whole list over for the sake of one item, and often ended all of it. The list as it was told stays as history. If the news is taken back or deleted, the list comes back, and to delete what is left for good is to delete the list. There is one rule for what is a list, and everything else is left as before, because a rest that reads wrong would be a memory that nobody told. On seven people of Memora 7 of 13 such lists are right (0 before). The test over a year was not run before the merge. ([rules, what is left alone, numbers](plans/v2.2-lists-that-change.md)) |
+| AM-ADR-180 | **A fact told again after it had changed holds from that day on** (`pipeline/retold.rs`). It was merged into the old one at once and kept the first day, so what holds now looked like the oldest of three. Now memories with the same text are compared first and merged after. If something in between ended or disputes the old one, the new one stays with its own day. If nothing did, it is kept once, and a recall says when it was last told, `(again Nov 18)`. |
 
 ## Round 87 (2026-12-30): one space for a bank that two versions wrote to
 

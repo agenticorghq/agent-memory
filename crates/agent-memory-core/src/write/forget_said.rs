@@ -145,9 +145,9 @@ impl May {
     }
 
     /// Made by background learning and not kept by anybody since.
-    fn delete(&self, m: &Memory) -> bool {
+    fn delete(&self, txn: &dyn ReadTxn, m: &Memory) -> Result<bool, ApiError> {
         let kept = self.identity.contains(&m.rid) || m.tags.iter().any(|t| t == PINNED_TAG);
-        learned(m) && !kept && !m.is_rule() && self.trust.may_supersede(m.trust)
+        Ok(!kept && !m.is_rule() && self.trust.may_supersede(m.trust) && learned(txn, m)?)
     }
 }
 
@@ -428,7 +428,7 @@ pub(super) fn look(ctx: &Ctx, purged: &[Memory], statements: &Statements) -> Res
         }
         let says_it = !gist.is_empty() || detail.as_ref().is_some_and(|d| !d.1.is_empty());
         let mut rest = m.text.clone();
-        if says_it && may.delete(m) {
+        if says_it && may.delete(&*txn, m)? {
             plan.quote(&m.text, &gist, None, near.by.as_ref());
             detail
                 .iter()
@@ -687,7 +687,7 @@ impl Plan {
                 }
                 continue;
             }
-            if may.delete(&m) {
+            if may.delete(txn, &m)? {
                 self.delete(copy(&m, &hits, None), &hits);
             } else if still_says(&m) {
                 self.left.push(m.r#ref.clone());

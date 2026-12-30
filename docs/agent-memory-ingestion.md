@@ -208,7 +208,10 @@ store.
   same hash returns the stored response, rendered as the repeat asks; the same key with another
   hash answers `conflict`. Refused calls (any error) and `dry_run` calls are not stored, so a
   caller may retry them with the same key.
-- **Content duplicates** are merged at the link stage, not at intake. Two memories are duplicates
+- **Content duplicates** are merged at the link stage, not at intake. Those without a triple wait for
+  stage consolidate if a model compares memories there: what was told in between may have ended or disputed the older one,
+  and then the newer stays, with its own day, and ends it
+  ([rule](plans/v2.2-lists-that-change.md#the-rules)). Two memories are duplicates
   when their normalized gists are equal (NFKC, Unicode case folding, whitespace runs folded to one
   space, trimmed), with the same kind, the same trust, the same triple after entity resolution (or
   neither has one) and no detail or the same detail hash; and the existing memory is linked
