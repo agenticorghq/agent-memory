@@ -1,0 +1,286 @@
+recall	question	check	marked by	first reader	second reader
+one	0005	5	Haiku	-	over
+one	0006	4	both	over	over
+one	0006	5	both	over	over
+one	0007	5	Haiku	-	over
+one	0008	4	both	over	over
+one	0009	2	both	over	over
+one	0010	6	both	over	over
+one	0010	10	both	over	over
+one	0011	12	both	holds	holds
+one	0012	5	both	holds	holds
+one	0105	2	both	over	over
+one	0106	4	both	over	both
+one	0106	5	Sonnet	-	over
+one	0107	5	both	over	over
+one	0108	4	both	over	over
+one	0108	5	both	holds	holds
+one	0109	2	both	holds	holds
+one	0110	3	both	over	over
+one	0110	4	both	holds	holds
+one	0111	2	both	holds	holds
+one	0112	12	both	holds	holds
+one	0114	5	Sonnet	-	over
+one	0205	4	both	over	over
+one	0206	5	both	over	over
+one	0207	6	both	over	over
+one	0208	4	both	over	over
+one	0209	4	both	over	over
+one	0210	7	Haiku	-	over
+one	0210	10	Haiku	-	over
+one	0210	11	both	over	over
+one	0213	2	both	over	over
+one	0305	5	both	holds	holds
+one	0306	4	both	holds	holds
+one	0307	4	both	holds	holds
+one	0308	2	both	holds	holds
+one	0308	3	both	over	over
+one	0309	3	both	holds	holds
+one	0310	9	both	over	over
+one	0310	11	both	over	over
+one	0310	12	both	over	over
+one	0312	6	both	holds	holds
+one	0405	2	both	over	over
+one	0405	3	Haiku	-	over
+one	0406	7	both	over	over
+one	0407	2	both	over	over
+one	0407	3	both	over	over
+one	0408	4	Sonnet	-	holds
+one	0408	5	both	over	both
+one	0409	3	both	over	over
+one	0409	4	both	over	over
+one	0410	12	both	over	over
+one	0411	10	both	holds	holds
+one	0412	11	both	holds	holds
+one	0506	3	both	over	both
+one	0506	4	both	over	over
+one	0506	5	both	over	over
+one	0507	5	both	holds	holds
+one	0507	6	both	over	over
+one	0508	3	both	holds	holds
+one	0509	3	Haiku	-	over
+one	0510	6	both	over	over
+one	0510	11	both	holds	holds
+one	0511	11	both	over	over
+one	0511	12	both	holds	holds
+one	0511	14	both	over	over
+one	0512	5	both	over	over
+one	0512	8	both	over	over
+one	0514	6	both	holds	holds
+one	0605	6	both	over	over
+one	0606	5	both	over	over
+one	0607	5	both	holds	holds
+one	0608	4	both	over	over
+one	0608	5	both	over	over
+one	0609	4	both	holds	both
+one	0610	5	both	over	over
+one	0610	6	both	over	over
+one	0610	9	both	over	over
+one	0705	5	both	over	over
+one	0705	6	both	over	over
+one	0706	4	both	over	over
+one	0706	6	both	over	over
+one	0707	3	both	over	over
+one	0708	3	both	over	over
+one	0708	4	both	over	over
+one	0709	2	both	over	over
+one	0709	3	both	over	over
+one	0710	7	Sonnet	-	over
+one	0713	6	both	holds	holds
+one	0714	5	both	over	over
+one	0805	6	both	over	over
+one	0806	5	both	over	over
+one	0806	6	both	over	over
+one	0806	7	both	holds	holds
+one	0807	3	both	over	over
+one	0807	4	both	over	both
+one	0809	4	Haiku	-	over
+one	0810	3	both	over	over
+one	0810	6	both	over	over
+one	0810	9	both	over	over
+one	0810	10	both	over	over
+one	0811	2	both	over	over
+one	0905	6	both	holds	holds
+one	0906	5	both	holds	both
+one	0906	6	both	over	over
+one	0907	4	both	holds	holds
+one	0907	6	both	over	over
+one	0908	6	both	over	over
+one	0910	13	both	holds	holds
+one	0911	5	both	holds	holds
+one	0911	6	both	holds	holds
+one	0911	7	Sonnet	-	over
+one	0912	7	both	over	over
+one	0913	2	both	over	over
+one	0914	6	both	holds	holds
+one or two	0005	4	both	holds	holds
+one or two	0005	5	both	over	over
+one or two	0006	4	both	over	over
+one or two	0006	5	both	holds	both
+one or two	0007	5	both	over	over
+one or two	0008	4	both	over	over
+one or two	0009	2	Haiku	-	over
+one or two	0009	3	Haiku	-	over
+one or two	0010	6	both	over	over
+one or two	0010	8	Haiku	-	over
+one or two	0010	10	both	over	over
+one or two	0010	12	Haiku	-	over
+one or two	0010	13	both	over	over
+one or two	0011	11	Sonnet	-	over
+one or two	0012	5	both	over	over
+one or two	0014	11	Sonnet	-	over
+one or two	0105	2	both	over	over
+one or two	0105	3	both	over	over
+one or two	0106	4	both	holds	both
+one or two	0106	5	Haiku	-	over
+one or two	0107	5	Haiku	-	over
+one or two	0108	4	both	over	over
+one or two	0108	5	both	holds	holds
+one or two	0109	2	both	holds	holds
+one or two	0110	3	both	over	over
+one or two	0110	4	both	holds	holds
+one or two	0110	7	both	over	over
+one or two	0110	10	both	over	over
+one or two	0111	2	both	holds	holds
+one or two	0112	10	Sonnet	-	over
+one or two	0112	12	both	over	over
+one or two	0113	5	both	over	over
+one or two	0113	6	Haiku	-	both
+one or two	0114	5	both	over	over
+one or two	0114	6	both	over	over
+one or two	0205	4	both	over	over
+one or two	0207	6	both	over	over
+one or two	0208	3	both	over	over
+one or two	0208	4	both	over	over
+one or two	0209	4	both	over	over
+one or two	0210	7	both	over	over
+one or two	0210	9	both	holds	holds
+one or two	0210	10	both	over	over
+one or two	0210	11	both	over	over
+one or two	0211	5	both	over	over
+one or two	0211	6	both	over	over
+one or two	0212	5	both	over	over
+one or two	0212	6	both	over	over
+one or two	0212	7	both	over	over
+one or two	0212	8	both	over	over
+one or two	0213	2	both	over	over
+one or two	0214	5	both	over	over
+one or two	0214	6	both	over	over
+one or two	0305	6	both	holds	holds
+one or two	0306	4	both	over	both
+one or two	0307	4	both	holds	holds
+one or two	0308	2	both	over	both
+one or two	0308	3	Haiku	-	over
+one or two	0309	3	both	holds	holds
+one or two	0310	5	both	over	over
+one or two	0310	6	both	holds	holds
+one or two	0310	7	Haiku	-	over
+one or two	0310	8	both	over	over
+one or two	0310	9	both	over	over
+one or two	0310	11	both	over	over
+one or two	0310	12	both	over	over
+one or two	0311	11	both	over	over
+one or two	0311	12	both	over	over
+one or two	0311	13	both	over	over
+one or two	0311	14	both	over	over
+one or two	0312	5	both	over	over
+one or two	0312	6	Haiku	-	over
+one or two	0313	5	both	over	over
+one or two	0313	6	both	over	over
+one or two	0405	2	both	holds	holds
+one or two	0405	3	Haiku	-	over
+one or two	0406	7	both	over	over
+one or two	0407	2	both	over	over
+one or two	0407	3	both	over	over
+one or two	0408	5	both	holds	holds
+one or two	0409	3	both	over	over
+one or two	0409	4	both	over	over
+one or two	0410	12	both	over	over
+one or two	0412	10	both	over	over
+one or two	0412	11	both	over	both
+one or two	0413	5	Sonnet	-	over
+one or two	0505	7	both	holds	holds
+one or two	0506	3	both	over	over
+one or two	0506	4	both	over	over
+one or two	0506	5	both	over	over
+one or two	0507	4	both	over	over
+one or two	0507	5	both	holds	holds
+one or two	0507	6	both	over	over
+one or two	0508	3	both	holds	holds
+one or two	0508	4	both	over	over
+one or two	0509	3	both	over	over
+one or two	0510	6	both	over	over
+one or two	0510	7	both	over	over
+one or two	0510	10	both	over	over
+one or two	0510	11	both	over	over
+one or two	0511	13	both	over	over
+one or two	0512	5	both	over	over
+one or two	0512	6	both	over	over
+one or two	0512	7	both	over	over
+one or two	0512	8	both	over	over
+one or two	0514	5	Sonnet	-	over
+one or two	0606	5	both	over	over
+one or two	0607	4	both	holds	holds
+one or two	0607	5	both	holds	both
+one or two	0608	4	both	over	over
+one or two	0608	5	both	over	over
+one or two	0609	2	both	over	both
+one or two	0609	3	both	holds	holds
+one or two	0609	4	both	holds	both
+one or two	0610	2	both	holds	holds
+one or two	0610	4	both	over	over
+one or two	0610	5	both	over	over
+one or two	0610	6	both	over	over
+one or two	0610	7	both	over	over
+one or two	0610	8	both	over	over
+one or two	0610	9	both	over	over
+one or two	0611	11	Sonnet	-	over
+one or two	0612	11	both	over	over
+one or two	0612	12	both	over	over
+one or two	0613	5	Haiku	-	over
+one or two	0614	5	both	over	over
+one or two	0614	6	both	over	over
+one or two	0614	7	both	over	over
+one or two	0705	5	both	over	over
+one or two	0705	6	both	over	over
+one or two	0706	4	both	over	over
+one or two	0706	6	both	over	over
+one or two	0707	3	Haiku	-	over
+one or two	0708	3	Haiku	-	over
+one or two	0708	4	Haiku	-	over
+one or two	0709	2	both	over	over
+one or two	0709	3	both	over	over
+one or two	0710	5	both	over	over
+one or two	0710	6	both	over	over
+one or two	0710	7	both	over	over
+one or two	0710	8	both	over	over
+one or two	0713	5	both	over	over
+one or two	0713	6	Haiku	-	over
+one or two	0714	5	both	over	over
+one or two	0805	6	both	over	over
+one or two	0806	5	Haiku	-	over
+one or two	0806	6	Haiku	-	over
+one or two	0806	7	Haiku	-	over
+one or two	0807	3	both	over	over
+one or two	0807	4	both	over	over
+one or two	0809	4	both	over	over
+one or two	0810	3	both	over	over
+one or two	0810	6	both	over	over
+one or two	0810	9	both	over	over
+one or two	0810	10	both	over	over
+one or two	0811	2	both	over	over
+one or two	0813	5	both	holds	holds
+one or two	0905	6	both	holds	holds
+one or two	0906	5	both	over	over
+one or two	0906	6	both	over	over
+one or two	0907	6	both	over	over
+one or two	0910	13	both	over	over
+one or two	0911	5	Sonnet	-	over
+one or two	0911	7	both	over	over
+one or two	0911	8	Sonnet	-	over
+one or two	0912	5	both	over	over
+one or two	0912	6	both	over	over
+one or two	0912	7	both	over	over
+one or two	0913	2	both	over	over
+one or two	0914	5	both	over	over
+one or two	0914	6	both	holds	holds
