@@ -296,7 +296,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         if lex.hits.is_empty() && before > if forgot { hidden(&rids)?.len() } else { 0 } {
             lex.unmatched = crate::read::missing::words(&query, &lexical::query_terms(&query));
         } else if forgot {
-            lex.unmatched = lexical::unmatched_in_shown(txn, &query, &lex.hits, ctx.now, hidden)?;
+            lex.unmatched = lexical::unmatched_in_shown(txn, &filter, &query, &lex.hits, ctx.now, hidden)?;
         }
     }
     tr.lexical_us = trace::us(lex_started.elapsed());

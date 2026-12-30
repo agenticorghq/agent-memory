@@ -241,7 +241,7 @@ pub fn pack_with_mode(
     let ev_cap = if oneline { MAX_SNIPPETS_ONELINE } else { GENERATOR as usize };
     let ev_share = if oneline { 0.5 } else { BUDGET_SHARE };
     // Each day has its year, or none when all that was found is of the present one: "Jan 2" next to "Mar 4, 2028" was
-    // taken for a memory without a date (round 78).
+    // taken for a memory without a date (round 79).
     let told = ranked.iter().map(|(m, _)| m.valid_from);
     let with_year = told.chain(evidence.iter().map(|s| s.hit.at)).any(|at| year(at) != year(now));
     let written = |m: &Memory| {

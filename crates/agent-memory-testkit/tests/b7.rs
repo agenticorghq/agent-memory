@@ -612,8 +612,7 @@ fn a_memory_written_while_the_job_runs_is_redacted() {
     });
 }
 
-/// Words that only the forgotten person's memories have, in their text or in a detail, are as missing as
-/// words that nobody ever told.
+/// Words that only the forgotten person's memories have are as missing as words that nobody ever told.
 #[test]
 fn recall_names_the_same_words_as_missing_as_if_the_person_had_never_been_known() {
     const NEVER: &str = "agt_never";
@@ -624,14 +623,14 @@ fn recall_names_the_same_words_as_missing_as_if_the_person_had_never_been_known(
         }
         let (gist, detail) = ("Ana Ruiz polishes the vault.", Some("With beeswax and a felt cloth."));
         f.remember(A, gist, MemoryKind::Fact, &["Ana Ruiz"], detail, None);
-        let missing = |agent: &str| {
-            let query = Some("Who polishes the green vault with beeswax, Ana Ruiz?".into());
+        let missing_in = |agent: &str, query: &str| {
             let recall = RecallInput {
-                query,
+                query: Some(query.into()),
                 ..Default::default()
             };
             data::<RecallOutput>(&f.agent(agent, "Recall", recall)).unmatched_terms
         };
+        let missing = |agent: &str| missing_in(agent, "Who polishes the green vault with beeswax, Ana Ruiz?");
         f.settle(A);
         f.settle(NEVER);
         assert_eq!(missing(A), Vec::<String>::new());
@@ -640,6 +639,18 @@ fn recall_names_the_same_words_as_missing_as_if_the_person_had_never_been_known(
         assert_eq!(missing(A), missing(NEVER), "queued");
         f.settle(A);
         assert_eq!(missing(A), missing(NEVER), "completed");
+        // More words than are searched for, and the last one only in a memory that waits for the index.
+        let fruit: String = (0..52).map(|n| format!(" fruit{n}")).collect();
+        for agent in [A, NEVER] {
+            f.remember(agent, &format!("We sell{fruit}."), MemoryKind::Fact, &[], None, None);
+            f.settle(agent);
+            f.remember(agent, "The hinge squeaks.", MemoryKind::Fact, &[], None, None);
+            assert_eq!(
+                missing_in(agent, &format!("Do we sell{fruit} hinge?")),
+                Vec::<String>::new(),
+                "{agent}"
+            );
+        }
     });
 }
 

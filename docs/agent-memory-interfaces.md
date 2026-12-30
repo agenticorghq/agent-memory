@@ -493,7 +493,7 @@ value of a single-valued predicate supersedes the old one at the link stage, at 
   is available. The rendered evidence marks the limitation as well.
   If either observation fails to fit, Recall returns neither and omits the
   warning. A missing span alone never establishes that either event was absent.
-- `answer_status` describes the evidence pack. `answerable` means that a verifier read the memories and found support for an answer, `abstain` means no adequate support was packed, `ambiguous` asks the caller to clarify and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
+- `answer_status` describes the evidence pack. `answerable` means that a verifier read the memories and found support for an answer, `abstain` means no adequate support was packed, `ambiguous` means that more than one memory answers, that a name fits more than one, or that memories are only related, and `conflict` flags competing accounts. This is a conservative local heuristic. Scores are retrieval weights, with no probability interpretation.
   Up to `k` = 50, the verifier decides whether memory answers the question. When it does, the
   memories that answer (at most 3) come first and the other candidates follow in rank order, up
   to `k` and `max_tokens`: they are related, not verified. The same holds for `evidence`: an excerpt
@@ -1195,7 +1195,7 @@ MEMORY>>>
   Observations render under FACTS (there is no section of their own).
   In a `recall` every memory has its day in front: `Nov 24:` when everything that was found is of the present
   year (the reader's own, also with `as_of`), and otherwise `Nov 24, 2026:` for all of them, also for those of the
-  present year (rounds 76 and 78, AM-ADR-166 and AM-ADR-168; before, only events and claims had a day, with the
+  present year (rounds 76 and 79, AM-ADR-166 and AM-ADR-169; before, only events and claims had a day, with the
   distance to today). Excerpts do the same. It is the day from which the memory holds, `valid_from`: for an event
   the day on which it happened, for what was learned from a conversation mostly the day on which it was said. "Walked
   6,200 steps today" is of no use without it. When two packable candidates state the same claim
@@ -1207,7 +1207,7 @@ MEMORY>>>
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
   memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text. A word that only
   memories of a forgotten person have is named like one that was never heard: a missing line would tell that there
-  was something (AM-ADR-169).
+  was something (AM-ADR-170).
   Under the fence, the last line of a `recall` with a query says what its memories are worth (round 58,
   AM-ADR-143). It starts with one of these; the words after them are advice to the reader and may change:
 
@@ -1215,8 +1215,9 @@ MEMORY>>>
   | --- | --- |
   | `ANSWERED BY <refs>` | `answerable`: the verifier found the answer in these. The other memories and excerpts are related. An excerpt is named with its message: `e-1c2d3e4f5a #2`. If that only asks the same question, the answer is what was said right after it. |
   | `MATCHED BY WORDS` | `answerable`: keywords, not a question. At least one memory has the words, and nothing judged them. |
-  | `THESE DISAGREE: <refs>` | `conflict` |
-  | `MORE THAN ONE ANSWER: <refs>`, `RELATED ONLY` | `ambiguous`, with memories |
+  | `THESE DISAGREE: <refs>` | `conflict`. The verifier can't tell a value that has changed from two things that are both true or from a dispute, so the advice is: `Give both if both can be true or people disagree; else newest.` If one of the two is marked untrusted, suspect or stale, it is `Say so, or ask.` (AM-ADR-168) |
+  | `MORE THAN ONE ANSWER: <refs>` | `ambiguous`, with memories. The same advice. |
+  | `RELATED ONLY` | `ambiguous`, with memories |
   | `UNCLEAR` | `ambiguous`: a name fits more than one, and no memory is shown |
   | `NO MEMORY ANSWERS THIS` | `abstain`. If the verifier read something, the advice is to ask once more in other words, with `k` 60 and 3,000 tokens, which isn't checked (AM-ADR-167). It is only to ask in other words if there was nothing to read, if `known_at_revision` is set or if the longer advice has no room, and to ask without `kinds` and `about` if the call had one of them. |
   | `NO MEMORY MATCHES THESE WORDS` | `abstain`, for keywords |

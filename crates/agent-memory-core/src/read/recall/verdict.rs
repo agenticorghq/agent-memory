@@ -47,6 +47,12 @@ pub struct Verdict<'a> {
     pub no_room: bool,
 }
 
+/// What to do with two memories on one question. Recall can't tell a value that has changed from things that are
+/// both true ("allergic to nuts", "allergic to penicillin") or from a dispute, but the reader can.
+const WHICH_HOLDS: &str = "Give both if both can be true or people disagree; else newest.";
+/// The same if one of them carries a warning: a web page that was read later must not win by its day.
+const ONE_IS_DOUBTFUL: &str = "Say so, or ask.";
+
 impl Verdict<'_> {
     /// The verdict when no memory and no message is shown, whether some were `found` or not.
     pub(super) fn without_memories(self, found: bool) -> Self {
@@ -108,6 +114,8 @@ impl Verdict<'_> {
     /// reminders, which nothing judged.
     pub(super) fn line(&self, refs: &[String], others: bool, above: bool) -> Option<String> {
         let finding = self.finding?;
+        let warned = refs.iter().any(|r| r.ends_with(')'));
+        let which = if warned { ONE_IS_DOUBTFUL } else { WHICH_HOLDS };
         let refs = refs.join(", ");
         if self.no_room {
             let what = match finding {
@@ -119,8 +127,8 @@ impl Verdict<'_> {
         }
         let mut line = match finding {
             Finding::Answered => format!("ANSWERED BY {refs}."),
-            Finding::Disagree => format!("THESE DISAGREE: {refs}. Say so, or ask."),
-            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. Give them all, or ask which is meant."),
+            Finding::Disagree => format!("THESE DISAGREE: {refs}. {which}"),
+            Finding::Several => format!("MORE THAN ONE ANSWER: {refs}. {which}"),
             Finding::RelatedOnly => format!("RELATED ONLY, none says the answer: {refs}. Ask before you rely on them."),
             Finding::UnclearName => "UNCLEAR: the name fits more than one. Ask who or what is meant.".into(),
             Finding::Matched => {
@@ -152,5 +160,46 @@ impl Verdict<'_> {
             _ => {}
         }
         Some(line)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(finding: Finding, refs: [&str; 2]) -> String {
+        let verdict = Verdict {
+            finding: Some(finding),
+            chosen: &[],
+            asked: &HashMap::new(),
+            messages: &[],
+            narrowed: false,
+            no_room: false,
+        };
+        verdict.line(&refs.map(String::from), false, false).unwrap()
+    }
+
+    #[test]
+    fn two_memories_come_with_what_to_do_about_them() {
+        let advice = "Give both if both can be true or people disagree; else newest.";
+        assert_eq!(
+            line(Finding::Disagree, ["m-1", "m-2"]),
+            format!("THESE DISAGREE: m-1, m-2. {advice}")
+        );
+        assert_eq!(
+            line(Finding::Several, ["m-1", "m-2"]),
+            format!("MORE THAN ONE ANSWER: m-1, m-2. {advice}")
+        );
+    }
+
+    #[test]
+    fn a_memory_that_carries_a_warning_does_not_win_by_its_day() {
+        for warning in ["untrusted", "suspect", "stale"] {
+            let doubtful = format!("m-2 ({warning})");
+            for refs in [["m-1", &doubtful], [&doubtful, "m-1"]] {
+                assert!(line(Finding::Disagree, refs).ends_with(". Say so, or ask."));
+                assert!(line(Finding::Several, refs).ends_with(". Say so, or ask."));
+            }
+        }
     }
 }
