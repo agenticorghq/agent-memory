@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use super::{ask, Snippet};
-use crate::ports::{QueryIntent, Verifier, VerifierScores};
+use crate::ports::{QueryIntent, Verifier};
 use crate::read::{lexical::query_terms, missing};
 use crate::text::fts;
 
@@ -20,9 +20,10 @@ const MARKS: [char; 4] = ['?', '¿', '？', '؟'];
 /// Asked about a reply, to tell "On Friday" from "I couldn't find that". The verifier reads it in any of its languages.
 const NOT_KNOWN: &str = "What does the assistant not know?";
 
-/// A reply that answers the query at least this much of what it answers [`NOT_KNOWN`] counts. Short ones say little without the
-/// question ("At six").
-const ENOUGH: f32 = 0.5;
+/// The least `support` for [`NOT_KNOWN`] of a reply that says nothing. It also has to be this many times what the reply has for
+/// the query: "Ana doesn't know Ida" can be an answer.
+const NOT_KNOWN_FLOOR: f32 = 0.02;
+const NOT_KNOWN_MARGIN: f32 = 2.0;
 
 /// What of a stored message can answer the query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,23 +32,8 @@ pub(super) enum Reads<'a> {
     Message,
     /// It asks what the query asks, and this was the reply.
     Reply(&'a str),
-    /// It asks what the query asks, and nobody replied.
+    /// It asks what the query asks, and nobody replied, or only that they don't know.
     Nothing,
-}
-
-impl<'a> Reads<'a> {
-    /// What to put to the verifier besides the message, to tell whether the reply says something.
-    pub(super) fn doubts(self, query: &'a str) -> Vec<(&'a str, &'a str)> {
-        match self {
-            Self::Reply(reply) => vec![(query, reply), (NOT_KNOWN, reply)],
-            Self::Message | Self::Nothing => vec![],
-        }
-    }
-}
-
-/// Whether a reply says nothing, by the scores of its [`doubts`](Reads::doubts).
-pub(super) fn not_known(doubts: &[VerifierScores]) -> bool {
-    matches!(doubts, [answers, not_known] if answers.support < ENOUGH * not_known.support)
 }
 
 /// Whether a message asks what the query asks, as far as the words tell.
@@ -75,27 +61,51 @@ fn asks(query: &str, text: &str) -> Asks {
     }
 }
 
-/// What to read of each message. The verifier knows a question and search words from a statement, also without a mark. Without
-/// one, or when it has no time, a message that may tell something is read as it is.
+/// What to read of each message. The verifier knows a question and search words from a statement, also without a mark, and a
+/// reply that says something. Without one, or when it has no time, a message that may tell something is read as it is.
 pub(super) fn reads<'a>(query: &str, messages: &'a [Snippet], verifier: Option<&dyn Verifier>, max_wait: Duration) -> Vec<Reads<'a>> {
+    let judge = |pairs: &[(&str, &str)]| match verifier {
+        Some(verifier) if !pairs.is_empty() => ask(verifier, pairs, max_wait).unwrap_or_default(),
+        _ => vec![],
+    };
     let mut asks: Vec<Asks> = messages.iter().map(|m| asks(query, &m.hit.text)).collect();
-    let unsure: Vec<usize> = (0..asks.len()).filter(|&i| asks[i] == Asks::Maybe).collect();
-    if let Some(verifier) = verifier.filter(|v| v.reads_intent() && !unsure.is_empty()) {
+    if verifier.is_some_and(|v| v.reads_intent()) {
+        let unsure: Vec<usize> = (0..asks.len()).filter(|&i| asks[i] == Asks::Maybe).collect();
         // The mark would make a question of "The meeting is on Wednesday, right?".
         let texts: Vec<String> = unsure.iter().map(|&i| messages[i].hit.text.replace(MARKS, " ")).collect();
         let pairs: Vec<(&str, &str)> = texts.iter().map(|text| (text.trim(), QueryIntent::PAIR)).collect();
-        for (i, score) in unsure.into_iter().zip(ask(verifier, &pairs, max_wait).unwrap_or_default()) {
+        for (i, score) in unsure.into_iter().zip(judge(&pairs)) {
             if QueryIntent::from_scores(&score, false) != QueryIntent::Browse {
                 asks[i] = Asks::Yes;
             }
         }
     }
-    let read = |(m, asks): (&'a Snippet, Asks)| match (asks, &m.reply) {
-        (Asks::Yes, Some(reply)) => Reads::Reply(reply),
-        (Asks::Yes, None) => Reads::Nothing,
-        _ => Reads::Message,
-    };
-    messages.iter().zip(asks).map(read).collect()
+    let mut reads: Vec<Reads> = messages
+        .iter()
+        .zip(asks)
+        .map(|(m, asks)| match (asks, &m.reply) {
+            (Asks::Yes, Some(reply)) => Reads::Reply(reply),
+            (Asks::Yes, None) => Reads::Nothing,
+            _ => Reads::Message,
+        })
+        .collect();
+    let mut replies: Vec<(&mut Reads, &str)> = Vec::new();
+    for reads in &mut reads {
+        if let Reads::Reply(reply) = *reads {
+            replies.push((reads, reply));
+        }
+    }
+    let pairs: Vec<(&str, &str)> = replies
+        .iter()
+        .flat_map(|(_, reply)| [(query, *reply), (NOT_KNOWN, *reply)])
+        .collect();
+    let scores = judge(&pairs);
+    for ((reads, _), [answers, not_known]) in replies.into_iter().zip(scores.as_chunks::<2>().0) {
+        if not_known.support >= NOT_KNOWN_FLOOR && not_known.support > NOT_KNOWN_MARGIN * answers.support {
+            *reads = Reads::Nothing;
+        }
+    }
+    reads
 }
 
 #[cfg(test)]

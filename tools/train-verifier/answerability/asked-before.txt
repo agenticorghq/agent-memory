@@ -1,0 +1,125 @@
+# Exchanges of a conversation, and a search that comes later. Only used to measure, never trained on.
+# `kind;message;the assistant's reply;search;text that has to come back`. Kinds: `absent`, nobody told the answer; `reply`, only the reply has it;
+# `tell`, the message tells it, in about the words of the search. `first` helped to choose one limit, `second` was run once.
+= first
+absent;When does the tax office in Graz close?;;When does the tax office in Graz close?;
+absent;Hey, do you happen to know what Loretta pays for her garage?;;What does Loretta pay for her garage?;
+absent;what's the name of the vet in Oban;;What's the name of the vet in Oban?;
+absent;Which battery does the smoke alarm take?;I'm not sure, I don't have anything on the smoke alarm.;Which battery does the smoke alarm take?;
+absent;Who drives Emre to football?;Nobody has told me that so far.;Who takes Emre to football?;
+absent;How many litres does the rain barrel hold?;Hmm, I can't find that. Do you have the manual?;How many litres does the rain barrel hold?;
+absent;Tell me where the fuse box is;I don't have a record of where it is, sorry about that.;Where is the fuse box?;
+absent;When did we last descale the kettle?;That isn't something I've got saved. I can set a reminder for the next time, though.;When did we last descale the kettle?;
+absent;What was the verdict on the blue sofa?;I've gone through our conversations and there is no mention of a blue sofa.;What was the verdict on the blue sofa?;
+absent;Is the ferry to Mull running tomorrow?;I have no access to live timetables, so I can't tell you.;Is the ferry to Mull running tomorrow?;
+absent;Which translator did the publisher suggest?;Let me see... no, that's not in my notes. Who would know?;Which translator did the publisher suggest?;
+absent;Can you check what Dimitra's flat number is?;No flat number is stored for Dimitra.;What is Dimitra's flat number?;
+absent;¿Quién riega las plantas en agosto?;Pues no lo sé, no me lo has dicho nunca.;¿Quién riega las plantas en agosto?;
+absent;¿A qué hora cierra la piscina?;;¿A qué hora cierra la piscina?;
+absent;¿Cómo se llama el gato de Amaia?;No tengo ningún dato sobre el gato de Amaia.;¿Cómo se llama el gato de Amaia?;
+absent;dime cuánto cuesta el abono del teatro;Lo he buscado y no sale nada.;¿Cuánto cuesta el abono del teatro?;
+absent;Quem conserta a bicicleta da Lívia?;Isso eu não sei dizer.;Quem conserta a bicicleta da Lívia?;
+absent;Qual é o ramal da portaria?;;Qual é o ramal da portaria?;
+absent;Quanto custou o conserto do telhado?;Procurei e não achei nenhum valor.;Quanto custou o conserto do telhado?;
+absent;Wie heißt der Hausmeister?;Dazu habe ich leider nichts gespeichert.;Wie heißt der Hausmeister?;
+absent;smoke alarm battery type;;smoke alarm battery type;
+absent;garage rent Loretta;Nothing found.;garage rent Loretta;
+absent;publisher contact Lisbon;;publisher contact Lisbon;
+absent;boat insurance number;I couldn't find a number.;boat insurance number;
+reply;When does the bakery on Hill Street open?;At half past six, and at eight on Sundays.;When does the bakery on Hill Street open?;half past six
+reply;Which key opens the bike shed?;The small brass one with the red tag.;Which key opens the bike shed?;brass
+reply;Who fixed the roof last year?;That was Osric & Sons, in October.;Who fixed the roof last year?;Osric
+reply;Does Imke eat fish?;No, Imke can't stand it.;Does Imke eat fish?;can't stand
+reply;What did we name the new printer?;Gutenberg.;What did we name the new printer?;Gutenberg
+reply;How do I reset the thermostat?;Hold the round button for ten seconds until the display goes dark, then let go.;How do I reset the thermostat?;ten seconds
+reply;Which of the two hotels did Yusuf like?;He didn't like either of them, and stayed with a friend.;Which of the two hotels did Yusuf like?;friend
+reply;tell me who runs the book fair;Clementine Achebe runs it, together with the library.;Who runs the book fair?;Clementine
+reply;What's my locker number?;Your locker is 218.;What's my locker number?;218
+reply;Do I have anything planned on the 12th?;Nothing at all, the 12th is free.;Do I have anything planned on the 12th?;free
+reply;Why did we drop the Ghent supplier?;They missed three deliveries in a row, and nobody answered the phone.;Why did we drop the Ghent supplier?;three deliveries
+reply;¿Qué pintura usamos en el pasillo?;Una mate de color arena, de la marca Titán.;¿Qué pintura usamos en el pasillo?;arena
+reply;¿Cuándo es la revisión del coche?;El 3 de febrero por la mañana.;¿Cuándo es la revisión del coche?;3 de febrero
+reply;Onde a Teresa deixou as chaves?;Com o porteiro.;Onde a Teresa deixou as chaves?;porteiro
+reply;Qual vinho o Joaquim prefere?;Ele não bebe vinho, só cerveja.;Qual vinho o Joaquim prefere?;cerveja
+reply;Wann kommt der Schornsteinfeger?;Am Dienstag zwischen acht und zehn.;Wann kommt der Schornsteinfeger?;Dienstag
+reply;bike shed key;It's the small brass one with the red tag.;bike shed key;brass
+reply;hill street bakery hours;Half past six on weekdays, eight on Sundays.;hill street bakery hours;Half past six
+tell;Loretta pays 80 euros for her garage.;Noted.;What does Loretta pay for her garage?;80 euros
+tell;The fuse box is behind the coats.;Thanks, I'll keep that in mind.;Where is the fuse box?;behind the coats
+tell;The rain barrel holds 200 litres.;Got it.;How many litres does the rain barrel hold?;200
+tell;Emre's coach is called Hakan.;;What is the name of Emre's coach?;Hakan
+tell;The pool closes at nine, right?;Yes, that's right.;When does the pool close?;nine
+tell;The caretaker is Mr. Lindqvist, isn't he?;;Who is the caretaker?;Lindqvist
+tell;Did you know that Dimitra moved to Volos?;I didn't, how nice!;Where did Dimitra move to?;Volos
+tell;My blood type is O negative;OK;What is my blood type?;O negative
+tell;The sofa is not for sale.;Understood.;Is the sofa for sale?;not for sale
+tell;We feed the cat twice a day;Sure.;How often do we feed the cat?;twice
+tell;I take the 7:15 train, and you?;I don't take trains.;Which train do I take?;7:15
+tell;The gallery is closed on Mondays. Can you note that?;Done.;On which day is the gallery closed?;Mondays
+tell;La piscina cierra a las nueve.;Vale.;¿A qué hora cierra la piscina?;nueve
+tell;El gato de Amaia se llama Trasto.;;¿Cómo se llama el gato de Amaia?;Trasto
+tell;La portera se llama Puri, ¿verdad?;Sí.;¿Cómo se llama la portera?;Puri
+tell;O ramal da portaria é 304.;Anotado.;Qual é o ramal da portaria?;304
+tell;A Lívia vende doces na feira.;Que legal!;O que a Lívia vende na feira?;doces
+tell;Der Hausmeister heißt Kruse.;Danke.;Wie heißt der Hausmeister?;Kruse
+tell;The smoke alarm takes a 9V battery.;Noted.;smoke alarm battery;9V
+tell;The boat insurance is with Helvetia.;OK, saved.;boat insurance;Helvetia
+tell;I'm repainting the hallway in sage. How many coats do I need?;Two are enough.;Which color am I painting the hallway?;sage
+tell;Lunch with Beatrix is at one. Should I book a table?;Good idea.;When is lunch with Beatrix?;one
+= second
+absent;Which gate does the Lisbon flight leave from?;The gate isn't known to me yet.;Which gate does the Lisbon flight leave from?;
+absent;What did the electrician say about the cellar?;;What did the electrician say about the cellar?;
+absent;How old is Fenna's horse?;You'd have to ask Fenna, I have no idea.;How old is Fenna's horse?;
+absent;Do we have a spare projector lamp?;I can't confirm that. The inventory isn't something I can see.;Do we have a spare projector lamp?;
+absent;Remind me, who won the pub quiz in May?;There's nothing about a pub quiz in what I have.;Who won the pub quiz in May?;
+absent;where is the first aid kit;No clue, sorry!;Where is the first aid kit?;
+absent;What's the passcode for the meeting room screen?;I don't seem to have it. Maybe reception does?;What's the passcode for the meeting room screen?;
+absent;Could you find out which paper the printer needs?;I searched, without success.;Which paper does the printer need?;
+absent;When is the next blood donation?;;When is the next blood donation?;
+absent;What's Olumide's middle name?;You never told me Olumide's middle name.;What is Olumide's middle name?;
+absent;Did the landlord answer about the balcony?;As far as I can see, no answer has been saved, so I can't say either way.;Did the landlord answer about the balcony?;
+absent;¿Dónde está el botiquín?;Ni idea, lo siento.;¿Dónde está el botiquín?;
+absent;¿Qué día viene la fisioterapeuta?;No he encontrado ninguna cita con ella.;¿Qué día viene la fisioterapeuta?;
+absent;¿Cuántas llaves hay del garaje?;;¿Cuántas llaves hay del garaje?;
+absent;Onde fica o estojo de primeiros socorros?;Não tenho registro disso.;Onde fica o estojo de primeiros socorros?;
+absent;Que horas o Caetano sai do trabalho?;Ele não me contou, e você também não.;Que horas o Caetano sai do trabalho?;
+absent;Welche Schuhgröße hat Mattis?;Das hast du mir noch nicht gesagt.;Welche Schuhgröße hat Mattis?;
+absent;À quelle heure ferme la mairie ?;;À quelle heure ferme la mairie ?;
+absent;printer paper weight;I don't have that.;printer paper weight;
+absent;Fenna horse vet;;Fenna horse vet;
+reply;Which gate did we meet at last time?;Gate C, by the coffee stand.;Which gate did we meet at last time?;Gate C
+reply;Who has the ladder?;Your neighbor Wenzel borrowed it in spring.;Who has the ladder?;Wenzel
+reply;Is Saoirse coming on Sunday?;No, Saoirse has to work.;Is Saoirse coming on Sunday?;has to work
+reply;How long does the paint need to dry?;Overnight.;How long does the paint need to dry?;Overnight
+reply;What do I still owe Pim?;12 euros for the tickets.;What do I still owe Pim?;12 euros
+reply;Who knows the alarm code?;Only Ulrike does, nobody else was told.;Who knows the alarm code?;Ulrike
+reply;Does Ravindra know that we're moving?;Not yet, you wanted to tell him yourself.;Does Ravindra know that we're moving?;yourself
+reply;What is missing for the visa?;The bank statement and one photo are missing.;What is missing for the visa?;bank statement
+reply;Which seat do I like on trains?;Window, facing forward.;Which seat do I like on trains?;facing forward
+reply;Why isn't the dishwasher running?;The inlet hose is blocked. Rinse the filter first, and if that doesn't help, call the service.;Why isn't the dishwasher running?;inlet hose
+reply;How do I export the ledger?;I can't do it for you, but under File there is Export, then choose CSV.;How do I export the ledger?;CSV
+reply;¿Qué le regalamos a Nerea el año pasado?;Una lámpara de lectura.;¿Qué le regalamos a Nerea el año pasado?;lámpara
+reply;¿Le gusta el picante a Unai?;No, nada.;¿Le gusta el picante a Unai?;nada
+reply;Quem vem jantar na sexta?;A Iracema e o marido.;Quem vem jantar na sexta?;Iracema
+reply;Qual é o tamanho da janela da sala?;1,20 por 1,50.;Qual é o tamanho da janela da sala?;1,20
+reply;Womit heizen wir die Werkstatt?;Mit einem Holzofen.;Womit heizen wir die Werkstatt?;Holzofen
+reply;Quel dessert préfère Maëlle ?;Elle n'aime pas les desserts.;Quel dessert préfère Maëlle ?;pas les desserts
+reply;paint drying time;Overnight, longer when it's damp.;paint drying time;Overnight
+reply;visa documents missing;The bank statement and one photo.;visa documents missing;bank statement
+tell;The first aid kit hangs next to the fridge.;Good to know.;Where is the first aid kit?;next to the fridge
+tell;Fenna's horse is 22.;;How old is Fenna's horse?;22
+tell;Mattis wears size 39;OK!;What shoe size does Mattis wear?;39
+tell;The printer needs 90 g paper, doesn't it?;Yes.;Which paper does the printer need?;90 g
+tell;We won the pub quiz in May!;Congratulations!;Who won the pub quiz in May?;We won
+tell;The landlord said no to the balcony.;Sorry to hear that.;Did the landlord answer about the balcony?;said no
+tell;Is it OK if I note that the spare lamp is in the archive?;Sure, noted.;Where is the spare lamp?;in the archive
+tell;Olumide's middle name is Tunde. Nice, no?;It is!;What is Olumide's middle name?;Tunde
+tell;I get up at five.;That's early.;When do I get up?;five
+tell;Nobody has a key to the attic.;Understood.;Who has a key to the attic?;Nobody
+tell;El botiquín está en el baño.;Vale, gracias.;¿Dónde está el botiquín?;en el baño
+tell;Hay tres llaves del garaje.;Anotado.;¿Cuántas llaves hay del garaje?;tres
+tell;O Caetano sai do trabalho às seis.;Certo.;Que horas o Caetano sai do trabalho?;seis
+tell;Mattis hat Größe 39.;Alles klar.;Welche Schuhgröße hat Mattis?;39
+tell;La mairie ferme à midi.;D'accord.;À quelle heure ferme la mairie ?;midi
+tell;The printer paper is 90 g.;Noted.;printer paper;90 g
+tell;The attic key is lost.;Oh no.;attic key;lost

@@ -152,6 +152,14 @@ newest marks and the advice weight for answer quality), then
 22. [History: first-round review](#history-first-round-review): the first review's ledger, kept
    intact as history. Where it and the current decisions differ, the current decisions win.
 
+## Round 69 (2026-12-30): a question is no answer to itself
+
+| Id | Decision |
+| --- | --- |
+| AM-ADR-156 | **A stored message that only asks what the query asks is not read. Its reply is.** The verifier took the question of last week for the answer to the same question, in 121 of 123 cases. A message with at most two new words is now put to the verifier as if it were a query: a question or search words ask, a statement tells. A reply counts unless it fits "What does the assistant not know?" more than twice as well as the query. No new model, no list of phrases ([rule, numbers, limits](plans/v2.2-asked-before.md)). The price: a known fact that is declined at first is now declined the second time, too. It used to come back then, together with everything else. |
+
+Rejected: to leave out such messages with their replies (59 of 124 facts that only the reply had were lost), and training the verifier for it now (a new one needs new additions and a new blind set).
+
 ## Round 68 (2026-12-29): two people with the same kind of fact
 
 The background called "Adaeze sits at desk 27" and "Ines sits at desk 21" a conflict, and did not close a value that had changed once when it changed again.

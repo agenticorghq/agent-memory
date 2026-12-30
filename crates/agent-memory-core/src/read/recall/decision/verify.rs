@@ -142,7 +142,7 @@ pub(super) fn run(
     let reader = verifier.filter(|v| v.ready() && has_time && plan.unread.is_none());
     let reads = asked::reads(plan.query, snippets, reader, max_wait(deadline));
     if label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, &reads, true, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, &reads, operator) {
             // Without a verifier even that it is a label is a guess from its length.
             return match verifier {
                 Some(v) if v.ready() => choice,
@@ -174,16 +174,14 @@ pub(super) fn run(
     };
 
     let fallback = |operator: &mut Operator| {
-        let guess = if label {
-            label_match(plan.query, scoped, snippets, &reads, false, operator)
-                .unwrap_or_else(|| semantic_label(scoped, v_hits, operator).into())
+        if label {
+            semantic_label(scoped, v_hits, operator)
         } else {
-            offline_fallback(plan, scoped, snippets, lex, operator).into()
-        };
-        guess.not_checked()
+            offline_fallback(plan, scoped, snippets, lex, operator)
+        }
     };
     let Some(v) = ready_verifier else {
-        return fallback(operator);
+        return Choice::unchecked(fallback(operator));
     };
 
     match neural_verify(
@@ -205,7 +203,7 @@ pub(super) fn run(
         Ok(choice) => choice,
         Err(why) => {
             degraded.push(why.to_string());
-            fallback(operator)
+            Choice::unchecked(fallback(operator))
         }
     }
 }
@@ -333,12 +331,6 @@ fn neural_verify(
 
     let mut pairs: Vec<(&str, &str)> = formatted.iter().map(|text| (plan.query, text.as_str())).collect();
     proof.review.considered = pairs.len();
-    let mut doubts = Vec::new();
-    for (i, (_, _, reads)) in messages.iter().enumerate() {
-        let of = reads.doubts(plan.query);
-        doubts.push((mem_cands.len() + i, of.len()));
-        pairs.extend(of);
-    }
     // The batch rarely fills every thread, so what a marked query asks for is read along with it.
     let settles = plan.open && verifier.reads_intent();
     if settles {
@@ -349,15 +341,9 @@ fn neural_verify(
         Some(s) => QueryIntent::from_scores(&s, true),
         None => plan.intent,
     };
-    let mut doubted = scores.split_off(formatted.len());
-    for (i, of) in doubts {
-        if asked::not_known(&doubted.drain(..of).collect::<Vec<_>>()) {
-            scores[i].support = 0.0;
-        }
-    }
     proof.review.scored = scores.len();
     if settles && intent == Intent::Label {
-        if let Some(choice) = label_match(plan.query, scoped, snippets, reads, true, operator) {
+        if let Some(choice) = label_match(plan.query, scoped, snippets, reads, operator) {
             return Ok(choice);
         }
     }
