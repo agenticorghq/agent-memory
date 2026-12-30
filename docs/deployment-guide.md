@@ -434,7 +434,7 @@ To restore onto a clean host, unpack the archive into `$HOME`, reinstall the mod
 **What happens when you update again:**
 
 - To `v2.2.0-alpha.6`: what the newer version had saved is searched by meaning again. What was saved in between on the older version is not: it is found by its words only, and there is no warning.
-- To a version after `v2.2.0-alpha.6`: the server repairs such a bank by itself, in the background, from the first call of its agent on. It copies the vectors of one side to the other, without encoding anything again. 10,000 memories take about 6 seconds, 125,000 took 78, and recalls and saves stay as fast meanwhile. **Afterwards the bank is searched by meaning on every version, so you can go back once more.** The disk needs about 2 KB of free space for each memory. `memory.db` stays that much larger, and new memories fill the space.
+- To a version after `v2.2.0-alpha.6`: the server repairs such a bank by itself, in the background, from the first call of its agent on. It copies the vectors of one side to the other, without encoding anything again. 10,000 memories take about 10 seconds and 125,000 took 2.3 minutes, and recalls and saves stay as fast meanwhile. **Afterwards the bank is searched by meaning on every version, so you can go back once more.** The disk needs about 2 KB of free space for each memory. `memory.db` stays that much larger, and new memories fill the space.
 
 **Which banks are affected** (this only reads, and needs `sqlite3` 3.37 or newer):
 

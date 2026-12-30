@@ -7,7 +7,7 @@
 //! program finds. Recall searches the first space until all is copied. Then it goes, in one step with its aside space.
 //!
 //! The spaces say what is left to do, so a restart goes on (what is copied already is passed quickly), and a bank with
-//! one space costs a look at them. A worker pauses after each step for nine times as long as it took, so that others
+//! one space costs a look at them. A worker pauses after each step for 19 times as long as it took, so that others
 //! hardly notice.
 
 use std::collections::HashMap;
@@ -24,7 +24,7 @@ const BATCH: u32 = 128;
 /// Batches that a step passes if all of their vectors were copied before a restart.
 const PASS: u32 = 8;
 /// How many times as long as a step the pause after it takes, and its shortest and longest length.
-const PAUSE: u32 = 9;
+const PAUSE: u32 = 19;
 const MIN_PAUSE: Duration = Duration::from_millis(20);
 const MAX_PAUSE: Duration = Duration::from_secs(5);
 
@@ -165,9 +165,9 @@ mod tests {
         let (mut moves, now) = (Moves::default(), Instant::now());
         let ms = Duration::from_millis;
         let (a, b) = ("a".to_string(), "b".to_string());
-        assert_eq!(moves.pause(&a, ms(10), now), now + ms(90));
-        assert_eq!(moves.pause(&b, ms(1), now), now + ms(110), "after the other's turn");
-        assert_eq!(moves.pause(&a, ms(10), now + ms(500)), now + ms(590));
+        assert_eq!(moves.pause(&a, ms(10), now), now + ms(190));
+        assert_eq!(moves.pause(&b, ms(1), now), now + ms(210), "after the other's turn");
+        assert_eq!(moves.pause(&a, ms(10), now + ms(500)), now + ms(690));
         assert_eq!(
             moves.pause(&a, ms(60_000), now + ms(1_000)),
             now + ms(6_000),
