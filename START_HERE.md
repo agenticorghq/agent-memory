@@ -78,7 +78,7 @@
   order, unverified, and is back at 99.5 % ([round 51](crates/agent-memory-testkit/external-results/longmemeval/round51/README.md)).
 - **A default recall returns what is related too:** it returned at most 3 memories, which gave 69 right answers on 118 LongMemEval
   questions. The memories that answer now come first and related ones follow, up to `k` and `max_tokens`: 111 of 118 with 32,000 tokens
-  (with the default of 1,000 it is 82 % of 150 other questions, see the next point). A recall with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
+  (with the default of 1,000 it is 82 % of 150 other questions, arranged with dates by the test program, see the next point). A recall with `k` = 200 gives 113 to 115. Nothing comes back when no memory answers, as before
   ([round 52](crates/agent-memory-testkit/external-results/longmemeval/round52/README.md)).
 - **Right answers, next to what others publish** ([numbers, differences in the setups, ranked gaps](crates/agent-memory-testkit/external-results/right-answers/README.md), measured at `3342611` with Claude Sonnet as the reader, no paid runs): with a large recall
   (`k` = 200) 97 % on LongMemEval if a program arranges it with dates and replies (published: 90 to 97), 70 to 72 on BEAM (four makers publish 73 to 92 with other readers and graders. On the same 200 questions 69 to 71, and the whole chat gives 72 to 73) and 57 to 59 on Memora (best published: 50, and we get 55 to 56 with as many memories).
