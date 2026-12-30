@@ -4,11 +4,13 @@
 //! that needs a reader when the global budget is spent takes the idle connection of the least
 //! recently used other store; with every reader in use it waits up to 100 ms (a Recall up to 1 s), then answers `Busy`.
 //! Recall snapshots have a lower per-store cap so they leave room for ordinary readers.
+//! Of the Recalls that wait for a store, the one that has to give up first gets the next slot, and a new one doesn't
+//! pass them.
 //!
 //! Lock order: the budget's lock, then pool locks. Checkout waits on the budget's condition
 //! variable with all pool locks released and neither reader capacity nor a Recall slot held.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Deref;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
@@ -132,10 +134,12 @@ impl ReaderBudget {
         mut recall_blocked: bool,
     ) -> Result<ReaderLease<'p>, StoreError> {
         let mut budget = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let turn = (deadline, self.tick.fetch_add(1, Ordering::Relaxed));
+        let _queued = (kind == ReaderKind::Recall).then(|| Queued::new(pool, turn));
         while Instant::now() < deadline {
             {
                 let mut state = pool.state.lock().unwrap_or_else(|e| e.into_inner());
-                if pool.admits(&state, kind) {
+                if pool.admits(&state, kind, Some(turn)) {
                     if let Some(c) = state.idle.pop() {
                         return Ok(pool.lease(&mut state, kind, Some(c), recall_blocked));
                     }
@@ -180,6 +184,29 @@ struct PoolState {
     /// Connections idle, in use or opening.
     live: usize,
     recall: usize,
+    /// The Recalls that wait for a slot.
+    queue: BTreeSet<Turn>,
+}
+
+/// When a waiting Recall gives up, and a number of its own.
+type Turn = (Instant, u64);
+
+/// A Recall in its store's queue, until it has a slot or gives up.
+struct Queued<'p>(&'p PoolShared, Turn);
+
+impl<'p> Queued<'p> {
+    fn new(pool: &'p PoolShared, turn: Turn) -> Self {
+        pool.state.lock().unwrap_or_else(|e| e.into_inner()).queue.insert(turn);
+        Self(pool, turn)
+    }
+}
+
+impl Drop for Queued<'_> {
+    fn drop(&mut self) {
+        self.0.state.lock().unwrap_or_else(|e| e.into_inner()).queue.remove(&self.1);
+        // The next one may have looked while this one was still before it. It has the budget's lock when it looks again.
+        self.0.budget.cv.notify_all();
+    }
 }
 
 struct PoolShared {
@@ -195,8 +222,10 @@ impl PoolShared {
         self.per_store.saturating_sub(1).max(1)
     }
 
-    fn admits(&self, state: &PoolState, kind: ReaderKind) -> bool {
-        kind == ReaderKind::Ordinary || state.recall < self.recall_limit()
+    /// Whether a reader may go now. A Recall goes after those with an earlier `turn`, and after all that wait if it has none.
+    fn admits(&self, state: &PoolState, kind: ReaderKind, turn: Option<Turn>) -> bool {
+        let first = || state.queue.first().is_none_or(|first| turn.is_some_and(|turn| turn <= *first));
+        kind == ReaderKind::Ordinary || (state.recall < self.recall_limit() && first())
     }
 
     fn lease(&self, state: &mut PoolState, kind: ReaderKind, conn: Option<Connection>, recall_blocked: bool) -> ReaderLease<'_> {
@@ -326,7 +355,7 @@ impl ReaderPool {
         // An idle connection at this store needs only its local lock.
         let recall_blocked = {
             let mut state = p.state.lock().unwrap_or_else(|e| e.into_inner());
-            let admits = p.admits(&state, kind);
+            let admits = p.admits(&state, kind, None);
             if admits {
                 if let Some(c) = state.idle.pop() {
                     return Ok(p.lease(&mut state, kind, Some(c), false));
@@ -418,6 +447,31 @@ mod tests {
             waiting_recall.join().unwrap();
         });
         assert_eq!(budget.opens(), 2);
+    }
+
+    #[test]
+    fn the_recall_that_has_to_give_up_first_is_next_and_nobody_passes_it() {
+        let budget = ReaderBudget::new(8);
+        let pool = ReaderPool::new(&budget, 2);
+        let (order, held) = (Mutex::new(Vec::new()), checkout(&pool, ReaderKind::Recall));
+        let recall = |name: &'static str, wait: u64| {
+            let open = || Ok(Connection::open_in_memory().unwrap());
+            let lease = pool.take_with_wait(ReaderKind::Recall, Duration::from_secs(wait), open).unwrap();
+            order.lock().unwrap().push(name);
+            // Whoever is new while others wait goes last.
+            thread::sleep(Duration::from_millis(5));
+            drop(lease);
+        };
+        thread::scope(|s| {
+            for (i, (name, wait)) in [("third", 30), ("first", 10), ("second", 20)].into_iter().enumerate() {
+                let recall = &recall;
+                s.spawn(move || recall(name, wait));
+                wait_for_sleepers(&budget, i + 1);
+            }
+            drop(held);
+            s.spawn(|| recall("last", 40));
+        });
+        assert_eq!(*order.lock().unwrap(), ["first", "second", "third", "last"]);
     }
 
     #[test]

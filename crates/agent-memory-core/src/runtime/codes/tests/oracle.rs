@@ -75,7 +75,7 @@ fn shortlist_matches_exhaustive_byte_distances() {
                     );
                     let mut by_rid = nearest.to_vec();
                     by_rid.sort_unstable_by_key(|&(_, rid)| rid);
-                    let actual: Vec<_> = ix.shortlist(query, k, &admit).collect();
+                    let actual = ix.shortlist(query, k, &admit);
                     assert_eq!(actual, by_rid, "row ID order and distances, dims={dims}, k={k}, deep={deep}");
                 }
             }
