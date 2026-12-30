@@ -681,10 +681,7 @@ mod tests {
             // The same name stands in what would stay.
             ("Ben sweeps the hall and Ben waters the ferns.", "Ben moved away."),
             // What is left would speak of something that nobody knows.
-            (
-                "My mother restores old clocks; the workshop smells of oil.",
-                "My mother stopped restoring clocks.",
-            ),
+            ("I restore old clocks; the workshop smells of oil.", "I stopped restoring clocks."),
             (
                 "Good news, I've found a flat, and I've signed the contract.",
                 "The flat is gone, and the contract is void.",
