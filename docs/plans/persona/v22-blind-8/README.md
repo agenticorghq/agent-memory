@@ -39,11 +39,12 @@ The questions of one bank share their memories, so the real chance is a little l
 - **Authors:** eight separate sessions of a language model, each with only its own part of the brief ([banks](brief-open.md), [histories](brief.md)) and the format checker. None of them saw an older set, the training texts or this
   repository's code. All 34 trades are new.
 - **Readers:** fresh sessions answered all 968 searches from the notes alone, without the expected answers. They agreed on 967, and were unsure about 18. Another session settled these. Every bank with a
-  changed text was read again by others, in three more rounds: in the second they agreed on everything and were unsure about 23, in the last two there was no difference and no doubt. Between these, five
+  changed text was read again by others, in four more rounds: in the second they agreed on everything and were unsure about 23, in the last three there was no difference and no doubt. Between these, five
   keyword searches were only shortened and a few words were added to one note. The histories were checked against their brief three times, until nothing was found.
-- **Compared before the merge, by meaning and by words** (`tools/blind-set/overlap.py`): 1,943 texts with about 110,900 older ones, from all older sets and all training and practice texts on `main` and on all branches (as of 2026-12-30, 12:34 UTC), and
-  with the sentences of the public tests Memora and BEAM (100K and 500K). A reader judged the 802 closest pairs. 54 places asked for or said the same as an older text, none of them from Memora or BEAM. Other sessions, which weren't told what the places
-  resembled, replaced them together with their neighbors (in banks about people, that kind of fact for everybody), about 200 texts in all. The last comparison was clean. One name that an older set had was replaced, too.
+- **Compared before any run, by meaning and by words** (`tools/blind-set/overlap.py`): 1,943 texts with about 131,000 older ones, from all older sets and all training and practice texts on `main` and on all branches (as of 2026-12-30, 12:50 UTC), and
+  with the sentences of the public tests Memora and BEAM (100K and 500K). A reader judged the 846 closest pairs. 58 places asked for or said the same as an older text, none of them from Memora or BEAM. Other sessions, which weren't told what the places
+  resembled, replaced them together with their neighbors (in banks about people, that kind of fact for everybody), about 200 texts in all. The last comparison was clean. The first version on
+  `main` (`8aeb6ff`) had not been compared with training files in `.jsonl`, which `overlap.py` skipped. Four of the 58 places were found only then and replaced, before anything was scored. One name that an older set had was replaced, too.
 - **What the wording gives away:** a simple model that sees only the text of a search, and no memory, tells the two kinds apart better than chance (ridge regression on the embedder's vectors, each bank left out once: area under the curve 0.68, where 0.5 is
   chance; the reviewer's model of words and word pairs gives 0.72, and 0.69 for set 7). So compare
   both kinds of error, and don't take a gain in one alone for understanding.

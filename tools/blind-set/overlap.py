@@ -32,7 +32,7 @@ from transformers import AutoModel, AutoTokenizer
 ROOT = Path(__file__).parents[2]
 MODEL = Path("~/.cache/agent-memory/models/granite-r2").expanduser()
 CODE = ["docs/plans/persona/**/*.rs", "crates/agent-memory-testkit/src/persona/**/*.rs", "tools/**/*.py"]
-LINES = ["tools/train-*/**/*.txt", "crates/agent-memory-testkit/tests/data/**/*.txt"]
+LINES = ["tools/train-*/**/*.txt", "tools/train-*/**/*.jsonl", "crates/agent-memory-testkit/tests/data/**/*.txt"]
 EXAMPLES = {".rs", ".py", ".txt", ".json", ".jsonl"}
 NAME = re.compile(r"\b[^\W\d_a-z][\w’-]+(?: [^\W\d_a-z][\w’-]+)+")
 COMMON = set("alex reed what which does with that from have were where when".split())
