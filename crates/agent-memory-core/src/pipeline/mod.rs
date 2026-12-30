@@ -22,6 +22,7 @@ pub(crate) mod neighbors;
 mod partial;
 pub mod rem;
 pub mod replay;
+mod restate;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};

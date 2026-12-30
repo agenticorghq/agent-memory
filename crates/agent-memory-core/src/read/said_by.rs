@@ -9,6 +9,7 @@ use agent_memory_proto::v1::MentionRole;
 
 use crate::sanitize::for_render;
 use crate::storage::{MemRid, Memory, Mention, NodeRid, ReadTxn, StoreError};
+use crate::text::normalize_gist;
 
 /// The people who said these memories, by their current names. Empty for memories nobody is known to have said.
 #[derive(Debug, Clone, Default)]
@@ -72,6 +73,11 @@ impl SaidBy {
     /// Whether two different people said them.
     pub fn differ(&self, a: &Memory, b: &Memory) -> bool {
         matches!((self.0.get(&a.rid), self.0.get(&b.rid)), (Some(x), Some(y)) if x.0 != y.0)
+    }
+
+    /// Whether they are the same sentence in one voice.
+    pub fn repeats(&self, a: &Memory, b: &Memory) -> bool {
+        self.one_voice(a, b) && normalize_gist(&a.text) == normalize_gist(&b.text)
     }
 
     /// Whether one person said both, or nobody is known to have said either.
