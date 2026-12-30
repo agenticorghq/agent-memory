@@ -17,11 +17,11 @@ TEXTS = [
 ]
 
 
-def fails(code, action):
+def fails(code, action, says=""):
     try:
         action()
     except MemoryFailed as failed:
-        assert failed.code == code, failed
+        assert failed.code == code and says in str(failed), failed
     else:
         raise AssertionError(f"expected {code}")
 
@@ -52,4 +52,6 @@ else:
     for text in TEXTS:
         assert json.dumps(text, ensure_ascii=False)[1:-1] in stored, (text, stored)
     fails("invalid_input", lambda: remember("short", AGENT))
+    # The command line's hint says what to do.
+    fails("invalid_input", lambda: recall("anybody there", "nobody"), "agent-memory init")
 print("python ok", *sys.argv[1:])

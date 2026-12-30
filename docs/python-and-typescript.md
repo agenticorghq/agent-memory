@@ -10,12 +10,15 @@ There is no package to install and nothing outside the standard library.
 | `capture(messages, agent)` | hands over a conversation for memory to learn from, and returns its id |
 
 - Python 3.9+: [`agent_memory.py`](../examples/python/agent_memory.py)
-- TypeScript on Node 22.18+: [`agent-memory.mts`](../examples/typescript/agent-memory.mts)
+- TypeScript on Node 22.18+: [`agent-memory.mts`](../examples/typescript/agent-memory.mts). To check
+  your program with `tsc`, turn on `allowImportingTsExtensions` (with `noEmit`) or
+  `rewriteRelativeImportExtensions`, or it refuses the `.mts` import.
 
 ## From nothing to the first recall
 
-You need Linux (x86-64 or ARM64, the programs are built on Ubuntu 24.04), `curl`, `git`, and
-Python or Node. Download and check the two programs:
+You need Linux, `curl`, `git`, and Python or Node. The x86-64 programs need glibc 2.34 or later,
+so Ubuntu 22.04 and Debian 12 should work; they were tried on Ubuntu 24.04. The ARM64 programs
+have not been tried. Download and check the two programs:
 
 ```sh
 VERSION=v2.2.0-alpha.6
@@ -31,8 +34,7 @@ for archive in *.tar.gz; do tar -xzf "$archive"; done
 export PATH="$PWD:$PATH"
 ```
 
-Save `agent_memory.py` or `agent-memory.mts` (linked above) in `~/agent-memory`. Then start a
-server, give your project an agent, and run the example:
+Start a server, give your project an agent, save the example in the project and run it:
 
 ```sh
 agent-memoryd init
@@ -40,12 +42,49 @@ agent-memoryd serve > server.log 2>&1 &
 sleep 2
 git init -q myproject && cd myproject
 agent-memory init copilot
-python3 ../agent_memory.py copilot   # or: node ../agent-memory.mts copilot
+EXAMPLES=https://raw.githubusercontent.com/agenticorghq/agent-memory/main/examples
+curl -fsSLO "$EXAMPLES/python/agent_memory.py"
+python3 agent_memory.py copilot
 ```
 
-It saves a memory, recalls it and hands over a short conversation.
+For TypeScript, the last two lines are:
+
+```sh
+curl -fsSLO "$EXAMPLES/typescript/agent-memory.mts"
+node agent-memory.mts copilot
+```
+
+It saves a memory, recalls it and hands over a short conversation. It prints these lines, with
+your own references and id:
+
+```text
+saved m-2be27d8676
+recalled m-2be27d8676 Run formatting before the unit tests.
+captured e-579e6a9539
+```
+
+If it does not, read `~/agent-memory/server.log`: the reason a server did not start is only there,
+for example that its port, 7720, is taken.
+
+**Time to the first recall:** 3.7 seconds from the first command to the end of the example, with
+the public `v2.2.0-alpha.6` and an empty home directory on Ubuntu 24.04 (x86-64, 4 cores, 15 GB).
+1.2 seconds were the 13 MB download and 2 seconds the `sleep`. The network decides the download
+time. The server's 211 MB search model arrived by itself 4 to 5 seconds after the start.
+
+## The next day
+
+Closing the terminal stops the server. To go on, start it again. Do not run `init` again.
+
+```sh
+cd ~/agent-memory
+export PATH="$PWD:$PATH"
+agent-memoryd serve > server.log 2>&1 &
+cd myproject
+```
 
 ## In your program
+
+Put your program in `myproject`, beside the example file. A TypeScript program is a `.mts` file too.
 
 ```python
 from agent_memory import MemoryFailed, capture, recall, remember
@@ -65,6 +104,8 @@ await capture([{ role: "user", text: "Please keep the queries in one file." }], 
 
 ## What to know
 
+- **Without a verifier, expect unrelated memories.** The server above has none, so a question
+  returns up to 20 memories, most of them unrelated to it.
 - **Where it runs.** Run your program inside the folder where you ran `agent-memory init`. The
   agent's name is looked up in the identity file there. For a sandbox or another machine, see the
   [access model](agent-memory-access.md).

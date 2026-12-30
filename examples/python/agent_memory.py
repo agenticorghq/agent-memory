@@ -12,8 +12,8 @@ import sys
 class MemoryFailed(Exception):
     """The call did not succeed. `code` is e.g. "unavailable" or "invalid_input"."""
 
-    def __init__(self, code, message):
-        super().__init__(f"{code}: {message}")
+    def __init__(self, code, message, hint=None):
+        super().__init__(f"{code}: {message}" + (f" ({hint})" if hint else ""))
         self.code = code
 
 
@@ -31,10 +31,11 @@ def _call(verb, fields, agent, *, session=None, key=None):
         reply = json.loads(run.stdout)
         if reply["ok"] is True:
             return reply["data"]
-        code, message = reply["error"]["code"], reply["error"]["message"]
+        error = reply["error"]
+        code, message, hint = error["code"], error["message"], error.get("hint")
     except (ValueError, KeyError, TypeError):
         raise MemoryFailed("no_reply", run.stderr.strip() or f"exit {run.returncode}") from None
-    raise MemoryFailed(code, message)
+    raise MemoryFailed(code, message, hint)
 
 
 def remember(text, agent, *, key=None):

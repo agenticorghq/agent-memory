@@ -12,8 +12,11 @@ const TEXTS = [
   "Ünïcode from TypeScript: ação, ¿qué?, 中文记忆 🧠",
   "First line.\nSecond line.",
 ];
-const fails = (code: string, action: Promise<unknown>) =>
-  assert.rejects(action, (error) => error instanceof MemoryFailed && error.code === code);
+const fails = (code: string, action: Promise<unknown>, says = "") =>
+  assert.rejects(
+    action,
+    (error) => error instanceof MemoryFailed && error.code === code && error.message.includes(says),
+  );
 
 if (process.argv[2] === "garbled") {
   await fails("no_reply", recall("anybody there", AGENT));
@@ -36,5 +39,7 @@ if (process.argv[2] === "garbled") {
   const stored = JSON.stringify(JSON.parse(execFileSync("agent-memory", get, { encoding: "utf8" })));
   for (const text of TEXTS) assert.ok(stored.includes(JSON.stringify(text).slice(1, -1)), text);
   await fails("invalid_input", remember("short", AGENT));
+  // The command line's hint says what to do.
+  await fails("invalid_input", recall("anybody there", "nobody"), "agent-memory init");
 }
 console.log("typescript ok", ...process.argv.slice(2));

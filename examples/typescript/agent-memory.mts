@@ -1,8 +1,8 @@
 // agent-memory from TypeScript: remember, recall and capture over the command line.
 //
-// Copy this file into your program. It needs Node 22.18+ (or any TypeScript build),
-// `agent-memory` on PATH, a running server, and must run inside the folder where you ran
-// `agent-memory init <handle>`.
+// Copy this file into your program. It needs Node 22.18+, `agent-memory` on PATH,
+// a running server, and must run inside the folder where you ran `agent-memory init <handle>`.
+// For `tsc`, turn on `allowImportingTsExtensions` or `rewriteRelativeImportExtensions`.
 
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url";
 /** The call did not succeed. `code` is e.g. "unavailable" or "invalid_input". */
 export class MemoryFailed extends Error {
   code: string;
-  constructor(code: string, message: string) {
-    super(`${code}: ${message}`);
+  constructor(code: string, message: string, hint?: string) {
+    super(`${code}: ${message}` + (hint ? ` (${hint})` : ""));
     this.code = code;
   }
 }
@@ -36,8 +36,9 @@ function call(verb: string, fields: object, agent: string, options: Options = {}
         // Handled below with every other reply that is not the command line's own.
       }
       if (reply?.ok === true) resolve(reply.data);
-      else if (reply?.error?.code) reject(new MemoryFailed(reply.error.code, reply.error.message));
-      else reject(new MemoryFailed("no_reply", stderr.trim() || String(error ?? "unknown reply")));
+      else if (reply?.error?.code) {
+        reject(new MemoryFailed(reply.error.code, reply.error.message, reply.error.hint));
+      } else reject(new MemoryFailed("no_reply", stderr.trim() || String(error ?? "unknown reply")));
     });
     // The input goes over standard input, so no text is ever read as a flag.
     // A CLI that could not start or exits early is reported by the callback above.
