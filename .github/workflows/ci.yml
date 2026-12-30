@@ -101,6 +101,15 @@ jobs:
           cargo test --locked -p agent-memory-testkit --lib latency_store
           cargo test --locked -p agent-memory-bench --bin agent-memory-bench fleet
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Python and TypeScript examples against a throwaway server
+        run: |
+          cargo build --locked -p agent-memoryd -p agent-memory
+          bash examples/check.sh target/debug
+
       - name: Daemon embed feature check & light CLI size gate (<= 3 MiB)
         run: |
           cargo check --locked -p agent-memoryd --features embed

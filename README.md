@@ -34,7 +34,7 @@ release decision, the next engineering tasks and how to verify changes.
 The [deployment guide](docs/deployment-guide.md) covers installing (pre-built Linux binaries or
 from source), installing and turning on the models (`verifier-v5-multilingual`, `verifier-deep-v1`,
 and the local curator), choosing settings, connecting agents, backup and restore, updating, and
-going back to a previous version. There are four ways to connect an agent:
+going back to a previous version. There are five ways to connect an agent:
 
 - **Command line:** `agent-memory`, with `--format json` for scripts and other languages, and a
   [skill](skills/agent-memory/SKILL.md) that tells the agent when to use it. In a running project,
@@ -43,6 +43,8 @@ going back to a previous version. There are four ways to connect an agent:
   server's own `/mcp` address over HTTPS for agents that can't run the CLI (off by default).
 - **Hooks:** `agent-memoryd setup --harness claude-code` or `codex`. They only save. The agent
   still has to ask for its memories.
+- **Python or TypeScript:** [three small functions](docs/python-and-typescript.md) over the command
+  line, to copy into your program.
 - **Rust:** the client in `crates/agent-memory-cli`. The [persona quickstart](docs/persona-quickstart.md)
   tries it and the command line on a throwaway store, with evidence, corrections, sessions and a restart.
 

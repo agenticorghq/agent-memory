@@ -97,7 +97,7 @@ pub(crate) fn call_failure(e: CallError) -> Failure {
         CallError::Offline(m) => Failure::new(
             "unavailable",
             format!("the memory server is offline ({m})"),
-            "start it: agentmemoryd serve (or the host's or operator's restart)",
+            "start it: agent-memoryd serve (or the host's or operator's restart)",
         ),
         CallError::WrongServer(m) => Failure::new(
             "wrong_server",
@@ -241,7 +241,7 @@ pub fn init(env: &Env, io: &mut Io, args: &[String]) -> i32 {
     }
     let rel = path.strip_prefix(&root).unwrap_or(&path).display().to_string();
     io.say(&format!(
-        "ok agent {handle} ({}) on {}\nwrote {rel}  (commit it; it holds no secrets)\nadd this line to the agent's instructions:\n  Your long-term memory is agent-memory: run `agent-memory primer`, then remember and recall as it says.\noptional: agentmemoryd setup --harness claude-code|codex installs the capture hooks\n",
+        "ok agent {handle} ({}) on {}\nwrote {rel}  (commit it; it holds no secrets)\nadd this line to the agent's instructions:\n  Your long-term memory is agent-memory: run `agent-memory primer`, then remember and recall as it says.\noptional: agent-memoryd setup --harness claude-code|codex installs the capture hooks\n",
         identity.agent_id, identity.server_id
     ));
     0

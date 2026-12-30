@@ -437,7 +437,7 @@ pub(super) fn rest(news: &str, older: &str, part: &str, others: bool) -> Option<
 }
 
 /// Whether one of two statements can go without the other, since both are built alike: "I water the ferns. I feed the orchid." After
-/// "I love opera; the costumes are a delight" nobody knows what the second is about without the first.
+/// "I restore old clocks; the workshop smells of oil" nobody knows what the second is about without the first.
 fn stands_apart(part: &str, other: &str) -> bool {
     let label = |text: &str| text.contains(": ");
     let bare = |text: &str| -> Vec<Word> { words(without_label(text)).into_iter().filter(|w| !w.article).collect() };
@@ -682,24 +682,21 @@ mod tests {
             ("Ben sweeps the hall and Ben waters the ferns.", "Ben moved away."),
             // What is left would speak of something that nobody knows.
             (
-                "I adore the opera house; the balconies are always such a sight.",
-                "I can't stand the opera house any more.",
+                "My mother restores old clocks; the workshop smells of oil.",
+                "My mother stopped restoring clocks.",
             ),
             (
-                "Talking of trips, I've thought about trains, and I've decided to skip Norway.",
-                "I decided to see Norway after all, and thought about trains.",
+                "Good news, I've found a flat, and I've signed the contract.",
+                "The flat is gone, and the contract is void.",
             ),
-            (
-                "The opera house is my favourite; the balconies are such a sight.",
-                "I can't stand the opera house any more.",
-            ),
+            ("The mill is my workplace; the river is so loud there.", "I left the mill in May."),
             (
                 "The staging server is in Oslo. The database runs on port 5440.",
                 "We shut down the staging server.",
             ),
             (
-                "Talking of trips, we looked at trains, and we decided to skip Norway.",
-                "We decided to see Norway after all.",
+                "Good news, we found a flat, and we signed the contract.",
+                "The flat is gone, and the contract void.",
             ),
             // Statements of their own are no items.
             (

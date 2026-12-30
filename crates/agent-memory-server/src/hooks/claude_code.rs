@@ -197,7 +197,7 @@ pub fn parse(payload: &str, file: Option<&[u8]>, transcript: &Transcript) -> Res
         }
         other => Err(
             ApiError::invalid("hook.payload", format!("hook {other:?} is not one claude-code/1 captures"))
-                .hint("`agentmemoryd setup --harness claude-code` installs PostToolUse, PostToolUseFailure and Stop"),
+                .hint("`agent-memoryd setup --harness claude-code` installs PostToolUse, PostToolUseFailure and Stop"),
         ),
     }
 }

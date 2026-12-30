@@ -48,8 +48,9 @@ Everything runs on local models. Keep the data and the results outside this repo
    ./target/release/agent-memory-bench memora --data ~/data/memora --out ~/out/memora-raw --raw
    ```
 
-Each worker (`--workers`, 2 by default) needs about 1 GB and up to two cores. A run that was stopped goes on where it was, at the first
-person who isn't done. Times are only right with `--workers 1` and nothing else running. `report.md` in the `--out` folder has the tables, and `wrong.txt` what was missing or outdated, with the texts.
+Each worker (`--workers`, 2 by default) needs about 1 GB and up to two cores. A run that was stopped goes on where it was: after the last
+five conversations that it finished for a person. The engine starts anew every five conversations, also in a run that is never stopped, so
+compare only runs of the same bench. Times are only right with `--workers 1` and nothing else running. `report.md` in the `--out` folder has the tables, and `wrong.txt` what was missing or outdated, with the texts.
 
 | Option | What it does |
 | --- | --- |
@@ -58,6 +59,33 @@ person who isn't done. Times are only right with `--workers 1` and nothing else 
 | `--ask-again` | asks the stores of the earlier run again: for a change in recall only. A change in learning needs a new `--out` |
 | `--recalls 20:2000,100:4000` | also asks with these most memories and tokens; a third number is `min_score_ratio` |
 | `--unchecked` | recall without the answer check |
+
+## A branch next to main, in one command
+
+To iterate on learning or recall. **A release decision needs the full run above.**
+
+```sh
+python3 -I tools/public-tests/memora_compare.py                 # main and your working tree, 2 people
+python3 -I tools/public-tests/memora_compare.py --people 4      # adds 2 people, keeps what is done
+python3 -I tools/public-tests/memora_compare.py --branch <commit>
+```
+
+It builds both, learns Memora weekly with each, and prints them side by side:
+
+- documents written together that are there in a default recall, outdated facts closed, and finished to-dos closed, of those learned;
+- how many memories were closed, ended in part, or merged as the same, and the texts of those that only one side closed or merged;
+- the difference between the two `wrong.txt`.
+
+It needs no network. It reads the data from `/opt/agent-memory-eval/memora` (`--data`) and the model archives from `/opt/agent-memory-models`
+and `/opt/agent-memory-eval` (`--models`); the four `AGENT_MEMORY_..._DIR` variables above win over the archives. It keeps builds and results in
+`$CARGO_TARGET_DIR/memora-compare`.
+
+**It takes long**: with 2 people, about 40 minutes the first time on a busy 8-core office machine. An agent's command is stopped after 10 minutes:
+give it that long, and run the same command again until it prints the numbers. It goes on where it was. Don't change the code in between, or
+your side starts over; main's side is kept until main moves. Both commits need a bench that goes on after a cut-off, so rebase an older
+branch first.
+
+Two people have few of each thing, so one more or less closed to-do may be chance. Not covered: everything but Memora weekly, BEAM, and latency.
 
 ## How it counts
 
