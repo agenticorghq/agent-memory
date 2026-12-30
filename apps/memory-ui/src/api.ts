@@ -17,6 +17,8 @@ export interface Neighbour {
   valid_from: string;
   valid_to: string | null;
   recorded_at: string;
+  /** Only a part of the older of the two is over: both still hold. */
+  partial: boolean;
 }
 
 export interface Thread {

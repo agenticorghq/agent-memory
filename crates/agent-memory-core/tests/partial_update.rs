@@ -494,7 +494,7 @@ fn a_list_saved_late_gets_every_later_change_first() {
 }
 
 #[test]
-fn a_partial_update_is_no_replacement_to_inspect() {
+fn inspect_shows_a_partial_update_on_both_sides_and_marks_it() {
     let bank = Bank::new(WholeBehavior::Replaces);
     let list = bank.save("Depot-1 runs v2.1.4. Depot-2 runs v2.1.4.");
     let updated = bank.save("Depot-1 now runs v2.2.0.");
@@ -502,7 +502,13 @@ fn a_partial_update_is_no_replacement_to_inspect() {
     let inspector = bank.engine.inspect(AGENT).unwrap();
     for mem_ref in [&list, &updated] {
         let chain = inspector.lineage(mem_ref).unwrap().chain;
-        assert_eq!(chain.len(), 1, "{mem_ref}");
-        assert!(chain[0].supersedes.is_empty() && chain[0].superseded_by.is_empty(), "{mem_ref}");
+        assert_eq!(chain.len(), 2, "{mem_ref}");
+        let (older, newer) = (&chain[0], &chain[1]);
+        assert_eq!((&older.memory.r#ref, &newer.memory.r#ref), (&list, &updated), "{mem_ref}");
+        let by = older.superseded_by.iter().map(|n| (&n.r#ref, n.partial));
+        assert_eq!(by.collect::<Vec<_>>(), [(&updated, true)], "{mem_ref}");
+        let of = newer.supersedes.iter().map(|n| (&n.r#ref, n.partial));
+        assert_eq!(of.collect::<Vec<_>>(), [(&list, true)], "{mem_ref}");
+        assert!(older.memory.valid_to.is_none() && older.supersedes.is_empty() && newer.superseded_by.is_empty());
     }
 }

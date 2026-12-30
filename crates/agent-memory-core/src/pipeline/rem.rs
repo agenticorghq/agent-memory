@@ -122,9 +122,9 @@ fn decide(engine: &Engine, agent: &AgentId, store: &dyn Store, m: MemRid, time: 
         match Finder::open(engine, agent, txn.as_ref(), now)? {
             Some(f) if f.reviewable(&m, now)? => match f.nearest(&m)? {
                 Some(mut near) => {
-                    // What `m` has ended in part stays open, and there is nothing more to do about it.
-                    let ended = txn.links(&[m.rid], Direction::Out, Some(&[LinkType::Supersedes]), LINKS)?;
-                    near.retain(|n| !ended.iter().any(|l| l.to == n.rid));
+                    // Where one of the two has ended a part of the other, both stay open and nothing more is to be done.
+                    let ended = txn.links(&[m.rid], Direction::Both, Some(&[LinkType::Supersedes]), LINKS)?;
+                    near.retain(|n| !ended.iter().any(|l| l.from == n.rid || l.to == n.rid));
                     let rids: Vec<MemRid> = std::iter::once(m.rid).chain(near.iter().map(|n| n.rid)).collect();
                     let said_by = SaidBy::load(txn.as_ref(), &rids)?;
                     Some((m, near, said_by))

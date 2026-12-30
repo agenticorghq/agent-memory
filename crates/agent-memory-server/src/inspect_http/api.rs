@@ -436,6 +436,7 @@ fn neighbours(rows: &[Neighbour]) -> Value {
             json!({
                 "ref": n.r#ref, "text": n.text, "valid_from": format_ms(n.valid_from),
                 "valid_to": n.valid_to.map(format_ms), "recorded_at": format_ms(n.recorded_at),
+                "partial": n.partial,
             })
         })
         .collect()
