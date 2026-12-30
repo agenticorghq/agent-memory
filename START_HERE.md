@@ -40,7 +40,8 @@
   are [read once instead of twice](docs/plans/v2.2-capture-cost.md#read-once-unless-something-may-be-a-quote), tool calls are not read at all, and fewer facts of technical texts are lost as quotes: 4.4 s for that day, two thirds of the time for a short talk, and 18 instead of 13 memories
   from a long agent turn. In a test of 5 long pasted texts, each read four ways, 104 of 172 sentences are recognized as somebody else's (48 before). **Still open:** 8 clients at once on 1M memories (40 of 95 unchecked), and long reports.
 - **To-dos and likes that people mention in passing are learned** (on `main`, not released; [cause, results, limits](docs/plans/v2.2-to-dos-and-likes.md)): "that reminds me, I need to renew my passport" was lost, since the
-  labelled sentences had next to no to-dos and likes. Of 18 to-dos in a list that was only used to count all are kept (0 before), of 36 likes and changed likes 36 (7), and of 10 sentences of general knowledge none (3). When a to-do is done, it mostly ends (8 of 9).
+  labelled sentences had next to no to-dos and likes. On a list written after the change all 12 to-dos (3 before) and 12 likes (9) are kept, and 1 of 17 sentences of general knowledge (8). On the public test Memora memory holds
+  @M85@ of what it should (46 %). When a to-do is done, it mostly ends (6 of 7).
 - **Verifiers that anyone may use, also commercially:** `verifier-v5-multilingual` and `verifier-v5` (English) replace all older
   ones, which came from data for non-commercial use only ([results, sources and open legal
   points](docs/plans/v2.2-open-checkers.md), [training](tools/train-verifier/README.md)). They were trained from the bare language

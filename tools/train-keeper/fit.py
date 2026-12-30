@@ -7,7 +7,8 @@
 With names behind it ("quoted" "may be quoted") only these are fitted, and the others stay as they are in the file.
 
 Needs numpy and scikit-learn. The strength of the regularization is chosen by cross-validation on
-the labelled sentences alone; no evaluation set of this repository is read here.
+the labelled sentences alone; no evaluation set of this repository is read here. How sure "keep" and "quoted" have
+to be (`sure`) was chosen on `conversation_learning`, all of it.
 """
 
 import json
