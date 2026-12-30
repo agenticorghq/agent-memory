@@ -10,11 +10,11 @@
 //!
 //! A wrong rest would be a memory that nobody told, so there is one only where the words show a list: it ends with "and" and the
 //! last item, stands behind words of its own, and all its items are of one kind. Of 403,000 pairs of memories from long talks
-//! that leaves 1,692. All others are left as they are, for the news to go before them.
+//! that leaves 500. All others are left as they are, for the news to go before them.
 
 use std::ops::Range;
 
-use super::split::{leans_back, mask, states_something, FILLER, NON_STANDALONE_OPENERS, RELATIONAL_LEADERS};
+use super::split::{leans_back, mask, statements, states_something, FILLER, NON_STANDALONE_OPENERS, RELATIONAL_LEADERS};
 use crate::model::feedback::STOP;
 
 /// A memory without what the news names.
@@ -35,6 +35,8 @@ const ARTICLES: &[&str] = &[
 ];
 /// Words that an item can't be taken from alone: "a jar of onions", "Maria da Silva", "such as onions".
 const OPEN: &[&str] = &["of", "de", "del", "da", "do", "dos", "du", "di", "von", "van", "such"];
+/// With these a statement begins, and no item: "I've sold the boat".
+const I: &[&str] = &["i", "yo", "eu", "ich", "je", "j"];
 const QUOTES: &[char] = &['"', '“', '«', '\'', '‘', '„'];
 /// How much of an item the news must have to name it.
 const NAMED: f32 = 0.6;
@@ -338,9 +340,10 @@ fn without_items(sentence: &str, news: &[Word]) -> Option<Rest> {
         }
     }
     // "while" and "but" begin no item, but "to" may where the first item has it too. "When" and "on" begin no list.
-    let opener = |w: &Word| NON_STANDALONE_OPENERS.contains(&w.key.as_str());
+    let key_in = |w: &Word, list: &[&str]| list.contains(&w.key.split(['\'', '’']).next().unwrap_or(&w.key));
+    let opens = |w: &Word| key_in(w, NON_STANDALONE_OPENERS) || key_in(w, I);
     let repeated = |w: &Word| words[0].iter().any(|other| other.key == w.key);
-    if opener(&words[0][0]) || words[1..].iter().any(|item| opener(&item[0]) && !repeated(&item[0])) {
+    if key_in(&words[0][0], NON_STANDALONE_OPENERS) || words[1..].iter().any(|item| opens(&item[0]) && !repeated(&item[0])) {
         return None;
     }
     // In "A, B and C" the first may be no item ("In my free time, I play guitar and piano"), or the second may go on after the "and"
@@ -404,6 +407,7 @@ pub(super) fn rest(news: &str, older: &str, part: &str, others: bool) -> Option<
             text: format!("{before}{}{after}", rest.text),
             ..rest
         },
+        None if others && !statements(older).iter().all(|other| stands_apart(part, other)) => return None,
         None if others => without_part(part, before, after, &news)?,
         None => return None,
     };
@@ -425,6 +429,17 @@ pub(super) fn rest(news: &str, older: &str, part: &str, others: bool) -> Option<
         rest.text = chars.next()?.to_uppercase().chain(chars).collect();
     }
     Some(rest)
+}
+
+/// Whether one of two statements can go without the other, since both are built alike: "I water the ferns. I feed the orchid." After
+/// "I love opera; the costumes are a delight" nobody knows what the second is about without the first.
+fn stands_apart(part: &str, other: &str) -> bool {
+    let other = without_label(other);
+    !states_something(other) || built_alike(without_label(part), other)
+}
+
+fn without_label(text: &str) -> &str {
+    text.split_once(": ").map_or(text, |(_, said)| said)
 }
 
 /// Takes a whole sentence or clause away.
@@ -622,6 +637,12 @@ mod tests {
     }
 
     #[test]
+    fn labelled_parts_go_one_by_one() {
+        let doors = "Yard: open; Gate: shut; Shed: locked";
+        assert_eq!(left("The gate is gone.", doors), Some("Yard: open; Shed: locked".into()));
+    }
+
+    #[test]
     fn a_clause_is_no_last_item() {
         let desks = "Desks give you room, but a lap tray is lighter and cheaper for trips.";
         assert_eq!(left("Nothing is cheaper any more.", desks), None);
@@ -644,6 +665,15 @@ mod tests {
             ("The team is Ana, Ben and Cleo.", "The team is Ana and Ben."),
             // The same name stands in what would stay.
             ("Ben sweeps the hall and Ben waters the ferns.", "Ben moved away."),
+            // What is left would speak of something that nobody knows.
+            (
+                "I adore the opera house; the balconies are always such a sight.",
+                "I can't stand the opera house any more.",
+            ),
+            (
+                "Talking of trips, I've thought about trains, and I've decided to skip Norway.",
+                "I decided to see Norway after all, and thought about trains.",
+            ),
             // Statements of their own are no items.
             (
                 "I like the new office, and it reminds me that I have to order a desk soon.",
