@@ -260,13 +260,13 @@ pub(crate) fn session_sketch(
     Ok(sketch)
 }
 
-/// Loads already-stored primary vectors for `rids` from the first active vector space (if any),
+/// Loads already-stored primary vectors for `rids` from the first active main vector space (if any),
 /// using direct `MemRid`-keyed `codes_of` + `vectors` lookups (no bounded table scan).
 fn load_stored_vectors(txn: &dyn ReadTxn, rids: &[MemRid]) -> Result<HashMap<MemRid, Vec<f32>>, StoreError> {
     if rids.is_empty() {
         return Ok(HashMap::new());
     }
-    let Some(space) = txn.spaces()?.into_iter().next() else {
+    let Some(space) = txn.spaces()?.into_iter().find(|s| s.is_main()) else {
         return Ok(HashMap::new());
     };
     let mut uniq: Vec<MemRid> = rids.to_vec();

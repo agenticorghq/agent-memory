@@ -26,10 +26,11 @@ pub mod replay;
 mod restate;
 mod retold;
 pub(crate) mod shorten;
+pub(crate) mod spaces;
 mod word_order;
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 #[cfg(feature = "testkit")]
 pub use control::PipelineControl;
@@ -67,11 +68,17 @@ pub struct StageCtx {
 #[derive(Debug, Default)]
 pub struct PipelineState {
     paused: Mutex<(bool, HashSet<AgentId>)>,
+    /// How far [`spaces`] is, and when it goes on.
+    moves: Mutex<spaces::Moves>,
 }
 
 impl PipelineState {
     pub fn is_paused(&self, agent: &AgentId) -> bool {
         self.paused.lock().map(|p| p.0 || p.1.contains(agent)).unwrap_or(false)
+    }
+
+    fn moves(&self) -> MutexGuard<'_, spaces::Moves> {
+        self.moves.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn set(&self, agent: Option<&AgentId>, paused: bool) {
@@ -130,7 +137,11 @@ pub fn run_pending(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64,
 /// The applying lane operation is sliced (storage §7.3): while foreground writes wait, it commits
 /// in 5 ms slices.
 pub fn run_round(engine: &Engine, agent: &AgentId, drain: bool) -> Result<u64, ApiError> {
-    round(engine, agent, if drain { Round::Drain } else { Round::Inline })
+    if !drain {
+        return round(engine, agent, Round::Inline);
+    }
+    let ran = round(engine, agent, Round::Drain)?;
+    Ok(ran + u64::from(spaces::step(engine, agent)?))
 }
 
 enum Round {
