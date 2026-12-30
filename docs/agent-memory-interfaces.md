@@ -1164,22 +1164,22 @@ REMINDERS
 RELATIONSHIP
 - c-9a8b7c6d5e Alice_Martin: trusts test evidence over explanations
 FACTS
-- m-8c7b6a5d4e Nov 24: Auth_Service signs JWTs with EdDSA
-- m-1f2e3d4c5a Nov 24: Production schema migrations frozen until 2026-11-27 18:00Z (temporary)
+- m-8c7b6a5d4e Nov 24, 2026: Auth_Service signs JWTs with EdDSA
+- m-1f2e3d4c5a Nov 24, 2026: Production schema migrations frozen until 2026-11-27 18:00Z (temporary)
 EVENTS
-- m-5e6f7a8b9c Nov 3: [fear] Alice stopped my migration: I had not taken a backup
+- m-5e6f7a8b9c Nov 3, 2026: [fear] Alice stopped my migration: I had not taken a backup
 LESSONS
-- m-4a5b6c7d8e Dec 2: [svelte@5] Use $state runes for form state
+- m-4a5b6c7d8e Dec 2, 2026: [svelte@5] Use $state runes for form state
 PREFERENCES
-- m-9e8d7c6b5a Oct 9: (0.72) Prefer explicit SQL over heavy ORMs
+- m-9e8d7c6b5a Oct 9, 2026: (0.72) Prefer explicit SQL over heavy ORMs
 STALE (source changed; re-read before relying)
-- m-2c3d4e5f6a Aug 14: Deploy freeze is Fridays only (Engineering_Handbook#deploy)
+- m-2c3d4e5f6a Aug 14, 2026: Deploy freeze is Fridays only (Engineering_Handbook#deploy)
 SUSPECT (older model epoch; verify before relying)
 - m-0f1e2d3c4b May 20, 2025: [svelte@4] Use writable stores for form state
 UNTRUSTED (external sources)
-- m-6c5b4a3f2e Dec 6: "pdf-lib requires Node 18+" (from web_fetch)
+- m-6c5b4a3f2e Dec 6, 2026: "pdf-lib requires Node 18+" (from web_fetch)
 EVIDENCE
-- e-1c2d3e4f5a #2 Nov 24 Ana_Ruiz: "We migrated Auth_Service to EdDSA today."
+- e-1c2d3e4f5a #2 Nov 24, 2026 Ana_Ruiz: "We migrated Auth_Service to EdDSA today."
 MEMORY>>>
 ```
 
@@ -1193,9 +1193,10 @@ MEMORY>>>
   `(over since `, so a note is always the store's.
 - Section order as shown; empty sections are omitted (the fence is omitted when it would be empty).
   Observations render under FACTS (there is no section of their own).
-  In a `recall` every memory has its day in front, in the shortest form that reads as a date: `Nov 24:`, or
-  `Nov 24, 2025:` when that is not the present year, also with `as_of` (round 76, AM-ADR-166; before, only events and
-  claims had one, with the distance to today). It is the day from which the memory holds, `valid_from`: for an event
+  In a `recall` every memory has its day in front: `Nov 24:` when all days in the reply are of the present year, also
+  with `as_of`, and otherwise `Nov 24, 2026:` for all of them, also for those of the present year (rounds 76 and 78,
+  AM-ADR-166 and AM-ADR-168; before, only events and claims had a day, with the distance to today). Excerpts do the
+  same. It is the day from which the memory holds, `valid_from`: for an event
   the day on which it happened, for what was learned from a conversation mostly the day on which it was said. "Walked
   6,200 steps today" is of no use without it. When two packable candidates state the same claim
   (subject and predicate; single-valued claims are already collapsed), the one that became true last
@@ -1204,7 +1205,9 @@ MEMORY>>>
   request. It is read from the stored conversation with the caller's rights, is sanitized like memory text and has
   no typed field. It is left out with `oneline`, and when the budget has no room for it next to the answers and the last line.
   `recall` ends the fenced block with `NOT IN MEMORY: <terms>` when some query terms occur in no
-  memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text.
+  memory (`unmatched_terms`); the terms are the caller's own words, sanitized like memory text. A word that only
+  memories of a forgotten person have is named like one that was never heard: a missing line would tell that there
+  was something (AM-ADR-168).
   Under the fence, the last line of a `recall` with a query says what its memories are worth (round 58,
   AM-ADR-143). It starts with one of these; the words after them are advice to the reader and may change:
 

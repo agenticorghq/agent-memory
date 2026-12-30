@@ -622,6 +622,13 @@ fn a_recalled_memory_says_on_which_day_it_was_told() {
         ..q("steps walked today")
     });
     assert!(past.text.contains(&format!("- {walked} Mar 1, 2026: ")), "{}", past.text);
+    // Beside a day with its year, one without reads as if it had no date.
+    let again = f.remember("Walked 7,000 steps today.", None, &[]);
+    f.settle();
+    let (both, _) = f.recall(q("steps walked today"));
+    for day in [format!("- {walked} Mar 1, 2026: "), format!("- {again} Apr 5, 2027: ")] {
+        assert!(both.text.contains(&day), "{}", both.text);
+    }
 }
 
 #[test]

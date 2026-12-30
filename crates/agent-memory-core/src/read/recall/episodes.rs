@@ -121,7 +121,7 @@ impl Snippet {
 
     /// `- e-1c2d3e4f5a #2 Nov 21 Alice_Martin: "never deploy billing on Fridays"`: the message is named as in the last
     /// line of a recall, which is also what `get --around` takes.
-    pub fn line(&self, now: Millis) -> String {
+    pub fn line(&self, with_year: bool) -> String {
         let who = self
             .author_name
             .as_deref()
@@ -131,7 +131,7 @@ impl Snippet {
             "- {} #{} {}{who}: \"{}\"",
             self.hit.episode_ref,
             self.hit.seq,
-            format_short_day(self.hit.at, now),
+            format_short_day(self.hit.at, with_year),
             for_render(&self.text).replace('"', "'"),
         )
     }
