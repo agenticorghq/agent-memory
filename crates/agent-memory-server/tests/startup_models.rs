@@ -11,6 +11,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 const CHILD_ARGS_ENV: &str = "AM_STARTUP_MODELS_CHILD_ARGS";
+const STATUS_CHILD_ROOT_ENV: &str = "AM_STARTUP_MODELS_STATUS_ROOT";
 
 fn temp_root(tag: &str) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -221,11 +222,6 @@ fn init_inproc_cfg(root: &Path, config_toml: &str) -> agent_memory_server::Serve
 
 #[test]
 fn starts_without_optional_curator_logs_reports_status_and_recalls() {
-    use agent_memory_proto::v1::{
-        AgentCreateInput, AgentCreateRequest, AgentCreateResponse, RecallInput, RecallRequest, RecallResponse, RememberInput,
-        RememberRequest, RememberResponse, Render, RequestMeta, StatusInput, StatusRequest, StatusResponse,
-    };
-
     // 1. Subprocess start-up log with `[curator] mode = "local"` and no curator installed.
     let mut guard = DaemonGuard::new(temp_root("missing-curator-log"));
     let init = daemon_cmd(&guard.root, &["init", "--listen", "127.0.0.1:0"])
@@ -294,8 +290,41 @@ fn starts_without_optional_curator_logs_reports_status_and_recalls() {
         "expected missing curator warning in start-up log:\n{log}"
     );
 
-    // 2. In-process server: starts cleanly, reports missing curator in `status`, and Recall works.
+    // 2. Clean-env subprocess in-process server check: starts cleanly without host model env
+    // vars (e.g. AGENT_MEMORY_CURATOR_DIR), reports missing curator in `status`, and Recall works.
     let root = temp_root("missing-curator-status");
+    let exe = std::env::current_exe().expect("current test executable");
+    let out = Command::new(exe)
+        .args(["--exact", "missing_curator_status_child_entry", "--ignored", "--nocapture"])
+        .env_clear()
+        .env("HOME", &root)
+        .env("XDG_CONFIG_HOME", root.join("config"))
+        .env("XDG_STATE_HOME", root.join("state"))
+        .env("XDG_RUNTIME_DIR", root.join("run"))
+        .env("AGENT_MEMORY_DATA_ROOT", root.join("data"))
+        .env(STATUS_CHILD_ROOT_ENV, &root)
+        .output()
+        .expect("spawn status child");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        out.status.success(),
+        "missing_curator_status_child_entry failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+}
+
+#[test]
+#[ignore = "helper entry point spawned by starts_without_optional_curator_logs_reports_status_and_recalls"]
+fn missing_curator_status_child_entry() {
+    use agent_memory_proto::v1::{
+        AgentCreateInput, AgentCreateRequest, AgentCreateResponse, RecallInput, RecallRequest, RecallResponse, RememberInput,
+        RememberRequest, RememberResponse, Render, RequestMeta, StatusInput, StatusRequest, StatusResponse,
+    };
+
+    let Some(root) = std::env::var_os(STATUS_CHILD_ROOT_ENV).map(PathBuf::from) else {
+        return;
+    };
     let cfg = init_inproc_cfg(&root, "[curator]\nmode = \"local\"\n");
     let running = agent_memory_server::start(cfg).expect("server should start without optional curator");
 
@@ -381,7 +410,6 @@ fn starts_without_optional_curator_logs_reports_status_and_recalls() {
     );
 
     running.shutdown();
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -459,12 +487,57 @@ fn wrong_path_or_damaged_model_file_fails_startup_with_clear_error() {
     std::fs::write(bad_ver.join("tokenizer.json"), b"{}").unwrap();
     let cfg = init_inproc_cfg(
         &root,
-        &format!("[recall]\nverify_on_read = false\nverifier_model_dir = \"{}\"\n", bad_ver.display()),
+        &format!(
+            "[curator]\nmode = \"off\"\n[recall]\nverify_on_read = false\nverifier_model_dir = \"{}\"\n",
+            bad_ver.display()
+        ),
     );
     let err = agent_memory_server::start(cfg).err().expect("damaged verifier must fail");
     assert!(
         err.contains("loading semantic verifier from") && err.contains("model.safetensors"),
         "unexpected error for damaged verifier file: {err}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+
+    // 5. Damaged verifier tokenizer.json under lazy loading (verify_on_read = false).
+    let root = temp_root("damaged-verifier-tok");
+    let bad_tok_ver = root.join("verifier-bad-tok");
+    std::fs::create_dir_all(&bad_tok_ver).unwrap();
+    std::fs::write(
+        bad_tok_ver.join("config.json"),
+        r#"{
+            "model_type": "bert",
+            "hidden_act": "gelu",
+            "vocab_size": 32,
+            "hidden_size": 16,
+            "num_hidden_layers": 1,
+            "num_attention_heads": 2,
+            "intermediate_size": 32,
+            "max_position_embeddings": 64,
+            "type_vocab_size": 2,
+            "layer_norm_eps": 1e-12,
+            "id2label": {"0": "absent", "1": "supports", "2": "contradicts", "3": "context_only", "4": "supersedes"}
+        }"#,
+    )
+    .unwrap();
+    let mut minimal_st = Vec::with_capacity(10);
+    minimal_st.extend_from_slice(&2u64.to_le_bytes());
+    minimal_st.extend_from_slice(b"{}");
+    std::fs::write(bad_tok_ver.join("model.safetensors"), &minimal_st).unwrap();
+    std::fs::write(bad_tok_ver.join("tokenizer.json"), b"{not valid json").unwrap();
+    let cfg = init_inproc_cfg(
+        &root,
+        &format!(
+            "[curator]\nmode = \"off\"\n[recall]\nverify_on_read = false\nverifier_model_dir = \"{}\"\n",
+            bad_tok_ver.display()
+        ),
+    );
+    let err = agent_memory_server::start(cfg)
+        .err()
+        .expect("damaged verifier tokenizer.json must fail");
+    assert!(
+        err.contains("loading semantic verifier from") && err.contains("tokenizer.json"),
+        "unexpected error for damaged verifier tokenizer.json: {err}"
     );
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -142,7 +142,8 @@ impl BertVerifier {
         BertConfig::parse(&cfg).map_err(|e| err("config.json", e))?;
         LabelMap::from_config(&cfg)?;
         StFile::open(&dir.join("model.safetensors")).map_err(|e| err("model.safetensors", e))?;
-        std::fs::File::open(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
+        let tok = std::fs::File::open(dir.join("tokenizer.json")).map_err(|e| err("tokenizer.json", e))?;
+        serde_json::from_reader::<_, serde::de::IgnoredAny>(std::io::BufReader::new(tok)).map_err(|e| err("tokenizer.json", e))?;
         Ok(())
     }
 

@@ -36,7 +36,7 @@ impl ManagedCurator {
         crate::gguf::Gguf::open(&gguf).map_err(|e| ce("gguf", format!("{}: {e}", gguf.display())))?;
         let tok = dir.join("tokenizer.json");
         let tok_file = std::fs::File::open(&tok).map_err(|e| ce("tokenizer.json", format!("{}: {e}", tok.display())))?;
-        let _: serde_json::Value = serde_json::from_reader(std::io::BufReader::new(tok_file))
+        serde_json::from_reader::<_, serde::de::IgnoredAny>(std::io::BufReader::new(tok_file))
             .map_err(|e| ce("tokenizer.json", format!("{}: {e}", tok.display())))?;
         let kept = Kept::default();
         Self::open_with_loader(unload_after, move || {
