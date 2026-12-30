@@ -1,115 +1,115 @@
 question	kind	H	S	check: cause
-0100	abstention	1	1	
+0100	abstention	1	1	-
 0101	abstention	0.5	1	1: grader
 0102	contradiction_resolution	0.75	0.75	3: note not returned
-0103	contradiction_resolution	1	1	
-0104	event_ordering	1	1	
+0103	contradiction_resolution	1	1	-
+0104	event_ordering	1	1	-
 0105	event_ordering	0.675	0.675	4: test arbitrary; 5: test arbitrary; order: test arbitrary
 0106	information_extraction	1	0	1: misread
 0107	information_extraction	0.1667	0.1667	1: chat not returned; 2: chat not returned; 4: chat not returned; 5: chat not returned; 6: chat not returned
-0108	instruction_following	1	1	
-0109	instruction_following	1	1	
-0110	knowledge_update	1	1	
-0111	knowledge_update	1	1	
+0108	instruction_following	1	1	-
+0109	instruction_following	1	1	-
+0110	knowledge_update	1	1	-
+0111	knowledge_update	1	1	-
 0112	multi_session_reasoning	0.5	0.5	2: left out
 0113	multi_session_reasoning	0.75	0.75	1: test arbitrary
-0114	preference_following	1	1	
-0115	preference_following	1	1	
+0114	preference_following	1	1	-
+0115	preference_following	1	1	-
 0116	summarization	0.7	0.7	3: left out; 4: note not returned; 5: left out
 0117	summarization	0.5	0.5	1: note not returned; 2: left out; 3: note not returned; 4: note not returned; 5: note not returned
 0118	temporal_reasoning	0.75	0.75	1: test wrong
-0119	temporal_reasoning	1	1	
+0119	temporal_reasoning	1	1	-
 0200	abstention	0	0	1: test wrong
-0201	abstention	1	1	
-0202	contradiction_resolution	1	1	
+0201	abstention	1	1	-
+0202	contradiction_resolution	1	1	-
 0203	contradiction_resolution	0.75	0.75	2: ended by mistake
 0204	event_ordering	0.8	0.7333	2: test arbitrary; 3: test arbitrary; 5: note not returned; order: test arbitrary
 0205	event_ordering	0.5333	0.4667	order: test wrong
-0206	information_extraction	1	1	
+0206	information_extraction	1	1	-
 0207	information_extraction	0.6667	0.6667	1: note not returned; 3: note not returned
-0208	instruction_following	1	1	
-0209	instruction_following	1	1	
-0210	knowledge_update	1	1	
-0211	knowledge_update	1	1	
+0208	instruction_following	1	1	-
+0209	instruction_following	1	1	-
+0210	knowledge_update	1	1	-
+0211	knowledge_update	1	1	-
 0212	multi_session_reasoning	0	0	1: test arbitrary
-0213	multi_session_reasoning	1	1	
-0214	preference_following	1	1	
-0215	preference_following	1	1	
+0213	multi_session_reasoning	1	1	-
+0214	preference_following	1	1	-
+0215	preference_following	1	1	-
 0216	summarization	0.75	0.6667	2: left out; 5: left out; 6: left out
 0217	summarization	0.75	0.625	2: chat not returned; 3: note not returned
-0218	temporal_reasoning	1	1	
-0219	temporal_reasoning	1	1	
-0300	abstention	1	1	
+0218	temporal_reasoning	1	1	-
+0219	temporal_reasoning	1	1	-
+0300	abstention	1	1	-
 0301	abstention	0	0	1: test wrong
-0302	contradiction_resolution	1	1	
+0302	contradiction_resolution	1	1	-
 0303	contradiction_resolution	0.75	0.75	2: test wrong
 0304	event_ordering	0.8333	0.2778	1: note not returned; 3: left out; order: left out
 0305	event_ordering	0.8	0.8	1: left out; 2: ended by mistake; 4: left out; 5: test arbitrary; order: test arbitrary
-0306	information_extraction	1	1	
-0307	information_extraction	1	1	
-0308	instruction_following	1	1	
-0309	instruction_following	1	1	
-0310	knowledge_update	1	1	
-0311	knowledge_update	1	1	
-0312	multi_session_reasoning	1	1	
+0306	information_extraction	1	1	-
+0307	information_extraction	1	1	-
+0308	instruction_following	1	1	-
+0309	instruction_following	1	1	-
+0310	knowledge_update	1	1	-
+0311	knowledge_update	1	1	-
+0312	multi_session_reasoning	1	1	-
 0313	multi_session_reasoning	0.25	0.25	1: note not returned; 2: note not returned; 3: left out; 4: test arbitrary
-0314	preference_following	1	1	
-0315	preference_following	1	1	
+0314	preference_following	1	1	-
+0315	preference_following	1	1	-
 0316	summarization	0.625	0.625	2: note not returned; 4: note not returned
 0317	summarization	0.1	0.1	1: note not returned; 2: left out; 3: note not returned; 4: note not returned; 5: note not returned
-0318	temporal_reasoning	1	1	
-0319	temporal_reasoning	1	1	
-0400	abstention	1	1	
-0401	abstention	1	1	
-0402	contradiction_resolution	1	1	
+0318	temporal_reasoning	1	1	-
+0319	temporal_reasoning	1	1	-
+0400	abstention	1	1	-
+0401	abstention	1	1	-
+0402	contradiction_resolution	1	1	-
 0403	contradiction_resolution	0.75	0.75	3: test arbitrary
 0404	event_ordering	0.7778	0.6204	6: test arbitrary; order: chat not returned
 0405	event_ordering	0.35	0.35	1: test arbitrary; 2: test arbitrary; 3: test arbitrary; 4: test arbitrary; 5: test arbitrary; 6: test arbitrary; 7: test arbitrary; 8: test arbitrary; 9: test arbitrary; order: test arbitrary
 0406	information_extraction	0.8333	0.8333	1: chat not returned
-0407	information_extraction	1	1	
-0408	instruction_following	1	1	
+0407	information_extraction	1	1	-
+0408	instruction_following	1	1	-
 0409	instruction_following	0.75	0.75	2: note not returned
-0410	knowledge_update	1	1	
-0411	knowledge_update	1	1	
-0412	multi_session_reasoning	1	1	
-0413	multi_session_reasoning	1	1	
-0414	preference_following	1	1	
-0415	preference_following	1	1	
+0410	knowledge_update	1	1	-
+0411	knowledge_update	1	1	-
+0412	multi_session_reasoning	1	1	-
+0413	multi_session_reasoning	1	1	-
+0414	preference_following	1	1	-
+0415	preference_following	1	1	-
 0416	summarization	0.8	0.8	3: left out
 0417	summarization	0.4	0.4	2: left out; 3: note not returned; 4: chat not returned; 5: left out
-0418	temporal_reasoning	1	1	
-0419	temporal_reasoning	1	1	
-0500	abstention	1	1	
-0501	abstention	1	1	
+0418	temporal_reasoning	1	1	-
+0419	temporal_reasoning	1	1	-
+0500	abstention	1	1	-
+0501	abstention	1	1	-
 0502	contradiction_resolution	0.75	0.625	1: misread; 4: left out
 0503	contradiction_resolution	0.25	0.25	1: left out; 3: left out; 4: left out
 0504	event_ordering	0.6852	0.5909	3: test arbitrary; 4: test arbitrary; 5: note not returned; order: test arbitrary
 0505	event_ordering	0.26	0.1667	1: chat not returned; 2: test arbitrary; 3: test arbitrary; 4: test arbitrary; 5: chat not returned; order: test arbitrary
-0506	information_extraction	1	1	
-0507	information_extraction	1	1	
+0506	information_extraction	1	1	-
+0507	information_extraction	1	1	-
 0508	instruction_following	1	0.25	1: note not returned; 2: note not returned
 0509	instruction_following	0	0	1: note not returned
-0510	knowledge_update	1	1	
-0511	knowledge_update	1	1	
+0510	knowledge_update	1	1	-
+0511	knowledge_update	1	1	-
 0512	multi_session_reasoning	0	0	1: test wrong
 0513	multi_session_reasoning	0	0	1: test wrong
-0514	preference_following	1	1	
-0515	preference_following	1	1	
+0514	preference_following	1	1	-
+0515	preference_following	1	1	-
 0516	summarization	0.7	0.7	3: left out; 5: left out
 0517	summarization	0.6	0.5	1: left out; 2: left out; 4: left out; 5: left out
-0518	temporal_reasoning	1	1	
+0518	temporal_reasoning	1	1	-
 0519	temporal_reasoning	0	0	1: test wrong
-0600	abstention	1	1	
-0601	abstention	1	1	
+0600	abstention	1	1	-
+0601	abstention	1	1	-
 0602	contradiction_resolution	0.75	0.75	4: left out
 0603	contradiction_resolution	0.625	0.5	2: chat not returned; 4: left out
 0604	event_ordering	0.6667	0.3788	1: test arbitrary; 2: left out; 3: test arbitrary; 4: test arbitrary; 5: test arbitrary; 6: test arbitrary; order: test wrong
 0605	event_ordering	0.125	0.1333	1: test arbitrary; 2: test arbitrary; 3: test arbitrary; 4: test arbitrary; 5: test arbitrary; order: test arbitrary
-0606	information_extraction	1	1	
+0606	information_extraction	1	1	-
 0607	information_extraction	0.8333	0.6667	2: chat not returned; 3: chat not returned
-0608	instruction_following	1	1	
-0609	instruction_following	1	1	
-0610	knowledge_update	1	1	
+0608	instruction_following	1	1	-
+0609	instruction_following	1	1	-
+0610	knowledge_update	1	1	-
 0611	knowledge_update	0	0	1: misread
 0612	multi_session_reasoning	0.8	0.8	1: test arbitrary
 0613	multi_session_reasoning	0.75	0.75	1: left out; 2: left out
@@ -118,109 +118,109 @@ question	kind	H	S	check: cause
 0616	summarization	0.4	0.2	1: left out; 2: note not returned; 3: note not returned; 4: left out; 5: note not returned
 0617	summarization	0.375	0.25	1: left out; 2: left out; 3: note not returned; 4: left out; 5: test arbitrary; 6: left out; 7: test arbitrary; 8: left out
 0618	temporal_reasoning	0.5	0.5	2: left out
-0619	temporal_reasoning	1	1	
-0700	abstention	1	1	
-0701	abstention	1	1	
+0619	temporal_reasoning	1	1	-
+0700	abstention	1	1	-
+0701	abstention	1	1	-
 0702	contradiction_resolution	0.75	0.75	4: test arbitrary
 0703	contradiction_resolution	0.75	0.75	4: test arbitrary
 0704	event_ordering	0.8	0.375	1: left out; 2: note not returned; 3: note not returned; 4: left out; order: note not returned
 0705	event_ordering	0.4667	0.525	3: test arbitrary; 4: test arbitrary; 5: test arbitrary; order: test arbitrary
-0706	information_extraction	1	1	
+0706	information_extraction	1	1	-
 0707	information_extraction	0.6667	0.6667	2: chat not returned; 3: chat not returned
-0708	instruction_following	1	1	
+0708	instruction_following	1	1	-
 0709	instruction_following	1	0.75	2: note not returned
-0710	knowledge_update	1	1	
-0711	knowledge_update	1	1	
+0710	knowledge_update	1	1	-
+0711	knowledge_update	1	1	-
 0712	multi_session_reasoning	0.7	0.6	1: chat not returned; 2: left out; 3: left out; 5: left out
 0713	multi_session_reasoning	0.25	0.25	1: test wrong; 2: grader
-0714	preference_following	1	1	
+0714	preference_following	1	1	-
 0715	preference_following	0.5	0.5	1: test wrong
 0716	summarization	0.4	0.4	1: left out; 2: note not returned; 4: left out; 5: left out
 0717	summarization	0.375	0.375	1: left out; 2: ended by mistake; 4: chat not returned
-0718	temporal_reasoning	1	1	
+0718	temporal_reasoning	1	1	-
 0719	temporal_reasoning	0	0	1: note not returned; 2: note not returned
-0800	abstention	1	1	
-0801	abstention	1	1	
+0800	abstention	1	1	-
+0801	abstention	1	1	-
 0802	contradiction_resolution	0.625	0.625	2: test wrong; 4: left out
-0803	contradiction_resolution	1	1	
+0803	contradiction_resolution	1	1	-
 0804	event_ordering	0.325	0.38	1: test arbitrary; 2: test arbitrary; 3: test arbitrary; 4: left out; 5: test arbitrary; order: test arbitrary
 0805	event_ordering	0.625	0.625	3: test arbitrary; 4: test arbitrary; 5: left out; order: test arbitrary
-0806	information_extraction	1	1	
-0807	information_extraction	1	1	
+0806	information_extraction	1	1	-
+0807	information_extraction	1	1	-
 0808	instruction_following	1	0	1: misread; 2: misread
-0809	instruction_following	1	1	
-0810	knowledge_update	1	1	
+0809	instruction_following	1	1	-
+0810	knowledge_update	1	1	-
 0811	knowledge_update	0.5	0.5	1: misread
 0812	multi_session_reasoning	0	0	1: test arbitrary
 0813	multi_session_reasoning	0.6667	0.5	1: test wrong; 2: note not returned
-0814	preference_following	1	1	
-0815	preference_following	1	1	
+0814	preference_following	1	1	-
+0815	preference_following	1	1	-
 0816	summarization	0.375	0.375	1: chat not returned; 2: left out; 3: note not returned
 0817	summarization	0.4	0.1	1: note not returned; 2: note not returned; 3: chat not returned; 4: left out; 5: note not returned
 0818	temporal_reasoning	0	0	1: test wrong; 2: test wrong
-0819	temporal_reasoning	1	1	
+0819	temporal_reasoning	1	1	-
 0900	abstention	0	0	1: test wrong
 0901	abstention	0	0	1: misread
-0902	contradiction_resolution	1	1	
-0903	contradiction_resolution	1	1	
+0902	contradiction_resolution	1	1	-
+0903	contradiction_resolution	1	1	-
 0904	event_ordering	0.34	0.3667	2: test arbitrary; 3: test arbitrary; 4: test arbitrary; 5: test arbitrary; order: test arbitrary
 0905	event_ordering	0.4	0.4	1: chat not returned; order: chat not returned
-0906	information_extraction	1	1	
+0906	information_extraction	1	1	-
 0907	information_extraction	0.5	0	1: chat not returned; 2: chat not returned; 3: chat not returned
-0908	instruction_following	1	1	
-0909	instruction_following	1	1	
-0910	knowledge_update	1	1	
+0908	instruction_following	1	1	-
+0909	instruction_following	1	1	-
+0910	knowledge_update	1	1	-
 0911	knowledge_update	0	0	1: test wrong
 0912	multi_session_reasoning	0.4	1	2: grader; 3: grader; 4: grader
 0913	multi_session_reasoning	1	0.8333	1: test wrong
-0914	preference_following	1	1	
-0915	preference_following	1	1	
+0914	preference_following	1	1	-
+0915	preference_following	1	1	-
 0916	summarization	0.3	0.2	1: left out; 2: test arbitrary; 3: left out; 4: left out; 5: note not returned
 0917	summarization	0.8	0.6	2: left out; 3: test wrong; 4: test wrong
-0918	temporal_reasoning	1	1	
-0919	temporal_reasoning	1	1	
-1000	abstention	1	1	
-1001	abstention	1	1	
+0918	temporal_reasoning	1	1	-
+0919	temporal_reasoning	1	1	-
+1000	abstention	1	1	-
+1001	abstention	1	1	-
 1002	contradiction_resolution	0.75	0.75	4: left out
-1003	contradiction_resolution	1	1	
+1003	contradiction_resolution	1	1	-
 1004	event_ordering	0.375	0.1429	1: test arbitrary; 2: test arbitrary; 3: test arbitrary; 4: test arbitrary; 5: test arbitrary; order: test wrong
 1005	event_ordering	0.8	0.8	3: chat not returned; order: chat not returned
-1006	information_extraction	1	1	
+1006	information_extraction	1	1	-
 1007	information_extraction	0.5	0.5	3: note not returned; 4: chat not returned; 5: chat not returned; 6: note not returned
-1008	instruction_following	1	1	
-1009	instruction_following	1	1	
+1008	instruction_following	1	1	-
+1009	instruction_following	1	1	-
 1010	knowledge_update	0	0	1: test wrong
-1011	knowledge_update	1	1	
-1012	multi_session_reasoning	1	1	
+1011	knowledge_update	1	1	-
+1012	multi_session_reasoning	1	1	-
 1013	multi_session_reasoning	0.625	0.625	2: chat not returned; 4: left out
-1014	preference_following	1	1	
+1014	preference_following	1	1	-
 1015	preference_following	0.5	0.5	2: misread
 1016	summarization	0.5	0.4	1: chat not returned; 2: chat not returned; 3: note not returned; 4: left out; 5: left out
 1017	summarization	0.75	0.625	1: left out; 2: note not returned
-1018	temporal_reasoning	1	1	
+1018	temporal_reasoning	1	1	-
 1019	temporal_reasoning	0	0	1: test wrong; 2: test wrong
-1100	abstention	1	1	
-1101	abstention	1	1	
-1102	contradiction_resolution	1	1	
-1103	contradiction_resolution	1	1	
+1100	abstention	1	1	-
+1101	abstention	1	1	-
+1102	contradiction_resolution	1	1	-
+1103	contradiction_resolution	1	1	-
 1104	event_ordering	0.4091	0.2	1: test arbitrary; 2: test arbitrary; 3: test arbitrary; 4: test arbitrary; 5: test arbitrary; order: test wrong
 1105	event_ordering	0.8	0.8	order: test wrong
-1106	information_extraction	1	1	
+1106	information_extraction	1	1	-
 1107	information_extraction	0.25	0.25	1: left out; 3: note not returned; 4: left out; 5: chat not returned; 6: left out
-1108	instruction_following	1	1	
-1109	instruction_following	1	1	
+1108	instruction_following	1	1	-
+1109	instruction_following	1	1	-
 1110	knowledge_update	0	0	1: test wrong
 1111	knowledge_update	0	0	1: test wrong
-1112	multi_session_reasoning	1	1	
+1112	multi_session_reasoning	1	1	-
 1113	multi_session_reasoning	1	0.75	1: left out
-1114	preference_following	1	1	
-1115	preference_following	1	1	
+1114	preference_following	1	1	-
+1115	preference_following	1	1	-
 1116	summarization	0.5	0.4167	1: note not returned; 2: note not returned; 3: left out; 4: note not returned; 5: note not returned; 6: note not returned
 1117	summarization	0.8	0.7	1: left out; 4: left out
-1118	temporal_reasoning	1	1	
-1119	temporal_reasoning	1	1	
-1200	abstention	1	1	
-1201	abstention	1	1	
+1118	temporal_reasoning	1	1	-
+1119	temporal_reasoning	1	1	-
+1200	abstention	1	1	-
+1201	abstention	1	1	-
 1202	contradiction_resolution	0.625	0.5	1: chat not returned; 4: chat not returned
 1203	contradiction_resolution	0.75	0.75	4: left out
 1204	event_ordering	0.449	0.4286	1: test arbitrary; 2: test arbitrary; 5: left out; 6: test arbitrary; 7: test arbitrary; order: test arbitrary
@@ -230,12 +230,12 @@ question	kind	H	S	check: cause
 1208	instruction_following	0	0	1: note not returned; 2: note not returned
 1209	instruction_following	0	0	1: test arbitrary; 2: left out
 1210	knowledge_update	0	0	1: test wrong
-1211	knowledge_update	1	1	
+1211	knowledge_update	1	1	-
 1212	multi_session_reasoning	1	0.9	5: left out
 1213	multi_session_reasoning	0.75	0.75	1: grader; 2: chat not returned
-1214	preference_following	1	1	
-1215	preference_following	1	1	
+1214	preference_following	1	1	-
+1215	preference_following	1	1	-
 1216	summarization	0.625	0.625	2: left out; 4: test arbitrary
 1217	summarization	0.5	0.5	1: note not returned; 2: note not returned; 3: note not returned
-1218	temporal_reasoning	1	1	
+1218	temporal_reasoning	1	1	-
 1219	temporal_reasoning	0.5	0.5	2: test wrong
