@@ -80,7 +80,7 @@ way Recall asks: every question with every memory about its person. It is never 
 ## Questions that were asked before
 
 `asked_before.py` makes memories in which every search was asked before, with or without a reply, and `count` says what Recall made of them. Run it for a new verifier or a change in how messages are read
-([results](../../docs/plans/v2.2-asked-before.md)). `answerability/asked-before.txt` holds exchanges in five languages and 552 short talks. Never train on it.
+([results](../../docs/plans/v2.2-asked-before.md)). `answerability/asked-before.txt` holds exchanges and 808 short talks in eight languages. Never train on it.
 
 ```sh
 python asked_before.py same answerability/ways-dev.txt > set.json     # or unknown, goes-on, reply, unmarked; or: messages answerability/asked-before.txt first|second|talks

@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use super::wording::{format_exchange, format_snippet};
+use super::wording::format_exchange;
 use super::{ask, Snippet};
 use crate::ports::{QueryIntent, Verifier};
 use crate::read::recall::episodes::{may_repeat, Speakers};
@@ -28,7 +28,8 @@ const NOT_KNOWN: &str = "What does the assistant not know?";
 const NOTHING_SAID: f32 = 0.022;
 
 /// The question alone gets much `support`, and what the user wrote next tells nothing if both together get this much less. "It's
-/// 14B, I found the letter" adds to it, and "What's on my calendar tomorrow?" takes away.
+/// 14B, I found the letter" adds to it, and "What's on my calendar tomorrow?" takes away. After a reply that counts, any loss is
+/// too much.
 const SAID_NEXT: f32 = 0.05;
 
 /// What of a stored message can answer the query.
@@ -119,18 +120,15 @@ pub(super) fn reads<'a>(
         }
     }
     // The user may have told the answer then. Recall returns the same start of it with the message. Search words are not judged.
-    let later: Vec<usize> = asks
-        .iter()
-        .copied()
-        .filter(|&i| !label && matches!(said[i], [None, Some(_)]))
-        .collect();
+    let later: Vec<usize> = asks.iter().copied().filter(|&i| !label && said[i][1].is_some()).collect();
     let texts: Vec<[String; 2]> = later
         .iter()
-        .map(|&i| [format_snippet(&messages[i]), format_exchange(&messages[i], said[i])])
+        .map(|&i| [[said[i][0], None], said[i]].map(|said| format_exchange(&messages[i], said)))
         .collect();
     let pairs: Vec<(&str, &str)> = texts.iter().flatten().map(|t| (query, t.as_str())).collect();
-    for (i, [alone, with_next]) in later.iter().zip(judge(&pairs)?.as_chunks::<2>().0) {
-        if with_next.support < alone.support - SAID_NEXT {
+    for (i, [without, with_next]) in later.iter().zip(judge(&pairs)?.as_chunks::<2>().0) {
+        let less = if said[*i][0].is_some() { 0.0 } else { SAID_NEXT };
+        if with_next.support < without.support - less {
             said[*i][1] = None;
         }
     }

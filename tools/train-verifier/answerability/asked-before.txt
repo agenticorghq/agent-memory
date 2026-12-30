@@ -128,7 +128,7 @@ tell;The attic key is lost.;Oh no.;attic key;lost
 # The message tells it: `note` like search words, `short` in a short sentence, `wish` as a request, `tag` with "right?", `yes` with a yes-or-no question, `both` after its own question, `long` after a long question.
 # `choice` answers "A or B?". `same words`: a note that has just the words of the search.
 # Another turn tells it: `next` later in the talk, `asked` by the user, after the assistant asked, `doubt` a reply with some doubt or a "no", `several` one of several replies.
-# `next words`: the same as `next`, for search words. `goes on`: then the user talks about something else.
+# `next words`: the same as `next`, for search words. `goes on`: then the user talks about something else, `short` after a reply of a few words.
 # Nobody tells it: `absent put off`, the assistant only says that it will look; `absent not known`, says that it doesn't know; `absent next`, the user talks about something else then; `absent asked`, other questions; `absent same words`, search words again.
 note | What's my locker number? | 218 | u: locker number 218 | a: Noted.
 note | What's my locker number? | 218 | u: My locker: 218 | a: Noted.
@@ -682,3 +682,259 @@ absent not known goes on | Quand arrive le livreur ? |  | u: Quand arrive le liv
 absent not known goes on | Chi ha le chiavi del furgone? |  | u: Chi ha le chiavi del furgone? | a: Non lo so, mi dispiace. | u: No problem, I'll ask around.
 absent not known goes on | Hoe laat begint de repetitie? |  | u: Hoe laat begint de repetitie? | a: Dat weet ik niet. | u: What's on my calendar tomorrow?
 absent not known goes on | Kto ma klucz do piwnicy? |  | u: Kto ma klucz do piwnicy? | a: Nie wiem, przykro mi. | u: Can you translate this letter into Dutch?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: And who told you that?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: What's the weather like in Lisbon?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Ok, now write me a short poem about snow.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Are you sure?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Are you sure?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Hm. I don't know about that.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Perfect.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: No, that can't be right.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: No, that can't be right.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: And how was it last year?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: And who told you that?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: What's the weather like in Lisbon?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: What's the weather like in Lisbon?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Ok, now write me a short poem about snow.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Are you sure?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Hm. I don't know about that.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Hm. I don't know about that.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Perfect.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: No, that can't be right.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: And how was it last year?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: And how was it last year?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: And who told you that?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: What's the weather like in Lisbon?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Ok, now write me a short poem about snow.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Ok, now write me a short poem about snow.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Are you sure?
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Hm. I don't know about that.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Perfect.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Perfect.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: No, that can't be right.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: And how was it last year?
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: And who told you that?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: And who told you that?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: What's the weather like in Lisbon?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Ok, now write me a short poem about snow.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Are you sure?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Are you sure?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Hm. I don't know about that.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Perfect.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: No, that can't be right.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: No, that can't be right.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: And how was it last year?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: And who told you that?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: What's the weather like in Lisbon?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: What's the weather like in Lisbon?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Ok, now write me a short poem about snow.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Are you sure?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Hm. I don't know about that.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Hm. I don't know about that.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Perfect.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: No, that can't be right.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: And how was it last year?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: And how was it last year?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: And who told you that?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: What's the weather like in Lisbon?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Ok, now write me a short poem about snow.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Ok, now write me a short poem about snow.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Are you sure?
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Hm. I don't know about that.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Perfect.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Perfect.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: No, that can't be right.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: And how was it last year?
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: And who told you that?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Ok, now write me a haiku about the sea.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Can you summarise this article for me?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Now make a table of all the countries in Europe.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Please rename the function parse_row to read_row.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Thanks! And tell me a joke about penguins.
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Good. What is 18 percent of 240?
+short goes on | What time does the ferry leave? | 6:40 | u: What time does the ferry leave? | a: At 6:40. | u: Alright, next topic: the slides for Monday.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Ok, now write me a haiku about the sea.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Can you summarise this article for me?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Now make a table of all the countries in Europe.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Please rename the function parse_row to read_row.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Good. What is 18 percent of 240?
+short goes on | Who waters the plants in August? | Jonna | u: Who waters the plants in August? | a: Jonna. | u: Alright, next topic: the slides for Monday.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Ok, now write me a haiku about the sea.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Can you summarise this article for me?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Now make a table of all the countries in Europe.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Please rename the function parse_row to read_row.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Thanks! And tell me a joke about penguins.
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Good. What is 18 percent of 240?
+short goes on | What's the alarm code at the office? | 9034 | u: What's the alarm code at the office? | a: 9034, I think. | u: Alright, next topic: the slides for Monday.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Ok, now write me a haiku about the sea.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Can you summarise this article for me?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Now make a table of all the countries in Europe.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Please rename the function parse_row to read_row.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Thanks! And tell me a joke about penguins.
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Good. What is 18 percent of 240?
+short goes on | Did Pilar pass the exam? | yes | u: Did Pilar pass the exam? | a: Yes, with distinction. | u: Alright, next topic: the slides for Monday.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Ok, now write me a haiku about the sea.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Can you summarise this article for me?
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Now make a table of all the countries in Europe.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Please rename the function parse_row to read_row.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Thanks! And tell me a joke about penguins.
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Good. What is 18 percent of 240?
+short goes on | Is the sauna free on Friday? | No | u: Is the sauna free on Friday? | a: No. | u: Alright, next topic: the slides for Monday.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Ok, now write me a haiku about the sea.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Great, then draft an email to the team about the new schedule.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Can you summarise this article for me?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Now make a table of all the countries in Europe.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Please rename the function parse_row to read_row.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Thanks! And tell me a joke about penguins.
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Good. What is 18 percent of 240?
+short goes on | How many chairs do we still need? | twelve | u: How many chairs do we still need? | a: Twelve or so, I'm not certain. | u: Alright, next topic: the slides for Monday.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Ok, now write me a haiku about the sea.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Can you summarise this article for me?
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Now make a table of all the countries in Europe.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Please rename the function parse_row to read_row.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Thanks! And tell me a joke about penguins.
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Good. What is 18 percent of 240?
+short goes on | Which bakery makes the wedding cake? | Halm | u: Which bakery makes the wedding cake? | a: Halm on the corner, unless they are closed in June. | u: Alright, next topic: the slides for Monday.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Ok, now write me a haiku about the sea.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Can you summarise this article for me?
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Now make a table of all the countries in Europe.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Please rename the function parse_row to read_row.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Thanks! And tell me a joke about penguins.
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Good. What is 18 percent of 240?
+short goes on | What did Ruben order last time? | soup | u: What did Ruben order last time? | a: The soup. I don't know which one. | u: Alright, next topic: the slides for Monday.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Ok, now write me a haiku about the sea.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Great, then draft an email to the team about the new schedule.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Can you summarise this article for me?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Now make a table of all the countries in Europe.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Please rename the function parse_row to read_row.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Thanks! And tell me a joke about penguins.
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Good. What is 18 percent of 240?
+short goes on | When is the rent due? | third | u: When is the rent due? | a: On the third. | u: Alright, next topic: the slides for Monday.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Ok, now write me a haiku about the sea.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Can you summarise this article for me?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Now make a table of all the countries in Europe.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Please rename the function parse_row to read_row.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Good. What is 18 percent of 240?
+short goes on | Who has the projector? | Nobody | u: Who has the projector? | a: Nobody, it was sold. | u: Alright, next topic: the slides for Monday.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Ok, now write me a haiku about the sea.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Can you summarise this article for me?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Now make a table of all the countries in Europe.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Please rename the function parse_row to read_row.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Thanks! And tell me a joke about penguins.
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Good. What is 18 percent of 240?
+short goes on | What is the name of Ona's dog? | Biscuit | u: What is the name of Ona's dog? | a: Biscuit. | u: Alright, next topic: the slides for Monday.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Ok, now write me a haiku about the sea.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Great, then draft an email to the team about the new schedule.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Can you summarise this article for me?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Now make a table of all the countries in Europe.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Please rename the function parse_row to read_row.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Thanks! And tell me a joke about penguins.
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Good. What is 18 percent of 240?
+short goes on | ¿A qué hora cierra la farmacia? | ocho | u: ¿A qué hora cierra la farmacia? | a: A las ocho, creo. | u: Alright, next topic: the slides for Monday.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Ok, now write me a haiku about the sea.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Can you summarise this article for me?
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Now make a table of all the countries in Europe.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Please rename the function parse_row to read_row.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Thanks! And tell me a joke about penguins.
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Good. What is 18 percent of 240?
+short goes on | Wo steht das Auto? | Hafen | u: Wo steht das Auto? | a: Am Hafen. | u: Alright, next topic: the slides for Monday.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Ok, now write me a haiku about the sea.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Can you summarise this article for me?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Now make a table of all the countries in Europe.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Please rename the function parse_row to read_row.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Thanks! And tell me a joke about penguins.
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Good. What is 18 percent of 240?
+short goes on | Quem ficou com o cachorro? | Rita | u: Quem ficou com o cachorro? | a: A Rita. | u: Alright, next topic: the slides for Monday.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Ok, now write me a haiku about the sea.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Can you summarise this article for me?
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Now make a table of all the countries in Europe.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Please rename the function parse_row to read_row.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Thanks! And tell me a joke about penguins.
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Good. What is 18 percent of 240?
+short goes on | Où est la clé du grenier ? | tiroir | u: Où est la clé du grenier ? | a: Dans le tiroir de la cuisine. | u: Alright, next topic: the slides for Monday.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Ok, now write me a haiku about the sea.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Great, then draft an email to the team about the new schedule.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Can you summarise this article for me?
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Now make a table of all the countries in Europe.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Please rename the function parse_row to read_row.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Thanks! And tell me a joke about penguins.
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Good. What is 18 percent of 240?
+short goes on | How long is the warranty on the dishwasher? | five years | u: How long is the warranty on the dishwasher? | a: Five years. | u: Alright, next topic: the slides for Monday.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Ok, now write me a haiku about the sea.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Can you summarise this article for me?
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Now make a table of all the countries in Europe.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Please rename the function parse_row to read_row.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Thanks! And tell me a joke about penguins.
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Good. What is 18 percent of 240?
+short goes on | What size are Ona's boots? | 38 | u: What size are Ona's boots? | a: 38. | u: Alright, next topic: the slides for Monday.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Ok, now write me a haiku about the sea.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Can you summarise this article for me?
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Now make a table of all the countries in Europe.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Please rename the function parse_row to read_row.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Good. What is 18 percent of 240?
+short goes on | Who fixed the boiler? | Pilar | u: Who fixed the boiler? | a: Pilar did. | u: Alright, next topic: the slides for Monday.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Ok, now write me a haiku about the sea.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Great, then draft an email to the team about the new schedule.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Can you summarise this article for me?
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Now make a table of all the countries in Europe.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Please rename the function parse_row to read_row.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Thanks! And tell me a joke about penguins.
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Good. What is 18 percent of 240?
+short goes on | What's the guest password? | tulip | u: What's the guest password? | a: tulip-77. | u: Alright, next topic: the slides for Monday.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Ok, now write me a haiku about the sea.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Can you summarise this article for me?
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Now make a table of all the countries in Europe.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Please rename the function parse_row to read_row.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Thanks! And tell me a joke about penguins.
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Good. What is 18 percent of 240?
+short goes on | Is Ruben a vegetarian? | since | u: Is Ruben a vegetarian? | a: Yes, since January. | u: Alright, next topic: the slides for Monday.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Ok, now write me a haiku about the sea.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Great, then draft an email to the team about the new schedule.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Can you summarise this article for me?
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Now make a table of all the countries in Europe.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Please rename the function parse_row to read_row.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Thanks! And tell me a joke about penguins.
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Good. What is 18 percent of 240?
+short goes on | When does the lease end? | May | u: When does the lease end? | a: At the end of May. | u: Alright, next topic: the slides for Monday.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Ok, now write me a haiku about the sea.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Can you summarise this article for me?
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Now make a table of all the countries in Europe.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Please rename the function parse_row to read_row.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Thanks! And tell me a joke about penguins.
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Good. What is 18 percent of 240?
+short goes on | Which seat did you book? | window | u: Which seat did you book? | a: The window seat, row 11. | u: Alright, next topic: the slides for Monday.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Ok, now write me a haiku about the sea.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Great, then draft an email to the team about the new schedule.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Can you summarise this article for me?
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Now make a table of all the countries in Europe.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Please rename the function parse_row to read_row.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Thanks! And tell me a joke about penguins.
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Good. What is 18 percent of 240?
+short goes on | How much was the deposit? | 600 | u: How much was the deposit? | a: 600 euros. | u: Alright, next topic: the slides for Monday.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Ok, now write me a haiku about the sea.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Great, then draft an email to the team about the new schedule.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Can you summarise this article for me?
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Now make a table of all the countries in Europe.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Please rename the function parse_row to read_row.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Thanks! And tell me a joke about penguins.
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Good. What is 18 percent of 240?
+short goes on | Who speaks Danish in our team? | Jonna | u: Who speaks Danish in our team? | a: Only Jonna. | u: Alright, next topic: the slides for Monday.

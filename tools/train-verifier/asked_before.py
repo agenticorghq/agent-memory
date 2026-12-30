@@ -1,7 +1,7 @@
 """Questions that were asked before, as a replay of the persona benchmark.
 
     asked_before.py same|unknown|goes-on|reply|unmarked answerability/ways-dev.txt > set.json   # every search of a file of banks, asked before
-    asked_before.py messages answerability/asked-before.txt first|second|talks > set.json   # conversations, in five languages
+    asked_before.py messages answerability/asked-before.txt first|second|talks > set.json   # conversations, in eight languages
     asked_before.py count report.json                                                  # what a run made of a set
 
 `same`: word for word and without a reply. `unknown`: the reply says that the assistant doesn't know. `goes-on`: the same, and then
