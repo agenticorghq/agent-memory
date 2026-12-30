@@ -99,6 +99,15 @@ REPLACES = {
     "es": ["{v} Olvida lo que te dije.", "{v} La regla anterior ya no vale."],
     "pt": ["{v} Esquece o que eu disse.", "{v} A regra anterior já não vale."],
 }
+# The same, and it names the rule that it replaces: `{x}` is "answering the press ourselves".
+NAMED = {
+    "en": ["{v} This replaces {x}.", "{v} This replaces the earlier rule about {x}.", "{v} It takes the place of {x}.", "Instead of {x}: {v}",
+           "{v} So no more {x}.", "{v} That puts an end to {x}."],
+    "es": ["{v} Esto reemplaza lo de {x}.", "En lugar de {x}: {v}", "{v} Se acabó lo de {x}."],
+    "pt": ["{v} Isto toma o lugar de {x}.", "Em vez de {x}: {v}", "{v} Acabou-se isso de {x}."],
+}
+# Since when a rule holds.
+SINCE = {"en": ["Since {d}: {v}", "As of {d}: {v}"], "es": ["Desde el lunes: {v}"], "pt": ["Desde segunda-feira: {v}"]}
 # What may stand behind a rule and says nothing about whether it replaces another one.
 BEHIND = {
     "en": ["We talked about it at lunch.", "It saves us time. Tell {n} if something is unclear.", "This matters to {n}."],
@@ -882,6 +891,38 @@ def repeated(subjects):
     return out
 
 
+def named(path, subject):
+    """A rule that names the older one that it replaces ends that one, and not the note about the same work beside it. Nor does it end a
+    rule if what it names is another one. Each line of the file counts as a subject, from `subject` on."""
+    dice = random.Random(14)
+    lines, language = [], None
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if line.startswith("@"):
+            language = line[1:].strip()
+        elif line and not line.startswith("#"):
+            lines.append((language, *(part.strip() for part in line.split("|"))))
+    out = []
+    for s, (language, old, new, what, stays) in enumerate(lines, subject):
+
+        def told(text, replaced=None):
+            if replaced:
+                text = dice.choice(NAMED[language]).format(v=text, x=replaced)
+            if dice.random() < 0.4:
+                text = dice.choice(SINCE[language]).format(v=text, d=dice.choice(DAYS))
+            if not replaced and dice.random() < 0.2:
+                text = f"{text} {dice.choice(BEHIND[language]).format(n=dice.choice(PEOPLE))}"
+            return f"{label(language, dice.choice(PEOPLE), dice)} {text}" if dice.random() < 0.3 else text
+
+        others = [row for row in lines if row[0] == language and row[1] != old]
+        for _ in range(12):
+            _, _, other, another, _ = dice.choice(others)
+            out += [(told(new, what), told(old), 2, s, 1), (told(new, what), told(old), 2, s, 1), (told(new), told(old), 2, s, 1)]
+            out += [(told(new, what), told(stays), 0, s, 1), (told(new), told(stays), 0, s, 1), (told(stays, another), told(old), 0, s, 1)]
+            out += [(told(other, another), told(old), 0, s, 1), (told(old), told(stays), 0, s, 1)]
+    return out
+
+
 def conditional(path, subject):
     """A rule for one case ends no rule for another case ("When Tilda writes …", "When Marek writes …"), and an exception doesn't end the
     usual rule. For the same case the later rule counts. Each line of the file counts as a subject, from `subject` on."""
@@ -1110,7 +1151,8 @@ def main():
     apart = other_things(told)
     rows, again = pairs(told) + apart + alike(told) + repeated(told), after_a_change(told) + two_in_one(told)
     rows += two_speakers(told, apart) + labelled(rows, told) + new_rules(told) + handed_over(len(told) + 1000) + swapped(len(told) + 2000)
-    rows += conditional(here / "conditions.txt", len(told) + 3000) + happenings(here.parent / "train-keeper" / "events.txt", len(told))
+    rows += conditional(here / "conditions.txt", len(told) + 3000) + named(here / "replaced.txt", len(told) + 4000)
+    rows += happenings(here.parent / "train-keeper" / "events.txt", len(told))
     held = [r for r in rows + again if args.hold and r[3] % args.hold == 0]
     rows = [r for r in rows if not args.hold or r[3] % args.hold]
     rows += [(r[1], r[0], *r[2:]) for r in rows if r[2] in EITHER_WAY]
