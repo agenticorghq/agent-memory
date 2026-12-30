@@ -48,6 +48,21 @@ only for a large recall. We take it because "Walked 6,200 steps today" is of no 
 Memora were read when excerpts still had the full date. The large recall of LongMemEval has the day in front of each memory and all of its text, and the text of a recall cuts a memory after 400 bytes. All grades are in [`asked-again.tsv`](asked-again.tsv). "First trial" there is the second recall with 200 memories and 12,000 tokens on BEAM and Memora, and the one with the older words on LongMemEval.
 The large recalls are the answers of the tables below, graded again: 91.3 and 90.7 on LongMemEval here and 92.7 there differ by three questions.
 
+### What the answers say about outdated facts
+
+Memora takes points away for outdated facts in an answer, and most of its questions ask only whether the answer mentions them: "Already done: call the bank" or "I left out the head of purchasing, as you asked" count as well. We read all that a grader had marked in the runs "default, new text" and "may ask once more". The 150 questions have 256 such checks:
+
+| | Default | May ask once more |
+| --- | ---: | ---: |
+| Marked by a grader (by both) | 114 (102) | 171 (144) |
+| ... told as if they still held | 32 (30 to 36) | 25 (21 to 30) |
+| **Score, as Memora counts** (Haiku, Sonnet as grader) | **45.0, 45.1** | **57.9, 60.6** |
+| Our own reading: only facts told as if they held cost points | 53 to 54, 53 to 54 | 73 to 74, 73 to 75 |
+
+So a second recall brings more mentions of outdated facts, and we found no more that are told as if they held. After it that is about 1 in 10 checks, and 1 in 6 for likes. **The score as Memora counts stays our result.** The last row is our own reading. It can't be compared with anybody else's number, since others would gain from such a count as well.
+
+Two readers did this, the second one without knowing the labels of the first or what we expected. On 14 of the 246 facts that both read, the second one found that the answer says both. These, and one of the 39 that only the second one read, make the ranges. [How it was read, and which part comes from our own graders](../../../../docs/plans/v2.2-what-was-told-together.md#most-outdated-facts-in-the-answers-are-named-as-outdated) is on another page. The labels are in [`outdated-told.tsv`](outdated-told.tsv). The answers with a large recall weren't counted in this way.
+
 ### With the real tool: does an agent ask again on its own?
 
 The readers above knew from their instructions that they may ask once more. So other agents (Claude Sonnet 5.6) got a real server with the kept memories, its tools over MCP and the instructions that the server sends, and the requests. Their task said only that they have to get the memories with their tools. They wrote their own questions to memory. Each wording of the tool was read by 14 fresh agents,
@@ -170,8 +185,8 @@ All 150 questions of the 10 people of the weekly part. The score is FAMA: the sh
 | large, with the day before each memory (the trial) | 8,000 | 73, 73 | 58, 59 | 51, 52 | 61, 61 |
 | large, Haiku 5.5 reads | 7,400 | 59, 58 | 54, 53 | 39, 38 | 51, 50 |
 
-- **Outdated facts are the weak side.** With a large recall 85 % of what an answer to a "remembering" question should have is there, but 42 (Haiku) or 49 % (Sonnet) of what it should leave out is there, too. In 33 or 31 of 64 cases a task that was done or dropped is
-  still named among the open ones. By [our count of passages](../beam-and-memora/README.md) 44 % of these outdated facts stay away from a large recall. Of those that come back, about 7 in 10 come with the news that ended them, so mostly the reader sees both and doesn't connect them.
+- **Outdated facts are the weak side.** With a large recall 85 % of what an answer to a "remembering" question should have is there, but 42 (Haiku) or 49 % (Sonnet) of what it should leave out is there, too. In 33 or 31 of 64 cases the answer mentions a task that was done or dropped,
+  mostly in a list of what is already done. By [our count of passages](../beam-and-memora/README.md) 44 % of these outdated facts stay away from a large recall. Of those that come back, about 7 in 10 come with the news that ended them, so mostly the reader sees both. This page first said that the reader then doesn't connect them. In answers after a second recall it mostly does: [they name most outdated facts as outdated](#what-the-answers-say-about-outdated-facts), which costs points all the same. Of the answers with a large recall only those about to-dos and calendars were read.
 - **Sums miss an item.** "How much did I spend on coffee this week?" mostly fails because one purchase of about ten is missing, sometimes a few. Learning is where it gets lost: memory holds 88 % of such single
   items, and a large recall returns 90 %, with those that only stand in excerpts. Right nine times in ten is too little for a sum of ten.
 - **The day before each memory** brings 1.8 points (0.3 lower to 4.0 higher) or 4.2 (1.8 to 6.7) with a large recall, for 600 tokens more. The readers ask for it themselves ("most aren't dated, so I can't confirm that they fall in this week"). With the default it brought nothing
@@ -292,7 +307,7 @@ The reader and the graders are of one family. That could favour the answers. The
 
 - **What an agent gets that asks for nothing in particular.** 77 instead of 91 % on LongMemEval, 57 instead of 71 on BEAM, 46 instead of 58 on Memora, where that is less than LangMem's 50. It is also little text: 700 to 800 tokens. The others in the tables above use 1,400 on BEAM and 1,800 on LongMemEval at least, and mostly 4,000 to 40,000. With as little as 500 to 1,600 tokens each, [this list](https://evermind.ai/blogs/top-ai-memory-systems-benchmarked-in-2026) has 38 to 78 % on LongMemEval for four systems, without naming the reader, so there our 77 is near the top. An agent that asks once more gets [most of the rest](#since-then-the-day-in-the-text-and-a-second-recall).
 - **BEAM, against the makers' own numbers:** 70 to 72 is below the 73 to 92 that four makers publish, with other readers and other graders. How much of that is the memory can't be told from here.
-- **Outdated facts:** the best on "remembering" in Memora have 71 and 72. We need up to 200 memories for 70 and have 59 with 50, and it is the penalty for outdated facts that costs us most.
+- **Outdated facts:** the best on "remembering" in Memora have 71 and 72. We need up to 200 memories for 70 and have 59 with 50, and it is the penalty for outdated facts that costs us most. In the answers after a second recall, which are other ones, about five of six of them are [named as outdated](#what-the-answers-say-about-outdated-facts), which costs points all the same.
 
 **Can't be compared, or wasn't measured:** the longer chats of BEAM (500K to 10M), Memora's month and quarter, any other system with our reader and our graders, and speed or cost.
 
@@ -300,7 +315,7 @@ The reader and the graders are of one family. That could favour the answers. The
 
 1. **A default recall is small.** It cost 11 to 14 points on each of the three tests. The answers are in memory: with 100 memories and 7,000 tokens 98 % of the LongMemEval questions have all their evidence, with 1,000 tokens 80 %. **[Mostly closed](#since-then-the-day-in-the-text-and-a-second-recall):** an agent is told when to ask once more. What is left is the price: one more call and 2,700 to 4,700 tokens for the questions that our readers asked again, and with the real tool 4,600 tokens for each question on BEAM and 16,300 on Memora, in 2 and 6.5 recalls.
 2. **A memory didn't say when it was told.** [Closed](#since-then-the-day-in-the-text-and-a-second-recall), at no cost. It mattered less than this page said at first.
-3. **Finished tasks and replaced values are still told as if they held.** In the answers to "remembering" questions on Memora 42 to 49 % of what should be left out is there, and 57 to 61 % over all questions. The newer fact mostly comes back too, but nothing connects the two. Over years this grows: [after a simulated year](../../../../docs/plans/v2.2-facts-that-change-again.md) 47 of 114 changed facts keep an old value.
+3. **Finished tasks and replaced values are still told as if they held, but less often than this page said at first.** After a second recall it is about 1 in 10 (21 to 30 of 256), and 1 in 6 for likes. Memora's count has 42 to 49 % of what should be left out in the answers to "remembering" questions, and 57 to 61 % over all questions, but that also has [what an answer names as done or removed](#what-the-answers-say-about-outdated-facts). Over years this grows: [after a simulated year](../../../../docs/plans/v2.2-facts-that-change-again.md) 47 of 114 changed facts keep an old value.
 4. **Nothing comes back though memory knows it.** For 20 of the 360 BEAM questions with an answer the answer check returns nothing, and 15 of them are over several sessions or summaries. A reader gets 0 points there, and about 60 with a large recall. An agent takes it for "I was never told". **[Mostly closed](#since-then-the-day-in-the-text-and-a-second-recall) by the second recall:** 13 of these questions are in the chats 1 to 10. The agents asked again for all 13, and scored 63 and 61, as with a large recall. For 6 questions there that memory can't answer nothing came back either. They were asked again too, and 5 stayed right.
 5. **What the assistant itself said** is found for 5 or 6 of 17 questions when only the user's messages are saved. An agent whose conversations are captured has the replies in memory. How often they come back wasn't measured here.
 6. **One of ten small items is never learned,** so sums are wrong. An agent that keeps accounts notices it, one that keeps facts hardly.
@@ -333,5 +348,6 @@ instructions next to it, for those who [answer](../../../../tools/public-tests/a
 7. With the real tool: `live.py setup RUN BASE SERVER STORES NAME [PORT]` takes the questions of the run `BASE` and one server for each store, `up RUN` starts them, `right_answers.py tasks RUN 13` shares the questions out, and the agents get [their own instructions](../../../../tools/public-tests/answers/reader-live.md). `calls RUN` counts recalls and tokens, `down RUN` stops the servers, and `judge` and `score` work as above.
 
 All points that the two graders gave are in [`beam.tsv`](beam.tsv), [`memora.tsv`](memora.tsv), [`longmemeval.tsv`](longmemeval.tsv), [`asked-again.tsv`](asked-again.tsv) and [`real-tool.tsv`](real-tool.tsv), one line for each question (H is Haiku, S is Sonnet), without any text of the tests. The number of a question is that of the script: chat or person, then its place.
+[`outdated-told.tsv`](outdated-told.tsv) has one line for each outdated fact that a grader marked: after one recall or "one or two", the question, the place of the check in Memora's list, who marked it, and what the two readers found. `both` means that the answer says both, and `-` that this reader didn't read it.
 
 Graders repeat well: the same 280 BEAM answers graded a second time, by new graders, gave means that differ by 0.1 and 0.4 points, and the same 300 of LongMemEval counts that differ by 1 or 2 of 150. On Memora it is less even: the same three sets of 150 answers gave means that differ by 0.9 to 1.2 points with Haiku and 1.4 to 3.3 with Sonnet. Two runs of readers were not compared here. In [round 52](../longmemeval/round52/README.md) they differed by 1 or 2 of 118.

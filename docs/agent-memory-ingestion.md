@@ -1016,7 +1016,7 @@ fact, background learning would find it again, and `maintain relearn` would have
    One with a triple goes as a whole, since the triple would go on saying it, and what else it said is quoted.
 6. **What stays and is named**, with `said_elsewhere` in `meta.warnings`: memories that somebody saved, pinned ones and those
    of the identity, ones that a deleted memory replaced, was replaced by or is in conflict with (unless they have its very
-   words), and all that only come close. The sentence that such a memory was made of stays in the conversation too.
+   words), and memories that only come close (that holds for memories, not for sentences in conversations). The sentence that such a memory was made of stays in the conversation too.
    What **another person** said stays as well, also in the same words: "I prefer tea" is one fact about Marta and one about
    Henrik, and no model tells reliably whether a sentence is about its speaker. This needs the speaker of both to be known:
    the `author` of the memory, and the author or name of the `user` message, also under an alias or after a merge. What an
