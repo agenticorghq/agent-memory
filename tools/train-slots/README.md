@@ -40,7 +40,8 @@ verifier sees where they differ: it takes one ordinary name for another otherwis
   several people do ("helps with") ends nothing. Of some things somebody has one (`ONLY_ONE`: an employer, a
   workplace, a subject of study), so another one with a "now" ends it, and without it the two are a conflict. Of
   others there can be several (`MANY`: languages, collections), and only "no longer" ends one, and two people can have
-  the same. What is said twice is the same again, word for word or with another beginning (`repeated`).
+  the same. What is said twice is the same again, word for word or with another beginning (`repeated`),
+  but the same words in another order can say something else (`SWAPPED`: "Ada is taller than Boris").
   For each kind of pair there are others that look the same and have another answer. Keep it so, or the
   verifier learns the look.
   How to run it is at the top. About 40 minutes for both verifiers at once on 4 cores.
