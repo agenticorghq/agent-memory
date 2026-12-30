@@ -248,7 +248,7 @@ Of the 252 outdated facts, each counted once for every question about it (this c
 | | now | 40 % | 5 % | 54 % | 2.0 % |
 
 - **A default recall is where it was before the excerpts came back.** With more tokens 3 to 5 points more outdated facts than before are neither kept away nor marked. Nearly all of them come with the news that ended them.
-- **Most of what comes back unmarked is a memory that learning didn't close:** 73 of 76 such facts in a default recall, 79 of 89 with 2,000 tokens. That is where the next gain is. Of the 10 that only excerpts bring back with 2,000 tokens, 7 are the assistant's reply to
+- **Most of what comes back unmarked is a memory that learning didn't close:** 73 of 76 such facts in a default recall, 79 of 89 with 2,000 tokens. That is where the next gain is. Ending old likes by the words of the news [was tried and not taken](../../../../docs/plans/v2.2-likes-that-change.md). Of the 10 that only excerpts bring back with 2,000 tokens, 7 are the assistant's reply to
   such a fact ("Ah, Beyoncé! What is it about her music that resonates with you?"). A note on such replies was left out: a reply to an outdated remark can still say something true.
 - **Leaving the sentence out keeps the same facts away**, tried on 3 of the 10 people. The mark tells more: for 12 of the 28 marks of a default recall the newer memory is known but isn't in the reply. For 4 more no newer one is known.
 - **FAMA is 0 to 1 lower than on `main`,** since a marked sentence counts as not there. Up to 1 point of what still holds is marked, too, where learning closed a true memory, and 1 to 3 points for documents that were written together. We take that, because the words can still be read.
