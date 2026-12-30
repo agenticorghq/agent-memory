@@ -24,6 +24,7 @@ const NOTES_A_DAY: f64 = 4.0;
 const LONG: f64 = 0.125;
 
 /// The models that a server with the recommended setup loads.
+#[derive(Clone)]
 pub struct Models {
     pub embedder: Arc<dyn Embedder>,
     pub verifier: Arc<dyn Verifier>,
@@ -60,15 +61,16 @@ pub fn a_day(measured: &Value) -> f64 {
 }
 
 /// An agent's engine on `root`, set up as the deployment guide's profile B: Recall checks its answers, and
-/// conversations are learned from in the background.
-pub fn open(root: &Path, clock: Arc<VirtualClock>, ids: u64, models: Models) -> Result<Engine, String> {
+/// conversations are learned from in the background. Without `checked`, Recall leaves the check out.
+pub fn open(root: &Path, clock: Arc<VirtualClock>, ids: u64, models: Models, checked: bool) -> Result<Engine, String> {
     let mut cfg = agent_memory_store_sqlite::SqliteConfig::new(root.to_path_buf());
     cfg.durability = agent_memory_store_sqlite::Durability::Normal;
     let backend = agent_memory_store_sqlite::SqliteBackend::open(cfg).map_err(|e| e.to_string())?;
-    let config = EngineConfig {
+    let mut config = EngineConfig {
         extract_jobs: true,
         ..EngineConfig::default()
     };
+    config.recall.verify_on_read = checked;
     let engine = Engine::open(config, Arc::new(backend), clock, Arc::new(SeqIds::new(ids)))
         .with_embedder(models.embedder)
         .with_verifier(models.verifier);
@@ -93,7 +95,8 @@ pub fn call(engine: &Engine, session: &Value, method: &str, input: Value) -> Res
     let body = json!({"meta": meta, "input": input}).to_string();
     let reply = engine.handle_json(&caller, method, &body);
     if !reply.ok() {
-        return Err(format!("{method}: {:?} for {body}", reply.raw().error));
+        let start: String = body.chars().take(300).collect();
+        return Err(format!("{method}: {:?} for {start}", reply.raw().error));
     }
     Ok(reply.to_amp_json().to_value())
 }

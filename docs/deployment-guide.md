@@ -120,6 +120,7 @@ After writing `config.toml` in Section 3, start `agent-memoryd serve` normally. 
 
 - `Recall has the best memories read again by ...` confirms `verifier-deep-v1` is active.
 - `runtime ... verify_on_read=true curator=local` confirms your active profile.
+- If no embedding model is installed (for example with `--download manual` and no `--model-dir`), the startup log warns: `no embedding model is installed: Recall searches by words only and is much weaker...`.
 - If no verifier is installed, the startup log warns: `no verifier is installed: Recall does not check its answers...`.
 
 **Program and verifier belong together.** The verifiers of `models-v2.2-alpha` need `v2.2.0-alpha.3` or newer (`verifier-deep-v1` needs `v2.2.0-alpha.4` or newer). Earlier alphas refuse them (`blake3 does not match the manifest`).

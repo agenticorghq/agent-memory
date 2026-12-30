@@ -112,6 +112,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
     }
     let gens = ctx.engine.recall_generators();
     let store = ctx.store()?.clone();
+    let indexing = crate::dispatch::indexing_line(ctx)?;
     let vector_as_of = input.known_at_revision.is_some() || as_of.is_some();
     let can_prepare = gens.vector && !vector_as_of && !query.trim().is_empty() && ctx.engine.embedder.is_some();
     let rc = ctx.engine.recall_config();
@@ -617,6 +618,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         &notes,
         verdict,
         input.oneline,
+        indexing,
     );
     let mut withheld_reports = false;
     let shown = packed.memories.iter().filter(|(m, _)| answers.contains(&m.rid)).count() + packed.evidence.len();
@@ -625,7 +627,7 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
         // Repack before recording exposure and keep mandatory content.
         withheld_reports = matches!(decision, "conflict" | "ambiguous");
         comparison = None;
-        packed = pack::pack(
+        packed = pack::pack_with_mode(
             &delivered,
             &conflicts,
             &reminders,
@@ -638,6 +640,8 @@ fn handle_attempt(ctx: &mut Ctx, input_bytes: &[u8], retry: bool, split_budget: 
             t,
             &notes,
             verdict.without_memories(true),
+            false,
+            indexing,
         );
         packed.truncated = true;
         packed.dropped = u32::try_from(required).unwrap_or(u32::MAX);

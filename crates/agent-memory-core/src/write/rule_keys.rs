@@ -96,7 +96,8 @@ pub fn apply(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     if spec.source.is_some() {
         return Err(ApiError::unsupported("rule apply takes no source: use rule add --source").field("rule.source"));
     }
-    draft(ctx, &spec)?;
+    let preflight = draft(ctx, &spec)?;
+    let redactions = preflight.redactions;
     let budget = ctx.engine.cfg.rules_always_max_tokens;
     let now = ctx.now;
     let mut results = Vec::with_capacity(agents.len());
@@ -162,6 +163,9 @@ pub fn apply(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     out.text = Some(text);
     if revision > 0 && agents.len() == 1 {
         out.revision = Some(revision);
+    }
+    if revision > 0 {
+        out.note_redactions(redactions);
     }
     Ok(out)
 }

@@ -313,6 +313,21 @@ fn attach_curator(engine: Engine, file: &crate::config_file::FileConfig, models_
     }
 }
 
+#[cfg(feature = "embed")]
+fn missing_embedder_warning(model: &str) -> String {
+    format!(
+        "agent-memoryd: no embedding model is installed: Recall searches by words only and is much weaker (install {model} or pass --model-dir)"
+    )
+}
+
+#[cfg(feature = "embed")]
+fn missing_verifier_warning() -> String {
+    format!(
+        "agent-memoryd: no verifier is installed: Recall does not check its answers, and outdated facts are not found by meaning (install {})",
+        agent_memory_embed::VERIFIER_V5_MULTILINGUAL.model
+    )
+}
+
 /// Starts a server: lock, backend, engine, listeners. Errors are one line for the operator.
 pub fn start(cfg: ServeConfig) -> Result<Running, String> {
     let layout = cfg.layout.clone();
@@ -434,6 +449,17 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         _ => (None, None),
     };
     #[cfg(feature = "embed")]
+    if direct_embedder.is_none() {
+        match &models {
+            Some(svc) => {
+                if let Some(model) = svc.missing_manual_model() {
+                    eprintln!("{}", missing_embedder_warning(model));
+                }
+            }
+            None => eprintln!("{}", missing_embedder_warning(agent_memory_embed::GRANITE_R2.model)),
+        }
+    }
+    #[cfg(feature = "embed")]
     if engine.recall_config().second_stage_check {
         let adapter_path = cfg
             .file
@@ -505,10 +531,7 @@ pub fn start(cfg: ServeConfig) -> Result<Running, String> {
         }
         engine = engine.with_verifier(Arc::new(verifier));
     } else {
-        eprintln!(
-            "agent-memoryd: no verifier is installed: Recall does not check its answers, and outdated facts are not found by meaning (install {})",
-            agent_memory_embed::VERIFIER_V5_MULTILINGUAL.model
-        );
+        eprintln!("{}", missing_verifier_warning());
     }
     engine = attach_curator(engine, &cfg.file, &models_dir)?;
     #[cfg(not(feature = "embed"))]
@@ -710,5 +733,66 @@ impl Running {
         if r.leases_released > 0 {
             eprintln!("agent-memoryd: released {} job leases at shutdown", r.leases_released);
         }
+    }
+}
+
+#[cfg(all(test, feature = "embed"))]
+mod tests {
+    use super::*;
+    use crate::model::{DownloadMode, ModelService, ModelsConfig};
+
+    #[test]
+    fn missing_model_warnings_name_model_and_impact() {
+        let emb = missing_embedder_warning(agent_memory_embed::GRANITE_R2.model);
+        assert!(emb.contains("no embedding model is installed"), "{emb}");
+        assert!(emb.contains("words only"), "{emb}");
+        assert!(emb.contains(agent_memory_embed::GRANITE_R2.model), "{emb}");
+        assert!(emb.contains("--model-dir"), "{emb}");
+
+        let ver = missing_verifier_warning();
+        assert!(ver.contains("no verifier is installed"), "{ver}");
+        assert!(ver.contains("does not check its answers"), "{ver}");
+        assert!(ver.contains(agent_memory_embed::VERIFIER_V5_MULTILINGUAL.model), "{ver}");
+    }
+
+    #[test]
+    fn missing_manual_model_reports_only_manual_mode_when_cache_empty() {
+        let root = std::env::temp_dir().join(format!("am-runtime-model-warn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let managed = agent_memory_embed::managed::ManagedEmbedder::new(agent_memory_embed::EmbedConfig::default());
+        let manual = ModelService::new(
+            root.clone(),
+            managed.clone(),
+            ModelsConfig {
+                download: DownloadMode::Manual,
+                ..Default::default()
+            },
+        );
+        assert_eq!(manual.missing_manual_model(), Some(agent_memory_embed::GRANITE_R2.model));
+
+        let auto = ModelService::new(
+            root.clone(),
+            managed,
+            ModelsConfig {
+                download: DownloadMode::Auto,
+                ..Default::default()
+            },
+        );
+        assert_eq!(auto.missing_manual_model(), None);
+
+        let dir = manual.cache().dir_for(&agent_memory_embed::GRANITE_R2);
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in agent_memory_embed::GRANITE_R2.files {
+            let path = dir.join(f.name);
+            if let Some(p) = path.parent() {
+                std::fs::create_dir_all(p).unwrap();
+            }
+            std::fs::File::create(&path).unwrap().set_len(f.size).unwrap();
+        }
+        assert_eq!(manual.missing_manual_model(), None);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -17,6 +17,7 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
     ctx.set_input(&input);
     crate::runtime::backpressure::admit(ctx, crate::runtime::backpressure::WriteClass::Remember)?;
     let prepared = intake::prepare(ctx, &input, Origin::Remember, None, "")?;
+    let redactions = prepared.redactions;
     let now = ctx.now;
     let said = format!("{}\n{}", input.text, input.detail.as_deref().unwrap_or_default());
     let written_ref = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
@@ -53,5 +54,6 @@ pub fn handle(ctx: &mut Ctx, input: &[u8]) -> Result<Output, ApiError> {
         }
     };
     out.text = Some(text);
+    out.note_redactions(redactions);
     Ok(out)
 }
