@@ -220,6 +220,32 @@ def judged(path: Path, times: int, rng: random.Random):
     return out
 
 
+def documents(path: Path, count: int, rng: random.Random):
+    """Long questions that people wrote about documents (`documents.py`): with the sentences that answer them, with these without the answer, and with
+    others of the document, also some that have no word of the question. Otherwise the shared words alone would tell the answered ones."""
+    out, (around, lists) = [], frames()
+    cases = [json.loads(line) for line in path.read_text().splitlines()]
+    for case in rng.sample(cases, min(count, len(cases))):
+        rows = [(case["yes"], SUPPORTS)] if "yes" in case else []
+        rows += [(case["cut"], ABSENT)] if "cut" in case else []
+        pools = [pool for pool in (case.get("near"), case["close"], case["any"]) if pool]
+        for _ in range(min(rng.choice((1, 1, 2)), len(pools))):
+            text = rng.choice(rng.choice(pools))
+            if rng.random() < 0.35:
+                more = rng.choice(rng.choice(pools))
+                text = text if more == text or len(text + more) > 420 else f"{text} {more}"
+            rows.append((text, ABSENT))
+        if "yes" in case and pools and rng.random() < 0.2:
+            more = rng.choice(rng.choice(pools))
+            if len(case["yes"] + more) < 420:
+                rows[0] = (" ".join(rng.sample([case["yes"], more], 2)), SUPPORTS)
+        q = framed(case["q"], rng.choice(around["en"]), lists, rng) if rng.random() < 0.1 else case["q"]
+        q = q[: -1 if q[-1] == "?" and rng.random() < 0.1 else None]
+        for text, label in rows:
+            out.append((q, text if task.WHEN.match(q) and not NEXT.match(q) else as_stored(text, rng), label))
+    return out
+
+
 # Words that begin with a capital letter in one language and are no names.
 DATES = set("Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December".split())
 ACCORDING = {"en": "According to {X}, ", "es": "Según {X}, ", "pt": "Segundo {X}, "}
@@ -601,6 +627,8 @@ def main():
     ap.add_argument("--people", action="store_true", help="also train on the people and teams of `people.py`")
     ap.add_argument("--phrases", type=int, default=0, help="more pairs of search words and what is said about them or something else")
     ap.add_argument("--judged", type=Path, help="notes and questions with the verdicts of a larger model")
+    ap.add_argument("--documents", type=Path, help="long questions about documents, from `documents.py`")
+    ap.add_argument("--long", type=int, default=30000, help="how many of these questions to use")
     ap.add_argument("--times", type=int, default=6, help="times each of these is used")
     ap.add_argument("--share", type=float, default=1, help="how much to take of the memories, statements and people")
     ap.add_argument("--epochs", type=int, default=1)
@@ -667,6 +695,8 @@ def main():
     for k in ("memories", "statements", "people") if args.share < 1 else ():
         if k in parts:
             parts[k] = rng.sample(parts[k], round(len(parts[k]) * args.share))
+    if args.documents:
+        parts["documents"] = documents(args.documents, args.long, rng)
     if args.judged:
         parts["judged"] = judged(args.judged, args.times, rng)
         likely = sum(r[2] >= CHANCE + 500 for r in parts["judged"])
